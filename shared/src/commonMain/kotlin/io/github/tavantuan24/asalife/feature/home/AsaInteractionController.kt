@@ -41,7 +41,8 @@ class AsaInteractionController(
     val state: StateFlow<AsaPresentationState> = _state.asStateFlow()
 
     private val nudges = MutableStateFlow(0)
-    private val owners = mutableSetOf<AsaSurface>()
+    private val sessions = mutableMapOf<AsaSurface, Long>()
+    private var nextSession = 0L
     private var pending: PendingReaction? = null
     private var lastQuestId: String? = null
     private var lastPurchaseId: String? = null
@@ -73,9 +74,10 @@ class AsaInteractionController(
     }
 
     suspend fun runVisible(owner: AsaSurface, timeChanges: Flow<Unit>) {
-        val firstOwner = owners.isEmpty()
-        owners.add(owner)
-        if (firstOwner) {
+        val token = ++nextSession
+        val wasEmpty = sessions.isEmpty()
+        sessions[owner] = token
+        if (wasEmpty) {
             val queued = pending
             pending = null
             if (queued == null) {
@@ -85,21 +87,23 @@ class AsaInteractionController(
             }
         }
         try {
-            while (currentCoroutineContext().isActive && owner in owners) {
+            while (currentCoroutineContext().isActive && sessions[owner] == token) {
                 awaitDeadline(timeChanges)
                 yield()
             }
         } finally {
-            owners.remove(owner)
-            if (owners.isEmpty()) {
-                publish(machine.reduce(_state.value.animation, AsaEvent.Resumed), null)
+            if (sessions[owner] == token) {
+                sessions.remove(owner)
+                if (sessions.isEmpty()) {
+                    publish(machine.reduce(_state.value.animation, AsaEvent.Resumed), null)
+                }
             }
         }
     }
 
     private fun offer(event: AsaEvent, kind: DialogueKind) {
-        if (!machine.accepts(_state.value.animation, event) && owners.isNotEmpty()) return
-        if (owners.isEmpty()) {
+        if (!machine.accepts(_state.value.animation, event) && sessions.isNotEmpty()) return
+        if (sessions.isEmpty()) {
             pending = PendingReaction(event, kind)
             return
         }

@@ -64,7 +64,7 @@ class InventoryViewModel(
     }
 
     fun onResume() {
-        visibleJob?.cancel()
+        if (visibleJob?.isActive == true) return
         visibleJob = viewModelScope.launch {
             characterController.runVisible(AsaSurface.INVENTORY, timeChanges)
         }

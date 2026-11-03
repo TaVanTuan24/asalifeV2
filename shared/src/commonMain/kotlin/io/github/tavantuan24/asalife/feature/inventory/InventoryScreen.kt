@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.inventory
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -18,11 +20,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
+import io.github.tavantuan24.asalife.data.local.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.feature.home.AsaCharacterStage
@@ -78,14 +83,37 @@ fun InventoryScreen(
     motionAllowed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val foodName = foodName(state)
+    val backLabel = stringResource(Res.string.back)
+    val foodName = foodName(character.animation.eatingAssetKey)
     Column(modifier.fillMaxSize()) {
         TopAppBar(
             modifier = Modifier.testTag("detail_top_bar"),
             title = { Text(stringResource(Res.string.inventory_title)) },
             navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("inventory_back")) {
-                    Text(stringResource(Res.string.back))
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("inventory_back")
+                        .semantics { contentDescription = backLabel },
+                ) {
+                    val color = MaterialTheme.colorScheme.onSurface
+                    Canvas(Modifier.size(24.dp)) {
+                        drawLine(
+                            color = color,
+                            start = Offset(size.width * 0.72f, size.height * 0.2f),
+                            end = Offset(size.width * 0.28f, size.height * 0.5f),
+                            strokeWidth = 4f,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = color,
+                            start = Offset(size.width * 0.28f, size.height * 0.5f),
+                            end = Offset(size.width * 0.72f, size.height * 0.8f),
+                            strokeWidth = 4f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
                 }
             },
         )
@@ -246,9 +274,9 @@ private fun pendingOf(state: InventoryUiState): Boolean = when (state) {
     InventoryUiState.Loading -> false
 }
 
-private fun foodName(state: InventoryUiState): String? {
-    val items = (state as? InventoryUiState.Content)?.inventory.orEmpty()
-    return items.firstOrNull { it.type == ItemType.FOOD }?.name
+private fun foodName(eatingAssetKey: String?): String? {
+    if (eatingAssetKey == null) return null
+    return ShopSeeds.all.firstOrNull { it.assetKey == eatingAssetKey }?.name
 }
 
 @Composable

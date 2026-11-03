@@ -21,6 +21,8 @@ import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -126,6 +128,7 @@ class RoomShopRepository(
                 idempotencyKey = key,
             ),
         )
+        ensureNotCancelled()
         if (storedQuantity == null) {
             database.inventoryDao().insert(
                 InventoryEntryEntity(
@@ -143,6 +146,7 @@ class RoomShopRepository(
             )
             check(updated == 1) { "Inventory quantity was not updated" }
         }
+        ensureNotCancelled()
         return PurchaseResult.Purchased(transactionId, itemId)
     }
 
@@ -167,6 +171,7 @@ class RoomShopRepository(
         if (decremented == 0) {
             return ConsumeResult.OutOfStock
         }
+        ensureNotCancelled()
         val now = time.snapshot().instant.toEpochMilliseconds()
         database.itemConsumptionDao().insert(
             ItemConsumptionEntity(
@@ -176,6 +181,7 @@ class RoomShopRepository(
                 createdAt = now,
             ),
         )
+        ensureNotCancelled()
         return ConsumeResult.Consumed(operationId, itemId)
     }
 
@@ -253,6 +259,18 @@ class RoomShopRepository(
             inventory = inventory,
             equipment = equipment,
         )
+    }
+
+
+    private suspend fun ensureNotCancelled() {
+        ensureNotCancelledContext()
+        if (workerWasInterrupted()) {
+            throw CancellationException("database operation cancelled")
+        }
+    }
+
+    private suspend fun ensureNotCancelledContext() {
+        currentCoroutineContext().ensureActive()
     }
 
     private companion object {

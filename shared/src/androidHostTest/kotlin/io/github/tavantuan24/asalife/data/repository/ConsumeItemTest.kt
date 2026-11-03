@@ -126,6 +126,59 @@ class ConsumeItemTest {
         database.exec("DROP TRIGGER abort_receipt")
         assertTrue(fixture.shop(database).consume(userId, "food_cookie", operation) is ConsumeResult.Consumed)
         assertEquals(0L, database.inventoryDao().quantity(userId, "food_cookie"))
+
+        val failure = AtomicReference<Throwable>()
+        val worker = Thread {
+            try {
+                runBlocking {
+                    fixture.resetFile()
+                    val driver = GatedSQLiteDriver()
+                    val cancelDb = fixture.openWithDriver(driver)
+                    val cancelUser = fixture.repository(cancelDb).initialize().id
+                    cancelDb.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$cancelUser', 'food_cookie', 1)")
+                    val beforeQty = cancelDb.inventoryDao().quantity(cancelUser, "food_cookie")
+                    val beforeLedger = cancelDb.walletDao().history(cancelUser)
+                    val cancelOp = kotlin.uuid.Uuid.random().toString()
+                    val entered = CompletableDeferred<Unit>()
+                    val release = CountDownLatch(1)
+                    val outcome = AtomicReference("wait")
+                    driver.armConsumptionReceiptInsert(PurchaseInsertGate(entered, release, outcome))
+                    val use = async(Dispatchers.IO) {
+                        fixture.shop(cancelDb).consume(cancelUser, "food_cookie", cancelOp)
+                    }
+                    try {
+                        withTimeout(10_000) { entered.await() }
+                        outcome.set("cancel")
+                        use.cancel()
+                    } finally {
+                        if (outcome.get() == "wait") outcome.set("abort")
+                        release.countDown()
+                    }
+                    val thrown = runCatching { withTimeout(10_000) { use.await() } }.exceptionOrNull()
+                    assertTrue(thrown is CancellationException, "expected cancellation, was " + thrown)
+                    cancelDb.close()
+                    val reopened = fixture.open()
+                    assertEquals(beforeQty, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
+                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
+                    assertEquals(beforeLedger, reopened.walletDao().history(cancelUser))
+                    assertEquals(0, reopened.itemConsumptionDao().count())
+                    assertTrue(fixture.shop(reopened).consume(cancelUser, "food_cookie", cancelOp) is ConsumeResult.Consumed)
+                    assertEquals(0L, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
+                    assertEquals(1, reopened.itemConsumptionDao().count())
+                    reopened.close()
+                }
+            } catch (error: Throwable) {
+                failure.set(error)
+            }
+        }
+        worker.start()
+        worker.join(30_000)
+        if (worker.isAlive) {
+            worker.interrupt()
+            kotlin.test.fail("cancellation scenario hung")
+        }
+        val error = failure.get()
+        if (error != null) throw error
     }
 
     @Test

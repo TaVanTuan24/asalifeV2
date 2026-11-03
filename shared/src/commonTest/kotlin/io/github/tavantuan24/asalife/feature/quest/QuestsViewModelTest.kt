@@ -289,6 +289,57 @@ class QuestsViewModelTest {
         }
     }
 
+    @Test
+    fun resumeDuringHeldCompletion_clearsBusyAfterFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val date = LocalDate.parse("2026-11-03")
+            val flows = mutableMapOf(date to MutableStateFlow(listOf(sample(date, false))))
+            val hold = CompletableDeferred<Unit>()
+            var calls = 0
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = snap()
+                override fun observeDay(userId: String, date: LocalDate) =
+                    flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, false))) }
+                override suspend fun complete(
+                    userId: String,
+                    questId: String,
+                    displayedDate: LocalDate,
+                    attemptId: String,
+                ): CompleteQuestResult {
+                    calls += 1
+                    hold.await()
+                    error("completion failed without a database write")
+                }
+            }
+            val viewModel = model(CompletableDeferred<Unit>().also { it.complete(Unit) }, { false }, quests)
+            viewModel.onResume()
+            runCurrent()
+            val content = viewModel.state.value as QuestsUiState.Content
+            viewModel.onComplete("wake", "attempt-1", content.date)
+            runCurrent()
+            assertEquals("wake", (viewModel.state.value as QuestsUiState.Content).busyQuestId)
+            assertEquals(1, calls)
+            viewModel.onPause()
+            flows.getValue(date).value = listOf(sample(date, false))
+            viewModel.onResume()
+            runCurrent()
+            assertEquals("wake", (viewModel.state.value as QuestsUiState.Content).busyQuestId)
+            assertTrue((viewModel.state.value as QuestsUiState.Content).quests.single().canComplete)
+            hold.complete(Unit)
+            runCurrent()
+            val cleared = viewModel.state.value as QuestsUiState.Content
+            assertEquals(null, cleared.busyQuestId)
+            assertTrue(cleared.quests.single().canComplete)
+            assertFalse(cleared.quests.single().completedToday)
+            assertEquals(1, calls)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun snap(): TimeSnapshot {
         val instant = Instant.parse("2026-11-03T12:00:00Z")
         val zone = TimeZone.UTC

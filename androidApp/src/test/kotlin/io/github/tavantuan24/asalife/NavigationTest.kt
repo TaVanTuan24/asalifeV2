@@ -20,6 +20,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.Chat
 import io.github.tavantuan24.asalife.app.Home
+import io.github.tavantuan24.asalife.app.Inventory
 import io.github.tavantuan24.asalife.app.Quests
 import io.github.tavantuan24.asalife.app.Shop
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
@@ -160,6 +161,40 @@ class NavigationTest {
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
         composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+    }
+
+    @Test
+    fun inventoryFromHomeAndShop_backReturnsToInvokingScreen() {
+        waitForHome()
+        val density = composeRule.density.density
+        applyStatusBar((24f * density).toInt())
+        composeRule.onNodeWithTag("open_inventory").performClick()
+        waitUntilText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
+        assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, routeCount<Inventory>())
+        org.junit.Assert.assertEquals(64f, topBarHeight(), 1f)
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForHome()
+        assertEquals(1, routeCount<Home>())
+        assertEquals(0, routeCount<Inventory>())
+        composeRule.onNodeWithTag("open_inventory").performClick()
+        waitUntilText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
+        assertEquals(1, routeCount<Inventory>())
+        pressSystemBack()
+        waitForHome()
+        assertEquals(1, routeCount<Home>())
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitUntilText("Nơ hồng")
+        composeRule.onNodeWithTag("open_inventory").performClick()
+        waitUntilText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
+        assertTrue(composeRule.onAllNodesWithTag("tab_shop").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, routeCount<Inventory>())
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitUntilText("Nơ hồng")
+        composeRule.onNodeWithTag("tab_shop").assertIsDisplayed()
+        assertEquals(1, routeCount<Shop>())
+        assertEquals(0, routeCount<Inventory>())
+        assertFalse(composeRule.activity.isFinishing)
     }
 
     private fun applyStatusBar(px: Int) {

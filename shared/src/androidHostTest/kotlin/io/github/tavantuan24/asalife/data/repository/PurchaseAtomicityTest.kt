@@ -237,18 +237,22 @@ class PurchaseAtomicityTest {
             try {
                 runBlocking {
                     fixture.resetFile()
+                    val seeded = fixture.open()
+                    val cancelUser = fixture.repository(seeded).initialize().id
+                    assertTrue(fixture.claim(seeded, cancelUser, "wake") is CompleteQuestResult.Awarded)
+                    val before = seeded.walletDao().history(cancelUser)
+                    seeded.close()
                     val driver = GatedSQLiteDriver()
-                    val cancelDb = fixture.openWithDriver(driver)
-                    val cancelUser = fixture.repository(cancelDb).initialize().id
-                    assertTrue(fixture.claim(cancelDb, cancelUser, "wake") is CompleteQuestResult.Awarded)
-                    val before = cancelDb.walletDao().history(cancelUser)
+                    val opened = AtomicReference<io.github.tavantuan24.asalife.data.local.AsaLifeDatabase>()
                     val cancelOp = Uuid.random().toString()
                     val entered = CompletableDeferred<Unit>()
                     val release = CountDownLatch(1)
                     val outcome = AtomicReference("wait")
                     driver.armPurchaseWalletInsert(PurchaseInsertGate(entered, release, outcome))
                     val purchase = async(Dispatchers.IO) {
-                        fixture.shop(cancelDb).purchase(cancelUser, "accessory_bow", cancelOp)
+                        val db = fixture.openWithDriver(driver)
+                        opened.set(db)
+                        fixture.shop(db).purchase(cancelUser, "accessory_bow", cancelOp)
                     }
                     try {
                         withTimeout(10_000) { entered.await() }
@@ -262,7 +266,7 @@ class PurchaseAtomicityTest {
                     }
                     val thrown = runCatching { withTimeout(10_000) { purchase.await() } }.exceptionOrNull()
                     assertTrue(thrown is CancellationException, "expected cancellation, was " + thrown)
-                    cancelDb.close()
+                    opened.get()?.close()
                     val reopened = fixture.open()
                     assertEquals(before, reopened.walletDao().history(cancelUser))
                     assertEquals(null, reopened.inventoryDao().quantity(cancelUser, "accessory_bow"))

@@ -7,7 +7,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 
 class PurchaseInsertGate(
@@ -17,23 +16,38 @@ class PurchaseInsertGate(
     val timeoutMs: Long = 10_000L,
 )
 
+private class ArmedInsert(
+    val table: String,
+    val gate: PurchaseInsertGate,
+)
+
 class GatedSQLiteDriver(
     private val delegate: SQLiteDriver = BundledSQLiteDriver(),
 ) : SQLiteDriver {
-    private val gate = AtomicReference<PurchaseInsertGate?>(null)
+    private val gate = AtomicReference<ArmedInsert?>(null)
 
     override fun open(fileName: String): SQLiteConnection = GatedConnection(delegate.open(fileName), this)
 
     fun armPurchaseWalletInsert(value: PurchaseInsertGate) {
-        check(gate.compareAndSet(null, value)) { "purchase insert gate is already armed" }
+        arm("wallet_transactions", value)
     }
 
-    internal fun consumeWalletInsert(sql: String): PurchaseInsertGate? {
+    fun armConsumptionReceiptInsert(value: PurchaseInsertGate) {
+        arm("item_consumptions", value)
+    }
+
+    private fun arm(table: String, value: PurchaseInsertGate) {
+        check(gate.compareAndSet(null, ArmedInsert(table, value))) { "insert gate is already armed" }
+    }
+
+    internal fun consumeInsert(sql: String): PurchaseInsertGate? {
+        val armed = gate.get() ?: return null
         val normalized = sql.lowercase()
-        if (!normalized.contains("insert") || !normalized.contains("wallet_transactions")) {
+        if (!normalized.contains("insert") || !normalized.contains(armed.table)) {
             return null
         }
-        return gate.getAndSet(null)
+        gate.set(null)
+        return armed.gate
     }
 }
 
@@ -83,17 +97,14 @@ private class GatedStatement(
 
     override fun step(): Boolean {
         val result = delegate.step()
-        val armed = driver.consumeWalletInsert(sql)
+        val armed = driver.consumeInsert(sql)
         if (armed != null) {
             armed.entered.complete(Unit)
-            val released = armed.release.await(armed.timeoutMs, TimeUnit.MILLISECONDS)
-            if (!released) {
-                error("purchase insert gate timed out")
-            }
+            awaitRelease(armed)
             when (armed.outcome.get()) {
-                "cancel" -> throw CancellationException("purchase cancelled")
-                "abort" -> error("purchase insert gate aborted")
-                else -> error("purchase insert gate released without a decision")
+                "cancel" -> Thread.currentThread().interrupt()
+                "abort" -> error("insert gate aborted")
+                else -> error("insert gate released without a decision")
             }
         }
         return result
@@ -104,4 +115,19 @@ private class GatedStatement(
     override fun clearBindings() = delegate.clearBindings()
 
     override fun close() = delegate.close()
+
+    private fun awaitRelease(armed: PurchaseInsertGate) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(armed.timeoutMs)
+        while (true) {
+            val remainingNs = deadline - System.nanoTime()
+            if (remainingNs <= 0L) error("insert gate timed out")
+            try {
+                if (armed.release.await(remainingNs, TimeUnit.NANOSECONDS)) return
+            } catch (_: InterruptedException) {
+                // The cancelled job may interrupt this worker. Keep waiting so the
+                // statement returns normally and Room observes the job cancellation.
+                Thread.currentThread().interrupt()
+            }
+        }
+    }
 }

@@ -86,6 +86,7 @@ class QuestsViewModel(
         viewModelScope.launch {
             try {
                 val result = completeQuest(id, questId, displayedDate, attemptId)
+                if (generation != dayGeneration) return@launch
                 message = QuestMessages.forResult(result)
                 if (result is CompleteQuestResult.Awarded) {
                     character.onQuestAwarded(result.transactionId)
@@ -105,11 +106,13 @@ class QuestsViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
-                message = QuestMessages.ACTION_ERROR
+                if (generation == dayGeneration) {
+                    message = QuestMessages.ACTION_ERROR
+                }
             } finally {
                 actionBusy = false
                 busyQuestId = null
-                if (loaded && generation == dayGeneration) {
+                if (loaded) {
                     publish()
                 }
             }

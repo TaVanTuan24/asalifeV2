@@ -12,17 +12,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaMotion
 import io.github.tavantuan24.asalife.art.AsaMotionFrame
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
@@ -32,9 +36,16 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.asa_eating_description
 import io.github.tavantuan24.asalife.resources.asa_tap_action
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import org.jetbrains.compose.resources.stringResource
+
+val AsaMotionSampleKey = SemanticsPropertyKey<String>("AsaMotionSample")
+var SemanticsPropertyReceiver.asaMotionSample by AsaMotionSampleKey
+
+fun AsaMotionFrame.encodedSample(): String =
+    "$scale|$translateYDp|$eyesClosed|$foodOffsetDp"
 
 @Composable
 fun AsaCharacterStage(
@@ -53,12 +64,7 @@ fun AsaCharacterStage(
 ) {
     val expression = presentation.animation.expression
     val eatingKey = presentation.animation.eatingAssetKey
-    val scale = androidx.compose.runtime.rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val frame = if (!motionAllowed || scale <= 0f) {
-        AsaMotionFrame.Still
-    } else {
-        AsaMotion.frame(0L, expression, eatingKey, true)
-    }
+    val frame = rememberAsaMotionFrame(motionAllowed, expression, eatingKey)
     val stateText = asaDescription(expression)
     val action = stringResource(Res.string.asa_tap_action)
     val worn = listOfNotNull(outfitName, accessoryName, decorationName).joinToString(", ")
@@ -85,6 +91,12 @@ fun AsaCharacterStage(
                     contentDescription = description
                 },
         ) {
+            Box(
+                Modifier
+                    .testTag("asa_motion")
+                    .size(48.dp)
+                    .semantics { asaMotionSample = frame.encodedSample() },
+            )
             Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
             AsaRoom(decorationAssetKey = decorationAssetKey, modifier = Modifier.size(width, height)) {
                 AsaCharacter(
@@ -104,3 +116,57 @@ fun AsaCharacterStage(
         }
     }
 }
+
+@Composable
+private fun rememberAsaMotionFrame(
+    motionAllowed: Boolean,
+    expression: AsaExpression,
+    eatingKey: String?,
+): AsaMotionFrame {
+    var frame by remember { mutableStateOf(AsaMotionFrame.Still) }
+    val epochs = remember { intArrayOf(0) }
+    LaunchedEffect(motionAllowed, expression, eatingKey) {
+        val epoch = ++epochs[0]
+        fun ownsFrame() = epochs[0] == epoch
+        if (!motionAllowed) {
+            if (ownsFrame()) frame = AsaMotionFrame.Still
+            return@LaunchedEffect
+        }
+        coroutineContext.motionScale()
+        snapshotFlow { coroutineContext.motionScale() }.collectLatest { scale ->
+            if (!ownsFrame()) return@collectLatest
+            if (scale <= 0f) {
+                frame = AsaMotionFrame.Still
+                return@collectLatest
+            }
+            var lastNanos = 0L
+            var elapsedMs = 0.0
+            while (isActive && ownsFrame()) {
+                val liveScale = coroutineContext.motionScale()
+                if (liveScale <= 0f) {
+                    frame = AsaMotionFrame.Still
+                    snapshotFlow { coroutineContext.motionScale() }.first { it > 0f }
+                    lastNanos = 0L
+                    elapsedMs = 0.0
+                    continue
+                }
+                withInfiniteAnimationFrameNanos { now ->
+                    if (!ownsFrame()) return@withInfiniteAnimationFrameNanos
+                    if (lastNanos == 0L) {
+                        lastNanos = now
+                        frame = AsaMotion.frame(0L, expression, eatingKey, true)
+                    } else {
+                        val deltaMs = (now - lastNanos).coerceAtLeast(0L) / 1_000_000.0
+                        lastNanos = now
+                        elapsedMs += deltaMs * liveScale.toDouble()
+                        frame = AsaMotion.frame(elapsedMs.toLong(), expression, eatingKey, true)
+                    }
+                }
+            }
+        }
+    }
+    return frame
+}
+
+private fun kotlin.coroutines.CoroutineContext.motionScale(): Float =
+    this[MotionDurationScale]?.scaleFactor ?: 1f
