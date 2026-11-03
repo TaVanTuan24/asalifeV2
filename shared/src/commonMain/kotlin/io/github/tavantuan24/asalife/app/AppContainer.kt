@@ -1,17 +1,45 @@
 package io.github.tavantuan24.asalife.app
 
+import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.ShopRepository
+import io.github.tavantuan24.asalife.domain.repository.WalletRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.SpeechEngine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 class AppContainer(
     val profileRepository: ProfileRepository,
+    val questRepository: QuestRepository,
+    val walletRepository: WalletRepository,
+    val shopRepository: ShopRepository,
+    val companionRepository: CompanionRepository,
+    val observeWallet: ObserveWalletUseCase,
+    val completeQuest: CompleteQuestUseCase,
+    val purchaseItem: PurchaseItemUseCase,
+    val equipItem: EquipItemUseCase,
+    val localDayObserver: LocalDayObserver,
     val timeEnvironment: TimeEnvironment,
     val alarmScheduler: AlarmScheduler,
     val overlayController: OverlayController,
     val speechEngine: SpeechEngine,
     val companionChatGateway: CompanionChatGateway,
-)
+) {
+    private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()
+
+    fun notifyTimeChanged() {
+        timeChangeEvents.tryEmit(Unit)
+    }
+}

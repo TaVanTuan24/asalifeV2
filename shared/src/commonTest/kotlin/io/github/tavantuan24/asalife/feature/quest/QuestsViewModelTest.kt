@@ -1,0 +1,227 @@
+package io.github.tavantuan24.asalife.feature.quest
+
+import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
+import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.QuestAttempt
+import io.github.tavantuan24.asalife.domain.model.QuestDefinition
+import io.github.tavantuan24.asalife.domain.model.QuestStatus
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.WalletRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class QuestsViewModelTest {
+    @Test
+    fun loadingEmptyAndRetry_followRepositoryAndCancelSafely() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = CompletableDeferred<Unit>()
+            var fail = false
+            val quests = fakeQuests(emptyMap())
+            val viewModel = model(gate, { fail }, quests)
+            runCurrent()
+            assertEquals(QuestsUiState.Loading, viewModel.state.value)
+            gate.complete(Unit)
+            viewModel.onResume()
+            runCurrent()
+            assertTrue(viewModel.state.value is QuestsUiState.Empty)
+            fail = true
+            viewModel.retry()
+            runCurrent()
+            assertEquals(QuestsUiState.Error, viewModel.state.value)
+            assertFalse(viewModel.state.value.toString().contains("database unavailable"))
+            fail = false
+            viewModel.retry()
+            viewModel.onResume()
+            runCurrent()
+            assertTrue(viewModel.state.value is QuestsUiState.Empty)
+            viewModel.viewModelScope.cancel()
+            runCurrent()
+            assertFalse(viewModel.state.value is QuestsUiState.Error)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun tenTaps_reuseDisplayedAttemptAndRefreshFromRoom() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val date = LocalDate.parse("2026-11-03")
+            val flows = mutableMapOf(date to MutableStateFlow(listOf(sample(date, false))))
+            val calls = mutableListOf<String>()
+            val hold = CompletableDeferred<CompleteQuestResult>()
+            val balance = MutableStateFlow(50L)
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = snap()
+                override fun observeDay(userId: String, date: LocalDate): Flow<List<DailyQuest>> =
+                    flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, false))) }
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String): CompleteQuestResult {
+                    calls += attemptId
+                    return hold.await()
+                }
+            }
+            val viewModel = model(CompletableDeferred<Unit>().also { it.complete(Unit) }, { false }, quests, balance)
+            viewModel.onResume()
+            runCurrent()
+            val content = viewModel.state.value as QuestsUiState.Content
+            repeat(10) { viewModel.onComplete("wake", "attempt-1", content.date) }
+            runCurrent()
+            assertEquals(listOf("attempt-1"), calls)
+            assertEquals(50L, (viewModel.state.value as QuestsUiState.Content).balance)
+            hold.complete(CompleteQuestResult.Awarded("tx", 30L))
+            runCurrent()
+            assertEquals(50L, (viewModel.state.value as QuestsUiState.Content).balance)
+            assertEquals("Bạn nhận được 30 xu.", (viewModel.state.value as QuestsUiState.Content).message)
+            balance.value = 80L
+            flows.getValue(date).value = listOf(sample(date, true))
+            runCurrent()
+            val updated = viewModel.state.value as QuestsUiState.Content
+            assertEquals(80L, updated.balance)
+            assertTrue(updated.quests.single().completedToday)
+            assertTrue(updated.quests.single().limitReached)
+            assertFalse(updated.quests.single().canComplete)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun dayAndZoneChanges_refreshWhileVisibleAndOnResume() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var instant = Instant.parse("2026-11-03T12:00:00Z")
+            val clock = object : Clock { override fun now() = instant }
+            val time = TimeEnvironment(clock, TimeZoneProvider { TimeZone.UTC })
+            val flows = mutableMapOf<LocalDate, MutableStateFlow<List<DailyQuest>>>()
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = time.snapshot()
+                override fun observeDay(userId: String, date: LocalDate) =
+                    flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, false))) }
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String) =
+                    CompleteQuestResult.Awarded("tx", 30L)
+            }
+            val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+            val viewModel = QuestsViewModel(
+                profile(),
+                quests,
+                CompleteQuestUseCase(quests),
+                ObserveWalletUseCase(wallet(MutableStateFlow(50L))),
+                LocalDayObserver(time),
+                refreshes,
+            )
+            viewModel.onResume()
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-03"), (viewModel.state.value as QuestsUiState.Content).date)
+            instant = Instant.parse("2026-11-04T00:00:00Z")
+            refreshes.tryEmit(Unit)
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-04"), (viewModel.state.value as QuestsUiState.Content).date)
+            flows.getValue(LocalDate.parse("2026-11-03")).value = listOf(sample(LocalDate.parse("2026-11-03"), true))
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-04"), (viewModel.state.value as QuestsUiState.Content).date)
+            viewModel.onPause()
+            instant = Instant.parse("2026-11-05T00:00:00Z")
+            advanceTimeBy(48L * 60L * 60L * 1000L)
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-04"), (viewModel.state.value as QuestsUiState.Content).date)
+            viewModel.onResume()
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-05"), (viewModel.state.value as QuestsUiState.Content).date)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun snap(): TimeSnapshot {
+        val instant = Instant.parse("2026-11-03T12:00:00Z")
+        val zone = TimeZone.UTC
+        return TimeSnapshot(instant, zone, instant.toLocalDateTime(zone).date)
+    }
+
+    private fun sample(date: LocalDate, claimed: Boolean) = DailyQuest(
+        QuestDefinition("wake", "Thức dậy", "WAKE", 30L, 1, true),
+        QuestAttempt("attempt-1", "wake", date, 1, if (claimed) QuestStatus.CLAIMED else QuestStatus.AVAILABLE),
+        if (claimed) 1 else 0,
+        if (claimed) 30L else 0L,
+    )
+
+    private fun profile() = object : ProfileRepository {
+        override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
+        override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
+    }
+
+    private fun wallet(balance: MutableStateFlow<Long>) = object : WalletRepository {
+        override fun observeBalance(userId: String) = balance
+        override fun observeHistory(userId: String) = emptyFlow<List<io.github.tavantuan24.asalife.domain.model.WalletTransaction>>()
+    }
+
+    private fun model(
+        gate: CompletableDeferred<Unit>,
+        fail: () -> Boolean,
+        quests: QuestRepository,
+        balance: MutableStateFlow<Long> = MutableStateFlow(50L),
+    ): QuestsViewModel {
+        val profiles = object : ProfileRepository {
+            override suspend fun initialize(): UserProfile {
+                gate.await()
+                if (fail()) error("database unavailable")
+                return UserProfile("user", "Bạn", "UNSET", 1L)
+            }
+            override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
+        }
+        return QuestsViewModel(
+            profiles,
+            quests,
+            CompleteQuestUseCase(quests),
+            ObserveWalletUseCase(wallet(balance)),
+            LocalDayObserver(TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })),
+            MutableSharedFlow(),
+        )
+    }
+
+    private fun fakeQuests(map: Map<LocalDate, List<DailyQuest>>) = object : QuestRepository {
+        override suspend fun prepareDay(userId: String) = snap()
+        override fun observeDay(userId: String, date: LocalDate) = MutableStateFlow(map[date].orEmpty())
+        override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String) =
+            CompleteQuestResult.InvalidQuest
+    }
+}

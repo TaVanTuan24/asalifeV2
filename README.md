@@ -1,6 +1,6 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 0 is the Android foundation: Compose Multiplatform shell, Room database, and a placeholder Asa. There is no quest, shop, alarm, or chat behavior yet.
+Vietnamese life-companion app. Sprint 1 is the persistent core loop: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, and an outfit that stays equipped after the database is reopened. Alarms, overlay, and chat AI are not implemented.
 
 ## Open and build
 
@@ -58,11 +58,13 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 1, exported to `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json`.
+Room database `AsaLifeDatabase`, schema version 2. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Version 2 is exported beside it.
 
-Two tables: `user_profiles` and `wallet_transactions`. There is no balance column. The Home coin total is `SUM(amountSigned)`. The first launch inserts one profile named Bạn and one +50 gift with key `gift:<profileId>:new-user-v1`, in a single immediate writer transaction. Later launches keep the same profile id, gift id, and timestamp.
+Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
-Android opens `asalife.db` under the app databases directory with `BundledSQLiteDriver`. Daily dates are not used yet. `TimeEnvironment` snapshots `kotlin.time.Clock` and `kotlinx.datetime.TimeZone` together so later quest logic can be tested without the wall clock.
+The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten shop rows. Only `accessory_bow` (80 xu) and `outfit_sakura` (150 xu) are enabled. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
+
+Daily quests use the user's local calendar date from an injectable `TimeEnvironment` (`kotlin.time.Clock` plus `kotlinx.datetime.TimeZone`). The reward key is `reward:<userId>:<questId>:<yyyy-MM-dd>:1` and does not include the zone. The three seeded quests pay 30, 20, and 50, so the daily reward budget is 100, separate from the gift. Purchases use `purchase:<userId>:<operationId>` and grant inventory in the same writer transaction.
 
 ## Signing
 
@@ -83,6 +85,29 @@ Goldens live in `androidApp/src/test/screenshots/` and are verified by default. 
 `scripts/verify.sh` and CI never pass the record flag.
 
 Per-zone copies of JUnit XML, HTML reports, and render output are written under `build/verification/`.
+
+## Sprint 1 checklist
+
+- Schema v2 and a tested migration from the Sprint 0 profile and gift
+- Quests tab: Thức dậy, Bắt đầu ngày, Mục tiêu cá nhân, with local-day state
+- Wallet balance derived from the transaction log
+- Shop: buy Nơ hồng or Váy hoa anh đào, equip from Kho đồ, Home sprite updates and survives reopen
+- Host tests for rewards, caps, midnight, DST, concurrent purchase, and file reopen
+- Gate 1 Compose flow and Roborazzi goldens for Quests, Shop, and Home with the sakura outfit
+
+Record Sprint 1 goldens only on purpose, then inspect the PNGs:
+
+```bash
+./gradlew --no-daemon :androidApp:testDebugUnitTest \
+  --tests io.github.tavantuan24.asalife.Sprint1RenderTest \
+  -PtestTz=UTC -Proborazzi.test.record=true --rerun-tasks
+```
+
+Goldens: `androidApp/src/test/screenshots/quests_light.png`, `quests_dark.png`, `shop_light.png`, `shop_dark_large_font.png`, `home_outfit_light.png`, `home_outfit_dark.png`.
+
+Host verification expects 64 shared tests and 19 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles. `scripts/verify.sh` deletes the current zone archive before copying fresh reports.
+
+Not in this sprint: focus timer, daily review, full catalog UI, alarms, overlay, chat, network, or API keys. Onboarding remains later. Device installation is still pending.
 
 ## Sprint 0 checklist
 

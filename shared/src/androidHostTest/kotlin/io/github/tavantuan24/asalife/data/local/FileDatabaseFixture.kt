@@ -18,13 +18,14 @@ class FileDatabaseFixture : Closeable {
     val directory: File = Files.createTempDirectory("asalife-db").toFile()
     val databaseFile: File = File(directory, "asalife.db")
     var epochMillis: Long = 1_700_000_000_000L
+    var zoneId: String = "UTC"
     private val databases = mutableListOf<AsaLifeDatabase>()
 
     val time: TimeEnvironment = TimeEnvironment(
         clock = object : Clock {
             override fun now(): Instant = Instant.fromEpochMilliseconds(epochMillis)
         },
-        timeZoneProvider = TimeZoneProvider { TimeZone.UTC },
+        timeZoneProvider = TimeZoneProvider { TimeZone.of(zoneId) },
     )
 
     fun open(): AsaLifeDatabase {
@@ -39,6 +40,13 @@ class FileDatabaseFixture : Closeable {
     }
 
     fun repository(database: AsaLifeDatabase): ProfileRepository = RoomProfileRepository(database, time)
+
+    fun resetFile() {
+        closeDatabases()
+        databaseFile.delete()
+        java.io.File(databaseFile.path + "-wal").delete()
+        java.io.File(databaseFile.path + "-shm").delete()
+    }
 
     fun closeDatabases() {
         databases.toList().forEach { database ->

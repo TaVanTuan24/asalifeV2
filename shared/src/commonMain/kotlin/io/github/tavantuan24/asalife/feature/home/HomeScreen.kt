@@ -17,20 +17,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.asa_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_celebrating_description
+import io.github.tavantuan24.asalife.resources.asa_equipped_description
 import io.github.tavantuan24.asalife.resources.asa_happy_description
 import io.github.tavantuan24.asalife.resources.asa_idle_description
+import io.github.tavantuan24.asalife.resources.asa_outfit_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_sleepy_description
 import io.github.tavantuan24.asalife.resources.asa_talking_description
 import io.github.tavantuan24.asalife.resources.coin_balance
 import io.github.tavantuan24.asalife.resources.data_error
 import io.github.tavantuan24.asalife.resources.empty_profile
+import io.github.tavantuan24.asalife.resources.home_accessory
 import io.github.tavantuan24.asalife.resources.home_greeting
+import io.github.tavantuan24.asalife.resources.home_outfit
 import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.title_alarms
@@ -77,43 +83,82 @@ fun HomeScreen(
                 Text(stringResource(Res.string.data_error), style = MaterialTheme.typography.bodyLarge)
                 RetryButton(onRetry)
             }
-            is HomeUiState.Content -> {
-                val expression = AssetCatalog.expressionFor(AsaExpression.IDLE.assetKey)
-                Text(
-                    text = stringResource(Res.string.home_greeting, state.profile.displayName),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                AsaCharacter(
-                    expression = expression,
-                    outfitAssetKey = AssetCatalog.DEFAULT_OUTFIT,
-                    modifier = Modifier.size(width = 220.dp, height = 260.dp),
-                    contentDescription = asaDescription(expression),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Button(
-                        onClick = onOpenAlarms,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(Res.string.title_alarms))
-                    }
-                    Button(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(Res.string.title_settings))
-                    }
-                }
-            }
+            is HomeUiState.Content -> HomeContent(state, onOpenAlarms, onOpenSettings)
         }
+    }
+}
+
+@Composable
+private fun HomeContent(
+    state: HomeUiState.Content,
+    onOpenAlarms: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val expression = AssetCatalog.expressionFor(AsaExpression.IDLE.assetKey)
+    val description = characterDescription(state, expression)
+    Text(
+        text = stringResource(Res.string.home_greeting, state.profile.displayName),
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+    Text(
+        text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.testTag("coin_balance"),
+    )
+    state.equippedOutfitName?.let { name ->
+        Text(
+            text = stringResource(Res.string.home_outfit, name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+    state.equippedAccessoryName?.let { name ->
+        Text(
+            text = stringResource(Res.string.home_accessory, name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+    AsaCharacter(
+        expression = expression,
+        outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+        accessoryAssetKey = state.equippedAccessoryAssetKey,
+        modifier = Modifier
+            .size(width = 220.dp, height = 260.dp)
+            .testTag("asa_character"),
+        contentDescription = description,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Button(
+            onClick = onOpenAlarms,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(Res.string.title_alarms))
+        }
+        Button(
+            onClick = onOpenSettings,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(Res.string.title_settings))
+        }
+    }
+}
+
+@Composable
+private fun characterDescription(state: HomeUiState.Content, expression: AsaExpression): String {
+    val outfit = state.equippedOutfitName
+    val accessory = state.equippedAccessoryName
+    return when {
+        outfit != null && accessory != null ->
+            stringResource(Res.string.asa_outfit_accessory_description, outfit, accessory)
+        outfit != null -> stringResource(Res.string.asa_equipped_description, outfit)
+        accessory != null -> stringResource(Res.string.asa_accessory_description, accessory)
+        else -> asaDescription(expression)
     }
 }
 

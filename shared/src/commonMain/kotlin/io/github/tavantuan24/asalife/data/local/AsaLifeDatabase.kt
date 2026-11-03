@@ -3,14 +3,34 @@ package io.github.tavantuan24.asalife.data.local
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import io.github.tavantuan24.asalife.data.local.dao.CompanionDao
+import io.github.tavantuan24.asalife.data.local.dao.InventoryDao
 import io.github.tavantuan24.asalife.data.local.dao.ProfileDao
+import io.github.tavantuan24.asalife.data.local.dao.QuestDao
+import io.github.tavantuan24.asalife.data.local.dao.SettingsDao
+import io.github.tavantuan24.asalife.data.local.dao.ShopDao
 import io.github.tavantuan24.asalife.data.local.dao.WalletDao
+import io.github.tavantuan24.asalife.data.local.entity.AppSettingsEntity
+import io.github.tavantuan24.asalife.data.local.entity.CompanionStateEntity
+import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
+import io.github.tavantuan24.asalife.data.local.entity.QuestDefinitionEntity
+import io.github.tavantuan24.asalife.data.local.entity.QuestProgressEntity
+import io.github.tavantuan24.asalife.data.local.entity.ShopItemEntity
 import io.github.tavantuan24.asalife.data.local.entity.UserProfileEntity
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
 
 @Database(
-    entities = [UserProfileEntity::class, WalletTransactionEntity::class],
-    version = 1,
+    entities = [
+        UserProfileEntity::class,
+        WalletTransactionEntity::class,
+        AppSettingsEntity::class,
+        CompanionStateEntity::class,
+        QuestDefinitionEntity::class,
+        QuestProgressEntity::class,
+        ShopItemEntity::class,
+        InventoryEntryEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)
@@ -18,4 +38,14 @@ abstract class AsaLifeDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
 
     abstract fun walletDao(): WalletDao
+
+    abstract fun settingsDao(): SettingsDao
+
+    abstract fun companionDao(): CompanionDao
+
+    abstract fun questDao(): QuestDao
+
+    abstract fun shopDao(): ShopDao
+
+    abstract fun inventoryDao(): InventoryDao
 }

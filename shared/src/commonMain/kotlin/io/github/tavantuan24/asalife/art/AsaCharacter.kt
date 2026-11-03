@@ -27,6 +27,11 @@ private val Blush = Color(0xFFF2A3B5)
 private val Ink = Color(0xFF2C2140)
 private val Dress = Color(0xFF8E7CC3)
 private val Trim = Color(0xFFF2B6C6)
+private val Sakura = Color(0xFFF48FB1)
+private val SakuraDeep = Color(0xFFC2185B)
+private val Petal = Color(0xFFFFF8FB)
+private val BowPink = Color(0xFFFF6FA5)
+private val BowKnot = Color(0xFFAD1457)
 private val Star = Color(0xFFFFC857)
 private val Mouth = Color(0xFF6B3A4A)
 
@@ -170,9 +175,22 @@ private fun drawBaseLayer(canvas: AsaCanvas, expression: AsaExpression) {
 
 private fun drawOutfitLayer(canvas: AsaCanvas, outfitKey: String) {
     when (outfitKey) {
-        AssetCatalog.DEFAULT_OUTFIT -> drawDefaultDress(canvas)
+        AssetCatalog.SAKURA_OUTFIT -> drawSakuraDress(canvas)
         else -> drawDefaultDress(canvas)
     }
+}
+
+private fun drawSakuraDress(canvas: AsaCanvas) {
+    canvas.roundRect(60f, 132f, 80f, 96f, 30f, Sakura)
+    canvas.roundRect(74f, 132f, 52f, 18f, 8f, SakuraDeep)
+    canvas.circle(76f, 178f, 7f, Petal)
+    canvas.circle(100f, 194f, 8f, Petal)
+    canvas.circle(124f, 178f, 7f, Petal)
+    canvas.circle(76f, 178f, 2.4f, SakuraDeep)
+    canvas.circle(100f, 194f, 2.6f, SakuraDeep)
+    canvas.circle(124f, 178f, 2.4f, SakuraDeep)
+    canvas.circle(88f, 164f, 4f, Petal)
+    canvas.circle(112f, 160f, 4f, Petal)
 }
 
 private fun drawDefaultDress(canvas: AsaCanvas) {
@@ -226,8 +244,10 @@ private fun openEye(canvas: AsaCanvas, cx: Float) {
 }
 
 private fun drawAccessoryLayer(canvas: AsaCanvas, accessoryKey: String) {
-    if (accessoryKey.isEmpty()) {
-        return
+    if (accessoryKey == AssetCatalog.BOW_ACCESSORY) {
+        canvas.oval(76f, 48f, 26f, 16f, BowPink)
+        canvas.oval(124f, 48f, 26f, 16f, BowPink)
+        canvas.circle(100f, 48f, 7f, BowKnot)
+        canvas.roundRect(96f, 52f, 8f, 16f, 3f, BowKnot)
     }
-    canvas.circle(100f, 40f, 0f, Color.Transparent)
 }

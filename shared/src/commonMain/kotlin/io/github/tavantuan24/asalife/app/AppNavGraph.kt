@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
@@ -9,6 +10,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -19,6 +21,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
@@ -34,8 +39,10 @@ import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
+import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopScreen
+import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.tab_chat
 import io.github.tavantuan24.asalife.resources.tab_home
@@ -66,7 +73,7 @@ fun AppNavGraph(
         NavHost(
             navController = navController,
             startDestination = Home,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable<Home> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -80,8 +87,61 @@ fun AppNavGraph(
                     onOpenSettings = { navController.navigate(Settings) },
                 )
             }
-            composable<Quests> { QuestsScreen() }
-            composable<Shop> { ShopScreen() }
+            composable<Quests> { entry ->
+                val viewModel = viewModel(viewModelStoreOwner = entry) {
+                    QuestsViewModel(
+                        profileRepository = container.profileRepository,
+                        questRepository = container.questRepository,
+                        completeQuest = container.completeQuest,
+                        observeWallet = container.observeWallet,
+                        localDayObserver = container.localDayObserver,
+                        timeChanges = container.timeChanges,
+                    )
+                }
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                DisposableEffect(lifecycle, viewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                            Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                            else -> Unit
+                        }
+                    }
+                    lifecycle.addObserver(observer)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        viewModel.onResume()
+                    }
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        viewModel.onPause()
+                    }
+                }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                QuestsScreen(
+                    state = state,
+                    onComplete = viewModel::onComplete,
+                    onRetry = viewModel::retry,
+                )
+            }
+            composable<Shop> { entry ->
+                val viewModel = viewModel(viewModelStoreOwner = entry) {
+                    ShopViewModel(
+                        profileRepository = container.profileRepository,
+                        shopRepository = container.shopRepository,
+                        purchaseItem = container.purchaseItem,
+                        equipItem = container.equipItem,
+                        observeWallet = container.observeWallet,
+                        savedStateHandle = entry.savedStateHandle,
+                    )
+                }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                ShopScreen(
+                    state = state,
+                    onBuy = viewModel::buy,
+                    onEquip = viewModel::equip,
+                    onRetry = viewModel::retry,
+                )
+            }
             composable<Chat> { ChatScreen() }
             composable<Alarms> { AlarmsScreen(onBack = { navController.popBackStack() }) }
             composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }

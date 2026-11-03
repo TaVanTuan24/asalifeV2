@@ -1,0 +1,24 @@
+package io.github.tavantuan24.asalife.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
+
+@Entity(
+    tableName = "app_settings",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userId"],
+            onUpdate = ForeignKey.NO_ACTION,
+            onDelete = ForeignKey.NO_ACTION,
+        ),
+    ],
+)
+data class AppSettingsEntity(
+    @PrimaryKey val userId: String,
+    val onboardingComplete: Boolean,
+    val soundEnabled: Boolean,
+    val themeChoice: String,
+)

@@ -31,6 +31,12 @@ class RoomProfileRepository(
                         createdAt = row.createdAt,
                     ),
                     coinBalance = row.coinBalance,
+                    equippedOutfitId = row.equippedOutfitId,
+                    equippedOutfitName = row.equippedOutfitName,
+                    equippedOutfitAssetKey = row.equippedOutfitAssetKey,
+                    equippedAccessoryId = row.equippedAccessoryId,
+                    equippedAccessoryName = row.equippedAccessoryName,
+                    equippedAccessoryAssetKey = row.equippedAccessoryAssetKey,
                 )
             }
         }

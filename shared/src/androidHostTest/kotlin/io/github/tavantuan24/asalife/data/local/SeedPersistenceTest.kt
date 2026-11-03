@@ -179,49 +179,43 @@ class SeedPersistenceTest {
         val database = fixture.open()
         val repository = fixture.repository(database)
         val profile = repository.initialize()
-        database.walletDao().insert(extra(profile.id, -80L, "test:debit"))
-        database.walletDao().insert(extra(profile.id, 7L, "test:credit"))
-        assertEquals(-23L, database.walletDao().balance(profile.id))
+        database.walletDao().insert(extra(profile.id, -10L, "test:debit").copy(createdAt = profile.createdAt + 1))
+        database.walletDao().insert(extra(profile.id, 7L, "test:credit").copy(createdAt = profile.createdAt + 2))
+        assertEquals(47L, database.walletDao().balance(profile.id))
+        val history = database.walletDao().history(profile.id)
+        assertEquals(listOf(50L, -10L, 7L), history.map { it.amountSigned })
+        assertEquals(listOf(SeedData.GIFT_TYPE, "ADJUST", "ADJUST"), history.map { it.type })
         val snapshot = repository.observeHome().first()
         assertNotNull(snapshot)
-        assertEquals(-23L, snapshot.coinBalance)
+        assertEquals(47L, snapshot.coinBalance)
         assertEquals(profile.id, snapshot.profile.id)
     }
 
     @Test
-    fun schemaV1_containsTwoTablesAndNoBalanceColumn() = runBlocking {
-        val database = fixture.open()
-        fixture.repository(database).initialize()
-        val userVersion = database.useWriterConnection { connection -> connection.longOf("PRAGMA user_version") }
-        assertEquals(1L, userVersion)
-        val tables = database.useWriterConnection { connection ->
-            connection.textsOf(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table'",
-            )
-        }.toSet()
+    fun schemaV1_containsTwoTablesAndNoBalanceColumn() {
+        val file = File(fixture.directory, "v1-only.db")
+        SchemaDatabaseFixture.createV1(file)
+        assertEquals(1L, SchemaDatabaseFixture.queryLong(file, "PRAGMA user_version"))
+        val tables = SchemaDatabaseFixture.queryTexts(
+            file,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table'",
+        ).toSet()
         assertEquals(setOf("user_profiles", "wallet_transactions"), tables)
-        val columns = database.useWriterConnection { connection ->
-            connection.textsOf("SELECT name FROM pragma_table_info('wallet_transactions')")
-        }
+        val columns = SchemaDatabaseFixture.queryTexts(file, "SELECT name FROM pragma_table_info('wallet_transactions')")
         assertTrue("amountSigned" in columns)
         assertTrue("balance" !in columns)
         assertTrue("questId" in columns)
-        val profileColumns = database.useWriterConnection { connection ->
-            connection.textsOf("SELECT name FROM pragma_table_info('user_profiles')")
-        }
+        val profileColumns = SchemaDatabaseFixture.queryTexts(file, "SELECT name FROM pragma_table_info('user_profiles')")
         assertEquals(listOf("id", "displayName", "preferredMode", "createdAt"), profileColumns)
-        val indexes = database.useWriterConnection { connection ->
-            connection.textsOf("SELECT name FROM pragma_index_list('wallet_transactions')")
-        }
+        val indexes = SchemaDatabaseFixture.queryTexts(file, "SELECT name FROM pragma_index_list('wallet_transactions')")
         assertTrue(indexes.contains("index_wallet_transactions_idempotencyKey"))
         assertTrue(indexes.contains("index_wallet_transactions_userId_createdAt"))
-        val foreignTable = database.useWriterConnection { connection ->
-            connection.textsOf("""SELECT "table" FROM pragma_foreign_key_list('wallet_transactions')""")
-        }
+        val foreignTable = SchemaDatabaseFixture.queryTexts(
+            file,
+            """SELECT "table" FROM pragma_foreign_key_list('wallet_transactions')""",
+        )
         assertEquals(listOf("user_profiles"), foreignTable)
-        val identity = database.useWriterConnection { connection ->
-            connection.textsOf("SELECT identity_hash FROM room_master_table").single()
-        }
+        val identity = SchemaDatabaseFixture.queryTexts(file, "SELECT identity_hash FROM room_master_table").single()
         val schema = File("schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json")
         assertTrue(schema.isFile)
         val schemaText = schema.readText()
@@ -229,6 +223,8 @@ class SeedPersistenceTest {
         assertTrue(schemaText.contains(identity))
         assertTrue(schemaText.contains("user_profiles"))
         assertTrue(schemaText.contains("wallet_transactions"))
+        assertEquals(SchemaDatabaseFixture.DISPLAY_NAME, SchemaDatabaseFixture.queryTexts(file, "SELECT displayName FROM user_profiles").single())
+        assertEquals(listOf("50"), SchemaDatabaseFixture.queryTexts(file, "SELECT amountSigned FROM wallet_transactions"))
     }
 
     private suspend fun assertSuspendFails(block: suspend () -> Unit) {

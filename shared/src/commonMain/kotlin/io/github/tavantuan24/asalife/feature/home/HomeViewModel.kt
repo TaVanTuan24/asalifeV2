@@ -41,6 +41,12 @@ class HomeViewModel(
                         HomeUiState.Content(
                             profile = snapshot.profile,
                             coinBalance = snapshot.coinBalance,
+                            equippedOutfitId = snapshot.equippedOutfitId,
+                            equippedOutfitName = snapshot.equippedOutfitName,
+                            equippedOutfitAssetKey = snapshot.equippedOutfitAssetKey,
+                            equippedAccessoryId = snapshot.equippedAccessoryId,
+                            equippedAccessoryName = snapshot.equippedAccessoryName,
+                            equippedAccessoryAssetKey = snapshot.equippedAccessoryAssetKey,
                         )
                     }
                 }

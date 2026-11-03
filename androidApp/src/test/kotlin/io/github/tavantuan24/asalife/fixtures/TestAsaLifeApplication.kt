@@ -3,10 +3,28 @@ package io.github.tavantuan24.asalife.fixtures
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
+import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
+import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.EquipResult
+import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
+import io.github.tavantuan24.asalife.domain.model.PurchaseResult
+import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.model.WalletTransaction
+import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.ShopRepository
+import io.github.tavantuan24.asalife.domain.repository.WalletRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.platform.UnsupportedAlarmScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.UnsupportedOverlayController
@@ -15,20 +33,32 @@ import io.github.tavantuan24.asalife.platform.UnsupportedSpeechEngine
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 class TestAsaLifeApplication : AsaLifeApplication() {
+    var epochMillis: Long = 1_793_707_200_000L
+    var zoneId: String = "UTC"
+    val controlledTime: TimeEnvironment = TimeEnvironment(
+        clock = object : Clock {
+            override fun now(): Instant = Instant.fromEpochMilliseconds(epochMillis)
+        },
+        timeZoneProvider = TimeZoneProvider { TimeZone.of(zoneId) },
+    )
+
     var databaseDir: File? = null
         private set
 
     override fun createContainer(): AndroidAppContainer {
-        val dir = Files.createTempDirectory("asalife-ui").toFile()
-        databaseDir = dir
+        val dir = databaseDir ?: Files.createTempDirectory("asalife-ui").toFile().also { databaseDir = it }
         return AndroidAppContainer(
             context = this,
             databaseFile = File(dir, "asalife.db"),
+            timeEnvironment = controlledTime,
         )
     }
 
@@ -44,23 +74,58 @@ class TestAsaLifeApplication : AsaLifeApplication() {
  * A second Robolectric sandbox cannot load the bundled native library again.
  */
 class RenderHostApplication : AsaLifeApplication() {
-    override val appContainer: AppContainer = fakeContainer()
-
-    private fun fakeContainer(): AppContainer {
-        val profile = UserProfile(id = "render", displayName = "Bạn", preferredMode = "UNSET", createdAt = 0L)
-        val repository = object : ProfileRepository {
+    override val appContainer: AppContainer = presentationContainer(
+        object : ProfileRepository {
+            private val profile = UserProfile(id = "render", displayName = "Bạn", preferredMode = "UNSET", createdAt = 0L)
             override suspend fun initialize(): UserProfile = profile
-            override fun observeHome(): Flow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?> =
-                flowOf(io.github.tavantuan24.asalife.domain.model.HomeSnapshot(profile, 50L))
-        }
-        val reason = UnsupportedReason.NOT_IN_SPRINT
-        return AppContainer(
-            profileRepository = repository,
-            timeEnvironment = TimeEnvironment(Clock.System, TimeZoneProvider { TimeZone.UTC }),
-            alarmScheduler = UnsupportedAlarmScheduler(reason),
-            overlayController = UnsupportedOverlayController(reason),
-            speechEngine = UnsupportedSpeechEngine(reason),
-            companionChatGateway = UnsupportedCompanionChatGateway(reason),
-        )
+            override fun observeHome(): Flow<HomeSnapshot?> = flowOf(HomeSnapshot(profile, 50L))
+        },
+    )
+}
+
+fun presentationContainer(profileRepository: ProfileRepository): AppContainer {
+    val wallet = object : WalletRepository {
+        override fun observeBalance(userId: String): Flow<Long> = flowOf(0L)
+        override fun observeHistory(userId: String): Flow<List<WalletTransaction>> = emptyFlow()
     }
+    val quests = object : QuestRepository {
+        override suspend fun prepareDay(userId: String): TimeSnapshot = error("unused")
+        override fun observeDay(userId: String, date: LocalDate): Flow<List<DailyQuest>> = emptyFlow()
+        override suspend fun complete(
+            userId: String,
+            questId: String,
+            displayedDate: LocalDate,
+            attemptId: String,
+        ): CompleteQuestResult = error("unused")
+    }
+    val shop = object : ShopRepository {
+        override fun observeShop(userId: String): Flow<ShopSnapshot> = flowOf(
+            ShopSnapshot(0L, emptyList(), emptyList(), CompanionEquipment()),
+        )
+        override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult =
+            error("unused")
+    }
+    val companion = object : CompanionRepository {
+        override fun observeEquipment(userId: String): Flow<CompanionEquipment> = flowOf(CompanionEquipment())
+        override suspend fun equip(userId: String, itemId: String): EquipResult = error("unused")
+    }
+    val time = TimeEnvironment(Clock.System, TimeZoneProvider { TimeZone.UTC })
+    val reason = UnsupportedReason.NOT_IN_SPRINT
+    return AppContainer(
+        profileRepository = profileRepository,
+        questRepository = quests,
+        walletRepository = wallet,
+        shopRepository = shop,
+        companionRepository = companion,
+        observeWallet = ObserveWalletUseCase(wallet),
+        completeQuest = CompleteQuestUseCase(quests),
+        purchaseItem = PurchaseItemUseCase(shop),
+        equipItem = EquipItemUseCase(companion),
+        localDayObserver = LocalDayObserver(time),
+        timeEnvironment = time,
+        alarmScheduler = UnsupportedAlarmScheduler(reason),
+        overlayController = UnsupportedOverlayController(reason),
+        speechEngine = UnsupportedSpeechEngine(reason),
+        companionChatGateway = UnsupportedCompanionChatGateway(reason),
+    )
 }

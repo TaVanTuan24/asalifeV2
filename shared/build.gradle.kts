@@ -82,6 +82,7 @@ kotlin {
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
         }
+        getByName("androidHostTest").resources.srcDir("schemas")
     }
 
     if (linuxHost) {
@@ -227,6 +228,43 @@ tasks.register("verifySprint0Structure") {
         entities.forEach { entity ->
             val fields = ((entity as Map<*, *>)["fields"] as List<*>).map { (it as Map<*, *>)["fieldPath"] as String }
             check("balance" !in fields) { "Schema must not store a balance column" }
+        }
+
+        val schema2 = project.file("schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/2.json")
+        check(schema2.isFile) { "Room schema v2 was not exported to " + schema2.path }
+        val parsed2 = groovy.json.JsonSlurper().parse(schema2) as Map<*, *>
+        val database2 = parsed2["database"] as Map<*, *>
+        check(database2["version"] == 2) { "Schema v2 version was ${database2["version"]}" }
+        val entities2 = database2["entities"] as List<*>
+        val tableNames2 = entities2.map { (it as Map<*, *>)["tableName"] as String }.toSet()
+        check(
+            tableNames2 == setOf(
+                "user_profiles",
+                "wallet_transactions",
+                "app_settings",
+                "companion_states",
+                "quest_definitions",
+                "quest_progress",
+                "shop_items",
+                "inventory_entries",
+            ),
+        ) { "Schema v2 tables were $tableNames2" }
+        entities2.forEach { entity ->
+            val fields = ((entity as Map<*, *>)["fields"] as List<*>).map { (it as Map<*, *>)["fieldPath"] as String }
+            check("balance" !in fields) { "Schema must not store a balance column" }
+        }
+        val indexNames = entities2.flatMap { entity ->
+            ((entity as Map<*, *>)["indices"] as? List<*>).orEmpty().map { (it as Map<*, *>)["name"] as String }
+        }.toSet()
+        listOf(
+            "index_wallet_transactions_idempotencyKey",
+            "index_quest_progress_userId_questId_localDate_attempt",
+            "index_inventory_entries_itemId",
+            "index_companion_states_equippedOutfitId",
+            "index_companion_states_equippedAccessoryId",
+            "index_companion_states_equippedDecorationId",
+        ).forEach { required ->
+            check(required in indexNames) { "Missing index $required in $indexNames" }
         }
 
         if (linuxHost) {

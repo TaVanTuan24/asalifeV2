@@ -8,6 +8,15 @@ No downloaded anime references, third-party character art, or generated alarm au
 
 Drawn with Compose Canvas in shared/src/commonMain/kotlin/io/github/tavantuan24/asalife/art/AsaCharacter.kt. Outfit, base body, face, and accessory are separate drawing layers. The default outfit key is outfit.default.v1. The base key is asa.base.v1. Unknown outfit keys fall back to the default outfit. Unknown accessory keys draw no accessory.
 
+Sprint 1 adds two original Compose layers, also drawn in AsaCharacter.kt:
+
+| Item | Asset key | Drawing |
+| --- | --- | --- |
+| Váy hoa anh đào | outfit.sakura.v1 | Pink dress with simple flower trim |
+| Nơ hồng | accessory.bow.v1 | Pink bow on the hair |
+
+These placeholders are original works created for this project. No downloaded or third-party character art is included.
+
 | Expression | Asset key |
 | --- | --- |
 | Idle | asa.pose.idle.v1 |

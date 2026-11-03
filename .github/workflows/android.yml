@@ -22,9 +22,13 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install SDK packages
-        run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,6 +46,7 @@ jobs:
             build/verification
             androidApp/build/reports
             androidApp/build/outputs/apk/debug/*.apk
+            androidApp/build/outputs/roborazzi
             androidApp/build/test-results
             shared/build/reports
             shared/build/test-results

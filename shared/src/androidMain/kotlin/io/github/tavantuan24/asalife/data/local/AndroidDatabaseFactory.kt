@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.data.local
 import android.content.Context
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -21,5 +22,6 @@ fun createAndroidDatabase(
         name = databaseFile.absolutePath,
     ).setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
+        .addMigrations(Migration1To2)
         .build()
 }

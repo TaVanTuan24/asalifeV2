@@ -2,7 +2,12 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -46,12 +51,16 @@ class NavigationTest {
     @Test
     fun fourTabs_showVietnameseScreensWithoutDuplicateEntries() {
         waitForHome()
-        openTab("tab_quests", "Nhiệm vụ sẽ có trong bản cập nhật sau.", "Xem nhiệm vụ")
-        openTab("tab_quests", "Nhiệm vụ sẽ có trong bản cập nhật sau.", "Xem nhiệm vụ")
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        waitUntilText("Nhiệm vụ hôm nay")
+        waitUntilText("Thức dậy")
+        composeRule.onNodeWithTag("tab_quests").performClick()
         assertEquals(1, routeCount<Quests>())
         assertEquals(1, routeCount<Home>())
-        openTab("tab_shop", "Cửa hàng sẽ sớm mở cửa.", "Xem vật phẩm")
-        openTab("tab_shop", "Cửa hàng sẽ sớm mở cửa.", "Xem vật phẩm")
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitUntilText("Nơ hồng")
+        waitUntilText("Kho đồ")
+        composeRule.onNodeWithTag("tab_shop").performClick()
         assertEquals(1, routeCount<Shop>())
         openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
         openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
@@ -121,7 +130,7 @@ class NavigationTest {
     fun backFromOtherTab_returnsHomeThenExits() {
         waitForHome()
         composeRule.onNodeWithTag("tab_shop").performClick()
-        composeRule.onNodeWithText("Cửa hàng sẽ sớm mở cửa.").assertIsDisplayed()
+        waitUntilText("Kho đồ")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
@@ -129,6 +138,43 @@ class NavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         assertTrue(composeRule.activity.isFinishing)
+    }
+
+
+    @Test
+    fun detailTopBar_consumesSystemInsetsOnce() {
+        waitForHome()
+        val density = composeRule.density.density
+        applyStatusBar((24f * density).toInt())
+        composeRule.onNodeWithText("Báo thức").performClick()
+        waitUntilText("Tính năng báo thức đang được chuẩn bị.")
+        val withInset = topBarHeight()
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForHome()
+        applyStatusBar(0)
+        composeRule.onNodeWithText("Cài đặt").performClick()
+        waitUntilText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.")
+        val withoutInset = topBarHeight()
+        org.junit.Assert.assertEquals(withInset, withoutInset, 1f)
+        org.junit.Assert.assertEquals(64f, withInset, 1f)
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+    }
+
+    private fun applyStatusBar(px: Int) {
+        val decor = composeRule.activity.window.decorView
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, px, 0, 0))
+            .build()
+        ViewCompat.dispatchApplyWindowInsets(decor, insets)
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+    }
+
+    private fun topBarHeight(): Float {
+        val bounds = composeRule.onNodeWithTag("detail_top_bar").getUnclippedBoundsInRoot()
+        return (bounds.bottom - bounds.top).value
     }
 
     private fun openTab(tag: String, body: String, action: String) {

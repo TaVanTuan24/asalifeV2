@@ -41,4 +41,15 @@ class AssetCatalogTest {
         assertEquals(AsaExpression.TALKING, AssetCatalog.expressionFor(AsaExpression.TALKING.assetKey))
         assertEquals(AssetCatalog.BASE_KEY, AssetCatalog.BASE_KEY)
     }
+
+    @Test
+    fun wearableKeys_resolveWithoutChangingUnknownFallbacks() {
+        assertEquals(AssetCatalog.SAKURA_OUTFIT, AssetCatalog.resolveOutfitKey(AssetCatalog.SAKURA_OUTFIT))
+        assertEquals(AssetCatalog.BOW_ACCESSORY, AssetCatalog.resolveAccessoryKey(AssetCatalog.BOW_ACCESSORY))
+        assertEquals(AssetCatalog.DEFAULT_OUTFIT, AssetCatalog.resolveOutfitKey("outfit.unknown.v1"))
+        assertEquals(null, AssetCatalog.resolveAccessoryKey("accessory.unknown.v1"))
+        assertEquals(null, AssetCatalog.resolveAccessoryKey(null))
+        assertEquals(AsaExpression.HAPPY, AssetCatalog.expressionFor(AsaExpression.HAPPY.assetKey))
+        assertEquals(AssetCatalog.DEFAULT_OUTFIT, AssetCatalog.resolveOutfitKey(AssetCatalog.DEFAULT_OUTFIT))
+    }
 }

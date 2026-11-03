@@ -4,10 +4,23 @@ import android.content.Context
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.createAndroidDatabase
+import io.github.tavantuan24.asalife.data.repository.RoomCompanionRepository
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
+import io.github.tavantuan24.asalife.data.repository.RoomQuestRepository
+import io.github.tavantuan24.asalife.data.repository.RoomShopRepository
+import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
+import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.ShopRepository
+import io.github.tavantuan24.asalife.domain.repository.WalletRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
+import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
@@ -29,12 +42,30 @@ class AndroidAppContainer(
         queryContext = queryContext,
     )
     val profileRepository: ProfileRepository = RoomProfileRepository(database, timeEnvironment)
+    val questRepository: QuestRepository = RoomQuestRepository(database, timeEnvironment)
+    val walletRepository: WalletRepository = RoomWalletRepository(database)
+    val shopRepository: ShopRepository = RoomShopRepository(database, timeEnvironment)
+    val companionRepository: CompanionRepository = RoomCompanionRepository(database, timeEnvironment)
+    val observeWallet: ObserveWalletUseCase = ObserveWalletUseCase(walletRepository)
+    val completeQuest: CompleteQuestUseCase = CompleteQuestUseCase(questRepository)
+    val purchaseItem: PurchaseItemUseCase = PurchaseItemUseCase(shopRepository)
+    val equipItem: EquipItemUseCase = EquipItemUseCase(companionRepository)
+    val localDayObserver: LocalDayObserver = LocalDayObserver(timeEnvironment)
     val alarmScheduler: AlarmScheduler = AndroidSprint0AlarmScheduler()
     val overlayController: OverlayController = AndroidSprint0OverlayController()
     val speechEngine: SpeechEngine = AndroidSprint0SpeechEngine()
     val companionChatGateway: CompanionChatGateway = AndroidSprint0CompanionChatGateway()
     val container: AppContainer = AppContainer(
         profileRepository = profileRepository,
+        questRepository = questRepository,
+        walletRepository = walletRepository,
+        shopRepository = shopRepository,
+        companionRepository = companionRepository,
+        observeWallet = observeWallet,
+        completeQuest = completeQuest,
+        purchaseItem = purchaseItem,
+        equipItem = equipItem,
+        localDayObserver = localDayObserver,
         timeEnvironment = timeEnvironment,
         alarmScheduler = alarmScheduler,
         overlayController = overlayController,

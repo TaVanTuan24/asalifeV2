@@ -8,10 +8,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import io.github.tavantuan24.asalife.app.App
+import io.github.tavantuan24.asalife.di.AndroidTimeChanges
 
 class MainActivity : ComponentActivity() {
     var navController: NavHostController? = null
         private set
+
+    private var timeChanges: AndroidTimeChanges? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,5 +25,21 @@ class MainActivity : ComponentActivity() {
             SideEffect { navController = controller }
             App(container = container, navController = controller)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val app = application as AsaLifeApplication
+        if (timeChanges == null) {
+            timeChanges = AndroidTimeChanges(this) {
+                app.appContainer.notifyTimeChanged()
+            }
+        }
+        timeChanges?.register()
+    }
+
+    override fun onStop() {
+        timeChanges?.unregister()
+        super.onStop()
     }
 }

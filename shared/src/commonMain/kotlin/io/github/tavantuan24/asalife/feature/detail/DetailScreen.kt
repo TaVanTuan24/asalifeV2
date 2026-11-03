@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +33,7 @@ fun DetailScreen(
     val backLabel = stringResource(Res.string.back)
     Column(modifier.fillMaxSize()) {
         TopAppBar(
+            modifier = Modifier.testTag("detail_top_bar"),
             title = { Text(title) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {

@@ -1,0 +1,160 @@
+package io.github.tavantuan24.asalife.feature.quest
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
+import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
+import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+class QuestsViewModel(
+    private val profileRepository: ProfileRepository,
+    private val questRepository: QuestRepository,
+    private val completeQuest: CompleteQuestUseCase,
+    private val observeWallet: ObserveWalletUseCase,
+    private val localDayObserver: LocalDayObserver,
+    private val timeChanges: Flow<Unit>,
+) : ViewModel() {
+    private val _state = MutableStateFlow<QuestsUiState>(QuestsUiState.Loading)
+    val state: StateFlow<QuestsUiState> = _state.asStateFlow()
+
+    private var profileJob: Job? = null
+    private var dayJob: Job? = null
+    private var userId: String? = null
+    private var resumed = false
+    private var actionBusy = false
+    private var busyQuestId: String? = null
+    private var message: String? = null
+    private var loaded = false
+    private var lastDate: LocalDate? = null
+    private var lastZone: String? = null
+    private var lastBalance: Long = 0L
+    private var lastQuests: List<DailyQuest> = emptyList()
+
+    init {
+        loadProfile()
+    }
+
+    fun retry() {
+        if (_state.value is QuestsUiState.Loading) return
+        loaded = false
+        message = null
+        userId = null
+        dayJob?.cancel()
+        loadProfile()
+    }
+
+    fun onResume() {
+        resumed = true
+        if (userId != null) {
+            startDayLoop()
+        }
+    }
+
+    fun onPause() {
+        resumed = false
+        dayJob?.cancel()
+        dayJob = null
+    }
+
+    fun onComplete(questId: String, attemptId: String, displayedDate: LocalDate) {
+        if (actionBusy) return
+        val current = _state.value as? QuestsUiState.Content ?: return
+        val id = userId ?: return
+        if (current.quests.none { it.definition.id == questId && it.attempt.id == attemptId }) return
+        actionBusy = true
+        busyQuestId = questId
+        publish()
+        viewModelScope.launch {
+            try {
+                val result = completeQuest(id, questId, displayedDate, attemptId)
+                message = QuestMessages.forResult(result)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                message = QuestMessages.ACTION_ERROR
+            } finally {
+                actionBusy = false
+                busyQuestId = null
+                publish()
+            }
+        }
+    }
+
+    private fun loadProfile() {
+        profileJob?.cancel()
+        _state.value = QuestsUiState.Loading
+        profileJob = viewModelScope.launch {
+            try {
+                userId = profileRepository.initialize().id
+                if (resumed) {
+                    startDayLoop()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                _state.value = QuestsUiState.Error
+            }
+        }
+    }
+
+    private fun startDayLoop() {
+        val id = userId ?: return
+        dayJob?.cancel()
+        dayJob = viewModelScope.launch {
+            try {
+                localDayObserver.observe(timeChanges).collectLatest { snapshot ->
+                    questRepository.prepareDay(id)
+                    combine(
+                        questRepository.observeDay(id, snapshot.localDate),
+                        observeWallet(id),
+                    ) { quests, balance ->
+                        Triple(snapshot, quests, balance)
+                    }.collect { (snap, quests, balance) ->
+                        loaded = true
+                        lastDate = snap.localDate
+                        lastZone = snap.zone.id
+                        lastQuests = quests
+                        lastBalance = balance
+                        publish()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                _state.value = QuestsUiState.Error
+            }
+        }
+    }
+
+    private fun publish() {
+        if (!loaded || lastDate == null || lastZone == null) return
+        if (lastQuests.isEmpty()) {
+            _state.value = QuestsUiState.Empty
+            return
+        }
+        _state.value = QuestsUiState.Content(
+            date = lastDate!!,
+            zoneId = lastZone!!,
+            balance = lastBalance,
+            dailyEarned = lastQuests.sumOf { it.earnedAmount },
+            dailyMaximum = DailyQuestPolicy.DAILY_REWARD_BUDGET,
+            quests = lastQuests,
+            busyQuestId = busyQuestId,
+            message = message,
+        )
+    }
+}

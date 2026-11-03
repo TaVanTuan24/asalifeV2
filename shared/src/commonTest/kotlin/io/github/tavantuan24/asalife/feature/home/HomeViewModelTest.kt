@@ -140,6 +140,35 @@ class HomeViewModelTest {
         }
     }
 
+    @kotlinx.coroutines.ExperimentalCoroutinesApi
+    @Test
+    fun equipmentEmission_updatesOutfitWithoutReinitializing() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var calls = 0
+            val home = MutableStateFlow(snapshot(50L))
+            val repository = object : ProfileRepository {
+                override suspend fun initialize(): UserProfile { calls += 1; return profile }
+                override fun observeHome() = home
+            }
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(1, calls)
+            home.value = snapshot(50L).copy(
+                equippedOutfitName = "Váy hoa anh đào",
+                equippedOutfitAssetKey = "outfit.sakura.v1",
+            )
+            advanceUntilIdle()
+            assertEquals(1, calls)
+            val content = viewModel.state.value as HomeUiState.Content
+            assertEquals(50L, content.coinBalance)
+            assertEquals("outfit.sakura.v1", content.equippedOutfitAssetKey)
+            assertEquals("Váy hoa anh đào", content.equippedOutfitName)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private val profile = UserProfile("profile-1", "Bạn", "UNSET", 10L)
 
     private fun snapshot(balance: Long) = HomeSnapshot(profile, balance)

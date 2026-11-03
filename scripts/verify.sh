@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife Sprint 0.
+# Host verification for AsaLife Sprint 0 and Sprint 1.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 
@@ -70,6 +70,7 @@ preserve_zone() {
   local slug
   slug="$(zone_slug "$zone")"
   local dest="${EVIDENCE}/${slug}"
+  rm -rf -- "$dest"
   mkdir -p "$dest"
   copy_tree shared/build/test-results/testAndroidHostTest "$dest/shared-junit"
   copy_tree shared/build/reports/tests/testAndroidHostTest "$dest/shared-html"
@@ -99,7 +100,7 @@ parse_zone() {
   local zone="$1"
   local slug
   slug="$(zone_slug "$zone")"
-  python3 - "${EVIDENCE}/${slug}" "$zone" <<'PY'
+  python3 - "${EVIDENCE}/${slug}" "$zone" "$ROOT/scripts/required-tests.txt" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -174,38 +175,57 @@ def tally(cases):
     failures = errors = skipped = 0
     names = set()
     classes = set()
+    pairs = set()
     for case in cases:
-        names.add(case.attrib.get("name", ""))
-        classes.add(case.attrib.get("classname", ""))
+        name = case.attrib.get("name", "")
+        classname = case.attrib.get("classname", "")
+        names.add(name)
+        classes.add(classname)
+        pairs.add(classname + "|" + name)
         if case.find("failure") is not None:
             failures += 1
         if case.find("error") is not None:
             errors += 1
         if case.find("skipped") is not None:
             skipped += 1
-    return len(cases), failures, errors, skipped, names, classes
+    return len(cases), failures, errors, skipped, names, classes, pairs
+
+required_shared = set()
+required_app = set()
+for line in Path(sys.argv[3]).read_text().splitlines():
+    kind, pair = line.split(" ", 1)
+    if kind == "shared":
+        required_shared.add(pair)
+    elif kind == "app":
+        required_app.add(pair)
 
 shared_cases = leaf_cases(zone_dir / "shared-junit")
 app_cases = leaf_cases(zone_dir / "androidApp-junit")
-shared_n, shared_f, shared_e, shared_s, shared_names, shared_classes = tally(shared_cases)
-app_n, app_f, app_e, app_s, app_names, _app_classes = tally(app_cases)
+shared_n, shared_f, shared_e, shared_s, shared_names, shared_classes, shared_pairs = tally(shared_cases)
+app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases)
 
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 25:
-    problems.append(f"shared tests {shared_n} < 25")
-if app_n < 11:
-    problems.append(f"androidApp tests {app_n} < 11")
+if shared_n < 64:
+    problems.append(f"shared tests {shared_n} < 64")
+if app_n < 19:
+    problems.append(f"androidApp tests {app_n} < 19")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))
-missing_shared = sorted(REQUIRED_SHARED - shared_names)
-missing_app = sorted(REQUIRED_APP - app_names)
-if missing_shared:
-    problems.append("missing shared methods: " + ", ".join(missing_shared))
-if missing_app:
-    problems.append("missing app methods: " + ", ".join(missing_app))
+missing_shared_names = sorted(REQUIRED_SHARED - shared_names)
+missing_app_names = sorted(REQUIRED_APP - app_names)
+missing_shared_pairs = sorted(required_shared - shared_pairs)
+missing_app_pairs = sorted(required_app - app_pairs)
+if missing_shared_names:
+    problems.append("missing shared methods: " + ", ".join(missing_shared_names))
+if missing_app_names:
+    problems.append("missing app methods: " + ", ".join(missing_app_names))
+if missing_shared_pairs:
+    problems.append("missing shared tests: " + ", ".join(missing_shared_pairs))
+if missing_app_pairs:
+    problems.append("missing app tests: " + ", ".join(missing_app_pairs))
 failures = shared_f + app_f
 errors = shared_e + app_e
 skipped = shared_s + app_s
@@ -220,8 +240,16 @@ PY
 
 for TZ in UTC Asia/Saigon America/Los_Angeles; do
   echo "Running host tests for ${TZ}"
+  rm -rf -- "${EVIDENCE}/$(zone_slug "${TZ}")"
   clear_test_results
+  set +e
   ./gradlew --no-daemon :shared:testAndroidHostTest :androidApp:testDebugUnitTest "-PtestTz=${TZ}" --rerun-tasks
+  code=$?
+  set -e
+  if [[ "$code" -ne 0 ]]; then
+    preserve_zone "${TZ}" || true
+    exit "$code"
+  fi
   preserve_zone "${TZ}"
   parse_zone "${TZ}"
 done

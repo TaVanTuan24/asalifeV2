@@ -25,10 +25,21 @@ interface ProfileDao {
             p.displayName AS displayName,
             p.preferredMode AS preferredMode,
             p.createdAt AS createdAt,
-            COALESCE(SUM(w.amountSigned), 0) AS coinBalance
+            (
+                SELECT COALESCE(SUM(w.amountSigned), 0)
+                FROM wallet_transactions AS w
+                WHERE w.userId = p.id
+            ) AS coinBalance,
+            c.equippedOutfitId AS equippedOutfitId,
+            outfit.name AS equippedOutfitName,
+            outfit.assetKey AS equippedOutfitAssetKey,
+            c.equippedAccessoryId AS equippedAccessoryId,
+            accessory.name AS equippedAccessoryName,
+            accessory.assetKey AS equippedAccessoryAssetKey
         FROM user_profiles AS p
-        LEFT JOIN wallet_transactions AS w ON w.userId = p.id
-        GROUP BY p.id, p.displayName, p.preferredMode, p.createdAt
+        LEFT JOIN companion_states AS c ON c.userId = p.id
+        LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
+        LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
         LIMIT 1
         """,
     )

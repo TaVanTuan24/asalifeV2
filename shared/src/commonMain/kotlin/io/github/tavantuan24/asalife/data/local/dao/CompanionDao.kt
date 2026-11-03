@@ -1,0 +1,57 @@
+package io.github.tavantuan24.asalife.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import io.github.tavantuan24.asalife.data.local.entity.CompanionStateEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface CompanionDao {
+    @Query("SELECT * FROM companion_states WHERE userId = :userId LIMIT 1")
+    suspend fun find(userId: String): CompanionStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(state: CompanionStateEntity)
+
+    @Query("SELECT COUNT(*) FROM companion_states")
+    suspend fun count(): Int
+
+    @Query(
+        """
+        UPDATE companion_states
+        SET equippedOutfitId = :outfitId, updatedAt = :updatedAt
+        WHERE userId = :userId
+        """,
+    )
+    suspend fun updateOutfit(userId: String, outfitId: String, updatedAt: Long): Int
+
+    @Query(
+        """
+        UPDATE companion_states
+        SET equippedAccessoryId = :accessoryId, updatedAt = :updatedAt
+        WHERE userId = :userId
+        """,
+    )
+    suspend fun updateAccessory(userId: String, accessoryId: String, updatedAt: Long): Int
+
+    @Query(
+        """
+        SELECT
+            c.equippedOutfitId AS outfitId,
+            outfit.name AS outfitName,
+            outfit.assetKey AS outfitAssetKey,
+            c.equippedAccessoryId AS accessoryId,
+            accessory.name AS accessoryName,
+            accessory.assetKey AS accessoryAssetKey,
+            c.equippedDecorationId AS decorationId
+        FROM companion_states AS c
+        LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
+        LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
+        WHERE c.userId = :userId
+        LIMIT 1
+        """,
+    )
+    fun observeEquipment(userId: String): Flow<EquipmentRow?>
+}

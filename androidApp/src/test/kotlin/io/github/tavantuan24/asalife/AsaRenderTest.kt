@@ -125,15 +125,7 @@ class AsaRenderTest {
             override suspend fun initialize(): UserProfile = profile
             override fun observeHome(): Flow<HomeSnapshot?> = flowOf(HomeSnapshot(profile, 50L))
         }
-        val reason = UnsupportedReason.NOT_IN_SPRINT
-        val container = AppContainer(
-            profileRepository = repository,
-            timeEnvironment = TimeEnvironment(Clock.System, TimeZoneProvider { TimeZone.UTC }),
-            alarmScheduler = UnsupportedAlarmScheduler(reason),
-            overlayController = UnsupportedOverlayController(reason),
-            speechEngine = UnsupportedSpeechEngine(reason),
-            companionChatGateway = UnsupportedCompanionChatGateway(reason),
-        )
+        val container = io.github.tavantuan24.asalife.fixtures.presentationContainer(repository)
         composeRule.activity.setContent { App(container) }
         waitForHome()
     }
