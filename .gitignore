@@ -1,0 +1,19 @@
+# build
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+# secrets / local only
+keys/
+key.properties
+*.jks
+*.keystore
+dist/
+logs/
+STATE.md
+.env
