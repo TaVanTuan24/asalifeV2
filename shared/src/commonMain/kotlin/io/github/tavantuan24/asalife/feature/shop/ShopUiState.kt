@@ -22,6 +22,7 @@ sealed interface ShopUiState {
         val busyItemId: String?,
         val busyAction: String?,
         val message: String?,
+        val pendingPurchase: Boolean = false,
     ) : ShopUiState {
         fun canBuy(item: ShopItem): Boolean {
             if (busyAction != null) return false

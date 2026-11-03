@@ -2,6 +2,9 @@ package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -97,12 +100,14 @@ class Sprint1RenderTest {
         val goal = DailyQuest(QuestDefinition("personal_goal", "Hoàn thành mục tiêu cá nhân", "PERSONAL_GOAL", 50L, 1, true), QuestAttempt("c", "personal_goal", date, 1, QuestStatus.AVAILABLE), 0, 0L)
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
-                QuestsScreen(
-                    QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null),
-                    { _, _, _ -> },
-                    {},
-                    Modifier.fillMaxSize(),
-                )
+                ThemedSurface {
+                    QuestsScreen(
+                        QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null),
+                        { _, _, _ -> },
+                        {},
+                        Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -113,21 +118,23 @@ class Sprint1RenderTest {
         val sakura = ShopItem("outfit_sakura", ItemType.OUTFIT, "Váy hoa anh đào", 150L, "outfit.sakura.v1", false, true, 0L)
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
-                ShopScreen(
-                    ShopUiState.Content(
-                        0L,
-                        listOf(bow, sakura),
-                        listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
-                        CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng", accessoryAssetKey = "accessory.bow.v1"),
-                        null,
-                        null,
-                        null,
-                    ),
-                    {},
-                    {},
-                    {},
-                    Modifier.fillMaxSize(),
-                )
+                ThemedSurface {
+                    ShopScreen(
+                        ShopUiState.Content(
+                            0L,
+                            listOf(bow, sakura),
+                            listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
+                            CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng", accessoryAssetKey = "accessory.bow.v1"),
+                            null,
+                            null,
+                            null,
+                        ),
+                        {},
+                        {},
+                        {},
+                        Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -136,21 +143,34 @@ class Sprint1RenderTest {
     private fun showHome(dark: Boolean) {
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
-                HomeScreen(
-                    HomeUiState.Content(
-                        profile = UserProfile("p", "Bạn", "UNSET", 0L),
-                        coinBalance = 0L,
-                        equippedOutfitId = "outfit_sakura",
-                        equippedOutfitName = "Váy hoa anh đào",
-                        equippedOutfitAssetKey = "outfit.sakura.v1",
-                    ),
-                    onRetry = {},
-                    onOpenAlarms = {},
-                    onOpenSettings = {},
-                    modifier = Modifier.fillMaxSize(),
-                )
+                ThemedSurface {
+                    HomeScreen(
+                        HomeUiState.Content(
+                            profile = UserProfile("p", "Bạn", "UNSET", 0L),
+                            coinBalance = 0L,
+                            equippedOutfitId = "outfit_sakura",
+                            equippedOutfitName = "Váy hoa anh đào",
+                            equippedOutfitAssetKey = "outfit.sakura.v1",
+                        ),
+                        onRetry = {},
+                        onOpenAlarms = {},
+                        onOpenSettings = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
+    }
+}
+
+@Composable
+private fun ThemedSurface(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        content()
     }
 }

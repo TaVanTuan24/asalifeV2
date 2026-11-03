@@ -26,6 +26,12 @@ class RoomShopRepository(
     private val database: AsaLifeDatabase,
     private val time: TimeEnvironment,
 ) : ShopRepository {
+    /**
+     * Runs inside the open writer transaction, after the debit statement and before inventory
+     * changes. Production leaves this empty. Cancelling here must roll the debit back.
+     */
+    internal var afterDebit: (suspend () -> Unit)? = null
+
     override fun observeShop(userId: String): Flow<ShopSnapshot> =
         database.shopDao().observeShopRows(userId).map { rows -> rows.toSnapshot() }
 
@@ -97,6 +103,10 @@ class RoomShopRepository(
                 idempotencyKey = key,
             ),
         )
+        val hook = afterDebit
+        if (hook != null) {
+            hook()
+        }
         if (owned == 0L) {
             database.inventoryDao().insert(
                 InventoryEntryEntity(

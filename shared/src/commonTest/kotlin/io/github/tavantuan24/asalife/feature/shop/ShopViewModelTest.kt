@@ -43,7 +43,10 @@ class ShopViewModelTest {
             val calls = mutableListOf<String>()
             val hold = CompletableDeferred<PurchaseResult>()
             val handle = SavedStateHandle()
-            val viewModel = viewModel(shop, handle, calls, hold)
+            val viewModel = viewModel(shop, handle) { _, operationId ->
+                calls += operationId
+                hold.await()
+            }
             runCurrent()
             val content = viewModel.state.value as ShopUiState.Content
             repeat(10) { viewModel.buy("accessory_bow") }
@@ -52,7 +55,10 @@ class ShopViewModelTest {
             val operation = calls.single()
             assertEquals(operation, handle.get<String>(ShopViewModel.KEY_OP))
             viewModel.viewModelScope.cancel()
-            val restored = viewModel(shop, handle, calls, hold)
+            val restored = viewModel(shop, handle) { _, operationId ->
+                calls += operationId
+                hold.await()
+            }
             runCurrent()
             restored.retry()
             runCurrent()
@@ -73,7 +79,9 @@ class ShopViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val shop = MutableStateFlow(snapshot(balance = 0L, owned = false))
-            val viewModel = viewModel(shop, SavedStateHandle(), mutableListOf(), CompletableDeferred())
+            val viewModel = viewModel(shop, SavedStateHandle()) { _, _ ->
+                error("purchase is not part of this test")
+            }
             runCurrent()
             var content = viewModel.state.value as ShopUiState.Content
             assertFalse(content.canBuy(content.items.single { it.id == "accessory_bow" }))
@@ -98,11 +106,76 @@ class ShopViewModelTest {
         }
     }
 
+    @Test
+    fun restoredCommittedPurchase_reconcilesOriginalOperationAndAllowsAnotherItem() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val operation = "11111111-1111-4111-8111-111111111111"
+            val shop = MutableStateFlow(snapshot(balance = 0L, owned = true))
+            val calls = mutableListOf<Pair<String, String>>()
+            val handle = SavedStateHandle()
+            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_OP] = operation
+            val viewModel = viewModel(shop, handle) { itemId, operationId ->
+                calls += itemId to operationId
+                if (itemId == "accessory_bow") {
+                    PurchaseResult.AlreadyPurchased("tx-bow", itemId)
+                } else {
+                    PurchaseResult.Purchased("tx-sakura", itemId)
+                }
+            }
+            runCurrent()
+            assertEquals(listOf("accessory_bow" to operation), calls)
+            assertEquals(null, handle.get<String>(ShopViewModel.KEY_ITEM))
+            assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
+            val reconciled = viewModel.state.value as ShopUiState.Content
+            assertEquals(0L, reconciled.balance)
+            assertFalse(reconciled.pendingPurchase)
+            assertFalse(reconciled.canBuy(reconciled.items.first { it.id == "accessory_bow" }))
+            assertEquals("Đã mua Nơ hồng.", reconciled.message)
+            shop.value = snapshot(balance = 200L, owned = true)
+            runCurrent()
+            val funded = viewModel.state.value as ShopUiState.Content
+            assertTrue(funded.canBuy(funded.items.first { it.id == "outfit_sakura" }))
+            viewModel.buy("outfit_sakura")
+            runCurrent()
+            assertEquals("outfit_sakura", calls[1].first)
+            assertTrue(calls[1].second != operation)
+            val bought = viewModel.state.value as ShopUiState.Content
+            assertEquals(200L, bought.balance)
+            assertFalse(bought.pendingPurchase)
+            assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
+            assertEquals("Đã mua Váy hoa anh đào.", bought.message)
+
+            val stuckHandle = SavedStateHandle()
+            stuckHandle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            stuckHandle[ShopViewModel.KEY_OP] = operation
+            var attempts = 0
+            val stuckShop = MutableStateFlow(snapshot(balance = 80L, owned = false))
+            val stuck = viewModel(stuckShop, stuckHandle) { _, _ ->
+                attempts += 1
+                if (attempts == 1) error("database locked")
+                PurchaseResult.AlreadyPurchased("tx-bow", "accessory_bow")
+            }
+            runCurrent()
+            val pending = stuck.state.value as ShopUiState.Content
+            assertTrue(pending.pendingPurchase)
+            assertEquals(ShopMessages.ACTION_ERROR, pending.message)
+            assertEquals(operation, stuckHandle.get<String>(ShopViewModel.KEY_OP))
+            stuck.retry()
+            runCurrent()
+            assertEquals(2, attempts)
+            assertFalse((stuck.state.value as ShopUiState.Content).pendingPurchase)
+            assertEquals(null, stuckHandle.get<String>(ShopViewModel.KEY_OP))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun viewModel(
         shop: MutableStateFlow<ShopSnapshot>,
         handle: SavedStateHandle,
-        calls: MutableList<String>,
-        hold: CompletableDeferred<PurchaseResult>,
+        buy: suspend (itemId: String, operationId: String) -> PurchaseResult,
     ): ShopViewModel {
         val profiles = object : ProfileRepository {
             override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
@@ -111,8 +184,7 @@ class ShopViewModelTest {
         val shops = object : ShopRepository {
             override fun observeShop(userId: String) = shop
             override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
-                calls += operationId
-                return hold.await()
+                return buy(itemId, operationId)
             }
         }
         val wallet = object : WalletRepository {

@@ -77,7 +77,7 @@ fun ShopScreen(
                 Text(stringResource(Res.string.shop_error), style = MaterialTheme.typography.bodyLarge)
                 RetryButton(onRetry)
             }
-            is ShopUiState.Content -> ShopContent(state, onBuy, onEquip)
+            is ShopUiState.Content -> ShopContent(state, onBuy, onEquip, onRetry)
         }
     }
 }
@@ -87,12 +87,16 @@ private fun ShopContent(
     state: ShopUiState.Content,
     onBuy: (String) -> Unit,
     onEquip: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
     Text(
         text = stringResource(Res.string.coin_balance, state.balance.toString()),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.testTag("coin_balance"),
     )
+    if (state.pendingPurchase && state.busyAction == null) {
+        RetryButton(onRetry, Modifier.testTag("shop_pending_retry"))
+    }
     state.message?.let { message ->
         Text(text = message, style = MaterialTheme.typography.bodyLarge)
     }
@@ -184,8 +188,8 @@ private fun InventoryRow(
 }
 
 @Composable
-private fun RetryButton(onRetry: () -> Unit) {
-    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick = onRetry, modifier = modifier.heightIn(min = 48.dp)) {
         Text(stringResource(Res.string.retry))
     }
 }

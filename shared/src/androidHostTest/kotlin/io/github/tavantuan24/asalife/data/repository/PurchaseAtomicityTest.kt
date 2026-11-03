@@ -7,6 +7,7 @@ import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -175,7 +176,7 @@ class PurchaseAtomicityTest {
     }
 
     @Test
-    fun inventoryInsertOrUpdateFailure_andCancellation_rollBackDebit() = runBlocking {
+    fun inventoryInsertOrUpdateFailure_andCancellation_rollBackDebit(): Unit = runBlocking {
         val (database, userId) = fixture.seededDatabase()
         assertTrue(fixture.claim(database, userId, "wake") is CompleteQuestResult.Awarded)
         val operation = Uuid.random().toString()
@@ -227,6 +228,56 @@ class PurchaseAtomicityTest {
         foodDb.exec("DROP TRIGGER abort_inventory_upd")
         assertTrue(fixture.shop(foodDb).purchase(foodUser, "food_cookie", secondOp) is PurchaseResult.Purchased)
         assertEquals(2L, foodDb.inventoryDao().quantity(foodUser, "food_cookie"))
+
+        val failure = AtomicReference<Throwable>()
+        val worker = Thread {
+            try {
+                runBlocking {
+                    fixture.resetFile()
+                    val (cancelDb, cancelUser) = fixture.seededDatabase()
+                    assertTrue(fixture.claim(cancelDb, cancelUser, "wake") is CompleteQuestResult.Awarded)
+                    val before = cancelDb.walletDao().history(cancelUser)
+                    val cancelOp = Uuid.random().toString()
+                    val shop = fixture.shop(cancelDb)
+                    val entered = CompletableDeferred<Unit>()
+                    shop.afterDebit = {
+                        entered.complete(Unit)
+                        suspendCancellableCoroutine<Unit> { continuation ->
+                            continuation.invokeOnCancellation { }
+                        }
+                    }
+                    val purchase = async(Dispatchers.IO) {
+                        shop.purchase(cancelUser, "accessory_bow", cancelOp)
+                    }
+                    withTimeout(10_000) { entered.await() }
+                    purchase.cancel()
+                    val thrown = runCatching { withTimeout(10_000) { purchase.await() } }.exceptionOrNull()
+                    assertTrue(thrown is CancellationException, "expected cancellation, was " + thrown)
+                    cancelDb.close()
+                    val reopened = fixture.open()
+                    assertEquals(before, reopened.walletDao().history(cancelUser))
+                    assertEquals(null, reopened.inventoryDao().quantity(cancelUser, "accessory_bow"))
+                    assertEquals(80L, reopened.walletDao().balance(cancelUser))
+                    assertTrue(fixture.shop(reopened).purchase(cancelUser, "accessory_bow", cancelOp) is PurchaseResult.Purchased)
+                    assertEquals(0L, reopened.walletDao().balance(cancelUser))
+                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "accessory_bow"))
+                    assertEquals(1, reopened.walletDao().history(cancelUser).count { it.type == "PURCHASE" })
+                    reopened.close()
+                }
+            } catch (error: Throwable) {
+                failure.set(error)
+            }
+        }
+        worker.start()
+        worker.join(30_000)
+        if (worker.isAlive) {
+            worker.interrupt()
+            fail("cancellation scenario hung")
+        }
+        val error = failure.get()
+        if (error != null) {
+            throw error
+        }
     }
 
     @Test

@@ -41,6 +41,7 @@ class ShopViewModel(
     private var lastShop: ShopSnapshot? = null
     private var lastWallet: Long = 0L
     private var loaded = false
+    private var autoReconciledOp: String? = null
 
     init {
         load()
@@ -64,29 +65,14 @@ class ShopViewModel(
         if (purchaseBusy || equipBusy) return
         val id = userId ?: return
         if (!loaded) return
-        val operationId = operationFor(itemId) ?: return
-        purchaseBusy = true
-        busyItemId = itemId
-        busyAction = ACTION_BUY
-        publish()
-        viewModelScope.launch {
-            try {
-                val result = purchaseItem(id, itemId, operationId)
-                message = ShopMessages.forPurchase(result, itemName(itemId))
-                if (result.isDefinite()) {
-                    clearPending()
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                message = ShopMessages.ACTION_ERROR
-            } finally {
-                purchaseBusy = false
-                busyItemId = null
-                busyAction = null
-                publish()
-            }
+        val operationId = operationFor(itemId)
+        if (operationId == null) {
+            val pendingItem = savedStateHandle.get<String>(KEY_ITEM) ?: return
+            val pendingOp = savedStateHandle.get<String>(KEY_OP) ?: return
+            startPurchase(id, pendingItem, pendingOp)
+            return
         }
+        startPurchase(id, itemId, operationId)
     }
 
     fun equip(itemId: String) {
@@ -129,6 +115,7 @@ class ShopViewModel(
                         loaded = true
                         lastShop = shop
                         lastWallet = balance
+                        maybeReconcilePending()
                         publish()
                     }
             } catch (cancelled: CancellationException) {
@@ -154,7 +141,48 @@ class ShopViewModel(
             busyItemId = busyItemId,
             busyAction = busyAction,
             message = message,
+            pendingPurchase = pendingOperation() != null,
         )
+    }
+
+    private fun maybeReconcilePending() {
+        if (purchaseBusy || equipBusy || !loaded || userId == null) return
+        val pending = pendingOperation() ?: return
+        if (pending.second == autoReconciledOp) return
+        autoReconciledOp = pending.second
+        buy(pending.first)
+    }
+
+    private fun pendingOperation(): Pair<String, String>? {
+        val item = savedStateHandle.get<String>(KEY_ITEM) ?: return null
+        val operation = savedStateHandle.get<String>(KEY_OP) ?: return null
+        if (item.isBlank() || operation.isBlank()) return null
+        return item to operation
+    }
+
+    private fun startPurchase(id: String, itemId: String, operationId: String) {
+        purchaseBusy = true
+        busyItemId = itemId
+        busyAction = ACTION_BUY
+        publish()
+        viewModelScope.launch {
+            try {
+                val result = purchaseItem(id, itemId, operationId)
+                message = ShopMessages.forPurchase(result, itemName(itemId))
+                if (result.isDefinite()) {
+                    clearPending()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                message = ShopMessages.ACTION_ERROR
+            } finally {
+                purchaseBusy = false
+                busyItemId = null
+                busyAction = null
+                publish()
+            }
+        }
     }
 
     @OptIn(ExperimentalUuidApi::class)

@@ -114,6 +114,31 @@ class QuestShopUiTest {
         composeRule.onNodeWithTag("equip_accessory_bow").assertIsNotEnabled()
         val buyBounds = composeRule.onNodeWithTag("buy_outfit_sakura").getUnclippedBoundsInRoot()
         assertTrue((buyBounds.bottom - buyBounds.top) >= 48.dp)
+        var retries = 0
+        composeRule.activity.setContent {
+            AsaTheme {
+                ShopScreen(
+                    state = ShopUiState.Content(
+                        balance = 0L,
+                        items = listOf(bow, sakura),
+                        inventory = listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
+                        equipment = CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng"),
+                        busyItemId = null,
+                        busyAction = null,
+                        message = null,
+                        pendingPurchase = true,
+                    ),
+                    onBuy = {},
+                    onEquip = {},
+                    onRetry = { retries += 1 },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("buy_accessory_bow").assertIsNotEnabled()
+        composeRule.onNodeWithTag("shop_pending_retry").assertIsEnabled().performClick()
+        assertEquals(1, retries)
+        val retryBounds = composeRule.onNodeWithTag("shop_pending_retry").getUnclippedBoundsInRoot()
+        assertTrue((retryBounds.bottom - retryBounds.top) >= 48.dp)
         composeRule.activity.setContent {
             AsaTheme {
                 QuestsScreen(QuestsUiState.Error, { _, _, _ -> }, {})
