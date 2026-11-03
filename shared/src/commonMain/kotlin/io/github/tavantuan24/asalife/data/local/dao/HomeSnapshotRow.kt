@@ -12,4 +12,7 @@ data class HomeSnapshotRow(
     val equippedAccessoryId: String?,
     val equippedAccessoryName: String?,
     val equippedAccessoryAssetKey: String?,
+    val equippedDecorationId: String?,
+    val equippedDecorationName: String?,
+    val equippedDecorationAssetKey: String?,
 )

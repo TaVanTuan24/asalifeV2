@@ -73,7 +73,7 @@ class AsaRenderTest {
     @Test
     fun home_light_matchesGolden() {
         showDeterministicHome()
-        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         val density = composeRule.density.density
         val bounds = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
@@ -91,7 +91,7 @@ class AsaRenderTest {
         showDeterministicHome()
         composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         val alarms = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
         assertTrue(alarms.bottom - alarms.top >= 48.dp)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_dark_large_font.png")
@@ -121,13 +121,32 @@ class AsaRenderTest {
 
     private fun showDeterministicHome() {
         val profile = UserProfile("profile", "Bạn", "UNSET", 0L)
-        val repository = object : ProfileRepository {
-            override suspend fun initialize(): UserProfile = profile
-            override fun observeHome(): Flow<HomeSnapshot?> = flowOf(HomeSnapshot(profile, 50L))
+        composeRule.activity.setContent {
+            AsaTheme {
+                io.github.tavantuan24.asalife.feature.home.HomeScreen(
+                    state = io.github.tavantuan24.asalife.feature.home.HomeUiState.Content(profile, 50L),
+                    onRetry = {},
+                    onOpenAlarms = {},
+                    onOpenSettings = {},
+                    character = io.github.tavantuan24.asalife.feature.home.AsaPresentationState(
+                        io.github.tavantuan24.asalife.art.AsaAnimationState(
+                            AsaExpression.IDLE,
+                            io.github.tavantuan24.asalife.art.AsaReactionPhase.REST,
+                            kotlin.time.Instant.parse("2026-11-03T12:00:00Z"),
+                            kotlin.time.Instant.parse("2026-11-03T12:00:00Z"),
+                            null,
+                            kotlin.time.Instant.parse("2026-11-03T12:00:00Z"),
+                            kotlin.time.Instant.parse("2026-11-03T12:00:00Z"),
+                            null,
+                            kotlin.time.Instant.parse("2026-11-03T13:00:00Z"),
+                        ),
+                        null,
+                    ),
+                    motionAllowed = false,
+                )
+            }
         }
-        val container = io.github.tavantuan24.asalife.fixtures.presentationContainer(repository)
-        composeRule.activity.setContent { App(container) }
-        waitForHome()
+        composeRule.waitForIdle()
     }
 
     private fun description(expression: AsaExpression): String = when (expression) {

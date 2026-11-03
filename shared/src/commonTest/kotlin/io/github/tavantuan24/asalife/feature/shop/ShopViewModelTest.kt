@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.feature.shop
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.ConsumeResult
 import io.github.tavantuan24.asalife.domain.model.EquipResult
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
@@ -17,6 +18,9 @@ import io.github.tavantuan24.asalife.domain.repository.WalletRepository
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,12 +30,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShopViewModelTest {
@@ -125,6 +134,9 @@ class ShopViewModelTest {
                 }
             }
             runCurrent()
+            assertEquals(emptyList(), calls)
+            viewModel.retry()
+            runCurrent()
             assertEquals(listOf("accessory_bow" to operation), calls)
             assertEquals(null, handle.get<String>(ShopViewModel.KEY_ITEM))
             assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
@@ -158,6 +170,10 @@ class ShopViewModelTest {
                 PurchaseResult.AlreadyPurchased("tx-bow", "accessory_bow")
             }
             runCurrent()
+            assertEquals(0, attempts)
+            assertTrue((stuck.state.value as ShopUiState.Content).pendingPurchase)
+            stuck.retry()
+            runCurrent()
             val pending = stuck.state.value as ShopUiState.Content
             assertTrue(pending.pendingPurchase)
             assertEquals(ShopMessages.ACTION_ERROR, pending.message)
@@ -167,6 +183,145 @@ class ShopViewModelTest {
             assertEquals(2, attempts)
             assertFalse((stuck.state.value as ShopUiState.Content).pendingPurchase)
             assertEquals(null, stuckHandle.get<String>(ShopViewModel.KEY_OP))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun unresolvedPurchase_disablesAllBuyButtonsAndOtherItemDoesNotRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(snapshot(balance = 200L, owned = false))
+            val calls = mutableListOf<Pair<String, String>>()
+            val handle = SavedStateHandle()
+            val viewModel = viewModel(shop, handle) { itemId, operationId ->
+                calls += itemId to operationId
+                error("purchase failed")
+            }
+            runCurrent()
+            viewModel.buy("accessory_bow")
+            runCurrent()
+            assertEquals(1, calls.size)
+            val operation = calls.single().second
+            viewModel.buy("accessory_bow")
+            viewModel.buy("outfit_sakura")
+            runCurrent()
+            assertEquals(1, calls.size)
+            val content = viewModel.state.value as ShopUiState.Content
+            assertTrue(content.pendingPurchase)
+            assertFalse(content.canBuy(content.items.first { it.id == "accessory_bow" }))
+            assertFalse(content.canBuy(content.items.first { it.id == "outfit_sakura" }))
+            viewModel.retry()
+            runCurrent()
+            assertEquals(2, calls.size)
+            assertEquals("accessory_bow" to operation, calls[1])
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun observationFailure_retryResubscribesBeforeReconcilingSameOperation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val handle = SavedStateHandle()
+            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_OP] = "11111111-1111-4111-8111-111111111111"
+            var subscriptions = 0
+            val calls = mutableListOf<String>()
+            val release = CompletableDeferred<Unit>()
+            val shops = object : ShopRepository {
+                override fun observeShop(userId: String) = flow {
+                    subscriptions += 1
+                    emit(snapshot(80L, false))
+                    if (subscriptions == 1) {
+                        release.await()
+                        error("stream failed")
+                    }
+                    suspendCancellableCoroutine<Nothing> { }
+                }
+                override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
+                    calls += operationId
+                    return PurchaseResult.AlreadyPurchased("tx", itemId)
+                }
+                override suspend fun consume(userId: String, itemId: String, operationId: String) = error("unused")
+            }
+            val profiles = object : ProfileRepository {
+                override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
+                override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
+            }
+            val wallet = object : WalletRepository {
+                override fun observeBalance(userId: String) = MutableStateFlow(80L)
+                override fun observeHistory(userId: String) = emptyFlow<List<io.github.tavantuan24.asalife.domain.model.WalletTransaction>>()
+            }
+            val companion = object : CompanionRepository {
+                override fun observeEquipment(userId: String) = emptyFlow<CompanionEquipment>()
+                override suspend fun equip(userId: String, itemId: String) = EquipResult.Equipped
+            }
+            val time = TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })
+            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), EquipItemUseCase(companion), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
+            runCurrent()
+            assertEquals(emptyList<String>(), calls)
+            viewModel.retry()
+            runCurrent()
+            assertEquals(listOf("11111111-1111-4111-8111-111111111111"), calls)
+            release.complete(Unit)
+            runCurrent()
+            assertTrue(viewModel.state.value is ShopUiState.Error || viewModel.state.value is ShopUiState.Content)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun restoredPending_waitsForRetryAndRepeatedObservationFailureMakesNoPurchase() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val operation = "22222222-2222-4222-8222-222222222222"
+            val handle = SavedStateHandle()
+            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_OP] = operation
+            var subscriptions = 0
+            val calls = mutableListOf<String>()
+            val shops = object : ShopRepository {
+                override fun observeShop(userId: String) = flow {
+                    subscriptions += 1
+                    if (subscriptions < 3) error("still down")
+                    emit(snapshot(80L, false))
+                    suspendCancellableCoroutine<Nothing> { }
+                }
+                override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
+                    calls += operationId
+                    return PurchaseResult.AlreadyPurchased("tx", itemId)
+                }
+                override suspend fun consume(userId: String, itemId: String, operationId: String) = error("unused")
+            }
+            val profiles = object : ProfileRepository {
+                override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
+                override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
+            }
+            val wallet = object : WalletRepository {
+                override fun observeBalance(userId: String) = MutableStateFlow(80L)
+                override fun observeHistory(userId: String) = emptyFlow<List<io.github.tavantuan24.asalife.domain.model.WalletTransaction>>()
+            }
+            val companion = object : CompanionRepository {
+                override fun observeEquipment(userId: String) = emptyFlow<CompanionEquipment>()
+                override suspend fun equip(userId: String, itemId: String) = EquipResult.Equipped
+            }
+            val time = TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })
+            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), EquipItemUseCase(companion), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
+            runCurrent()
+            assertEquals(ShopUiState.Error, viewModel.state.value)
+            assertEquals(emptyList<String>(), calls)
+            viewModel.retry()
+            runCurrent()
+            assertEquals(ShopUiState.Error, viewModel.state.value)
+            assertEquals(emptyList<String>(), calls)
+            viewModel.retry()
+            runCurrent()
+            assertEquals(listOf(operation), calls)
+            assertTrue(viewModel.state.value is ShopUiState.Content)
         } finally {
             Dispatchers.resetMain()
         }
@@ -186,6 +341,9 @@ class ShopViewModelTest {
             override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
                 return buy(itemId, operationId)
             }
+
+            override suspend fun consume(userId: String, itemId: String, operationId: String): ConsumeResult =
+                error("consume is not part of this test")
         }
         val wallet = object : WalletRepository {
             override fun observeBalance(userId: String) = MutableStateFlow(shop.value.balance)
@@ -202,6 +360,14 @@ class ShopViewModelTest {
             EquipItemUseCase(companion),
             ObserveWalletUseCase(wallet),
             handle,
+            AsaInteractionController(
+                TimeEnvironment(
+                    object : Clock {
+                        override fun now(): Instant = Instant.parse("2026-11-03T12:00:00Z")
+                    },
+                    TimeZoneProvider { TimeZone.UTC },
+                ),
+            ),
         )
     }
 

@@ -14,29 +14,10 @@ object SchemaDatabaseFixture {
     const val GIFT_KEY = "gift:profile-v1:new-user-v1"
 
     fun createV1(file: File) {
-        val root = JSONObject(readSchema("1.json"))
-        val database = root.getJSONObject("database")
+        createVersion(file, 1)
         val connection = BundledSQLiteDriver().open(file.absolutePath)
         try {
             connection.execSQL("PRAGMA foreign_keys = ON")
-            val entities = database.getJSONArray("entities")
-            for (index in 0 until entities.length()) {
-                val entity = entities.getJSONObject(index)
-                val table = entity.getString("tableName")
-                connection.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
-                val indices = entity.optJSONArray("indices")
-                if (indices != null) {
-                    for (indexIndex in 0 until indices.length()) {
-                        val indexSql = indices.getJSONObject(indexIndex).getString("createSql")
-                        connection.execSQL(indexSql.replace("\${TABLE_NAME}", table))
-                    }
-                }
-            }
-            val setup = database.getJSONArray("setupQueries")
-            for (index in 0 until setup.length()) {
-                connection.execSQL(setup.getString(index))
-            }
-            connection.execSQL("PRAGMA user_version = 1")
             connection.prepare(
                 "INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES (?, ?, ?, ?)",
             ).use { statement ->
@@ -66,6 +47,91 @@ object SchemaDatabaseFixture {
         } finally {
             connection.close()
         }
+    }
+
+    fun createVersion(file: File, version: Int) {
+        val root = JSONObject(readSchema("$version.json"))
+        val database = root.getJSONObject("database")
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            connection.execSQL("PRAGMA foreign_keys = ON")
+            val entities = database.getJSONArray("entities")
+            for (index in 0 until entities.length()) {
+                val entity = entities.getJSONObject(index)
+                val table = entity.getString("tableName")
+                connection.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) {
+                    for (indexIndex in 0 until indices.length()) {
+                        val indexSql = indices.getJSONObject(indexIndex).getString("createSql")
+                        connection.execSQL(indexSql.replace("\${TABLE_NAME}", table))
+                    }
+                }
+            }
+            val setup = database.getJSONArray("setupQueries")
+            for (index in 0 until setup.length()) {
+                connection.execSQL(setup.getString(index))
+            }
+            connection.execSQL("PRAGMA user_version = $version")
+        } finally {
+            connection.close()
+        }
+    }
+
+
+    const val V2_PROFILE = "profile-v2"
+    const val V2_GIFT = "gift-v2"
+    const val V2_REWARD = "reward-v2"
+    const val V2_PURCHASE = "purchase-v2"
+
+    fun createPopulatedV2(file: File) {
+        createVersion(file, 2)
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            connection.execSQL("PRAGMA foreign_keys = ON")
+            exec(connection, "INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('profile-v2', 'Asa Kiểm', 'UNSET', 1700000000000)")
+            exec(connection, "INSERT INTO app_settings (userId, onboardingComplete, soundEnabled, themeChoice) VALUES ('profile-v2', 1, 0, 'DARK')")
+            val items = listOf(
+                listOf("outfit_sakura", "OUTFIT", "Váy hoa anh đào", "150", "outfit.sakura.v1", "0", "1"),
+                listOf("outfit_evening", "OUTFIT", "Váy buổi tối", "250", "outfit.evening.v1", "0", "0"),
+                listOf("accessory_bow", "ACCESSORY", "Nơ hồng", "80", "accessory.bow.v1", "0", "1"),
+                listOf("accessory_star", "ACCESSORY", "Kẹp sao", "120", "accessory.star.v1", "0", "0"),
+                listOf("food_cookie", "FOOD", "Bánh quy", "30", "food.cookie.v1", "1", "0"),
+                listOf("food_onigiri", "FOOD", "Cơm nắm", "45", "food.onigiri.v1", "1", "0"),
+                listOf("food_tea", "FOOD", "Trà ấm", "60", "food.tea.v1", "1", "0"),
+                listOf("decor_plant", "DECORATION", "Chậu cây nhỏ", "100", "decor.plant.v1", "0", "0"),
+                listOf("decor_lamp", "DECORATION", "Đèn bàn", "150", "decor.lamp.v1", "0", "0"),
+                listOf("decor_wallpaper", "DECORATION", "Giấy dán tường", "200", "decor.wallpaper.v1", "0", "0"),
+            )
+            items.forEach { row ->
+                exec(
+                    connection,
+                    "INSERT INTO shop_items (id, type, name, price, assetKey, isConsumable, enabled) VALUES ('" + row[0] + "', '" + row[1] + "', '" + row[2] + "', " + row[3] + ", '" + row[4] + "', " + row[5] + ", " + row[6] + ")",
+                )
+            }
+            listOf(
+                listOf("wake", "Thức dậy", "WAKE", "30"),
+                listOf("start_day", "Bắt đầu ngày làm việc hoặc học tập", "START_DAY", "20"),
+                listOf("personal_goal", "Hoàn thành mục tiêu cá nhân", "PERSONAL_GOAL", "50"),
+            ).forEach { quest ->
+                exec(connection, "INSERT INTO quest_definitions (id, title, kind, rewardAmount, dailyLimit, enabled) VALUES ('" + quest[0] + "', '" + quest[1] + "', '" + quest[2] + "', " + quest[3] + ", 1, 1)")
+            }
+            exec(connection, "INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('gift-v2', 'profile-v2', 'GIFT', 50, 'NEW_USER', 'new-user-v1', 1700000000000, 'gift:profile-v2:new-user-v1')")
+            exec(connection, "INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey, questId, localDate, attempt, zoneAtAward) VALUES ('reward-v2', 'profile-v2', 'REWARD', 30, 'QUEST', 'attempt-v2', 1700000001000, 'reward:profile-v2:wake:2026-11-03:1', 'wake', '2026-11-03', 1, 'UTC')")
+            exec(connection, "INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('purchase-v2', 'profile-v2', 'PURCHASE', -80, 'SHOP_ITEM', 'accessory_bow', 1700000002000, 'purchase:profile-v2:op-v2')")
+            exec(connection, "INSERT INTO quest_progress (id, userId, questId, localDate, attempt, zoneAtStart, status, elapsedMillis, runningSinceElapsedMillis, bootSessionId, updatedAt) VALUES ('attempt-v2', 'profile-v2', 'wake', '2026-11-03', 1, 'UTC', 'CLAIMED', 0, NULL, NULL, 1700000001000)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v2', 'accessory_bow', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v2', 'outfit_sakura', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v2', 'decor_plant', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v2', 'food_cookie', 2)")
+            exec(connection, "INSERT INTO companion_states (userId, mood, currentPose, equippedOutfitId, equippedAccessoryId, equippedDecorationId, updatedAt) VALUES ('profile-v2', 'IDLE', 'asa.pose.idle.v1', 'outfit_sakura', 'accessory_bow', 'decor_plant', 1700000003000)")
+        } finally {
+            connection.close()
+        }
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { it.step() }
     }
 
     fun readSchema(versionFile: String): String {

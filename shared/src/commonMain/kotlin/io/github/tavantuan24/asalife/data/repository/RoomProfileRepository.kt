@@ -37,6 +37,9 @@ class RoomProfileRepository(
                     equippedAccessoryId = row.equippedAccessoryId,
                     equippedAccessoryName = row.equippedAccessoryName,
                     equippedAccessoryAssetKey = row.equippedAccessoryAssetKey,
+                    equippedDecorationId = row.equippedDecorationId,
+                    equippedDecorationName = row.equippedDecorationName,
+                    equippedDecorationAssetKey = row.equippedDecorationAssetKey,
                 )
             }
         }

@@ -18,9 +18,11 @@ import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ConsumeItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
@@ -50,6 +52,8 @@ class AndroidAppContainer(
     val completeQuest: CompleteQuestUseCase = CompleteQuestUseCase(questRepository)
     val purchaseItem: PurchaseItemUseCase = PurchaseItemUseCase(shopRepository)
     val equipItem: EquipItemUseCase = EquipItemUseCase(companionRepository)
+    val consumeItem: ConsumeItemUseCase = ConsumeItemUseCase(shopRepository)
+    val character: AsaInteractionController = AsaInteractionController(timeEnvironment)
     val localDayObserver: LocalDayObserver = LocalDayObserver(timeEnvironment)
     val alarmScheduler: AlarmScheduler = AndroidSprint0AlarmScheduler()
     val overlayController: OverlayController = AndroidSprint0OverlayController()
@@ -65,6 +69,8 @@ class AndroidAppContainer(
         completeQuest = completeQuest,
         purchaseItem = purchaseItem,
         equipItem = equipItem,
+        consumeItem = consumeItem,
+        character = character,
         localDayObserver = localDayObserver,
         timeEnvironment = timeEnvironment,
         alarmScheduler = alarmScheduler,

@@ -23,6 +23,14 @@ interface InventoryDao {
     )
     suspend fun updateQuantity(userId: String, itemId: String, expected: Long, quantity: Long): Int
 
+    @Query(
+        """
+        UPDATE inventory_entries SET quantity = quantity - 1
+        WHERE userId = :userId AND itemId = :itemId AND quantity > 0
+        """,
+    )
+    suspend fun decrementOne(userId: String, itemId: String): Int
+
     @Query("SELECT COUNT(*) FROM inventory_entries WHERE userId = :userId")
     suspend fun countForUser(userId: String): Int
 }

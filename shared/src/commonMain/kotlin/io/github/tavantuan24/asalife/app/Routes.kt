@@ -12,6 +12,9 @@ data object Quests
 data object Shop
 
 @Serializable
+data object Inventory
+
+@Serializable
 data object Chat
 
 @Serializable

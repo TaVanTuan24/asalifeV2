@@ -4,6 +4,7 @@ import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.ConsumeResult
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.EquipResult
@@ -22,9 +23,11 @@ import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ConsumeItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.UnsupportedAlarmScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.UnsupportedOverlayController
@@ -104,6 +107,9 @@ fun presentationContainer(profileRepository: ProfileRepository): AppContainer {
         )
         override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult =
             error("unused")
+
+        override suspend fun consume(userId: String, itemId: String, operationId: String): ConsumeResult =
+            error("unused")
     }
     val companion = object : CompanionRepository {
         override fun observeEquipment(userId: String): Flow<CompanionEquipment> = flowOf(CompanionEquipment())
@@ -121,6 +127,8 @@ fun presentationContainer(profileRepository: ProfileRepository): AppContainer {
         completeQuest = CompleteQuestUseCase(quests),
         purchaseItem = PurchaseItemUseCase(shop),
         equipItem = EquipItemUseCase(companion),
+        consumeItem = ConsumeItemUseCase(shop),
+        character = AsaInteractionController(time),
         localDayObserver = LocalDayObserver(time),
         timeEnvironment = time,
         alarmScheduler = UnsupportedAlarmScheduler(reason),

@@ -40,3 +40,23 @@ Original adaptive icon, a simple Asa/star motif, authored for this project:
 
 Tab glyphs in AppNavGraph.kt are the same kind of original vector drawing.
 
+
+## Sprint 2 item placeholders
+
+Original Compose drawings for the ten shop items and the default room. They are original works created for this project and are selected by stable asset keys so later art can replace the drawing without changing saved data.
+
+| Item | Asset key | Drawing |
+| --- | --- | --- |
+| Váy hoa anh đào | outfit.sakura.v1 | Pink dress with flower trim, character layer and thumbnail |
+| Váy buổi tối | outfit.evening.v1 | Indigo dress with gold trim |
+| Nơ hồng | accessory.bow.v1 | Pink hair bow |
+| Kẹp sao | accessory.star.v1 | Gold star hair clip |
+| Bánh quy | food.cookie.v1 | Brown cookie with chips |
+| Cơm nắm | food.onigiri.v1 | Rice triangle with seaweed |
+| Trà ấm | food.tea.v1 | Cup with steam |
+| Chậu cây nhỏ | decor.plant.v1 | Potted plant in the room |
+| Đèn bàn | decor.lamp.v1 | Table lamp in the room |
+| Giấy dán tường | decor.wallpaper.v1 | Lavender geometric wallpaper |
+| Default room | room.default.v1 | Warm floor and wall behind Asa |
+
+Source files: `shared/src/commonMain/kotlin/io/github/tavantuan24/asalife/art/AsaCharacter.kt`, `ShopItemArtwork.kt`, and `AsaRoom.kt`.

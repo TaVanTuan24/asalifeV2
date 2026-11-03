@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
@@ -60,15 +61,16 @@ class CoreLoopComposeTest {
         waitForText("Đã hoàn thành hôm nay")
         composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Nơ hồng")
-        composeRule.onNodeWithTag("buy_accessory_bow").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("buy_accessory_bow").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
         waitForText("Đã sở hữu")
-        composeRule.onNodeWithTag("equip_accessory_bow").assertIsEnabled().performClick()
-        waitForText("Đang trang bị")
+        composeRule.onNodeWithTag("equip_accessory_bow").performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("equip_accessory_bow").performScrollTo()
+        waitForText("Đang mặc")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForDescription("Asa đang đeo Nơ hồng.")
+        waitForText("Phụ kiện: Nơ hồng")
         scenario.recreate()
-        waitForDescription("Asa đang đeo Nơ hồng.")
+        waitForText("Phụ kiện: Nơ hồng")
         waitForText("Số dư: 0 xu")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val before = runBlocking { snapshot(app) }
@@ -76,7 +78,7 @@ class CoreLoopComposeTest {
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Số dư: 0 xu")
-        waitForDescription("Asa đang đeo Nơ hồng.")
+        waitForText("Phụ kiện: Nơ hồng")
         val after = runBlocking { snapshot(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.rewardIds, after.rewardIds)
@@ -110,18 +112,19 @@ class CoreLoopComposeTest {
         waitForText("Đạt giới hạn")
         composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Váy hoa anh đào")
-        composeRule.onNodeWithTag("buy_outfit_sakura").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("buy_outfit_sakura").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
-        composeRule.onNodeWithTag("equip_outfit_sakura").assertIsEnabled().performClick()
-        waitForText("Đang trang bị")
+        composeRule.onNodeWithTag("equip_outfit_sakura").performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("equip_outfit_sakura").performScrollTo()
+        waitForText("Đang mặc")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForDescription("Asa đang mặc Váy hoa anh đào.")
+        waitForText("Trang phục: Váy hoa anh đào")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Số dư: 0 xu")
-        waitForDescription("Asa đang mặc Váy hoa anh đào.")
+        waitForText("Trang phục: Váy hoa anh đào")
         val after = runBlocking { snapshot(app) }
         assertEquals(0L, after.balance)
         assertEquals(1L, after.sakuraQuantity)

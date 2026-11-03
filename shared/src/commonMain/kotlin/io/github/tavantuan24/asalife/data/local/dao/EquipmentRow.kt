@@ -8,4 +8,6 @@ data class EquipmentRow(
     val accessoryName: String?,
     val accessoryAssetKey: String?,
     val decorationId: String?,
+    val decorationName: String?,
+    val decorationAssetKey: String?,
 )

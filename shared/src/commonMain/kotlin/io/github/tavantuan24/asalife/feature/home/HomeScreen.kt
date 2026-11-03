@@ -37,6 +37,8 @@ import io.github.tavantuan24.asalife.resources.empty_profile
 import io.github.tavantuan24.asalife.resources.home_accessory
 import io.github.tavantuan24.asalife.resources.home_greeting
 import io.github.tavantuan24.asalife.resources.home_outfit
+import io.github.tavantuan24.asalife.resources.home_decoration
+import io.github.tavantuan24.asalife.resources.open_inventory
 import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.title_alarms
@@ -60,6 +62,10 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenInventory: () -> Unit = {},
+    onTapAsa: () -> Unit = {},
+    character: AsaPresentationState? = null,
+    motionAllowed: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -83,7 +89,15 @@ fun HomeScreen(
                 Text(stringResource(Res.string.data_error), style = MaterialTheme.typography.bodyLarge)
                 RetryButton(onRetry)
             }
-            is HomeUiState.Content -> HomeContent(state, onOpenAlarms, onOpenSettings)
+            is HomeUiState.Content -> HomeContent(
+                state,
+                onOpenAlarms,
+                onOpenSettings,
+                onOpenInventory,
+                onTapAsa,
+                character,
+                motionAllowed,
+            )
         }
     }
 }
@@ -93,8 +107,12 @@ private fun HomeContent(
     state: HomeUiState.Content,
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenInventory: () -> Unit,
+    onTapAsa: () -> Unit,
+    character: AsaPresentationState?,
+    motionAllowed: Boolean,
 ) {
-    val expression = AssetCatalog.expressionFor(AsaExpression.IDLE.assetKey)
+    val expression = character?.animation?.expression ?: AsaExpression.IDLE
     val description = characterDescription(state, expression)
     Text(
         text = stringResource(Res.string.home_greeting, state.profile.displayName),
@@ -121,19 +139,47 @@ private fun HomeContent(
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
-    AsaCharacter(
-        expression = expression,
-        outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
-        accessoryAssetKey = state.equippedAccessoryAssetKey,
-        modifier = Modifier
-            .size(width = 220.dp, height = 260.dp)
-            .testTag("asa_character"),
-        contentDescription = description,
-    )
+    state.equippedDecorationName?.let { name ->
+        Text(
+            text = stringResource(Res.string.home_decoration, name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+    if (character != null) {
+        AsaCharacterStage(
+            presentation = character,
+            outfitAssetKey = state.equippedOutfitAssetKey,
+            accessoryAssetKey = state.equippedAccessoryAssetKey,
+            decorationAssetKey = state.equippedDecorationAssetKey,
+            outfitName = state.equippedOutfitName,
+            accessoryName = state.equippedAccessoryName,
+            decorationName = state.equippedDecorationName,
+            foodName = null,
+            onTap = onTapAsa,
+            motionAllowed = motionAllowed,
+        )
+    } else {
+        AsaCharacter(
+            expression = expression,
+            outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+            accessoryAssetKey = state.equippedAccessoryAssetKey,
+            modifier = Modifier
+                .size(width = 220.dp, height = 260.dp)
+                .testTag("asa_character"),
+            contentDescription = description,
+        )
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Button(
+            onClick = onOpenInventory,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("open_inventory"),
+        ) {
+            Text(stringResource(Res.string.open_inventory))
+        }
         Button(
             onClick = onOpenAlarms,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),

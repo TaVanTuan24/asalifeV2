@@ -38,6 +38,15 @@ interface CompanionDao {
 
     @Query(
         """
+        UPDATE companion_states
+        SET equippedDecorationId = :itemId, updatedAt = :updatedAt
+        WHERE userId = :userId
+        """,
+    )
+    suspend fun updateDecoration(userId: String, itemId: String, updatedAt: Long): Int
+
+    @Query(
+        """
         SELECT
             c.equippedOutfitId AS outfitId,
             outfit.name AS outfitName,
@@ -45,10 +54,13 @@ interface CompanionDao {
             c.equippedAccessoryId AS accessoryId,
             accessory.name AS accessoryName,
             accessory.assetKey AS accessoryAssetKey,
-            c.equippedDecorationId AS decorationId
+            c.equippedDecorationId AS decorationId,
+            decor.name AS decorationName,
+            decor.assetKey AS decorationAssetKey
         FROM companion_states AS c
         LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
         LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
+        LEFT JOIN shop_items AS decor ON decor.id = c.equippedDecorationId
         WHERE c.userId = :userId
         LIMIT 1
         """,

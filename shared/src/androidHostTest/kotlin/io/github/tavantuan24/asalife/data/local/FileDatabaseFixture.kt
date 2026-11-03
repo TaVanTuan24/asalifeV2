@@ -1,7 +1,11 @@
 package io.github.tavantuan24.asalife.data.local
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.sqlite.SQLiteDriver
+import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
+import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
@@ -35,6 +39,19 @@ class FileDatabaseFixture : Closeable {
             databaseFile = databaseFile,
             queryContext = Dispatchers.IO,
         )
+        databases += database
+        return database
+    }
+
+    fun openWithDriver(driver: SQLiteDriver): AsaLifeDatabase {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.databaseBuilder<AsaLifeDatabase>(
+            context = context.applicationContext,
+            name = databaseFile.absolutePath,
+        ).setDriver(driver)
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .addMigrations(Migration1To2, Migration2To3)
+            .build()
         databases += database
         return database
     }

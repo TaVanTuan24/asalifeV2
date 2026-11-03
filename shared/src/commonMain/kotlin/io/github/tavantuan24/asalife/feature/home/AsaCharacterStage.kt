@@ -1,0 +1,106 @@
+package io.github.tavantuan24.asalife.feature.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AsaMotion
+import io.github.tavantuan24.asalife.art.AsaMotionFrame
+import io.github.tavantuan24.asalife.art.AsaReactionPhase
+import io.github.tavantuan24.asalife.art.AsaRoom
+import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.asa_eating_description
+import io.github.tavantuan24.asalife.resources.asa_tap_action
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun AsaCharacterStage(
+    presentation: AsaPresentationState,
+    outfitAssetKey: String?,
+    accessoryAssetKey: String?,
+    decorationAssetKey: String?,
+    outfitName: String?,
+    accessoryName: String?,
+    decorationName: String?,
+    foodName: String?,
+    onTap: () -> Unit,
+    motionAllowed: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val expression = presentation.animation.expression
+    val eatingKey = presentation.animation.eatingAssetKey
+    val scale = androidx.compose.runtime.rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val frame = if (!motionAllowed || scale <= 0f) {
+        AsaMotionFrame.Still
+    } else {
+        AsaMotion.frame(0L, expression, eatingKey, true)
+    }
+    val stateText = asaDescription(expression)
+    val action = stringResource(Res.string.asa_tap_action)
+    val worn = listOfNotNull(outfitName, accessoryName, decorationName).joinToString(", ")
+    val eating = if (eatingKey != null && foodName != null) {
+        stringResource(Res.string.asa_eating_description, foodName)
+    } else {
+        null
+    }
+    val description = listOf(action, stateText, eating, worn.takeIf { it.isNotBlank() }).filterNotNull().joinToString(". ")
+    val width = if (compact) 160.dp else 220.dp
+    val height = if (compact) 190.dp else 280.dp
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        presentation.bubbleLine?.let { line ->
+            DialogueBubble(line)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("asa_character")
+                .clickable(onClick = onTap, role = Role.Button)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = description
+                },
+        ) {
+            Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
+            AsaRoom(decorationAssetKey = decorationAssetKey, modifier = Modifier.size(width, height)) {
+                AsaCharacter(
+                    expression = expression,
+                    outfitAssetKey = outfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                    accessoryAssetKey = accessoryAssetKey,
+                    contentDescription = description,
+                    motionFrame = frame,
+                    eatingAssetKey = eatingKey,
+                    decorative = true,
+                    modifier = Modifier.size(width, height),
+                )
+            }
+            if (presentation.animation.phase == AsaReactionPhase.EATING) {
+                Box(Modifier.testTag("asa_eating").size(48.dp))
+            }
+        }
+    }
+}

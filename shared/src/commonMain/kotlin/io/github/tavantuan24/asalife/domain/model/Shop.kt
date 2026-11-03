@@ -28,6 +28,8 @@ data class CompanionEquipment(
     val accessoryName: String? = null,
     val accessoryAssetKey: String? = null,
     val decorationId: String? = null,
+    val decorationName: String? = null,
+    val decorationAssetKey: String? = null,
 )
 
 data class ShopSnapshot(
@@ -44,4 +46,5 @@ object ItemType {
     const val DECORATION = "DECORATION"
     val KNOWN = setOf(OUTFIT, ACCESSORY, FOOD, DECORATION)
     val WEARABLE = setOf(OUTFIT, ACCESSORY)
+    val EQUIPPABLE = setOf(OUTFIT, ACCESSORY, DECORATION)
 }

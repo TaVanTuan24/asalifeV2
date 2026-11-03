@@ -3,10 +3,12 @@ package io.github.tavantuan24.asalife.data.repository
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.dao.ShopSnapshotRow
 import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
+import io.github.tavantuan24.asalife.data.local.entity.ItemConsumptionEntity
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
 import io.github.tavantuan24.asalife.data.local.inImmediate
 import io.github.tavantuan24.asalife.data.local.isCanonicalUuid
 import io.github.tavantuan24.asalife.data.local.isUniqueConstraint
+import io.github.tavantuan24.asalife.domain.model.ConsumeResult
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
@@ -26,12 +28,6 @@ class RoomShopRepository(
     private val database: AsaLifeDatabase,
     private val time: TimeEnvironment,
 ) : ShopRepository {
-    /**
-     * Runs inside the open writer transaction, after the debit statement and before inventory
-     * changes. Production leaves this empty. Cancelling here must roll the debit back.
-     */
-    internal var afterDebit: (suspend () -> Unit)? = null
-
     override fun observeShop(userId: String): Flow<ShopSnapshot> =
         database.shopDao().observeShopRows(userId).map { rows -> rows.toSnapshot() }
 
@@ -48,7 +44,33 @@ class RoomShopRepository(
             throw cancelled
         } catch (error: Exception) {
             if (!error.isUniqueConstraint()) throw error
+            val existing = database.walletDao().findByIdempotencyKey(key)
+            if (existing == null) {
+                return database.inImmediate { purchaseLocked(userId, itemId, operationId, key) }
+            }
             reconcilePurchase(key, userId, itemId)
+        }
+    }
+
+    override suspend fun consume(userId: String, itemId: String, operationId: String): ConsumeResult {
+        if (operationId.isBlank() || !operationId.isCanonicalUuid()) {
+            return ConsumeResult.InvalidOperation
+        }
+        return try {
+            database.inImmediate {
+                consumeLocked(userId, itemId, operationId)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (!error.isUniqueConstraint()) throw error
+            val existing = database.itemConsumptionDao().find(userId, operationId)
+                ?: throw error
+            if (existing.itemId == itemId) {
+                ConsumeResult.AlreadyConsumed(operationId, itemId)
+            } else {
+                ConsumeResult.InvalidOperation
+            }
         }
     }
 
@@ -75,7 +97,8 @@ class RoomShopRepository(
         if (!item.enabled || item.price <= 0L || item.type !in ItemType.KNOWN) {
             return PurchaseResult.InvalidItem
         }
-        val owned = database.inventoryDao().quantity(userId, itemId) ?: 0L
+        val storedQuantity = database.inventoryDao().quantity(userId, itemId)
+        val owned = storedQuantity ?: 0L
         if (owned < 0L) {
             return PurchaseResult.InvalidItem
         }
@@ -103,11 +126,7 @@ class RoomShopRepository(
                 idempotencyKey = key,
             ),
         )
-        val hook = afterDebit
-        if (hook != null) {
-            hook()
-        }
-        if (owned == 0L) {
+        if (storedQuantity == null) {
             database.inventoryDao().insert(
                 InventoryEntryEntity(
                     userId = userId,
@@ -125,6 +144,39 @@ class RoomShopRepository(
             check(updated == 1) { "Inventory quantity was not updated" }
         }
         return PurchaseResult.Purchased(transactionId, itemId)
+    }
+
+    private suspend fun consumeLocked(userId: String, itemId: String, operationId: String): ConsumeResult {
+        val profile = database.profileDao().findProfile()
+        if (profile == null || profile.id != userId) {
+            return ConsumeResult.InvalidOperation
+        }
+        val existing = database.itemConsumptionDao().find(userId, operationId)
+        if (existing != null) {
+            return if (existing.itemId == itemId) {
+                ConsumeResult.AlreadyConsumed(operationId, itemId)
+            } else {
+                ConsumeResult.InvalidOperation
+            }
+        }
+        val item = database.shopDao().findItem(itemId) ?: return ConsumeResult.InvalidItem
+        if (item.type != ItemType.FOOD || !item.isConsumable) {
+            return ConsumeResult.NotConsumable
+        }
+        val decremented = database.inventoryDao().decrementOne(userId, itemId)
+        if (decremented == 0) {
+            return ConsumeResult.OutOfStock
+        }
+        val now = time.snapshot().instant.toEpochMilliseconds()
+        database.itemConsumptionDao().insert(
+            ItemConsumptionEntity(
+                userId = userId,
+                operationId = operationId,
+                itemId = itemId,
+                createdAt = now,
+            ),
+        )
+        return ConsumeResult.Consumed(operationId, itemId)
     }
 
     private suspend fun reconcilePurchase(key: String, userId: String, itemId: String): PurchaseResult {
@@ -165,6 +217,8 @@ class RoomShopRepository(
             accessoryName = first.equippedAccessoryName,
             accessoryAssetKey = first.equippedAccessoryAssetKey,
             decorationId = first.equippedDecorationId,
+            decorationName = first.equippedDecorationName,
+            decorationAssetKey = first.equippedDecorationAssetKey,
         )
         val items = filter { it.enabled }.map { row ->
             ShopItem(

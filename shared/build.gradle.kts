@@ -267,6 +267,27 @@ tasks.register("verifySprint0Structure") {
             check(required in indexNames) { "Missing index $required in $indexNames" }
         }
 
+        val schema3 = project.file("schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/3.json")
+        check(schema3.isFile) { "Room schema v3 was not exported to " + schema3.path }
+        val parsed3 = groovy.json.JsonSlurper().parse(schema3) as Map<*, *>
+        val database3 = parsed3["database"] as Map<*, *>
+        check(database3["version"] == 3) { "Schema v3 version was " + database3["version"] }
+        val entities3 = database3["entities"] as List<*>
+        val tableNames3 = entities3.map { (it as Map<*, *>)["tableName"] as String }.toSet()
+        check(tableNames3.size == 9 && "item_consumptions" in tableNames3) {
+            "Schema v3 tables were " + tableNames3
+        }
+        entities3.forEach { entity ->
+            val fields = ((entity as Map<*, *>)["fields"] as List<*>).map { (it as Map<*, *>)["fieldPath"] as String }
+            check("balance" !in fields) { "Schema must not store a balance column" }
+        }
+        val indexNames3 = entities3.flatMap { entity ->
+            ((entity as Map<*, *>)["indices"] as? List<*>).orEmpty().map { (it as Map<*, *>)["name"] as String }
+        }.toSet()
+        check("index_item_consumptions_itemId" in indexNames3) {
+            "Missing consumption index in " + indexNames3
+        }
+
         if (linuxHost) {
             val enabledApple = tasks.filter { it.enabled && isAppleBuildAction(it.name) }.map { it.name }
             check(enabledApple.isEmpty()) { "Apple build tasks must be disabled on Linux: $enabledApple" }

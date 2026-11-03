@@ -3,11 +3,14 @@ package io.github.tavantuan24.asalife.data.repository
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
+import io.github.tavantuan24.asalife.data.local.GatedSQLiteDriver
+import io.github.tavantuan24.asalife.data.local.PurchaseInsertGate
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CountDownLatch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -20,7 +23,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.After
@@ -79,12 +81,13 @@ class PurchaseAtomicityTest {
         val insufficient = fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString())
         assertTrue(insufficient is PurchaseResult.InsufficientFunds)
         assertTrue(fixture.shop(database).purchase(userId, "missing", Uuid.random().toString()) is PurchaseResult.InvalidItem)
+        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'outfit_evening'")
         assertTrue(fixture.shop(database).purchase(userId, "outfit_evening", Uuid.random().toString()) is PurchaseResult.InvalidItem)
         database.exec("UPDATE shop_items SET price = 0 WHERE id = 'accessory_bow'")
         assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString()) is PurchaseResult.InvalidItem)
         database.exec("UPDATE shop_items SET price = -5 WHERE id = 'accessory_bow'")
         assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString()) is PurchaseResult.InvalidItem)
-        database.exec("UPDATE shop_items SET price = 80, enabled = 1 WHERE id = 'food_cookie'")
+        database.exec("UPDATE shop_items SET price = 80 WHERE id = 'food_cookie'")
         database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_cookie', ${Long.MAX_VALUE})")
         val overflow = fixture.shop(database).purchase(userId, "food_cookie", Uuid.random().toString())
         assertTrue(overflow is PurchaseResult.InvalidItem)
@@ -234,23 +237,29 @@ class PurchaseAtomicityTest {
             try {
                 runBlocking {
                     fixture.resetFile()
-                    val (cancelDb, cancelUser) = fixture.seededDatabase()
+                    val driver = GatedSQLiteDriver()
+                    val cancelDb = fixture.openWithDriver(driver)
+                    val cancelUser = fixture.repository(cancelDb).initialize().id
                     assertTrue(fixture.claim(cancelDb, cancelUser, "wake") is CompleteQuestResult.Awarded)
                     val before = cancelDb.walletDao().history(cancelUser)
                     val cancelOp = Uuid.random().toString()
-                    val shop = fixture.shop(cancelDb)
                     val entered = CompletableDeferred<Unit>()
-                    shop.afterDebit = {
-                        entered.complete(Unit)
-                        suspendCancellableCoroutine<Unit> { continuation ->
-                            continuation.invokeOnCancellation { }
-                        }
-                    }
+                    val release = CountDownLatch(1)
+                    val outcome = AtomicReference("wait")
+                    driver.armPurchaseWalletInsert(PurchaseInsertGate(entered, release, outcome))
                     val purchase = async(Dispatchers.IO) {
-                        shop.purchase(cancelUser, "accessory_bow", cancelOp)
+                        fixture.shop(cancelDb).purchase(cancelUser, "accessory_bow", cancelOp)
                     }
-                    withTimeout(10_000) { entered.await() }
-                    purchase.cancel()
+                    try {
+                        withTimeout(10_000) { entered.await() }
+                        outcome.set("cancel")
+                        purchase.cancel()
+                    } finally {
+                        if (outcome.get() == "wait") {
+                            outcome.set("abort")
+                        }
+                        release.countDown()
+                    }
                     val thrown = runCatching { withTimeout(10_000) { purchase.await() } }.exceptionOrNull()
                     assertTrue(thrown is CancellationException, "expected cancellation, was " + thrown)
                     cancelDb.close()

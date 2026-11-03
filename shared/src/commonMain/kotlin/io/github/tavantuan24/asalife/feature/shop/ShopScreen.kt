@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.feature.shop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,7 +19,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.art.ShopItemArtwork
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
+import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.action_processing
@@ -28,7 +31,11 @@ import io.github.tavantuan24.asalife.resources.inventory_title
 import io.github.tavantuan24.asalife.resources.item_equip
 import io.github.tavantuan24.asalife.resources.item_equip_description
 import io.github.tavantuan24.asalife.resources.item_equipped
+import io.github.tavantuan24.asalife.resources.item_image_description
+import io.github.tavantuan24.asalife.resources.item_quantity
+import io.github.tavantuan24.asalife.resources.item_worn
 import io.github.tavantuan24.asalife.resources.loading_data
+import io.github.tavantuan24.asalife.resources.open_inventory
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.shop_buy
 import io.github.tavantuan24.asalife.resources.shop_buy_description
@@ -36,6 +43,13 @@ import io.github.tavantuan24.asalife.resources.shop_empty
 import io.github.tavantuan24.asalife.resources.shop_error
 import io.github.tavantuan24.asalife.resources.shop_insufficient
 import io.github.tavantuan24.asalife.resources.shop_owned
+import io.github.tavantuan24.asalife.resources.shop_not_owned
+import io.github.tavantuan24.asalife.resources.shop_pending_explanation
+import io.github.tavantuan24.asalife.resources.shop_category_all
+import io.github.tavantuan24.asalife.resources.shop_category_decor
+import io.github.tavantuan24.asalife.resources.shop_category_food
+import io.github.tavantuan24.asalife.resources.shop_category_wearables
+import io.github.tavantuan24.asalife.resources.decor_selected
 import io.github.tavantuan24.asalife.resources.shop_price
 import io.github.tavantuan24.asalife.resources.tab_shop
 import org.jetbrains.compose.resources.stringResource
@@ -47,6 +61,8 @@ fun ShopScreen(
     onEquip: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenInventory: () -> Unit = {},
+    onSelectCategory: (String) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -77,7 +93,7 @@ fun ShopScreen(
                 Text(stringResource(Res.string.shop_error), style = MaterialTheme.typography.bodyLarge)
                 RetryButton(onRetry)
             }
-            is ShopUiState.Content -> ShopContent(state, onBuy, onEquip, onRetry)
+            is ShopUiState.Content -> ShopContent(state, onBuy, onEquip, onRetry, onOpenInventory, onSelectCategory)
         }
     }
 }
@@ -88,19 +104,29 @@ private fun ShopContent(
     onBuy: (String) -> Unit,
     onEquip: (String) -> Unit,
     onRetry: () -> Unit,
+    onOpenInventory: () -> Unit,
+    onSelectCategory: (String) -> Unit,
 ) {
     Text(
         text = stringResource(Res.string.coin_balance, state.balance.toString()),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.testTag("coin_balance"),
     )
+    CategoryRow(state.selectedCategory, onSelectCategory)
+    Button(
+        onClick = onOpenInventory,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("open_inventory"),
+    ) {
+        Text(stringResource(Res.string.open_inventory))
+    }
     if (state.pendingPurchase && state.busyAction == null) {
+        Text(stringResource(Res.string.shop_pending_explanation))
         RetryButton(onRetry, Modifier.testTag("shop_pending_retry"))
     }
     state.message?.let { message ->
         Text(text = message, style = MaterialTheme.typography.bodyLarge)
     }
-    state.items.forEach { item ->
+    state.visibleItems().forEach { item ->
         SaleRow(item, state, onBuy)
     }
     Text(
@@ -130,11 +156,15 @@ private fun SaleRow(
         modifier = Modifier.fillMaxWidth().testTag("item_${item.id}"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        ShopItemArtwork(
+            assetKey = item.assetKey,
+            contentDescription = stringResource(Res.string.item_image_description, item.name),
+            testTag = "art_" + item.id,
+        )
         Text(text = item.name, style = MaterialTheme.typography.titleMedium)
         Text(text = stringResource(Res.string.shop_price, item.price.toString()))
-        if (owned) {
-            Text(text = stringResource(Res.string.shop_owned))
-        } else if (insufficient) {
+        Text(text = saleStatus(item, state))
+        if (insufficient && item.ownedQuantity < 1L) {
             Text(text = stringResource(Res.string.shop_insufficient))
         }
         Button(
@@ -165,9 +195,7 @@ private fun InventoryRow(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(text = item.name, style = MaterialTheme.typography.titleMedium)
-        if (item.equipped) {
-            Text(text = stringResource(Res.string.item_equipped))
-        }
+        Text(text = ownershipLabel(item.type, item.equipped, item.quantity, item.type == ItemType.FOOD))
         Button(
             onClick = { onEquip(item.itemId) },
             enabled = state.canEquip(item),
@@ -191,5 +219,63 @@ private fun InventoryRow(
 private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Button(onClick = onRetry, modifier = modifier.heightIn(min = 48.dp)) {
         Text(stringResource(Res.string.retry))
+    }
+}
+
+@Composable
+private fun CategoryRow(selected: ShopCategory, onSelect: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        CategoryButton(ShopCategory.ALL, stringResource(Res.string.shop_category_all), selected, onSelect)
+        CategoryButton(ShopCategory.WEARABLES, stringResource(Res.string.shop_category_wearables), selected, onSelect)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        CategoryButton(ShopCategory.FOOD, stringResource(Res.string.shop_category_food), selected, onSelect)
+        CategoryButton(ShopCategory.DECORATION, stringResource(Res.string.shop_category_decor), selected, onSelect)
+    }
+}
+
+@Composable
+private fun CategoryButton(
+    category: ShopCategory,
+    label: String,
+    selected: ShopCategory,
+    onSelect: (String) -> Unit,
+) {
+    Button(
+        onClick = { onSelect(category.name) },
+        modifier = Modifier.heightIn(min = 48.dp).testTag("category_" + category.name),
+    ) {
+        Text(if (selected == category) label + " ·" else label)
+    }
+}
+
+@Composable
+private fun saleStatus(item: ShopItem, state: ShopUiState.Content): String {
+    if (item.isConsumable || item.type == ItemType.FOOD) {
+        return stringResource(Res.string.item_quantity, item.ownedQuantity.toString())
+    }
+    val selected = when (item.type) {
+        ItemType.OUTFIT -> item.id == state.equipment.outfitId
+        ItemType.ACCESSORY -> item.id == state.equipment.accessoryId
+        ItemType.DECORATION -> item.id == state.equipment.decorationId
+        else -> false
+    }
+    return when {
+        selected && item.type == ItemType.DECORATION -> stringResource(Res.string.decor_selected)
+        selected -> stringResource(Res.string.item_worn)
+        item.ownedQuantity >= 1L -> stringResource(Res.string.shop_owned)
+        else -> stringResource(Res.string.shop_not_owned)
+    }
+}
+
+@Composable
+private fun ownershipLabel(type: String, equipped: Boolean, quantity: Long, consumable: Boolean): String {
+    if (consumable || type == ItemType.FOOD) {
+        return stringResource(Res.string.item_quantity, quantity.toString())
+    }
+    return when {
+        equipped && type == ItemType.DECORATION -> stringResource(Res.string.decor_selected)
+        equipped -> stringResource(Res.string.item_worn)
+        else -> stringResource(Res.string.shop_owned)
     }
 }

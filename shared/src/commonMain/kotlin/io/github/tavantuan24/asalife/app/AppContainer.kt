@@ -8,9 +8,11 @@ import io.github.tavantuan24.asalife.domain.repository.WalletRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.ConsumeItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
@@ -29,6 +31,8 @@ class AppContainer(
     val completeQuest: CompleteQuestUseCase,
     val purchaseItem: PurchaseItemUseCase,
     val equipItem: EquipItemUseCase,
+    val consumeItem: ConsumeItemUseCase,
+    val character: AsaInteractionController,
     val localDayObserver: LocalDayObserver,
     val timeEnvironment: TimeEnvironment,
     val alarmScheduler: AlarmScheduler,

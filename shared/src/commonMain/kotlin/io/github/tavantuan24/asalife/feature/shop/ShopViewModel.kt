@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.domain.repository.ShopRepository
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -27,11 +28,13 @@ class ShopViewModel(
     private val equipItem: EquipItemUseCase,
     private val observeWallet: ObserveWalletUseCase,
     private val savedStateHandle: SavedStateHandle,
+    private val character: AsaInteractionController,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShopUiState>(ShopUiState.Loading)
     val state: StateFlow<ShopUiState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var loadGeneration = 0
     private var userId: String? = null
     private var purchaseBusy = false
     private var equipBusy = false
@@ -41,7 +44,7 @@ class ShopViewModel(
     private var lastShop: ShopSnapshot? = null
     private var lastWallet: Long = 0L
     private var loaded = false
-    private var autoReconciledOp: String? = null
+    private var reconcileRequested = false
 
     init {
         load()
@@ -49,40 +52,35 @@ class ShopViewModel(
 
     fun retry() {
         if (_state.value is ShopUiState.Loading || purchaseBusy || equipBusy) return
-        val pendingItem = savedStateHandle.get<String>(KEY_ITEM)
-        val pendingOp = savedStateHandle.get<String>(KEY_OP)
-        if (pendingItem != null && pendingOp != null && userId != null && loaded) {
-            buy(pendingItem)
-            return
-        }
+        reconcileRequested = pendingOperation() != null
         loaded = false
+        lastShop = null
         message = null
-        userId = null
         load()
     }
 
+    fun selectCategory(code: String) {
+        val category = runCatching { ShopCategory.valueOf(code) }.getOrNull() ?: return
+        savedStateHandle[KEY_CATEGORY] = category.name
+        publish()
+    }
+
     fun buy(itemId: String) {
-        if (purchaseBusy || equipBusy) return
+        if (purchaseBusy || equipBusy || !loaded || userId == null) return
+        if (pendingOperation() != null) return
         val id = userId ?: return
-        if (!loaded) return
-        val operationId = operationFor(itemId)
-        if (operationId == null) {
-            val pendingItem = savedStateHandle.get<String>(KEY_ITEM) ?: return
-            val pendingOp = savedStateHandle.get<String>(KEY_OP) ?: return
-            startPurchase(id, pendingItem, pendingOp)
-            return
-        }
+        val operationId = newOperation(itemId)
         startPurchase(id, itemId, operationId)
     }
 
     fun equip(itemId: String) {
-        if (purchaseBusy || equipBusy) return
+        if (purchaseBusy || equipBusy || !loaded || pendingOperation() != null) return
         val id = userId ?: return
-        if (!loaded) return
         equipBusy = true
         busyItemId = itemId
         busyAction = ACTION_EQUIP
         publish()
+        val generation = loadGeneration
         viewModelScope.launch {
             try {
                 val result = equipItem(id, itemId)
@@ -95,32 +93,49 @@ class ShopViewModel(
                 equipBusy = false
                 busyItemId = null
                 busyAction = null
-                publish()
+                if (generation == loadGeneration && loaded) {
+                    publish()
+                }
             }
         }
     }
 
     private fun load() {
+        val generation = ++loadGeneration
+        val shouldReconcile = reconcileRequested
+        reconcileRequested = false
         loadJob?.cancel()
         _state.value = ShopUiState.Loading
         loadJob = viewModelScope.launch {
             try {
                 val id = profileRepository.initialize().id
+                if (generation != loadGeneration) return@launch
                 userId = id
+                var reconciled = false
                 combine(
                     shopRepository.observeShop(id),
                     observeWallet(id),
                 ) { shop, balance -> shop to balance }
                     .collect { (shop, balance) ->
+                        if (generation != loadGeneration) return@collect
                         loaded = true
                         lastShop = shop
                         lastWallet = balance
-                        maybeReconcilePending()
                         publish()
+                        if (shouldReconcile && !reconciled) {
+                            reconciled = true
+                            val pending = pendingOperation()
+                            if (pending != null && !purchaseBusy) {
+                                startPurchase(id, pending.first, pending.second)
+                            }
+                        }
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
+                if (generation != loadGeneration) return@launch
+                loaded = false
+                lastShop = null
                 _state.value = ShopUiState.Error
             }
         }
@@ -129,6 +144,7 @@ class ShopViewModel(
     private fun publish() {
         val shop = lastShop
         if (!loaded || shop == null) return
+        if (_state.value is ShopUiState.Error && !loaded) return
         if (shop.items.isEmpty() && shop.inventory.isEmpty()) {
             _state.value = ShopUiState.Empty(lastWallet)
             return
@@ -142,15 +158,8 @@ class ShopViewModel(
             busyAction = busyAction,
             message = message,
             pendingPurchase = pendingOperation() != null,
+            selectedCategory = selectedCategory(),
         )
-    }
-
-    private fun maybeReconcilePending() {
-        if (purchaseBusy || equipBusy || !loaded || userId == null) return
-        val pending = pendingOperation() ?: return
-        if (pending.second == autoReconciledOp) return
-        autoReconciledOp = pending.second
-        buy(pending.first)
     }
 
     private fun pendingOperation(): Pair<String, String>? {
@@ -165,12 +174,16 @@ class ShopViewModel(
         busyItemId = itemId
         busyAction = ACTION_BUY
         publish()
+        val generation = loadGeneration
         viewModelScope.launch {
             try {
                 val result = purchaseItem(id, itemId, operationId)
                 message = ShopMessages.forPurchase(result, itemName(itemId))
                 if (result.isDefinite()) {
                     clearPending()
+                }
+                if (result is PurchaseResult.Purchased) {
+                    character.onPurchased(result.transactionId)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -180,18 +193,15 @@ class ShopViewModel(
                 purchaseBusy = false
                 busyItemId = null
                 busyAction = null
-                publish()
+                if (generation == loadGeneration && loaded) {
+                    publish()
+                }
             }
         }
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun operationFor(itemId: String): String? {
-        val pendingItem = savedStateHandle.get<String>(KEY_ITEM)
-        val pendingOp = savedStateHandle.get<String>(KEY_OP)
-        if (pendingItem != null && pendingOp != null) {
-            return if (pendingItem == itemId) pendingOp else null
-        }
+    private fun newOperation(itemId: String): String {
         val created = Uuid.random().toString()
         savedStateHandle[KEY_ITEM] = itemId
         savedStateHandle[KEY_OP] = created
@@ -201,6 +211,11 @@ class ShopViewModel(
     private fun clearPending() {
         savedStateHandle.remove<String>(KEY_ITEM)
         savedStateHandle.remove<String>(KEY_OP)
+    }
+
+    private fun selectedCategory(): ShopCategory {
+        val raw = savedStateHandle.get<String>(KEY_CATEGORY) ?: return ShopCategory.ALL
+        return runCatching { ShopCategory.valueOf(raw) }.getOrDefault(ShopCategory.ALL)
     }
 
     private fun itemName(itemId: String): String {
@@ -223,6 +238,7 @@ class ShopViewModel(
     companion object {
         const val KEY_ITEM = "shop_pending_item"
         const val KEY_OP = "shop_pending_operation"
+        const val KEY_CATEGORY = "shop_category"
         const val ACTION_BUY = "buy"
         const val ACTION_EQUIP = "equip"
     }

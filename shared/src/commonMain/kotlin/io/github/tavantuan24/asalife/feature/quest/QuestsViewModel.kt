@@ -3,12 +3,14 @@ package io.github.tavantuan24.asalife.feature.quest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,7 @@ class QuestsViewModel(
     private val observeWallet: ObserveWalletUseCase,
     private val localDayObserver: LocalDayObserver,
     private val timeChanges: Flow<Unit>,
+    private val character: AsaInteractionController,
 ) : ViewModel() {
     private val _state = MutableStateFlow<QuestsUiState>(QuestsUiState.Loading)
     val state: StateFlow<QuestsUiState> = _state.asStateFlow()
@@ -43,6 +46,7 @@ class QuestsViewModel(
     private var lastZone: String? = null
     private var lastBalance: Long = 0L
     private var lastQuests: List<DailyQuest> = emptyList()
+    private var dayGeneration = 0
 
     init {
         loadProfile()
@@ -78,10 +82,26 @@ class QuestsViewModel(
         actionBusy = true
         busyQuestId = questId
         publish()
+        val generation = dayGeneration
         viewModelScope.launch {
             try {
                 val result = completeQuest(id, questId, displayedDate, attemptId)
                 message = QuestMessages.forResult(result)
+                if (result is CompleteQuestResult.Awarded) {
+                    character.onQuestAwarded(result.transactionId)
+                }
+                if (result is CompleteQuestResult.DayChanged) {
+                    loaded = false
+                    lastQuests = emptyList()
+                    _state.value = QuestsUiState.Loading
+                    if (resumed) {
+                        startDayLoop()
+                    } else {
+                        dayJob?.cancel()
+                        dayJob = null
+                        dayGeneration += 1
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
@@ -89,7 +109,9 @@ class QuestsViewModel(
             } finally {
                 actionBusy = false
                 busyQuestId = null
-                publish()
+                if (loaded && generation == dayGeneration) {
+                    publish()
+                }
             }
         }
     }
@@ -113,17 +135,19 @@ class QuestsViewModel(
 
     private fun startDayLoop() {
         val id = userId ?: return
+        val generation = ++dayGeneration
         dayJob?.cancel()
         dayJob = viewModelScope.launch {
             try {
-                localDayObserver.observe(timeChanges).collectLatest { snapshot ->
-                    questRepository.prepareDay(id)
+                localDayObserver.observe(timeChanges).collectLatest {
+                    val prepared = questRepository.prepareDay(id)
                     combine(
-                        questRepository.observeDay(id, snapshot.localDate),
+                        questRepository.observeDay(id, prepared.localDate),
                         observeWallet(id),
                     ) { quests, balance ->
-                        Triple(snapshot, quests, balance)
+                        Triple(prepared, quests, balance)
                     }.collect { (snap, quests, balance) ->
+                        if (generation != dayGeneration) return@collect
                         loaded = true
                         lastDate = snap.localDate
                         lastZone = snap.zone.id
@@ -135,6 +159,9 @@ class QuestsViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
+                if (generation != dayGeneration) return@launch
+                loaded = false
+                lastQuests = emptyList()
                 _state.value = QuestsUiState.Error
             }
         }

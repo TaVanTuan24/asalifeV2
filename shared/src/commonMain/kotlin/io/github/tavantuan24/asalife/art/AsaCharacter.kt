@@ -12,11 +12,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlin.math.min
+import androidx.compose.ui.unit.dp
 
 private const val DESIGN_W = 200f
 private const val DESIGN_H = 260f
@@ -34,6 +39,14 @@ private val BowPink = Color(0xFFFF6FA5)
 private val BowKnot = Color(0xFFAD1457)
 private val Star = Color(0xFFFFC857)
 private val Mouth = Color(0xFF6B3A4A)
+private val Indigo = Color(0xFF3949AB)
+private val Gold = Color(0xFFFFC857)
+private val Cookie = Color(0xFF8D6E63)
+private val Chip = Color(0xFF4E342E)
+private val Rice = Color(0xFFFFF8E1)
+private val Seaweed = Color(0xFF2E7D32)
+private val Tea = Color(0xFFC5E1A5)
+private val Cup = Color(0xFFECEFF1)
 
 private class AsaCanvas(
     val scope: DrawScope,
@@ -126,29 +139,47 @@ fun AsaCharacter(
     outfitAssetKey: String = AssetCatalog.DEFAULT_OUTFIT,
     accessoryAssetKey: String? = null,
     contentDescription: String,
+    motionFrame: AsaMotionFrame = AsaMotionFrame.Still,
+    eatingAssetKey: String? = null,
+    decorative: Boolean = false,
 ) {
     val outfit = AssetCatalog.resolveOutfitKey(outfitAssetKey)
     val accessory = AssetCatalog.resolveAccessoryKey(accessoryAssetKey)
+    val food = eatingAssetKey?.let(AssetCatalog::itemArtworkFor)?.takeIf { it != ItemArtwork.UNKNOWN }
     val backdrop = MaterialTheme.colorScheme.surfaceVariant
+    val semanticsModifier = if (decorative) {
+        Modifier.clearAndSetSemantics { }
+    } else {
+        Modifier.semantics {
+            this.contentDescription = contentDescription
+            role = Role.Image
+        }
+    }
     Canvas(
-        modifier.semantics {
-                this.contentDescription = contentDescription
-                role = Role.Image
-            },
+        modifier.then(semanticsModifier),
     ) {
         val scale = min(size.width / DESIGN_W, size.height / DESIGN_H)
-        val canvas = AsaCanvas(
-            scope = this,
-            scale = scale,
-            ox = (size.width - DESIGN_W * scale) / 2f,
-            oy = (size.height - DESIGN_H * scale) / 2f,
-        )
-        canvas.circle(100f, 128f, 92f, backdrop)
-        drawBaseLayer(canvas, expression)
-        drawOutfitLayer(canvas, outfit)
-        drawFaceLayer(canvas, expression)
-        if (accessory != null) {
-            drawAccessoryLayer(canvas, accessory)
+        val shift = motionFrame.translateYDp.dp.toPx()
+        withTransform({
+            translate(top = shift)
+            scale(motionFrame.scale, motionFrame.scale, Offset(size.width / 2f, size.height / 2f))
+        }) {
+            val canvas = AsaCanvas(
+                scope = this,
+                scale = scale,
+                ox = (size.width - DESIGN_W * scale) / 2f,
+                oy = (size.height - DESIGN_H * scale) / 2f,
+            )
+            canvas.circle(100f, 128f, 92f, backdrop)
+            drawBaseLayer(canvas, expression)
+            drawOutfitLayer(canvas, outfit)
+            drawFaceLayer(canvas, expression, motionFrame.eyesClosed)
+            if (accessory != null) {
+                drawAccessoryLayer(canvas, accessory)
+            }
+            if (food != null) {
+                drawHeldFood(canvas, food, motionFrame.foodOffsetDp)
+            }
         }
     }
 }
@@ -176,8 +207,15 @@ private fun drawBaseLayer(canvas: AsaCanvas, expression: AsaExpression) {
 private fun drawOutfitLayer(canvas: AsaCanvas, outfitKey: String) {
     when (outfitKey) {
         AssetCatalog.SAKURA_OUTFIT -> drawSakuraDress(canvas)
+        AssetCatalog.EVENING_OUTFIT -> drawEveningDress(canvas)
         else -> drawDefaultDress(canvas)
     }
+}
+
+private fun drawEveningDress(canvas: AsaCanvas) {
+    canvas.roundRect(62f, 132f, 76f, 98f, 28f, Indigo)
+    canvas.roundRect(78f, 132f, 44f, 14f, 6f, Gold)
+    canvas.roundRect(70f, 210f, 60f, 8f, 4f, Gold)
 }
 
 private fun drawSakuraDress(canvas: AsaCanvas) {
@@ -199,13 +237,13 @@ private fun drawDefaultDress(canvas: AsaCanvas) {
     canvas.circle(100f, 168f, 5f, Trim)
 }
 
-private fun drawFaceLayer(canvas: AsaCanvas, expression: AsaExpression) {
+private fun drawFaceLayer(canvas: AsaCanvas, expression: AsaExpression, eyesClosed: Boolean) {
     canvas.circle(78f, 92f, 7f, Blush)
     canvas.circle(122f, 92f, 7f, Blush)
     when (expression) {
         AsaExpression.IDLE -> {
-            openEye(canvas, 78f)
-            openEye(canvas, 122f)
+            if (eyesClosed) closedEye(canvas, 78f) else openEye(canvas, 78f)
+            if (eyesClosed) closedEye(canvas, 122f) else openEye(canvas, 122f)
             canvas.arc(100f, 104f, 18f, 12f, 20f, 140f, Mouth, 2.4f)
         }
         AsaExpression.HAPPY -> {
@@ -221,8 +259,8 @@ private fun drawFaceLayer(canvas: AsaCanvas, expression: AsaExpression) {
             canvas.line(158f, 40f, 166f, 50f, Ink, 2.2f)
         }
         AsaExpression.TALKING -> {
-            openEye(canvas, 78f)
-            openEye(canvas, 122f)
+            if (eyesClosed) closedEye(canvas, 78f) else openEye(canvas, 78f)
+            if (eyesClosed) closedEye(canvas, 122f) else openEye(canvas, 122f)
             canvas.oval(100f, 110f, 18f, 16f, Mouth)
             canvas.oval(100f, 108f, 8f, 5f, Color(0xFFFFF1F4))
         }
@@ -243,11 +281,41 @@ private fun openEye(canvas: AsaCanvas, cx: Float) {
     canvas.circle(cx - 1.5f, 80f, 1.4f, Color.White)
 }
 
+private fun closedEye(canvas: AsaCanvas, cx: Float) {
+    canvas.arc(cx, 80f, 16f, 10f, 200f, 140f, Ink, 2.6f)
+}
+
 private fun drawAccessoryLayer(canvas: AsaCanvas, accessoryKey: String) {
     if (accessoryKey == AssetCatalog.BOW_ACCESSORY) {
         canvas.oval(76f, 48f, 26f, 16f, BowPink)
         canvas.oval(124f, 48f, 26f, 16f, BowPink)
         canvas.circle(100f, 48f, 7f, BowKnot)
         canvas.roundRect(96f, 52f, 8f, 16f, 3f, BowKnot)
+    } else if (accessoryKey == AssetCatalog.STAR_ACCESSORY) {
+        canvas.star(128f, 40f, 14f, Star)
+        canvas.circle(128f, 40f, 3f, Gold)
+    }
+}
+
+private fun drawHeldFood(canvas: AsaCanvas, food: ItemArtwork, offsetDp: Float) {
+    val dy = offsetDp * 0.6f
+    when (food) {
+        ItemArtwork.COOKIE -> {
+            canvas.circle(146f, 118f + dy, 16f, Cookie)
+            canvas.circle(140f, 112f + dy, 2.2f, Chip)
+            canvas.circle(152f, 120f + dy, 2.2f, Chip)
+            canvas.circle(144f, 126f + dy, 2f, Chip)
+        }
+        ItemArtwork.ONIGIRI -> {
+            canvas.roundRect(132f, 104f + dy, 28f, 24f, 4f, Rice)
+            canvas.roundRect(136f, 112f + dy, 20f, 8f, 2f, Seaweed)
+        }
+        ItemArtwork.TEA -> {
+            canvas.roundRect(132f, 112f + dy, 24f, 16f, 6f, Cup)
+            canvas.oval(144f, 112f + dy, 16f, 8f, Tea)
+            canvas.arc(140f, 100f + dy, 8f, 10f, 200f, 120f, Color(0xFFB0BEC5), 1.6f)
+            canvas.arc(150f, 98f + dy, 8f, 10f, 200f, 120f, Color(0xFFB0BEC5), 1.6f)
+        }
+        else -> canvas.circle(146f, 118f + dy, 10f, Cookie)
     }
 }

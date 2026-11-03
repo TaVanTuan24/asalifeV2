@@ -23,10 +23,10 @@ class RoomCompanionRepository(
 
     private suspend fun equipLocked(userId: String, itemId: String): EquipResult {
         val item = database.shopDao().findItem(itemId) ?: return EquipResult.InvalidItem
-        if (item.type == ItemType.FOOD || item.type == ItemType.DECORATION) {
+        if (item.type == ItemType.FOOD) {
             return EquipResult.UnsupportedSlot
         }
-        if (item.type !in ItemType.WEARABLE) {
+        if (item.type !in ItemType.EQUIPPABLE) {
             return EquipResult.InvalidItem
         }
         val owned = database.inventoryDao().quantity(userId, itemId) ?: 0L
@@ -35,18 +35,23 @@ class RoomCompanionRepository(
         }
         val state = database.companionDao().find(userId) ?: error("Missing companion state")
         val now = time.snapshot().instant.toEpochMilliseconds()
-        if (item.type == ItemType.OUTFIT) {
-            if (state.equippedOutfitId == itemId) {
-                return EquipResult.AlreadyEquipped
+        when (item.type) {
+            ItemType.OUTFIT -> {
+                if (state.equippedOutfitId == itemId) return EquipResult.AlreadyEquipped
+                val updated = database.companionDao().updateOutfit(userId, itemId, now)
+                check(updated == 1) { "Outfit was not equipped" }
             }
-            val updated = database.companionDao().updateOutfit(userId, itemId, now)
-            check(updated == 1) { "Outfit was not equipped" }
-        } else {
-            if (state.equippedAccessoryId == itemId) {
-                return EquipResult.AlreadyEquipped
+            ItemType.ACCESSORY -> {
+                if (state.equippedAccessoryId == itemId) return EquipResult.AlreadyEquipped
+                val updated = database.companionDao().updateAccessory(userId, itemId, now)
+                check(updated == 1) { "Accessory was not equipped" }
             }
-            val updated = database.companionDao().updateAccessory(userId, itemId, now)
-            check(updated == 1) { "Accessory was not equipped" }
+            ItemType.DECORATION -> {
+                if (state.equippedDecorationId == itemId) return EquipResult.AlreadyEquipped
+                val updated = database.companionDao().updateDecoration(userId, itemId, now)
+                check(updated == 1) { "Decoration was not equipped" }
+            }
+            else -> return EquipResult.InvalidItem
         }
         return EquipResult.Equipped
     }
@@ -60,5 +65,7 @@ class RoomCompanionRepository(
             accessoryName = accessoryName,
             accessoryAssetKey = accessoryAssetKey,
             decorationId = decorationId,
+            decorationName = decorationName,
+            decorationAssetKey = decorationAssetKey,
         )
 }

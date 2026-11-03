@@ -25,3 +25,12 @@ sealed interface EquipResult {
     data object UnsupportedSlot : EquipResult
     data object InvalidItem : EquipResult
 }
+
+sealed interface ConsumeResult {
+    data class Consumed(val operationId: String, val itemId: String) : ConsumeResult
+    data class AlreadyConsumed(val operationId: String, val itemId: String) : ConsumeResult
+    data object OutOfStock : ConsumeResult
+    data object NotConsumable : ConsumeResult
+    data object InvalidItem : ConsumeResult
+    data object InvalidOperation : ConsumeResult
+}

@@ -9,4 +9,7 @@ data class HomeSnapshot(
     val equippedAccessoryId: String? = null,
     val equippedAccessoryName: String? = null,
     val equippedAccessoryAssetKey: String? = null,
+    val equippedDecorationId: String? = null,
+    val equippedDecorationName: String? = null,
+    val equippedDecorationAssetKey: String? = null,
 )

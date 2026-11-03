@@ -24,6 +24,9 @@ interface ShopDao {
     @Query("SELECT COUNT(*) FROM shop_items WHERE enabled = 1")
     suspend fun enabledItemCount(): Int
 
+    @Query("UPDATE shop_items SET enabled = 1 WHERE id = :id AND enabled = 0")
+    suspend fun enableItem(id: String): Int
+
     @Query(
         """
         SELECT
@@ -46,12 +49,15 @@ interface ShopDao {
             c.equippedAccessoryId AS equippedAccessoryId,
             accessory.name AS equippedAccessoryName,
             accessory.assetKey AS equippedAccessoryAssetKey,
-            c.equippedDecorationId AS equippedDecorationId
+            c.equippedDecorationId AS equippedDecorationId,
+            decor.name AS equippedDecorationName,
+            decor.assetKey AS equippedDecorationAssetKey
         FROM shop_items AS s
         LEFT JOIN inventory_entries AS i ON i.itemId = s.id AND i.userId = :userId
         LEFT JOIN companion_states AS c ON c.userId = :userId
         LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
         LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
+        LEFT JOIN shop_items AS decor ON decor.id = c.equippedDecorationId
         WHERE s.enabled = 1 OR COALESCE(i.quantity, 0) > 0
         ORDER BY s.id ASC
         """,

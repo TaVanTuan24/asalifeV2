@@ -4,6 +4,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,6 +26,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -50,7 +56,7 @@ class HomeViewModelTest {
 
                 override fun observeHome(): Flow<HomeSnapshot?> = home
             }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = homeModel(repository)
             runCurrent()
             assertEquals(HomeUiState.Loading, viewModel.state.value)
             assertEquals(1, calls)
@@ -87,7 +93,7 @@ class HomeViewModelTest {
 
                 override fun observeHome(): Flow<HomeSnapshot?> = home
             }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = homeModel(repository)
             advanceUntilIdle()
             assertEquals(HomeUiState.Error, viewModel.state.value)
             assertEquals(1, calls)
@@ -111,7 +117,7 @@ class HomeViewModelTest {
                 override suspend fun initialize(): UserProfile = profile
                 override fun observeHome(): Flow<HomeSnapshot?> = flowOf(null)
             }
-            val emptyModel = HomeViewModel(emptyRepository)
+            val emptyModel = homeModel(emptyRepository)
             advanceUntilIdle()
             assertEquals(HomeUiState.Empty, emptyModel.state.value)
             emptyModel.viewModelScope.cancel()
@@ -128,7 +134,7 @@ class HomeViewModelTest {
 
                 override fun observeHome(): Flow<HomeSnapshot?> = emptyFlow()
             }
-            val loadingModel = HomeViewModel(hanging)
+            val loadingModel = homeModel(hanging)
             advanceUntilIdle()
             assertTrue(started.isCompleted)
             assertEquals(HomeUiState.Loading, loadingModel.state.value)
@@ -151,7 +157,7 @@ class HomeViewModelTest {
                 override suspend fun initialize(): UserProfile { calls += 1; return profile }
                 override fun observeHome() = home
             }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = homeModel(repository)
             advanceUntilIdle()
             assertEquals(1, calls)
             home.value = snapshot(50L).copy(
@@ -172,4 +178,17 @@ class HomeViewModelTest {
     private val profile = UserProfile("profile-1", "Bạn", "UNSET", 10L)
 
     private fun snapshot(balance: Long) = HomeSnapshot(profile, balance)
+
+    private fun homeModel(repository: ProfileRepository) = HomeViewModel(
+        repository,
+        AsaInteractionController(
+            TimeEnvironment(
+                object : Clock {
+                    override fun now(): Instant = Instant.parse("2026-11-03T12:00:00Z")
+                },
+                TimeZoneProvider { TimeZone.UTC },
+            ),
+        ),
+        emptyFlow(),
+    )
 }

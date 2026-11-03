@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -38,6 +39,8 @@ import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
+import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
@@ -77,14 +80,44 @@ fun AppNavGraph(
         ) {
             composable<Home> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    HomeViewModel(container.profileRepository)
+                    HomeViewModel(
+                        repository = container.profileRepository,
+                        characterController = container.character,
+                        timeChanges = container.timeChanges,
+                    )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val character by viewModel.character.collectAsStateWithLifecycle()
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                val lifecycleState by lifecycle.currentStateAsState()
+                DisposableEffect(lifecycle, viewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                            Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                            else -> Unit
+                        }
+                    }
+                    lifecycle.addObserver(observer)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        viewModel.onResume()
+                    }
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        viewModel.onPause()
+                    }
+                }
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,
                     onOpenAlarms = { navController.navigate(Alarms) },
                     onOpenSettings = { navController.navigate(Settings) },
+                    onOpenInventory = {
+                        navController.navigate(Inventory) { launchSingleTop = true }
+                    },
+                    onTapAsa = viewModel::onTapAsa,
+                    character = character,
+                    motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                 )
             }
             composable<Quests> { entry ->
@@ -96,6 +129,7 @@ fun AppNavGraph(
                         observeWallet = container.observeWallet,
                         localDayObserver = container.localDayObserver,
                         timeChanges = container.timeChanges,
+                        character = container.character,
                     )
                 }
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -132,6 +166,7 @@ fun AppNavGraph(
                         equipItem = container.equipItem,
                         observeWallet = container.observeWallet,
                         savedStateHandle = entry.savedStateHandle,
+                        character = container.character,
                     )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,6 +175,55 @@ fun AppNavGraph(
                     onBuy = viewModel::buy,
                     onEquip = viewModel::equip,
                     onRetry = viewModel::retry,
+                    onOpenInventory = {
+                        navController.navigate(Inventory) { launchSingleTop = true }
+                    },
+                    onSelectCategory = viewModel::selectCategory,
+                )
+            }
+            composable<Inventory> { entry ->
+                val viewModel = viewModel(viewModelStoreOwner = entry) {
+                    InventoryViewModel(
+                        profileRepository = container.profileRepository,
+                        shopRepository = container.shopRepository,
+                        equipItem = container.equipItem,
+                        consumeItem = container.consumeItem,
+                        characterController = container.character,
+                        timeChanges = container.timeChanges,
+                        savedStateHandle = entry.savedStateHandle,
+                    )
+                }
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                val lifecycleState by lifecycle.currentStateAsState()
+                DisposableEffect(lifecycle, viewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                            Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                            else -> Unit
+                        }
+                    }
+                    lifecycle.addObserver(observer)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        viewModel.onResume()
+                    }
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        viewModel.onPause()
+                    }
+                }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                val character by viewModel.character.collectAsStateWithLifecycle()
+                InventoryScreen(
+                    state = state,
+                    character = character,
+                    onConsume = viewModel::consume,
+                    onEquip = viewModel::equip,
+                    onRetry = viewModel::retry,
+                    onTapAsa = viewModel::onTapAsa,
+                    onSelectCategory = viewModel::selectCategory,
+                    onBack = { navController.popBackStack() },
+                    motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                 )
             }
             composable<Chat> { ChatScreen() }

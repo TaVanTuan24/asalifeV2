@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,13 +13,33 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(
     private val repository: ProfileRepository,
+    private val characterController: AsaInteractionController,
+    private val timeChanges: Flow<Unit>,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
+    val character: StateFlow<AsaPresentationState> = characterController.state
     private var job: Job? = null
+    private var visibleJob: Job? = null
 
     init {
         begin()
+    }
+
+    fun onTapAsa() {
+        characterController.onTap()
+    }
+
+    fun onResume() {
+        visibleJob?.cancel()
+        visibleJob = viewModelScope.launch {
+            characterController.runVisible(AsaSurface.HOME, timeChanges)
+        }
+    }
+
+    fun onPause() {
+        visibleJob?.cancel()
+        visibleJob = null
     }
 
     fun retry() {
@@ -47,6 +68,9 @@ class HomeViewModel(
                             equippedAccessoryId = snapshot.equippedAccessoryId,
                             equippedAccessoryName = snapshot.equippedAccessoryName,
                             equippedAccessoryAssetKey = snapshot.equippedAccessoryAssetKey,
+                            equippedDecorationId = snapshot.equippedDecorationId,
+                            equippedDecorationName = snapshot.equippedDecorationName,
+                            equippedDecorationAssetKey = snapshot.equippedDecorationAssetKey,
                         )
                     }
                 }

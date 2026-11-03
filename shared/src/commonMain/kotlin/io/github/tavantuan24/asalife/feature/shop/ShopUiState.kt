@@ -7,6 +7,13 @@ import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 
+enum class ShopCategory {
+    ALL,
+    WEARABLES,
+    FOOD,
+    DECORATION,
+}
+
 sealed interface ShopUiState {
     data object Loading : ShopUiState
 
@@ -23,19 +30,29 @@ sealed interface ShopUiState {
         val busyAction: String?,
         val message: String?,
         val pendingPurchase: Boolean = false,
+        val selectedCategory: ShopCategory = ShopCategory.ALL,
     ) : ShopUiState {
         fun canBuy(item: ShopItem): Boolean {
-            if (busyAction != null) return false
+            if (busyAction != null || pendingPurchase) return false
             if (!item.enabled || item.price <= 0L) return false
             if (!item.isConsumable && item.ownedQuantity >= 1L) return false
             return balance >= item.price
         }
 
         fun canEquip(item: InventoryItem): Boolean {
-            if (busyAction != null) return false
+            if (busyAction != null || pendingPurchase) return false
             if (item.quantity < 1L) return false
-            if (item.type !in ItemType.WEARABLE) return false
+            if (item.type !in ItemType.EQUIPPABLE) return false
             return !item.equipped
+        }
+
+        fun visibleItems(): List<ShopItem> = items.filter { item ->
+            when (selectedCategory) {
+                ShopCategory.ALL -> true
+                ShopCategory.WEARABLES -> item.type == ItemType.OUTFIT || item.type == ItemType.ACCESSORY
+                ShopCategory.FOOD -> item.type == ItemType.FOOD
+                ShopCategory.DECORATION -> item.type == ItemType.DECORATION
+            }
         }
     }
 }

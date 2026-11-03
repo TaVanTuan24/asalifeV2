@@ -1,6 +1,6 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 1 is the persistent core loop: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, and an outfit that stays equipped after the database is reopened. Alarms, overlay, and chat AI are not implemented.
+Vietnamese life-companion app. Sprint 2 adds the offline Asa character, the full ten-item shop, and food consumption on top of the Sprint 1 core loop: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, and an outfit that stays equipped after the database is reopened. Alarms, overlay, and chat AI are not implemented.
 
 ## Open and build
 
@@ -58,11 +58,11 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 2. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Version 2 is exported beside it.
+Room database `AsaLifeDatabase`, schema version 3. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Version 2 is exported beside it.
 
 Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
-The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten shop rows. Only `accessory_bow` (80 xu) and `outfit_sakura` (150 xu) are enabled. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
+The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten shop rows. All ten catalog items are enabled. Food use writes an `item_consumptions` receipt and decrements quantity by one in the same transaction. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
 
 Daily quests use the user's local calendar date from an injectable `TimeEnvironment` (`kotlin.time.Clock` plus `kotlinx.datetime.TimeZone`). The reward key is `reward:<userId>:<questId>:<yyyy-MM-dd>:1` and does not include the zone. The three seeded quests pay 30, 20, and 50, so the daily reward budget is 100, separate from the gift. Purchases use `purchase:<userId>:<operationId>` and grant inventory in the same writer transaction.
 

@@ -17,4 +17,6 @@ data class ShopSnapshotRow(
     val equippedAccessoryName: String?,
     val equippedAccessoryAssetKey: String?,
     val equippedDecorationId: String?,
+    val equippedDecorationName: String?,
+    val equippedDecorationAssetKey: String?,
 )

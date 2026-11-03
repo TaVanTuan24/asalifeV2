@@ -16,6 +16,7 @@ import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +29,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -145,6 +148,7 @@ class QuestsViewModelTest {
                 ObserveWalletUseCase(wallet(MutableStateFlow(50L))),
                 LocalDayObserver(time),
                 refreshes,
+                AsaInteractionController(time),
             )
             viewModel.onResume()
             runCurrent()
@@ -164,6 +168,120 @@ class QuestsViewModelTest {
             viewModel.onResume()
             runCurrent()
             assertEquals(LocalDate.parse("2026-11-05"), (viewModel.state.value as QuestsUiState.Content).date)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun staleCompletion_refreshesPreparedDayWithoutReplayingCommand() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var instant = Instant.parse("2026-11-03T23:59:59Z")
+            val clock = object : Clock { override fun now() = instant }
+            val time = TimeEnvironment(clock, TimeZoneProvider { TimeZone.UTC })
+            var prepares = 0
+            val calls = mutableListOf<String>()
+            val flows = mutableMapOf<LocalDate, MutableStateFlow<List<DailyQuest>>>()
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String): io.github.tavantuan24.asalife.domain.time.TimeSnapshot {
+                    prepares += 1
+                    if (prepares >= 2) instant = Instant.parse("2026-11-04T00:00:00Z")
+                    return time.snapshot()
+                }
+                override fun observeDay(userId: String, date: LocalDate) =
+                    flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, false))) }
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String): CompleteQuestResult {
+                    calls += displayedDate.toString()
+                    return CompleteQuestResult.DayChanged
+                }
+            }
+            val viewModel = QuestsViewModel(profile(), quests, CompleteQuestUseCase(quests), ObserveWalletUseCase(wallet(MutableStateFlow(50L))), LocalDayObserver(time), MutableSharedFlow(), AsaInteractionController(time))
+            viewModel.onResume()
+            runCurrent()
+            val content = viewModel.state.value as QuestsUiState.Content
+            viewModel.onComplete("wake", "attempt-1", content.date)
+            runCurrent()
+            assertEquals(listOf("2026-11-03"), calls)
+            assertEquals(LocalDate.parse("2026-11-04"), (viewModel.state.value as QuestsUiState.Content).date)
+            assertTrue(prepares >= 2)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun automaticMidnight_withoutRefreshEvent_advancesVisibleDay() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val base = Instant.parse("2026-11-03T23:59:59Z")
+            val clock = object : Clock {
+                override fun now() = Instant.fromEpochMilliseconds(base.toEpochMilliseconds() + testScheduler.currentTime)
+            }
+            val time = TimeEnvironment(clock, TimeZoneProvider { TimeZone.UTC })
+            val cancelled = mutableListOf<LocalDate>()
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = time.snapshot()
+                override fun observeDay(userId: String, date: LocalDate) = kotlinx.coroutines.flow.callbackFlow {
+                    trySend(listOf(sample(date, false)))
+                    awaitClose { cancelled += date }
+                }
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String) = CompleteQuestResult.InvalidQuest
+            }
+            val viewModel = QuestsViewModel(profile(), quests, CompleteQuestUseCase(quests), ObserveWalletUseCase(wallet(MutableStateFlow(50L))), LocalDayObserver(time), MutableSharedFlow(), AsaInteractionController(time))
+            viewModel.onResume()
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-03"), (viewModel.state.value as QuestsUiState.Content).date)
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-04"), (viewModel.state.value as QuestsUiState.Content).date)
+            assertTrue(cancelled.contains(LocalDate.parse("2026-11-03")))
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun timezoneChange_sameInstant_refreshesDateAndRestoresClaimsWhenReturning() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val instant = Instant.parse("2026-11-03T18:00:00Z")
+            var zone: TimeZone = TimeZone.UTC
+            val time = TimeEnvironment(object : Clock { override fun now() = instant }, TimeZoneProvider { zone })
+            val calls = mutableListOf<String>()
+            val flows = mutableMapOf<LocalDate, MutableStateFlow<List<DailyQuest>>>()
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = time.snapshot()
+                override fun observeDay(userId: String, date: LocalDate) = flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, date == LocalDate.parse("2026-11-03")))) }
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String): CompleteQuestResult {
+                    calls += displayedDate.toString()
+                    return CompleteQuestResult.AlreadyClaimed("tx")
+                }
+            }
+            val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+            val viewModel = QuestsViewModel(profile(), quests, CompleteQuestUseCase(quests), ObserveWalletUseCase(wallet(MutableStateFlow(80L))), LocalDayObserver(time), refreshes, AsaInteractionController(time))
+            viewModel.onResume()
+            runCurrent()
+            assertEquals(LocalDate.parse("2026-11-03"), (viewModel.state.value as QuestsUiState.Content).date)
+            zone = TimeZone.of("Asia/Saigon")
+            refreshes.tryEmit(Unit)
+            runCurrent()
+            val shifted = viewModel.state.value as QuestsUiState.Content
+            assertEquals(LocalDate.parse("2026-11-04"), shifted.date)
+            zone = TimeZone.UTC
+            refreshes.tryEmit(Unit)
+            runCurrent()
+            val restored = viewModel.state.value as QuestsUiState.Content
+            assertEquals(LocalDate.parse("2026-11-03"), restored.date)
+            assertTrue(restored.quests.single().completedToday)
+            assertEquals(emptyList<String>(), calls)
             viewModel.onPause()
             viewModel.viewModelScope.cancel()
         } finally {
@@ -215,6 +333,7 @@ class QuestsViewModelTest {
             ObserveWalletUseCase(wallet(balance)),
             LocalDayObserver(TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })),
             MutableSharedFlow(),
+            AsaInteractionController(TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })),
         )
     }
 

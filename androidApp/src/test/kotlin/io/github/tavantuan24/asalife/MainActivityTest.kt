@@ -37,7 +37,7 @@ class MainActivityTest {
         waitForHome()
         composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Báo thức").assertIsDisplayed()
         composeRule.onNodeWithText("Cài đặt").assertIsDisplayed()
         assertGiftCount(1)

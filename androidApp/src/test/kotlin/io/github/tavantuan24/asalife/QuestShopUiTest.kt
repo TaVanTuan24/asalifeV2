@@ -105,7 +105,7 @@ class QuestShopUiTest {
                 )
             }
         }
-        composeRule.onAllNodesWithText("Đã sở hữu")[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Đang mặc")[0].assertIsDisplayed()
         composeRule.onAllNodesWithText("Chưa đủ xu")[0].assertIsDisplayed()
         composeRule.onNodeWithText("Kho đồ").assertIsDisplayed()
         composeRule.onAllNodesWithText("Đang trang bị")[0].assertIsDisplayed()
