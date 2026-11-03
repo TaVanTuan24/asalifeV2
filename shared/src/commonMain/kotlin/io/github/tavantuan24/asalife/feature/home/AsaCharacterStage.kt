@@ -158,7 +158,7 @@ private fun rememberAsaMotionFrame(
                     } else {
                         val deltaMs = (now - lastNanos).coerceAtLeast(0L) / 1_000_000.0
                         lastNanos = now
-                        elapsedMs += deltaMs * liveScale.toDouble()
+                        elapsedMs += AsaMotion.scaledDeltaMillis(deltaMs, liveScale)
                         frame = AsaMotion.frame(elapsedMs.toLong(), expression, eatingKey, true)
                     }
                 }

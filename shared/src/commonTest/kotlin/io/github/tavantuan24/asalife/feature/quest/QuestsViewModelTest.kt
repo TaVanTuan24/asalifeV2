@@ -16,6 +16,9 @@ import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
+import io.github.tavantuan24.asalife.art.AsaReactionPhase
+import io.github.tavantuan24.asalife.feature.home.AsaSurface
+import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -333,6 +337,66 @@ class QuestsViewModelTest {
             assertTrue(cleared.quests.single().canComplete)
             assertFalse(cleared.quests.single().completedToday)
             assertEquals(1, calls)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun resumeDuringAward_notifiesAsaBeforeGenerationGuard() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val date = LocalDate.parse("2026-11-03")
+            val flows = mutableMapOf(date to MutableStateFlow(listOf(sample(date, false))))
+            val hold = CompletableDeferred<CompleteQuestResult>()
+            var calls = 0
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = snap()
+                override fun observeDay(userId: String, date: LocalDate) =
+                    flows.getOrPut(date) { MutableStateFlow(listOf(sample(date, false))) }
+                override suspend fun complete(
+                    userId: String,
+                    questId: String,
+                    displayedDate: LocalDate,
+                    attemptId: String,
+                ): CompleteQuestResult {
+                    calls += 1
+                    return hold.await()
+                }
+            }
+            val time = TimeEnvironment(
+                object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") },
+                TimeZoneProvider { TimeZone.UTC },
+            )
+            val character = AsaInteractionController(time)
+            val viewModel = QuestsViewModel(
+                profile(),
+                quests,
+                CompleteQuestUseCase(quests),
+                ObserveWalletUseCase(wallet(MutableStateFlow(50L))),
+                LocalDayObserver(time),
+                MutableSharedFlow(),
+                character,
+            )
+            val visible = launch { character.runVisible(AsaSurface.HOME, emptyFlow()) }
+            viewModel.onResume()
+            runCurrent()
+            val content = viewModel.state.value as QuestsUiState.Content
+            viewModel.onComplete("wake", "attempt-1", content.date)
+            runCurrent()
+            viewModel.onPause()
+            viewModel.onResume()
+            runCurrent()
+            assertEquals(AsaReactionPhase.REST, character.state.value.animation.phase)
+            hold.complete(CompleteQuestResult.Awarded("tx-kept", 30L))
+            runCurrent()
+            assertEquals(AsaReactionPhase.CELEBRATING, character.state.value.animation.phase)
+            assertEquals(DialogueLineId.QUEST_1, character.state.value.bubbleLine)
+            assertEquals(1, calls)
+            assertEquals(null, (viewModel.state.value as QuestsUiState.Content).busyQuestId)
+            visible.cancel()
             viewModel.onPause()
             viewModel.viewModelScope.cancel()
         } finally {

@@ -86,11 +86,11 @@ class QuestsViewModel(
         viewModelScope.launch {
             try {
                 val result = completeQuest(id, questId, displayedDate, attemptId)
-                if (generation != dayGeneration) return@launch
-                message = QuestMessages.forResult(result)
                 if (result is CompleteQuestResult.Awarded) {
                     character.onQuestAwarded(result.transactionId)
                 }
+                if (generation != dayGeneration) return@launch
+                message = QuestMessages.forResult(result)
                 if (result is CompleteQuestResult.DayChanged) {
                     loaded = false
                     lastQuests = emptyList()

@@ -23,6 +23,11 @@ object AsaMotion {
     const val FOOD_PERIOD_MS = 800L
     const val MAX_FOOD_OFFSET_DP = 4.0
 
+    fun scaledDeltaMillis(deltaMillis: Double, durationScale: Float): Double {
+        if (durationScale <= 0f || deltaMillis <= 0.0) return 0.0
+        return deltaMillis / durationScale.toDouble()
+    }
+
     fun frame(
         elapsedMillis: Long,
         expression: AsaExpression,

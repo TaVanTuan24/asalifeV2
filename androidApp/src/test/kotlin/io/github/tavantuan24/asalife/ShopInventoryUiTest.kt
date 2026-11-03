@@ -33,6 +33,7 @@ import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
+import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -189,6 +190,70 @@ class ShopInventoryUiTest {
         }
         assertEquals(2, receipts, "quantity=" + cookieQuantity())
         assertEquals(0L, cookieQuantity())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun eatingFeedback_staysVisibleWhenInventoryScrolls() {
+        val now = Instant.parse("2026-11-03T12:00:00Z")
+        val owned = (0 until 8).map { index ->
+            InventoryItem(
+                itemId = "food_$index",
+                name = "Bánh $index",
+                type = "FOOD",
+                assetKey = "food.cookie.v1",
+                quantity = 1,
+                equipped = false,
+            )
+        }
+        scenario.onActivity { activity ->
+            activity.setContent {
+                AsaTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        InventoryScreen(
+                            state = InventoryUiState.Content(
+                                balance = 20L,
+                                inventory = owned,
+                                equipment = CompanionEquipment(),
+                                busyAction = null,
+                                busyItemId = null,
+                                message = null,
+                                pendingConsumption = false,
+                                selectedCategory = ShopCategory.ALL,
+                                eating = true,
+                            ),
+                            character = AsaPresentationState(
+                                AsaAnimationState(
+                                    AsaExpression.HAPPY,
+                                    AsaReactionPhase.EATING,
+                                    now,
+                                    now,
+                                    now,
+                                    now,
+                                    now,
+                                    "food.cookie.v1",
+                                    now,
+                                ),
+                                DialogueLineId.EAT_1,
+                            ),
+                            onConsume = {},
+                            onEquip = {},
+                            onRetry = {},
+                            onTapAsa = {},
+                            onSelectCategory = {},
+                            onBack = {},
+                            motionAllowed = false,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("owned_food_7").performScrollTo()
+        composeRule.onNodeWithTag("asa_eating", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Ngon quá, cảm ơn bạn nhé!").assertIsDisplayed()
+        composeRule.onNodeWithTag("owned_food_7").assertIsDisplayed()
     }
 
     private fun showFixture() {

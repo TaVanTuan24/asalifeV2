@@ -117,31 +117,32 @@ fun InventoryScreen(
                 }
             },
         )
+        val equipment = when (state) {
+            is InventoryUiState.Content -> state.equipment
+            is InventoryUiState.Empty -> state.equipment
+            else -> null
+        }
+        AsaCharacterStage(
+            presentation = character,
+            outfitAssetKey = equipment?.outfitAssetKey,
+            accessoryAssetKey = equipment?.accessoryAssetKey,
+            decorationAssetKey = equipment?.decorationAssetKey,
+            outfitName = equipment?.outfitName,
+            accessoryName = equipment?.accessoryName,
+            decorationName = equipment?.decorationName,
+            foodName = foodName,
+            onTap = onTapAsa,
+            motionAllowed = motionAllowed,
+            compact = true,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        )
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val equipment = when (state) {
-                is InventoryUiState.Content -> state.equipment
-                is InventoryUiState.Empty -> state.equipment
-                else -> null
-            }
-            AsaCharacterStage(
-                presentation = character,
-                outfitAssetKey = equipment?.outfitAssetKey,
-                accessoryAssetKey = equipment?.accessoryAssetKey,
-                decorationAssetKey = equipment?.decorationAssetKey,
-                outfitName = equipment?.outfitName,
-                accessoryName = equipment?.accessoryName,
-                decorationName = equipment?.decorationName,
-                foodName = foodName,
-                onTap = onTapAsa,
-                motionAllowed = motionAllowed,
-                compact = true,
-            )
             noticeText(noticeOf(state))?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             if (pendingOf(state)) {
                 Text(stringResource(Res.string.consume_pending_explanation))

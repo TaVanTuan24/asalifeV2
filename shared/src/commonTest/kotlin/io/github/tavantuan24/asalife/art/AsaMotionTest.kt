@@ -47,4 +47,22 @@ class AsaMotionTest {
         assertEquals(AsaMotionFrame.Still, AsaMotion.frame(200, AsaExpression.HAPPY, "food.cookie.v1", false))
         assertEquals(0f, AsaMotion.frame(0, AsaExpression.HAPPY, "food.onigiri.v1", true).foodOffsetDp)
     }
+
+    @Test
+    fun durationScale_slowsElapsedAsScaleIncreases() {
+        val delta = 1_000.0
+        val fast = AsaMotion.scaledDeltaMillis(delta, 0.5f)
+        val normal = AsaMotion.scaledDeltaMillis(delta, 1f)
+        val slow = AsaMotion.scaledDeltaMillis(delta, 2f)
+        assertEquals(2_000.0, fast)
+        assertEquals(1_000.0, normal)
+        assertEquals(500.0, slow)
+        assertTrue(slow < normal && normal < fast)
+        assertEquals(0.0, AsaMotion.scaledDeltaMillis(delta, 0f))
+        assertEquals(0.0, AsaMotion.scaledDeltaMillis(0.0, 2f))
+        val slowFrame = AsaMotion.frame(slow.toLong(), AsaExpression.IDLE, null, true)
+        val normalFrame = AsaMotion.frame(normal.toLong(), AsaExpression.IDLE, null, true)
+        assertTrue(abs(slowFrame.translateYDp) < abs(normalFrame.translateYDp))
+        assertTrue(slowFrame.scale < normalFrame.scale)
+    }
 }

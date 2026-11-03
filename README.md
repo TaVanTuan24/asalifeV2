@@ -60,9 +60,11 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 Room database `AsaLifeDatabase`, schema version 3. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Version 2 is exported beside it.
 
-Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`. There is no balance column. The coin total is `SUM(amountSigned)`.
+Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
-The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten shop rows. All ten catalog items are enabled. Food use writes an `item_consumptions` receipt and decrements quantity by one in the same transaction. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
+`Migration1To2` keeps the Sprint 0 profile and gift. `Migration2To3` only creates `item_consumptions` (`userId`, `operationId`, `itemId`, `createdAt`, primary key user+operation) and `index_item_consumptions_itemId`. It does not rewrite profile, gift, quest, wallet, equipment, or inventory rows. v1 and v2 schema JSON stay exported. The database does not fall back to a destructive migration.
+
+The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten enabled shop rows. Prices are 150, 250, 80, 120, 30, 45, 60, 100, 150, and 200, each with its own `assetKey`. Food use inserts one receipt and decrements quantity by one in the same writer transaction. A caller cancelled while it waits for that writer, or before the transaction returns, rolls the debit or the decrement back. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
 
 Daily quests use the user's local calendar date from an injectable `TimeEnvironment` (`kotlin.time.Clock` plus `kotlinx.datetime.TimeZone`). The reward key is `reward:<userId>:<questId>:<yyyy-MM-dd>:1` and does not include the zone. The three seeded quests pay 30, 20, and 50, so the daily reward budget is 100, separate from the gift. Purchases use `purchase:<userId>:<operationId>` and grant inventory in the same writer transaction.
 
@@ -86,6 +88,14 @@ Goldens live in `androidApp/src/test/screenshots/` and are verified by default. 
 
 Per-zone copies of JUnit XML, HTML reports, and render output are written under `build/verification/`.
 
+## Sprint 2
+
+Offline character, the full shop, and food use. Asa has five states (idle, happy, sleepy, talking, celebrating) driven by a pure state machine and an injectable clock. Tap shows a short Vietnamese line immediately. Lines rotate and do not repeat the previous one. Animator duration scale 0 holds a still pose; a larger positive scale slows breathing and blinking. Inventory keeps the compact reaction above the scrolling list, including while eating.
+
+Shop and inventory show each item's original artwork, price, and state: chưa mua, đã sở hữu, đang mặc, or a quantity for food. An unresolved purchase or food use disables the other actions. Only Retry restarts observation and reconciles that same operation. A normal tap never retries a different item.
+
+Host verification expects 116 shared tests and 36 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+
 ## Sprint 1 checklist
 
 - Schema v2 and a tested migration from the Sprint 0 profile and gift
@@ -105,7 +115,7 @@ Record Sprint 1 goldens only on purpose, then inspect the PNGs:
 
 Goldens: `androidApp/src/test/screenshots/quests_light.png`, `quests_dark.png`, `shop_light.png`, `shop_dark_large_font.png`, `home_outfit_light.png`, `home_outfit_dark.png`.
 
-Host verification expects 64 shared tests and 19 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles. `scripts/verify.sh` deletes the current zone archive before copying fresh reports.
+Those Sprint 1 checks were 64 shared tests and 19 androidApp tests. Current counts are in the Sprint 2 section. `scripts/verify.sh` deletes the current zone archive before copying fresh reports.
 
 Not in this sprint: focus timer, daily review, full catalog UI, alarms, overlay, chat, network, or API keys. Onboarding remains later. Device installation is still pending.
 
@@ -121,5 +131,5 @@ Not in this sprint: onboarding, quests, wallet commands, shop, inventory, alarms
 
 ## Next
 
-Sprint 1 adds schema v2 (settings, companion, quests, shop, inventory) with a migration that keeps the Sprint 0 profile and gift. Then the core loop: quest claim, purchase, and equip.
+Sprint 3 adds alarm rules: schema v4 with `Migration3To4`, create/edit/delete/repeat, and `SCHEDULE_EXACT_ALARM` only after the user consents, with an inexact notification fallback. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay, chat, and speech stay later.
 

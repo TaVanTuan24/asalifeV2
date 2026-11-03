@@ -18,6 +18,7 @@ import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
 import io.github.tavantuan24.asalife.domain.repository.ShopRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -38,9 +39,13 @@ class RoomShopRepository(
             return PurchaseResult.InvalidOperation
         }
         val key = DailyQuestPolicy.purchaseKey(userId, operationId)
+        val caller = currentCoroutineContext()
         return try {
             database.inImmediate {
-                purchaseLocked(userId, itemId, operationId, key)
+                caller.ensureActive()
+                val result = purchaseLocked(userId, itemId, operationId, key, caller)
+                caller.ensureActive()
+                result
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -48,7 +53,12 @@ class RoomShopRepository(
             if (!error.isUniqueConstraint()) throw error
             val existing = database.walletDao().findByIdempotencyKey(key)
             if (existing == null) {
-                return database.inImmediate { purchaseLocked(userId, itemId, operationId, key) }
+                return database.inImmediate {
+                    caller.ensureActive()
+                    val result = purchaseLocked(userId, itemId, operationId, key, caller)
+                    caller.ensureActive()
+                    result
+                }
             }
             reconcilePurchase(key, userId, itemId)
         }
@@ -58,9 +68,13 @@ class RoomShopRepository(
         if (operationId.isBlank() || !operationId.isCanonicalUuid()) {
             return ConsumeResult.InvalidOperation
         }
+        val caller = currentCoroutineContext()
         return try {
             database.inImmediate {
-                consumeLocked(userId, itemId, operationId)
+                caller.ensureActive()
+                val result = consumeLocked(userId, itemId, operationId, caller)
+                caller.ensureActive()
+                result
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -82,6 +96,7 @@ class RoomShopRepository(
         itemId: String,
         operationId: String,
         key: String,
+        caller: CoroutineContext,
     ): PurchaseResult {
         val profile = database.profileDao().findProfile()
         if (profile == null || profile.id != userId) {
@@ -128,7 +143,7 @@ class RoomShopRepository(
                 idempotencyKey = key,
             ),
         )
-        ensureNotCancelled()
+        caller.ensureActive()
         if (storedQuantity == null) {
             database.inventoryDao().insert(
                 InventoryEntryEntity(
@@ -146,11 +161,16 @@ class RoomShopRepository(
             )
             check(updated == 1) { "Inventory quantity was not updated" }
         }
-        ensureNotCancelled()
+        caller.ensureActive()
         return PurchaseResult.Purchased(transactionId, itemId)
     }
 
-    private suspend fun consumeLocked(userId: String, itemId: String, operationId: String): ConsumeResult {
+    private suspend fun consumeLocked(
+        userId: String,
+        itemId: String,
+        operationId: String,
+        caller: CoroutineContext,
+    ): ConsumeResult {
         val profile = database.profileDao().findProfile()
         if (profile == null || profile.id != userId) {
             return ConsumeResult.InvalidOperation
@@ -171,7 +191,7 @@ class RoomShopRepository(
         if (decremented == 0) {
             return ConsumeResult.OutOfStock
         }
-        ensureNotCancelled()
+        caller.ensureActive()
         val now = time.snapshot().instant.toEpochMilliseconds()
         database.itemConsumptionDao().insert(
             ItemConsumptionEntity(
@@ -181,7 +201,7 @@ class RoomShopRepository(
                 createdAt = now,
             ),
         )
-        ensureNotCancelled()
+        caller.ensureActive()
         return ConsumeResult.Consumed(operationId, itemId)
     }
 
@@ -261,17 +281,6 @@ class RoomShopRepository(
         )
     }
 
-
-    private suspend fun ensureNotCancelled() {
-        ensureNotCancelledContext()
-        if (workerWasInterrupted()) {
-            throw CancellationException("database operation cancelled")
-        }
-    }
-
-    private suspend fun ensureNotCancelledContext() {
-        currentCoroutineContext().ensureActive()
-    }
 
     private companion object {
         const val PURCHASE_TYPE = "PURCHASE"

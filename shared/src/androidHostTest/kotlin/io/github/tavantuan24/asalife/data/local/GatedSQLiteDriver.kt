@@ -102,7 +102,7 @@ private class GatedStatement(
             armed.entered.complete(Unit)
             awaitRelease(armed)
             when (armed.outcome.get()) {
-                "cancel" -> Thread.currentThread().interrupt()
+                "cancel" -> Unit
                 "abort" -> error("insert gate aborted")
                 else -> error("insert gate released without a decision")
             }
@@ -124,9 +124,9 @@ private class GatedStatement(
             try {
                 if (armed.release.await(remainingNs, TimeUnit.NANOSECONDS)) return
             } catch (_: InterruptedException) {
-                // The cancelled job may interrupt this worker. Keep waiting so the
-                // statement returns normally and Room observes the job cancellation.
-                Thread.currentThread().interrupt()
+                // Keep waiting for the test decision. Cancellation is observed from
+                // the caller job after this statement returns, not from this flag.
+                Thread.interrupted()
             }
         }
     }
