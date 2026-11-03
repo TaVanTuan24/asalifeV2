@@ -1,0 +1,175 @@
+package io.github.tavantuan24.asalife
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.app.Chat
+import io.github.tavantuan24.asalife.app.Home
+import io.github.tavantuan24.asalife.app.Quests
+import io.github.tavantuan24.asalife.app.Shop
+import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+class NavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @After
+    fun tearDown() {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runCatching { composeRule.activityRule.scenario.close() }
+        app.deleteDatabaseDir()
+    }
+
+    @Test
+    fun fourTabs_showVietnameseScreensWithoutDuplicateEntries() {
+        waitForHome()
+        openTab("tab_quests", "Nhiệm vụ sẽ có trong bản cập nhật sau.", "Xem nhiệm vụ")
+        openTab("tab_quests", "Nhiệm vụ sẽ có trong bản cập nhật sau.", "Xem nhiệm vụ")
+        assertEquals(1, routeCount<Quests>())
+        assertEquals(1, routeCount<Home>())
+        openTab("tab_shop", "Cửa hàng sẽ sớm mở cửa.", "Xem vật phẩm")
+        openTab("tab_shop", "Cửa hàng sẽ sớm mở cửa.", "Xem vật phẩm")
+        assertEquals(1, routeCount<Shop>())
+        openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
+        openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
+        assertEquals(1, routeCount<Chat>())
+        composeRule.onNodeWithText("Tính năng chưa khả dụng trong phiên bản này.").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_home").performClick()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabSwitch_restoresSavedDestinationState() {
+        waitForHome()
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        composeRule.waitForIdle()
+        val nav = composeRule.activity.navController!!
+        nav.currentBackStackEntry!!.savedStateHandle["asalife_test_marker"] = "quests-restored"
+        composeRule.onNodeWithTag("tab_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            "quests-restored",
+            nav.currentBackStackEntry!!.savedStateHandle.get<String>("asalife_test_marker"),
+        )
+        assertEquals(1, routeCount<Quests>())
+    }
+
+    @Test
+    fun alarmBack_returnsToExistingHome() {
+        waitForHome()
+        composeRule.onNodeWithText("Báo thức").performClick()
+        composeRule.onNodeWithText("Tính năng báo thức đang được chuẩn bị.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        assertEquals(1, routeCount<Home>())
+        composeRule.onNodeWithText("Báo thức").performClick()
+        waitUntilText("Tính năng báo thức đang được chuẩn bị.")
+        pressSystemBack()
+        waitForHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        assertEquals(1, routeCount<Home>())
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun settingsBack_returnsToExistingHome() {
+        waitForHome()
+        composeRule.onNodeWithText("Cài đặt").performClick()
+        composeRule.onNodeWithText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        assertEquals(1, routeCount<Home>())
+        composeRule.onNodeWithText("Cài đặt").performClick()
+        waitUntilText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.")
+        pressSystemBack()
+        waitForHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        assertEquals(1, routeCount<Home>())
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun backFromOtherTab_returnsHomeThenExits() {
+        waitForHome()
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithText("Cửa hàng sẽ sớm mở cửa.").assertIsDisplayed()
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        assertFalse(composeRule.activity.isFinishing)
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.activity.isFinishing)
+    }
+
+    private fun openTab(tag: String, body: String, action: String) {
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.onNodeWithText(body).assertIsDisplayed()
+        composeRule.onNodeWithText(action).assertIsNotEnabled()
+    }
+
+    private fun waitUntilText(text: String) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) {
+                return
+            }
+        }
+        throw AssertionError("Missing text: " + text)
+    }
+
+    private fun pressSystemBack() {
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+    }
+
+    private fun waitForHome() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+                return
+            }
+        }
+        throw AssertionError("Home content was not shown\n" + composeRule.onRoot(useUnmergedTree = true).printToString())
+    }
+
+    private inline fun <reified T : Any> routeCount(): Int {
+        val nav = composeRule.activity.navController ?: return 0
+        return nav.currentBackStack.value.count { it.destination.hasRoute<T>() }
+    }
+}

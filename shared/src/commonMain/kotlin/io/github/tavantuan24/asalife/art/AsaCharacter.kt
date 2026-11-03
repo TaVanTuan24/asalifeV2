@@ -1,0 +1,233 @@
+package io.github.tavantuan24.asalife.art
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.min
+
+private const val DESIGN_W = 200f
+private const val DESIGN_H = 260f
+
+private val Hair = Color(0xFF5C3A7A)
+private val Skin = Color(0xFFFFD7C2)
+private val Blush = Color(0xFFF2A3B5)
+private val Ink = Color(0xFF2C2140)
+private val Dress = Color(0xFF8E7CC3)
+private val Trim = Color(0xFFF2B6C6)
+private val Star = Color(0xFFFFC857)
+private val Mouth = Color(0xFF6B3A4A)
+
+private class AsaCanvas(
+    val scope: DrawScope,
+    val scale: Float,
+    val ox: Float,
+    val oy: Float,
+) {
+    fun x(value: Float) = ox + value * scale
+
+    fun y(value: Float) = oy + value * scale
+
+    fun s(value: Float) = value * scale
+
+    fun circle(cx: Float, cy: Float, radius: Float, color: Color) {
+        scope.drawCircle(color, s(radius), Offset(x(cx), y(cy)))
+    }
+
+    fun oval(cx: Float, cy: Float, w: Float, h: Float, color: Color) {
+        scope.drawOval(
+            color = color,
+            topLeft = Offset(x(cx - w / 2f), y(cy - h / 2f)),
+            size = Size(s(w), s(h)),
+        )
+    }
+
+    fun roundRect(left: Float, top: Float, w: Float, h: Float, radius: Float, color: Color) {
+        scope.drawRoundRect(
+            color = color,
+            topLeft = Offset(x(left), y(top)),
+            size = Size(s(w), s(h)),
+            cornerRadius = CornerRadius(s(radius), s(radius)),
+        )
+    }
+
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Color, stroke: Float) {
+        scope.drawLine(
+            color = color,
+            start = Offset(x(x1), y(y1)),
+            end = Offset(x(x2), y(y2)),
+            strokeWidth = s(stroke),
+            cap = StrokeCap.Round,
+        )
+    }
+
+    fun arc(
+        cx: Float,
+        cy: Float,
+        w: Float,
+        h: Float,
+        start: Float,
+        sweep: Float,
+        color: Color,
+        stroke: Float,
+    ) {
+        scope.drawArc(
+            color = color,
+            startAngle = start,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = Offset(x(cx - w / 2f), y(cy - h / 2f)),
+            size = Size(s(w), s(h)),
+            style = Stroke(width = s(stroke), cap = StrokeCap.Round),
+        )
+    }
+
+    fun star(cx: Float, cy: Float, radius: Float, color: Color) {
+        val path = Path()
+        val points = listOf(
+            cx to cy - radius,
+            cx + radius * 0.28f to cy - radius * 0.28f,
+            cx + radius to cy,
+            cx + radius * 0.28f to cy + radius * 0.28f,
+            cx to cy + radius,
+            cx - radius * 0.28f to cy + radius * 0.28f,
+            cx - radius to cy,
+            cx - radius * 0.28f to cy - radius * 0.28f,
+        )
+        points.forEachIndexed { index, (px, py) ->
+            if (index == 0) path.moveTo(x(px), y(py)) else path.lineTo(x(px), y(py))
+        }
+        path.close()
+        scope.drawPath(path, color)
+    }
+}
+
+@Composable
+fun AsaCharacter(
+    expression: AsaExpression,
+    modifier: Modifier = Modifier,
+    outfitAssetKey: String = AssetCatalog.DEFAULT_OUTFIT,
+    accessoryAssetKey: String? = null,
+    contentDescription: String,
+) {
+    val outfit = AssetCatalog.resolveOutfitKey(outfitAssetKey)
+    val accessory = AssetCatalog.resolveAccessoryKey(accessoryAssetKey)
+    val backdrop = MaterialTheme.colorScheme.surfaceVariant
+    Canvas(
+        modifier.semantics {
+                this.contentDescription = contentDescription
+                role = Role.Image
+            },
+    ) {
+        val scale = min(size.width / DESIGN_W, size.height / DESIGN_H)
+        val canvas = AsaCanvas(
+            scope = this,
+            scale = scale,
+            ox = (size.width - DESIGN_W * scale) / 2f,
+            oy = (size.height - DESIGN_H * scale) / 2f,
+        )
+        canvas.circle(100f, 128f, 92f, backdrop)
+        drawBaseLayer(canvas, expression)
+        drawOutfitLayer(canvas, outfit)
+        drawFaceLayer(canvas, expression)
+        if (accessory != null) {
+            drawAccessoryLayer(canvas, accessory)
+        }
+    }
+}
+
+private fun drawBaseLayer(canvas: AsaCanvas, expression: AsaExpression) {
+    canvas.circle(100f, 78f, 56f, Hair)
+    canvas.circle(52f, 90f, 10f, Skin)
+    canvas.circle(148f, 90f, 10f, Skin)
+    canvas.circle(100f, 86f, 46f, Skin)
+    canvas.oval(100f, 58f, 78f, 36f, Hair)
+    canvas.roundRect(86f, 124f, 28f, 22f, 10f, Skin)
+    if (expression == AsaExpression.CELEBRATING) {
+        canvas.roundRect(28f, 78f, 18f, 52f, 9f, Skin)
+        canvas.roundRect(154f, 78f, 18f, 52f, 9f, Skin)
+        canvas.circle(37f, 74f, 11f, Skin)
+        canvas.circle(163f, 74f, 11f, Skin)
+    } else {
+        canvas.roundRect(34f, 132f, 18f, 58f, 9f, Skin)
+        canvas.roundRect(148f, 132f, 18f, 58f, 9f, Skin)
+        canvas.circle(43f, 194f, 11f, Skin)
+        canvas.circle(157f, 194f, 11f, Skin)
+    }
+}
+
+private fun drawOutfitLayer(canvas: AsaCanvas, outfitKey: String) {
+    when (outfitKey) {
+        AssetCatalog.DEFAULT_OUTFIT -> drawDefaultDress(canvas)
+        else -> drawDefaultDress(canvas)
+    }
+}
+
+private fun drawDefaultDress(canvas: AsaCanvas) {
+    canvas.roundRect(68f, 136f, 64f, 78f, 22f, Dress)
+    canvas.roundRect(84f, 136f, 32f, 16f, 8f, Trim)
+    canvas.circle(100f, 168f, 5f, Trim)
+}
+
+private fun drawFaceLayer(canvas: AsaCanvas, expression: AsaExpression) {
+    canvas.circle(78f, 92f, 7f, Blush)
+    canvas.circle(122f, 92f, 7f, Blush)
+    when (expression) {
+        AsaExpression.IDLE -> {
+            openEye(canvas, 78f)
+            openEye(canvas, 122f)
+            canvas.arc(100f, 104f, 18f, 12f, 20f, 140f, Mouth, 2.4f)
+        }
+        AsaExpression.HAPPY -> {
+            canvas.arc(78f, 80f, 18f, 12f, 200f, 140f, Ink, 2.8f)
+            canvas.arc(122f, 80f, 18f, 12f, 200f, 140f, Ink, 2.8f)
+            canvas.arc(100f, 100f, 36f, 22f, 15f, 150f, Mouth, 3f)
+        }
+        AsaExpression.SLEEPY -> {
+            canvas.roundRect(68f, 78f, 20f, 5f, 2.5f, Ink)
+            canvas.roundRect(112f, 78f, 20f, 5f, 2.5f, Ink)
+            canvas.line(90f, 108f, 110f, 108f, Mouth, 2.4f)
+            canvas.line(150f, 48f, 158f, 40f, Ink, 2.2f)
+            canvas.line(158f, 40f, 166f, 50f, Ink, 2.2f)
+        }
+        AsaExpression.TALKING -> {
+            openEye(canvas, 78f)
+            openEye(canvas, 122f)
+            canvas.oval(100f, 110f, 18f, 16f, Mouth)
+            canvas.oval(100f, 108f, 8f, 5f, Color(0xFFFFF1F4))
+        }
+        AsaExpression.CELEBRATING -> {
+            canvas.arc(78f, 78f, 18f, 12f, 200f, 140f, Ink, 2.8f)
+            canvas.arc(122f, 78f, 18f, 12f, 200f, 140f, Ink, 2.8f)
+            canvas.arc(100f, 98f, 34f, 20f, 15f, 150f, Mouth, 3f)
+            canvas.star(36f, 42f, 12f, Star)
+            canvas.star(164f, 36f, 10f, Star)
+            canvas.star(100f, 22f, 8f, Star)
+        }
+    }
+}
+
+private fun openEye(canvas: AsaCanvas, cx: Float) {
+    canvas.oval(cx, 80f, 14f, 16f, Color.White)
+    canvas.circle(cx, 82f, 4.2f, Ink)
+    canvas.circle(cx - 1.5f, 80f, 1.4f, Color.White)
+}
+
+private fun drawAccessoryLayer(canvas: AsaCanvas, accessoryKey: String) {
+    if (accessoryKey.isEmpty()) {
+        return
+    }
+    canvas.circle(100f, 40f, 0f, Color.Transparent)
+}

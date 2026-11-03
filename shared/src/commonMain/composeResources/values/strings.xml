@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Trang chủ</string>
+    <string name="tab_quests">Nhiệm vụ</string>
+    <string name="tab_shop">Cửa hàng</string>
+    <string name="tab_chat">Trò chuyện</string>
+    <string name="title_alarms">Báo thức</string>
+    <string name="title_settings">Cài đặt</string>
+    <string name="home_greeting">Xin chào, %1$s!</string>
+    <string name="coin_balance">Số dư: %1$s xu</string>
+    <string name="loading_data">Đang tải dữ liệu…</string>
+    <string name="empty_profile">Chưa có hồ sơ. Hãy thử khởi tạo lại.</string>
+    <string name="data_error">Không thể tải dữ liệu. Vui lòng thử lại.</string>
+    <string name="retry">Thử lại</string>
+    <string name="back">Quay lại</string>
+    <string name="quests_empty">Nhiệm vụ sẽ có trong bản cập nhật sau.</string>
+    <string name="shop_empty">Cửa hàng sẽ sớm mở cửa.</string>
+    <string name="chat_empty">Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.</string>
+    <string name="alarms_empty">Tính năng báo thức đang được chuẩn bị.</string>
+    <string name="settings_empty">Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.</string>
+    <string name="not_available_yet">Tính năng chưa khả dụng trong phiên bản này.</string>
+    <string name="quest_action">Xem nhiệm vụ</string>
+    <string name="shop_action">Xem vật phẩm</string>
+    <string name="chat_action">Bắt đầu trò chuyện</string>
+    <string name="asa_idle_description">Asa đang mỉm cười nhẹ.</string>
+    <string name="asa_happy_description">Asa đang vui vẻ.</string>
+    <string name="asa_sleepy_description">Asa đang buồn ngủ.</string>
+    <string name="asa_talking_description">Asa đang trò chuyện.</string>
+    <string name="asa_celebrating_description">Asa đang ăn mừng.</string>
+    <string name="unsupported_platform">Tính năng chưa được hỗ trợ trên nền tảng này.</string>
+</resources>

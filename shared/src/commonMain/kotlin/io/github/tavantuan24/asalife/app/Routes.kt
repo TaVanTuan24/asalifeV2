@@ -1,0 +1,21 @@
+package io.github.tavantuan24.asalife.app
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data object Home
+
+@Serializable
+data object Quests
+
+@Serializable
+data object Shop
+
+@Serializable
+data object Chat
+
+@Serializable
+data object Alarms
+
+@Serializable
+data object Settings

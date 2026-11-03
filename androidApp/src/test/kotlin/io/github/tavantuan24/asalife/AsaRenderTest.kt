@@ -1,0 +1,175 @@
+package io.github.tavantuan24.asalife
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.app.App
+import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.platform.UnsupportedAlarmScheduler
+import io.github.tavantuan24.asalife.platform.UnsupportedCompanionChatGateway
+import io.github.tavantuan24.asalife.platform.UnsupportedOverlayController
+import io.github.tavantuan24.asalife.platform.UnsupportedReason
+import io.github.tavantuan24.asalife.platform.UnsupportedSpeechEngine
+import io.github.tavantuan24.asalife.feature.home.asaDescription
+import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import java.util.Locale
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.TimeZone
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1200dp-xxhdpi")
+class AsaRenderTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun setLocale() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+    }
+
+    @After
+    fun tearDown() {
+        runCatching { composeRule.activityRule.scenario.close() }
+    }
+
+    @Test
+    fun home_light_matchesGolden() {
+        showDeterministicHome()
+        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.").assertIsDisplayed()
+        val density = composeRule.density.density
+        val bounds = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= 48.dp)
+        assertTrue(bounds.right - bounds.left >= 48.dp)
+        val settings = composeRule.onNodeWithText("Cài đặt").getUnclippedBoundsInRoot()
+        assertTrue(settings.bottom - settings.top >= 48.dp)
+        assertTrue(settings.right - settings.left >= 48.dp)
+        assertTrue(density > 0f)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_light.png")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h1200dp-night-xxhdpi", fontScale = 1.5f)
+    fun home_darkLargeFont_matchesGolden() {
+        showDeterministicHome()
+        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.").assertIsDisplayed()
+        val alarms = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
+        assertTrue(alarms.bottom - alarms.top >= 48.dp)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_dark_large_font.png")
+    }
+
+    @Test
+    fun fiveExpressions_lightAndDark_matchGoldens() {
+        composeRule.activity.setContent { ExpressionSheet(darkTheme = false) }
+        composeRule.waitForIdle()
+        AsaExpression.entries.forEach { expression ->
+            composeRule.onNodeWithContentDescription(description(expression)).assertIsDisplayed()
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/asa_expressions_light.png")
+        composeRule.activity.setContent { ExpressionSheet(darkTheme = true) }
+        composeRule.waitForIdle()
+        AsaExpression.entries.forEach { expression ->
+            composeRule.onNodeWithContentDescription(description(expression)).assertIsDisplayed()
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/asa_expressions_dark.png")
+    }
+
+    private fun waitForHome() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            runCatching { composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed() }.isSuccess
+        }
+    }
+
+    private fun showDeterministicHome() {
+        val profile = UserProfile("profile", "Bạn", "UNSET", 0L)
+        val repository = object : ProfileRepository {
+            override suspend fun initialize(): UserProfile = profile
+            override fun observeHome(): Flow<HomeSnapshot?> = flowOf(HomeSnapshot(profile, 50L))
+        }
+        val reason = UnsupportedReason.NOT_IN_SPRINT
+        val container = AppContainer(
+            profileRepository = repository,
+            timeEnvironment = TimeEnvironment(Clock.System, TimeZoneProvider { TimeZone.UTC }),
+            alarmScheduler = UnsupportedAlarmScheduler(reason),
+            overlayController = UnsupportedOverlayController(reason),
+            speechEngine = UnsupportedSpeechEngine(reason),
+            companionChatGateway = UnsupportedCompanionChatGateway(reason),
+        )
+        composeRule.activity.setContent { App(container) }
+        waitForHome()
+    }
+
+    private fun description(expression: AsaExpression): String = when (expression) {
+        AsaExpression.IDLE -> "Asa đang mỉm cười nhẹ."
+        AsaExpression.HAPPY -> "Asa đang vui vẻ."
+        AsaExpression.SLEEPY -> "Asa đang buồn ngủ."
+        AsaExpression.TALKING -> "Asa đang trò chuyện."
+        AsaExpression.CELEBRATING -> "Asa đang ăn mừng."
+    }
+}
+
+@Composable
+private fun ExpressionSheet(darkTheme: Boolean) {
+    AsaTheme(darkTheme = darkTheme) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(8.dp),
+        ) {
+            AsaExpression.entries.forEach { expression ->
+                Row(Modifier.padding(vertical = 4.dp)) {
+                    AsaCharacter(
+                        expression = expression,
+                        modifier = Modifier.size(width = 120.dp, height = 150.dp),
+                        contentDescription = asaDescription(expression),
+                    )
+                    Text(
+                        text = asaDescription(expression),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+// Placeholder only. Not an Xcode target and not compiled here.
+//
+// A future iOS app would host the shared Compose UI, open AsaLifeDatabase
+// with the bundled SQLite driver, and keep alarms, overlay, speech, and
+// remote chat on the typed unsupported adapters until those features exist.
+//
+// Sprint 0: createIosDatabase() returns Unsupported and must not be treated
+// as persistence.

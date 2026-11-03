@@ -1,0 +1,125 @@
+package io.github.tavantuan24.asalife.feature.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.asa_celebrating_description
+import io.github.tavantuan24.asalife.resources.asa_happy_description
+import io.github.tavantuan24.asalife.resources.asa_idle_description
+import io.github.tavantuan24.asalife.resources.asa_sleepy_description
+import io.github.tavantuan24.asalife.resources.asa_talking_description
+import io.github.tavantuan24.asalife.resources.coin_balance
+import io.github.tavantuan24.asalife.resources.data_error
+import io.github.tavantuan24.asalife.resources.empty_profile
+import io.github.tavantuan24.asalife.resources.home_greeting
+import io.github.tavantuan24.asalife.resources.loading_data
+import io.github.tavantuan24.asalife.resources.retry
+import io.github.tavantuan24.asalife.resources.title_alarms
+import io.github.tavantuan24.asalife.resources.title_settings
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun asaDescription(expression: AsaExpression): String = stringResource(
+    when (expression) {
+        AsaExpression.IDLE -> Res.string.asa_idle_description
+        AsaExpression.HAPPY -> Res.string.asa_happy_description
+        AsaExpression.SLEEPY -> Res.string.asa_sleepy_description
+        AsaExpression.TALKING -> Res.string.asa_talking_description
+        AsaExpression.CELEBRATING -> Res.string.asa_celebrating_description
+    },
+)
+
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onRetry: () -> Unit,
+    onOpenAlarms: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (state) {
+            HomeUiState.Loading -> {
+                CircularProgressIndicator(modifier = Modifier.padding(top = 48.dp))
+                Text(stringResource(Res.string.loading_data), style = MaterialTheme.typography.bodyLarge)
+            }
+            HomeUiState.Empty -> {
+                Text(stringResource(Res.string.empty_profile), style = MaterialTheme.typography.bodyLarge)
+                RetryButton(onRetry)
+            }
+            HomeUiState.Error -> {
+                Text(stringResource(Res.string.data_error), style = MaterialTheme.typography.bodyLarge)
+                RetryButton(onRetry)
+            }
+            is HomeUiState.Content -> {
+                val expression = AssetCatalog.expressionFor(AsaExpression.IDLE.assetKey)
+                Text(
+                    text = stringResource(Res.string.home_greeting, state.profile.displayName),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                AsaCharacter(
+                    expression = expression,
+                    outfitAssetKey = AssetCatalog.DEFAULT_OUTFIT,
+                    modifier = Modifier.size(width = 220.dp, height = 260.dp),
+                    contentDescription = asaDescription(expression),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Button(
+                        onClick = onOpenAlarms,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(Res.string.title_alarms))
+                    }
+                    Button(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(Res.string.title_settings))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RetryButton(onRetry: () -> Unit) {
+    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(stringResource(Res.string.retry))
+    }
+}

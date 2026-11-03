@@ -1,0 +1,25 @@
+package io.github.tavantuan24.asalife.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+
+fun createAndroidDatabase(
+    context: Context,
+    databaseFile: File = context.applicationContext.getDatabasePath("asalife.db"),
+    queryContext: CoroutineContext = Dispatchers.IO,
+): AsaLifeDatabase {
+    val parent = databaseFile.parentFile
+    if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
+        error("Could not create database directory")
+    }
+    return Room.databaseBuilder<AsaLifeDatabase>(
+        context = context.applicationContext,
+        name = databaseFile.absolutePath,
+    ).setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(queryContext)
+        .build()
+}

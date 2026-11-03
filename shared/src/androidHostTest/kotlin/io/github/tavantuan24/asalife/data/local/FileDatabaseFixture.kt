@@ -1,0 +1,54 @@
+package io.github.tavantuan24.asalife.data.local
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import java.io.Closeable
+import java.io.File
+import java.nio.file.Files
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.datetime.TimeZone
+
+class FileDatabaseFixture : Closeable {
+    val directory: File = Files.createTempDirectory("asalife-db").toFile()
+    val databaseFile: File = File(directory, "asalife.db")
+    var epochMillis: Long = 1_700_000_000_000L
+    private val databases = mutableListOf<AsaLifeDatabase>()
+
+    val time: TimeEnvironment = TimeEnvironment(
+        clock = object : Clock {
+            override fun now(): Instant = Instant.fromEpochMilliseconds(epochMillis)
+        },
+        timeZoneProvider = TimeZoneProvider { TimeZone.UTC },
+    )
+
+    fun open(): AsaLifeDatabase {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = createAndroidDatabase(
+            context = context,
+            databaseFile = databaseFile,
+            queryContext = Dispatchers.IO,
+        )
+        databases += database
+        return database
+    }
+
+    fun repository(database: AsaLifeDatabase): ProfileRepository = RoomProfileRepository(database, time)
+
+    fun closeDatabases() {
+        databases.toList().forEach { database ->
+            runCatching { database.close() }
+        }
+        databases.clear()
+    }
+
+    override fun close() {
+        closeDatabases()
+        directory.deleteRecursively()
+    }
+}
