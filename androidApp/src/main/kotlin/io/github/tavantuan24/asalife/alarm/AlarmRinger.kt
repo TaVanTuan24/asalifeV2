@@ -12,6 +12,8 @@ import io.github.tavantuan24.asalife.domain.alarm.AlarmAudioSource
 import io.github.tavantuan24.asalife.domain.alarm.selectAlarmAudio
 import io.github.tavantuan24.asalife.resources.Res
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 class AlarmRinger(context: Context) {
@@ -45,13 +47,13 @@ class AlarmRinger(context: Context) {
     }
 
     fun stop() {
-        players.forEach { player ->
+        val snapshot = synchronized(players) { players.toList().also { players.clear() } }
+        snapshot.forEach { player ->
             runCatching {
                 if (player.isPlaying) player.stop()
                 player.release()
             }
         }
-        players.clear()
         runCatching { vibrator?.cancel() }
     }
 
@@ -63,10 +65,10 @@ class AlarmRinger(context: Context) {
         return file
     }
 
-    private fun playFile(file: File, loop: Boolean): Boolean {
+    private suspend fun playFile(file: File, loop: Boolean): Boolean = withContext(Dispatchers.IO) {
         val player = MediaPlayer()
-        players += player
-        return try {
+        synchronized(players) { players += player }
+        try {
             player.setAudioAttributes(alarmAttributes())
             player.setDataSource(file.absolutePath)
             player.isLooping = loop
@@ -78,11 +80,11 @@ class AlarmRinger(context: Context) {
         }
     }
 
-    private fun playRingtone(): Boolean {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return false
+    private suspend fun playRingtone(): Boolean = withContext(Dispatchers.IO) {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return@withContext false
         val player = MediaPlayer()
-        players += player
-        return try {
+        synchronized(players) { players += player }
+        try {
             player.setAudioAttributes(alarmAttributes())
             player.setDataSource(app, uri)
             player.isLooping = true

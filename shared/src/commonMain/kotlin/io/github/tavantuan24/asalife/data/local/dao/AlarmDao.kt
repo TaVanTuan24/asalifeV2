@@ -66,6 +66,9 @@ interface AlarmDao {
     @Query("SELECT * FROM alarm_sessions WHERE phase = 'SNOOZED'")
     suspend fun snoozed(): List<AlarmSessionEntity>
 
+    @Query("SELECT * FROM alarm_sessions WHERE phase = 'RINGING'")
+    suspend fun ringing(): List<AlarmSessionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(entity: AlarmSessionEntity)
 

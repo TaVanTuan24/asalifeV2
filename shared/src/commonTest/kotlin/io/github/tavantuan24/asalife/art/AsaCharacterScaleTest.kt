@@ -32,6 +32,8 @@ class AsaCharacterScaleTest {
         assertEquals(fit, beret)
         assertTrue(body > 1f && body < 2f)
         assertEquals(FilterQuality.High, spriteFilter(body))
+        assertEquals(FilterQuality.None, spriteFilter(1f))
+        assertEquals(FilterQuality.None, spriteFilter(2.5f))
         assertEquals(2f, spriteScale(2000f, 896f, 384f, 384f))
         assertEquals(FilterQuality.None, spriteFilter(2f))
         assertEquals(spriteScale(400f, 300f, 384f, 384f), spriteScale(400f, 300f, 384f, 448f))

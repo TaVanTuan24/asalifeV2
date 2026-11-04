@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import io.github.tavantuan24.asalife.domain.alarm.AlarmIds
 
 class AlarmNotifier(private val context: Context) {
@@ -74,7 +75,13 @@ class AlarmNotifier(private val context: Context) {
         )
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(label.ifBlank { "Báo thức" })
-            .setContentText(if (fullScreen) "Đến giờ rồi" else "Đến giờ rồi. Có thể không hiện trên màn khóa")
+            .setContentText(
+                if (fullScreen) {
+                    "Đến giờ rồi"
+                } else {
+                    "Đến giờ rồi. Có thể không hiện trên màn khóa, và có thể chỉ hiện thông báo"
+                },
+            )
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -101,7 +108,20 @@ class AlarmNotifier(private val context: Context) {
             .build()
     }
 
-    fun missed(clock: String) {
+    fun quiet(title: String): Notification {
+        ensureChannels()
+        return NotificationCompat.Builder(context, AlarmIntents.CHANNEL_ALARM)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(title.ifBlank { "Báo thức" })
+            .setContentText("Đang xử lý báo thức")
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    fun missed(clock: String, key: String) {
+        if (!notificationsEnabled()) return
         ensureChannels()
         val notification = NotificationCompat.Builder(context, AlarmIntents.CHANNEL_MISSED)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -110,10 +130,11 @@ class AlarmNotifier(private val context: Context) {
             .setAutoCancel(true)
             .setSilent(true)
             .build()
-        manager.notify(AlarmIntents.NOTIFICATION_ID + clock.hashCode(), notification)
+        manager.notify(AlarmIds.missedNotificationId(key), notification)
     }
 
     fun postFallback(alarmId: String, scheduledAt: Long, label: String) {
+        if (!notificationsEnabled()) return
         val notification = ringing(
             alarmId = alarmId,
             scheduledAt = scheduledAt,
@@ -122,20 +143,26 @@ class AlarmNotifier(private val context: Context) {
             snoozeAllowed = true,
             silent = false,
         )
-        manager.notify(notificationId(alarmId), notification)
+        manager.notify(AlarmIds.fallbackNotificationId(alarmId), notification)
     }
 
-    fun notifyRinging(alarmId: String, notification: Notification) {
-        manager.notify(notificationId(alarmId), notification)
+    fun notifyTimeout(alarmId: String, notification: Notification) {
+        if (!notificationsEnabled()) return
+        manager.notify(AlarmIds.timeoutNotificationId(alarmId), notification)
     }
 
     fun cancel(alarmId: String) {
         manager.cancel(idFor(alarmId))
     }
 
-    fun idFor(alarmId: String): Int = AlarmIntents.NOTIFICATION_ID + (AlarmIds.requestCode(alarmId) % 1000)
+    fun idFor(alarmId: String): Int = AlarmIds.ringingNotificationId(alarmId)
 
-    private fun notificationId(alarmId: String): Int = idFor(alarmId)
+    fun fallbackId(alarmId: String): Int = AlarmIds.fallbackNotificationId(alarmId)
+
+    fun timeoutId(alarmId: String): Int = AlarmIds.timeoutNotificationId(alarmId)
+
+    private fun notificationsEnabled(): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     private fun ringingActivity(alarmId: String, scheduledAt: Long): PendingIntent {
         val intent = Intent(context, AlarmRingingActivity::class.java).apply {

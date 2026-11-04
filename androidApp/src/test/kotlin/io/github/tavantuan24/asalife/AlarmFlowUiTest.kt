@@ -45,7 +45,7 @@ class AlarmFlowUiTest {
         composeRule.onNodeWithTag("open_alarms").performClick()
         composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
-        composeRule.onNodeWithText("Báo thức có thể lệch tới ~10 phút").assertIsDisplayed()
+        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
         composeRule.onNodeWithTag("add_alarm").performClick()
         composeRule.onNodeWithTag("save_alarm").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -68,12 +68,12 @@ class AlarmFlowUiTest {
         composeRule.onNodeWithTag("consent_decline").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_back").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_back").performClick()
-        composeRule.onNodeWithText("Báo thức có thể lệch tới ~10 phút").assertIsDisplayed()
+        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
         composeRule.onNodeWithTag("open_exact_consent").performClick()
         composeRule.onNodeWithTag("consent_decline").performClick()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("open_exact_consent").performClick()
         composeRule.onNodeWithTag("consent_allow").performClick()
-        composeRule.onNodeWithText("Báo thức có thể lệch tới ~10 phút").assertIsDisplayed()
+        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
     }
 }

@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.usecase.RescheduleAllAlarmsUseCase
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
+import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ class AlarmsViewModel(
     private val reschedule: RescheduleAllAlarmsUseCase,
     private val permissions: AlarmPermissionMonitor,
     private val time: TimeEnvironment,
+    private val scheduler: AlarmScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AlarmsUiState())
     val state: StateFlow<AlarmsUiState> = _state.asStateFlow()
@@ -136,6 +138,7 @@ class AlarmsViewModel(
     fun delete(id: String) {
         viewModelScope.launch {
             alarms.delete(id)
+            scheduler.cancel(id)
             reschedule.invoke()
         }
     }

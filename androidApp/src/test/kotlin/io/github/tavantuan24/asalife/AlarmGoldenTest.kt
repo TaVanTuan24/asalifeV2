@@ -33,6 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+private const val INEXACT_COPY = "Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo."
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
@@ -48,7 +50,7 @@ class AlarmGoldenTest {
     @Test
     fun alarmList_lightAndDark_matchGoldens() {
         showList(false)
-        composeRule.onNodeWithText("Báo thức có thể lệch tới ~10 phút").assertIsDisplayed()
+        composeRule.onNodeWithText(INEXACT_COPY).assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_light.png")
         showList(true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_dark.png")
@@ -74,16 +76,59 @@ class AlarmGoldenTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_ringing_dark.png")
     }
 
-    private fun showList(dark: Boolean) {
+    @Test
+    fun alarmList_empty_lightAndDark_matchGoldens() {
+        showList(dark = false, rows = emptyList())
+        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_light.png")
+        showList(dark = true, rows = emptyList())
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_dark.png")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi", fontScale = 2.0f)
+    fun alarmList_largeFont_lightAndDark_matchGoldens() {
+        showList(false)
+        composeRule.onNodeWithText(INEXACT_COPY).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_large_light.png")
+        showList(true)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_large_dark.png")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi", fontScale = 2.0f)
+    fun exactConsent_largeFont_lightAndDark_matchGoldens() {
+        showConsent(false)
+        composeRule.onNodeWithTag("consent_allow").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_exact_consent_large_light.png")
+        showConsent(true)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_exact_consent_large_dark.png")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi", fontScale = 2.0f)
+    fun ringing_largeFont_lightAndDark_matchGoldens() {
+        showRinging(false)
+        composeRule.onNodeWithTag("snooze_alarm").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang vui vẻ.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_ringing_large_light.png")
+        showRinging(true)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_ringing_large_dark.png")
+    }
+
+    private fun showList(
+        dark: Boolean,
+        rows: List<AlarmRowUi> = listOf(
+            AlarmRowUi("a", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Hai 07:00, 15/6"),
+        ),
+    ) {
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AlarmsScreen(
                         state = AlarmsUiState(
                             loading = false,
-                            alarms = listOf(
-                                AlarmRowUi("a", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Hai 07:00, 15/6"),
-                            ),
+                            alarms = rows,
                             permissions = AlarmPermissionSnapshot(exactGranted = false, notificationsEnabled = true),
                         ),
                         onBack = {},

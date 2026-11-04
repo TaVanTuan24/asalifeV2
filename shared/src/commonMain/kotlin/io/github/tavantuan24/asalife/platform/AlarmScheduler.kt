@@ -15,5 +15,22 @@ interface AlarmScheduler {
 
     suspend fun cancel(alarmId: String)
 
+    /**
+     * Cancels the next fire and the ring-timeout alarm. A pending snooze
+     * stays armed so dismissing one occurrence cannot drop a snooze that
+     * still has to ring.
+     */
+    suspend fun cancelFireOnly(alarmId: String) {
+        cancel(alarmId)
+    }
+
+    suspend fun scheduleTimeout(
+        alarmId: String,
+        fireAtEpochMillis: Long,
+        originEpochMillis: Long,
+    ): ScheduleResult = ScheduleResult.Success(alarmId, capability(), fireAtEpochMillis)
+
+    suspend fun cancelTimeout(alarmId: String) = Unit
+
     fun capability(): AlarmCapability
 }

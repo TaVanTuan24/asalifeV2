@@ -23,8 +23,10 @@ object AlarmRewardPolicy {
 
     /**
      * A null result means the dismiss may pay the wake quest.
-     * Snooze never pays. More than 3 snoozes, a timeout, a missed alarm,
-     * a manual open, or an edit inside the 5 minute lead all refuse the reward.
+     * Pressing snooze never pays. Dismissing while a snooze is still pending
+     * does pay, once that alarm has rung and the snooze count is 1 to 3.
+     * More than 3 snoozes, a timeout, a missed alarm, a manual open, or an
+     * edit inside the 5 minute lead all refuse the reward.
      * Exactly 5 minutes of lead is allowed.
      */
     fun decide(
@@ -42,10 +44,12 @@ object AlarmRewardPolicy {
         if (missed) return AlarmRewardDenial.MISSED
         if (alreadyClaimed) return AlarmRewardDenial.ALREADY_CLAIMED
         if (phase == AlarmPhase.TIMED_OUT) return AlarmRewardDenial.TIMED_OUT
-        if (phase != AlarmPhase.DISMISSED || dismissedFrom != AlarmPhase.RINGING) {
-            return AlarmRewardDenial.NOT_DISMISSED
-        }
+        if (phase != AlarmPhase.DISMISSED) return AlarmRewardDenial.NOT_DISMISSED
         if (snoozeCount > AlarmSessionStateMachine.MAX_SNOOZES) return AlarmRewardDenial.TOO_MANY_SNOOZES
+        val fromRing = dismissedFrom == AlarmPhase.RINGING
+        val fromPendingSnooze = dismissedFrom == AlarmPhase.SNOOZED &&
+            snoozeCount in 1..AlarmSessionStateMachine.MAX_SNOOZES
+        if (!fromRing && !fromPendingSnooze) return AlarmRewardDenial.NOT_DISMISSED
         if (!systemTriggered) return AlarmRewardDenial.NOT_SYSTEM_TRIGGERED
         if (scheduledAt - createdOrEditedAt < minimumLead) return AlarmRewardDenial.TOO_CLOSE_TO_TRIGGER
         return null

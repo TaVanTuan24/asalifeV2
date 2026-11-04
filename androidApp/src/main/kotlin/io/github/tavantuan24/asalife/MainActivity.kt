@@ -30,6 +30,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        val permissions = (application as? AsaLifeApplication)
+            ?.appContainer
+            ?.alarmPermissions as? AndroidAlarmPermissions
+        if (permissions?.host === this) permissions.host = null
+        super.onDestroy()
+    }
+
     override fun onStart() {
         super.onStart()
         val app = application as AsaLifeApplication

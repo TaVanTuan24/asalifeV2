@@ -41,6 +41,7 @@ fun AlarmsRoute(
             reschedule = reschedule,
             permissions = container.alarmPermissions,
             time = container.timeEnvironment,
+            scheduler = container.alarmScheduler,
         )
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

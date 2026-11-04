@@ -245,6 +245,153 @@ class AlarmRewardAndRescheduleTest {
         assertEquals(7, saigonTrigger.toLocalDateTime(TimeZone.of("Asia/Saigon")).hour)
     }
 
+    @Test
+    fun fire_armsTheNextOccurrence_andOneShotIsCancelled() = runBlocking {
+        fixture.zoneId = "UTC"
+        fixture.epochMillis = LocalDateTime(LocalDate(2026, 6, 15), LocalTime(7, 0, 1))
+            .toInstant(TimeZone.UTC)
+            .toEpochMilliseconds()
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val scheduler = RecordingScheduler()
+        val arm = ArmNextOccurrenceUseCase(repository, scheduler)
+        val repeating = repository.upsert(AlarmDraft(hour = 7, minute = 0, weekdays = 127)) as SaveAlarmResult.Saved
+        val firedAt = Instant.fromEpochMilliseconds(fixture.epochMillis - 1_000L)
+        repository.beginRinging(repeating.alarm.id, firedAt, Instant.fromEpochMilliseconds(fixture.epochMillis), true)
+        val next = arm.invoke(repeating.alarm.id)
+        assertNotNull(next)
+        assertEquals(16, next.scheduledTriggerAt?.toLocalDateTime(TimeZone.UTC)?.day)
+        assertEquals(7, next.scheduledTriggerAt?.toLocalDateTime(TimeZone.UTC)?.hour)
+        assertEquals(listOf(repeating.alarm.id), scheduler.scheduled.map { it.id })
+        val oneShot = repository.upsert(AlarmDraft(hour = 8, minute = 0, weekdays = 0)) as SaveAlarmResult.Saved
+        repository.beginRinging(oneShot.alarm.id, firedAt, Instant.fromEpochMilliseconds(fixture.epochMillis), true)
+        assertEquals(null, arm.invoke(oneShot.alarm.id))
+        assertEquals(false, repository.find(oneShot.alarm.id)?.enabled)
+        assertTrue(scheduler.cancelled.contains(oneShot.alarm.id))
+    }
+
+    @Test
+    fun dismissDuringPendingSnooze_paysOnce() = runBlocking {
+        val (database, userId) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val claim = ClaimAlarmRewardUseCase(repository)
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val session = ring(repository, AlarmDraft(hour = 8), now + 6.hours)
+        val snoozed = repository.snooze(session.sessionId, now)
+        assertEquals(AlarmPhase.SNOOZED, snoozed?.phase)
+        assertEquals(1, snoozed?.snoozeCount)
+        assertIs<ClaimAlarmRewardResult.Awarded>(claim.dismiss(session.sessionId))
+        assertIs<ClaimAlarmRewardResult.AlreadyClaimed>(claim.dismiss(session.sessionId))
+        assertEquals(1, database.rewardCount(userId))
+        assertEquals(80L, database.walletDao().balance(userId))
+    }
+
+    @Test
+    fun snoozeAcrossMidnight_staysArmed() = runBlocking {
+        fixture.zoneId = "UTC"
+        val whenLocal = LocalDateTime(LocalDate(2026, 6, 15), LocalTime(23, 58))
+        fixture.epochMillis = whenLocal.toInstant(TimeZone.UTC).toEpochMilliseconds()
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val session = ring(repository, AlarmDraft(hour = 7, weekdays = 127), now + 6.hours)
+        val snoozed = repository.snooze(session.sessionId, now)
+        val until = snoozed?.snoozeUntil
+        assertNotNull(until)
+        val local = until.toLocalDateTime(TimeZone.UTC)
+        assertEquals(16, local.day)
+        assertEquals(0, local.hour)
+        assertEquals(3, local.minute)
+        val report = RescheduleAllAlarmsUseCase(repository, RecordingScheduler()).invoke()
+        assertEquals(session.sessionId, report.snoozes.single().sessionId)
+    }
+
+    @Test
+    fun snoozeAtSpringForward_usesFiveRealMinutes() = runBlocking {
+        val zone = TimeZone.of("America/Los_Angeles")
+        fixture.zoneId = zone.id
+        val now = LocalDateTime(LocalDate(2026, 3, 8), LocalTime(1, 58)).toInstant(zone)
+        fixture.epochMillis = now.toEpochMilliseconds()
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val session = ring(repository, AlarmDraft(hour = 7, weekdays = 127), now + 6.hours)
+        val snoozed = repository.snooze(session.sessionId, now)
+        val until = snoozed?.snoozeUntil
+        assertNotNull(until)
+        assertEquals(now + 5.minutes, until)
+        val local = until.toLocalDateTime(zone)
+        assertEquals(3, local.hour)
+        assertEquals(3, local.minute)
+    }
+
+    @Test
+    fun staleRingingSession_timesOutOnReschedule_withoutAReward() = runBlocking {
+        val (database, userId) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val session = ring(repository, AlarmDraft(hour = 8), now + 6.hours)
+        database.alarmDao().upsertSession(
+            AlarmSessionEntity(
+                sessionId = session.sessionId,
+                alarmId = session.alarmId,
+                userId = session.userId,
+                scheduledAt = session.scheduledAt.toEpochMilliseconds(),
+                phase = AlarmPhase.RINGING.name,
+                snoozeCount = 0,
+                ringStartedAt = (now - 11.minutes).toEpochMilliseconds(),
+                snoozeUntil = null,
+                systemTriggered = true,
+                createdOrEditedAt = session.createdOrEditedAt.toEpochMilliseconds(),
+                rewardClaimed = false,
+                updatedAt = now.toEpochMilliseconds(),
+            ),
+        )
+        repository.reschedule()
+        assertEquals(AlarmPhase.TIMED_OUT, repository.findSession(session.sessionId)?.phase)
+        assertEquals(false, repository.find(session.alarmId)?.enabled)
+        assertEquals(0, database.rewardCount(userId))
+    }
+
+    @Test
+    fun rescheduleSkipsTheOccurrenceThatIsFiring() = runBlocking {
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val saved = repository.upsert(AlarmDraft(hour = 8, weekdays = 0)) as SaveAlarmResult.Saved
+        val armed = now - 1.minutes
+        repository.setScheduledTrigger(saved.alarm.id, armed)
+        val report = repository.reschedule(saved.alarm.id, armed)
+        assertTrue(report.missed.isEmpty())
+        assertEquals(true, repository.find(saved.alarm.id)?.enabled)
+    }
+
+    @Test
+    fun dismissAfterTenMinutesOfRinging_timesOut_andExactlyTenStillPays() = runBlocking {
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val claim = ClaimAlarmRewardUseCase(repository)
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val stale = repository.beginRinging(
+            (repository.upsert(AlarmDraft(hour = 9)) as SaveAlarmResult.Saved).alarm.id,
+            now + 6.hours,
+            now - 10.minutes - 1.minutes,
+            true,
+        )
+        assertNotNull(stale)
+        assertEquals(AlarmRewardDenial.TIMED_OUT, denial(claim.dismiss(stale.sessionId)))
+        fixture.epochMillis = (now + 24.hours).toEpochMilliseconds()
+        val boundaryNow = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val boundary = repository.beginRinging(
+            (repository.upsert(AlarmDraft(hour = 10)) as SaveAlarmResult.Saved).alarm.id,
+            boundaryNow + 6.hours,
+            boundaryNow - 10.minutes,
+            true,
+        )
+        assertNotNull(boundary)
+        assertIs<ClaimAlarmRewardResult.Awarded>(claim.dismiss(boundary.sessionId))
+        assertEquals(AlarmPhase.DISMISSED, repository.findSession(boundary.sessionId)?.phase)
+    }
+
     private suspend fun ring(
         repository: RoomAlarmRepository,
         draft: AlarmDraft,

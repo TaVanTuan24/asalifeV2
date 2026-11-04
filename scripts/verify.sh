@@ -145,6 +145,9 @@ REQUIRED_SHARED = {
     "migrationTestHelper_validatesSchema5_andKeepsV4Rows",
     "overflowRefund_clampsAndStillOpensAtVersion5",
     "reschedule_afterTimeAndZoneChange_isIdempotent",
+    "fire_armsTheNextOccurrence_andOneShotIsCancelled",
+    "dismissDuringPendingSnooze_paysOnce",
+    "lockedBoot_journalsAMissAndArmsTheNextDay",
     "dismissTenTimes_paysOnce_andFiftySnoozesPayNothing",
     "spriteScale_eightEighty_usesFractionalFitBelowTwo",
 }
@@ -168,6 +171,12 @@ REQUIRED_APP = {
     "service_startsInTheMediaPlaybackForeground_andDismissStopsIt",
     "manifest_asksForExactAlarmConsent_andHasNoWorkaroundPermissions",
     "createAndDelete_updatesTheList",
+    "lockedBootAndQuickBoot_rearmWithoutOpeningTheDatabase",
+    "lockedRingAndDismiss_payOnceAfterUnlock",
+    "notificationPermissionDenied_doesNotPost_andSchedulingStillWorks",
+    "timeChange_replacesAPendingInexactAlarm",
+    "alarmList_empty_lightAndDark_matchGoldens",
+    "ringing_largeFont_lightAndDark_matchGoldens",
 }
 COMMON_CLASSES = {
     "io.github.tavantuan24.asalife.domain.time.TimeEnvironmentTest",
@@ -181,6 +190,7 @@ COMMON_CLASSES = {
     "io.github.tavantuan24.asalife.feature.shop.ShopViewModelTest",
     "io.github.tavantuan24.asalife.feature.quest.QuestsViewModelTest",
     "io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachineTest",
+    "io.github.tavantuan24.asalife.domain.alarm.DirectBootPlannerTest",
     "io.github.tavantuan24.asalife.domain.alarm.AlarmRewardPolicyTest",
     "io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculatorTest",
     "io.github.tavantuan24.asalife.domain.alarm.MissedAlarmDetectorTest",
@@ -238,10 +248,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 165:
-    problems.append(f"shared tests {shared_n} < 165")
-if app_n < 52:
-    problems.append(f"androidApp tests {app_n} < 52")
+if shared_n < 176:
+    problems.append(f"shared tests {shared_n} < 176")
+if app_n < 61:
+    problems.append(f"androidApp tests {app_n} < 61")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

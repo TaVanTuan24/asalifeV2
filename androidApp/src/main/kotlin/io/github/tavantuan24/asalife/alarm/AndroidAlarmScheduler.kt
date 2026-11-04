@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.domain.alarm.AlarmIds
-import io.github.tavantuan24.asalife.domain.alarm.AlarmLimits
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.platform.AlarmCapability
@@ -40,8 +39,38 @@ class AndroidAlarmScheduler(
         if (exactAccess.canScheduleExact()) AlarmCapability.Exact else AlarmCapability.Inexact
 
     override suspend fun cancel(alarmId: String) {
-        existingFire(alarmId, snooze = false)?.let { alarmManager.cancel(it) }
+        cancelFireOnly(alarmId)
         existingFire(alarmId, snooze = true)?.let { alarmManager.cancel(it) }
+    }
+
+    override suspend fun cancelFireOnly(alarmId: String) {
+        existingFire(alarmId, snooze = false)?.let { alarmManager.cancel(it) }
+        cancelTimeout(alarmId)
+    }
+
+    override suspend fun cancelTimeout(alarmId: String) {
+        existingTimeout(alarmId)?.let { alarmManager.cancel(it) }
+    }
+
+    override suspend fun scheduleTimeout(
+        alarmId: String,
+        fireAtEpochMillis: Long,
+        originEpochMillis: Long,
+    ): ScheduleResult {
+        val pending = timeoutIntent(alarmId, originEpochMillis)
+        return try {
+            if (exactAccess.canScheduleExact()) {
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(fireAtEpochMillis, showIntent(alarmId)),
+                    pending,
+                )
+                ScheduleResult.Success(alarmId, AlarmCapability.Exact, fireAtEpochMillis)
+            } else {
+                whileIdle(alarmId, fireAtEpochMillis, pending)
+            }
+        } catch (_: SecurityException) {
+            whileIdle(alarmId, fireAtEpochMillis, pending)
+        }
     }
 
     override suspend fun schedule(rule: AlarmRule): ScheduleResult {
@@ -85,13 +114,16 @@ class AndroidAlarmScheduler(
         }
     }
 
-    private fun inexact(alarmId: String, whenMillis: Long, pending: PendingIntent): ScheduleResult {
-        alarmManager.setWindow(
-            AlarmManager.RTC_WAKEUP,
-            whenMillis,
-            AlarmLimits.INEXACT_WINDOW_MILLIS,
-            pending,
-        )
+    private fun inexact(alarmId: String, whenMillis: Long, pending: PendingIntent): ScheduleResult =
+        whileIdle(alarmId, whenMillis, pending)
+
+    /**
+     * setAndAllowWhileIdle still runs in Doze. setWindow does not, and on
+     * API 31+ an inexact alarm is not allowed to start a foreground service,
+     * so the fire path posts a heads-up when that start is refused.
+     */
+    private fun whileIdle(alarmId: String, whenMillis: Long, pending: PendingIntent): ScheduleResult {
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenMillis, pending)
         return ScheduleResult.Success(alarmId, AlarmCapability.Inexact, whenMillis)
     }
 
@@ -114,6 +146,30 @@ class AndroidAlarmScheduler(
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private fun timeoutIntent(alarmId: String, originMillis: Long): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            AlarmIds.timeoutRequestCode(alarmId),
+            Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmIntents.ACTION_TIMEOUT
+                data = Uri.parse("asalife://alarm/$alarmId?timeout=true")
+                putExtra(AlarmIntents.EXTRA_ALARM_ID, alarmId)
+                putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, originMillis)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun existingTimeout(alarmId: String): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context,
+            AlarmIds.timeoutRequestCode(alarmId),
+            Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmIntents.ACTION_TIMEOUT
+                data = Uri.parse("asalife://alarm/$alarmId?timeout=true")
+            },
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun broadcast(alarmId: String, snooze: Boolean, originMillis: Long): Intent =
         Intent(context, AlarmReceiver::class.java).apply {

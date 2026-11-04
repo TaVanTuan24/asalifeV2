@@ -6,16 +6,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarms_close
+import io.github.tavantuan24.asalife.resources.asa_happy_description
 import io.github.tavantuan24.asalife.resources.alarms_dismiss
 import io.github.tavantuan24.asalife.resources.alarms_no_session
 import io.github.tavantuan24.asalife.resources.alarms_ring_title
@@ -43,6 +48,12 @@ fun AlarmRingingScreen(
                 Text(stringResource(Res.string.alarms_close))
             }
         } else {
+            AsaCharacter(
+                expression = AsaExpression.HAPPY,
+                modifier = Modifier.size(width = 220.dp, height = 260.dp).testTag("ringing_asa"),
+                contentDescription = stringResource(Res.string.asa_happy_description),
+                motionAllowed = false,
+            )
             Text(state.label, style = MaterialTheme.typography.titleLarge)
             Text(state.clock, style = MaterialTheme.typography.displayLarge, modifier = Modifier.testTag("ringing_clock"))
             Text(stringResource(Res.string.alarms_ring_title), style = MaterialTheme.typography.headlineSmall)
@@ -53,11 +64,11 @@ fun AlarmRingingScreen(
                 Text(stringResource(Res.string.alarms_dismiss), style = MaterialTheme.typography.titleLarge)
             }
             if (state.snoozeAllowed) {
-                Button(
+                OutlinedButton(
                     onClick = onSnooze,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("snooze_alarm"),
                 ) {
-                    Text(stringResource(Res.string.alarms_snooze))
+                    Text(stringResource(Res.string.alarms_snooze), style = MaterialTheme.typography.titleMedium)
                 }
                 Text(stringResource(Res.string.alarms_snooze_count, state.snoozeCount.toString()))
             } else {

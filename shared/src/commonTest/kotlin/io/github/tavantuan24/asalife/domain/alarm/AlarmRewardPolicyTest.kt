@@ -19,6 +19,8 @@ class AlarmRewardPolicyTest {
             AlarmRewardDenial.NOT_DISMISSED,
             decide(phase = AlarmPhase.DISMISSED, dismissedFrom = AlarmPhase.SNOOZED),
         )
+        assertNull(decide(dismissedFrom = AlarmPhase.SNOOZED, snoozeCount = 1))
+        assertNull(decide(dismissedFrom = AlarmPhase.SNOOZED, snoozeCount = 3))
     }
 
     @Test

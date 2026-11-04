@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.alarm
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.content.Intent
+import android.Manifest
 import android.content.pm.ServiceInfo
 import android.os.Looper
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
@@ -75,7 +76,7 @@ class AlarmNotificationTest {
     }
 
     @Test
-    fun blockedForegroundStart_postsAHeadsUpWithoutFullScreenIntent() {
+    fun blockedForegroundStart_postsAHeadsUpWithoutFullScreenIntent() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
         val start = Intent(app, AlarmRingService::class.java).apply {
             action = AlarmIntents.ACTION_FIRE
@@ -86,11 +87,37 @@ class AlarmNotificationTest {
         shadowOf(controller.get()).setThrowInStartForeground(ForegroundServiceStartNotAllowedException("blocked"))
         controller.startCommand(0, 1)
         val notifier = AlarmNotifier(app)
+        pumpMainUntil {
+            shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+                .getNotification(notifier.fallbackId("alarm-blocked")) != null
+        }
         val posted = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
-            .getNotification(notifier.idFor("alarm-blocked"))
+            .getNotification(notifier.fallbackId("alarm-blocked"))
         assertNotNull(posted)
         assertNull(posted.fullScreenIntent)
         assertTrue(posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("màn khóa"))
+        assertTrue(posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("thông báo"))
+    }
+
+    @Test
+    fun notificationPermissionDenied_doesNotPost_andSchedulingStillWorks() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notifications = app.getSystemService(android.app.NotificationManager::class.java)
+        shadowOf(notifications).setNotificationsEnabled(false)
+        val notifier = AlarmNotifier(app)
+        notifier.postFallback("alarm-1", 1_800_000_000_000L, "Báo thức")
+        notifier.missed("07:00", "alarm-1:1")
+        val manager = shadowOf(notifications)
+        assertNull(manager.getNotification(notifier.fallbackId("alarm-1")))
+        assertNull(manager.getNotification(io.github.tavantuan24.asalife.domain.alarm.AlarmIds.missedNotificationId("alarm-1:1")))
+        val scheduler = AndroidAlarmScheduler(app, app.controlledTime, object : ExactAlarmAccess {
+            override fun canScheduleExact(): Boolean = false
+        })
+        val result = scheduler.schedule(
+            io.github.tavantuan24.asalife.platform.AlarmRule("alarm-1", 7, 0, 0, true, "voice"),
+        )
+        assertTrue(result is io.github.tavantuan24.asalife.platform.ScheduleResult.Success)
     }
 }
 

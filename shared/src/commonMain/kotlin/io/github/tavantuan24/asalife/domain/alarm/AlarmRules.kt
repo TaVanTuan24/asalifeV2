@@ -149,4 +149,16 @@ object AlarmIds {
     }
 
     fun snoozeRequestCode(alarmId: String): Int = requestCode("$alarmId#snooze")
+
+    fun timeoutRequestCode(alarmId: String): Int = requestCode("$alarmId#timeout")
+
+    fun ringingNotificationId(alarmId: String): Int = 0x10000 or slot(alarmId)
+
+    fun timeoutNotificationId(alarmId: String): Int = 0x20000 or slot(alarmId)
+
+    fun missedNotificationId(key: String): Int = 0x30000 or slot(key)
+
+    fun fallbackNotificationId(alarmId: String): Int = 0x40000 or slot(alarmId)
+
+    private fun slot(key: String): Int = requestCode(key) and 0xFFFF
 }

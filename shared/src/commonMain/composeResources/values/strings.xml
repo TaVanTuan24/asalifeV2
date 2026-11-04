@@ -138,7 +138,7 @@
     <string name="alarms_once">Một lần</string>
     <string name="alarms_repeat">Lặp lại</string>
     <string name="alarms_exact">Đã đặt chính xác</string>
-    <string name="alarms_inexact">Báo thức có thể lệch tới ~10 phút</string>
+    <string name="alarms_inexact">Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.</string>
     <string name="alarms_status">Trạng thái báo thức</string>
     <string name="alarms_notifications_on">Thông báo đang bật</string>
     <string name="alarms_notifications_off">Thông báo đang tắt. Báo thức vẫn được lên lịch nhưng có thể không hiện.</string>
@@ -151,7 +151,7 @@
     <string name="alarms_open_fullscreen">Cho phép hiện trên màn khóa</string>
     <string name="alarms_open_battery">Mở cài đặt pin</string>
     <string name="alarms_consent_title">Cho phép báo thức đúng giờ</string>
-    <string name="alarms_consent_body">AsaLife cần quyền báo thức chính xác để gọi bạn đúng giờ đã đặt, kể cả khi điện thoại đang khóa. Quyền này chỉ được xin sau khi bạn đồng ý. Nếu bạn từ chối, báo thức vẫn được đặt theo cách gần đúng và có thể lệch tới khoảng 10 phút.</string>
+    <string name="alarms_consent_body">AsaLife cần quyền báo thức chính xác để gọi bạn đúng giờ đã đặt, kể cả khi điện thoại đang khóa. Quyền này chỉ được xin sau khi bạn đồng ý. Nếu bạn từ chối, báo thức vẫn được đặt theo cách gần đúng: có thể trễ và có thể chỉ hiện thông báo.</string>
     <string name="alarms_consent_allow">Đồng ý</string>
     <string name="alarms_consent_decline">Dùng báo thức gần đúng</string>
     <string name="alarms_fullscreen_title">Hiện trên màn hình khóa</string>

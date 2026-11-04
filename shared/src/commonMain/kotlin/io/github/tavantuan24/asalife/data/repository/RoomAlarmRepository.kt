@@ -29,10 +29,12 @@ import io.github.tavantuan24.asalife.domain.repository.RescheduleReport
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -208,10 +210,30 @@ class RoomAlarmRepository(
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    override suspend fun dismissAndClaim(sessionId: String): ClaimAlarmRewardResult = database.inImmediate {
+    override suspend fun dismissAndClaim(
+        sessionId: String,
+        claimDate: LocalDate?,
+        decidedAt: Instant?,
+    ): ClaimAlarmRewardResult = database.inImmediate {
         val current = database.alarmDao().findSession(sessionId)?.toDomain()
             ?: return@inImmediate ClaimAlarmRewardResult.Denied(AlarmRewardDenial.NOT_DISMISSED)
-        val snapshot = time.snapshot()
+        val live = time.snapshot()
+        val decisionInstant = decidedAt ?: live.instant
+        val snapshot = live.copy(
+            instant = decisionInstant,
+            localDate = claimDate ?: live.localDate,
+        )
+        if (
+            current.phase == AlarmPhase.RINGING &&
+            snapshot.instant - current.ringStartedAt > AlarmSessionStateMachine.RING_TIMEOUT_MINUTES.minutes
+        ) {
+            val timedOut = AlarmSessionStateMachine.timeout(current, snapshot.instant)
+            if (timedOut is AlarmTransition.Moved) {
+                database.alarmDao().upsertSession(timedOut.session.toEntity(snapshot.instant.toEpochMilliseconds()))
+                finishOneShot(timedOut.session.alarmId, timedOut.session.scheduledAt)
+            }
+            return@inImmediate ClaimAlarmRewardResult.Denied(AlarmRewardDenial.TIMED_OUT)
+        }
         val claimKey = AlarmRewardPolicy.claimKey(snapshot.localDate)
         val existingClaim = database.alarmDao().findClaim(claimKey)
         if (current.phase == AlarmPhase.DISMISSED && (current.rewardClaimed || existingClaim != null)) {
@@ -303,10 +325,22 @@ class RoomAlarmRepository(
         ClaimAlarmRewardResult.Denied(AlarmRewardDenial.TIMED_OUT)
     }
 
-    override suspend fun reschedule(): RescheduleReport = database.inImmediate {
+    override suspend fun reschedule(
+        activeAlarmId: String?,
+        activeScheduledAt: Instant?,
+    ): RescheduleReport = database.inImmediate {
         val snapshot = time.snapshot()
         val now = snapshot.instant
         val zone = snapshot.zone
+        database.alarmDao().ringing().forEach { entity ->
+            val session = entity.toDomain()
+            if (session.alarmId == activeAlarmId && session.scheduledAt == activeScheduledAt) return@forEach
+            val transition = AlarmSessionStateMachine.timeout(session, now)
+            if (transition is AlarmTransition.Moved) {
+                database.alarmDao().upsertSession(transition.session.toEntity(now.toEpochMilliseconds()))
+                finishOneShot(session.alarmId, session.scheduledAt)
+            }
+        }
         val alarms = database.alarmDao().listAll()
         val sessions = database.alarmDao().sessionIds().toSet()
         val notified = database.alarmDao().missKeys().toSet()
@@ -332,6 +366,9 @@ class RoomAlarmRepository(
                 alreadyNotified = notified,
             )
             found.forEach { occurrence ->
+                if (occurrence.alarmId == activeAlarmId && occurrence.scheduledAt == activeScheduledAt) {
+                    return@forEach
+                }
                 val inserted = database.alarmDao().insertMiss(
                     AlarmMissEntity(
                         alarmId = occurrence.alarmId,
@@ -342,6 +379,8 @@ class RoomAlarmRepository(
                 if (inserted != -1L) missed += occurrence
             }
             val armedAt = alarm.scheduledTriggerAt
+            val firingNow = alarm.id == activeAlarmId && armedAt != null && armedAt == activeScheduledAt
+            if (alarm.weekdays == 0 && firingNow) return@forEach
             val oneShotConsumed = alarm.weekdays == 0 && armedAt != null && (
                 armedAt <= now ||
                     AlarmSessionStateMachine.sessionId(alarm.id, armedAt) in sessions
@@ -398,6 +437,74 @@ class RoomAlarmRepository(
             }
         }
         RescheduleReport(armed, cancelled.distinct(), missed, snoozes)
+    }
+
+    override suspend fun advanceAfterOccurrence(alarmId: String): Alarm? = database.inImmediate {
+        val entity = database.alarmDao().find(alarmId) ?: return@inImmediate null
+        if (!entity.enabled) return@inImmediate null
+        if (entity.weekdays == 0) {
+            database.alarmDao().update(
+                id = entity.id,
+                label = entity.label,
+                hour = entity.hour,
+                minute = entity.minute,
+                weekdays = entity.weekdays,
+                enabled = false,
+                speechAssetKey = entity.speechAssetKey,
+                createdOrEditedAt = entity.createdOrEditedAt,
+                scheduledTriggerAt = null,
+            )
+            return@inImmediate null
+        }
+        val snapshot = time.snapshot()
+        val next = NextTriggerCalculator.nextTrigger(
+            hour = entity.hour,
+            minute = entity.minute,
+            weekdays = entity.weekdays,
+            enabled = true,
+            now = snapshot.instant,
+            zone = snapshot.zone,
+        )
+        database.alarmDao().update(
+            id = entity.id,
+            label = entity.label,
+            hour = entity.hour,
+            minute = entity.minute,
+            weekdays = entity.weekdays,
+            enabled = true,
+            speechAssetKey = entity.speechAssetKey,
+            createdOrEditedAt = entity.createdOrEditedAt,
+            scheduledTriggerAt = next?.toEpochMilliseconds(),
+        )
+        entity.toDomain().copy(scheduledTriggerAt = next, enabled = true)
+    }
+
+    override suspend fun ringingSessions(): List<AlarmSession> =
+        database.alarmDao().ringing().map { it.toDomain() }
+
+    override suspend fun snoozedSessions(): List<AlarmSession> =
+        database.alarmDao().snoozed().map { it.toDomain() }
+
+    override suspend fun recordMiss(alarmId: String, scheduledAt: Instant): Boolean = database.inImmediate {
+        val inserted = database.alarmDao().insertMiss(
+            AlarmMissEntity(
+                alarmId = alarmId,
+                scheduledAt = scheduledAt.toEpochMilliseconds(),
+                notifiedAt = time.snapshot().instant.toEpochMilliseconds(),
+            ),
+        )
+        inserted != -1L
+    }
+
+    override suspend fun recordSnooze(sessionId: String, until: Instant, count: Int): AlarmSession? = database.inImmediate {
+        val current = database.alarmDao().findSession(sessionId)?.toDomain() ?: return@inImmediate null
+        if (current.phase == AlarmPhase.DISMISSED || current.phase == AlarmPhase.TIMED_OUT) return@inImmediate current
+        if (current.phase == AlarmPhase.SNOOZED && current.snoozeUntil == until && current.snoozeCount == count) {
+            return@inImmediate current
+        }
+        val updated = current.copy(phase = AlarmPhase.SNOOZED, snoozeUntil = until, snoozeCount = count)
+        database.alarmDao().upsertSession(updated.toEntity(time.snapshot().instant.toEpochMilliseconds()))
+        updated
     }
 
     private suspend fun finishOneShot(alarmId: String, scheduledAt: Instant) {

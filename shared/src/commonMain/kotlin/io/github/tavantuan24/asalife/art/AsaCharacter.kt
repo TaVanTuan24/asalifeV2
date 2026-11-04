@@ -198,8 +198,11 @@ fun spriteScale(viewWidth: Float, viewHeight: Float, frameWidth: Float, frameHei
     return if (whole >= 2f) whole else fit
 }
 
-internal fun spriteFilter(scale: Float): FilterQuality =
-    if (scale >= 1f && scale == floor(scale)) FilterQuality.None else FilterQuality.High
+/** Nearest-neighbor for every integer scale. Smoothing is only for a fractional scale under 2. */
+internal fun spriteFilter(scale: Float): FilterQuality {
+    val fractional = scale != floor(scale)
+    return if (fractional && scale < 2f) FilterQuality.High else FilterQuality.None
+}
 
 @Composable
 fun AsaSpritePreview(

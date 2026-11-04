@@ -126,13 +126,16 @@ class AsaRenderTest {
     }
 
     private fun assertHomeLabelsFit() {
-        listOf("Mở kho đồ", "Báo thức", "Cài đặt").forEach { label ->
+        val heights = listOf("Mở kho đồ", "Báo thức", "Cài đặt").map { label ->
             val node = composeRule.onNodeWithText(label)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom - bounds.top >= 48.dp)
             assertTrue(bounds.right - bounds.left >= 48.dp)
+            bounds.bottom - bounds.top
         }
+        assertEquals(heights[0], heights[1])
+        assertEquals(heights[0], heights[2])
     }
 
     private fun waitForHome() {

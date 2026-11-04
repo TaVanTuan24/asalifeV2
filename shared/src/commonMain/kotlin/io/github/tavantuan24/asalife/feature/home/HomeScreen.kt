@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -205,25 +208,25 @@ private fun HomeContent(
         )
     }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeAction(
             onClick = onOpenInventory,
-            modifier = Modifier.weight(1f).testTag("open_inventory"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_inventory"),
             label = stringResource(Res.string.open_inventory),
             icon = artDrawable("icon_tab_shop_256"),
         )
         HomeAction(
             onClick = onOpenAlarms,
-            modifier = Modifier.weight(1f).testTag("open_alarms"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_alarms"),
             label = stringResource(Res.string.title_alarms),
             icon = artDrawable("icon_alarm_256"),
         )
         HomeAction(
             onClick = onOpenSettings,
-            modifier = Modifier.weight(1f).testTag("open_settings"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_settings"),
             label = stringResource(Res.string.title_settings),
             icon = artDrawable("icon_settings_256"),
         )

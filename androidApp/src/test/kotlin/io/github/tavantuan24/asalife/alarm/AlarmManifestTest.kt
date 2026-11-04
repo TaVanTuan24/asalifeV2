@@ -27,19 +27,26 @@ class AlarmManifestTest {
         assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
         assertTrue(permissions.contains("android.permission.USE_FULL_SCREEN_INTENT"))
         assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
+        assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"))
         assertFalse(permissions.contains("android.permission.USE_EXACT_ALARM"))
         assertFalse(permissions.contains("android.permission.INTERNET"))
         assertFalse(permissions.contains("android.permission.SYSTEM_ALERT_WINDOW"))
         val service = manager.getServiceInfo(ComponentName(context, AlarmRingService::class.java), PackageManager.GET_META_DATA)
         assertEqualsForeground(service.foregroundServiceType)
+        assertTrue(service.directBootAware)
         val receiver = manager.getReceiverInfo(ComponentName(context, AlarmReceiver::class.java), 0)
         assertFalse(receiver.exported)
-        assertNotNull(manager.getReceiverInfo(ComponentName(context, AlarmEventReceiver::class.java), PackageManager.GET_META_DATA))
+        assertTrue(receiver.directBootAware)
+        val events = manager.getReceiverInfo(ComponentName(context, AlarmEventReceiver::class.java), PackageManager.GET_META_DATA)
+        assertNotNull(events)
+        assertFalse(events.exported)
+        assertTrue(events.directBootAware)
         val activity = manager.getActivityInfo(ComponentName(context, AlarmRingingActivity::class.java), 0)
         assertFalse(activity.exported)
     }
 
     private fun assertEqualsForeground(type: Int) {
         assertTrue(type and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK != 0)
+        assertTrue(type and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED != 0)
     }
 }

@@ -4,6 +4,7 @@ import io.github.tavantuan24.asalife.domain.alarm.AlarmRewardDenial
 import io.github.tavantuan24.asalife.domain.alarm.ClaimAlarmRewardResult
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 /**
  * Wake-quest payout for a ringing alarm. Snooze never pays. The repository
@@ -14,7 +15,11 @@ import kotlin.time.Instant
 class ClaimAlarmRewardUseCase(
     private val alarms: AlarmRepository,
 ) {
-    suspend fun dismiss(sessionId: String): ClaimAlarmRewardResult = alarms.dismissAndClaim(sessionId)
+    suspend fun dismiss(
+        sessionId: String,
+        claimDate: LocalDate? = null,
+        decidedAt: Instant? = null,
+    ): ClaimAlarmRewardResult = alarms.dismissAndClaim(sessionId, claimDate, decidedAt)
 
     suspend fun snooze(sessionId: String, now: Instant): ClaimAlarmRewardResult {
         alarms.snooze(sessionId, now)
