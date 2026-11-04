@@ -48,14 +48,14 @@ class PurchaseAtomicityTest {
         assertTrue(fixture.claim(database, userId, "wake") is CompleteQuestResult.Awarded)
         assertEquals(80L, database.walletDao().balance(userId))
         val operation = Uuid.random().toString()
-        val result = fixture.shop(database).purchase(userId, "accessory_bow", operation)
+        val result = fixture.shop(database).purchase(userId, "accessory_beret", operation)
         assertTrue(result is PurchaseResult.Purchased)
         assertEquals(0L, database.walletDao().balance(userId))
-        assertEquals(1L, database.inventoryDao().quantity(userId, "accessory_bow"))
+        assertEquals(1L, database.inventoryDao().quantity(userId, "accessory_beret"))
         val purchase = database.walletDao().history(userId).single { it.type == "PURCHASE" }
         assertEquals(-80L, purchase.amountSigned)
         assertEquals("SHOP_ITEM", purchase.sourceType)
-        assertEquals("accessory_bow", purchase.sourceId)
+        assertEquals("accessory_beret", purchase.sourceId)
         assertEquals(DailyQuestPolicy.purchaseKey(userId, operation), purchase.idempotencyKey)
         assertEquals(null, purchase.questId)
     }
@@ -78,22 +78,22 @@ class PurchaseAtomicityTest {
         )
         assertEquals(79L, database.walletDao().balance(userId))
         val before = database.walletDao().history(userId)
-        val insufficient = fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString())
+        val insufficient = fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString())
         assertTrue(insufficient is PurchaseResult.InsufficientFunds)
         assertTrue(fixture.shop(database).purchase(userId, "missing", Uuid.random().toString()) is PurchaseResult.InvalidItem)
-        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'outfit_evening'")
-        assertTrue(fixture.shop(database).purchase(userId, "outfit_evening", Uuid.random().toString()) is PurchaseResult.InvalidItem)
-        database.exec("UPDATE shop_items SET price = 0 WHERE id = 'accessory_bow'")
-        assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString()) is PurchaseResult.InvalidItem)
-        database.exec("UPDATE shop_items SET price = -5 WHERE id = 'accessory_bow'")
-        assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString()) is PurchaseResult.InvalidItem)
-        database.exec("UPDATE shop_items SET price = 80 WHERE id = 'food_cookie'")
-        database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_cookie', ${Long.MAX_VALUE})")
-        val overflow = fixture.shop(database).purchase(userId, "food_cookie", Uuid.random().toString())
+        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'outfit_office'")
+        assertTrue(fixture.shop(database).purchase(userId, "outfit_office", Uuid.random().toString()) is PurchaseResult.InvalidItem)
+        database.exec("UPDATE shop_items SET price = 0 WHERE id = 'accessory_beret'")
+        assertTrue(fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString()) is PurchaseResult.InvalidItem)
+        database.exec("UPDATE shop_items SET price = -5 WHERE id = 'accessory_beret'")
+        assertTrue(fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString()) is PurchaseResult.InvalidItem)
+        database.exec("UPDATE shop_items SET price = 80 WHERE id = 'food_bento'")
+        database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_bento', ${Long.MAX_VALUE})")
+        val overflow = fixture.shop(database).purchase(userId, "food_bento", Uuid.random().toString())
         assertTrue(overflow is PurchaseResult.InvalidItem)
         assertEquals(before, database.walletDao().history(userId))
-        assertEquals(null, database.inventoryDao().quantity(userId, "accessory_bow"))
-        assertEquals(Long.MAX_VALUE, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(null, database.inventoryDao().quantity(userId, "accessory_beret"))
+        assertEquals(Long.MAX_VALUE, database.inventoryDao().quantity(userId, "food_bento"))
     }
 
     @Test
@@ -101,17 +101,17 @@ class PurchaseAtomicityTest {
         val (database, userId) = fixture.seededDatabase()
         assertTrue(fixture.claim(database, userId, "wake") is CompleteQuestResult.Awarded)
         val operation = Uuid.random().toString()
-        val bought = fixture.shop(database).purchase(userId, "accessory_bow", operation)
+        val bought = fixture.shop(database).purchase(userId, "accessory_beret", operation)
         assertTrue(bought is PurchaseResult.Purchased)
         database.close()
         val reopened = fixture.open()
-        val replay = fixture.shop(reopened).purchase(userId, "accessory_bow", operation)
+        val replay = fixture.shop(reopened).purchase(userId, "accessory_beret", operation)
         assertTrue(replay is PurchaseResult.AlreadyPurchased)
         assertEquals((bought as PurchaseResult.Purchased).transactionId, (replay as PurchaseResult.AlreadyPurchased).transactionId)
-        val mismatch = fixture.shop(reopened).purchase(userId, "outfit_sakura", operation)
+        val mismatch = fixture.shop(reopened).purchase(userId, "outfit_pajama", operation)
         assertTrue(mismatch is PurchaseResult.InvalidOperation)
-        assertEquals(1L, reopened.inventoryDao().quantity(userId, "accessory_bow"))
-        assertEquals(null, reopened.inventoryDao().quantity(userId, "outfit_sakura"))
+        assertEquals(1L, reopened.inventoryDao().quantity(userId, "accessory_beret"))
+        assertEquals(null, reopened.inventoryDao().quantity(userId, "outfit_pajama"))
         assertEquals(1, reopened.walletDao().history(userId).count { it.type == "PURCHASE" })
     }
 
@@ -120,9 +120,9 @@ class PurchaseAtomicityTest {
         val (database, userId) = fixture.seededDatabase()
         assertTrue(fixture.claim(database, userId, "wake") is CompleteQuestResult.Awarded)
         val first = Uuid.random().toString()
-        assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", first) is PurchaseResult.Purchased)
-        assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString()) is PurchaseResult.AlreadyOwned)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "accessory_bow"))
+        assertTrue(fixture.shop(database).purchase(userId, "accessory_beret", first) is PurchaseResult.Purchased)
+        assertTrue(fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString()) is PurchaseResult.AlreadyOwned)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "accessory_beret"))
         fixture.resetFile()
         val (raced, racedUser) = fixture.seededDatabase()
         assertTrue(fixture.claim(raced, racedUser, "wake") is CompleteQuestResult.Awarded)
@@ -132,7 +132,7 @@ class PurchaseAtomicityTest {
             async(Dispatchers.IO) {
                 started.incrementAndGet()
                 ready.await()
-                fixture.shop(raced).purchase(racedUser, "accessory_bow", Uuid.random().toString())
+                fixture.shop(raced).purchase(racedUser, "accessory_beret", Uuid.random().toString())
             }
         }
         while (started.get() < 10) yield()
@@ -140,7 +140,7 @@ class PurchaseAtomicityTest {
         val finished = results.awaitAll()
         assertEquals(1, finished.count { it is PurchaseResult.Purchased })
         assertEquals(9, finished.count { it is PurchaseResult.AlreadyOwned })
-        assertEquals(1L, raced.inventoryDao().quantity(racedUser, "accessory_bow"))
+        assertEquals(1L, raced.inventoryDao().quantity(racedUser, "accessory_beret"))
         assertEquals(1, raced.walletDao().history(racedUser).count { it.type == "PURCHASE" })
         assertEquals(0L, raced.walletDao().balance(racedUser))
     }
@@ -158,12 +158,12 @@ class PurchaseAtomicityTest {
         val bow = async(Dispatchers.IO) {
             started.incrementAndGet()
             ready.await()
-            fixture.shop(first).purchase(userId, "accessory_bow", Uuid.random().toString())
+            fixture.shop(first).purchase(userId, "accessory_beret", Uuid.random().toString())
         }
         val sakura = async(Dispatchers.IO) {
             started.incrementAndGet()
             ready.await()
-            fixture.shop(second).purchase(userId, "outfit_sakura", Uuid.random().toString())
+            fixture.shop(second).purchase(userId, "outfit_pajama", Uuid.random().toString())
         }
         while (started.get() < 2) yield()
         ready.complete(Unit)
@@ -192,24 +192,24 @@ class PurchaseAtomicityTest {
             """.trimIndent(),
         )
         try {
-            fixture.shop(database).purchase(userId, "accessory_bow", operation)
+            fixture.shop(database).purchase(userId, "accessory_beret", operation)
             fail("insert should abort")
         } catch (expected: Exception) {
             val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
             assertTrue(detail.contains("inventory blocked"), detail)
         }
         assertEquals(80L, database.walletDao().balance(userId))
-        assertEquals(null, database.inventoryDao().quantity(userId, "accessory_bow"))
+        assertEquals(null, database.inventoryDao().quantity(userId, "accessory_beret"))
         database.exec("DROP TRIGGER abort_inventory")
-        assertTrue(fixture.shop(database).purchase(userId, "accessory_bow", operation) is PurchaseResult.Purchased)
+        assertTrue(fixture.shop(database).purchase(userId, "accessory_beret", operation) is PurchaseResult.Purchased)
         assertEquals(0L, database.walletDao().balance(userId))
 
         fixture.resetFile()
         val (foodDb, foodUser) = fixture.seededDatabase()
         assertTrue(fixture.claim(foodDb, foodUser, "wake") is CompleteQuestResult.Awarded)
-        foodDb.exec("UPDATE shop_items SET enabled = 1 WHERE id = 'food_cookie'")
+        foodDb.exec("UPDATE shop_items SET enabled = 1 WHERE id = 'food_bento'")
         val foodOp = Uuid.random().toString()
-        assertTrue(fixture.shop(foodDb).purchase(foodUser, "food_cookie", foodOp) is PurchaseResult.Purchased)
+        assertTrue(fixture.shop(foodDb).purchase(foodUser, "food_bento", foodOp) is PurchaseResult.Purchased)
         foodDb.exec(
             """
             CREATE TRIGGER abort_inventory_upd BEFORE UPDATE ON inventory_entries
@@ -220,17 +220,17 @@ class PurchaseAtomicityTest {
         )
         val secondOp = Uuid.random().toString()
         try {
-            fixture.shop(foodDb).purchase(foodUser, "food_cookie", secondOp)
+            fixture.shop(foodDb).purchase(foodUser, "food_bento", secondOp)
             fail("update should abort")
         } catch (expected: Exception) {
             val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
             assertTrue(detail.contains("inventory update blocked"), detail)
         }
-        assertEquals(1L, foodDb.inventoryDao().quantity(foodUser, "food_cookie"))
+        assertEquals(1L, foodDb.inventoryDao().quantity(foodUser, "food_bento"))
         assertEquals(1, foodDb.walletDao().history(foodUser).count { it.type == "PURCHASE" })
         foodDb.exec("DROP TRIGGER abort_inventory_upd")
-        assertTrue(fixture.shop(foodDb).purchase(foodUser, "food_cookie", secondOp) is PurchaseResult.Purchased)
-        assertEquals(2L, foodDb.inventoryDao().quantity(foodUser, "food_cookie"))
+        assertTrue(fixture.shop(foodDb).purchase(foodUser, "food_bento", secondOp) is PurchaseResult.Purchased)
+        assertEquals(2L, foodDb.inventoryDao().quantity(foodUser, "food_bento"))
 
         val failure = AtomicReference<Throwable>()
         val worker = Thread {
@@ -252,7 +252,7 @@ class PurchaseAtomicityTest {
                     val purchase = async(Dispatchers.IO) {
                         val db = fixture.openWithDriver(driver)
                         opened.set(db)
-                        fixture.shop(db).purchase(cancelUser, "accessory_bow", cancelOp)
+                        fixture.shop(db).purchase(cancelUser, "accessory_beret", cancelOp)
                     }
                     try {
                         withTimeout(10_000) { entered.await() }
@@ -269,11 +269,11 @@ class PurchaseAtomicityTest {
                     opened.get()?.close()
                     val reopened = fixture.open()
                     assertEquals(before, reopened.walletDao().history(cancelUser))
-                    assertEquals(null, reopened.inventoryDao().quantity(cancelUser, "accessory_bow"))
+                    assertEquals(null, reopened.inventoryDao().quantity(cancelUser, "accessory_beret"))
                     assertEquals(80L, reopened.walletDao().balance(cancelUser))
-                    assertTrue(fixture.shop(reopened).purchase(cancelUser, "accessory_bow", cancelOp) is PurchaseResult.Purchased)
+                    assertTrue(fixture.shop(reopened).purchase(cancelUser, "accessory_beret", cancelOp) is PurchaseResult.Purchased)
                     assertEquals(0L, reopened.walletDao().balance(cancelUser))
-                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "accessory_bow"))
+                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "accessory_beret"))
                     assertEquals(1, reopened.walletDao().history(cancelUser).count { it.type == "PURCHASE" })
                     reopened.close()
                 }
@@ -297,15 +297,15 @@ class PurchaseAtomicityTest {
     fun consumableOperations_replayOnceAndExplicitNewOperationIncrements() = runBlocking {
         val (database, userId) = fixture.seededDatabase()
         assertTrue(fixture.claim(database, userId, "wake") is CompleteQuestResult.Awarded)
-        database.exec("UPDATE shop_items SET enabled = 1 WHERE id = 'food_cookie'")
+        database.exec("UPDATE shop_items SET enabled = 1 WHERE id = 'food_bento'")
         val operation = Uuid.random().toString()
-        assertTrue(fixture.shop(database).purchase(userId, "food_cookie", operation) is PurchaseResult.Purchased)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
-        assertTrue(fixture.shop(database).purchase(userId, "food_cookie", operation) is PurchaseResult.AlreadyPurchased)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).purchase(userId, "food_bento", operation) is PurchaseResult.Purchased)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
+        assertTrue(fixture.shop(database).purchase(userId, "food_bento", operation) is PurchaseResult.AlreadyPurchased)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
         val again = Uuid.random().toString()
-        assertTrue(fixture.shop(database).purchase(userId, "food_cookie", again) is PurchaseResult.Purchased)
-        assertEquals(2L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).purchase(userId, "food_bento", again) is PurchaseResult.Purchased)
+        assertEquals(2L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(2, database.walletDao().history(userId).count { it.type == "PURCHASE" && it.amountSigned == -30L })
         assertEquals(20L, database.walletDao().balance(userId))
     }

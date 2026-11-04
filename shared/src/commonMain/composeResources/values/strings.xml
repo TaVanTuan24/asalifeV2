@@ -109,4 +109,17 @@
     <string name="decor_equip">Đặt trong phòng</string>
     <string name="decor_equip_description">Đặt %1$s trong phòng của Asa</string>
     <string name="home_decoration">Trang trí: %1$s</string>
+    <string name="home_eyewear">Kính: %1$s</string>
+    <string name="room_description">Phòng ngủ của Asa</string>
+    <string name="decor_image_description">Đồ trang trí %1$s</string>
+    <string name="coin_icon_description">Xu Asa</string>
+    <string name="settings_sound">Âm thanh hiệu ứng</string>
+    <string name="settings_sound_on">Đang bật</string>
+    <string name="settings_sound_off">Đang tắt</string>
+    <string name="tab_home_icon">Biểu tượng trang chủ</string>
+    <string name="tab_quests_icon">Biểu tượng nhiệm vụ</string>
+    <string name="tab_shop_icon">Biểu tượng cửa hàng</string>
+    <string name="tab_chat_icon">Biểu tượng trò chuyện</string>
+    <string name="alarm_icon_description">Biểu tượng báo thức</string>
+    <string name="settings_icon_description">Biểu tượng cài đặt</string>
 </resources>

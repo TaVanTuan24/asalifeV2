@@ -86,14 +86,21 @@ class AsaRenderTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h1200dp-night-xxhdpi", fontScale = 1.5f)
+    @Config(sdk = [36], qualifiers = "w411dp-h1600dp-xxhdpi", fontScale = 2.0f)
+    fun home_lightLargeFont_matchesGolden() {
+        showDeterministicHome()
+        assertHomeLabelsFit()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_light_large_font.png")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h1600dp-night-xxhdpi", fontScale = 2.0f)
     fun home_darkLargeFont_matchesGolden() {
         showDeterministicHome()
         composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
-        val alarms = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
-        assertTrue(alarms.bottom - alarms.top >= 48.dp)
+        assertHomeLabelsFit()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_dark_large_font.png")
     }
 
@@ -111,6 +118,16 @@ class AsaRenderTest {
             composeRule.onNodeWithContentDescription(description(expression)).assertIsDisplayed()
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/asa_expressions_dark.png")
+    }
+
+    private fun assertHomeLabelsFit() {
+        listOf("Mở kho đồ", "Báo thức", "Cài đặt").forEach { label ->
+            val node = composeRule.onNodeWithText(label)
+            node.assertIsDisplayed()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.bottom - bounds.top >= 48.dp)
+            assertTrue(bounds.right - bounds.left >= 48.dp)
+        }
     }
 
     private fun waitForHome() {

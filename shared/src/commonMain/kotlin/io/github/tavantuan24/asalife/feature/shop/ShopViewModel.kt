@@ -11,6 +11,9 @@ import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
+import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
+import io.github.tavantuan24.asalife.platform.SoundEffect
+import io.github.tavantuan24.asalife.platform.SoundPlayer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -29,6 +32,7 @@ class ShopViewModel(
     private val observeWallet: ObserveWalletUseCase,
     private val savedStateHandle: SavedStateHandle,
     private val character: AsaInteractionController,
+    private val sounds: SoundPlayer = NoOpSoundPlayer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShopUiState>(ShopUiState.Loading)
     val state: StateFlow<ShopUiState> = _state.asStateFlow()
@@ -183,6 +187,7 @@ class ShopViewModel(
                     clearPending()
                 }
                 if (result is PurchaseResult.Purchased) {
+                    sounds.play(SoundEffect.PURCHASE)
                     character.onPurchased(result.transactionId)
                 }
             } catch (cancelled: CancellationException) {

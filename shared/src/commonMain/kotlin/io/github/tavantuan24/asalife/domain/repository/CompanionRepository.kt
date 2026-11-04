@@ -8,4 +8,6 @@ interface CompanionRepository {
     fun observeEquipment(userId: String): Flow<CompanionEquipment>
 
     suspend fun equip(userId: String, itemId: String): EquipResult
+
+    suspend fun unequip(userId: String, itemId: String): EquipResult = EquipResult.InvalidItem
 }

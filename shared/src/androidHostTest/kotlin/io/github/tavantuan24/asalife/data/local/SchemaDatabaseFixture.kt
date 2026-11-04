@@ -130,6 +130,57 @@ object SchemaDatabaseFixture {
         }
     }
 
+    const val V3_LEGACY = "profile-v3"
+    const val V3_KEEP = "profile-keep"
+
+    fun createPopulatedV3(file: File) {
+        createVersion(file, 3)
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            connection.execSQL("PRAGMA foreign_keys = ON")
+            insertV3Rows(connection)
+        } finally {
+            connection.close()
+        }
+    }
+
+    fun insertV3Rows(connection: SQLiteConnection) {
+            exec(connection, "INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('profile-v3', 'Asa Kiểm', 'UNSET', 1700000000000)")
+            exec(connection, "INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('profile-keep', 'Giữ đồ', 'UNSET', 1700000000001)")
+            exec(connection, "INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('profile-gap', 'Thiếu kho', 'UNSET', 1700000000002)")
+            exec(connection, "INSERT INTO app_settings (userId, onboardingComplete, soundEnabled, themeChoice) VALUES ('profile-v3', 1, 0, 'DARK')")
+            val items = listOf(
+                listOf("outfit_sakura", "OUTFIT", "Váy hoa anh đào", "150", "outfit.sakura.v1", "0", "1"),
+                listOf("accessory_bow", "ACCESSORY", "Nơ hồng", "80", "accessory.bow.v1", "0", "1"),
+                listOf("food_cookie", "FOOD", "Bánh quy", "30", "food.cookie.v1", "1", "1"),
+                listOf("decor_plant", "DECORATION", "Chậu cây nhỏ", "100", "decor.plant.v1", "0", "1"),
+                listOf("outfit_pajama", "OUTFIT", "Bộ đồ ngủ", "150", "outfit.pajama.v1", "0", "1"),
+                listOf("accessory_beret", "ACCESSORY", "Mũ beret", "80", "accessory.beret.v1", "0", "1"),
+                listOf("decor_desk_lamp", "DECORATION", "Đèn bàn", "150", "decor.desk_lamp.v1", "0", "1"),
+                listOf("decor_vase", "DECORATION", "Bình hoa anh đào", "100", "decor.vase.v1", "0", "1"),
+            )
+            items.forEach { row ->
+                exec(
+                    connection,
+                    "INSERT INTO shop_items (id, type, name, price, assetKey, isConsumable, enabled) VALUES ('" + row[0] + "', '" + row[1] + "', '" + row[2] + "', " + row[3] + ", '" + row[4] + "', " + row[5] + ", " + row[6] + ")",
+                )
+            }
+            exec(connection, "INSERT INTO quest_definitions (id, title, kind, rewardAmount, dailyLimit, enabled) VALUES ('wake', 'Thức dậy', 'WAKE', 30, 1, 1)")
+            exec(connection, "INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('gift-v3', 'profile-v3', 'GIFT', 50, 'NEW_USER', 'new-user-v1', 1700000000000, 'gift:profile-v3:new-user-v1')")
+            exec(connection, "INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('purchase-bow', 'profile-v3', 'PURCHASE', -80, 'SHOP_ITEM', 'accessory_bow', 1700000002000, 'purchase:profile-v3:bow')")
+            exec(connection, "INSERT INTO quest_progress (id, userId, questId, localDate, attempt, zoneAtStart, status, elapsedMillis, runningSinceElapsedMillis, bootSessionId, updatedAt) VALUES ('attempt-v3', 'profile-v3', 'wake', '2026-11-03', 1, 'UTC', 'CLAIMED', 0, NULL, NULL, 1700000001000)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v3', 'accessory_bow', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v3', 'outfit_sakura', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v3', 'decor_plant', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-v3', 'food_cookie', 2)")
+            exec(connection, "INSERT INTO companion_states (userId, mood, currentPose, equippedOutfitId, equippedAccessoryId, equippedDecorationId, updatedAt) VALUES ('profile-v3', 'IDLE', 'asa.pose.idle.v1', 'outfit_sakura', 'accessory_bow', 'decor_plant', 1700000003000)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-keep', 'outfit_pajama', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-keep', 'accessory_beret', 1)")
+            exec(connection, "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('profile-keep', 'decor_desk_lamp', 1)")
+            exec(connection, "INSERT INTO companion_states (userId, mood, currentPose, equippedOutfitId, equippedAccessoryId, equippedDecorationId, updatedAt) VALUES ('profile-keep', 'IDLE', 'asa.pose.idle.v1', 'outfit_pajama', 'accessory_beret', 'decor_desk_lamp', 1700000003000)")
+            exec(connection, "INSERT INTO companion_states (userId, mood, currentPose, equippedOutfitId, equippedAccessoryId, equippedDecorationId, updatedAt) VALUES ('profile-gap', 'IDLE', 'asa.pose.idle.v1', NULL, NULL, 'decor_vase', 1)")
+    }
+
     private fun exec(connection: SQLiteConnection, sql: String) {
         connection.prepare(sql).use { it.step() }
     }

@@ -82,6 +82,7 @@ object ShopMessages {
 
     fun forEquip(result: EquipResult, name: String): String = when (result) {
         EquipResult.Equipped -> equipped(name)
+        EquipResult.Removed -> "Asa đã tháo $name."
         EquipResult.AlreadyEquipped -> equipped(name)
         EquipResult.NotOwned -> NOT_OWNED
         EquipResult.UnsupportedSlot -> UNSUPPORTED

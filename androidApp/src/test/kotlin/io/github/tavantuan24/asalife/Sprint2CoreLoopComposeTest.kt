@@ -53,16 +53,23 @@ class Sprint2CoreLoopComposeTest {
     fun freshGift_buyCookieUseThenNewContainerKeepsReceiptAndZeroQuantity() {
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithTag("tab_shop").performClick()
-        waitForText("Bánh quy")
-        composeRule.onNodeWithTag("buy_food_cookie").performScrollTo().performClick()
+        waitForText("Cơm hộp")
+        composeRule.onNodeWithTag("buy_food_bento").performScrollTo().performClick()
         waitForText("Số dư: 20 xu")
         composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
         waitForText("Số lượng: 1")
-        composeRule.onNodeWithTag("consume_food_cookie").performClick()
-        composeRule.waitForIdle()
-        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
-        composeRule.waitForIdle()
-        assertTrue(eatLineVisible())
+        composeRule.onNodeWithTag("consume_food_bento").performClick()
+        val eatDeadline = System.nanoTime() + 8_000_000_000L
+        var ate = false
+        while (System.nanoTime() < eatDeadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (eatLineVisible()) {
+                ate = true
+                break
+            }
+        }
+        assertTrue(ate)
         val app = app()
         val before = runBlocking { snapshotFood(app) }
         assertEquals(20L, before.balance)
@@ -81,9 +88,9 @@ class Sprint2CoreLoopComposeTest {
         assertEquals(0L, after.cookieQuantity)
         assertEquals(1, after.receipts)
         runBlocking {
-            val replay = app.ownedContainer.consumeItem(after.userId, "food_cookie", after.operationId)
+            val replay = app.ownedContainer.consumeItem(after.userId, "food_bento", after.operationId)
             assertTrue(replay is ConsumeResult.AlreadyConsumed)
-            assertEquals(0L, app.ownedContainer.database.inventoryDao().quantity(after.userId, "food_cookie"))
+            assertEquals(0L, app.ownedContainer.database.inventoryDao().quantity(after.userId, "food_bento"))
             assertEquals(1, app.ownedContainer.database.itemConsumptionDao().count())
         }
     }
@@ -100,10 +107,10 @@ class Sprint2CoreLoopComposeTest {
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
         waitForText("Số dư: 150 xu")
         composeRule.onNodeWithTag("tab_shop").performClick()
-        waitForText("Nơ hồng")
-        composeRule.onNodeWithTag("buy_accessory_bow").performScrollTo().performClick()
+        waitForText("Mũ beret")
+        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
         waitForText("Số dư: 70 xu")
-        composeRule.onNodeWithTag("equip_accessory_bow").performScrollTo().performClick()
+        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().performClick()
         waitForText("Đang mặc")
         app().epochMillis = dayMillis("2026-11-04T12:00:00Z")
         app().appContainer.notifyTimeChanged()
@@ -119,33 +126,33 @@ class Sprint2CoreLoopComposeTest {
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
         waitForText("Số dư: 100 xu")
         composeRule.onNodeWithTag("tab_shop").performClick()
-        composeRule.onNodeWithTag("buy_decor_plant").performScrollTo().performClick()
+        composeRule.onNodeWithTag("buy_decor_vase").performScrollTo().performClick()
         waitForText("Số dư: 0 xu")
-        composeRule.onNodeWithTag("equip_decor_plant").performScrollTo().performClick()
+        composeRule.onNodeWithTag("equip_decor_vase").performScrollTo().performClick()
         waitForText("Đang trang trí")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Phụ kiện: Nơ hồng")
-        waitForText("Trang trí: Chậu cây nhỏ")
+        waitForText("Phụ kiện: Mũ beret")
+        waitForText("Trang trí: Bình hoa anh đào")
         val app = app()
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Số dư: 0 xu")
-        waitForText("Phụ kiện: Nơ hồng")
-        waitForText("Trang trí: Chậu cây nhỏ")
+        waitForText("Phụ kiện: Mũ beret")
+        waitForText("Trang trí: Bình hoa anh đào")
         assertTrue(composeRule.onAllNodesWithText("Bạn đã hoàn thành một việc rồi, giỏi lắm!").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Món đồ mới đáng yêu quá!").fetchSemanticsNodes().isEmpty())
         val after = runBlocking { snapshotLayers(app) }
         assertEquals(0L, after.balance)
-        assertEquals("accessory_bow", after.accessoryId)
-        assertEquals("decor_plant", after.decorationId)
+        assertEquals("accessory_beret", after.accessoryId)
+        assertEquals("decor_vase", after.decorationId)
         assertEquals(1, after.giftCount)
         assertEquals(4, after.rewardCount)
         assertEquals(2, after.purchaseCount)
         runBlocking {
             val claim = app.ownedContainer.completeQuest(after.userId, "wake", after.today, after.wakeAttempt)
             assertTrue(claim is CompleteQuestResult.AlreadyClaimed)
-            val replay = app.ownedContainer.purchaseItem(after.userId, "accessory_bow", after.bowOperation)
+            val replay = app.ownedContainer.purchaseItem(after.userId, "accessory_beret", after.bowOperation)
             assertTrue(replay is PurchaseResult.AlreadyPurchased)
             assertEquals(0L, app.ownedContainer.database.walletDao().balance(after.userId))
         }
@@ -172,7 +179,7 @@ class Sprint2CoreLoopComposeTest {
             balance = db.walletDao().balance(profile.id),
             giftId = history.single { it.type == "GIFT" }.id,
             purchaseIds = listOf(purchase.id),
-            cookieQuantity = db.inventoryDao().quantity(profile.id, "food_cookie") ?: 0L,
+            cookieQuantity = db.inventoryDao().quantity(profile.id, "food_bento") ?: 0L,
             receipts = db.itemConsumptionDao().count(),
             operationId = receipt.operationId,
         )
@@ -184,12 +191,12 @@ class Sprint2CoreLoopComposeTest {
         val history = db.walletDao().history(profile.id)
         val companion = db.companionDao().find(profile.id)
         val today = app.controlledTime.snapshot().localDate
-        val bow = history.single { it.type == "PURCHASE" && it.sourceId == "accessory_bow" }
+        val bow = history.single { it.type == "PURCHASE" && it.sourceId == "accessory_beret" }
         return LayerSnapshot(
             userId = profile.id,
             balance = db.walletDao().balance(profile.id),
             accessoryId = companion?.equippedAccessoryId,
-            decorationId = companion?.equippedDecorationId,
+            decorationId = db.decorationSlotDao().slotsFor(profile.id).singleOrNull()?.itemId,
             giftCount = history.count { it.type == "GIFT" },
             rewardCount = history.count { it.type == "REWARD" },
             purchaseCount = history.count { it.type == "PURCHASE" },

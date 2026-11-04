@@ -59,16 +59,16 @@ class ShopInventoryUiTest {
     val composeRule = createEmptyComposeRule()
     private lateinit var scenario: ActivityScenario<MainActivity>
     private val catalog = listOf(
-        Triple("outfit_sakura", "150 xu", "Váy hoa anh đào"),
-        Triple("outfit_evening", "250 xu", "Váy buổi tối"),
-        Triple("accessory_bow", "80 xu", "Nơ hồng"),
-        Triple("accessory_star", "120 xu", "Kẹp sao"),
-        Triple("food_cookie", "30 xu", "Bánh quy"),
-        Triple("food_onigiri", "45 xu", "Cơm nắm"),
-        Triple("food_tea", "60 xu", "Trà ấm"),
-        Triple("decor_plant", "100 xu", "Chậu cây nhỏ"),
-        Triple("decor_lamp", "150 xu", "Đèn bàn"),
-        Triple("decor_wallpaper", "200 xu", "Giấy dán tường"),
+        Triple("outfit_pajama", "150 xu", "Bộ đồ ngủ"),
+        Triple("outfit_office", "250 xu", "Đồ công sở"),
+        Triple("accessory_beret", "80 xu", "Mũ beret"),
+        Triple("accessory_glasses", "120 xu", "Kính tròn"),
+        Triple("food_bento", "30 xu", "Cơm hộp"),
+        Triple("food_latte", "45 xu", "Latte"),
+        Triple("food_cake", "60 xu", "Bánh dâu"),
+        Triple("decor_vase", "100 xu", "Bình hoa anh đào"),
+        Triple("decor_desk_lamp", "150 xu", "Đèn bàn"),
+        Triple("decor_teddy", "200 xu", "Gấu bông"),
     )
 
     @Before
@@ -97,16 +97,16 @@ class ShopInventoryUiTest {
             composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(status))).assertIsDisplayed()
         }
         composeRule.onNodeWithTag("category_FOOD").performClick()
-        composeRule.onNodeWithTag("item_food_cookie").assertIsDisplayed()
-        composeRule.onNodeWithTag("item_food_onigiri").assertIsDisplayed()
-        composeRule.onNodeWithTag("item_food_tea").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_food_bento").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_food_latte").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_food_cake").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
-        composeRule.onNodeWithTag("item_accessory_bow").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_accessory_beret").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("category_DECORATION").performClick()
-        composeRule.onNodeWithTag("item_decor_wallpaper").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("category_ALL").performClick()
-        composeRule.onNodeWithTag("item_outfit_sakura").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("item_decor_wallpaper").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_outfit_pajama").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -116,17 +116,17 @@ class ShopInventoryUiTest {
         waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         composeRule.onNodeWithTag("inventory_back").performClick()
         waitForText("Xin chào, Bạn!")
-        give("food_cookie", 2)
+        give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
-        composeRule.onNodeWithTag("consume_food_cookie").assertIsEnabled()
+        composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
         waitForText("Bạn chưa có vật phẩm trong danh mục này.")
         composeRule.onNodeWithTag("inventory_back").performClick()
-        give("accessory_bow", 1)
-        give("decor_plant", 1)
-        equip("accessory", "accessory_bow")
-        equip("decoration", "decor_plant")
+        give("accessory_beret", 1)
+        give("decor_vase", 1)
+        equip("accessory", "accessory_beret")
+        equip("decoration", "decor_vase")
         openInventory()
         waitForText("Đang mặc")
         waitForText("Đang trang trí")
@@ -142,10 +142,10 @@ class ShopInventoryUiTest {
         waitForText("Số dư: 80 xu")
         sql("CREATE TRIGGER abort_purchase BEFORE INSERT ON wallet_transactions BEGIN SELECT RAISE(ABORT, 'purchase blocked'); END")
         openShop()
-        composeRule.onNodeWithTag("buy_accessory_bow").performScrollTo().performClick()
+        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
         waitForText("Giao dịch trước chưa được xác nhận. Chọn Thử lại để kiểm tra trước khi mua tiếp.")
-        composeRule.onNodeWithTag("buy_food_cookie").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("buy_accessory_bow").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("buy_food_bento").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsNotEnabled()
         val purchases = countPurchases()
         assertEquals(0, purchases)
         sql("DROP TRIGGER abort_purchase")
@@ -158,24 +158,24 @@ class ShopInventoryUiTest {
     @Test
     fun consumeRapidTaps_andPendingRetryUseOnePersistedOperation() {
         waitForText("Xin chào, Bạn!")
-        give("food_cookie", 2)
+        give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
-        val button = composeRule.onNodeWithTag("consume_food_cookie")
+        val button = composeRule.onNodeWithTag("consume_food_bento")
         button.performClick()
         button.performClick()
         waitForText("Số lượng: 1")
         composeRule.onNodeWithTag("asa_eating", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Bánh quy.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Cơm hộp.", substring = true).assertIsDisplayed()
         assertTrue(eatLineVisible())
         assertEquals(1, receiptCount())
-        composeRule.onNodeWithTag("consume_food_cookie").assertIsNotEnabled()
+        composeRule.onNodeWithTag("consume_food_bento").assertIsNotEnabled()
         app().epochMillis = Instant.parse("2026-11-03T12:00:05Z").toEpochMilliseconds()
         app().appContainer.notifyTimeChanged()
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
         sql("CREATE TRIGGER abort_receipt BEFORE INSERT ON item_consumptions BEGIN SELECT RAISE(ABORT, 'receipt blocked'); END")
-        composeRule.onNodeWithTag("consume_food_cookie").performClick()
+        composeRule.onNodeWithTag("consume_food_bento").performClick()
         waitForText("Lần dùng trước chưa được xác nhận. Chọn Thử lại để kiểm tra.")
         assertEquals(1, receiptCount())
         assertEquals(1L, cookieQuantity())
@@ -201,7 +201,7 @@ class ShopInventoryUiTest {
                 itemId = "food_$index",
                 name = "Bánh $index",
                 type = "FOOD",
-                assetKey = "food.cookie.v1",
+                assetKey = "food.bento.v1",
                 quantity = 1,
                 equipped = false,
             )
@@ -231,7 +231,7 @@ class ShopInventoryUiTest {
                                     now,
                                     now,
                                     now,
-                                    "food.cookie.v1",
+                                    "food.bento.v1",
                                     now,
                                 ),
                                 DialogueLineId.EAT_1,
@@ -258,15 +258,15 @@ class ShopInventoryUiTest {
 
     private fun showFixture() {
         val now = Instant.parse("2026-11-03T12:00:00Z")
-        val cookie = InventoryItem("food_cookie", "Bánh quy", "FOOD", "food.cookie.v1", 2, false)
-        val tea = InventoryItem("food_tea", "Trà ấm", "FOOD", "food.tea.v1", 1, false)
+        val cookie = InventoryItem("food_bento", "Cơm hộp", "FOOD", "food.bento.v1", 2, false)
+        val tea = InventoryItem("food_cake", "Bánh dâu", "FOOD", "food.cake.v1", 1, false)
         scenario.onActivity { activity ->
             activity.setContent {
                 AsaTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         InventoryScreen(
                             state = InventoryUiState.Content(20L, listOf(cookie, tea), CompanionEquipment(), null, null, null, false, ShopCategory.ALL, true),
-                            character = AsaPresentationState(AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.tea.v1", now), null),
+                            character = AsaPresentationState(AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.cake.v1", now), null),
                             onConsume = {}, onEquip = {}, onRetry = {}, onTapAsa = {}, onSelectCategory = {}, onBack = {},
                             motionAllowed = false,
                         )
@@ -275,13 +275,13 @@ class ShopInventoryUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Trà ấm.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Bánh dâu.", substring = true).assertIsDisplayed()
         scenario.onActivity { activity ->
             activity.setContent {
                 AsaTheme {
                     InventoryScreen(
                         state = InventoryUiState.Empty(CompanionEquipment(), null, false, true),
-                        character = AsaPresentationState(AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.cookie.v1", now), null),
+                        character = AsaPresentationState(AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.bento.v1", now), null),
                         onConsume = {}, onEquip = {}, onRetry = {}, onTapAsa = {}, onSelectCategory = {}, onBack = {},
                         motionAllowed = false,
                     )
@@ -289,7 +289,7 @@ class ShopInventoryUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Bánh quy.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang thưởng thức Cơm hộp.", substring = true).assertIsDisplayed()
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         scenario.onActivity { activity ->
             activity.setContent {
@@ -326,7 +326,7 @@ class ShopInventoryUiTest {
     private fun openShop() {
 
         composeRule.onNodeWithTag("tab_shop").performClick()
-        waitForText("Nơ hồng")
+        waitForText("Mũ beret")
     }
 
     private fun openInventory() {
@@ -353,11 +353,12 @@ class ShopInventoryUiTest {
         runBlocking {
             val db = app().ownedContainer.database
             val userId = db.profileDao().findProfile()!!.id
-            val updated = when (slot) {
-                "accessory" -> db.companionDao().updateAccessory(userId, itemId, 1L)
-                else -> db.companionDao().updateDecoration(userId, itemId, 1L)
+            if (slot == "accessory") {
+                check(db.companionDao().updateAccessory(userId, itemId, 1L) == 1)
+            } else {
+                val roomSlot = db.shopDao().findItem(itemId)?.roomSlot ?: error("missing slot")
+                db.decorationSlotDao().upsert(userId, roomSlot, itemId, 1L)
             }
-            check(updated == 1)
         }
     }
 
@@ -378,7 +379,7 @@ class ShopInventoryUiTest {
     private fun cookieQuantity(): Long = runBlocking {
         val db = app().ownedContainer.database
         val userId = db.profileDao().findProfile()!!.id
-        db.inventoryDao().quantity(userId, "food_cookie") ?: 0L
+        db.inventoryDao().quantity(userId, "food_bento") ?: 0L
     }
 
     private fun waitForText(text: String) {

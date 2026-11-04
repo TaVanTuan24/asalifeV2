@@ -15,6 +15,8 @@ data class AsaMotionFrame(
 }
 
 object AsaMotion {
+    // Canvas blink stays here for the motion-sample contract. Sprite blink and sleepy
+    // frames are chosen in AsaSpritePlayback (TEMP mapping D5).
     const val BREATH_PERIOD_MS = 4_000L
     const val MAX_SCALE_DELTA = 0.012
     const val MAX_TRANSLATE_DP = 2.0

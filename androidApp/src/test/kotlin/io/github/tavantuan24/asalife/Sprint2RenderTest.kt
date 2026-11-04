@@ -8,9 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
@@ -81,23 +83,28 @@ class Sprint2RenderTest {
 
     @Test
     fun shopAllTen_lightAndDark_matchGoldens() {
-        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h2600dp-xxhdpi")
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-hdpi")
         showShop(false)
         ShopSeeds.all.forEach { seed ->
-            composeRule.onNodeWithTag("item_" + seed.id).assertIsDisplayed()
+            composeRule.onNodeWithTag("item_" + seed.id).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("art_" + seed.id).assertIsDisplayed()
         }
+        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_light.png")
-        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h2600dp-night-xxhdpi")
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-night-hdpi")
         showShop(true)
-        composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_dark.png")
     }
 
     @Test
     fun inventory_lightAndDark_matchGoldens() {
         showInventory(false, eating = false)
-        composeRule.onNodeWithText("Bánh quy").assertIsDisplayed()
+        composeRule.onNodeWithText("Cơm hộp").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_inventory_light.png")
         showInventory(true, eating = false)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_inventory_dark.png")
@@ -121,8 +128,8 @@ class Sprint2RenderTest {
                         state = HomeUiState.Content(
                             profile = UserProfile("p", "Bạn", "UNSET", 0L),
                             coinBalance = 70L,
-                            equippedAccessoryName = "Nơ hồng",
-                            equippedAccessoryAssetKey = "accessory.bow.v1",
+                            equippedAccessoryName = "Mũ beret",
+                            equippedAccessoryAssetKey = "accessory.beret.v1",
                         ),
                         onRetry = {},
                         onOpenAlarms = {},
@@ -142,7 +149,7 @@ class Sprint2RenderTest {
     private fun showExpression(expression: AsaExpression, dark: Boolean) {
         val phase = when (expression) {
             AsaExpression.IDLE, AsaExpression.SLEEPY -> AsaReactionPhase.REST
-            AsaExpression.HAPPY -> AsaReactionPhase.PURCHASE
+            AsaExpression.HAPPY -> AsaReactionPhase.TAP_HAPPY
             AsaExpression.TALKING -> AsaReactionPhase.TALKING
             AsaExpression.CELEBRATING -> AsaReactionPhase.CELEBRATING
         }
@@ -150,7 +157,7 @@ class Sprint2RenderTest {
             AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
-                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 50L, equippedOutfitName = "Váy hoa anh đào", equippedOutfitAssetKey = "outfit.sakura.v1", equippedAccessoryName = "Nơ hồng", equippedAccessoryAssetKey = "accessory.bow.v1"),
+                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 50L, equippedOutfitName = "Bộ đồ ngủ", equippedOutfitAssetKey = "outfit.pajama.v1", equippedAccessoryName = "Mũ beret", equippedAccessoryAssetKey = "accessory.beret.v1"),
                         onRetry = {},
                         onOpenAlarms = {},
                         onOpenSettings = {},
@@ -186,17 +193,17 @@ class Sprint2RenderTest {
 
     private fun showInventory(dark: Boolean, eating: Boolean) {
         val owned = listOf(
-            InventoryItem("outfit_sakura", "Váy hoa anh đào", "OUTFIT", "outfit.sakura.v1", 1, true),
-            InventoryItem("accessory_star", "Kẹp sao", "ACCESSORY", "accessory.star.v1", 1, false),
-            InventoryItem("decor_plant", "Chậu cây nhỏ", "DECORATION", "decor.plant.v1", 1, true),
-            InventoryItem("food_cookie", "Bánh quy", "FOOD", "food.cookie.v1", if (eating) 1 else 2, false),
-            InventoryItem("decor_lamp", "Đèn bàn", "DECORATION", "decor.lamp.v1", 1, false),
+            InventoryItem("outfit_pajama", "Bộ đồ ngủ", "OUTFIT", "outfit.pajama.v1", 1, true),
+            InventoryItem("accessory_glasses", "Kính tròn", "ACCESSORY", "accessory.glasses.v1", 1, false),
+            InventoryItem("decor_vase", "Bình hoa anh đào", "DECORATION", "decor.vase.v1", 1, true),
+            InventoryItem("food_bento", "Cơm hộp", "FOOD", "food.bento.v1", if (eating) 1 else 2, false),
+            InventoryItem("decor_desk_lamp", "Đèn bàn", "DECORATION", "decor.desk_lamp.v1", 1, false),
         )
-        val equipment = CompanionEquipment(outfitId = "outfit_sakura", outfitName = "Váy hoa anh đào", outfitAssetKey = "outfit.sakura.v1", decorationId = "decor_plant", decorationName = "Chậu cây nhỏ", decorationAssetKey = "decor.plant.v1")
+        val equipment = CompanionEquipment(outfitId = "outfit_pajama", outfitName = "Bộ đồ ngủ", outfitAssetKey = "outfit.pajama.v1", decorationId = "decor_vase", decorationName = "Bình hoa anh đào", decorationAssetKey = "decor.vase.v1")
         val phase = if (eating) AsaReactionPhase.EATING else AsaReactionPhase.REST
         val expression = if (eating) AsaExpression.HAPPY else AsaExpression.IDLE
         val line = if (eating) DialogueLineId.EAT_1 else null
-        val food = if (eating) "food.cookie.v1" else null
+        val food = if (eating) "food.bento.v1" else null
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

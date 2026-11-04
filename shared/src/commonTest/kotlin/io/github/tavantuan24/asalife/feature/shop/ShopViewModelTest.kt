@@ -58,7 +58,7 @@ class ShopViewModelTest {
             }
             runCurrent()
             val content = viewModel.state.value as ShopUiState.Content
-            repeat(10) { viewModel.buy("accessory_bow") }
+            repeat(10) { viewModel.buy("accessory_beret") }
             runCurrent()
             assertEquals(1, calls.size)
             val operation = calls.single()
@@ -93,20 +93,20 @@ class ShopViewModelTest {
             }
             runCurrent()
             var content = viewModel.state.value as ShopUiState.Content
-            assertFalse(content.canBuy(content.items.single { it.id == "accessory_bow" }))
-            assertFalse(content.canBuy(content.items.single { it.id == "outfit_sakura" }))
+            assertFalse(content.canBuy(content.items.single { it.id == "accessory_beret" }))
+            assertFalse(content.canBuy(content.items.single { it.id == "outfit_pajama" }))
             assertTrue(content.inventory.isEmpty())
             shop.value = snapshot(balance = 0L, owned = true)
             runCurrent()
             content = viewModel.state.value as ShopUiState.Content
             assertEquals(0L, content.balance)
-            assertFalse(content.canBuy(content.items.first { it.id == "accessory_bow" }))
-            val bow = content.inventory.single { it.itemId == "accessory_bow" }
+            assertFalse(content.canBuy(content.items.first { it.id == "accessory_beret" }))
+            val bow = content.inventory.single { it.itemId == "accessory_beret" }
             assertTrue(content.canEquip(bow))
             shop.value = snapshot(balance = 0L, owned = true, equipped = true)
             runCurrent()
             content = viewModel.state.value as ShopUiState.Content
-            assertFalse(content.canEquip(content.inventory.single { it.itemId == "accessory_bow" }))
+            assertFalse(content.canEquip(content.inventory.single { it.itemId == "accessory_beret" }))
             shop.value = ShopSnapshot(0L, emptyList(), emptyList(), CompanionEquipment())
             runCurrent()
             assertTrue(viewModel.state.value is ShopUiState.Empty)
@@ -123,11 +123,11 @@ class ShopViewModelTest {
             val shop = MutableStateFlow(snapshot(balance = 0L, owned = true))
             val calls = mutableListOf<Pair<String, String>>()
             val handle = SavedStateHandle()
-            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_ITEM] = "accessory_beret"
             handle[ShopViewModel.KEY_OP] = operation
             val viewModel = viewModel(shop, handle) { itemId, operationId ->
                 calls += itemId to operationId
-                if (itemId == "accessory_bow") {
+                if (itemId == "accessory_beret") {
                     PurchaseResult.AlreadyPurchased("tx-bow", itemId)
                 } else {
                     PurchaseResult.Purchased("tx-sakura", itemId)
@@ -137,37 +137,37 @@ class ShopViewModelTest {
             assertEquals(emptyList(), calls)
             viewModel.retry()
             runCurrent()
-            assertEquals(listOf("accessory_bow" to operation), calls)
+            assertEquals(listOf("accessory_beret" to operation), calls)
             assertEquals(null, handle.get<String>(ShopViewModel.KEY_ITEM))
             assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
             val reconciled = viewModel.state.value as ShopUiState.Content
             assertEquals(0L, reconciled.balance)
             assertFalse(reconciled.pendingPurchase)
-            assertFalse(reconciled.canBuy(reconciled.items.first { it.id == "accessory_bow" }))
-            assertEquals("Đã mua Nơ hồng.", reconciled.message)
+            assertFalse(reconciled.canBuy(reconciled.items.first { it.id == "accessory_beret" }))
+            assertEquals("Đã mua Mũ beret.", reconciled.message)
             shop.value = snapshot(balance = 200L, owned = true)
             runCurrent()
             val funded = viewModel.state.value as ShopUiState.Content
-            assertTrue(funded.canBuy(funded.items.first { it.id == "outfit_sakura" }))
-            viewModel.buy("outfit_sakura")
+            assertTrue(funded.canBuy(funded.items.first { it.id == "outfit_pajama" }))
+            viewModel.buy("outfit_pajama")
             runCurrent()
-            assertEquals("outfit_sakura", calls[1].first)
+            assertEquals("outfit_pajama", calls[1].first)
             assertTrue(calls[1].second != operation)
             val bought = viewModel.state.value as ShopUiState.Content
             assertEquals(200L, bought.balance)
             assertFalse(bought.pendingPurchase)
             assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
-            assertEquals("Đã mua Váy hoa anh đào.", bought.message)
+            assertEquals("Đã mua Bộ đồ ngủ.", bought.message)
 
             val stuckHandle = SavedStateHandle()
-            stuckHandle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            stuckHandle[ShopViewModel.KEY_ITEM] = "accessory_beret"
             stuckHandle[ShopViewModel.KEY_OP] = operation
             var attempts = 0
             val stuckShop = MutableStateFlow(snapshot(balance = 80L, owned = false))
             val stuck = viewModel(stuckShop, stuckHandle) { _, _ ->
                 attempts += 1
                 if (attempts == 1) error("database locked")
-                PurchaseResult.AlreadyPurchased("tx-bow", "accessory_bow")
+                PurchaseResult.AlreadyPurchased("tx-bow", "accessory_beret")
             }
             runCurrent()
             assertEquals(0, attempts)
@@ -200,22 +200,22 @@ class ShopViewModelTest {
                 error("purchase failed")
             }
             runCurrent()
-            viewModel.buy("accessory_bow")
+            viewModel.buy("accessory_beret")
             runCurrent()
             assertEquals(1, calls.size)
             val operation = calls.single().second
-            viewModel.buy("accessory_bow")
-            viewModel.buy("outfit_sakura")
+            viewModel.buy("accessory_beret")
+            viewModel.buy("outfit_pajama")
             runCurrent()
             assertEquals(1, calls.size)
             val content = viewModel.state.value as ShopUiState.Content
             assertTrue(content.pendingPurchase)
-            assertFalse(content.canBuy(content.items.first { it.id == "accessory_bow" }))
-            assertFalse(content.canBuy(content.items.first { it.id == "outfit_sakura" }))
+            assertFalse(content.canBuy(content.items.first { it.id == "accessory_beret" }))
+            assertFalse(content.canBuy(content.items.first { it.id == "outfit_pajama" }))
             viewModel.retry()
             runCurrent()
             assertEquals(2, calls.size)
-            assertEquals("accessory_bow" to operation, calls[1])
+            assertEquals("accessory_beret" to operation, calls[1])
         } finally {
             Dispatchers.resetMain()
         }
@@ -226,7 +226,7 @@ class ShopViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val handle = SavedStateHandle()
-            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_ITEM] = "accessory_beret"
             handle[ShopViewModel.KEY_OP] = "11111111-1111-4111-8111-111111111111"
             var subscriptions = 0
             val calls = mutableListOf<String>()
@@ -280,7 +280,7 @@ class ShopViewModelTest {
         try {
             val operation = "22222222-2222-4222-8222-222222222222"
             val handle = SavedStateHandle()
-            handle[ShopViewModel.KEY_ITEM] = "accessory_bow"
+            handle[ShopViewModel.KEY_ITEM] = "accessory_beret"
             handle[ShopViewModel.KEY_OP] = operation
             var subscriptions = 0
             val calls = mutableListOf<String>()
@@ -372,10 +372,10 @@ class ShopViewModelTest {
     }
 
     private fun snapshot(balance: Long, owned: Boolean, equipped: Boolean = false): ShopSnapshot {
-        val bow = ShopItem("accessory_bow", ItemType.ACCESSORY, "Nơ hồng", 80L, "accessory.bow.v1", false, true, if (owned) 1L else 0L)
-        val sakura = ShopItem("outfit_sakura", ItemType.OUTFIT, "Váy hoa anh đào", 150L, "outfit.sakura.v1", false, true, 0L)
+        val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, if (owned) 1L else 0L)
+        val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
         val inventory = if (owned) {
-            listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, equipped))
+            listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, equipped))
         } else {
             emptyList()
         }
@@ -383,7 +383,7 @@ class ShopViewModelTest {
             balance,
             listOf(bow, sakura),
             inventory,
-            CompanionEquipment(accessoryId = if (equipped) "accessory_bow" else null, accessoryName = if (equipped) "Nơ hồng" else null),
+            CompanionEquipment(accessoryId = if (equipped) "accessory_beret" else null, accessoryName = if (equipped) "Mũ beret" else null),
         )
     }
 }

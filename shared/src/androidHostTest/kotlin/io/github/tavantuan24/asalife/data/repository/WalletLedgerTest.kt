@@ -63,7 +63,7 @@ class WalletLedgerTest {
             """.trimIndent(),
         )
         try {
-            fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString())
+            fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString())
             fail("inventory insert should abort")
         } catch (expected: Exception) {
             val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
@@ -74,10 +74,10 @@ class WalletLedgerTest {
         assertTrue(database.walletDao().history(userId).none { it.type == "PURCHASE" })
         database.exec("DROP TRIGGER abort_inventory")
         val operation = Uuid.random().toString()
-        val purchased = fixture.shop(database).purchase(userId, "accessory_bow", operation)
+        val purchased = fixture.shop(database).purchase(userId, "accessory_beret", operation)
         assertTrue(purchased is io.github.tavantuan24.asalife.domain.model.PurchaseResult.Purchased)
         assertEquals(0L, wallet.observeBalance(userId).first())
-        assertEquals(EquipResult.Equipped, fixture.companion(database).equip(userId, "accessory_bow"))
+        assertEquals(EquipResult.Equipped, fixture.companion(database).equip(userId, "accessory_beret"))
         assertEquals(0L, wallet.observeBalance(userId).first())
         val historyIds = database.walletDao().history(userId).map { it.id }
         database.close()

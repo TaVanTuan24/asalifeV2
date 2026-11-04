@@ -7,6 +7,7 @@ import io.github.tavantuan24.asalife.data.local.createAndroidDatabase
 import io.github.tavantuan24.asalife.data.repository.RoomCompanionRepository
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
 import io.github.tavantuan24.asalife.data.repository.RoomQuestRepository
+import io.github.tavantuan24.asalife.data.repository.RoomSettingsRepository
 import io.github.tavantuan24.asalife.data.repository.RoomShopRepository
 import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
 import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
@@ -26,6 +27,8 @@ import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
+import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
+import io.github.tavantuan24.asalife.platform.MemorySoundGate
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import java.io.Closeable
 import java.io.File
@@ -42,6 +45,7 @@ class AndroidAppContainer(
         context = context,
         databaseFile = databaseFile,
         queryContext = queryContext,
+        time = timeEnvironment,
     )
     val profileRepository: ProfileRepository = RoomProfileRepository(database, timeEnvironment)
     val questRepository: QuestRepository = RoomQuestRepository(database, timeEnvironment)
@@ -59,6 +63,9 @@ class AndroidAppContainer(
     val overlayController: OverlayController = AndroidSprint0OverlayController()
     val speechEngine: SpeechEngine = AndroidSprint0SpeechEngine()
     val companionChatGateway: CompanionChatGateway = AndroidSprint0CompanionChatGateway()
+    val soundGate = MemorySoundGate()
+    val soundPlayer = AndroidSoundPlayer(context, soundGate)
+    val settingsRepository = RoomSettingsRepository(database)
     val container: AppContainer = AppContainer(
         profileRepository = profileRepository,
         questRepository = questRepository,
@@ -77,9 +84,13 @@ class AndroidAppContainer(
         overlayController = overlayController,
         speechEngine = speechEngine,
         companionChatGateway = companionChatGateway,
+        settingsRepository = settingsRepository,
+        soundGate = soundGate,
+        soundPlayer = soundPlayer,
     )
 
     override fun close() {
+        soundPlayer.release()
         database.close()
     }
 }

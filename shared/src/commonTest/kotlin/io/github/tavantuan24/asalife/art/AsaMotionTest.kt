@@ -11,8 +11,8 @@ class AsaMotionTest {
     fun disabledMotion_returnsStillForEveryExpressionAndFood() {
         AsaExpression.entries.forEach { expression ->
             assertEquals(AsaMotionFrame.Still, AsaMotion.frame(0, expression, null, false))
-            assertEquals(AsaMotionFrame.Still, AsaMotion.frame(1_500, expression, "food.cookie.v1", false))
-            assertEquals(AsaMotionFrame.Still, AsaMotion.frame(-1, expression, "food.tea.v1", true))
+            assertEquals(AsaMotionFrame.Still, AsaMotion.frame(1_500, expression, "food.bento.v1", false))
+            assertEquals(AsaMotionFrame.Still, AsaMotion.frame(-1, expression, "food.cake.v1", true))
         }
     }
 
@@ -41,11 +41,11 @@ class AsaMotionTest {
 
     @Test
     fun eatingFrames_areBoundedAndReturnToStillWhenDisabled() {
-        val moving = AsaMotion.frame(200, AsaExpression.HAPPY, "food.cookie.v1", true)
+        val moving = AsaMotion.frame(200, AsaExpression.HAPPY, "food.bento.v1", true)
         assertTrue(abs(moving.foodOffsetDp) <= 4.0001f)
         assertTrue(abs(moving.scale - 1f) <= 0.012f + 0.0001f)
-        assertEquals(AsaMotionFrame.Still, AsaMotion.frame(200, AsaExpression.HAPPY, "food.cookie.v1", false))
-        assertEquals(0f, AsaMotion.frame(0, AsaExpression.HAPPY, "food.onigiri.v1", true).foodOffsetDp)
+        assertEquals(AsaMotionFrame.Still, AsaMotion.frame(200, AsaExpression.HAPPY, "food.bento.v1", false))
+        assertEquals(0f, AsaMotion.frame(0, AsaExpression.HAPPY, "food.latte.v1", true).foodOffsetDp)
     }
 
     @Test

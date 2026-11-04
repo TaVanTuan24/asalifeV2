@@ -111,7 +111,7 @@ class RewardIdempotencyTest {
         assertTrue(goal is CompleteQuestResult.Awarded && goal.amount == 50L)
         assertEquals(150L, database.walletDao().balance(userId))
         assertEquals(100L, database.walletDao().history(userId).filter { it.type == "REWARD" }.sumOf { it.amountSigned })
-        val bought = fixture.shop(database).purchase(userId, "accessory_bow", Uuid.random().toString())
+        val bought = fixture.shop(database).purchase(userId, "accessory_beret", Uuid.random().toString())
         assertTrue(bought is PurchaseResult.Purchased)
         assertEquals(70L, database.walletDao().balance(userId))
         val date = fixture.time.snapshot().localDate

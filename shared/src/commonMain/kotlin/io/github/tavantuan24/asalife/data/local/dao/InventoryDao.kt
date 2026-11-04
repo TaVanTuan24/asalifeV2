@@ -33,4 +33,21 @@ interface InventoryDao {
 
     @Query("SELECT COUNT(*) FROM inventory_entries WHERE userId = :userId")
     suspend fun countForUser(userId: String): Int
+
+    @Query("DELETE FROM inventory_entries WHERE userId = :userId AND itemId = :itemId")
+    suspend fun delete(userId: String, itemId: String): Int
+
+    @Query(
+        """
+        SELECT userId, itemId, quantity FROM inventory_entries
+        WHERE itemId IN (:itemIds)
+        """,
+    )
+    suspend fun holdings(itemIds: List<String>): List<InventoryHoldingRow>
 }
+
+data class InventoryHoldingRow(
+    val userId: String,
+    val itemId: String,
+    val quantity: Long,
+)

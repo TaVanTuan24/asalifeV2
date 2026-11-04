@@ -27,8 +27,15 @@ data class CompanionEquipment(
     val accessoryId: String? = null,
     val accessoryName: String? = null,
     val accessoryAssetKey: String? = null,
+    val eyewearId: String? = null,
+    val eyewearName: String? = null,
+    val eyewearAssetKey: String? = null,
+    val decorations: List<EquippedDecoration> = emptyList(),
+    @Deprecated("Room decorations live in decoration_slots")
     val decorationId: String? = null,
+    @Deprecated("Room decorations live in decoration_slots")
     val decorationName: String? = null,
+    @Deprecated("Room decorations live in decoration_slots")
     val decorationAssetKey: String? = null,
 )
 

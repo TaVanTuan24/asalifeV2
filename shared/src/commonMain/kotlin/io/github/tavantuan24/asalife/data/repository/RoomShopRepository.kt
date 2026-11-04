@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
+import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotRow
 import io.github.tavantuan24.asalife.data.local.dao.ShopSnapshotRow
 import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
 import io.github.tavantuan24.asalife.data.local.entity.ItemConsumptionEntity
@@ -10,6 +11,7 @@ import io.github.tavantuan24.asalife.data.local.isCanonicalUuid
 import io.github.tavantuan24.asalife.data.local.isUniqueConstraint
 import io.github.tavantuan24.asalife.domain.model.ConsumeResult
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
@@ -25,14 +27,17 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 class RoomShopRepository(
     private val database: AsaLifeDatabase,
     private val time: TimeEnvironment,
 ) : ShopRepository {
     override fun observeShop(userId: String): Flow<ShopSnapshot> =
-        database.shopDao().observeShopRows(userId).map { rows -> rows.toSnapshot() }
+        combine(
+            database.shopDao().observeShopRows(userId),
+            database.decorationSlotDao().observeFor(userId),
+        ) { rows, slots -> rows.toSnapshot(slots.toDecorations()) }
 
     override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
         if (operationId.isBlank() || !operationId.isCanonicalUuid()) {
@@ -225,13 +230,13 @@ class RoomShopRepository(
             existing.localDate == null &&
             existing.attempt == null
 
-    private fun List<ShopSnapshotRow>.toSnapshot(): ShopSnapshot {
+    private fun List<ShopSnapshotRow>.toSnapshot(decorations: List<EquippedDecoration>): ShopSnapshot {
         if (isEmpty()) {
             return ShopSnapshot(
                 balance = 0L,
                 items = emptyList(),
                 inventory = emptyList(),
-                equipment = CompanionEquipment(),
+                equipment = CompanionEquipment(decorations = decorations),
             )
         }
         val first = first()
@@ -242,9 +247,10 @@ class RoomShopRepository(
             accessoryId = first.equippedAccessoryId,
             accessoryName = first.equippedAccessoryName,
             accessoryAssetKey = first.equippedAccessoryAssetKey,
-            decorationId = first.equippedDecorationId,
-            decorationName = first.equippedDecorationName,
-            decorationAssetKey = first.equippedDecorationAssetKey,
+            eyewearId = first.equippedEyewearId,
+            eyewearName = first.equippedEyewearName,
+            eyewearAssetKey = first.equippedEyewearAssetKey,
+            decorations = decorations,
         )
         val items = filter { it.enabled }.map { row ->
             ShopItem(
@@ -267,8 +273,8 @@ class RoomShopRepository(
                 quantity = row.quantity,
                 equipped = when (row.type) {
                     ItemType.OUTFIT -> row.itemId == equipment.outfitId
-                    ItemType.ACCESSORY -> row.itemId == equipment.accessoryId
-                    ItemType.DECORATION -> row.itemId == equipment.decorationId
+                    ItemType.ACCESSORY -> row.itemId == equipment.accessoryId || row.itemId == equipment.eyewearId
+                    ItemType.DECORATION -> decorations.any { it.itemId == row.itemId }
                     else -> false
                 },
             )

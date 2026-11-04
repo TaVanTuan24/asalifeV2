@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 
 sealed interface HomeUiState {
@@ -18,6 +19,10 @@ sealed interface HomeUiState {
         val equippedAccessoryId: String? = null,
         val equippedAccessoryName: String? = null,
         val equippedAccessoryAssetKey: String? = null,
+        val equippedEyewearId: String? = null,
+        val equippedEyewearName: String? = null,
+        val equippedEyewearAssetKey: String? = null,
+        val equippedDecorations: List<EquippedDecoration> = emptyList(),
         val equippedDecorationId: String? = null,
         val equippedDecorationName: String? = null,
         val equippedDecorationAssetKey: String? = null,

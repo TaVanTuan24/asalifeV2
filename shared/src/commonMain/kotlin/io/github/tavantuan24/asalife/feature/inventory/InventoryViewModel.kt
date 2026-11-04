@@ -229,7 +229,8 @@ class InventoryViewModel(
     }
 
     private fun noticeForEquip(result: EquipResult, name: String): InventoryNotice = when (result) {
-        EquipResult.Equipped, EquipResult.AlreadyEquipped -> InventoryNotice(InventoryNoticeKind.EQUIPPED, name)
+        EquipResult.Equipped, EquipResult.AlreadyEquipped, EquipResult.Removed ->
+            InventoryNotice(InventoryNoticeKind.EQUIPPED, name)
         EquipResult.NotOwned -> InventoryNotice(InventoryNoticeKind.NOT_OWNED, name)
         EquipResult.UnsupportedSlot -> InventoryNotice(InventoryNoticeKind.UNSUPPORTED, name)
         EquipResult.InvalidItem -> InventoryNotice(InventoryNoticeKind.INVALID_ITEM, name)

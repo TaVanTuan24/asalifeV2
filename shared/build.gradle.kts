@@ -81,6 +81,7 @@ kotlin {
             implementation(libs.junit)
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
+            implementation(libs.room.testing)
         }
         getByName("androidHostTest").resources.srcDir("schemas")
     }
@@ -170,6 +171,7 @@ tasks.withType<Test>().configureEach {
     val sqliteDir = layout.buildDirectory.dir("host-sqlite").get().asFile.absolutePath
     systemProperty("androidx.sqlite.driver.bundled.path", sqliteDir)
     systemProperty("androidx.sqlite.driver.bundled.name", "libsqliteJni.so")
+    systemProperty("asalife.sprites.blockLoads", "true")
 }
 
 tasks.register("verifySprint0Structure") {

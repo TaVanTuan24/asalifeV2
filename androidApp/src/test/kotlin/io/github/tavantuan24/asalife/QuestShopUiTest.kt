@@ -85,16 +85,16 @@ class QuestShopUiTest {
         composeRule.onNodeWithTag("complete_start_day").assertIsNotEnabled()
         val bounds = composeRule.onNodeWithTag("complete_wake").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
-        val bow = ShopItem("accessory_bow", ItemType.ACCESSORY, "Nơ hồng", 80L, "accessory.bow.v1", false, true, 1L)
-        val sakura = ShopItem("outfit_sakura", ItemType.OUTFIT, "Váy hoa anh đào", 150L, "outfit.sakura.v1", false, true, 0L)
+        val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, 1L)
+        val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
         composeRule.activity.setContent {
             AsaTheme {
                 ShopScreen(
                     state = ShopUiState.Content(
                         balance = 0L,
                         items = listOf(bow, sakura),
-                        inventory = listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
-                        equipment = CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng"),
+                        inventory = listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
+                        equipment = CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret"),
                         busyItemId = null,
                         busyAction = null,
                         message = "Chưa đủ xu",
@@ -109,10 +109,10 @@ class QuestShopUiTest {
         composeRule.onAllNodesWithText("Chưa đủ xu")[0].assertIsDisplayed()
         composeRule.onNodeWithText("Kho đồ").assertIsDisplayed()
         composeRule.onAllNodesWithText("Đang trang bị")[0].assertIsDisplayed()
-        composeRule.onNodeWithTag("buy_accessory_bow").assertIsNotEnabled()
-        composeRule.onNodeWithTag("buy_outfit_sakura").assertIsNotEnabled()
-        composeRule.onNodeWithTag("equip_accessory_bow").assertIsNotEnabled()
-        val buyBounds = composeRule.onNodeWithTag("buy_outfit_sakura").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithTag("buy_accessory_beret").assertIsNotEnabled()
+        composeRule.onNodeWithTag("buy_outfit_pajama").assertIsNotEnabled()
+        composeRule.onNodeWithTag("equip_accessory_beret").assertIsNotEnabled()
+        val buyBounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((buyBounds.bottom - buyBounds.top) >= 48.dp)
         var retries = 0
         composeRule.activity.setContent {
@@ -121,8 +121,8 @@ class QuestShopUiTest {
                     state = ShopUiState.Content(
                         balance = 0L,
                         items = listOf(bow, sakura),
-                        inventory = listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
-                        equipment = CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng"),
+                        inventory = listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
+                        equipment = CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret"),
                         busyItemId = null,
                         busyAction = null,
                         message = null,
@@ -134,7 +134,7 @@ class QuestShopUiTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("buy_accessory_bow").assertIsNotEnabled()
+        composeRule.onNodeWithTag("buy_accessory_beret").assertIsNotEnabled()
         composeRule.onNodeWithTag("shop_pending_retry").assertIsEnabled().performClick()
         assertEquals(1, retries)
         val retryBounds = composeRule.onNodeWithTag("shop_pending_retry").getUnclippedBoundsInRoot()

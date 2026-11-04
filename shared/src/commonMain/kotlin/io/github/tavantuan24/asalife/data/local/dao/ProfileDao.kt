@@ -36,6 +36,9 @@ interface ProfileDao {
             c.equippedAccessoryId AS equippedAccessoryId,
             accessory.name AS equippedAccessoryName,
             accessory.assetKey AS equippedAccessoryAssetKey,
+            c.equippedEyewearId AS equippedEyewearId,
+            eyewear.name AS equippedEyewearName,
+            eyewear.assetKey AS equippedEyewearAssetKey,
             c.equippedDecorationId AS equippedDecorationId,
             decor.name AS equippedDecorationName,
             decor.assetKey AS equippedDecorationAssetKey
@@ -43,6 +46,7 @@ interface ProfileDao {
         LEFT JOIN companion_states AS c ON c.userId = p.id
         LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
         LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
+        LEFT JOIN shop_items AS eyewear ON eyewear.id = c.equippedEyewearId
         LEFT JOIN shop_items AS decor ON decor.id = c.equippedDecorationId
         LIMIT 1
         """,

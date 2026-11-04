@@ -31,24 +31,28 @@ class CatalogSeedTest {
         fixture.repository(database).initialize()
         fixture.repository(database).initialize()
         val items = database.shopDao().allItems().sortedBy { it.id }
-        assertEquals(ShopSeeds.all.map { it.id }.sorted(), items.map { it.id })
-        assertTrue(items.all { it.enabled })
+        val enabled = items.filter { it.enabled }
+        assertEquals(ShopSeeds.all.map { it.id }.sorted(), enabled.map { it.id })
         ShopSeeds.all.forEach { seed ->
-            val row = items.first { it.id == seed.id }
+            val row = enabled.first { it.id == seed.id }
             assertEquals(seed.price, row.price)
             assertEquals(seed.assetKey, row.assetKey)
             assertEquals(seed.name, row.name)
+            assertEquals(seed.roomSlot?.name, row.roomSlot)
         }
+        assertTrue(items.filter { it.id in io.github.tavantuan24.asalife.data.local.LegacyCatalog.ids }.all { !it.enabled })
         assertEquals("Asa Kiểm", database.profileDao().findProfile()?.displayName)
-        assertEquals(0L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
-        assertEquals("decor_plant", database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedDecorationId)
-        assertEquals(2L, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
+        assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedDecorationId)
+        assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
         assertEquals("DARK", database.settingsDao().find(SchemaDatabaseFixture.V2_PROFILE)?.themeChoice)
+        assertEquals("CLAIMED", database.questDao().findAttemptByKey(SchemaDatabaseFixture.V2_PROFILE, "wake", "2026-11-03", 1)?.status)
+        val walletCount = database.walletDao().count()
         database.close()
         val reopened = fixture.open()
         fixture.repository(reopened).initialize()
-        assertEquals(10, reopened.shopDao().enabledItemCount())
-        assertEquals(3, reopened.walletDao().count())
+        assertEquals(ShopSeeds.all.size, reopened.shopDao().enabledItemCount())
+        assertEquals(walletCount, reopened.walletDao().count())
     }
 
     @Test
@@ -62,7 +66,7 @@ class CatalogSeedTest {
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
         assertEquals(3, database.questDao().definitionCount())
-        assertEquals(10, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
         assertEquals(0, database.inventoryDao().countForUser(profiles.first().id))
         assertEquals(50L, database.walletDao().balance(profiles.first().id))
     }
@@ -80,6 +84,8 @@ class CatalogSeedTest {
             END
             """.trimIndent(),
         )
+        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'outfit_pajama'")
+        val beforeWallet = database.walletDao().count()
         try {
             fixture.repository(database).initialize()
             fail("enable should abort")
@@ -87,12 +93,12 @@ class CatalogSeedTest {
             val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
             assertTrue(detail.contains("enable blocked"), detail)
         }
-        assertEquals(2, database.shopDao().enabledItemCount())
-        assertEquals(0L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(ShopSeeds.all.size - 1, database.shopDao().enabledItemCount())
+        assertEquals(beforeWallet, database.walletDao().count())
         database.exec("DROP TRIGGER abort_enable")
         fixture.repository(database).initialize()
-        assertEquals(10, database.shopDao().enabledItemCount())
-        assertEquals(3, database.walletDao().count())
-        assertEquals("outfit_sakura", database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedOutfitId)
+        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
+        assertEquals(beforeWallet, database.walletDao().count())
+        assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedOutfitId)
     }
 }

@@ -36,11 +36,19 @@ import androidx.room.PrimaryKey
             onUpdate = ForeignKey.NO_ACTION,
             onDelete = ForeignKey.NO_ACTION,
         ),
+        ForeignKey(
+            entity = ShopItemEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["equippedEyewearId"],
+            onUpdate = ForeignKey.NO_ACTION,
+            onDelete = ForeignKey.NO_ACTION,
+        ),
     ],
     indices = [
         Index(value = ["equippedOutfitId"], name = "index_companion_states_equippedOutfitId"),
         Index(value = ["equippedAccessoryId"], name = "index_companion_states_equippedAccessoryId"),
         Index(value = ["equippedDecorationId"], name = "index_companion_states_equippedDecorationId"),
+        Index(value = ["equippedEyewearId"], name = "index_companion_states_equippedEyewearId"),
     ],
 )
 data class CompanionStateEntity(
@@ -49,6 +57,8 @@ data class CompanionStateEntity(
     val currentPose: String,
     val equippedOutfitId: String?,
     val equippedAccessoryId: String?,
+    @Deprecated("Use decoration_slots. Kept so existing rows still match the v3 column.")
     val equippedDecorationId: String?,
     val updatedAt: Long,
+    val equippedEyewearId: String? = null,
 )
