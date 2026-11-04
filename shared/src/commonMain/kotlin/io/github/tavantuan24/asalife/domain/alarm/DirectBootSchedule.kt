@@ -52,7 +52,8 @@ data class DirectBootSchedule(
                     val snooze = snoozeByAlarm[alarm.id]
                     DirectBootAlarm(
                         id = alarm.id,
-                        label = alarm.label,
+                        // N7: the label stays in credential storage. Before unlock the UI shows a generic title.
+                        label = "",
                         hour = alarm.hour,
                         minute = alarm.minute,
                         weekdays = alarm.weekdays,

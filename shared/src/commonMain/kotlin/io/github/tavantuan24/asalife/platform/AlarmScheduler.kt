@@ -32,5 +32,12 @@ interface AlarmScheduler {
 
     suspend fun cancelTimeout(alarmId: String) = Unit
 
+    /**
+     * Cancels a snooze that is still waiting. Dismiss uses this so the
+     * snooze PendingIntent cannot fire after the user has already turned
+     * the alarm off.
+     */
+    suspend fun cancelSnooze(alarmId: String) = Unit
+
     fun capability(): AlarmCapability
 }

@@ -8,17 +8,21 @@ import io.github.tavantuan24.asalife.domain.alarm.formatClock
 import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
 import io.github.tavantuan24.asalife.platform.AlarmRule
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 
 /**
  * Re-arms and journals alarms before the first unlock. Room stays closed.
+ * The alarm label stays in the journal file and is not shown: the lock
+ * screen and the notification use only the time and [AlarmActions.GENERIC_TITLE].
  * Reward rows are written later by [reconcileDirectBoot].
  */
 object AlarmDirectBoot {
     suspend fun onLockedBoot(context: Context) {
         val time = createAndroidTimeEnvironment().snapshot()
         val store = DirectBootStore(context)
-        val plan = DirectBootPlanner.plan(store.read(), time.instant, time.zone)
+        val snapshot = store.read()
+        val plan = DirectBootPlanner.plan(snapshot, time.instant, time.zone)
         val scheduler = context.standaloneScheduler()
         plan.arm.forEach { alarm ->
             scheduler.schedule(alarm.toRule())
@@ -36,35 +40,59 @@ object AlarmDirectBoot {
                 miss.alarmId + ":" + miss.scheduledAt.toEpochMilliseconds(),
             )
         }
-        store.write(plan.schedule)
+        store.update { latest ->
+            if (latest == snapshot) {
+                plan.schedule
+            } else {
+                DirectBootPlanner.plan(latest, time.instant, time.zone).schedule
+            }
+        }
     }
 
     suspend fun beginRing(context: Context, alarmId: String, scheduledAt: Long, resume: Boolean): RingStart? {
         val time = createAndroidTimeEnvironment().snapshot()
         val store = DirectBootStore(context)
-        val current = store.read()
-        val alarm = current.alarms.firstOrNull { it.id == alarmId } ?: return null
-        val until = alarm.snoozeUntilEpochMillis
-        if (resume && until != null && until > time.instant.toEpochMilliseconds()) {
-            val origin = alarm.snoozeOriginEpochMillis ?: scheduledAt
-            context.standaloneScheduler().scheduleSnooze(alarmId, until, origin)
+        var missing = false
+        var earlyUntil: Long? = null
+        var earlyOrigin = scheduledAt
+        var cancelFire = false
+        var nextRule: AlarmRule? = null
+        var snoozeCount = 0
+        store.update { current ->
+            val alarm = current.alarms.firstOrNull { it.id == alarmId }
+            if (alarm == null) {
+                missing = true
+                return@update current
+            }
+            val until = alarm.snoozeUntilEpochMillis
+            if (resume && until != null && until > time.instant.toEpochMilliseconds()) {
+                earlyUntil = until
+                earlyOrigin = alarm.snoozeOriginEpochMillis ?: scheduledAt
+                return@update current
+            }
+            snoozeCount = alarm.snoozeCount
+            val updated = DirectBootMutations.fire(current, alarmId, scheduledAt, time.instant, time.zone, resume)
+            val row = updated.alarms.firstOrNull { it.id == alarmId }
+            if (row == null || !row.enabled) cancelFire = true else nextRule = row.toRule()
+            updated
+        }
+        val scheduler = context.standaloneScheduler()
+        val pendingUntil = earlyUntil
+        if (pendingUntil != null) {
+            scheduler.scheduleSnooze(alarmId, pendingUntil, earlyOrigin)
             return null
         }
-        val updated = DirectBootMutations.fire(current, alarmId, scheduledAt, time.instant, time.zone, resume)
-        store.write(updated)
-        val row = updated.alarms.firstOrNull { it.id == alarmId }
-        val scheduler = context.standaloneScheduler()
-        if (row == null || !row.enabled) {
-            scheduler.cancelFireOnly(alarmId)
-        } else {
-            scheduler.schedule(row.toRule())
-        }
+        if (missing) return null
+        if (cancelFire) scheduler.cancelFireOnly(alarmId) else nextRule?.let { scheduler.schedule(it) }
         val timeoutAt = time.instant + AlarmSessionStateMachine.RING_TIMEOUT_MINUTES.minutes
         scheduler.scheduleTimeout(alarmId, timeoutAt.toEpochMilliseconds(), scheduledAt)
+        val local = Instant.fromEpochMilliseconds(scheduledAt).toLocalDateTime(time.zone)
         val wait = (timeoutAt - time.instant).inWholeMilliseconds
         return RingStart(
-            label = alarm.label.ifBlank { "Báo thức" },
-            snoozeAllowed = alarm.snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
+            label = AlarmActions.GENERIC_TITLE,
+            clock = formatClock(local.hour, local.minute),
+            showLabel = false,
+            snoozeAllowed = snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
             waitMillis = wait.coerceAtLeast(0L),
         )
     }
@@ -72,15 +100,16 @@ object AlarmDirectBoot {
     suspend fun dismiss(context: Context, alarmId: String, scheduledAt: Long) {
         val time = createAndroidTimeEnvironment().snapshot()
         val store = DirectBootStore(context)
-        store.write(DirectBootMutations.dismiss(store.read(), alarmId, scheduledAt, time.instant))
-        context.standaloneScheduler().cancelTimeout(alarmId)
+        store.update { DirectBootMutations.dismiss(it, alarmId, scheduledAt, time.instant) }
+        val scheduler = context.standaloneScheduler()
+        scheduler.cancelSnooze(alarmId)
+        scheduler.cancelTimeout(alarmId)
     }
 
     suspend fun snooze(context: Context, alarmId: String, scheduledAt: Long) {
         val time = createAndroidTimeEnvironment().snapshot()
         val store = DirectBootStore(context)
-        val updated = DirectBootMutations.snooze(store.read(), alarmId, scheduledAt, time.instant)
-        store.write(updated)
+        val updated = store.update { DirectBootMutations.snooze(it, alarmId, scheduledAt, time.instant) }
         val row = updated.alarms.firstOrNull { it.id == alarmId } ?: return
         val until = row.snoozeUntilEpochMillis ?: return
         val scheduler = context.standaloneScheduler()
@@ -91,8 +120,7 @@ object AlarmDirectBoot {
     suspend fun timeout(context: Context, alarmId: String, scheduledAt: Long) {
         val time = createAndroidTimeEnvironment().snapshot()
         val store = DirectBootStore(context)
-        val updated = DirectBootMutations.timeout(store.read(), alarmId, scheduledAt, time.instant, time.zone)
-        store.write(updated)
+        val updated = store.update { DirectBootMutations.timeout(it, alarmId, scheduledAt, time.instant, time.zone) }
         val row = updated.alarms.firstOrNull { it.id == alarmId }
         val scheduler = context.standaloneScheduler()
         scheduler.cancelTimeout(alarmId)

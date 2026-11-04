@@ -65,23 +65,26 @@ class AlarmNotifier(private val context: Context) {
         fullScreen: Boolean,
         snoozeAllowed: Boolean,
         silent: Boolean,
+        clock: String = "",
+        showLabel: Boolean = true,
     ): Notification {
         ensureChannels()
         val content = ringingActivity(alarmId, scheduledAt)
         val dismiss = serviceIntent(AlarmIntents.ACTION_DISMISS, alarmId, scheduledAt, 1)
+        val title = if (showLabel) label.ifBlank { AlarmActions.GENERIC_TITLE } else AlarmActions.GENERIC_TITLE
+        val detail = if (fullScreen) {
+            "Đến giờ rồi"
+        } else {
+            "Đến giờ rồi. Có thể không hiện trên màn khóa, và có thể chỉ hiện thông báo"
+        }
+        val text = if (clock.isBlank()) detail else "$clock · $detail"
         val builder = NotificationCompat.Builder(
             context,
             if (silent) AlarmIntents.CHANNEL_ALARM else AlarmIntents.CHANNEL_FALLBACK,
         )
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(label.ifBlank { "Báo thức" })
-            .setContentText(
-                if (fullScreen) {
-                    "Đến giờ rồi"
-                } else {
-                    "Đến giờ rồi. Có thể không hiện trên màn khóa, và có thể chỉ hiện thông báo"
-                },
-            )
+            .setContentTitle(title)
+            .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -133,7 +136,13 @@ class AlarmNotifier(private val context: Context) {
         manager.notify(AlarmIds.missedNotificationId(key), notification)
     }
 
-    fun postFallback(alarmId: String, scheduledAt: Long, label: String) {
+    fun postFallback(
+        alarmId: String,
+        scheduledAt: Long,
+        label: String,
+        clock: String = "",
+        showLabel: Boolean = true,
+    ) {
         if (!notificationsEnabled()) return
         val notification = ringing(
             alarmId = alarmId,
@@ -142,7 +151,11 @@ class AlarmNotifier(private val context: Context) {
             fullScreen = false,
             snoozeAllowed = true,
             silent = false,
-        )
+            clock = clock,
+            showLabel = showLabel,
+        ).apply {
+            flags = flags or Notification.FLAG_INSISTENT
+        }
         manager.notify(AlarmIds.fallbackNotificationId(alarmId), notification)
     }
 
@@ -153,6 +166,7 @@ class AlarmNotifier(private val context: Context) {
 
     fun cancel(alarmId: String) {
         manager.cancel(idFor(alarmId))
+        manager.cancel(fallbackId(alarmId))
     }
 
     fun idFor(alarmId: String): Int = AlarmIds.ringingNotificationId(alarmId)

@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <application
         android:name=".AsaLifeApplication"
         android:allowBackup="false"
@@ -30,6 +29,7 @@
         </activity>
         <activity
             android:name=".alarm.AlarmRingingActivity"
+            android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
@@ -40,7 +40,7 @@
             android:name=".alarm.AlarmRingService"
             android:directBootAware="true"
             android:exported="false"
-            android:foregroundServiceType="systemExempted|mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback" />
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:directBootAware="true"

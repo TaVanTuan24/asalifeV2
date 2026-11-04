@@ -52,6 +52,15 @@ class AndroidAlarmScheduler(
         existingTimeout(alarmId)?.let { alarmManager.cancel(it) }
     }
 
+    override suspend fun cancelSnooze(alarmId: String) {
+        existingFire(alarmId, snooze = true)?.let { alarmManager.cancel(it) }
+    }
+
+    /**
+     * The 10-minute stop is not a user-facing alarm. setExactAndAllowWhileIdle
+     * does not show an alarm-clock icon. When exact alarms are not allowed,
+     * the same while-idle inexact path as a denied fire is used.
+     */
     override suspend fun scheduleTimeout(
         alarmId: String,
         fireAtEpochMillis: Long,
@@ -60,10 +69,7 @@ class AndroidAlarmScheduler(
         val pending = timeoutIntent(alarmId, originEpochMillis)
         return try {
             if (exactAccess.canScheduleExact()) {
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(fireAtEpochMillis, showIntent(alarmId)),
-                    pending,
-                )
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fireAtEpochMillis, pending)
                 ScheduleResult.Success(alarmId, AlarmCapability.Exact, fireAtEpochMillis)
             } else {
                 whileIdle(alarmId, fireAtEpochMillis, pending)

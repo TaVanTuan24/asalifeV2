@@ -65,17 +65,29 @@ class AlarmRingService : Service() {
             if (alarmId != null && scheduledAt > 0L) {
                 scope.launch {
                     when (action) {
-                        AlarmIntents.ACTION_DISMISS -> AlarmActions.dismiss(this@AlarmRingService, alarmId, scheduledAt)
-                        AlarmIntents.ACTION_SNOOZE -> AlarmActions.snooze(this@AlarmRingService, alarmId, scheduledAt)
+                        AlarmIntents.ACTION_DISMISS -> {
+                            AlarmActions.dismiss(this@AlarmRingService, alarmId, scheduledAt)
+                            notifier.cancel(alarmId)
+                        }
+                        AlarmIntents.ACTION_SNOOZE -> {
+                            AlarmActions.snooze(this@AlarmRingService, alarmId, scheduledAt)
+                            notifier.cancel(alarmId)
+                        }
                         AlarmIntents.ACTION_TIMEOUT -> finishTimeout(alarmId, scheduledAt)
                         else -> {
-                            AlarmActions.beginRing(
+                            val started = AlarmActions.beginRing(
                                 this@AlarmRingService,
                                 alarmId,
                                 scheduledAt,
                                 resume = action == AlarmIntents.ACTION_SNOOZE_FIRE,
                             )
-                            notifier.postFallback(alarmId, scheduledAt, "Báo thức")
+                            notifier.postFallback(
+                                alarmId,
+                                scheduledAt,
+                                started?.label ?: AlarmActions.GENERIC_TITLE,
+                                started?.clock.orEmpty(),
+                                started?.showLabel ?: false,
+                            )
                         }
                     }
                     stopSelf(startId)
@@ -135,9 +147,11 @@ class AlarmRingService : Service() {
             fullScreen = notifier.fullScreenAllowed(),
             snoozeAllowed = started.snoozeAllowed,
             silent = true,
+            clock = started.clock,
+            showLabel = started.showLabel,
         )
         if (!enterForeground(alarmId, notification)) {
-            notifier.postFallback(alarmId, scheduledAt, started.label)
+            notifier.postFallback(alarmId, scheduledAt, started.label, started.clock, started.showLabel)
             return
         }
         acquireWakeLock()
@@ -150,8 +164,8 @@ class AlarmRingService : Service() {
     private suspend fun finishTimeout(alarmId: String, scheduledAt: Long) {
         stopRinger(alarmId)
         AlarmActions.timeout(this, alarmId, scheduledAt)
-        val label = "Báo thức"
-        notifier.notifyTimeout(alarmId, notifier.timedOut(label))
+        notifier.cancel(alarmId)
+        notifier.notifyTimeout(alarmId, notifier.timedOut(AlarmActions.GENERIC_TITLE))
     }
 
     private suspend fun dismiss(alarmId: String, scheduledAt: Long) {

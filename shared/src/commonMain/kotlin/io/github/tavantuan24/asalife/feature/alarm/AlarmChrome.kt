@@ -16,10 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.back
 import io.github.tavantuan24.asalife.resources.weekday_fri
@@ -98,9 +101,26 @@ fun WeekdayRow(
             androidx.compose.material3.FilterChip(
                 selected = selected,
                 onClick = { onChange(if (selected) mask and bit.inv() else mask or bit) },
-                label = { Text(label) },
-                modifier = Modifier.padding(end = 4.dp),
-            )
+            label = { Text(label) },
+            modifier = Modifier.padding(end = 4.dp),
+        )
         }
     }
+}
+
+private const val CLOCK_FONT_SCALE_CAP = 1.6f
+
+/**
+ * The large clock follows the system font scale, and stops growing once
+ * the scale would clip the digits on the ringing screen or the alarm list.
+ */
+@Composable
+fun clockTextStyle(base: TextStyle): TextStyle {
+    val fontScale = LocalDensity.current.fontScale
+    if (fontScale <= CLOCK_FONT_SCALE_CAP) return base
+    val factor = CLOCK_FONT_SCALE_CAP / fontScale
+    return base.copy(
+        fontSize = base.fontSize * factor,
+        lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * factor else base.lineHeight,
+    )
 }

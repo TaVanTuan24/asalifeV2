@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarms_add
@@ -114,7 +115,12 @@ private fun AlarmRow(
     Column(modifier = Modifier.fillMaxWidth().testTag("alarm_" + alarm.id), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(alarm.clock, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    alarm.clock,
+                    style = clockTextStyle(MaterialTheme.typography.headlineSmall),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(alarm.label, style = MaterialTheme.typography.bodyLarge)
                 Text(alarm.repeat, style = MaterialTheme.typography.bodyMedium)
             }

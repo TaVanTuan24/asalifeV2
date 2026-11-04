@@ -173,6 +173,12 @@ REQUIRED_APP = {
     "createAndDelete_updatesTheList",
     "lockedBootAndQuickBoot_rearmWithoutOpeningTheDatabase",
     "lockedRingAndDismiss_payOnceAfterUnlock",
+    "unlockThenImmediateDismiss_paysOnce",
+    "dismissWhileSnoozed_cancelsTheSnoozePendingIntent",
+    "lockedRingingUi_showsTheTimeAndHidesTheLabel",
+    "chime_isCopiedIntoDeviceProtectedStorage",
+    "timeout_usesExactWhileIdle_andNotAlarmClock",
+    "lockedCopy_hidesTheLabel_andInsistentFallbackCancels",
     "notificationPermissionDenied_doesNotPost_andSchedulingStillWorks",
     "timeChange_replacesAPendingInexactAlarm",
     "alarmList_empty_lightAndDark_matchGoldens",
@@ -250,8 +256,8 @@ if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
 if shared_n < 176:
     problems.append(f"shared tests {shared_n} < 176")
-if app_n < 61:
-    problems.append(f"androidApp tests {app_n} < 61")
+if app_n < 67:
+    problems.append(f"androidApp tests {app_n} < 67")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

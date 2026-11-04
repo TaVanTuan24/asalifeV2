@@ -32,7 +32,15 @@ Người dùng đặt báo thức lặp; điện thoại khóa vẫn kêu bằng
 | D5 | Báo thức tạo/sửa giờ **< 5 phút** trước giờ kêu → không thưởng. |
 | D6 | Báo thức lỡ do máy tắt → notification “Báo thức bị lỡ”, không kêu bù, không thưởng. |
 | D8 | Giữ nguyên quy tắc snooze/thưởng: dismiss sau ≤ 3 snooze **vẫn được thưởng**; tự tắt sau 10 phút **không thưởng**; kiểm tra “snooze > 3 → mất thưởng” giữ làm guard phòng thủ trong `ClaimAlarmRewardUseCase`. |
-| D7 | Kiến trúc phát chuông (theo thực hành chuẩn Android): `AlarmReceiver` → khởi động **foreground service** `AlarmRingService` loại `mediaPlayback` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`; được phép start từ nền vì exact alarm/`setAlarmClock` miễn trừ hạn chế BFSL) → service phát âm `USAGE_ALARM`, giữ wake lock, đăng notification category `ALARM` với **full-screen intent** mở `AlarmRingingActivity` (`showWhenLocked`, `turnScreenOn`). Activity chỉ là UI; âm thanh sống trong service để không phụ thuộc vòng đời activity. Android 14+: kiểm `NotificationManager.canUseFullScreenIntent()`; nếu bị thu hồi → màn consent mở `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`; từ chối → fallback notification heads-up ưu tiên cao + chuông vẫn kêu từ service, UI cảnh báo “có thể không hiện trên màn khóa”. |
+| D7 | Kiến trúc phát chuông (theo thực hành chuẩn Android): `AlarmReceiver` → khởi động **foreground service** `AlarmRingService` loại `mediaPlayback` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`; được phép start từ nền vì exact alarm/`setAlarmClock` miễn trừ hạn chế BFSL) → service phát âm `USAGE_ALARM`, giữ wake lock, đăng notification category `ALARM` với **full-screen intent** mở `AlarmRingingActivity` (`showWhenLocked`, `turnScreenOn`). Activity chỉ là UI; âm thanh sống trong service để không phụ thuộc vòng đời activity. Android 14+: kiểm `NotificationManager.canUseFullScreenIntent()`; nếu bị thu hồi → màn consent mở `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`; từ chối → fallback notification heads-up ưu tiên cao + chuông vẫn kêu từ service, UI cảnh báo “có thể không hiện trên màn khóa”. Không dùng `systemExempted`. |
+
+### Bổ sung vòng 3 (2026-11-04)
+
+| # | Quyết định |
+|---|---|
+| (a) | Dismiss trong lúc snooze đang chờ, sau khi báo thức đã kêu và số lần snooze là 3 hoặc ít hơn, trả thưởng thức dậy **một lần** cho ngày địa phương đó. Đây là làm rõ quy tắc 1 của S3-06. |
+| (b) | Ngày thưởng là **ngày địa phương tại thời điểm dismiss**. Ví dụ báo thức 23:55 tắt lúc 00:02 được ghi cho ngày mới. |
+| (c) | Loại foreground service là `mediaPlayback`, theo D7. `setAlarmClock` đã được miễn hạn chế khởi động FGS từ nền, nên không khai báo `systemExempted`. |
 
 ## 4. Quyết định quyền (bắt buộc)
 

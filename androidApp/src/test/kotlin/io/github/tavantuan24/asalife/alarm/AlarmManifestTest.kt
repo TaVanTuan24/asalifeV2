@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import android.content.pm.ServiceInfo
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -27,7 +29,7 @@ class AlarmManifestTest {
         assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
         assertTrue(permissions.contains("android.permission.USE_FULL_SCREEN_INTENT"))
         assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
-        assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"))
+        assertFalse(permissions.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"))
         assertFalse(permissions.contains("android.permission.USE_EXACT_ALARM"))
         assertFalse(permissions.contains("android.permission.INTERNET"))
         assertFalse(permissions.contains("android.permission.SYSTEM_ALERT_WINDOW"))
@@ -43,10 +45,11 @@ class AlarmManifestTest {
         assertTrue(events.directBootAware)
         val activity = manager.getActivityInfo(ComponentName(context, AlarmRingingActivity::class.java), 0)
         assertFalse(activity.exported)
+        assertTrue(activity.directBootAware)
     }
 
     private fun assertEqualsForeground(type: Int) {
-        assertTrue(type and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK != 0)
-        assertTrue(type and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED != 0)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, type)
+        assertEquals(0, type and ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
     }
 }

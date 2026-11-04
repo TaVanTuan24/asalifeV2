@@ -3,11 +3,12 @@ package io.github.tavantuan24.asalife
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import io.github.tavantuan24.asalife.alarm.AlarmCoordination
 import io.github.tavantuan24.asalife.alarm.AlarmMissAnnouncer
 import io.github.tavantuan24.asalife.alarm.AlarmProcessStart
 import io.github.tavantuan24.asalife.alarm.deviceUserUnlocked
 import io.github.tavantuan24.asalife.alarm.mirrorDirectBoot
-import io.github.tavantuan24.asalife.alarm.reconcileDirectBoot
+import io.github.tavantuan24.asalife.alarm.reconcileHoldingLock
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
     private var owned: AndroidAppContainer? = null
@@ -59,25 +61,27 @@ open class AsaLifeApplication : Application() {
     }
 
     suspend fun publishReschedule() {
-        if (!deviceUserUnlocked()) return
-        val container = appContainer
-        runCatching { reconcileDirectBoot(this, container) }
-        val (alarmId, scheduledAt) = AlarmProcessStart.firing()
-        val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return
-        AlarmMissAnnouncer.post(this, report, container.timeEnvironment.snapshot().zone)
-        val now = container.timeEnvironment.snapshot().instant
-        container.alarmRepository?.ringingSessions()?.forEach { session ->
-            if (session.alarmId == alarmId && session.scheduledAt == scheduledAt) return@forEach
-            val deadline = session.ringStartedAt + AlarmSessionStateMachine.RING_TIMEOUT_MINUTES.minutes
-            if (deadline > now) {
-                container.alarmScheduler.scheduleTimeout(
-                    session.alarmId,
-                    deadline.toEpochMilliseconds(),
-                    session.scheduledAt.toEpochMilliseconds(),
-                )
+        AlarmCoordination.mutex.withLock {
+            if (!deviceUserUnlocked()) return
+            val container = appContainer
+            val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
+            val (alarmId, scheduledAt) = AlarmProcessStart.firing()
+            val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return
+            AlarmMissAnnouncer.post(this, report, container.timeEnvironment.snapshot().zone)
+            val now = container.timeEnvironment.snapshot().instant
+            container.alarmRepository?.ringingSessions()?.forEach { session ->
+                if (session.alarmId == alarmId && session.scheduledAt == scheduledAt) return@forEach
+                val deadline = session.ringStartedAt + AlarmSessionStateMachine.RING_TIMEOUT_MINUTES.minutes
+                if (deadline > now) {
+                    container.alarmScheduler.scheduleTimeout(
+                        session.alarmId,
+                        deadline.toEpochMilliseconds(),
+                        session.scheduledAt.toEpochMilliseconds(),
+                    )
+                }
             }
+            runCatching { mirrorDirectBoot(this, container, keepEvents = !reconciled) }
         }
-        runCatching { mirrorDirectBoot(this, container, keepEvents = false) }
     }
 
     fun closeContainer() {

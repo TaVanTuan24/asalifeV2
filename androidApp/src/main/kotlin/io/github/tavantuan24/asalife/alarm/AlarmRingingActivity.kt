@@ -16,6 +16,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
+import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
 import io.github.tavantuan24.asalife.feature.alarm.AlarmRingingScreen
 import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
 import kotlin.time.Instant
@@ -65,6 +66,7 @@ class AlarmRingingActivity : ComponentActivity() {
     private suspend fun load(alarmId: String?, scheduledAt: Long): RingingUiState {
         val empty = RingingUiState(null, "", "", 0, false, empty = true)
         if (alarmId.isNullOrBlank() || scheduledAt <= 0L) return empty
+        if (!deviceUserUnlocked()) return lockedRingingUi(this, alarmId, scheduledAt)
         val container = (application as? AsaLifeApplication)?.appContainer ?: return empty
         val origin = Instant.fromEpochMilliseconds(scheduledAt)
         val sessionId = AlarmSessionStateMachine.sessionId(alarmId, origin)
@@ -81,6 +83,29 @@ class AlarmRingingActivity : ComponentActivity() {
             snoozeAllowed = AlarmSessionStateMachine.canSnooze(session),
             empty = false,
         )
+    }
+
+    internal companion object {
+        /**
+         * Lock-screen state before the first unlock. The alarm label stays
+         * in credential storage, so this shows the time and a generic title.
+         */
+        suspend fun lockedRingingUi(context: android.content.Context, alarmId: String, scheduledAt: Long): RingingUiState {
+            val zone = createAndroidTimeEnvironment().snapshot().zone
+            val local = Instant.fromEpochMilliseconds(scheduledAt).toLocalDateTime(zone)
+            val row = runCatching {
+                DirectBootStore(context).read().alarms.firstOrNull { it.id == alarmId }
+            }.getOrNull()
+            val snoozeCount = row?.snoozeCount ?: 0
+            return RingingUiState(
+                sessionId = null,
+                clock = formatClock(local.hour, local.minute),
+                label = AlarmActions.GENERIC_TITLE,
+                snoozeCount = snoozeCount,
+                snoozeAllowed = snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
+                empty = false,
+            )
+        }
     }
 
     private fun command(action: String, alarmId: String?, scheduledAt: Long) {

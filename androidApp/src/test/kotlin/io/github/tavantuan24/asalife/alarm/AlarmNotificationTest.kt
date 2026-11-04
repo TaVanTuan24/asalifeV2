@@ -95,8 +95,52 @@ class AlarmNotificationTest {
             .getNotification(notifier.fallbackId("alarm-blocked"))
         assertNotNull(posted)
         assertNull(posted.fullScreenIntent)
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
         assertTrue(posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("màn khóa"))
         assertTrue(posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("thông báo"))
+        val dismiss = Intent(app, AlarmRingService::class.java).apply {
+            action = AlarmIntents.ACTION_DISMISS
+            putExtra(AlarmIntents.EXTRA_ALARM_ID, "alarm-blocked")
+            putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 1_800_000_000_000L)
+        }
+        controller.get().onStartCommand(dismiss, 0, 2)
+        pumpMainUntil {
+            shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+                .getNotification(notifier.fallbackId("alarm-blocked")) == null
+        }
+        assertNull(
+            shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+                .getNotification(notifier.fallbackId("alarm-blocked")),
+        )
+    }
+
+    @Test
+    fun lockedCopy_hidesTheLabel_andInsistentFallbackCancels() {
+        val context = RuntimeEnvironment.getApplication()
+        val notifier = AlarmNotifier(context)
+        val hidden = notifier.ringing(
+            "alarm-1",
+            1_700_000_000_000L,
+            "Dậy đi học",
+            true,
+            true,
+            true,
+            clock = "07:00",
+            showLabel = false,
+        )
+        assertEquals(AlarmActions.GENERIC_TITLE, hidden.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        val text = hidden.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(text.contains("07:00"))
+        assertTrue(!text.contains("Dậy"))
+        notifier.postFallback("alarm-1", 1_700_000_000_000L, "Dậy đi học", "07:00", false)
+        val manager = shadowOf(context.getSystemService(android.app.NotificationManager::class.java))
+        val posted = manager.getNotification(notifier.fallbackId("alarm-1"))
+        assertNotNull(posted)
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(AlarmActions.GENERIC_TITLE, posted.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertTrue(!posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Dậy"))
+        notifier.cancel("alarm-1")
+        assertNull(manager.getNotification(notifier.fallbackId("alarm-1")))
     }
 
     @Test

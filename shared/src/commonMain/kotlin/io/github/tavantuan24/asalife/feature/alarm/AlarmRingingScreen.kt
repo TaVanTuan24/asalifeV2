@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -55,7 +56,13 @@ fun AlarmRingingScreen(
                 motionAllowed = false,
             )
             Text(state.label, style = MaterialTheme.typography.titleLarge)
-            Text(state.clock, style = MaterialTheme.typography.displayLarge, modifier = Modifier.testTag("ringing_clock"))
+            Text(
+                state.clock,
+                style = clockTextStyle(MaterialTheme.typography.displayLarge),
+                modifier = Modifier.testTag("ringing_clock"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(stringResource(Res.string.alarms_ring_title), style = MaterialTheme.typography.headlineSmall)
             Button(
                 onClick = onDismiss,
@@ -68,7 +75,7 @@ fun AlarmRingingScreen(
                     onClick = onSnooze,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("snooze_alarm"),
                 ) {
-                    Text(stringResource(Res.string.alarms_snooze), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.alarms_snooze), style = MaterialTheme.typography.titleLarge)
                 }
                 Text(stringResource(Res.string.alarms_snooze_count, state.snoozeCount.toString()))
             } else {

@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.data.repository.rewardCount
 import io.github.tavantuan24.asalife.data.repository.seededDatabase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmRewardDenial
+import io.github.tavantuan24.asalife.domain.alarm.AlarmRewardPolicy
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.alarm.ClaimAlarmRewardResult
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
@@ -23,6 +24,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -291,7 +293,7 @@ class AlarmRewardAndRescheduleTest {
         fixture.zoneId = "UTC"
         val whenLocal = LocalDateTime(LocalDate(2026, 6, 15), LocalTime(23, 58))
         fixture.epochMillis = whenLocal.toInstant(TimeZone.UTC).toEpochMilliseconds()
-        val (database, _) = fixture.seededDatabase()
+        val (database, userId) = fixture.seededDatabase()
         val repository = RoomAlarmRepository(database, fixture.time)
         val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
         val session = ring(repository, AlarmDraft(hour = 7, weekdays = 127), now + 6.hours)
@@ -304,6 +306,16 @@ class AlarmRewardAndRescheduleTest {
         assertEquals(3, local.minute)
         val report = RescheduleAllAlarmsUseCase(repository, RecordingScheduler()).invoke()
         assertEquals(session.sessionId, report.snoozes.single().sessionId)
+        fixture.epochMillis = LocalDateTime(LocalDate(2026, 6, 16), LocalTime(0, 2))
+            .toInstant(TimeZone.UTC)
+            .toEpochMilliseconds()
+        assertIs<ClaimAlarmRewardResult.Awarded>(ClaimAlarmRewardUseCase(repository).dismiss(session.sessionId))
+        val credited = database.alarmDao().findClaim(AlarmRewardPolicy.claimKey(LocalDate(2026, 6, 16)))
+        assertNotNull(credited)
+        assertEquals("2026-06-16", credited.localDate)
+        assertNull(database.alarmDao().findClaim(AlarmRewardPolicy.claimKey(LocalDate(2026, 6, 15))))
+        assertEquals(1, database.rewardCount(userId))
+        assertEquals(80L, database.walletDao().balance(userId))
     }
 
     @Test

@@ -95,6 +95,34 @@ class AndroidAlarmSchedulerTest {
         assertEquals(null, pending.alarmClockInfo)
     }
 
+    @Test
+    fun timeout_usesExactWhileIdle_andNotAlarmClock() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val access = FakeExactAccess(true)
+        val scheduler = AndroidAlarmScheduler(context, fixedTime(), access)
+        val exact = assertIs<ScheduleResult.Success>(
+            scheduler.scheduleTimeout("alarm-1", 1_800_000_000_000L, 1_700_000_000_000L),
+        )
+        assertEquals(AlarmCapability.Exact, exact.capability)
+        val shadow = shadowOf(manager)
+        val timeout = shadow.scheduledAlarms.last()
+        assertEquals(AlarmManager.RTC_WAKEUP, timeout.type)
+        assertEquals(1_800_000_000_000L, timeout.triggerAtMs)
+        assertEquals(null, timeout.alarmClockInfo)
+        assertTrue(timeout.allowWhileIdle)
+        access.allowed = false
+        val inexact = assertIs<ScheduleResult.Success>(
+            scheduler.scheduleTimeout("alarm-1", 1_900_000_000_000L, 1_700_000_000_000L),
+        )
+        assertEquals(AlarmCapability.Inexact, inexact.capability)
+        val window = shadow.scheduledAlarms.last()
+        assertEquals(1_900_000_000_000L, window.triggerAtMs)
+        assertEquals(-1L, window.windowLengthMs)
+        assertTrue(window.allowWhileIdle)
+        assertEquals(null, window.alarmClockInfo)
+    }
+
     private fun fixedTime(): TimeEnvironment = TimeEnvironment(
         clock = object : Clock {
             override fun now(): Instant = Instant.parse("2026-06-15T06:00:00Z")

@@ -42,11 +42,18 @@ class AlarmReceiver : BroadcastReceiver() {
     private suspend fun fallback(context: Context, action: String, alarmId: String, scheduledAt: Long) {
         val notifier = AlarmNotifier(context)
         when (action) {
-            AlarmIntents.ACTION_DISMISS -> AlarmActions.dismiss(context, alarmId, scheduledAt)
-            AlarmIntents.ACTION_SNOOZE -> AlarmActions.snooze(context, alarmId, scheduledAt)
+            AlarmIntents.ACTION_DISMISS -> {
+                AlarmActions.dismiss(context, alarmId, scheduledAt)
+                notifier.cancel(alarmId)
+            }
+            AlarmIntents.ACTION_SNOOZE -> {
+                AlarmActions.snooze(context, alarmId, scheduledAt)
+                notifier.cancel(alarmId)
+            }
             AlarmIntents.ACTION_TIMEOUT -> {
                 AlarmActions.timeout(context, alarmId, scheduledAt)
-                notifier.notifyTimeout(alarmId, notifier.timedOut("Báo thức"))
+                notifier.cancel(alarmId)
+                notifier.notifyTimeout(alarmId, notifier.timedOut(AlarmActions.GENERIC_TITLE))
             }
             else -> {
                 val started = AlarmActions.beginRing(
@@ -55,7 +62,13 @@ class AlarmReceiver : BroadcastReceiver() {
                     scheduledAt,
                     resume = action == AlarmIntents.ACTION_SNOOZE_FIRE,
                 )
-                notifier.postFallback(alarmId, scheduledAt, started?.label ?: "Báo thức")
+                notifier.postFallback(
+                    alarmId,
+                    scheduledAt,
+                    started?.label ?: AlarmActions.GENERIC_TITLE,
+                    started?.clock.orEmpty(),
+                    started?.showLabel ?: context.deviceUserUnlocked(),
+                )
             }
         }
     }
