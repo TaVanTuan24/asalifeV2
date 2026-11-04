@@ -6,6 +6,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
 import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +16,7 @@ fun createAndroidDatabase(
     context: Context,
     databaseFile: File = context.applicationContext.getDatabasePath("asalife.db"),
     queryContext: CoroutineContext = Dispatchers.IO,
+    time: TimeEnvironment = createAndroidTimeEnvironment(),
 ): AsaLifeDatabase {
     val parent = databaseFile.parentFile
     if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
@@ -24,6 +27,6 @@ fun createAndroidDatabase(
         name = databaseFile.absolutePath,
     ).setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4(time))
         .build()
 }

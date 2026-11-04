@@ -4,11 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -208,46 +207,56 @@ private fun HomeContent(
         )
     }
     Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(
+        HomeAction(
             onClick = onOpenInventory,
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_inventory"),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(
-                stringResource(Res.string.open_inventory),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Button(
+            modifier = Modifier.weight(1f).testTag("open_inventory"),
+            label = stringResource(Res.string.open_inventory),
+        )
+        HomeAction(
             onClick = onOpenAlarms,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            ActionIcon(artDrawable("icon_alarm_256"), stringResource(Res.string.alarm_icon_description))
-            Text(
-                stringResource(Res.string.title_alarms),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Button(
+            modifier = Modifier.weight(1f),
+            label = stringResource(Res.string.title_alarms),
+            icon = artDrawable("icon_alarm_256"),
+            iconDescription = stringResource(Res.string.alarm_icon_description),
+        )
+        HomeAction(
             onClick = onOpenSettings,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.weight(1f),
+            label = stringResource(Res.string.title_settings),
+            icon = artDrawable("icon_settings_256"),
+            iconDescription = stringResource(Res.string.settings_icon_description),
+        )
+    }
+}
+
+@Composable
+private fun HomeAction(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    label: String,
+    icon: org.jetbrains.compose.resources.DrawableResource? = null,
+    iconDescription: String? = null,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ActionIcon(artDrawable("icon_settings_256"), stringResource(Res.string.settings_icon_description))
+            if (icon != null && iconDescription != null) {
+                ActionIcon(icon, iconDescription)
+            }
             Text(
-                stringResource(Res.string.title_settings),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
+                text = label,
+                textAlign = TextAlign.Center,
+                softWrap = true,
             )
         }
     }

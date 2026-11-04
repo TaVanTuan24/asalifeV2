@@ -7,7 +7,8 @@ enum class RoomSlot(
 ) {
     LAMP(412f, 696f, 108f),
     VASE(478f, 696f, 62f),
-    NOTEBOOK(672f, 640f, 70f),
+    // On the desk, right of the chair and clear of the curtain hem.
+    NOTEBOOK(820f, 652f, 56f),
     PILLOW(190f, 722f, 150f),
     TEDDY(790f, 467f, 92f),
     ;

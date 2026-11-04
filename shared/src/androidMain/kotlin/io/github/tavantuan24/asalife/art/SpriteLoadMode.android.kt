@@ -1,6 +1,5 @@
 package io.github.tavantuan24.asalife.art
 
-internal actual fun spriteLoadsBlockForTests(): Boolean {
-    val classpath = System.getProperty("java.class.path").orEmpty()
-    return classpath.contains("robolectric")
-}
+/** Set by the Gradle test tasks. Production leaves the property unset. */
+internal actual fun spriteLoadsBlockForTests(): Boolean =
+    System.getProperty("asalife.sprites.blockLoads") == "true"

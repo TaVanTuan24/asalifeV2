@@ -46,6 +46,13 @@ def violations(names: list[str]) -> list[str]:
     return problems
 
 
+# These files live in composeResources and must be dropped by ignoreAssetsPattern.
+PROBE_FILES = (
+    "shared/src/commonMain/composeResources/files/asalife_probe_drop.wav",
+    "shared/src/commonMain/composeResources/files/asalife_probe_1024.bin",
+)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: check-apk-contents.py <apk>", file=sys.stderr)
@@ -53,6 +60,13 @@ def main() -> int:
     apk = Path(sys.argv[1])
     if not apk.is_file():
         print(f"missing apk {apk}", file=sys.stderr)
+        return 1
+    repo = Path(__file__).resolve().parents[1]
+    missing_probes = [name for name in PROBE_FILES if not (repo / name).is_file()]
+    if missing_probes:
+        print("composeResources probes missing; cannot prove ignoreAssetsPattern:", file=sys.stderr)
+        for name in missing_probes:
+            print(f"  {name}", file=sys.stderr)
         return 1
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()

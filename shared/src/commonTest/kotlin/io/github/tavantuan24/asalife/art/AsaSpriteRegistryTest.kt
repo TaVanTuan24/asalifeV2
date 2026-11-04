@@ -111,6 +111,27 @@ class AsaSpriteRegistryTest {
             false,
         )
         assertTrue(eating.strip.id.contains("talking"))
+        assertEquals(AsaSpriteRegistry.TALKING_VISEMES.getValue("O"), eating.frameIndex)
+        val talking = AsaSpritePlayback.layout(
+            AssetCatalog.DEFAULT_OUTFIT,
+            null,
+            null,
+            AsaExpression.TALKING,
+            AsaReactionPhase.REST,
+            0L,
+            false,
+        )
+        assertEquals(2, talking.frameIndex)
+        val chewing = AsaSpritePlayback.layout(
+            AssetCatalog.DEFAULT_OUTFIT,
+            null,
+            null,
+            AsaExpression.HAPPY,
+            AsaReactionPhase.EATING,
+            250L,
+            true,
+        )
+        assertEquals(AsaSpriteRegistry.TALKING_VISEMES.getValue("closed"), chewing.frameIndex)
         assertEquals(AsaFx.HEARTS, AsaSpritePlayback.fxFor(AsaReactionPhase.EATING))
         assertEquals(AsaFx.COINS, AsaSpritePlayback.fxFor(AsaReactionPhase.PURCHASE))
         assertEquals(AsaStripState.WAVE, AsaSpritePlayback.stripState(AsaExpression.HAPPY, AsaReactionPhase.TAP_HAPPY))

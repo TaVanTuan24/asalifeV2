@@ -12,6 +12,9 @@ class RefundLegacyItemsUseCase(
     @OptIn(ExperimentalUuidApi::class)
     suspend fun apply(createdAt: Long): Int {
         val holdings = database.inventoryDao().holdings(LegacyCatalog.ids.toList())
+        val consumedByKey = database.itemConsumptionDao().all()
+            .groupingBy { it.userId to it.itemId }
+            .eachCount()
         val planned = holdings.mapNotNull { row ->
             val item = database.shopDao().findItem(row.itemId) ?: return@mapNotNull null
             val paid = database.walletDao().history(row.userId)
@@ -26,6 +29,7 @@ class RefundLegacyItemsUseCase(
                     quantity = row.quantity,
                     consumable = item.isConsumable,
                     purchaseAmounts = paid,
+                    consumedCount = consumedByKey[row.userId to row.itemId]?.toLong() ?: 0L,
                 ),
             )
         }

@@ -6,6 +6,7 @@ data class LegacyHolding(
     val quantity: Long,
     val consumable: Boolean,
     val purchaseAmounts: List<Long>,
+    val consumedCount: Long = 0L,
 )
 
 data class RefundInstruction(
@@ -39,23 +40,31 @@ object LegacyCatalog {
 
 object CatalogV4RefundPlanner {
     /**
-     * Refund only items that have a PURCHASE record, at the amount actually paid.
-     * Gifted or starter copies are removed later and do not mint coins.
-     * A consumable refunds one paid unit per copy still in inventory, and never more
-     * units than were purchased.
+     * Refund only coins that were actually paid and not already eaten.
+     *
+     * Consumable refundable units =
+     * `min(remaining quantity, max(0, purchasedCount - consumedCount))`.
+     * Purchases are oldest first. Eaten units consume the earliest purchases,
+     * so a later gift is never refunded. Buy 1, eat it, receive 1 as a gift → 0.
+     * A durable with a purchase refunds that first purchase once. A durable with
+     * no purchase (gift or starter) refunds nothing.
+     * The selected amounts are added with [addExactLong]; overflow throws.
      */
     fun plan(holding: LegacyHolding): RefundInstruction? {
         if (!LegacyCatalog.isLegacy(holding.itemId)) return null
         if (holding.quantity <= 0L) return null
         val paid = holding.purchaseAmounts.filter { it > 0L }
         if (paid.isEmpty()) return null
-        val units = if (holding.consumable) {
-            minOf(holding.quantity, paid.size.toLong())
+        val amount = if (holding.consumable) {
+            val consumed = holding.consumedCount.coerceAtLeast(0L)
+            val unconsumed = (paid.size.toLong() - consumed).coerceAtLeast(0L)
+            val units = minOf(holding.quantity, unconsumed)
+            if (units <= 0L) return null
+            val start = consumed.coerceAtMost(paid.size.toLong()).toInt()
+            paid.drop(start).take(units.toInt()).fold(0L, ::addExactLong)
         } else {
-            1L
+            paid.first()
         }
-        if (units <= 0L) return null
-        val amount = paid.take(units.toInt()).sum()
         if (amount <= 0L) return null
         return RefundInstruction(
             userId = holding.userId,
@@ -67,4 +76,13 @@ object CatalogV4RefundPlanner {
 
     fun planAll(holdings: List<LegacyHolding>): List<RefundInstruction> =
         holdings.mapNotNull(::plan)
+}
+
+/** Same overflow check as `Math.addExact` for a `long`. */
+internal fun addExactLong(left: Long, right: Long): Long {
+    val sum = left + right
+    if (((left xor sum) and (right xor sum)) < 0L) {
+        throw ArithmeticException("long overflow")
+    }
+    return sum
 }

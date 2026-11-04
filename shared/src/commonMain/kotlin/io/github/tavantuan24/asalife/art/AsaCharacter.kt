@@ -81,29 +81,62 @@ fun AsaCharacter(
             elapsedMs = elapsed,
             motionAllowed = motionAllowed,
         )
-        val drawnBody = SpriteImageCache.peek(layout.strip.resourceName) ?: body ?: return@Canvas
-        if (layout.strip.resourceName != steady.strip.resourceName) {
-            SpriteImageCache.preload(layout.strip.resourceName)
+        val freshBody = SpriteImageCache.peek(layout.strip.resourceName)
+        val drawLayout: CharacterLayout
+        val drawnBody: ImageBitmap
+        if (freshBody != null) {
+            drawLayout = layout
+            drawnBody = freshBody
+        } else {
+            // Keep the whole steady pose. Mixing the new frame index into the old strip
+            // samples the wrong cell and the wrong height.
+            if (layout.strip.resourceName != steady.strip.resourceName) {
+                SpriteImageCache.preload(layout.strip.resourceName)
+            }
+            val steadyBody = body ?: return@Canvas
+            drawLayout = steady
+            drawnBody = steadyBody
         }
-        val scale = spriteScale(size.width, size.height, layout.strip.frameWidth.toFloat(), layout.strip.frameHeight.toFloat())
-        val drawW = layout.strip.frameWidth * scale
-        val drawH = layout.strip.frameHeight * scale
+        val scale = spriteScale(
+            size.width,
+            size.height,
+            drawLayout.strip.frameWidth.toFloat(),
+            drawLayout.strip.frameHeight.toFloat(),
+        )
+        val drawW = drawLayout.strip.frameWidth * scale
+        val drawH = drawLayout.strip.frameHeight * scale
         val left = (size.width - drawW) / 2f
         val top = size.height - drawH
-        drawStrip(drawnBody, layout.frameIndex, layout.strip.frameWidth, layout.strip.frameHeight, left, top, drawW, drawH)
-        val drawnOverlay = layout.overlay?.let { SpriteImageCache.peek(it.resourceName) ?: overlayBitmap }
-        if (drawnOverlay != null && layout.overlay != null) {
-            val overlayTop = top + layout.overlayOffsetY * scale
-            val overlayH = layout.overlay.frameHeight * scale
+        val quality = spriteFilter(scale)
+        drawStrip(
+            drawnBody,
+            drawLayout.frameIndex,
+            drawLayout.strip.frameWidth,
+            drawLayout.strip.frameHeight,
+            left,
+            top,
+            drawW,
+            drawH,
+            quality,
+        )
+        val overlayStrip = drawLayout.overlay
+        val drawnOverlay = overlayStrip?.let { strip ->
+            SpriteImageCache.peek(strip.resourceName)
+                ?: overlayBitmap?.takeIf { overlayName == strip.resourceName }
+        }
+        if (overlayStrip != null && drawnOverlay != null) {
+            val overlayTop = top + drawLayout.overlayOffsetY * scale
+            val overlayH = overlayStrip.frameHeight * scale
             drawStrip(
                 drawnOverlay,
-                layout.frameIndex.coerceAtMost(layout.overlay.frames - 1),
-                layout.overlay.frameWidth,
-                layout.overlay.frameHeight,
+                drawLayout.frameIndex.coerceAtMost(overlayStrip.frames - 1),
+                overlayStrip.frameWidth,
+                overlayStrip.frameHeight,
                 left,
                 overlayTop,
                 drawW,
                 overlayH,
+                quality,
             )
         }
         if (fxBitmap != null && fx != AsaFx.NONE) {
@@ -114,29 +147,55 @@ fun AsaCharacter(
                 0
             }
             val fxSize = min(size.width, size.height) * 0.34f
-            drawStrip(fxBitmap, fxIndex, 256, 256, size.width - fxSize, size.height * 0.08f, fxSize, fxSize)
+            drawStrip(
+                fxBitmap,
+                fxIndex,
+                256,
+                256,
+                size.width - fxSize,
+                size.height * 0.08f,
+                fxSize,
+                fxSize,
+                spriteFilter(fxSize / 256f),
+            )
         }
         if (foodBitmap != null) {
-            val foodSize = min(drawW, drawH) * 0.28f
+            // Source pixels of the clasped hand, measured up from the feet baseline
+            // so a beret strip (extra pixels above the head) stays aligned.
+            val handX = 248f
+            val handAboveFeet = 132f
+            val foodSize = min(drawW, drawH) * 0.22f
+            val centerX = left + handX * scale
+            val centerY = top + (drawLayout.strip.feetBaselineY - handAboveFeet) * scale
             drawImage(
                 image = foodBitmap,
                 dstOffset = IntOffset(
-                    (left + drawW * 0.56f).roundToInt(),
-                    (top + drawH * 0.58f).roundToInt(),
+                    (centerX - foodSize * 0.45f).roundToInt(),
+                    (centerY - foodSize * 0.55f).roundToInt(),
                 ),
                 dstSize = IntSize(foodSize.roundToInt().coerceAtLeast(1), foodSize.roundToInt().coerceAtLeast(1)),
-                filterQuality = FilterQuality.None,
+                filterQuality = quality,
             )
         }
     }
 }
 
+/**
+ * One scale for every strip. Body strips are 384 tall and beret strips are 448;
+ * flooring each height on its own makes Asa jump (880/384 → 2, 880/448 → 1).
+ * The fit always uses [AsaSpriteRegistry.BERET_HEIGHT]. [frameHeight] is only
+ * checked so a bad strip still fails closed.
+ */
 fun spriteScale(viewWidth: Float, viewHeight: Float, frameWidth: Float, frameHeight: Float): Float {
     if (viewWidth <= 0f || viewHeight <= 0f || frameWidth <= 0f || frameHeight <= 0f) return 1f
-    val fit = min(viewWidth / frameWidth, viewHeight / frameHeight)
+    val referenceHeight = AsaSpriteRegistry.BERET_HEIGHT.toFloat()
+    val fit = min(viewWidth / frameWidth, viewHeight / referenceHeight)
     val whole = floor(fit)
     return if (whole >= 1f) whole else fit
 }
+
+private fun spriteFilter(scale: Float): FilterQuality =
+    if (scale >= 1f && scale == floor(scale)) FilterQuality.None else FilterQuality.High
 
 @Composable
 fun AsaSpritePreview(
@@ -149,7 +208,7 @@ fun AsaSpritePreview(
     val bitmap = rememberSprite(resourceName) {}
     Canvas(modifier) {
         val image = bitmap ?: return@Canvas
-        drawStrip(image, frameIndex, frameWidth, frameHeight, 0f, 0f, size.width, size.height)
+        drawStrip(image, frameIndex, frameWidth, frameHeight, 0f, 0f, size.width, size.height, FilterQuality.None)
     }
 }
 
@@ -192,6 +251,7 @@ private fun DrawScope.drawStrip(
     top: Float,
     drawW: Float,
     drawH: Float,
+    quality: FilterQuality,
 ) {
     val index = frameIndex.coerceAtLeast(0)
     drawImage(
@@ -200,6 +260,6 @@ private fun DrawScope.drawStrip(
         srcSize = IntSize(frameWidth, frameHeight),
         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
         dstSize = IntSize(drawW.roundToInt().coerceAtLeast(1), drawH.roundToInt().coerceAtLeast(1)),
-        filterQuality = FilterQuality.None,
+        filterQuality = quality,
     )
 }

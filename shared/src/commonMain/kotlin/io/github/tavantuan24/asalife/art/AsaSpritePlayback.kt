@@ -38,9 +38,11 @@ object AsaSpritePlayback {
      * - happy and tap: wave
      * - talking: talking
      * - celebrating and purchase: celebrate
-     * - eating: talking, plus the hearts effect
+     * - eating: the talking strip, but only the chew visemes (closed and O).
+     *   Talking's still pose is the E smile, so eating must not hold that frame.
+     *   Hearts play on top. The pack has no separate eating strip.
      * A frozen frame uses a pose that is visibly that strip (open mouth, raised arm, jump),
-     * not the neutral first frame.
+     * not the neutral first frame. Eating holds the round O mouth.
      */
     fun stripState(expression: AsaExpression, phase: AsaReactionPhase): AsaStripState = when (phase) {
         AsaReactionPhase.EATING -> AsaStripState.TALKING
@@ -114,6 +116,9 @@ object AsaSpritePlayback {
         motionAllowed: Boolean,
     ): Played {
         val safeElapsed = elapsedMs.coerceAtLeast(0L)
+        if (phase == AsaReactionPhase.EATING) {
+            return Played(AsaStripState.TALKING, safeElapsed, holdFrame = chewFrame(safeElapsed, motionAllowed))
+        }
         if (phase == AsaReactionPhase.REST && expression == AsaExpression.SLEEPY) {
             // TEMP mapping (D5): hold the closed-eye frame of blink.
             return Played(AsaStripState.BLINK, safeElapsed, holdFrame = 2)
@@ -128,5 +133,18 @@ object AsaSpritePlayback {
             }
         }
         return Played(stripState(expression, phase), safeElapsed, holdFrame = null)
+    }
+
+    /**
+     * Chew cycle on the talking strip. Visemes: closed = 0, E smile = 2, O = 3.
+     * A still eat holds O so it is not the same smile talking freezes on.
+     */
+    private fun chewFrame(elapsedMs: Long, motionAllowed: Boolean): Int {
+        val closed = AsaSpriteRegistry.TALKING_VISEMES.getValue("closed")
+        val round = AsaSpriteRegistry.TALKING_VISEMES.getValue("O")
+        if (!motionAllowed) return round
+        val frameMs = (1000L / 8).coerceAtLeast(1L)
+        val step = (elapsedMs / frameMs).toInt()
+        return if (step % 2 == 0) closed else round
     }
 }

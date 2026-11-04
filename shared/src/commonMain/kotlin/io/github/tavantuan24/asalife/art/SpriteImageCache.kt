@@ -15,7 +15,11 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 object SpriteImageCache {
-    const val MAX_ENTRIES = 6
+    /**
+     * Body, glasses, an effect, food, the idle/blink preload pair, and the strip
+     * being swapped in can all be live together. Six entries evicts that set.
+     */
+    const val MAX_ENTRIES = 10
 
     private val cache = mutableMapOf<String, ImageBitmap>()
     private val order = ArrayDeque<String>()

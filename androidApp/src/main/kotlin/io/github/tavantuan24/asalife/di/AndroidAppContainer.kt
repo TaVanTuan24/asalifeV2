@@ -45,6 +45,7 @@ class AndroidAppContainer(
         context = context,
         databaseFile = databaseFile,
         queryContext = queryContext,
+        time = timeEnvironment,
     )
     val profileRepository: ProfileRepository = RoomProfileRepository(database, timeEnvironment)
     val questRepository: QuestRepository = RoomQuestRepository(database, timeEnvironment)

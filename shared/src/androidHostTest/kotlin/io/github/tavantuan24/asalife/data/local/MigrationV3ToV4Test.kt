@@ -109,7 +109,7 @@ class MigrationV3ToV4Test {
         assertEquals("CLAIMED", database.questDao().findAttemptByKey(SchemaDatabaseFixture.V3_LEGACY, "wake", "2026-11-03", 1)?.status)
         val freshFile = File(fixture.directory, "fresh-v4.db")
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val fresh = createAndroidDatabase(context, freshFile, Dispatchers.IO)
+        val fresh = createAndroidDatabase(context, freshFile, Dispatchers.IO, fixture.time)
         fresh.profileDao().profileCount()
         assertEquals(schemaSignature(fresh), schemaSignature(database))
         fresh.close()
@@ -147,7 +147,7 @@ class MigrationV3ToV4Test {
         }
         assertEquals(3L, SchemaDatabaseFixture.queryLong(file, "PRAGMA user_version"))
         assertEquals(listOf("outfit_sakura"), SchemaDatabaseFixture.queryTexts(file, "SELECT equippedOutfitId FROM companion_states WHERE userId = 'profile-v3'"))
-        val recovered = createAndroidDatabase(context, file, Dispatchers.IO)
+        val recovered = createAndroidDatabase(context, file, Dispatchers.IO, fixture.time)
         assertEquals(50L, recovered.walletDao().balance(SchemaDatabaseFixture.V3_LEGACY))
         assertEquals(null, recovered.companionDao().find(SchemaDatabaseFixture.V3_LEGACY)?.equippedOutfitId)
         assertEquals(4L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
@@ -169,7 +169,7 @@ class MigrationV3ToV4Test {
         created.close()
         val migrated = helper.runMigrationsAndValidate(
             4,
-            listOf(Migration1To2, Migration2To3, Migration3To4),
+            listOf(Migration1To2, Migration2To3, Migration3To4(fixture.time)),
         )
         val refunds = migrated.rows(
             "SELECT sourceId || ':' || amountSigned FROM wallet_transactions WHERE userId = 'profile-v3' AND type = 'REFUND' ORDER BY sourceId",
@@ -188,6 +188,36 @@ class MigrationV3ToV4Test {
             migrated.rows("SELECT itemId FROM inventory_entries WHERE userId = 'profile-v3'"),
         )
         migrated.close()
+    }
+
+    @Test
+    fun partlyEatenFood_atUpdate_refundsUnconsumedPurchasesOnly() = runBlocking {
+        SchemaDatabaseFixture.createVersion(fixture.databaseFile, 3)
+        val seed = BundledSQLiteDriver().open(fixture.databaseFile.absolutePath)
+        try {
+            seed.execSQL("PRAGMA foreign_keys = ON")
+            seed.execSQL("INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('eater', 'Asa', 'UNSET', 1700000000000)")
+            seed.execSQL("INSERT INTO user_profiles (id, displayName, preferredMode, createdAt) VALUES ('gifted', 'Asa', 'UNSET', 1700000000000)")
+            seed.execSQL("INSERT INTO shop_items (id, type, name, price, assetKey, isConsumable, enabled) VALUES ('food_onigiri', 'FOOD', 'Cơm nắm', 45, 'food.onigiri.v1', 1, 1)")
+            seed.execSQL("INSERT INTO shop_items (id, type, name, price, assetKey, isConsumable, enabled) VALUES ('food_cookie', 'FOOD', 'Bánh quy', 30, 'food.cookie.v1', 1, 1)")
+            seed.execSQL("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('eater', 'food_onigiri', 2)")
+            seed.execSQL("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('gifted', 'food_cookie', 1)")
+            seed.execSQL("INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('p1', 'eater', 'PURCHASE', -30, 'SHOP_ITEM', 'food_onigiri', 1700000001000, 'purchase:eater:1')")
+            seed.execSQL("INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('p2', 'eater', 'PURCHASE', -45, 'SHOP_ITEM', 'food_onigiri', 1700000002000, 'purchase:eater:2')")
+            seed.execSQL("INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('p3', 'eater', 'PURCHASE', -60, 'SHOP_ITEM', 'food_onigiri', 1700000003000, 'purchase:eater:3')")
+            seed.execSQL("INSERT INTO wallet_transactions (id, userId, type, amountSigned, sourceType, sourceId, createdAt, idempotencyKey) VALUES ('g1', 'gifted', 'PURCHASE', -30, 'SHOP_ITEM', 'food_cookie', 1700000001000, 'purchase:gifted:1')")
+            seed.execSQL("INSERT INTO item_consumptions (userId, operationId, itemId, createdAt) VALUES ('eater', 'eat-1', 'food_onigiri', 1700000004000)")
+            seed.execSQL("INSERT INTO item_consumptions (userId, operationId, itemId, createdAt) VALUES ('gifted', 'eat-1', 'food_cookie', 1700000004000)")
+        } finally {
+            seed.close()
+        }
+        fixture.epochMillis = 1_800_000_000_000L
+        val database = fixture.open()
+        val eatenRefunds = database.walletDao().history("eater").filter { it.type == "REFUND" }
+        assertEquals(listOf(105L), eatenRefunds.map { it.amountSigned })
+        assertEquals(listOf(1_800_000_000_000L), eatenRefunds.map { it.createdAt })
+        assertEquals(emptyList(), database.walletDao().history("gifted").filter { it.type == "REFUND" })
+        database.close()
     }
 }
 

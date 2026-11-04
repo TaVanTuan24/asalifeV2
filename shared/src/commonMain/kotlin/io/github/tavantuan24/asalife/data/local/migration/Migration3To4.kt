@@ -7,14 +7,16 @@ import io.github.tavantuan24.asalife.data.local.CatalogV4RefundPlanner
 import io.github.tavantuan24.asalife.data.local.LegacyCatalog
 import io.github.tavantuan24.asalife.data.local.LegacyHolding
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
-import kotlin.time.Clock
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-object Migration3To4 : Migration(3, 4) {
+class Migration3To4(
+    private val time: TimeEnvironment,
+) : Migration(3, 4) {
     @OptIn(ExperimentalUuidApi::class)
     override fun migrate(connection: SQLiteConnection) {
-        val createdAt = Clock.System.now().toEpochMilliseconds()
+        val createdAt = time.snapshot().instant.toEpochMilliseconds()
         rebuildCompanion(connection)
         connection.execSQL("ALTER TABLE `shop_items` ADD COLUMN `roomSlot` TEXT")
         connection.execSQL(
@@ -80,6 +82,20 @@ object Migration3To4 : Migration(3, 4) {
     private fun refundLegacyInventory(connection: SQLiteConnection, createdAt: Long) {
         val placeholders = LegacyCatalog.ids.joinToString(",") { "?" }
         val purchases = mutableMapOf<Pair<String, String>, MutableList<Long>>()
+        val consumed = mutableMapOf<Pair<String, String>, Long>()
+        connection.prepare(
+            """
+            SELECT userId, itemId, COUNT(*)
+            FROM item_consumptions
+            WHERE itemId IN ($placeholders)
+            GROUP BY userId, itemId
+            """.trimIndent(),
+        ).use { statement ->
+            LegacyCatalog.ids.forEachIndexed { index, id -> statement.bindText(index + 1, id) }
+            while (statement.step()) {
+                consumed[statement.getText(0) to statement.getText(1)] = statement.getLong(2)
+            }
+        }
         connection.prepare(
             """
             SELECT userId, sourceId, amountSigned
@@ -114,6 +130,7 @@ object Migration3To4 : Migration(3, 4) {
                     quantity = statement.getLong(2),
                     consumable = statement.getLong(3) != 0L,
                     purchaseAmounts = purchases[userId to itemId].orEmpty(),
+                    consumedCount = consumed[userId to itemId] ?: 0L,
                 )
             }
         }

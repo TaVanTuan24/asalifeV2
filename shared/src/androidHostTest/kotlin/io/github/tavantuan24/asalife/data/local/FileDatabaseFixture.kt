@@ -39,6 +39,7 @@ class FileDatabaseFixture : Closeable {
             context = context,
             databaseFile = databaseFile,
             queryContext = Dispatchers.IO,
+            time = time,
         )
         databases += database
         return database
@@ -51,7 +52,7 @@ class FileDatabaseFixture : Closeable {
             name = databaseFile.absolutePath,
         ).setDriver(driver)
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4(time))
             .build()
         databases += database
         return database

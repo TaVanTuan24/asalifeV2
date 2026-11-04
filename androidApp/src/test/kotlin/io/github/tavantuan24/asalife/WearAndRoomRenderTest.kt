@@ -41,25 +41,33 @@ class WearAndRoomRenderTest {
 
     @Test
     fun glassesOnly_andBeretWithGlasses_matchGoldens() {
-        show(eyewear = true, beret = false)
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_glasses_only_light.png")
-        show(eyewear = true, beret = true)
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_beret_glasses_light.png")
+        show(eyewear = true, beret = false, dark = false, file = "s2_glasses_only_light.png")
+        show(eyewear = true, beret = false, dark = true, file = "s2_glasses_only_dark.png")
+        show(eyewear = true, beret = true, dark = false, file = "s2_beret_glasses_light.png")
+        show(eyewear = true, beret = true, dark = true, file = "s2_beret_glasses_dark.png")
     }
 
     @Test
     fun roomDecorCounts_matchGoldens() {
-        showDecor(emptyList(), "s2_room_decor_0.png")
+        showDecor(emptyList(), "s2_room_decor_0.png", dark = false)
+        showDecor(emptyList(), "s2_room_decor_0_dark.png", dark = true)
         showDecor(
             listOf(RoomSlot.LAMP, RoomSlot.VASE, RoomSlot.TEDDY),
             "s2_room_decor_3.png",
+            dark = false,
         )
-        showDecor(RoomSlot.entries.toList(), "s2_room_decor_5.png")
+        showDecor(
+            listOf(RoomSlot.LAMP, RoomSlot.VASE, RoomSlot.TEDDY),
+            "s2_room_decor_3_dark.png",
+            dark = true,
+        )
+        showDecor(RoomSlot.entries.toList(), "s2_room_decor_5.png", dark = false)
+        showDecor(RoomSlot.entries.toList(), "s2_room_decor_5_dark.png", dark = true)
     }
 
-    private fun show(eyewear: Boolean, beret: Boolean) {
+    private fun show(eyewear: Boolean, beret: Boolean, dark: Boolean, file: String) {
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(
@@ -86,12 +94,13 @@ class WearAndRoomRenderTest {
             }
         }
         composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$file")
     }
 
-    private fun showDecor(slots: List<RoomSlot>, file: String) {
+    private fun showDecor(slots: List<RoomSlot>, file: String, dark: Boolean) {
         val decor = slots.map(::equipped)
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(

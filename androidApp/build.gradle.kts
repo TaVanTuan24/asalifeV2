@@ -51,10 +51,35 @@ android {
     }
 
     // packaging.resources.excludes applies to Java resources, not assets/.
-    // Compose multiplatform ships WebP/OGG as assets, so WAV and 1024px names are
-    // also dropped here. master/ and previews/ are not in any source set.
+    // Compose multiplatform ships WebP/OGG as assets. Assignment replaces AGP's
+    // default list, so the defaults are kept and the extra tokens are appended.
     androidResources {
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.wav:!*_1024*"
+        val agpDefault = ignoreAssetsPattern?.takeIf { it.isNotBlank() }
+            ?: "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+        val tokens = agpDefault.split(':').filter { it.isNotEmpty() }.toMutableList()
+        // PatternBasedFileFilter allows one wildcard: a leading * means "ends with",
+        // a trailing * means "starts with". !* _1024* therefore does not mean "contains".
+        // The suffix tokens are what actually drop composeResources masters.
+        listOf(
+            "!*.wav",
+            "!*_1024*",
+            "!*_1024.png",
+            "!*_1024.webp",
+            "!*_1024.jpg",
+            "!*_1024.jpeg",
+            "!*_1024.bin",
+            "!*_1024.wav",
+        ).forEach { token ->
+            if (token !in tokens) tokens += token
+        }
+        ignoreAssetsPattern = tokens.joinToString(":")
+        val pattern = ignoreAssetsPattern.orEmpty()
+        check(
+            pattern.contains("<dir>_*") &&
+                pattern.contains("!.svn") &&
+                pattern.contains("!*.wav") &&
+                pattern.contains("!*_1024*"),
+        ) { "ignoreAssetsPattern dropped AGP defaults or the extra filters: $pattern" }
     }
 
     val keyPropsFile = rootProject.file("key.properties")
@@ -165,6 +190,7 @@ tasks.withType<Test>().configureEach {
     val sqliteDir = layout.buildDirectory.dir("host-sqlite").get().asFile.absolutePath
     systemProperty("androidx.sqlite.driver.bundled.path", sqliteDir)
     systemProperty("androidx.sqlite.driver.bundled.name", "libsqliteJni.so")
+    systemProperty("asalife.sprites.blockLoads", "true")
     doFirst {
         val recordRequested = providers.gradleProperty("roborazzi.test.record").orNull == "true"
         val pluginRecord = systemProperties["roborazzi.test.record"]?.toString() == "true"
