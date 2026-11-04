@@ -29,7 +29,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
+import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
@@ -231,7 +231,9 @@ fun AppNavGraph(
                 )
             }
             composable<Chat> { ChatScreen() }
-            composable<Alarms> { AlarmsScreen(onBack = { navController.popBackStack() }) }
+            composable<Alarms> {
+                AlarmsRoute(container = container, onBack = { navController.popBackStack() })
+            }
             composable<Settings> { entry ->
                 val repository = container.settingsRepository
                 if (repository == null) {

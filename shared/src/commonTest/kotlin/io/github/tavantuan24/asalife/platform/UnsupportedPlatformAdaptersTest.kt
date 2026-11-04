@@ -17,6 +17,8 @@ class UnsupportedPlatformAdaptersTest {
             val capability = scheduler.capability()
             assertTrue(capability is AlarmCapability.Unavailable)
             assertEquals(reason, (capability as AlarmCapability.Unavailable).reason)
+            val snooze = scheduler.scheduleSnooze("alarm-1", 0L, 0L)
+            assertTrue(snooze is ScheduleResult.Unsupported)
             scheduler.cancel("alarm-1")
         }
     }

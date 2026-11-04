@@ -19,7 +19,11 @@ sealed interface ScheduleResult {
 
     data object MissingConsent : ScheduleResult
 
-    data class Success(val alarmId: String) : ScheduleResult
+    data class Success(
+        val alarmId: String,
+        val capability: AlarmCapability,
+        val triggerAtEpochMillis: Long?,
+    ) : ScheduleResult
 
     data class Failure(val detail: String) : ScheduleResult
 }

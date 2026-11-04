@@ -5,6 +5,12 @@ class UnsupportedAlarmScheduler(
 ) : AlarmScheduler {
     override suspend fun schedule(rule: AlarmRule): ScheduleResult = ScheduleResult.Unsupported(reason)
 
+    override suspend fun scheduleSnooze(
+        alarmId: String,
+        triggerAtEpochMillis: Long,
+        originEpochMillis: Long,
+    ): ScheduleResult = ScheduleResult.Unsupported(reason)
+
     override suspend fun cancel(alarmId: String) = Unit
 
     override fun capability(): AlarmCapability = AlarmCapability.Unavailable(reason)

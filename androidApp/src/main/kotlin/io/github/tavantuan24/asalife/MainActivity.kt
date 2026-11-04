@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.di.AndroidTimeChanges
 
@@ -19,7 +20,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as AsaLifeApplication).appContainer
+        val app = application as AsaLifeApplication
+        val container = app.appContainer
+        (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
         setContent {
             val controller = rememberNavController()
             SideEffect { navController = controller }
