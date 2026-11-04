@@ -60,3 +60,9 @@ Original Compose drawings for the ten shop items and the default room. They are 
 | Default room | room.default.v1 | Warm floor and wall behind Asa |
 
 Source files: `shared/src/commonMain/kotlin/io/github/tavantuan24/asalife/art/AsaCharacter.kt`, `ShopItemArtwork.kt`, and `AsaRoom.kt`.
+
+## Sprint 2.5 asset pack v3
+
+Runtime art is the WebP and OGG subset of `art/asalife_assets_v3/`, copied by `scripts/sync-assets.sh` into Compose resources. Master PNGs, WAVs, and previews stay outside the APK. The only master files copied into the app are the density launcher icons under `master/ui/android_res/`.
+
+License notes for the pack, including the owner's source art and the generated beret, glasses, room patches, and placeholder beeps, are in `art/asalife_assets_v3/LICENSE_NOTES.md`. Do not edit files inside that directory from the app. The free default look is `outfit.default.v1` when no outfit is equipped. Purchasable items use the asset keys in `ShopSeeds`.

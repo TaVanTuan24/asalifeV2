@@ -12,4 +12,5 @@ data class ShopItemEntity(
     val assetKey: String,
     val isConsumable: Boolean,
     val enabled: Boolean,
+    val roomSlot: String? = null,
 )

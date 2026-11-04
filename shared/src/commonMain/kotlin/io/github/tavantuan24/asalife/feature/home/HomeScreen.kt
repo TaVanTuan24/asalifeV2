@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.asa_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_celebrating_description
@@ -31,7 +33,11 @@ import io.github.tavantuan24.asalife.resources.asa_idle_description
 import io.github.tavantuan24.asalife.resources.asa_outfit_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_sleepy_description
 import io.github.tavantuan24.asalife.resources.asa_talking_description
+import io.github.tavantuan24.asalife.resources.alarm_icon_description
 import io.github.tavantuan24.asalife.resources.coin_balance
+import io.github.tavantuan24.asalife.resources.coin_icon_description
+import io.github.tavantuan24.asalife.resources.home_eyewear
+import io.github.tavantuan24.asalife.resources.settings_icon_description
 import io.github.tavantuan24.asalife.resources.data_error
 import io.github.tavantuan24.asalife.resources.empty_profile
 import io.github.tavantuan24.asalife.resources.home_accessory
@@ -43,6 +49,7 @@ import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.title_alarms
 import io.github.tavantuan24.asalife.resources.title_settings
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -119,12 +126,19 @@ private fun HomeContent(
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    Text(
-        text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.testTag("coin_balance"),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Image(
+            painter = painterResource(artDrawable("icon_asa_coin_256")),
+            contentDescription = stringResource(Res.string.coin_icon_description),
+            modifier = Modifier.size(28.dp),
+        )
+        Text(
+            text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.testTag("coin_balance"),
+        )
+    }
     state.equippedOutfitName?.let { name ->
         Text(
             text = stringResource(Res.string.home_outfit, name),
@@ -139,7 +153,17 @@ private fun HomeContent(
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
-    state.equippedDecorationName?.let { name ->
+    state.equippedEyewearName?.let { name ->
+        Text(
+            text = stringResource(Res.string.home_eyewear, name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+    val decorationLines = state.equippedDecorations.map { it.name }.ifEmpty {
+        listOfNotNull(state.equippedDecorationName)
+    }
+    decorationLines.forEach { name ->
         Text(
             text = stringResource(Res.string.home_decoration, name),
             style = MaterialTheme.typography.bodyLarge,
@@ -155,6 +179,9 @@ private fun HomeContent(
             outfitName = state.equippedOutfitName,
             accessoryName = state.equippedAccessoryName,
             decorationName = state.equippedDecorationName,
+            eyewearAssetKey = state.equippedEyewearAssetKey,
+            eyewearName = state.equippedEyewearName,
+            decorations = state.equippedDecorations,
             foodName = null,
             onTap = onTapAsa,
             motionAllowed = motionAllowed,
@@ -164,6 +191,7 @@ private fun HomeContent(
             expression = expression,
             outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
             accessoryAssetKey = state.equippedAccessoryAssetKey,
+            eyewearAssetKey = state.equippedEyewearAssetKey,
             modifier = Modifier
                 .size(width = 220.dp, height = 260.dp)
                 .testTag("asa_character"),
@@ -184,12 +212,22 @@ private fun HomeContent(
             onClick = onOpenAlarms,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
+            Image(
+                painter = painterResource(artDrawable("icon_alarm_256")),
+                contentDescription = stringResource(Res.string.alarm_icon_description),
+                modifier = Modifier.size(20.dp),
+            )
             Text(stringResource(Res.string.title_alarms))
         }
         Button(
             onClick = onOpenSettings,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
+            Image(
+                painter = painterResource(artDrawable("icon_settings_256")),
+                contentDescription = stringResource(Res.string.settings_icon_description),
+                modifier = Modifier.size(20.dp),
+            )
             Text(stringResource(Res.string.title_settings))
         }
     }

@@ -65,7 +65,7 @@ class InventoryViewModelTest {
             viewModel.retry()
             runCurrent()
             assertTrue(viewModel.state.value is InventoryUiState.Content)
-            viewModel.consume("food_cookie")
+            viewModel.consume("food_bento")
             runCurrent()
             assertTrue(viewModel.state.value is InventoryUiState.Content)
             assertEquals(2L, (viewModel.state.value as InventoryUiState.Content).inventory.single().quantity)
@@ -88,12 +88,12 @@ class InventoryViewModelTest {
             runCurrent()
             viewModel.onResume()
             runCurrent()
-            repeat(5) { viewModel.consume("food_cookie") }
+            repeat(5) { viewModel.consume("food_bento") }
             runCurrent()
             assertEquals(1, calls.size)
             assertNull(viewModel.character.value.bubbleLine)
             assertEquals(2L, (viewModel.state.value as InventoryUiState.Content).inventory.single().quantity)
-            hold.complete(ConsumeResult.Consumed(calls.single(), "food_cookie"))
+            hold.complete(ConsumeResult.Consumed(calls.single(), "food_bento"))
             shop.value = cookieShop(1)
             runCurrent()
             assertEquals(1L, (viewModel.state.value as InventoryUiState.Content).inventory.single().quantity)
@@ -137,14 +137,14 @@ class InventoryViewModelTest {
             }
             val viewModel = direct(shops, handle)
             runCurrent()
-            viewModel.consume("food_cookie")
+            viewModel.consume("food_bento")
             runCurrent()
             assertEquals(1, calls.size)
             fail.complete(Unit)
             runCurrent()
             assertTrue(viewModel.state.value is InventoryUiState.Error)
             val operation = handle.get<String>(InventoryViewModel.KEY_OP)
-            viewModel.consume("food_onigiri")
+            viewModel.consume("food_latte")
             runCurrent()
             assertEquals(1, calls.size)
             viewModel.retry()
@@ -161,13 +161,13 @@ class InventoryViewModelTest {
         try {
             val operation = "33333333-3333-4333-8333-333333333333"
             val handle = SavedStateHandle()
-            handle[InventoryViewModel.KEY_ITEM] = "food_cookie"
+            handle[InventoryViewModel.KEY_ITEM] = "food_bento"
             handle[InventoryViewModel.KEY_OP] = operation
             val calls = mutableListOf<String>()
             val shop = MutableStateFlow(cookieShop(1))
             val viewModel = model(shop, handle) { _, op ->
                 calls += op
-                ConsumeResult.AlreadyConsumed(op, "food_cookie")
+                ConsumeResult.AlreadyConsumed(op, "food_bento")
             }
             runCurrent()
             assertEquals(emptyList<String>(), calls)
@@ -183,11 +183,11 @@ class InventoryViewModelTest {
         }
     }
 
-    private fun cookie(quantity: Long) = InventoryItem("food_cookie", "Bánh quy", ItemType.FOOD, "food.cookie.v1", quantity, false)
+    private fun cookie(quantity: Long) = InventoryItem("food_bento", "Cơm hộp", ItemType.FOOD, "food.bento.v1", quantity, false)
 
     private fun cookieShop(quantity: Long) = ShopSnapshot(
         20L,
-        listOf(ShopItem("food_cookie", ItemType.FOOD, "Bánh quy", 30L, "food.cookie.v1", true, true, quantity)),
+        listOf(ShopItem("food_bento", ItemType.FOOD, "Cơm hộp", 30L, "food.bento.v1", true, true, quantity)),
         listOf(cookie(quantity)),
         CompanionEquipment(),
     )

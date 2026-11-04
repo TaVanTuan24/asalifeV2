@@ -38,33 +38,33 @@ class CallerCancellationTest {
     fun ordinaryJobCancelWhileWaitingForWriter_doesNotCommitPurchaseOrConsume() = runBlocking {
         val (database, userId) = fixture.seededDatabase()
         database.exec(
-            "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_cookie', 1)",
+            "INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_bento', 1)",
         )
         val beforeHistory = database.walletDao().history(userId)
         val beforeBalance = database.walletDao().balance(userId)
         assertEquals(50L, beforeBalance)
         val purchaseOp = Uuid.random().toString()
         cancelWhileWaiting(database) {
-            fixture.shop(database).purchase(userId, "food_cookie", purchaseOp)
+            fixture.shop(database).purchase(userId, "food_bento", purchaseOp)
         }
         assertEquals(beforeHistory, database.walletDao().history(userId))
         assertEquals(beforeBalance, database.walletDao().balance(userId))
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(0, database.itemConsumptionDao().count())
-        assertTrue(fixture.shop(database).purchase(userId, "food_cookie", purchaseOp) is PurchaseResult.Purchased)
-        assertEquals(2L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).purchase(userId, "food_bento", purchaseOp) is PurchaseResult.Purchased)
+        assertEquals(2L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(20L, database.walletDao().balance(userId))
 
         val consumeOp = Uuid.random().toString()
         val historyAfterPurchase = database.walletDao().history(userId)
         cancelWhileWaiting(database) {
-            fixture.shop(database).consume(userId, "food_cookie", consumeOp)
+            fixture.shop(database).consume(userId, "food_bento", consumeOp)
         }
-        assertEquals(2L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(2L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(0, database.itemConsumptionDao().count())
         assertEquals(historyAfterPurchase, database.walletDao().history(userId))
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", consumeOp) is ConsumeResult.Consumed)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", consumeOp) is ConsumeResult.Consumed)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(1, database.itemConsumptionDao().count())
     }
 

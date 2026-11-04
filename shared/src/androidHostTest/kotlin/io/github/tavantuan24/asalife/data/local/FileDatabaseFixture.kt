@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.sqlite.SQLiteDriver
 import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
+import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
@@ -50,7 +51,7 @@ class FileDatabaseFixture : Closeable {
             name = databaseFile.absolutePath,
         ).setDriver(driver)
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, Migration2To3)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
             .build()
         databases += database
         return database

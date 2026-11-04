@@ -10,6 +10,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
+import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlin.test.assertEquals
@@ -50,10 +51,10 @@ class Migration1To2Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, gift.createdAt)
         assertEquals(50L, database.walletDao().balance(profile.id))
         val version = database.useWriterConnection { it.longOf("PRAGMA user_version") }
-        assertEquals(3L, version) // current factory target is v3; historical 1->2 is exercised directly
+        assertEquals(4L, version)
         fixture.repository(database).initialize()
         assertEquals(3, database.questDao().definitionCount())
-        assertEquals(10, database.shopDao().itemCount())
+        assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
         assertEquals(50L, database.walletDao().balance(profile.id))
@@ -99,7 +100,7 @@ class Migration1To2Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(failing, Migration2To3)
+            .addMigrations(failing, Migration2To3, Migration3To4)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -119,7 +120,7 @@ class Migration1To2Test {
         kotlin.test.assertNotNull(profile)
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, profile.id)
         assertEquals(50L, recovered.walletDao().balance(profile.id))
-        assertEquals(3L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(4L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

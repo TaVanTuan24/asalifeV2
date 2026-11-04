@@ -44,6 +44,12 @@ android {
         abortOnError = true
     }
 
+    packaging {
+        resources {
+            excludes += listOf("**/*.wav", "**/master/**", "**/previews/**", "**/*_1024*")
+        }
+    }
+
     val keyPropsFile = rootProject.file("key.properties")
     if (keyPropsFile.isFile) {
         val props = Properties()
@@ -124,6 +130,15 @@ val extractHostSqlite = tasks.register("extractHostSqlite") {
             }
         }
     }
+}
+
+tasks.register<Exec>("checkApkContents") {
+    group = "verification"
+    description = "Fails if the debug APK contains master art, WAV, previews, 1024px exports, or PNGs outside mipmap."
+    val apk = layout.buildDirectory.file("outputs/apk/debug/androidApp-debug.apk")
+    inputs.file(apk)
+    dependsOn("assembleDebug")
+    commandLine("python3", rootProject.file("scripts/check-apk-contents.py").absolutePath, apk.get().asFile.absolutePath)
 }
 
 tasks.withType<Test>().configureEach {

@@ -40,12 +40,12 @@ class ConsumeItemTest {
         val (database, userId) = ownedCookie(2)
         val before = database.walletDao().history(userId)
         val operation = Uuid.random().toString()
-        val result = fixture.shop(database).consume(userId, "food_cookie", operation)
+        val result = fixture.shop(database).consume(userId, "food_bento", operation)
         assertTrue(result is ConsumeResult.Consumed)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(before, database.walletDao().history(userId))
         val receipt = database.itemConsumptionDao().find(userId, operation)
-        assertEquals("food_cookie", receipt?.itemId)
+        assertEquals("food_bento", receipt?.itemId)
         assertEquals(userId, receipt?.userId)
         assertEquals(fixture.epochMillis, receipt?.createdAt)
     }
@@ -54,16 +54,16 @@ class ConsumeItemTest {
     fun zeroMissingNonFoodAndInvalidOperations_neverMutateAnything() = runBlocking {
         val (database, userId) = ownedCookie(0)
         val before = database.walletDao().history(userId)
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", Uuid.random().toString()) is ConsumeResult.OutOfStock)
-        database.exec("DELETE FROM inventory_entries WHERE itemId = 'food_cookie'")
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", Uuid.random().toString()) is ConsumeResult.OutOfStock)
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", Uuid.random().toString()) is ConsumeResult.OutOfStock)
+        database.exec("DELETE FROM inventory_entries WHERE itemId = 'food_bento'")
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", Uuid.random().toString()) is ConsumeResult.OutOfStock)
         assertTrue(fixture.shop(database).consume(userId, "missing", Uuid.random().toString()) is ConsumeResult.InvalidItem)
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", "not-a-uuid") is ConsumeResult.InvalidOperation)
-        assertTrue(fixture.shop(database).consume("other-user", "food_cookie", Uuid.random().toString()) is ConsumeResult.InvalidOperation)
-        assertTrue(fixture.shop(database).consume(userId, "accessory_bow", Uuid.random().toString()) is ConsumeResult.NotConsumable)
-        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'food_cookie'")
-        database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_cookie', 1)")
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", Uuid.random().toString()) is ConsumeResult.Consumed)
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", "not-a-uuid") is ConsumeResult.InvalidOperation)
+        assertTrue(fixture.shop(database).consume("other-user", "food_bento", Uuid.random().toString()) is ConsumeResult.InvalidOperation)
+        assertTrue(fixture.shop(database).consume(userId, "accessory_beret", Uuid.random().toString()) is ConsumeResult.NotConsumable)
+        database.exec("UPDATE shop_items SET enabled = 0 WHERE id = 'food_bento'")
+        database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_bento', 1)")
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", Uuid.random().toString()) is ConsumeResult.Consumed)
         assertEquals(before, database.walletDao().history(userId))
     }
 
@@ -77,7 +77,7 @@ class ConsumeItemTest {
             async(Dispatchers.IO) {
                 started.incrementAndGet()
                 ready.await()
-                fixture.shop(database).consume(userId, "food_cookie", operation)
+                fixture.shop(database).consume(userId, "food_bento", operation)
             }
         }
         while (started.get() < 10) yield()
@@ -85,8 +85,8 @@ class ConsumeItemTest {
         val finished = results.awaitAll()
         assertEquals(1, finished.count { it is ConsumeResult.Consumed })
         assertEquals(9, finished.count { it is ConsumeResult.AlreadyConsumed })
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
-        assertTrue(fixture.shop(database).consume(userId, "food_onigiri", operation) is ConsumeResult.InvalidOperation)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
+        assertTrue(fixture.shop(database).consume(userId, "food_latte", operation) is ConsumeResult.InvalidOperation)
     }
 
     @Test
@@ -96,17 +96,17 @@ class ConsumeItemTest {
         val ready = CompletableDeferred<Unit>()
         val started = AtomicInteger()
         val left = async(Dispatchers.IO) {
-            started.incrementAndGet(); ready.await(); fixture.shop(first).consume(userId, "food_cookie", Uuid.random().toString())
+            started.incrementAndGet(); ready.await(); fixture.shop(first).consume(userId, "food_bento", Uuid.random().toString())
         }
         val right = async(Dispatchers.IO) {
-            started.incrementAndGet(); ready.await(); fixture.shop(second).consume(userId, "food_cookie", Uuid.random().toString())
+            started.incrementAndGet(); ready.await(); fixture.shop(second).consume(userId, "food_bento", Uuid.random().toString())
         }
         while (started.get() < 2) yield()
         ready.complete(Unit)
         val results = listOf(left.await(), right.await())
         assertEquals(1, results.count { it is ConsumeResult.Consumed })
         assertEquals(1, results.count { it is ConsumeResult.OutOfStock })
-        assertEquals(0L, second.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(0L, second.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(1, second.itemConsumptionDao().count())
     }
 
@@ -116,16 +116,16 @@ class ConsumeItemTest {
         val operation = Uuid.random().toString()
         database.exec("CREATE TRIGGER abort_receipt BEFORE INSERT ON item_consumptions BEGIN SELECT RAISE(ABORT, 'receipt blocked'); END")
         try {
-            fixture.shop(database).consume(userId, "food_cookie", operation)
+            fixture.shop(database).consume(userId, "food_bento", operation)
             kotlin.test.fail("receipt should abort")
         } catch (expected: Exception) {
             assertTrue(expected.messageChain().contains("receipt blocked"))
         }
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(0, database.itemConsumptionDao().count())
         database.exec("DROP TRIGGER abort_receipt")
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", operation) is ConsumeResult.Consumed)
-        assertEquals(0L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", operation) is ConsumeResult.Consumed)
+        assertEquals(0L, database.inventoryDao().quantity(userId, "food_bento"))
 
         val failure = AtomicReference<Throwable>()
         val worker = Thread {
@@ -135,8 +135,8 @@ class ConsumeItemTest {
                     val driver = GatedSQLiteDriver()
                     val cancelDb = fixture.openWithDriver(driver)
                     val cancelUser = fixture.repository(cancelDb).initialize().id
-                    cancelDb.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$cancelUser', 'food_cookie', 1)")
-                    val beforeQty = cancelDb.inventoryDao().quantity(cancelUser, "food_cookie")
+                    cancelDb.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$cancelUser', 'food_bento', 1)")
+                    val beforeQty = cancelDb.inventoryDao().quantity(cancelUser, "food_bento")
                     val beforeLedger = cancelDb.walletDao().history(cancelUser)
                     val cancelOp = kotlin.uuid.Uuid.random().toString()
                     val entered = CompletableDeferred<Unit>()
@@ -144,7 +144,7 @@ class ConsumeItemTest {
                     val outcome = AtomicReference("wait")
                     driver.armConsumptionReceiptInsert(PurchaseInsertGate(entered, release, outcome))
                     val use = async(Dispatchers.IO) {
-                        fixture.shop(cancelDb).consume(cancelUser, "food_cookie", cancelOp)
+                        fixture.shop(cancelDb).consume(cancelUser, "food_bento", cancelOp)
                     }
                     try {
                         withTimeout(10_000) { entered.await() }
@@ -158,12 +158,12 @@ class ConsumeItemTest {
                     assertTrue(thrown is CancellationException, "expected cancellation, was " + thrown)
                     cancelDb.close()
                     val reopened = fixture.open()
-                    assertEquals(beforeQty, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
-                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
+                    assertEquals(beforeQty, reopened.inventoryDao().quantity(cancelUser, "food_bento"))
+                    assertEquals(1L, reopened.inventoryDao().quantity(cancelUser, "food_bento"))
                     assertEquals(beforeLedger, reopened.walletDao().history(cancelUser))
                     assertEquals(0, reopened.itemConsumptionDao().count())
-                    assertTrue(fixture.shop(reopened).consume(cancelUser, "food_cookie", cancelOp) is ConsumeResult.Consumed)
-                    assertEquals(0L, reopened.inventoryDao().quantity(cancelUser, "food_cookie"))
+                    assertTrue(fixture.shop(reopened).consume(cancelUser, "food_bento", cancelOp) is ConsumeResult.Consumed)
+                    assertEquals(0L, reopened.inventoryDao().quantity(cancelUser, "food_bento"))
                     assertEquals(1, reopened.itemConsumptionDao().count())
                     reopened.close()
                 }
@@ -186,12 +186,12 @@ class ConsumeItemTest {
         val (database, userId) = ownedCookie(2)
         val first = Uuid.random().toString()
         val second = Uuid.random().toString()
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", first) is ConsumeResult.Consumed)
-        assertEquals(1L, database.inventoryDao().quantity(userId, "food_cookie"))
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", second) is ConsumeResult.Consumed)
-        assertEquals(0L, database.inventoryDao().quantity(userId, "food_cookie"))
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", Uuid.random().toString()) is ConsumeResult.OutOfStock)
-        assertEquals(0L, database.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", first) is ConsumeResult.Consumed)
+        assertEquals(1L, database.inventoryDao().quantity(userId, "food_bento"))
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", second) is ConsumeResult.Consumed)
+        assertEquals(0L, database.inventoryDao().quantity(userId, "food_bento"))
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", Uuid.random().toString()) is ConsumeResult.OutOfStock)
+        assertEquals(0L, database.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(2, database.itemConsumptionDao().count())
     }
 
@@ -203,16 +203,16 @@ class ConsumeItemTest {
         val ready = CompletableDeferred<Unit>()
         val started = AtomicInteger()
         val buy = async(Dispatchers.IO) {
-            started.incrementAndGet(); ready.await(); fixture.shop(first).purchase(userId, "food_cookie", Uuid.random().toString())
+            started.incrementAndGet(); ready.await(); fixture.shop(first).purchase(userId, "food_bento", Uuid.random().toString())
         }
         val use = async(Dispatchers.IO) {
-            started.incrementAndGet(); ready.await(); fixture.shop(second).consume(userId, "food_cookie", Uuid.random().toString())
+            started.incrementAndGet(); ready.await(); fixture.shop(second).consume(userId, "food_bento", Uuid.random().toString())
         }
         while (started.get() < 2) yield()
         ready.complete(Unit)
         assertTrue(buy.await() is PurchaseResult.Purchased)
         assertTrue(use.await() is ConsumeResult.Consumed)
-        assertEquals(1L, second.inventoryDao().quantity(userId, "food_cookie"))
+        assertEquals(1L, second.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(1, second.walletDao().history(userId).count { it.type == "PURCHASE" })
         assertEquals(1, second.itemConsumptionDao().count())
     }
@@ -221,21 +221,21 @@ class ConsumeItemTest {
     fun closeReopenAndLostAcknowledgement_sameOperationCannotConsumeAgain() = runBlocking {
         val (database, userId) = ownedCookie(2)
         val operation = Uuid.random().toString()
-        assertTrue(fixture.shop(database).consume(userId, "food_cookie", operation) is ConsumeResult.Consumed)
+        assertTrue(fixture.shop(database).consume(userId, "food_bento", operation) is ConsumeResult.Consumed)
         database.close()
         val reopened = fixture.open()
-        assertTrue(fixture.shop(reopened).consume(userId, "food_cookie", operation) is ConsumeResult.AlreadyConsumed)
-        assertEquals(1L, reopened.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(reopened).consume(userId, "food_bento", operation) is ConsumeResult.AlreadyConsumed)
+        assertEquals(1L, reopened.inventoryDao().quantity(userId, "food_bento"))
         val again = Uuid.random().toString()
-        assertTrue(fixture.shop(reopened).consume(userId, "food_cookie", again) is ConsumeResult.Consumed)
-        assertEquals(0L, reopened.inventoryDao().quantity(userId, "food_cookie"))
+        assertTrue(fixture.shop(reopened).consume(userId, "food_bento", again) is ConsumeResult.Consumed)
+        assertEquals(0L, reopened.inventoryDao().quantity(userId, "food_bento"))
         assertEquals(2, reopened.itemConsumptionDao().count())
     }
 
     private suspend fun ownedCookie(quantity: Long): Pair<io.github.tavantuan24.asalife.data.local.AsaLifeDatabase, String> {
         val (database, userId) = fixture.seededDatabase()
         if (quantity > 0) {
-            database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_cookie', $quantity)")
+            database.exec("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$userId', 'food_bento', $quantity)")
         }
         return database to userId
     }

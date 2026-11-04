@@ -1,6 +1,6 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 2 adds the offline Asa character, the full ten-item shop, and food consumption on top of the Sprint 1 core loop: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, and an outfit that stays equipped after the database is reopened. Alarms, overlay, and chat AI are not implemented.
+Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Alarms, overlay, and chat AI are not implemented.
 
 ## Open and build
 
@@ -58,13 +58,13 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 3. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Version 2 is exported beside it.
+Room database `AsaLifeDatabase`, schema version 4. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`, then refunds the retired catalog once.
 
-Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`. There is no balance column. The coin total is `SUM(amountSigned)`.
+Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`, `decoration_slots`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
 `Migration1To2` keeps the Sprint 0 profile and gift. `Migration2To3` only creates `item_consumptions` (`userId`, `operationId`, `itemId`, `createdAt`, primary key user+operation) and `index_item_consumptions_itemId`. It does not rewrite profile, gift, quest, wallet, equipment, or inventory rows. v1 and v2 schema JSON stay exported. The database does not fall back to a destructive migration.
 
-The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and ten enabled shop rows. Prices are 150, 250, 80, 120, 30, 45, 60, 100, 150, and 200, each with its own `assetKey`. Food use inserts one receipt and decrements quantity by one in the same writer transaction. A caller cancelled while it waits for that writer, or before the transaction returns, rolls the debit or the decrement back. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
+The first launch inserts one profile named Bạn, one +50 gift with key `gift:<profileId>:new-user-v1`, settings, an idle companion, three quest definitions, and twelve enabled shop rows. Prices are 150, 250, 80, 120, 30, 45, 60, 150, 100, 80, 120, and 200. The default look `outfit.default.v1` is not a shop row: an empty outfit slot draws it, because a price of 0 is rejected by the purchase contract. Food use inserts one receipt and decrements quantity by one in the same writer transaction. A caller cancelled while it waits for that writer, or before the transaction returns, rolls the debit or the decrement back. Repeated launches do not mint another gift or reset equipment, settings, claims, or inventory.
 
 Daily quests use the user's local calendar date from an injectable `TimeEnvironment` (`kotlin.time.Clock` plus `kotlinx.datetime.TimeZone`). The reward key is `reward:<userId>:<questId>:<yyyy-MM-dd>:1` and does not include the zone. The three seeded quests pay 30, 20, and 50, so the daily reward budget is 100, separate from the gift. Purchases use `purchase:<userId>:<operationId>` and grant inventory in the same writer transaction.
 
@@ -94,7 +94,11 @@ Offline character, the full shop, and food use. Asa has five states (idle, happy
 
 Shop and inventory show each item's original artwork, price, and state: chưa mua, đã sở hữu, đang mặc, or a quantity for food. An unresolved purchase or food use disables the other actions. Only Retry restarts observation and reconciles that same operation. A normal tap never retries a different item.
 
-Host verification expects 116 shared tests and 36 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+Host verification expects 128 shared tests and 37 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+
+## Assets
+
+`scripts/sync-assets.sh` copies the runtime WebP and OGG files, plus the launcher mipmaps, from `art/asalife_assets_v3/`. `scripts/sync-assets.sh --check` fails when those copies drift. `./gradlew :androidApp:checkApkContents` fails if the debug APK contains a WAV, a `master/` or `previews/` path, a `*_1024*` file, or a PNG outside `res/mipmap-*`. AndroidX notification 9-patches are the one exception, because the app does not author them. The task prints the APK size and does not fail on size. See `docs/ART_LICENSE.md` and `art/asalife_assets_v3/LICENSE_NOTES.md`.
 
 ## Sprint 1 checklist
 
@@ -131,5 +135,5 @@ Not in this sprint: onboarding, quests, wallet commands, shop, inventory, alarms
 
 ## Next
 
-Sprint 3 adds alarm rules: schema v4 with `Migration3To4`, create/edit/delete/repeat, and `SCHEDULE_EXACT_ALARM` only after the user consents, with an inexact notification fallback. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay, chat, and speech stay later.
+Sprint 3 adds real alarms. The plan is `docs/plans/SPRINT_3_PLAN.md`. It needs the next Room version after 4, `SCHEDULE_EXACT_ALARM` only after consent, and an inexact fallback. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay, chat, and speech stay later. The alarm loop OGG is packaged and is not played yet.
 

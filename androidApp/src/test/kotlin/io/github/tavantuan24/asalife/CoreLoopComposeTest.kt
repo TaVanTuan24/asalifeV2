@@ -60,17 +60,17 @@ class CoreLoopComposeTest {
         waitForText("Số dư: 80 xu")
         waitForText("Đã hoàn thành hôm nay")
         composeRule.onNodeWithTag("tab_shop").performClick()
-        waitForText("Nơ hồng")
-        composeRule.onNodeWithTag("buy_accessory_bow").performScrollTo().assertIsEnabled().performClick()
+        waitForText("Mũ beret")
+        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
         waitForText("Đã sở hữu")
-        composeRule.onNodeWithTag("equip_accessory_bow").performScrollTo().assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("equip_accessory_bow").performScrollTo()
+        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo()
         waitForText("Đang mặc")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Phụ kiện: Nơ hồng")
+        waitForText("Phụ kiện: Mũ beret")
         scenario.recreate()
-        waitForText("Phụ kiện: Nơ hồng")
+        waitForText("Phụ kiện: Mũ beret")
         waitForText("Số dư: 0 xu")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val before = runBlocking { snapshot(app) }
@@ -78,18 +78,18 @@ class CoreLoopComposeTest {
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Số dư: 0 xu")
-        waitForText("Phụ kiện: Nơ hồng")
+        waitForText("Phụ kiện: Mũ beret")
         val after = runBlocking { snapshot(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.rewardIds, after.rewardIds)
         assertEquals(before.purchaseIds, after.purchaseIds)
         assertEquals(0L, after.balance)
         assertEquals(1L, after.bowQuantity)
-        assertEquals("accessory_bow", after.accessoryId)
+        assertEquals("accessory_beret", after.accessoryId)
         runBlocking {
             val result = app.ownedContainer.completeQuest(after.userId, "wake", after.date, after.wakeAttempt)
             assertTrue(result is CompleteQuestResult.AlreadyClaimed)
-            val replay = app.ownedContainer.purchaseItem(after.userId, "accessory_bow", after.operationId)
+            val replay = app.ownedContainer.purchaseItem(after.userId, "accessory_beret", after.operationId)
             assertTrue(replay is PurchaseResult.AlreadyPurchased)
         }
         composeRule.onNodeWithTag("tab_quests").performClick()
@@ -111,31 +111,31 @@ class CoreLoopComposeTest {
         waitForText("Hôm nay đã nhận 100/100 xu")
         waitForText("Đạt giới hạn")
         composeRule.onNodeWithTag("tab_shop").performClick()
-        waitForText("Váy hoa anh đào")
-        composeRule.onNodeWithTag("buy_outfit_sakura").performScrollTo().assertIsEnabled().performClick()
+        waitForText("Bộ đồ ngủ")
+        composeRule.onNodeWithTag("buy_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
-        composeRule.onNodeWithTag("equip_outfit_sakura").performScrollTo().assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("equip_outfit_sakura").performScrollTo()
+        composeRule.onNodeWithTag("equip_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("equip_outfit_pajama").performScrollTo()
         waitForText("Đang mặc")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Trang phục: Váy hoa anh đào")
+        waitForText("Trang phục: Bộ đồ ngủ")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Số dư: 0 xu")
-        waitForText("Trang phục: Váy hoa anh đào")
+        waitForText("Trang phục: Bộ đồ ngủ")
         val after = runBlocking { snapshot(app) }
         assertEquals(0L, after.balance)
         assertEquals(1L, after.sakuraQuantity)
-        assertEquals("outfit_sakura", after.outfitId)
+        assertEquals("outfit_pajama", after.outfitId)
         assertEquals(5, after.ledgerCount)
         runBlocking {
             listOf("wake" to after.wakeAttempt, "start_day" to after.startAttempt, "personal_goal" to after.goalAttempt).forEach { (quest, attempt) ->
                 val result = app.ownedContainer.completeQuest(after.userId, quest, after.date, attempt)
                 assertTrue(result is CompleteQuestResult.AlreadyClaimed)
             }
-            val replay = app.ownedContainer.purchaseItem(after.userId, "outfit_sakura", after.operationId)
+            val replay = app.ownedContainer.purchaseItem(after.userId, "outfit_pajama", after.operationId)
             assertTrue(replay is PurchaseResult.AlreadyPurchased)
             assertEquals(0L, app.ownedContainer.database.walletDao().balance(after.userId))
             assertEquals(5, app.ownedContainer.database.walletDao().count())
@@ -184,8 +184,8 @@ class CoreLoopComposeTest {
             rewardIds = history.filter { it.type == "REWARD" }.map { it.id },
             purchaseIds = listOf(purchase.id),
             operationId = operation,
-            bowQuantity = db.inventoryDao().quantity(profile.id, "accessory_bow") ?: 0L,
-            sakuraQuantity = db.inventoryDao().quantity(profile.id, "outfit_sakura") ?: 0L,
+            bowQuantity = db.inventoryDao().quantity(profile.id, "accessory_beret") ?: 0L,
+            sakuraQuantity = db.inventoryDao().quantity(profile.id, "outfit_pajama") ?: 0L,
             accessoryId = companion?.equippedAccessoryId,
             outfitId = companion?.equippedOutfitId,
             ledgerCount = history.size,

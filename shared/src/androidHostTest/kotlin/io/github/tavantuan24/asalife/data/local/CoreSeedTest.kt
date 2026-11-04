@@ -43,12 +43,12 @@ class CoreSeedTest {
         assertEquals(1, database.profileDao().profileCount())
         assertEquals(1, database.walletDao().count())
         assertEquals(3, database.questDao().definitionCount())
-        assertEquals(10, database.shopDao().itemCount())
-        assertEquals(10, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
+        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
         val enabled = database.shopDao().allItems().filter { it.enabled }.map { it.id }.toSet()
-        assertEquals(10, enabled.size)
+        assertEquals(ShopSeeds.all.size, enabled.size)
         assertEquals(50L, database.walletDao().balance(profiles.first().id))
     }
 
@@ -64,9 +64,9 @@ class CoreSeedTest {
         val claim = fixture.claim(database, profile.id, "wake")
         assertTrue(claim is CompleteQuestResult.Awarded)
         val operation = Uuid.random().toString()
-        val purchase = fixture.shop(database).purchase(profile.id, "accessory_bow", operation)
+        val purchase = fixture.shop(database).purchase(profile.id, "accessory_beret", operation)
         assertTrue(purchase is PurchaseResult.Purchased)
-        val equip = fixture.companion(database).equip(profile.id, "accessory_bow")
+        val equip = fixture.companion(database).equip(profile.id, "accessory_beret")
         assertEquals(io.github.tavantuan24.asalife.domain.model.EquipResult.Equipped, equip)
         val beforeHistory = database.walletDao().history(profile.id).map { it.id }
         val beforeSettings = database.settingsDao().find(profile.id)
@@ -88,8 +88,8 @@ class CoreSeedTest {
         assertEquals(beforeSettings, settings)
         val companion = reopened.companionDao().find(profile.id)
         assertEquals(beforeCompanion?.equippedAccessoryId, companion?.equippedAccessoryId)
-        assertEquals("accessory_bow", companion?.equippedAccessoryId)
-        assertEquals(1L, reopened.inventoryDao().quantity(profile.id, "accessory_bow"))
+        assertEquals("accessory_beret", companion?.equippedAccessoryId)
+        assertEquals(1L, reopened.inventoryDao().quantity(profile.id, "accessory_beret"))
         assertEquals(gift.id, reopened.walletDao().findByIdempotencyKey(SeedData.giftKey(profile.id))?.id)
         val replay = fixture.quests(reopened).complete(
             profile.id,
@@ -126,7 +126,7 @@ class CoreSeedTest {
         assertEquals(0, migrated.settingsDao().count())
         assertEquals(0, migrated.companionDao().count())
         assertEquals(0, migrated.questDao().definitionCount())
-        assertEquals(0, migrated.shopDao().itemCount())
+        assertEquals(ShopSeeds.all.size, migrated.shopDao().itemCount())
         migrated.exec("DROP TRIGGER abort_companion")
         val profile = fixture.repository(migrated).initialize()
         fixture.repository(migrated).initialize()
@@ -134,7 +134,7 @@ class CoreSeedTest {
         assertEquals(1, migrated.settingsDao().count())
         assertEquals(1, migrated.companionDao().count())
         assertEquals(3, migrated.questDao().definitionCount())
-        assertEquals(10, migrated.shopDao().itemCount())
+        assertEquals(ShopSeeds.all.size, migrated.shopDao().itemCount())
         assertEquals(1, migrated.walletDao().count())
     }
 }

@@ -1,63 +1,108 @@
 package io.github.tavantuan24.asalife.art
 
+import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
+
 object AssetCatalog {
     const val BASE_KEY = "asa.base.v1"
     const val DEFAULT_OUTFIT = "outfit.default.v1"
-    const val SAKURA_OUTFIT = "outfit.sakura.v1"
-    const val EVENING_OUTFIT = "outfit.evening.v1"
-    const val BOW_ACCESSORY = "accessory.bow.v1"
-    const val STAR_ACCESSORY = "accessory.star.v1"
-    const val COOKIE_FOOD = "food.cookie.v1"
-    const val ONIGIRI_FOOD = "food.onigiri.v1"
-    const val TEA_FOOD = "food.tea.v1"
-    const val PLANT_DECOR = "decor.plant.v1"
-    const val LAMP_DECOR = "decor.lamp.v1"
-    const val WALLPAPER_DECOR = "decor.wallpaper.v1"
-    const val DEFAULT_ROOM = "room.default.v1"
+    const val PAJAMA_OUTFIT = "outfit.pajama.v1"
+    const val OFFICE_OUTFIT = "outfit.office.v1"
+    const val BERET_ACCESSORY = "accessory.beret.v1"
+    const val GLASSES_ACCESSORY = "accessory.glasses.v1"
+    const val BENTO_FOOD = "food.bento.v1"
+    const val LATTE_FOOD = "food.latte.v1"
+    const val CAKE_FOOD = "food.cake.v1"
+    const val LAMP_DECOR = "decor.desk_lamp.v1"
+    const val VASE_DECOR = "decor.vase.v1"
+    const val NOTEBOOK_DECOR = "decor.notebook.v1"
+    const val PILLOW_DECOR = "decor.pillow.v1"
+    const val TEDDY_DECOR = "decor.teddy.v1"
+    const val DEFAULT_ROOM = "room.bedroom.empty.v1"
+
+    private val outfits = setOf(DEFAULT_OUTFIT, PAJAMA_OUTFIT, OFFICE_OUTFIT)
 
     fun expressionFor(assetKey: String): AsaExpression =
         AsaExpression.entries.firstOrNull { it.assetKey == assetKey } ?: AsaExpression.IDLE
 
-    fun resolveOutfitKey(assetKey: String): String =
-        if (assetKey == SAKURA_OUTFIT || assetKey == EVENING_OUTFIT || assetKey == DEFAULT_OUTFIT) {
-            assetKey
-        } else {
-            DEFAULT_OUTFIT
-        }
+    fun resolveOutfitKey(assetKey: String): String = if (assetKey in outfits) assetKey else DEFAULT_OUTFIT
 
-    fun resolveAccessoryKey(assetKey: String?): String? =
-        if (assetKey == BOW_ACCESSORY || assetKey == STAR_ACCESSORY) assetKey else null
+    fun resolveHeadwearKey(assetKey: String?): String? =
+        if (assetKey == BERET_ACCESSORY) assetKey else null
+
+    fun resolveEyewearKey(assetKey: String?): String? =
+        if (assetKey == GLASSES_ACCESSORY) assetKey else null
+
+    fun resolveAccessoryKey(assetKey: String?): String? = resolveHeadwearKey(assetKey) ?: resolveEyewearKey(assetKey)
 
     fun resolveDecorationKey(assetKey: String?): String? = when (assetKey) {
-        PLANT_DECOR, LAMP_DECOR, WALLPAPER_DECOR -> assetKey
+        LAMP_DECOR, VASE_DECOR, NOTEBOOK_DECOR, PILLOW_DECOR, TEDDY_DECOR -> assetKey
         else -> null
     }
 
+    fun roomSlotForAsset(assetKey: String?): RoomSlot? = when (assetKey) {
+        LAMP_DECOR -> RoomSlot.LAMP
+        VASE_DECOR -> RoomSlot.VASE
+        NOTEBOOK_DECOR -> RoomSlot.NOTEBOOK
+        PILLOW_DECOR -> RoomSlot.PILLOW
+        TEDDY_DECOR -> RoomSlot.TEDDY
+        else -> null
+    }
+
+    fun outfitId(assetKey: String): AsaOutfitId = when (resolveOutfitKey(assetKey)) {
+        PAJAMA_OUTFIT -> AsaOutfitId.PAJAMA
+        OFFICE_OUTFIT -> AsaOutfitId.OFFICE
+        else -> AsaOutfitId.DEFAULT
+    }
+
     fun itemArtworkFor(assetKey: String): ItemArtwork = when (assetKey) {
-        SAKURA_OUTFIT -> ItemArtwork.SAKURA
-        EVENING_OUTFIT -> ItemArtwork.EVENING
-        BOW_ACCESSORY -> ItemArtwork.BOW
-        STAR_ACCESSORY -> ItemArtwork.STAR
-        COOKIE_FOOD -> ItemArtwork.COOKIE
-        ONIGIRI_FOOD -> ItemArtwork.ONIGIRI
-        TEA_FOOD -> ItemArtwork.TEA
-        PLANT_DECOR -> ItemArtwork.PLANT
+        PAJAMA_OUTFIT -> ItemArtwork.PAJAMA
+        OFFICE_OUTFIT -> ItemArtwork.OFFICE
+        BERET_ACCESSORY -> ItemArtwork.BERET
+        GLASSES_ACCESSORY -> ItemArtwork.GLASSES
+        BENTO_FOOD -> ItemArtwork.BENTO
+        LATTE_FOOD -> ItemArtwork.LATTE
+        CAKE_FOOD -> ItemArtwork.CAKE
         LAMP_DECOR -> ItemArtwork.LAMP
-        WALLPAPER_DECOR -> ItemArtwork.WALLPAPER
+        VASE_DECOR -> ItemArtwork.VASE
+        NOTEBOOK_DECOR -> ItemArtwork.NOTEBOOK
+        PILLOW_DECOR -> ItemArtwork.PILLOW
+        TEDDY_DECOR -> ItemArtwork.TEDDY
         else -> ItemArtwork.UNKNOWN
     }
+
+    fun resourceName(artwork: ItemArtwork): String? = when (artwork) {
+        ItemArtwork.PAJAMA -> null
+        ItemArtwork.OFFICE -> null
+        ItemArtwork.BERET -> "icon_beret_256"
+        ItemArtwork.GLASSES -> "icon_glasses_256"
+        ItemArtwork.BENTO -> "item_bento_256"
+        ItemArtwork.LATTE -> "item_latte_256"
+        ItemArtwork.CAKE -> "item_strawberry_cake_256"
+        ItemArtwork.LAMP -> "item_desk_lamp_256"
+        ItemArtwork.VASE -> "item_sakura_vase_256"
+        ItemArtwork.NOTEBOOK -> "item_sakura_notebook_256"
+        ItemArtwork.PILLOW -> "item_sakura_pillow_256"
+        ItemArtwork.TEDDY -> "item_teddy_bear_256"
+        ItemArtwork.UNKNOWN -> null
+    }
+
+    fun enabledArtworkCoversSeeds(): Boolean =
+        ShopSeeds.all.filter { it.enabled }.all { itemArtworkFor(it.assetKey) != ItemArtwork.UNKNOWN }
 }
 
 enum class ItemArtwork {
-    SAKURA,
-    EVENING,
-    BOW,
-    STAR,
-    COOKIE,
-    ONIGIRI,
-    TEA,
-    PLANT,
+    PAJAMA,
+    OFFICE,
+    BERET,
+    GLASSES,
+    BENTO,
+    LATTE,
+    CAKE,
     LAMP,
-    WALLPAPER,
+    VASE,
+    NOTEBOOK,
+    PILLOW,
+    TEDDY,
     UNKNOWN,
 }

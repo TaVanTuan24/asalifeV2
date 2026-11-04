@@ -2,15 +2,16 @@ package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.SeedData
+import io.github.tavantuan24.asalife.data.local.dao.HomeSnapshotRow
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 class RoomProfileRepository(
-    database: AsaLifeDatabase,
+    private val database: AsaLifeDatabase,
     time: TimeEnvironment,
 ) : ProfileRepository {
     private val seedData = SeedData(database, time)
@@ -19,28 +20,28 @@ class RoomProfileRepository(
     override suspend fun initialize(): UserProfile = seedData.initialize()
 
     override fun observeHome(): Flow<HomeSnapshot?> =
-        profileDao.observeHome().map { row ->
-            if (row == null) {
-                null
-            } else {
-                HomeSnapshot(
-                    profile = UserProfile(
-                        id = row.id,
-                        displayName = row.displayName,
-                        preferredMode = row.preferredMode,
-                        createdAt = row.createdAt,
-                    ),
-                    coinBalance = row.coinBalance,
-                    equippedOutfitId = row.equippedOutfitId,
-                    equippedOutfitName = row.equippedOutfitName,
-                    equippedOutfitAssetKey = row.equippedOutfitAssetKey,
-                    equippedAccessoryId = row.equippedAccessoryId,
-                    equippedAccessoryName = row.equippedAccessoryName,
-                    equippedAccessoryAssetKey = row.equippedAccessoryAssetKey,
-                    equippedDecorationId = row.equippedDecorationId,
-                    equippedDecorationName = row.equippedDecorationName,
-                    equippedDecorationAssetKey = row.equippedDecorationAssetKey,
-                )
-            }
+        combine(profileDao.observeHome(), database.decorationSlotDao().observeAll()) { row, slots ->
+            row?.toHome(slots.decorationsFor(row.id))
         }
 }
+
+private fun HomeSnapshotRow.toHome(decorations: List<io.github.tavantuan24.asalife.domain.model.EquippedDecoration>): HomeSnapshot =
+    HomeSnapshot(
+        profile = UserProfile(
+            id = id,
+            displayName = displayName,
+            preferredMode = preferredMode,
+            createdAt = createdAt,
+        ),
+        coinBalance = coinBalance,
+        equippedOutfitId = equippedOutfitId,
+        equippedOutfitName = equippedOutfitName,
+        equippedOutfitAssetKey = equippedOutfitAssetKey,
+        equippedAccessoryId = equippedAccessoryId,
+        equippedAccessoryName = equippedAccessoryName,
+        equippedAccessoryAssetKey = equippedAccessoryAssetKey,
+        equippedEyewearId = equippedEyewearId,
+        equippedEyewearName = equippedEyewearName,
+        equippedEyewearAssetKey = equippedEyewearAssetKey,
+        equippedDecorations = decorations,
+    )

@@ -10,6 +10,7 @@ import androidx.sqlite.execSQL
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
+import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,16 +39,19 @@ class Migration2To3Test {
         SchemaDatabaseFixture.createPopulatedV2(fixture.databaseFile)
         val database = fixture.open()
         assertEquals("Asa Kiểm", database.profileDao().findProfile()?.displayName)
-        assertEquals(0L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
-        assertEquals(3, database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
-        assertEquals(1L, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "accessory_bow"))
-        assertEquals(2L, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
-        assertEquals("decor_plant", database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedDecorationId)
+        assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "accessory_bow"))
+        assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
+        assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedDecorationId)
+        assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedOutfitId)
+        assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedAccessoryId)
+        assertEquals(390L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(7, database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
         assertEquals(0, database.itemConsumptionDao().count())
+        assertEquals(4L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
         database.close()
         val reopened = fixture.open()
-        assertEquals(0L, reopened.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
-        assertEquals(2L, reopened.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
+        assertEquals(390L, reopened.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(7, reopened.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
         assertEquals(0, reopened.itemConsumptionDao().count())
     }
 
@@ -60,7 +64,7 @@ class Migration2To3Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, profile.createdAt)
         assertEquals(1, database.walletDao().count())
         assertEquals(50L, database.walletDao().balance(profile.id))
-        assertEquals(3L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(4L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
     }
 
     @Test
@@ -82,7 +86,7 @@ class Migration2To3Test {
             fixture.databaseFile,
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table' AND name NOT LIKE 'android_%' ORDER BY name",
         )
-        assertEquals(9, tables.size)
+        assertEquals(10, tables.size)
         assertTrue(SchemaDatabaseFixture.readSchema("1.json").contains("\"version\": 1") || SchemaDatabaseFixture.readSchema("1.json").contains("\"version\":1"))
         assertTrue(SchemaDatabaseFixture.readSchema("2.json").contains("\"version\": 2") || SchemaDatabaseFixture.readSchema("2.json").contains("\"version\":2"))
         fresh.close()
@@ -102,7 +106,7 @@ class Migration2To3Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, failing)
+            .addMigrations(Migration1To2, failing, Migration3To4)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -117,9 +121,10 @@ class Migration2To3Test {
         assertEquals(listOf("profile-v2"), SchemaDatabaseFixture.queryTexts(file, "SELECT id FROM user_profiles"))
         assertTrue(SchemaDatabaseFixture.queryTexts(file, "SELECT name FROM sqlite_master WHERE name = 'item_consumptions'").isEmpty())
         val recovered = createAndroidDatabase(context, file, Dispatchers.IO)
-        assertEquals(0L, recovered.walletDao().balance("profile-v2"))
-        assertEquals(2L, recovered.inventoryDao().quantity("profile-v2", "food_cookie"))
-        assertEquals(3L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(390L, recovered.walletDao().balance("profile-v2"))
+        assertEquals(null, recovered.inventoryDao().quantity("profile-v2", "food_cookie"))
+        assertEquals(390L, recovered.walletDao().balance("profile-v2"))
+        assertEquals(4L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

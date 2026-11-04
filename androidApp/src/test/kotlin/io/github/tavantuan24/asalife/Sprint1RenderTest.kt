@@ -70,9 +70,9 @@ class Sprint1RenderTest {
     @Test
     fun shop_lightAndDarkLargeFont_matchGoldens() {
         showShop(false)
-        composeRule.onAllNodesWithText("Nơ hồng")[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Mũ beret")[0].assertIsDisplayed()
         composeRule.onAllNodesWithText("Đang trang bị")[0].assertIsDisplayed()
-        val bounds = composeRule.onNodeWithTag("buy_outfit_sakura").getUnclippedBoundsInRoot()
+        val bounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_light.png")
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
@@ -85,11 +85,11 @@ class Sprint1RenderTest {
     @Test
     fun homeWithOutfit_lightAndDark_matchGoldens() {
         showHome(false)
-        composeRule.onNodeWithContentDescription("Asa đang mặc Váy hoa anh đào.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mặc Bộ đồ ngủ.").assertIsDisplayed()
         composeRule.onNodeWithText("Số dư: 0 xu").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_light.png")
         showHome(true)
-        composeRule.onNodeWithText("Trang phục: Váy hoa anh đào").assertIsDisplayed()
+        composeRule.onNodeWithText("Trang phục: Bộ đồ ngủ").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_dark.png")
     }
 
@@ -114,8 +114,8 @@ class Sprint1RenderTest {
     }
 
     private fun showShop(dark: Boolean) {
-        val bow = ShopItem("accessory_bow", ItemType.ACCESSORY, "Nơ hồng", 80L, "accessory.bow.v1", false, true, 1L)
-        val sakura = ShopItem("outfit_sakura", ItemType.OUTFIT, "Váy hoa anh đào", 150L, "outfit.sakura.v1", false, true, 0L)
+        val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, 1L)
+        val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
                 ThemedSurface {
@@ -123,8 +123,8 @@ class Sprint1RenderTest {
                         ShopUiState.Content(
                             0L,
                             listOf(bow, sakura),
-                            listOf(InventoryItem("accessory_bow", "Nơ hồng", ItemType.ACCESSORY, "accessory.bow.v1", 1L, true)),
-                            CompanionEquipment(accessoryId = "accessory_bow", accessoryName = "Nơ hồng", accessoryAssetKey = "accessory.bow.v1"),
+                            listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
+                            CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret", accessoryAssetKey = "accessory.beret.v1"),
                             null,
                             null,
                             null,
@@ -148,9 +148,9 @@ class Sprint1RenderTest {
                         HomeUiState.Content(
                             profile = UserProfile("p", "Bạn", "UNSET", 0L),
                             coinBalance = 0L,
-                            equippedOutfitId = "outfit_sakura",
-                            equippedOutfitName = "Váy hoa anh đào",
-                            equippedOutfitAssetKey = "outfit.sakura.v1",
+                            equippedOutfitId = "outfit_pajama",
+                            equippedOutfitName = "Bộ đồ ngủ",
+                            equippedOutfitAssetKey = "outfit.pajama.v1",
                         ),
                         onRetry = {},
                         onOpenAlarms = {},

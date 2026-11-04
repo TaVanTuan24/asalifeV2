@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.app
 import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.repository.ShopRepository
 import io.github.tavantuan24.asalife.domain.repository.WalletRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
@@ -16,6 +17,10 @@ import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
+import io.github.tavantuan24.asalife.platform.MemorySoundGate
+import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
+import io.github.tavantuan24.asalife.platform.SoundGate
+import io.github.tavantuan24.asalife.platform.SoundPlayer
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,6 +44,9 @@ class AppContainer(
     val overlayController: OverlayController,
     val speechEngine: SpeechEngine,
     val companionChatGateway: CompanionChatGateway,
+    val settingsRepository: SettingsRepository? = null,
+    val soundGate: SoundGate = MemorySoundGate(),
+    val soundPlayer: SoundPlayer = NoOpSoundPlayer,
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

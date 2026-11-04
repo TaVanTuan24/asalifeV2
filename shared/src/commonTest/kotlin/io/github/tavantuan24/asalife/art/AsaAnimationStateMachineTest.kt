@@ -87,9 +87,9 @@ class AsaAnimationStateMachineTest {
     fun eating_keepsFoodLayerAndRejectsLowerPriorityTapsUntilExpiry() {
         instant = Instant.parse("2026-11-03T12:00:00Z")
         val engine = machine()
-        val eating = engine.reduce(engine.initial(), AsaEvent.FoodConsumed("food.cookie.v1"))
+        val eating = engine.reduce(engine.initial(), AsaEvent.FoodConsumed("food.bento.v1"))
         assertEquals(AsaExpression.HAPPY, eating.expression)
-        assertEquals("food.cookie.v1", eating.eatingAssetKey)
+        assertEquals("food.bento.v1", eating.eatingAssetKey)
         assertEquals(instant + 1800.milliseconds, eating.phaseDeadline)
         val ignoredTap = engine.reduce(eating, AsaEvent.Tap)
         val ignoredQuest = engine.reduce(eating, AsaEvent.QuestCompleted)
@@ -98,9 +98,9 @@ class AsaAnimationStateMachineTest {
         assertEquals(eating.eatingAssetKey, ignoredTap.eatingAssetKey)
         assertEquals(eating, ignoredQuest)
         assertEquals(eating, ignoredBuy)
-        val replaced = engine.reduce(engine.reduce(engine.initial(), AsaEvent.QuestCompleted), AsaEvent.FoodConsumed("food.tea.v1"))
+        val replaced = engine.reduce(engine.reduce(engine.initial(), AsaEvent.QuestCompleted), AsaEvent.FoodConsumed("food.cake.v1"))
         assertEquals(AsaReactionPhase.EATING, replaced.phase)
-        assertEquals("food.tea.v1", replaced.eatingAssetKey)
+        assertEquals("food.cake.v1", replaced.eatingAssetKey)
         instant += 1800.milliseconds
         val rest = engine.reduce(eating, AsaEvent.Tick)
         assertNull(rest.eatingAssetKey)
@@ -171,7 +171,7 @@ class AsaAnimationStateMachineTest {
         instant = Instant.parse("2026-11-03T08:00:00Z")
         val first = machine()
         val second = machine()
-        val events = listOf(AsaEvent.Tap, AsaEvent.Tick, AsaEvent.QuestCompleted, AsaEvent.FoodConsumed("food.cookie.v1"))
+        val events = listOf(AsaEvent.Tap, AsaEvent.Tick, AsaEvent.QuestCompleted, AsaEvent.FoodConsumed("food.bento.v1"))
         var left = first.initial()
         var right = second.initial()
         events.forEach { event ->

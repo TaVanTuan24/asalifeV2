@@ -166,15 +166,15 @@ class HomeViewModelTest {
             advanceUntilIdle()
             assertEquals(1, calls)
             home.value = snapshot(50L).copy(
-                equippedOutfitName = "Váy hoa anh đào",
-                equippedOutfitAssetKey = "outfit.sakura.v1",
+                equippedOutfitName = "Bộ đồ ngủ",
+                equippedOutfitAssetKey = "outfit.pajama.v1",
             )
             advanceUntilIdle()
             assertEquals(1, calls)
             val content = viewModel.state.value as HomeUiState.Content
             assertEquals(50L, content.coinBalance)
-            assertEquals("outfit.sakura.v1", content.equippedOutfitAssetKey)
-            assertEquals("Váy hoa anh đào", content.equippedOutfitName)
+            assertEquals("outfit.pajama.v1", content.equippedOutfitAssetKey)
+            assertEquals("Bộ đồ ngủ", content.equippedOutfitName)
         } finally {
             Dispatchers.resetMain()
         }
@@ -197,10 +197,10 @@ class HomeViewModelTest {
             assertEquals(AsaReactionPhase.TAP_HAPPY, tapped.animation.phase)
             assertEquals(DialogueLineId.TAP_1, tapped.bubbleLine)
             home.value = snapshot(80L).copy(
-                equippedOutfitName = "Váy hoa anh đào",
-                equippedOutfitAssetKey = "outfit.sakura.v1",
-                equippedDecorationName = "Chậu cây nhỏ",
-                equippedDecorationAssetKey = "decor.plant.v1",
+                equippedOutfitName = "Bộ đồ ngủ",
+                equippedOutfitAssetKey = "outfit.pajama.v1",
+                equippedDecorationName = "Bình hoa anh đào",
+                equippedDecorationAssetKey = "decor.vase.v1",
             )
             runCurrent()
             val after = viewModel.character.value
@@ -209,13 +209,13 @@ class HomeViewModelTest {
             assertEquals(tapped.animation.expression, after.animation.expression)
             val content = viewModel.state.value as HomeUiState.Content
             assertEquals(80L, content.coinBalance)
-            assertEquals("decor.plant.v1", content.equippedDecorationAssetKey)
+            assertEquals("decor.vase.v1", content.equippedDecorationAssetKey)
             viewModel.onPause()
 
             val historical = MutableStateFlow(
                 snapshot(150L).copy(
-                    equippedOutfitAssetKey = "outfit.sakura.v1",
-                    equippedDecorationAssetKey = "decor.plant.v1",
+                    equippedOutfitAssetKey = "outfit.pajama.v1",
+                    equippedDecorationAssetKey = "decor.vase.v1",
                 ),
             )
             val historicalRepository = object : ProfileRepository {

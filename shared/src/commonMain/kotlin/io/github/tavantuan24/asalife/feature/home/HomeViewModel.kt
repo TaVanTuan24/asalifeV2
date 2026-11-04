@@ -3,6 +3,9 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
+import io.github.tavantuan24.asalife.platform.SoundEffect
+import io.github.tavantuan24.asalife.platform.SoundPlayer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -15,6 +18,7 @@ class HomeViewModel(
     private val repository: ProfileRepository,
     private val characterController: AsaInteractionController,
     private val timeChanges: Flow<Unit>,
+    private val sounds: SoundPlayer = NoOpSoundPlayer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -27,6 +31,7 @@ class HomeViewModel(
     }
 
     fun onTapAsa() {
+        sounds.play(SoundEffect.TAP)
         characterController.onTap()
     }
 
@@ -68,6 +73,10 @@ class HomeViewModel(
                             equippedAccessoryId = snapshot.equippedAccessoryId,
                             equippedAccessoryName = snapshot.equippedAccessoryName,
                             equippedAccessoryAssetKey = snapshot.equippedAccessoryAssetKey,
+                            equippedEyewearId = snapshot.equippedEyewearId,
+                            equippedEyewearName = snapshot.equippedEyewearName,
+                            equippedEyewearAssetKey = snapshot.equippedEyewearAssetKey,
+                            equippedDecorations = snapshot.equippedDecorations,
                             equippedDecorationId = snapshot.equippedDecorationId,
                             equippedDecorationName = snapshot.equippedDecorationName,
                             equippedDecorationAssetKey = snapshot.equippedDecorationAssetKey,

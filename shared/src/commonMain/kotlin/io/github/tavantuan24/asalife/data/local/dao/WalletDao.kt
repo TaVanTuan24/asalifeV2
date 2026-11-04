@@ -21,6 +21,9 @@ interface WalletDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: WalletTransactionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(transaction: WalletTransactionEntity): Long
+
     @Query("SELECT COUNT(*) FROM wallet_transactions")
     suspend fun count(): Int
 

@@ -1,6 +1,6 @@
 package io.github.tavantuan24.asalife.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -12,14 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -44,13 +38,20 @@ import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
+import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
 import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
+import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.tab_chat_icon
+import io.github.tavantuan24.asalife.resources.tab_home_icon
+import io.github.tavantuan24.asalife.resources.tab_quests_icon
+import io.github.tavantuan24.asalife.resources.tab_shop_icon
 import io.github.tavantuan24.asalife.resources.tab_chat
 import io.github.tavantuan24.asalife.resources.tab_home
 import io.github.tavantuan24.asalife.resources.tab_quests
 import io.github.tavantuan24.asalife.resources.tab_shop
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -65,10 +66,10 @@ fun AppNavGraph(
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar {
-                    TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home, MaterialTheme.colorScheme.onSurfaceVariant) }
-                    TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests, MaterialTheme.colorScheme.onSurfaceVariant) }
-                    TabItem(this, navController, destination, Shop, stringResource(Res.string.tab_shop), "tab_shop") { TabGlyph(TabGlyphKind.Shop, MaterialTheme.colorScheme.onSurfaceVariant) }
-                    TabItem(this, navController, destination, Chat, stringResource(Res.string.tab_chat), "tab_chat") { TabGlyph(TabGlyphKind.Chat, MaterialTheme.colorScheme.onSurfaceVariant) }
+                    TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home) }
+                    TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests) }
+                    TabItem(this, navController, destination, Shop, stringResource(Res.string.tab_shop), "tab_shop") { TabGlyph(TabGlyphKind.Shop) }
+                    TabItem(this, navController, destination, Chat, stringResource(Res.string.tab_chat), "tab_chat") { TabGlyph(TabGlyphKind.Chat) }
                 }
             }
         },
@@ -84,6 +85,7 @@ fun AppNavGraph(
                         repository = container.profileRepository,
                         characterController = container.character,
                         timeChanges = container.timeChanges,
+                        sounds = container.soundPlayer,
                     )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
@@ -130,6 +132,7 @@ fun AppNavGraph(
                         localDayObserver = container.localDayObserver,
                         timeChanges = container.timeChanges,
                         character = container.character,
+                        sounds = container.soundPlayer,
                     )
                 }
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -167,6 +170,7 @@ fun AppNavGraph(
                         observeWallet = container.observeWallet,
                         savedStateHandle = entry.savedStateHandle,
                         character = container.character,
+                        sounds = container.soundPlayer,
                     )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
@@ -228,7 +232,22 @@ fun AppNavGraph(
             }
             composable<Chat> { ChatScreen() }
             composable<Alarms> { AlarmsScreen(onBack = { navController.popBackStack() }) }
-            composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
+            composable<Settings> { entry ->
+                val repository = container.settingsRepository
+                if (repository == null) {
+                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = { navController.popBackStack() })
+                } else {
+                    val viewModel = viewModel(viewModelStoreOwner = entry) {
+                        SettingsViewModel(container.profileRepository, repository, container.soundGate)
+                    }
+                    val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
+                    SettingsScreen(
+                        soundEnabled = soundEnabled,
+                        onSoundChange = viewModel::setSound,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
         }
     }
 }
@@ -279,53 +298,24 @@ private fun <T : Any> TabItem(
 private enum class TabGlyphKind { Home, Quests, Shop, Chat }
 
 @Composable
-private fun TabGlyph(kind: TabGlyphKind, color: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        when (kind) {
-            TabGlyphKind.Home -> {
-                drawLine(color, Offset(size.width * 0.2f, size.height * 0.48f), Offset(size.width * 0.5f, size.height * 0.22f), strokeWidth = 4f)
-                drawLine(color, Offset(size.width * 0.5f, size.height * 0.22f), Offset(size.width * 0.8f, size.height * 0.48f), strokeWidth = 4f)
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(size.width * 0.28f, size.height * 0.48f),
-                    size = Size(size.width * 0.44f, size.height * 0.34f),
-                    cornerRadius = CornerRadius(4f, 4f),
-                    style = Stroke(width = 4f),
-                )
-            }
-            TabGlyphKind.Quests -> {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(size.width * 0.22f, size.height * 0.18f),
-                    size = Size(size.width * 0.56f, size.height * 0.64f),
-                    cornerRadius = CornerRadius(4f, 4f),
-                    style = Stroke(width = 4f),
-                )
-                drawLine(color, Offset(size.width * 0.34f, size.height * 0.4f), Offset(size.width * 0.66f, size.height * 0.4f), strokeWidth = 3f)
-                drawLine(color, Offset(size.width * 0.34f, size.height * 0.58f), Offset(size.width * 0.58f, size.height * 0.58f), strokeWidth = 3f)
-            }
-            TabGlyphKind.Shop -> {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(size.width * 0.22f, size.height * 0.38f),
-                    size = Size(size.width * 0.56f, size.height * 0.4f),
-                    cornerRadius = CornerRadius(6f, 6f),
-                    style = Stroke(width = 4f),
-                )
-                drawLine(color, Offset(size.width * 0.32f, size.height * 0.38f), Offset(size.width * 0.38f, size.height * 0.22f), strokeWidth = 4f)
-                drawLine(color, Offset(size.width * 0.38f, size.height * 0.22f), Offset(size.width * 0.62f, size.height * 0.22f), strokeWidth = 4f)
-                drawLine(color, Offset(size.width * 0.62f, size.height * 0.22f), Offset(size.width * 0.68f, size.height * 0.38f), strokeWidth = 4f)
-            }
-            TabGlyphKind.Chat -> {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(size.width * 0.16f, size.height * 0.2f),
-                    size = Size(size.width * 0.68f, size.height * 0.46f),
-                    cornerRadius = CornerRadius(10f, 10f),
-                    style = Stroke(width = 4f),
-                )
-                drawLine(color, Offset(size.width * 0.32f, size.height * 0.66f), Offset(size.width * 0.28f, size.height * 0.82f), strokeWidth = 4f)
-            }
-        }
+private fun TabGlyph(kind: TabGlyphKind) {
+    val name = when (kind) {
+        TabGlyphKind.Home -> "icon_tab_home_256"
+        TabGlyphKind.Quests -> "icon_tab_quests_256"
+        TabGlyphKind.Shop -> "icon_tab_shop_256"
+        TabGlyphKind.Chat -> "icon_tab_chat_256"
     }
+    val description = stringResource(
+        when (kind) {
+            TabGlyphKind.Home -> Res.string.tab_home_icon
+            TabGlyphKind.Quests -> Res.string.tab_quests_icon
+            TabGlyphKind.Shop -> Res.string.tab_shop_icon
+            TabGlyphKind.Chat -> Res.string.tab_chat_icon
+        },
+    )
+    Image(
+        painter = painterResource(artDrawable(name)),
+        contentDescription = description,
+        modifier = Modifier.size(24.dp),
+    )
 }

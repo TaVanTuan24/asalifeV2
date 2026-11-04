@@ -11,6 +11,9 @@ import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
+import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
+import io.github.tavantuan24.asalife.platform.SoundEffect
+import io.github.tavantuan24.asalife.platform.SoundPlayer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +33,7 @@ class QuestsViewModel(
     private val localDayObserver: LocalDayObserver,
     private val timeChanges: Flow<Unit>,
     private val character: AsaInteractionController,
+    private val sounds: SoundPlayer = NoOpSoundPlayer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<QuestsUiState>(QuestsUiState.Loading)
     val state: StateFlow<QuestsUiState> = _state.asStateFlow()
@@ -87,6 +91,7 @@ class QuestsViewModel(
             try {
                 val result = completeQuest(id, questId, displayedDate, attemptId)
                 if (result is CompleteQuestResult.Awarded) {
+                    sounds.play(SoundEffect.COIN)
                     character.onQuestAwarded(result.transactionId)
                 }
                 if (generation != dayGeneration) return@launch

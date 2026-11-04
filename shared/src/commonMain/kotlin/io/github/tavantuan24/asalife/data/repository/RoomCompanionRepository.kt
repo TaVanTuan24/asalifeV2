@@ -1,25 +1,38 @@
 package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
+import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.data.local.WearSlot
+import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotRow
 import io.github.tavantuan24.asalife.data.local.dao.EquipmentRow
 import io.github.tavantuan24.asalife.data.local.inImmediate
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.EquipResult
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.ItemType
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 class RoomCompanionRepository(
     private val database: AsaLifeDatabase,
     private val time: TimeEnvironment,
 ) : CompanionRepository {
     override fun observeEquipment(userId: String): Flow<CompanionEquipment> =
-        database.companionDao().observeEquipment(userId).map { row -> row?.toEquipment() ?: CompanionEquipment() }
+        combine(
+            database.companionDao().observeEquipment(userId),
+            database.decorationSlotDao().observeAll(),
+        ) { row, slots ->
+            row?.toEquipment(slots.decorationsFor(userId)) ?: CompanionEquipment()
+        }
 
     override suspend fun equip(userId: String, itemId: String): EquipResult =
         database.inImmediate { equipLocked(userId, itemId) }
+
+    override suspend fun unequip(userId: String, itemId: String): EquipResult =
+        database.inImmediate { unequipLocked(userId, itemId) }
 
     private suspend fun equipLocked(userId: String, itemId: String): EquipResult {
         val item = database.shopDao().findItem(itemId) ?: return EquipResult.InvalidItem
@@ -41,22 +54,60 @@ class RoomCompanionRepository(
                 val updated = database.companionDao().updateOutfit(userId, itemId, now)
                 check(updated == 1) { "Outfit was not equipped" }
             }
-            ItemType.ACCESSORY -> {
-                if (state.equippedAccessoryId == itemId) return EquipResult.AlreadyEquipped
-                val updated = database.companionDao().updateAccessory(userId, itemId, now)
-                check(updated == 1) { "Accessory was not equipped" }
+            ItemType.ACCESSORY -> when (ShopSeeds.wearSlotFor(item.id)) {
+                WearSlot.HEADWEAR -> {
+                    if (state.equippedAccessoryId == itemId) return EquipResult.AlreadyEquipped
+                    val updated = database.companionDao().updateAccessory(userId, itemId, now)
+                    check(updated == 1) { "Headwear was not equipped" }
+                }
+                WearSlot.EYEWEAR -> {
+                    if (state.equippedEyewearId == itemId) return EquipResult.AlreadyEquipped
+                    val updated = database.companionDao().updateEyewear(userId, itemId, now)
+                    check(updated == 1) { "Eyewear was not equipped" }
+                }
+                null -> return EquipResult.InvalidItem
             }
             ItemType.DECORATION -> {
-                if (state.equippedDecorationId == itemId) return EquipResult.AlreadyEquipped
-                val updated = database.companionDao().updateDecoration(userId, itemId, now)
-                check(updated == 1) { "Decoration was not equipped" }
+                val slot = item.roomSlot?.let(RoomSlot::fromStored) ?: return EquipResult.InvalidItem
+                val current = database.decorationSlotDao().slotsFor(userId).firstOrNull { it.slot == slot.name }
+                if (current?.itemId == itemId) return EquipResult.AlreadyEquipped
+                database.decorationSlotDao().upsert(userId, slot.name, itemId, now)
             }
             else -> return EquipResult.InvalidItem
         }
         return EquipResult.Equipped
     }
 
-    private fun EquipmentRow.toEquipment(): CompanionEquipment =
+    private suspend fun unequipLocked(userId: String, itemId: String): EquipResult {
+        val item = database.shopDao().findItem(itemId) ?: return EquipResult.InvalidItem
+        val state = database.companionDao().find(userId) ?: return EquipResult.InvalidItem
+        val now = time.snapshot().instant.toEpochMilliseconds()
+        var changed = false
+        when (item.type) {
+            ItemType.OUTFIT -> if (state.equippedOutfitId == itemId) {
+                database.companionDao().updateOutfit(userId, null, now)
+                changed = true
+            }
+            ItemType.ACCESSORY -> when (ShopSeeds.wearSlotFor(item.id)) {
+                WearSlot.HEADWEAR -> if (state.equippedAccessoryId == itemId) {
+                    database.companionDao().updateAccessory(userId, null, now)
+                    changed = true
+                }
+                WearSlot.EYEWEAR -> if (state.equippedEyewearId == itemId) {
+                    database.companionDao().updateEyewear(userId, null, now)
+                    changed = true
+                }
+                null -> return EquipResult.InvalidItem
+            }
+            ItemType.DECORATION -> {
+                changed = database.decorationSlotDao().clearItem(userId, itemId) > 0
+            }
+            else -> return EquipResult.UnsupportedSlot
+        }
+        return if (changed) EquipResult.Equipped else EquipResult.AlreadyEquipped
+    }
+
+    private fun EquipmentRow.toEquipment(decorations: List<EquippedDecoration>): CompanionEquipment =
         CompanionEquipment(
             outfitId = outfitId,
             outfitName = outfitName,
@@ -64,8 +115,22 @@ class RoomCompanionRepository(
             accessoryId = accessoryId,
             accessoryName = accessoryName,
             accessoryAssetKey = accessoryAssetKey,
-            decorationId = decorationId,
-            decorationName = decorationName,
-            decorationAssetKey = decorationAssetKey,
+            eyewearId = eyewearId,
+            eyewearName = eyewearName,
+            eyewearAssetKey = eyewearAssetKey,
+            decorations = decorations,
         )
 }
+
+internal fun List<DecorationSlotRow>.decorationsFor(userId: String): List<EquippedDecoration> =
+    filter { it.userId == userId }
+        .mapNotNull { row ->
+            val slot = RoomSlot.fromStored(row.slot) ?: return@mapNotNull null
+            EquippedDecoration(
+                slot = slot,
+                itemId = row.itemId,
+                name = row.name ?: row.itemId,
+                assetKey = row.assetKey.orEmpty(),
+            )
+        }
+        .sortedWith(compareBy({ it.slot.canvasY }, { it.slot.canvasX }))
