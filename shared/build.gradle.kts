@@ -81,6 +81,7 @@ kotlin {
             implementation(libs.junit)
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
+            implementation(libs.room.testing)
         }
         getByName("androidHostTest").resources.srcDir("schemas")
     }

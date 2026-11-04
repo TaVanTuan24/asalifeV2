@@ -8,7 +8,9 @@ import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class RoomProfileRepository(
     private val database: AsaLifeDatabase,
@@ -20,8 +22,14 @@ class RoomProfileRepository(
     override suspend fun initialize(): UserProfile = seedData.initialize()
 
     override fun observeHome(): Flow<HomeSnapshot?> =
-        combine(profileDao.observeHome(), database.decorationSlotDao().observeAll()) { row, slots ->
-            row?.toHome(slots.decorationsFor(row.id))
+        profileDao.observeHome().flatMapLatest { row ->
+            if (row == null) {
+                flowOf(null)
+            } else {
+                database.decorationSlotDao().observeFor(row.id).map { slots ->
+                    row.toHome(slots.toDecorations())
+                }
+            }
         }
 }
 

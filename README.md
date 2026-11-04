@@ -58,7 +58,7 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 4. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`, then refunds the retired catalog once.
+Room database `AsaLifeDatabase`, schema version 4. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`. A retired item is refunded only when a `PURCHASE` row exists, and only for the amount that row paid. Gifted copies are removed without coins. The refund id is a new UUID; the idempotency key stays `refund:catalog_v4:<userId>:<itemId>`.
 
 Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`, `decoration_slots`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
@@ -94,11 +94,11 @@ Offline character, the full shop, and food use. Asa has five states (idle, happy
 
 Shop and inventory show each item's original artwork, price, and state: chưa mua, đã sở hữu, đang mặc, or a quantity for food. An unresolved purchase or food use disables the other actions. Only Retry restarts observation and reconciles that same operation. A normal tap never retries a different item.
 
-Host verification expects 128 shared tests and 37 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+Host verification expects 133 shared tests and 39 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
 
 ## Assets
 
-`scripts/sync-assets.sh` copies the runtime WebP and OGG files, plus the launcher mipmaps, from `art/asalife_assets_v3/`. `scripts/sync-assets.sh --check` fails when those copies drift. `./gradlew :androidApp:checkApkContents` fails if the debug APK contains a WAV, a `master/` or `previews/` path, a `*_1024*` file, or a PNG outside `res/mipmap-*`. AndroidX notification 9-patches are the one exception, because the app does not author them. The task prints the APK size and does not fail on size. See `docs/ART_LICENSE.md` and `art/asalife_assets_v3/LICENSE_NOTES.md`.
+`scripts/sync-assets.sh` copies the runtime WebP and OGG files, plus the launcher mipmaps, from `art/asalife_assets_v3/`. `scripts/sync-assets.sh --check` fails when those copies drift. `./gradlew :androidApp:checkApkContents` and `:androidApp:checkApkContentsRelease` fail if the debug or unsigned release APK contains a WAV, a `master/` or `previews/` path, a `*_1024*` file, or a PNG outside `res/mipmap-*`. AndroidX notification 9-patches under `res/drawable*` (`notification_*` and `notify_panel_*`) are the one exception, because the app does not author them. `packaging.resources.excludes` does not filter `assets/`; `androidResources.ignoreAssetsPattern` drops `*.wav` and `*_1024*` from assets. `android.enableResourceOptimizations` and `android.r8.optimizedResourceShrinking` stay off so release packaging keeps drawable paths and the same PNG check still sees AndroidX notification 9-patches. The tasks print the APK size and do not fail on size. See `docs/ART_LICENSE.md` and `art/asalife_assets_v3/LICENSE_NOTES.md`.
 
 ## Sprint 1 checklist
 

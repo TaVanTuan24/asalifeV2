@@ -20,6 +20,7 @@ sealed interface PurchaseResult {
 
 sealed interface EquipResult {
     data object Equipped : EquipResult
+    data object Removed : EquipResult
     data object AlreadyEquipped : EquipResult
     data object NotOwned : EquipResult
     data object UnsupportedSlot : EquipResult

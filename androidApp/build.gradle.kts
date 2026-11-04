@@ -50,6 +50,13 @@ android {
         }
     }
 
+    // packaging.resources.excludes applies to Java resources, not assets/.
+    // Compose multiplatform ships WebP/OGG as assets, so WAV and 1024px names are
+    // also dropped here. master/ and previews/ are not in any source set.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.wav:!*_1024*"
+    }
+
     val keyPropsFile = rootProject.file("key.properties")
     if (keyPropsFile.isFile) {
         val props = Properties()
@@ -132,14 +139,26 @@ val extractHostSqlite = tasks.register("extractHostSqlite") {
     }
 }
 
-tasks.register<Exec>("checkApkContents") {
-    group = "verification"
-    description = "Fails if the debug APK contains master art, WAV, previews, 1024px exports, or PNGs outside mipmap."
-    val apk = layout.buildDirectory.file("outputs/apk/debug/androidApp-debug.apk")
-    inputs.file(apk)
-    dependsOn("assembleDebug")
-    commandLine("python3", rootProject.file("scripts/check-apk-contents.py").absolutePath, apk.get().asFile.absolutePath)
-}
+fun registerApkCheck(taskName: String, apkRelative: String, assembleTask: String) =
+    tasks.register<Exec>(taskName) {
+        group = "verification"
+        description = "Fails if $apkRelative contains master art, WAV, previews, 1024px exports, or PNGs outside mipmap."
+        val apk = layout.buildDirectory.file(apkRelative)
+        inputs.file(apk)
+        dependsOn(assembleTask)
+        commandLine("python3", rootProject.file("scripts/check-apk-contents.py").absolutePath, apk.get().asFile.absolutePath)
+    }
+
+registerApkCheck(
+    "checkApkContents",
+    "outputs/apk/debug/androidApp-debug.apk",
+    "assembleDebug",
+)
+registerApkCheck(
+    "checkApkContentsRelease",
+    "outputs/apk/release/androidApp-release-unsigned.apk",
+    "assembleRelease",
+)
 
 tasks.withType<Test>().configureEach {
     dependsOn(extractHostSqlite)

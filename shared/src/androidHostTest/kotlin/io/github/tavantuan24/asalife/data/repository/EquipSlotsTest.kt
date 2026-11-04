@@ -36,7 +36,7 @@ class EquipSlotsTest {
         val again = fixture.companion(reopened).observeEquipment(userId).first()
         assertEquals("accessory_beret", again.accessoryId)
         assertEquals("accessory_glasses", again.eyewearId)
-        assertEquals(EquipResult.Equipped, fixture.companion(reopened).unequip(userId, "accessory_beret"))
+        assertEquals(EquipResult.Removed, fixture.companion(reopened).unequip(userId, "accessory_beret"))
         assertEquals(null, fixture.companion(reopened).observeEquipment(userId).first().accessoryId)
         assertEquals("accessory_glasses", fixture.companion(reopened).observeEquipment(userId).first().eyewearId)
     }
@@ -65,7 +65,7 @@ class EquipSlotsTest {
         assertEquals(EquipResult.Equipped, fixture.companion(database).equip(userId, "decor_lamp_spare"))
         assertEquals("decor_lamp_spare", database.decorationSlotDao().slotsFor(userId).first { it.slot == "LAMP" }.itemId)
         assertEquals(5, database.decorationSlotDao().countFor(userId))
-        assertEquals(EquipResult.Equipped, fixture.companion(database).unequip(userId, "decor_vase"))
+        assertEquals(EquipResult.Removed, fixture.companion(database).unequip(userId, "decor_vase"))
         assertTrue(database.decorationSlotDao().slotsFor(userId).none { it.slot == "VASE" })
         database.close()
         val reopened = fixture.open()

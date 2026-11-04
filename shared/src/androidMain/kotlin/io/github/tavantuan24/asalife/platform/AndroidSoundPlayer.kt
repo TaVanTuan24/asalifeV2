@@ -6,9 +6,11 @@ import android.media.AudioManager
 import android.media.SoundPool
 import io.github.tavantuan24.asalife.resources.Res
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
@@ -27,9 +29,14 @@ class AndroidSoundPlayer(
                 .build(),
         )
         .build()
-    private val ids = mutableMapOf<SoundEffect, Int>()
+    private val ids = ConcurrentHashMap<SoundEffect, Int>()
+    private val pending = ConcurrentHashMap<Int, SoundEffect>()
 
     init {
+        pool.setOnLoadCompleteListener { _, sampleId, status ->
+            val effect = pending.remove(sampleId) ?: return@setOnLoadCompleteListener
+            if (status == 0) ids[effect] = sampleId
+        }
         scope.launch { warm() }
     }
 
@@ -42,6 +49,7 @@ class AndroidSoundPlayer(
     }
 
     fun release() {
+        scope.cancel()
         runCatching { pool.release() }
     }
 
@@ -57,8 +65,8 @@ class AndroidSoundPlayer(
                 val bytes = Res.readBytes("files/audio/$name")
                 val file = File(appContext.cacheDir, name)
                 file.writeBytes(bytes)
-                val loaded = pool.load(file.absolutePath, 1)
-                if (loaded != 0) ids[effect] = loaded
+                val sampleId = pool.load(file.absolutePath, 1)
+                if (sampleId != 0) pending[sampleId] = effect
             }
         }
     }

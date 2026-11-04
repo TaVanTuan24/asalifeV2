@@ -5,8 +5,7 @@ data class LegacyHolding(
     val itemId: String,
     val quantity: Long,
     val consumable: Boolean,
-    val catalogPrice: Long,
-    val paidUnitPrice: Long?,
+    val purchaseAmounts: List<Long>,
 )
 
 data class RefundInstruction(
@@ -39,17 +38,24 @@ object LegacyCatalog {
 }
 
 object CatalogV4RefundPlanner {
+    /**
+     * Refund only items that have a PURCHASE record, at the amount actually paid.
+     * Gifted or starter copies are removed later and do not mint coins.
+     * A consumable refunds one paid unit per copy still in inventory, and never more
+     * units than were purchased.
+     */
     fun plan(holding: LegacyHolding): RefundInstruction? {
         if (!LegacyCatalog.isLegacy(holding.itemId)) return null
         if (holding.quantity <= 0L) return null
-        val unit = holding.paidUnitPrice?.takeIf { it > 0L } ?: holding.catalogPrice
-        if (unit <= 0L) return null
-        val amount = if (holding.consumable) {
-            if (unit > Long.MAX_VALUE / holding.quantity) return null
-            unit * holding.quantity
+        val paid = holding.purchaseAmounts.filter { it > 0L }
+        if (paid.isEmpty()) return null
+        val units = if (holding.consumable) {
+            minOf(holding.quantity, paid.size.toLong())
         } else {
-            unit
+            1L
         }
+        if (units <= 0L) return null
+        val amount = paid.take(units.toInt()).sum()
         if (amount <= 0L) return null
         return RefundInstruction(
             userId = holding.userId,

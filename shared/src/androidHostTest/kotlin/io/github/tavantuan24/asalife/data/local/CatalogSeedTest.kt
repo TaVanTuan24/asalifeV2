@@ -42,7 +42,7 @@ class CatalogSeedTest {
         }
         assertTrue(items.filter { it.id in io.github.tavantuan24.asalife.data.local.LegacyCatalog.ids }.all { !it.enabled })
         assertEquals("Asa Kiểm", database.profileDao().findProfile()?.displayName)
-        assertEquals(390L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
         assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedDecorationId)
         assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "food_cookie"))
         assertEquals("DARK", database.settingsDao().find(SchemaDatabaseFixture.V2_PROFILE)?.themeChoice)

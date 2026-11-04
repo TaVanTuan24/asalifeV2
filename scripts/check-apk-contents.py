@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if a debug APK packages master art, WAV, previews, or non-launcher PNGs.
+"""Fail if an APK packages master art, WAV, previews, or non-launcher PNGs.
 
 APK size is printed and never fails the check (decision D4).
 """
@@ -11,27 +11,36 @@ import zipfile
 from pathlib import Path
 
 FORBIDDEN_SNIPPETS = (
-    "/master/",
     "master/",
-    "/previews/",
     "previews/",
     "ic_launcher_face_cutout_master",
 )
 
 
+def _androidx_notification_png(lower: str) -> bool:
+    if not lower.endswith(".png"):
+        return False
+    slash = lower.rfind("/")
+    folder = lower[: slash + 1] if slash >= 0 else ""
+    filename = lower[slash + 1 :]
+    in_drawable = folder.startswith("res/drawable") or "/res/drawable" in ("/" + folder)
+    if not in_drawable:
+        return False
+    return filename.startswith("notification_") or filename.startswith("notify_panel_")
+
+
 def violations(names: list[str]) -> list[str]:
     problems = []
     for name in names:
-        lower = name.lower()
+        lower = name.replace("\\", "/").lower()
         if lower.endswith(".wav"):
             problems.append(f"wav: {name}")
         if "_1024" in lower or lower.endswith("1024.png") or lower.endswith("1024.webp"):
             problems.append(f"1024: {name}")
-        if any(snippet in lower for snippet in ("/master/", "/previews/", "face_cutout_master")):
+        if any(snippet in lower for snippet in FORBIDDEN_SNIPPETS):
             problems.append(f"forbidden path: {name}")
         if lower.endswith(".png") and "/mipmap-" not in lower and not lower.startswith("res/mipmap-"):
-            # AndroidX core ships notification 9-patches. They are not app art.
-            if "notification_" in lower or "notify_panel_" in lower:
+            if _androidx_notification_png(lower):
                 continue
             problems.append(f"png outside mipmap: {name}")
     return problems
@@ -47,8 +56,7 @@ def main() -> int:
         return 1
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
-        size = apk.stat().st_size
-    print(f"APK {apk.name} bytes={size}")
+    print(f"APK {apk.name} bytes={apk.stat().st_size}")
     groups = {"webp": 0, "ogg": 0, "png": 0, "wav": 0}
     for name in names:
         lower = name.lower()

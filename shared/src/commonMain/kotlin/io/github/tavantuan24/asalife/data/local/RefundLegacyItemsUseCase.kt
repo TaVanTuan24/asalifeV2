@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.data.local
 
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
 import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 class RefundLegacyItemsUseCase(
     private val database: AsaLifeDatabase,
@@ -14,26 +15,24 @@ class RefundLegacyItemsUseCase(
         val planned = holdings.mapNotNull { row ->
             val item = database.shopDao().findItem(row.itemId) ?: return@mapNotNull null
             val paid = database.walletDao().history(row.userId)
-                .firstOrNull { tx ->
+                .filter { tx ->
                     tx.type == "PURCHASE" && tx.sourceType == "SHOP_ITEM" && tx.sourceId == row.itemId
                 }
-                ?.amountSigned
-                ?.let { amount -> if (amount < 0L) -amount else amount }
+                .map { tx -> if (tx.amountSigned < 0L) -tx.amountSigned else tx.amountSigned }
             CatalogV4RefundPlanner.plan(
                 LegacyHolding(
                     userId = row.userId,
                     itemId = row.itemId,
                     quantity = row.quantity,
                     consumable = item.isConsumable,
-                    catalogPrice = item.price,
-                    paidUnitPrice = paid,
+                    purchaseAmounts = paid,
                 ),
             )
         }
         planned.forEach { refund ->
             database.walletDao().insertIgnore(
                 WalletTransactionEntity(
-                    id = refund.idempotencyKey,
+                    id = Uuid.random().toString(),
                     userId = refund.userId,
                     type = LegacyCatalog.REFUND_TYPE,
                     amountSigned = refund.amount,

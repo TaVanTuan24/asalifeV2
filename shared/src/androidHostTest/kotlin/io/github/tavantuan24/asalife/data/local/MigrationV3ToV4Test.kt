@@ -1,10 +1,24 @@
 package io.github.tavantuan24.asalife.data.local
 
+import android.content.Context
+import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.room.testing.MigrationTestHelper
+import androidx.room.useWriterConnection
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
+import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
+import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -26,9 +40,10 @@ class MigrationV3ToV4Test {
         val database = fixture.open()
         val history = database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE)
         val refunds = history.filter { it.type == LegacyCatalog.REFUND_TYPE }
-        assertEquals(4, refunds.size)
-        assertEquals(390L, refunds.sumOf { it.amountSigned })
-        assertEquals(390L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
+        assertEquals(1, refunds.size)
+        assertEquals(80L, refunds.sumOf { it.amountSigned })
+        assertEquals("accessory_bow", refunds.single().sourceId)
+        assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
         assertTrue(refunds.all { it.sourceType == LegacyCatalog.SOURCE_TYPE })
         assertEquals(refunds.map { it.idempotencyKey }.toSet().size, refunds.size)
         assertEquals(0, database.decorationSlotDao().countFor(SchemaDatabaseFixture.V2_PROFILE))
@@ -58,8 +73,8 @@ class MigrationV3ToV4Test {
         }
         val database = fixture.open()
         val refunds = database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).filter { it.type == "REFUND" }
-        assertEquals(360L, refunds.sumOf { it.amountSigned })
-        assertEquals(30L, refunds.first { it.sourceId == "food_cookie" }.amountSigned)
+        assertEquals(80L, refunds.sumOf { it.amountSigned })
+        assertEquals(listOf("accessory_bow"), refunds.map { it.sourceId })
         assertEquals("decor_desk_lamp", database.decorationSlotDao().slotsFor(SchemaDatabaseFixture.V2_PROFILE).single().itemId)
         assertEquals("LAMP", database.decorationSlotDao().slotsFor(SchemaDatabaseFixture.V2_PROFILE).single().slot)
         assertEquals(1L, database.inventoryDao().quantity(SchemaDatabaseFixture.V2_PROFILE, "decor_desk_lamp"))
@@ -68,4 +83,156 @@ class MigrationV3ToV4Test {
         assertEquals(1, reopened.decorationSlotDao().countFor(SchemaDatabaseFixture.V2_PROFILE))
         assertEquals(refunds.size, reopened.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).count { it.type == "REFUND" })
     }
+
+    @Test
+    fun v3Fixture_refundsPurchases_transfersOwnedDecor_andMatchesFreshSchema() = runBlocking {
+        SchemaDatabaseFixture.createPopulatedV3(fixture.databaseFile)
+        val database = fixture.open()
+        val legacy = database.companionDao().find(SchemaDatabaseFixture.V3_LEGACY)
+        assertEquals(null, legacy?.equippedOutfitId)
+        assertEquals(null, legacy?.equippedAccessoryId)
+        assertEquals(null, legacy?.equippedDecorationId)
+        assertEquals(null, legacy?.equippedEyewearId)
+        assertEquals(0, database.decorationSlotDao().countFor(SchemaDatabaseFixture.V3_LEGACY))
+        assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V3_LEGACY, "outfit_sakura"))
+        assertEquals(null, database.inventoryDao().quantity(SchemaDatabaseFixture.V3_LEGACY, "food_cookie"))
+        val refunds = database.walletDao().history(SchemaDatabaseFixture.V3_LEGACY).filter { it.type == "REFUND" }
+        assertEquals(listOf("accessory_bow"), refunds.map { it.sourceId })
+        assertEquals(80L, refunds.single().amountSigned)
+        assertTrue(refunds.single().id != refunds.single().idempotencyKey)
+        val kept = database.companionDao().find(SchemaDatabaseFixture.V3_KEEP)
+        assertEquals("outfit_pajama", kept?.equippedOutfitId)
+        assertEquals("accessory_beret", kept?.equippedAccessoryId)
+        assertEquals(null, kept?.equippedEyewearId)
+        assertEquals("decor_desk_lamp", database.decorationSlotDao().slotsFor(SchemaDatabaseFixture.V3_KEEP).single().itemId)
+        assertEquals(0, database.decorationSlotDao().countFor("profile-gap"))
+        assertEquals("CLAIMED", database.questDao().findAttemptByKey(SchemaDatabaseFixture.V3_LEGACY, "wake", "2026-11-03", 1)?.status)
+        val freshFile = File(fixture.directory, "fresh-v4.db")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fresh = createAndroidDatabase(context, freshFile, Dispatchers.IO)
+        fresh.profileDao().profileCount()
+        assertEquals(schemaSignature(fresh), schemaSignature(database))
+        fresh.close()
+        database.close()
+        val again = fixture.open()
+        RefundLegacyItemsUseCase(again).invoke(9L)
+        RefundLegacyItemsUseCase(again).invoke(10L)
+        assertEquals(1, again.walletDao().history(SchemaDatabaseFixture.V3_LEGACY).count { it.type == "REFUND" })
+    }
+
+    @Test
+    fun interruptedV3ToV4_keepsV3Rows_andRetryRefundsOnce() = runBlocking {
+        val file = File(fixture.directory, "fail-v4.db")
+        SchemaDatabaseFixture.createPopulatedV3(file)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val failing = object : Migration(3, 4) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `shop_items` ADD COLUMN `roomSlot` TEXT")
+                error("migration failed")
+            }
+        }
+        val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .addMigrations(Migration1To2, Migration2To3, failing)
+            .build()
+        try {
+            broken.profileDao().profileCount()
+            fail("migration should fail")
+        } catch (expected: Exception) {
+            val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
+            assertTrue(detail.contains("migration failed"), detail)
+        } finally {
+            broken.close()
+        }
+        assertEquals(3L, SchemaDatabaseFixture.queryLong(file, "PRAGMA user_version"))
+        assertEquals(listOf("outfit_sakura"), SchemaDatabaseFixture.queryTexts(file, "SELECT equippedOutfitId FROM companion_states WHERE userId = 'profile-v3'"))
+        val recovered = createAndroidDatabase(context, file, Dispatchers.IO)
+        assertEquals(50L, recovered.walletDao().balance(SchemaDatabaseFixture.V3_LEGACY))
+        assertEquals(null, recovered.companionDao().find(SchemaDatabaseFixture.V3_LEGACY)?.equippedOutfitId)
+        assertEquals(4L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        recovered.close()
+    }
+
+    @Test
+    fun migrationTestHelper_validatesSchema4_andRefundsPurchasedOnly() {
+        val file = File(fixture.directory, "helper-v3.db")
+        val helper = MigrationTestHelper(
+            InstrumentationRegistry.getInstrumentation(),
+            file,
+            BundledSQLiteDriver(),
+            AsaLifeDatabase::class,
+            databaseFactory = { AsaDatabaseConstructor.initialize() },
+        )
+        val created = helper.createDatabase(3)
+        SchemaDatabaseFixture.insertV3Rows(created)
+        created.close()
+        val migrated = helper.runMigrationsAndValidate(
+            4,
+            listOf(Migration1To2, Migration2To3, Migration3To4),
+        )
+        val refunds = migrated.rows(
+            "SELECT sourceId || ':' || amountSigned FROM wallet_transactions WHERE userId = 'profile-v3' AND type = 'REFUND' ORDER BY sourceId",
+        )
+        assertEquals(listOf("accessory_bow:80"), refunds)
+        assertEquals(
+            listOf("LAMP"),
+            migrated.rows("SELECT slot FROM decoration_slots WHERE userId = 'profile-keep'"),
+        )
+        assertEquals(
+            emptyList<String>(),
+            migrated.rows("SELECT slot FROM decoration_slots WHERE userId = 'profile-gap'"),
+        )
+        assertEquals(
+            emptyList<String>(),
+            migrated.rows("SELECT itemId FROM inventory_entries WHERE userId = 'profile-v3'"),
+        )
+        migrated.close()
+    }
 }
+
+private fun SQLiteConnection.rows(sql: String): List<String> =
+    prepare(sql).use { statement ->
+        val values = mutableListOf<String>()
+        while (statement.step()) values += statement.getText(0)
+        values
+    }
+
+private suspend fun schemaSignature(database: AsaLifeDatabase): List<String> =
+    database.useWriterConnection { connection ->
+        val tables = connection.textsOf(
+            """
+            SELECT name FROM sqlite_master
+            WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table' AND name NOT LIKE 'android_%'
+            ORDER BY name
+            """.trimIndent(),
+        )
+        val columns = mutableListOf<String>()
+        val foreignKeys = mutableListOf<String>()
+        val master = connection.textsOf(
+            """
+            SELECT type || '|' || name || '|' || IFNULL(sql, '')
+            FROM sqlite_master
+            WHERE name NOT LIKE 'sqlite_%' AND name != 'room_master_table' AND name NOT LIKE 'android_%'
+            ORDER BY type, name
+            """.trimIndent(),
+        )
+        for (table in tables) {
+            columns += connection.textsOf("SELECT '$table' || '|' || name || '|' || type FROM pragma_table_info('$table')")
+            foreignKeys += connection.textsOf("SELECT '$table' || '|' || `table` || '|' || `from` FROM pragma_foreign_key_list('$table')")
+        }
+        master + columns + foreignKeys
+    }
+
+private suspend fun androidx.room.PooledConnection.textsOf(sql: String): List<String> =
+    usePrepared(sql) { statement ->
+        val values = mutableListOf<String>()
+        while (statement.step()) values += statement.getText(0)
+        values
+    }
+
+private suspend fun androidx.room.PooledConnection.longOf(sql: String): Long =
+    usePrepared(sql) { statement ->
+        check(statement.step())
+        statement.getLong(0)
+    }

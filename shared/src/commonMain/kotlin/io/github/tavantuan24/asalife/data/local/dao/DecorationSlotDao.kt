@@ -46,6 +46,23 @@ interface DecorationSlotDao {
         ORDER BY d.slot ASC
         """,
     )
+    fun observeFor(userId: String): Flow<List<DecorationSlotRow>>
+
+    @Query(
+        """
+        SELECT
+            d.userId AS userId,
+            d.slot AS slot,
+            d.itemId AS itemId,
+            d.updatedAt AS updatedAt,
+            s.name AS name,
+            s.assetKey AS assetKey
+        FROM decoration_slots AS d
+        LEFT JOIN shop_items AS s ON s.id = d.itemId
+        WHERE d.userId = :userId
+        ORDER BY d.slot ASC
+        """,
+    )
     suspend fun slotsFor(userId: String): List<DecorationSlotRow>
 
     @Query(

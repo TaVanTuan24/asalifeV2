@@ -1,8 +1,7 @@
 package io.github.tavantuan24.asalife.data.repository
 
+import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
-import io.github.tavantuan24.asalife.data.local.WearSlot
 import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotRow
 import io.github.tavantuan24.asalife.data.local.dao.EquipmentRow
 import io.github.tavantuan24.asalife.data.local.inImmediate
@@ -23,9 +22,9 @@ class RoomCompanionRepository(
     override fun observeEquipment(userId: String): Flow<CompanionEquipment> =
         combine(
             database.companionDao().observeEquipment(userId),
-            database.decorationSlotDao().observeAll(),
+            database.decorationSlotDao().observeFor(userId),
         ) { row, slots ->
-            row?.toEquipment(slots.decorationsFor(userId)) ?: CompanionEquipment()
+            row?.toEquipment(slots.toDecorations()) ?: CompanionEquipment()
         }
 
     override suspend fun equip(userId: String, itemId: String): EquipResult =
@@ -54,7 +53,7 @@ class RoomCompanionRepository(
                 val updated = database.companionDao().updateOutfit(userId, itemId, now)
                 check(updated == 1) { "Outfit was not equipped" }
             }
-            ItemType.ACCESSORY -> when (ShopSeeds.wearSlotFor(item.id)) {
+            ItemType.ACCESSORY -> when (wearSlot(item.assetKey)) {
                 WearSlot.HEADWEAR -> {
                     if (state.equippedAccessoryId == itemId) return EquipResult.AlreadyEquipped
                     val updated = database.companionDao().updateAccessory(userId, itemId, now)
@@ -88,7 +87,7 @@ class RoomCompanionRepository(
                 database.companionDao().updateOutfit(userId, null, now)
                 changed = true
             }
-            ItemType.ACCESSORY -> when (ShopSeeds.wearSlotFor(item.id)) {
+            ItemType.ACCESSORY -> when (wearSlot(item.assetKey)) {
                 WearSlot.HEADWEAR -> if (state.equippedAccessoryId == itemId) {
                     database.companionDao().updateAccessory(userId, null, now)
                     changed = true
@@ -104,7 +103,7 @@ class RoomCompanionRepository(
             }
             else -> return EquipResult.UnsupportedSlot
         }
-        return if (changed) EquipResult.Equipped else EquipResult.AlreadyEquipped
+        return if (changed) EquipResult.Removed else EquipResult.AlreadyEquipped
     }
 
     private fun EquipmentRow.toEquipment(decorations: List<EquippedDecoration>): CompanionEquipment =
@@ -122,9 +121,16 @@ class RoomCompanionRepository(
         )
 }
 
-internal fun List<DecorationSlotRow>.decorationsFor(userId: String): List<EquippedDecoration> =
-    filter { it.userId == userId }
-        .mapNotNull { row ->
+private enum class WearSlot { HEADWEAR, EYEWEAR }
+
+private fun wearSlot(assetKey: String): WearSlot? = when (assetKey) {
+    AssetCatalog.BERET_ACCESSORY -> WearSlot.HEADWEAR
+    AssetCatalog.GLASSES_ACCESSORY -> WearSlot.EYEWEAR
+    else -> null
+}
+
+internal fun List<DecorationSlotRow>.toDecorations(): List<EquippedDecoration> =
+    mapNotNull { row ->
             val slot = RoomSlot.fromStored(row.slot) ?: return@mapNotNull null
             EquippedDecoration(
                 slot = slot,

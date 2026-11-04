@@ -7,11 +7,14 @@ import io.github.tavantuan24.asalife.data.local.CatalogV4RefundPlanner
 import io.github.tavantuan24.asalife.data.local.LegacyCatalog
 import io.github.tavantuan24.asalife.data.local.LegacyHolding
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 object Migration3To4 : Migration(3, 4) {
-    const val REFUND_CREATED_AT = 1_730_678_400_000L
-
+    @OptIn(ExperimentalUuidApi::class)
     override fun migrate(connection: SQLiteConnection) {
+        val createdAt = Clock.System.now().toEpochMilliseconds()
         rebuildCompanion(connection)
         connection.execSQL("ALTER TABLE `shop_items` ADD COLUMN `roomSlot` TEXT")
         connection.execSQL(
@@ -22,12 +25,12 @@ object Migration3To4 : Migration(3, 4) {
         connection.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_decoration_slots_itemId` ON `decoration_slots` (`itemId`)",
         )
+        insertCurrentCatalog(connection)
         transferDecorationSlots(connection)
-        refundLegacyInventory(connection)
+        refundLegacyInventory(connection, createdAt)
         clearLegacyInventory(connection)
         unequipLegacy(connection)
         disableLegacy(connection)
-        insertCurrentCatalog(connection)
     }
 
     private fun rebuildCompanion(connection: SQLiteConnection) {
@@ -57,9 +60,13 @@ object Migration3To4 : Migration(3, 4) {
             connection.prepare(
                 """
                 INSERT OR IGNORE INTO decoration_slots (userId, slot, itemId, updatedAt)
-                SELECT userId, ?, equippedDecorationId, updatedAt
-                FROM companion_states
-                WHERE equippedDecorationId = ?
+                SELECT c.userId, ?, c.equippedDecorationId, c.updatedAt
+                FROM companion_states AS c
+                WHERE c.equippedDecorationId = ?
+                AND EXISTS (
+                    SELECT 1 FROM inventory_entries AS i
+                    WHERE i.userId = c.userId AND i.itemId = c.equippedDecorationId AND i.quantity > 0
+                )
                 """.trimIndent(),
             ).use { statement ->
                 statement.bindText(1, slot.name)
@@ -69,32 +76,44 @@ object Migration3To4 : Migration(3, 4) {
         }
     }
 
-    private fun refundLegacyInventory(connection: SQLiteConnection) {
-        val holdings = mutableListOf<LegacyHolding>()
+    @OptIn(ExperimentalUuidApi::class)
+    private fun refundLegacyInventory(connection: SQLiteConnection, createdAt: Long) {
+        val placeholders = LegacyCatalog.ids.joinToString(",") { "?" }
+        val purchases = mutableMapOf<Pair<String, String>, MutableList<Long>>()
         connection.prepare(
             """
-            SELECT i.userId, i.itemId, i.quantity, s.isConsumable, s.price,
-                (
-                    SELECT w.amountSigned FROM wallet_transactions AS w
-                    WHERE w.userId = i.userId AND w.type = 'PURCHASE' AND w.sourceType = 'SHOP_ITEM' AND w.sourceId = i.itemId
-                    ORDER BY w.createdAt ASC, w.id ASC
-                    LIMIT 1
-                )
-            FROM inventory_entries AS i
-            JOIN shop_items AS s ON s.id = i.itemId
-            WHERE i.itemId IN (${LegacyCatalog.ids.joinToString(",") { "?" }})
+            SELECT userId, sourceId, amountSigned
+            FROM wallet_transactions
+            WHERE type = 'PURCHASE' AND sourceType = 'SHOP_ITEM' AND sourceId IN ($placeholders)
+            ORDER BY createdAt ASC, id ASC
             """.trimIndent(),
         ).use { statement ->
             LegacyCatalog.ids.forEachIndexed { index, id -> statement.bindText(index + 1, id) }
             while (statement.step()) {
-                val paid = if (statement.isNull(5)) null else -statement.getLong(5)
+                val amount = statement.getLong(2)
+                val paid = if (amount < 0L) -amount else amount
+                purchases.getOrPut(statement.getText(0) to statement.getText(1)) { mutableListOf() }.add(paid)
+            }
+        }
+        val holdings = mutableListOf<LegacyHolding>()
+        connection.prepare(
+            """
+            SELECT i.userId, i.itemId, i.quantity, s.isConsumable
+            FROM inventory_entries AS i
+            JOIN shop_items AS s ON s.id = i.itemId
+            WHERE i.itemId IN ($placeholders)
+            """.trimIndent(),
+        ).use { statement ->
+            LegacyCatalog.ids.forEachIndexed { index, id -> statement.bindText(index + 1, id) }
+            while (statement.step()) {
+                val userId = statement.getText(0)
+                val itemId = statement.getText(1)
                 holdings += LegacyHolding(
-                    userId = statement.getText(0),
-                    itemId = statement.getText(1),
+                    userId = userId,
+                    itemId = itemId,
                     quantity = statement.getLong(2),
                     consumable = statement.getLong(3) != 0L,
-                    catalogPrice = statement.getLong(4),
-                    paidUnitPrice = paid,
+                    purchaseAmounts = purchases[userId to itemId].orEmpty(),
                 )
             }
         }
@@ -106,13 +125,13 @@ object Migration3To4 : Migration(3, 4) {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use { statement ->
-                statement.bindText(1, refund.idempotencyKey)
+                statement.bindText(1, Uuid.random().toString())
                 statement.bindText(2, refund.userId)
                 statement.bindText(3, LegacyCatalog.REFUND_TYPE)
                 statement.bindLong(4, refund.amount)
                 statement.bindText(5, LegacyCatalog.SOURCE_TYPE)
                 statement.bindText(6, refund.itemId)
-                statement.bindLong(7, REFUND_CREATED_AT)
+                statement.bindLong(7, createdAt)
                 statement.bindText(8, refund.idempotencyKey)
                 statement.step()
             }

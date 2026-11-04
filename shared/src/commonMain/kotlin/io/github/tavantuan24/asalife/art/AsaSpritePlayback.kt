@@ -30,7 +30,18 @@ object AsaSpritePlayback {
         }
     }
 
-    // TEMP mapping (D5): the pack has no happy, sleepy, or eating strips.
+    /**
+     * Strip mapping. The pack has idle, blink, talking, wave, celebrate, and walk.
+     * There is no happy, sleepy, or eating strip.
+     * - idle rest: idle, with blink interleaved
+     * - sleepy: blink, held on the closed-eye frame
+     * - happy and tap: wave
+     * - talking: talking
+     * - celebrating and purchase: celebrate
+     * - eating: talking, plus the hearts effect
+     * A frozen frame uses a pose that is visibly that strip (open mouth, raised arm, jump),
+     * not the neutral first frame.
+     */
     fun stripState(expression: AsaExpression, phase: AsaReactionPhase): AsaStripState = when (phase) {
         AsaReactionPhase.EATING -> AsaStripState.TALKING
         AsaReactionPhase.PURCHASE, AsaReactionPhase.CELEBRATING -> AsaStripState.CELEBRATE
@@ -68,7 +79,7 @@ object AsaSpritePlayback {
         val strip = AsaSpriteRegistry.strip(outfit, played.state, beret)
         val index = when {
             played.holdFrame != null -> played.holdFrame
-            !motionAllowed -> 0
+            !motionAllowed -> stillFrame(played.state, strip.frames)
             else -> frameIndex(played.elapsedMs, strip.frames, strip.fps, strip.loop)
         }.coerceIn(0, strip.frames - 1)
         val visible = glasses && strip.glassesVisible.getOrElse(index) { false }
@@ -81,6 +92,17 @@ object AsaSpritePlayback {
             frameIndex = index,
             glassesVisible = visible,
         )
+    }
+
+    fun stillFrame(state: AsaStripState, frames: Int): Int {
+        val preferred = when (state) {
+            AsaStripState.TALKING -> 2
+            AsaStripState.WAVE -> 2
+            AsaStripState.CELEBRATE -> 2
+            AsaStripState.BLINK -> 2
+            AsaStripState.IDLE, AsaStripState.WALK -> 0
+        }
+        return preferred.coerceIn(0, (frames - 1).coerceAtLeast(0))
     }
 
     private data class Played(val state: AsaStripState, val elapsedMs: Long, val holdFrame: Int?)

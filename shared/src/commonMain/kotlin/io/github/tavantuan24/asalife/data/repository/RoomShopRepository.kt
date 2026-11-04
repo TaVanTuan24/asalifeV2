@@ -36,8 +36,8 @@ class RoomShopRepository(
     override fun observeShop(userId: String): Flow<ShopSnapshot> =
         combine(
             database.shopDao().observeShopRows(userId),
-            database.decorationSlotDao().observeAll(),
-        ) { rows, slots -> rows.toSnapshot(slots.decorationsFor(userId)) }
+            database.decorationSlotDao().observeFor(userId),
+        ) { rows, slots -> rows.toSnapshot(slots.toDecorations()) }
 
     override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
         if (operationId.isBlank() || !operationId.isCanonicalUuid()) {

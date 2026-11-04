@@ -26,7 +26,7 @@ object AsaSpriteRegistry {
     const val BERET_HEIGHT = 448
     const val BODY_FEET_Y = 341
     const val BERET_FEET_Y = 405
-    const val BERET_GLASSES_OFFSET_Y = 64
+    const val BERET_GLASSES_OFFSET_Y = BERET_HEIGHT - BODY_HEIGHT
     // TEMP mapping (D5): talking visemes closed=0, A=1, E=2, O=3.
     val TALKING_VISEMES = mapOf("closed" to 0, "A" to 1, "E" to 2, "O" to 3)
 

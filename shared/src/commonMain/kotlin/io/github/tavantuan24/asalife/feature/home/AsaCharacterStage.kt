@@ -3,7 +3,10 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -70,7 +73,6 @@ fun AsaCharacterStage(
     val expression = presentation.animation.expression
     val eatingKey = presentation.animation.eatingAssetKey
     val motion = rememberAsaMotion(motionAllowed, expression, eatingKey)
-    val frame = motion.frame
     val stateText = asaDescription(expression)
     val action = stringResource(Res.string.asa_tap_action)
     val worn = listOfNotNull(outfitName, accessoryName, eyewearName, decorationName).joinToString(", ")
@@ -80,9 +82,8 @@ fun AsaCharacterStage(
         null
     }
     val description = listOf(action, stateText, eating, worn.takeIf { it.isNotBlank() }).filterNotNull().joinToString(". ")
-    val width = if (compact) 160.dp else 220.dp
-    val height = if (compact) 190.dp else 280.dp
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val roomHeight = if (compact) 220.dp else 420.dp
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         presentation.bubbleLine?.let { line ->
             DialogueBubble(line)
         }
@@ -97,32 +98,28 @@ fun AsaCharacterStage(
                     contentDescription = description
                 },
         ) {
-            Box(
-                Modifier
-                    .testTag("asa_motion")
-                    .size(48.dp)
-                    .semantics { asaMotionSample = frame.encodedSample() },
-            )
+            MotionSample(motion)
             Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
             AsaRoom(
                 decorationAssetKey = decorationAssetKey,
                 decorations = decorations,
-                modifier = Modifier.size(width, height),
+                modifier = Modifier.fillMaxWidth().height(roomHeight),
             ) {
-                AsaCharacter(
-                    expression = expression,
-                    outfitAssetKey = outfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
-                    accessoryAssetKey = accessoryAssetKey,
-                    eyewearAssetKey = eyewearAssetKey,
-                    contentDescription = description,
-                    motionFrame = frame,
-                    eatingAssetKey = eatingKey,
-                    decorative = true,
-                    elapsedMillis = motion.elapsedMillis,
-                    motionAllowed = motionAllowed && frame != AsaMotionFrame.Still,
-                    phase = presentation.animation.phase,
-                    modifier = Modifier.size(width, height),
-                )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    AsaCharacter(
+                        expression = expression,
+                        outfitAssetKey = outfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                        accessoryAssetKey = accessoryAssetKey,
+                        eyewearAssetKey = eyewearAssetKey,
+                        contentDescription = description,
+                        eatingAssetKey = eatingKey,
+                        decorative = true,
+                        elapsedReader = { motion.elapsed },
+                        motionAllowed = motionAllowed,
+                        phase = presentation.animation.phase,
+                        modifier = Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.86f),
+                    )
+                }
             }
             if (presentation.animation.phase == AsaReactionPhase.EATING) {
                 Box(Modifier.testTag("asa_eating").size(48.dp))
@@ -131,24 +128,36 @@ fun AsaCharacterStage(
     }
 }
 
-private data class AsaMotionSample(val frame: AsaMotionFrame, val elapsedMillis: Long)
+private class AsaMotionClock {
+    var frame by mutableStateOf(AsaMotionFrame.Still)
+    var elapsed by mutableLongStateOf(0L)
+}
+
+@Composable
+private fun MotionSample(clock: AsaMotionClock) {
+    Box(
+        Modifier
+            .testTag("asa_motion")
+            .size(48.dp)
+            .semantics { asaMotionSample = clock.frame.encodedSample() },
+    )
+}
 
 @Composable
 private fun rememberAsaMotion(
     motionAllowed: Boolean,
     expression: AsaExpression,
     eatingKey: String?,
-): AsaMotionSample {
-    var frame by remember { mutableStateOf(AsaMotionFrame.Still) }
-    var elapsed by remember { mutableLongStateOf(0L) }
+): AsaMotionClock {
+    val clock = remember { AsaMotionClock() }
     val epochs = remember { intArrayOf(0) }
     LaunchedEffect(motionAllowed, expression, eatingKey) {
         val epoch = ++epochs[0]
         fun ownsFrame() = epochs[0] == epoch
         if (!motionAllowed) {
             if (ownsFrame()) {
-                frame = AsaMotionFrame.Still
-                elapsed = 0L
+                clock.frame = AsaMotionFrame.Still
+                clock.elapsed = 0L
             }
             return@LaunchedEffect
         }
@@ -156,8 +165,8 @@ private fun rememberAsaMotion(
         snapshotFlow { coroutineContext.motionScale() }.collectLatest { scale ->
             if (!ownsFrame()) return@collectLatest
             if (scale <= 0f) {
-                frame = AsaMotionFrame.Still
-                elapsed = 0L
+                clock.frame = AsaMotionFrame.Still
+                clock.elapsed = 0L
                 return@collectLatest
             }
             var lastNanos = 0L
@@ -165,8 +174,8 @@ private fun rememberAsaMotion(
             while (isActive && ownsFrame()) {
                 val liveScale = coroutineContext.motionScale()
                     if (liveScale <= 0f) {
-                    frame = AsaMotionFrame.Still
-                    elapsed = 0L
+                    clock.frame = AsaMotionFrame.Still
+                    clock.elapsed = 0L
                     snapshotFlow { coroutineContext.motionScale() }.first { it > 0f }
                     lastNanos = 0L
                     elapsedMs = 0.0
@@ -176,20 +185,20 @@ private fun rememberAsaMotion(
                     if (!ownsFrame()) return@withInfiniteAnimationFrameNanos
                     if (lastNanos == 0L) {
                         lastNanos = now
-                        frame = AsaMotion.frame(0L, expression, eatingKey, true)
-                        elapsed = 0L
+                        clock.frame = AsaMotion.frame(0L, expression, eatingKey, true)
+                        clock.elapsed = 0L
                     } else {
                         val deltaMs = (now - lastNanos).coerceAtLeast(0L) / 1_000_000.0
                         lastNanos = now
                         elapsedMs += AsaMotion.scaledDeltaMillis(deltaMs, liveScale)
-                        elapsed = elapsedMs.toLong()
-                        frame = AsaMotion.frame(elapsed, expression, eatingKey, true)
+                        clock.elapsed = elapsedMs.toLong()
+                        clock.frame = AsaMotion.frame(clock.elapsed, expression, eatingKey, true)
                     }
                 }
             }
         }
     }
-    return AsaMotionSample(frame, elapsed)
+    return clock
 }
 
 private fun kotlin.coroutines.CoroutineContext.motionScale(): Float =

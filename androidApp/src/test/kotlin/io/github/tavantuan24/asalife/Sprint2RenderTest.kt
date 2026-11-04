@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -82,16 +83,21 @@ class Sprint2RenderTest {
 
     @Test
     fun shopAllTen_lightAndDark_matchGoldens() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-hdpi")
         showShop(false)
         ShopSeeds.all.forEach { seed ->
             composeRule.onNodeWithTag("item_" + seed.id).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("art_" + seed.id).assertIsDisplayed()
         }
-        composeRule.onNodeWithTag("item_" + ShopSeeds.all.first().id).performScrollTo()
+        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_light.png")
-        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-night-hdpi")
         showShop(true)
-        composeRule.onNodeWithTag("item_" + ShopSeeds.all.first().id).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_dark.png")
     }
 
@@ -143,7 +149,7 @@ class Sprint2RenderTest {
     private fun showExpression(expression: AsaExpression, dark: Boolean) {
         val phase = when (expression) {
             AsaExpression.IDLE, AsaExpression.SLEEPY -> AsaReactionPhase.REST
-            AsaExpression.HAPPY -> AsaReactionPhase.PURCHASE
+            AsaExpression.HAPPY -> AsaReactionPhase.TAP_HAPPY
             AsaExpression.TALKING -> AsaReactionPhase.TALKING
             AsaExpression.CELEBRATING -> AsaReactionPhase.CELEBRATING
         }

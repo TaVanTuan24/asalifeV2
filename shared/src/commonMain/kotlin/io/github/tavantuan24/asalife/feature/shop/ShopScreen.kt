@@ -1,8 +1,10 @@
 package io.github.tavantuan24.asalife.feature.shop
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,18 +16,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
+import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.action_processing
 import io.github.tavantuan24.asalife.resources.coin_balance
+import io.github.tavantuan24.asalife.resources.coin_icon_description
 import io.github.tavantuan24.asalife.resources.inventory_empty
 import io.github.tavantuan24.asalife.resources.inventory_title
 import io.github.tavantuan24.asalife.resources.item_equip
@@ -52,6 +57,7 @@ import io.github.tavantuan24.asalife.resources.shop_category_wearables
 import io.github.tavantuan24.asalife.resources.decor_selected
 import io.github.tavantuan24.asalife.resources.shop_price
 import io.github.tavantuan24.asalife.resources.tab_shop
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -75,6 +81,7 @@ fun ShopScreen(
             text = stringResource(Res.string.tab_shop),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.testTag("shop_title"),
         )
         when (state) {
             ShopUiState.Loading -> {
@@ -82,10 +89,7 @@ fun ShopScreen(
                 Text(stringResource(Res.string.loading_data), style = MaterialTheme.typography.bodyLarge)
             }
             is ShopUiState.Empty -> {
-                Text(
-                    text = stringResource(Res.string.coin_balance, state.balance.toString()),
-                    modifier = Modifier.testTag("coin_balance"),
-                )
+                CoinLine(state.balance)
                 Text(stringResource(Res.string.shop_empty), style = MaterialTheme.typography.bodyLarge)
                 RetryButton(onRetry)
             }
@@ -99,6 +103,22 @@ fun ShopScreen(
 }
 
 @Composable
+private fun CoinLine(balance: Long) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Image(
+            painter = painterResource(artDrawable("icon_asa_coin_256")),
+            contentDescription = stringResource(Res.string.coin_icon_description),
+            modifier = Modifier.size(28.dp),
+        )
+        Text(
+            text = stringResource(Res.string.coin_balance, balance.toString()),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("coin_balance"),
+        )
+    }
+}
+
+@Composable
 private fun ShopContent(
     state: ShopUiState.Content,
     onBuy: (String) -> Unit,
@@ -107,11 +127,7 @@ private fun ShopContent(
     onOpenInventory: () -> Unit,
     onSelectCategory: (String) -> Unit,
 ) {
-    Text(
-        text = stringResource(Res.string.coin_balance, state.balance.toString()),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.testTag("coin_balance"),
-    )
+    CoinLine(state.balance)
     CategoryRow(state.selectedCategory, onSelectCategory)
     Button(
         onClick = onOpenInventory,
