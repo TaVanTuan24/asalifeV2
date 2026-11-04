@@ -1,9 +1,11 @@
 package io.github.tavantuan24.asalife.art
 
+import androidx.compose.ui.graphics.FilterQuality
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AsaCharacterScaleTest {
     @Test
@@ -21,19 +23,23 @@ class AsaCharacterScaleTest {
     }
 
     @Test
-    fun spriteScale_eightEighty_floorsFromBeretHeight() {
-        // 880/384 floors to 2. 880/448 floors to 1. Both strips must use 1.
-        val body = spriteScale(2000f, 880f, 384f, 384f)
-        val beret = spriteScale(2000f, 880f, 384f, 448f)
-        assertEquals(1f, body)
-        assertEquals(1f, beret)
+    fun spriteScale_eightEighty_usesFractionalFitBelowTwo() {
+        // 880/448 is about 1.96. Flooring that to 1 makes a 1080×880 stage look tiny.
+        val fit = min(1080f / 384f, 880f / AsaSpriteRegistry.BERET_HEIGHT.toFloat())
+        val body = spriteScale(1080f, 880f, 384f, 384f)
+        val beret = spriteScale(1080f, 880f, 384f, 448f)
+        assertEquals(fit, body)
+        assertEquals(fit, beret)
+        assertTrue(body > 1f && body < 2f)
+        assertEquals(FilterQuality.High, spriteFilter(body))
         assertEquals(2f, spriteScale(2000f, 896f, 384f, 384f))
+        assertEquals(FilterQuality.None, spriteFilter(2f))
         assertEquals(spriteScale(400f, 300f, 384f, 384f), spriteScale(400f, 300f, 384f, 448f))
     }
 
     private fun expected(viewWidth: Float, viewHeight: Float): Float {
         val fit = min(viewWidth / 384f, viewHeight / AsaSpriteRegistry.BERET_HEIGHT.toFloat())
         val whole = floor(fit)
-        return if (whole >= 1f) whole else fit
+        return if (whole >= 2f) whole else fit
     }
 }

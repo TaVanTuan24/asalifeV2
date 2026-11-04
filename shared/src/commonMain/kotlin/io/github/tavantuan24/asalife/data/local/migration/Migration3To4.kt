@@ -134,6 +134,8 @@ class Migration3To4(
                 )
             }
         }
+        // planAll clamps a refund total to Long.MAX_VALUE. This migration must not
+        // throw, or Room would leave the file unopenable.
         CatalogV4RefundPlanner.planAll(holdings).forEach { refund ->
             connection.prepare(
                 """

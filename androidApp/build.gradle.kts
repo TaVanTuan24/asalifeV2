@@ -53,33 +53,32 @@ android {
     // packaging.resources.excludes applies to Java resources, not assets/.
     // Compose multiplatform ships WebP/OGG as assets. Assignment replaces AGP's
     // default list, so the defaults are kept and the extra tokens are appended.
+    // Those tokens are the same list scripts/check-apk-contents.py enforces.
     androidResources {
         val agpDefault = ignoreAssetsPattern?.takeIf { it.isNotBlank() }
             ?: "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
         val tokens = agpDefault.split(':').filter { it.isNotEmpty() }.toMutableList()
-        // PatternBasedFileFilter allows one wildcard: a leading * means "ends with",
-        // a trailing * means "starts with". !* _1024* therefore does not mean "contains".
-        // The suffix tokens are what actually drop composeResources masters.
-        listOf(
-            "!*.wav",
-            "!*_1024*",
-            "!*_1024.png",
-            "!*_1024.webp",
-            "!*_1024.jpg",
-            "!*_1024.jpeg",
-            "!*_1024.bin",
-            "!*_1024.wav",
-        ).forEach { token ->
+        val ruleFile = rootProject.file("scripts/apk-ignore-assets.txt")
+        val extra = ruleFile.readLines()
+            .map { line -> line.substringBefore('#').trim() }
+            .filter { it.isNotEmpty() }
+        check(extra.none { it == "!*_1024*" }) {
+            "!*_1024* is not a contains-match and must stay out of ${ruleFile.name}"
+        }
+        extra.forEach { token ->
             if (token !in tokens) tokens += token
         }
         ignoreAssetsPattern = tokens.joinToString(":")
         val pattern = ignoreAssetsPattern.orEmpty()
+        val applied = pattern.split(':')
+        check("!*_1024*" !in applied) {
+            "ignoreAssetsPattern still contains the ineffective !*_1024* token"
+        }
         check(
             pattern.contains("<dir>_*") &&
                 pattern.contains("!.svn") &&
-                pattern.contains("!*.wav") &&
-                pattern.contains("!*_1024*"),
-        ) { "ignoreAssetsPattern dropped AGP defaults or the extra filters: $pattern" }
+                extra.all { it in applied },
+        ) { "ignoreAssetsPattern dropped AGP defaults or the shared asset rule: $pattern" }
     }
 
     val keyPropsFile = rootProject.file("key.properties")
@@ -110,6 +109,8 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.activity.compose)
+    implementation(libs.datetime)
+    implementation(libs.compose.components.resources)
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
     implementation(libs.navigation.compose)

@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.TimeZone
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -78,9 +79,13 @@ class AsaRenderTest {
         val bounds = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         assertTrue(bounds.right - bounds.left >= 48.dp)
+        val inventory = composeRule.onNodeWithText("Mở kho đồ").getUnclippedBoundsInRoot()
         val settings = composeRule.onNodeWithText("Cài đặt").getUnclippedBoundsInRoot()
+        assertTrue(inventory.bottom - inventory.top >= 48.dp)
         assertTrue(settings.bottom - settings.top >= 48.dp)
         assertTrue(settings.right - settings.left >= 48.dp)
+        assertEquals(bounds.bottom - bounds.top, inventory.bottom - inventory.top)
+        assertEquals(bounds.bottom - bounds.top, settings.bottom - settings.top)
         assertTrue(density > 0f)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_light.png")
     }

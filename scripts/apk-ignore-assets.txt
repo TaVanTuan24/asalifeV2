@@ -1,0 +1,12 @@
+# Extra tokens appended to androidResources.ignoreAssetsPattern.
+# scripts/check-apk-contents.py reads this same file.
+# PatternBasedFileFilter allows one wildcard: a leading * means "ends with",
+# a trailing * means "starts with". A token with both is not a contains-match,
+# so !* _1024* must not appear here.
+!*.wav
+!*_1024.png
+!*_1024.webp
+!*_1024.jpg
+!*_1024.jpeg
+!*_1024.bin
+!*_1024.wav

@@ -46,6 +46,26 @@ class ViolationTest(unittest.TestCase):
         )
         self.assertEqual(len(rejected), 2)
 
+    def test_shared_ignore_rule_matches_suffixes_only(self):
+        tokens = _module.ignore_tokens()
+        self.assertNotIn("!*_1024*", tokens)
+        self.assertIn("!*.wav", tokens)
+        self.assertIn("!*_1024.bin", tokens)
+        found = violations(
+            [
+                "assets/compose/asalife_probe_drop.wav",
+                "assets/compose/asalife_probe_1024.bin",
+                "assets/compose/icon_glasses_1024.webp",
+                "assets/compose/notes_1024_draft.png",
+            ],
+            tokens,
+        )
+        self.assertTrue(any(item.endswith("asalife_probe_drop.wav") for item in found))
+        self.assertTrue(any(item.endswith("asalife_probe_1024.bin") for item in found))
+        self.assertTrue(any(item.endswith("icon_glasses_1024.webp") for item in found))
+        self.assertFalse(any(item.startswith("1024:") and "notes_1024_draft.png" in item for item in found))
+        self.assertTrue(any(item.startswith("png outside mipmap:") and "notes_1024_draft.png" in item for item in found))
+
 
 if __name__ == "__main__":
     unittest.main()
