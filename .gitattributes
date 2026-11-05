@@ -1,0 +1,3 @@
+*.aar binary
+*.moc3 binary
+androidApp/src/main/assets/live2d/**/*.png binary
