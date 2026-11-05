@@ -77,13 +77,11 @@ class Live2DFailureGateTest {
         val calls = AtomicInteger()
         val claimed = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val gate = Live2DFailureGate(
-            onFailed = { calls.incrementAndGet() },
-            afterClaim = {
-                claimed.countDown()
-                assertTrue(release.await(5, TimeUnit.SECONDS))
-            },
-        )
+        val gate = Live2DFailureGate { calls.incrementAndGet() }
+        gate.afterClaim = {
+            claimed.countDown()
+            assertTrue(release.await(5, TimeUnit.SECONDS))
+        }
         val worker = Thread { gate.report(IllegalStateException("egl")) }
         worker.start()
         assertTrue(claimed.await(5, TimeUnit.SECONDS))

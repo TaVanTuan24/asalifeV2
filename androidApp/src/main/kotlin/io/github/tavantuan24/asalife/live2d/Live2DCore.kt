@@ -49,7 +49,7 @@ object Live2DCore {
     }
 }
 
-internal interface Live2DRenderer {
+interface Live2DRenderer {
     fun isFailed(): Boolean
     fun isShuttingDown(): Boolean
     fun beginShutdown()
@@ -74,24 +74,24 @@ class AsaLive2DRenderer(
     private var model: AsaLive2DModel? = null
     private var glSession = 0
 
-    fun isFailed(): Boolean = failureGate.isFailed()
+    override fun isFailed(): Boolean = failureGate.isFailed()
 
-    fun isShuttingDown(): Boolean = failureGate.isShuttingDown()
+    override fun isShuttingDown(): Boolean = failureGate.isShuttingDown()
 
     /** GL errors after this return are teardown noise, not a sprite fallback. */
-    fun beginShutdown() {
+    override fun beginShutdown() {
         failureGate.beginShutdown()
     }
 
-    fun setMotionAllowed(allowed: Boolean) {
+    override fun setMotionAllowed(allowed: Boolean) {
         model?.setMotionAllowed(allowed)
     }
 
-    fun playTap() {
+    override fun playTap() {
         model?.playTap()
     }
 
-    fun release() {
+    override fun release() {
         try {
             model?.release()
         } finally {
@@ -117,11 +117,11 @@ class AsaLive2DRenderer(
         }
     }
 
-    fun reportFailure(error: Throwable) {
+    override fun reportFailure(error: Throwable) {
         fail(error)
     }
 
-    fun onSurfaceCreated() {
+    override fun onSurfaceCreated() {
         guard {
             // Own the process-wide GL singletons before this context compiles
             // shaders. A stage that is already shutting down must not delete them.
@@ -131,11 +131,11 @@ class AsaLive2DRenderer(
         }
     }
 
-    fun onSurfaceChanged(width: Int, height: Int) {
+    override fun onSurfaceChanged(width: Int, height: Int) {
         guard { model?.onSurfaceChanged(width, height) }
     }
 
-    fun onDrawFrame() {
+    override fun onDrawFrame() {
         val current = model ?: return
         guard {
             current.setDeltaSeconds(clock.deltaSeconds(advance = true))

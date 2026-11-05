@@ -9,7 +9,8 @@ class Live2DReleaseCoordinatorTest {
     @Test
     fun dropSuccess_returnsTrueWithoutDeferredRelease() {
         var waits = 0
-        val coordinator = Live2DReleaseCoordinator(
+        lateinit var coordinator: Live2DReleaseCoordinator
+        coordinator = Live2DReleaseCoordinator(
             awaitLatch = { latch, _ ->
                 waits += 1
                 coordinator.onWindowDestroyed()

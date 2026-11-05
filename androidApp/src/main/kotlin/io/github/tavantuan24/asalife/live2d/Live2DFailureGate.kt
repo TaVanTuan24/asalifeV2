@@ -16,8 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class Live2DFailureGate(
     private val onFailed: (Throwable) -> Unit,
-    private val afterClaim: () -> Unit = {},
 ) {
+    /** Test hook between the claim and the shutdown re-check. */
+    var afterClaim: () -> Unit = {}
     private val failed = AtomicBoolean(false)
     @Volatile private var shuttingDown = false
 
