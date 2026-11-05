@@ -30,4 +30,6 @@ data class AppSettingsEntity(
     val bubbleEdge: String = "RIGHT",
     @ColumnInfo(defaultValue = "0.5")
     val bubbleYFraction: Double = 0.5,
+    @ColumnInfo(defaultValue = "-1")
+    val bubbleXFraction: Double = -1.0,
 )

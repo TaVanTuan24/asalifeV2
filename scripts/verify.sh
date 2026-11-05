@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife through Sprint 4.
+# Host verification for AsaLife through Sprint 5.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 

@@ -45,7 +45,7 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         AlarmMissEntity::class,
         AlarmRewardClaimEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)

@@ -1,40 +1,34 @@
 package io.github.tavantuan24.asalife.feature.home
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.art.AsaRoom
 import io.github.tavantuan24.asalife.art.AssetCatalog
-import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.asa_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_celebrating_description
@@ -44,21 +38,10 @@ import io.github.tavantuan24.asalife.resources.asa_idle_description
 import io.github.tavantuan24.asalife.resources.asa_outfit_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_sleepy_description
 import io.github.tavantuan24.asalife.resources.asa_talking_description
-import io.github.tavantuan24.asalife.resources.coin_balance
-import io.github.tavantuan24.asalife.resources.coin_icon_description
-import io.github.tavantuan24.asalife.resources.home_eyewear
 import io.github.tavantuan24.asalife.resources.data_error
 import io.github.tavantuan24.asalife.resources.empty_profile
-import io.github.tavantuan24.asalife.resources.home_accessory
-import io.github.tavantuan24.asalife.resources.home_greeting
-import io.github.tavantuan24.asalife.resources.home_outfit
-import io.github.tavantuan24.asalife.resources.home_decoration
-import io.github.tavantuan24.asalife.resources.open_inventory
 import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.retry
-import io.github.tavantuan24.asalife.resources.title_alarms
-import io.github.tavantuan24.asalife.resources.title_settings
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -82,39 +65,44 @@ fun HomeScreen(
     onTapAsa: () -> Unit = {},
     character: AsaPresentationState? = null,
     motionAllowed: Boolean = true,
+    bottomChrome: Dp = 16.dp,
     modifier: Modifier = Modifier,
 ) {
+    when (state) {
+        HomeUiState.Loading -> StatusColumn(modifier) {
+            CircularProgressIndicator(modifier = Modifier.padding(top = 48.dp))
+            Text(stringResource(Res.string.loading_data), style = MaterialTheme.typography.bodyLarge)
+        }
+        HomeUiState.Empty -> StatusColumn(modifier) {
+            Text(stringResource(Res.string.empty_profile), style = MaterialTheme.typography.bodyLarge)
+            RetryButton(onRetry)
+        }
+        HomeUiState.Error -> StatusColumn(modifier) {
+            Text(stringResource(Res.string.data_error), style = MaterialTheme.typography.bodyLarge)
+            RetryButton(onRetry)
+        }
+        is HomeUiState.Content -> HomeContent(
+            state = state,
+            onOpenAlarms = onOpenAlarms,
+            onOpenSettings = onOpenSettings,
+            onOpenInventory = onOpenInventory,
+            onTapAsa = onTapAsa,
+            character = character,
+            motionAllowed = motionAllowed,
+            bottomChrome = bottomChrome,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun StatusColumn(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        when (state) {
-            HomeUiState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.padding(top = 48.dp))
-                Text(stringResource(Res.string.loading_data), style = MaterialTheme.typography.bodyLarge)
-            }
-            HomeUiState.Empty -> {
-                Text(stringResource(Res.string.empty_profile), style = MaterialTheme.typography.bodyLarge)
-                RetryButton(onRetry)
-            }
-            HomeUiState.Error -> {
-                Text(stringResource(Res.string.data_error), style = MaterialTheme.typography.bodyLarge)
-                RetryButton(onRetry)
-            }
-            is HomeUiState.Content -> HomeContent(
-                state,
-                onOpenAlarms,
-                onOpenSettings,
-                onOpenInventory,
-                onTapAsa,
-                character,
-                motionAllowed,
-            )
-        }
+        content()
     }
 }
 
@@ -127,151 +115,68 @@ private fun HomeContent(
     onTapAsa: () -> Unit,
     character: AsaPresentationState?,
     motionAllowed: Boolean,
-) {
-    val expression = character?.animation?.expression ?: AsaExpression.IDLE
-    val description = characterDescription(state, expression)
-    Text(
-        text = stringResource(Res.string.home_greeting, state.profile.displayName),
-        style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Image(
-            painter = painterResource(artDrawable("icon_asa_coin_256")),
-            contentDescription = stringResource(Res.string.coin_icon_description),
-            modifier = Modifier.size(28.dp),
-        )
-        Text(
-            text = stringResource(Res.string.coin_balance, state.coinBalance.toString()),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.testTag("coin_balance"),
-        )
-    }
-    state.equippedOutfitName?.let { name ->
-        Text(
-            text = stringResource(Res.string.home_outfit, name),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-    state.equippedAccessoryName?.let { name ->
-        Text(
-            text = stringResource(Res.string.home_accessory, name),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-    state.equippedEyewearName?.let { name ->
-        Text(
-            text = stringResource(Res.string.home_eyewear, name),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-    val decorationLines = state.equippedDecorations.map { it.name }.ifEmpty {
-        listOfNotNull(state.equippedDecorationName)
-    }
-    decorationLines.forEach { name ->
-        Text(
-            text = stringResource(Res.string.home_decoration, name),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-    if (character != null) {
-        AsaCharacterStage(
-            presentation = character,
-            outfitAssetKey = state.equippedOutfitAssetKey,
-            accessoryAssetKey = state.equippedAccessoryAssetKey,
-            decorationAssetKey = state.equippedDecorationAssetKey,
-            outfitName = state.equippedOutfitName,
-            accessoryName = state.equippedAccessoryName,
-            decorationName = state.equippedDecorationName,
-            eyewearAssetKey = state.equippedEyewearAssetKey,
-            eyewearName = state.equippedEyewearName,
-            decorations = state.equippedDecorations,
-            foodName = null,
-            onTap = onTapAsa,
-            motionAllowed = motionAllowed,
-        )
-    } else {
-        AsaCharacter(
-            expression = expression,
-            outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
-            accessoryAssetKey = state.equippedAccessoryAssetKey,
-            eyewearAssetKey = state.equippedEyewearAssetKey,
-            modifier = Modifier
-                .size(width = 220.dp, height = 260.dp)
-                .testTag("asa_character"),
-            contentDescription = description,
-        )
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HomeAction(
-            onClick = onOpenInventory,
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_inventory"),
-            label = stringResource(Res.string.open_inventory),
-            icon = artDrawable("icon_tab_shop_256"),
-        )
-        HomeAction(
-            onClick = onOpenAlarms,
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_alarms"),
-            label = stringResource(Res.string.title_alarms),
-            icon = artDrawable("icon_alarm_256"),
-        )
-        HomeAction(
-            onClick = onOpenSettings,
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_settings"),
-            label = stringResource(Res.string.title_settings),
-            icon = artDrawable("icon_settings_256"),
-        )
-    }
-}
-
-@Composable
-private fun HomeAction(
-    onClick: () -> Unit,
+    bottomChrome: Dp,
     modifier: Modifier,
-    label: String,
-    icon: org.jetbrains.compose.resources.DrawableResource? = null,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (icon != null) {
-                ActionIcon(icon)
-            }
-            Text(
-                text = label,
-                textAlign = TextAlign.Center,
-                softWrap = true,
+    var chatOpen by rememberSaveable { mutableStateOf(false) }
+    val expression = character?.animation?.expression ?: AsaExpression.IDLE
+    Box(modifier.fillMaxSize().testTag("home_root")) {
+        if (character != null) {
+            AsaCharacterStage(
+                presentation = character,
+                outfitAssetKey = state.equippedOutfitAssetKey,
+                accessoryAssetKey = state.equippedAccessoryAssetKey,
+                decorationAssetKey = state.equippedDecorationAssetKey,
+                outfitName = state.equippedOutfitName,
+                accessoryName = state.equippedAccessoryName,
+                decorationName = state.equippedDecorationName,
+                eyewearAssetKey = state.equippedEyewearAssetKey,
+                eyewearName = state.equippedEyewearName,
+                decorations = state.equippedDecorations,
+                foodName = null,
+                onTap = onTapAsa,
+                motionAllowed = motionAllowed,
+                immersive = true,
+                modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            AsaRoom(
+                decorationAssetKey = state.equippedDecorationAssetKey,
+                decorations = state.equippedDecorations,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    AsaCharacter(
+                        expression = expression,
+                        outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                        accessoryAssetKey = state.equippedAccessoryAssetKey,
+                        eyewearAssetKey = state.equippedEyewearAssetKey,
+                        modifier = Modifier
+                            .fillMaxWidth(0.62f)
+                            .fillMaxHeight(0.46f)
+                            .testTag("asa_character"),
+                        contentDescription = characterDescription(state, expression),
+                    )
+                }
+            }
         }
+        HomeOverflowMenu(
+            onOpenInventory = onOpenInventory,
+            onOpenAlarms = onOpenAlarms,
+            onOpenSettings = onOpenSettings,
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 8.dp, end = 12.dp),
+        )
+        ChatFab(
+            onClick = { chatOpen = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomChrome),
+        )
     }
-}
-
-@Composable
-private fun ActionIcon(resource: org.jetbrains.compose.resources.DrawableResource) {
-    val icon = with(LocalDensity.current) { 28.sp.toDp() }
-    Image(
-        painter = painterResource(resource),
-        contentDescription = null,
-        modifier = Modifier
-            .size(icon)
-            .clip(CircleShape)
-            .background(Color.White),
-    )
+    if (chatOpen) {
+        ChatComingSoonSheet(onDismiss = { chatOpen = false })
+    }
 }
 
 @Composable

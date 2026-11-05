@@ -96,4 +96,43 @@ class BubblePositionTest {
         val right = BubblePosition.restore(anchor.copy(edge = BubbleEdge.RIGHT), BubbleSize.L.dp, screen)
         assertEquals(screen.widthPx - BubbleSize.L.dp, right.x)
     }
+
+    @Test
+    fun freeRoundTrip_keepsAPointInsideTheSafeArea() {
+        val screen = BubbleScreen(400, 800, BubbleInsets(left = 10, top = 20, right = 12, bottom = 30))
+        val saved = BubblePosition.toFree(120, 300, 40, screen)
+        val restored = BubblePosition.restoreFree(saved, 40, screen)
+        assertEquals(BubblePoint(120, 300), restored)
+    }
+
+    @Test
+    fun freePosition_staysInsideAfterRotationAndCutout() {
+        val landscape = BubbleScreen(800, 400, BubbleInsets(left = 48, right = 48, top = 12, bottom = 12))
+        val saved = BubblePosition.toFree(500, 180, 96, landscape)
+        val portrait = BubbleScreen(400, 800, BubbleInsets(top = 80, bottom = 48, left = 8, right = 8))
+        val restored = BubblePosition.restoreFree(saved, 96, portrait)
+        val box = BubblePosition.bounds(96, portrait)
+        assertTrue(restored.x in box.minX..box.maxX)
+        assertTrue(restored.y in box.minY..box.maxY)
+    }
+
+    @Test
+    fun legacyEdge_mapsLeftToZeroAndRightToOne() {
+        assertEquals(0f, BubblePosition.legacyXFraction(BubbleEdge.LEFT))
+        assertEquals(1f, BubblePosition.legacyXFraction(BubbleEdge.RIGHT))
+        val screen = BubbleScreen(200, 400, BubbleInsets(top = 10, bottom = 20))
+        val fromRight = BubblePosition.restoreFree(BubbleFreePosition(1f, 0.3f), 20, screen)
+        assertEquals(180, fromRight.x)
+        assertTrue(fromRight.y in 10..360)
+    }
+
+    @Test
+    fun sizeLarge_freePositionOnASmallScreen_staysOnScreen() {
+        val tiny = BubbleScreen(80, 70, BubbleInsets(10, 10, 10, 10))
+        val saved = BubblePosition.toFree(40, 40, BubbleSize.L.dp, tiny)
+        val restored = BubblePosition.restoreFree(saved, BubbleSize.L.dp, tiny)
+        val box = BubblePosition.bounds(BubbleSize.L.dp, tiny)
+        assertTrue(restored.x in box.minX..box.maxX)
+        assertTrue(restored.y in box.minY..box.maxY)
+    }
 }

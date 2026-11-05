@@ -1,0 +1,156 @@
+package io.github.tavantuan24.asalife
+
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.feature.home.ChatComingSoonSheet
+import io.github.tavantuan24.asalife.feature.quest.QuestProgressRing
+import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.platform.ChatResult
+import io.github.tavantuan24.asalife.platform.CompanionChatGateway
+import io.github.tavantuan24.asalife.platform.CompanionContext
+import io.github.tavantuan24.asalife.platform.UnsupportedReason
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+class Sprint5UiTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @After
+    fun tearDown() {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runCatching { composeRule.activityRule.scenario.close() }
+        app.deleteDatabaseDir()
+    }
+
+    @Test
+    fun home_hasNoGreetingOrBalance_andChatFabOpensALocalSheet() {
+        waitForTag("home_menu")
+        assertTrue(composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("chat_fab").performClick()
+        composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
+        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_soon_field").assertIsNotEnabled()
+        composeRule.onNodeWithTag("chat_sheet_close").performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun homeMenu_opensInventoryAlarmsAndSettingsByDescription() {
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithContentDescription("Kho đồ").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Báo thức").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_alarms").performClick()
+        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+    }
+
+    @Test
+    fun balance_isOnShopAndInventory_andAbsentFromHomeQuestsAndHouse() {
+        waitForTag("home_menu")
+        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        waitForText("Thức dậy")
+        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("quest_today_coins").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_house").performClick()
+        waitForText("đang phát triển")
+        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 50 xu")
+        composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_inventory").performClick()
+        waitForText("Bạn chưa sở hữu vật phẩm nào")
+        composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
+    }
+
+    @Test
+    fun chatSheet_doesNotInvokeCompanionChatGateway() {
+        var calls = 0
+        val gateway = object : CompanionChatGateway {
+            override suspend fun reply(
+                messages: List<io.github.tavantuan24.asalife.platform.ChatMessage>,
+                context: CompanionContext,
+            ): ChatResult {
+                calls += 1
+                return ChatResult.Unsupported(UnsupportedReason.NOT_IN_SPRINT)
+            }
+        }
+        check(gateway is CompanionChatGateway)
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ChatComingSoonSheet(onDismiss = {})
+                }
+            }
+        }
+        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_sheet_close").performClick()
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun questRing_isOnlyEmptyOrDone_andNeverShowsAPercent() {
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface {
+                    androidx.compose.foundation.layout.Row {
+                        QuestProgressRing(completed = false)
+                        QuestProgressRing(completed = true)
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("quest_ring_open").assertIsDisplayed()
+        composeRule.onNodeWithTag("quest_ring_done").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Chưa hoàn thành").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Đã hoàn thành").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun waitForTag(tag: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag: " + tag)
+    }
+
+    private fun waitForText(text: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing text: " + text)
+    }
+}

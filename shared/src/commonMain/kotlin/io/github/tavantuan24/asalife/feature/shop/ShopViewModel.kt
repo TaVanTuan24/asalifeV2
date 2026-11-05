@@ -7,7 +7,6 @@ import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.ShopRepository
-import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
@@ -28,7 +27,6 @@ class ShopViewModel(
     private val profileRepository: ProfileRepository,
     private val shopRepository: ShopRepository,
     private val purchaseItem: PurchaseItemUseCase,
-    private val equipItem: EquipItemUseCase,
     private val observeWallet: ObserveWalletUseCase,
     private val savedStateHandle: SavedStateHandle,
     private val character: AsaInteractionController,
@@ -41,7 +39,6 @@ class ShopViewModel(
     private var loadGeneration = 0
     private var userId: String? = null
     private var purchaseBusy = false
-    private var equipBusy = false
     private var busyItemId: String? = null
     private var busyAction: String? = null
     private var message: String? = null
@@ -55,7 +52,7 @@ class ShopViewModel(
     }
 
     fun retry() {
-        if (_state.value is ShopUiState.Loading || purchaseBusy || equipBusy) return
+        if (_state.value is ShopUiState.Loading || purchaseBusy) return
         reconcileRequested = pendingOperation() != null
         loaded = false
         lastShop = null
@@ -70,38 +67,11 @@ class ShopViewModel(
     }
 
     fun buy(itemId: String) {
-        if (purchaseBusy || equipBusy || !loaded || userId == null) return
+        if (purchaseBusy || !loaded || userId == null) return
         if (pendingOperation() != null) return
         val id = userId ?: return
         val operationId = newOperation(itemId)
         startPurchase(id, itemId, operationId)
-    }
-
-    fun equip(itemId: String) {
-        if (purchaseBusy || equipBusy || !loaded || pendingOperation() != null) return
-        val id = userId ?: return
-        equipBusy = true
-        busyItemId = itemId
-        busyAction = ACTION_EQUIP
-        publish()
-        val generation = loadGeneration
-        viewModelScope.launch {
-            try {
-                val result = equipItem(id, itemId)
-                message = ShopMessages.forEquip(result, itemName(itemId))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                message = ShopMessages.ACTION_ERROR
-            } finally {
-                equipBusy = false
-                busyItemId = null
-                busyAction = null
-                if (generation == loadGeneration && loaded) {
-                    publish()
-                }
-            }
-        }
     }
 
     private fun load() {
@@ -245,6 +215,5 @@ class ShopViewModel(
         const val KEY_OP = "shop_pending_operation"
         const val KEY_CATEGORY = "shop_category"
         const val ACTION_BUY = "buy"
-        const val ACTION_EQUIP = "equip"
     }
 }

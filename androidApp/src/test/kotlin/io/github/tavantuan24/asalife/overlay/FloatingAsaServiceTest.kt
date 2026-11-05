@@ -80,7 +80,7 @@ class FloatingAsaServiceTest {
             },
             lifecycleOwner = OverlayLifecycleOwner(),
             onRevoked = {},
-            onSnapped = {},
+            onPlaced = {},
             onTap = {},
             onAction = {},
         )
@@ -98,7 +98,7 @@ class FloatingAsaServiceTest {
             windowManager = windowManager,
             lifecycleOwner = OverlayLifecycleOwner(),
             onRevoked = {},
-            onSnapped = {},
+            onPlaced = {},
             onTap = {},
             onAction = {},
         )

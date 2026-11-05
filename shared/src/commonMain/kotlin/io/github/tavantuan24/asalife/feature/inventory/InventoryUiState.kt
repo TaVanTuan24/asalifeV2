@@ -27,6 +27,7 @@ sealed interface InventoryUiState {
         val message: InventoryNotice?,
         val pendingConsumption: Boolean,
         val eating: Boolean,
+        val balance: Long = 0L,
     ) : InventoryUiState
 
     data class Error(val reconciliationPending: Boolean) : InventoryUiState

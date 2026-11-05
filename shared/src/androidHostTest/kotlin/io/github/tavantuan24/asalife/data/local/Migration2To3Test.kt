@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
 import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import io.github.tavantuan24.asalife.data.local.migration.Migration4To5
 import io.github.tavantuan24.asalife.data.local.migration.Migration5To6
+import io.github.tavantuan24.asalife.data.local.migration.Migration6To7
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,7 +50,7 @@ class Migration2To3Test {
         assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
         assertEquals(4, database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
         assertEquals(0, database.itemConsumptionDao().count())
-        assertEquals(6L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(7L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
         database.close()
         val reopened = fixture.open()
         assertEquals(80L, reopened.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
@@ -66,7 +67,7 @@ class Migration2To3Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, profile.createdAt)
         assertEquals(1, database.walletDao().count())
         assertEquals(50L, database.walletDao().balance(profile.id))
-        assertEquals(6L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(7L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
     }
 
     @Test
@@ -108,7 +109,7 @@ class Migration2To3Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, failing, Migration3To4(fixture.time), Migration4To5, Migration5To6)
+            .addMigrations(Migration1To2, failing, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -126,7 +127,7 @@ class Migration2To3Test {
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
         assertEquals(null, recovered.inventoryDao().quantity("profile-v2", "food_cookie"))
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
-        assertEquals(6L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(7L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

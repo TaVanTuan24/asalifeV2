@@ -126,10 +126,10 @@ private class Harness(
             override suspend fun setPlacement(
                 userId: String,
                 size: BubbleSize,
-                edge: BubbleEdge,
+                xFraction: Float,
                 yFraction: Float,
             ) {
-                preferences = preferences.copy(size = size, edge = edge, yFraction = yFraction)
+                preferences = preferences.copy(size = size, xFraction = xFraction, yFraction = yFraction)
                 stored.value = preferences
             }
         },

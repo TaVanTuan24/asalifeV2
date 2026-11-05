@@ -9,4 +9,5 @@ data class OverlayPreferenceRow(
     val bubbleSize: String,
     val bubbleEdge: String,
     val bubbleYFraction: Double,
+    val bubbleXFraction: Double,
 )

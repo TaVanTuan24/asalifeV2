@@ -71,6 +71,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.coroutines.android)
+            implementation(libs.activity.compose)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -20,6 +20,7 @@ fun ShopItemArtwork(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     testTag: String? = null,
+    expand: Boolean = false,
 ) {
     val artwork = AssetCatalog.itemArtworkFor(assetKey)
     val semantics = if (contentDescription == null) {
@@ -27,8 +28,7 @@ fun ShopItemArtwork(
     } else {
         Modifier.semantics { this.contentDescription = contentDescription }
     }
-    val tagged = modifier
-        .size(72.dp)
+    val tagged = (if (expand) modifier else modifier.size(72.dp))
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
         .then(semantics)
     val resource = when (artwork) {

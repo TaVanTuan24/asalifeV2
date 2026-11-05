@@ -15,6 +15,13 @@ data object Shop
 data object Inventory
 
 @Serializable
+data object House
+
+/**
+ * Kept so older call sites still compile. Sprint 5 does not put Chat on a tab;
+ * the home chat button opens a local "coming soon" sheet and does not navigate here.
+ */
+@Serializable
 data object Chat
 
 @Serializable

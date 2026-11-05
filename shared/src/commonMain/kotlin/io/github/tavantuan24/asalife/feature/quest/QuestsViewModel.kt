@@ -8,7 +8,6 @@ import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
-import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
@@ -181,15 +180,19 @@ class QuestsViewModel(
             _state.value = QuestsUiState.Empty
             return
         }
+        val earnedToday = lastQuests.sumOf { it.earnedAmount }
+        val maxToday = lastQuests.sumOf { it.definition.rewardAmount }
         _state.value = QuestsUiState.Content(
             date = lastDate!!,
             zoneId = lastZone!!,
             balance = lastBalance,
-            dailyEarned = lastQuests.sumOf { it.earnedAmount },
-            dailyMaximum = DailyQuestPolicy.DAILY_REWARD_BUDGET,
+            dailyEarned = earnedToday,
+            dailyMaximum = maxToday,
             quests = lastQuests,
             busyQuestId = busyQuestId,
             message = message,
+            earnedToday = earnedToday,
+            maxToday = maxToday,
         )
     }
 }

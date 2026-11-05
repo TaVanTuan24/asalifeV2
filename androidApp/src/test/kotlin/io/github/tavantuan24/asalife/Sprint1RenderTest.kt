@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -71,7 +72,7 @@ class Sprint1RenderTest {
     fun shop_lightAndDarkLargeFont_matchGoldens() {
         showShop(false)
         composeRule.onAllNodesWithText("Mũ beret")[0].assertIsDisplayed()
-        composeRule.onAllNodesWithText("Đang trang bị")[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Đang mặc")[0].assertIsDisplayed()
         val bounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_light.png")
@@ -86,10 +87,10 @@ class Sprint1RenderTest {
     fun homeWithOutfit_lightAndDark_matchGoldens() {
         showHome(false)
         composeRule.onNodeWithContentDescription("Asa đang mặc Bộ đồ ngủ.").assertIsDisplayed()
-        composeRule.onNodeWithText("Số dư: 0 xu").assertIsDisplayed()
+        kotlin.test.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_light.png")
         showHome(true)
-        composeRule.onNodeWithText("Trang phục: Bộ đồ ngủ").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Asa đang mặc Bộ đồ ngủ.").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_dark.png")
     }
 
@@ -129,7 +130,6 @@ class Sprint1RenderTest {
                             null,
                             null,
                         ),
-                        {},
                         {},
                         {},
                         Modifier.fillMaxSize(),

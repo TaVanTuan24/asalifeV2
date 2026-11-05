@@ -3,7 +3,10 @@ package io.github.tavantuan24.asalife
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,8 +54,9 @@ class Sprint2CoreLoopComposeTest {
 
     @Test
     fun freshGift_buyCookieUseThenNewContainerKeepsReceiptAndZeroQuantity() {
-        waitForText("Số dư: 50 xu")
+        waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 50 xu")
         waitForText("Cơm hộp")
         composeRule.onNodeWithTag("buy_food_bento").performScrollTo().performClick()
         waitForText("Số dư: 20 xu")
@@ -78,8 +82,9 @@ class Sprint2CoreLoopComposeTest {
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitForText("Số dư: 20 xu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_inventory").performClick()
         waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         val after = runBlocking { snapshotFood(app) }
         assertEquals(before.giftId, after.giftId)
@@ -97,21 +102,25 @@ class Sprint2CoreLoopComposeTest {
 
     @Test
     fun questPurchaseEquipDecorate_reopenRetainsLayersWithoutHistoricalReactions() {
-        waitForText("Số dư: 50 xu")
+        waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Số dư: 80 xu")
+        waitForText("Hôm nay đã nhận 30/100 xu")
         composeRule.onNodeWithTag("complete_start_day").performClick()
-        waitForText("Số dư: 100 xu")
+        waitForText("Hôm nay đã nhận 50/100 xu")
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
-        waitForText("Số dư: 150 xu")
+        waitForText("Hôm nay đã nhận 100/100 xu")
         composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 150 xu")
         waitForText("Mũ beret")
         composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
         waitForText("Số dư: 70 xu")
+        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        waitForTag("equip_accessory_beret")
         composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().performClick()
         waitForText("Đang mặc")
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         app().epochMillis = dayMillis("2026-11-04T12:00:00Z")
         app().appContainer.notifyTimeChanged()
         composeRule.onNodeWithTag("tab_quests").performClick()
@@ -124,22 +133,27 @@ class Sprint2CoreLoopComposeTest {
             if (wakeEnabled) break
         }
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
-        waitForText("Số dư: 100 xu")
+        waitForText("Hôm nay đã nhận 30/100 xu")
         composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 100 xu")
         composeRule.onNodeWithTag("buy_decor_vase").performScrollTo().performClick()
         waitForText("Số dư: 0 xu")
+        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        waitForTag("equip_decor_vase")
         composeRule.onNodeWithTag("equip_decor_vase").performScrollTo().performClick()
         waitForText("Đang trang trí")
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Phụ kiện: Mũ beret")
-        waitForText("Trang trí: Bình hoa anh đào")
+        waitForDescription("Mũ beret")
+        waitForDescription("Bình hoa anh đào")
         val app = app()
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitForDescription("Mũ beret")
+        waitForDescription("Bình hoa anh đào")
+        composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Số dư: 0 xu")
-        waitForText("Phụ kiện: Mũ beret")
-        waitForText("Trang trí: Bình hoa anh đào")
         assertTrue(composeRule.onAllNodesWithText("Bạn đã hoàn thành một việc rồi, giỏi lắm!").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Món đồ mới đáng yêu quá!").fetchSemanticsNodes().isEmpty())
         val after = runBlocking { snapshotLayers(app) }
@@ -204,6 +218,26 @@ class Sprint2CoreLoopComposeTest {
             wakeAttempt = db.questDao().findAttemptByKey(profile.id, "wake", today.toString(), 1)!!.id,
             bowOperation = bow.idempotencyKey.removePrefix("purchase:" + profile.id + ":"),
         )
+    }
+
+    private fun waitForTag(tag: String) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag: " + tag)
+    }
+
+    private fun waitForDescription(text: String) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing description: " + text)
     }
 
     private fun waitForText(text: String) {

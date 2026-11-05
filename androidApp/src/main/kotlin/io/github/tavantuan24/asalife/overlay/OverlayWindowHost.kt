@@ -21,8 +21,8 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.tavantuan24.asalife.R
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleAnchor
 import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
+import io.github.tavantuan24.asalife.domain.overlay.BubbleFreePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleInsets
 import io.github.tavantuan24.asalife.domain.overlay.BubblePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleScreen
@@ -44,12 +44,15 @@ class OverlayWindowHost(
     private val windowManager: WindowManager,
     private val lifecycleOwner: OverlayLifecycleOwner,
     private val onRevoked: () -> Unit,
-    private val onSnapped: (BubbleAnchor) -> Unit,
+    private val onPlaced: (BubbleFreePosition) -> Unit,
     private val onTap: () -> Unit,
     private val onAction: (io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction) -> Unit,
 ) {
     val ui = BubbleUiController()
-    var anchor: BubbleAnchor = BubbleAnchor(BubbleEdge.RIGHT, BubblePosition.DEFAULT_Y_FRACTION)
+    var freePosition: BubbleFreePosition = BubbleFreePosition(
+        BubblePosition.legacyXFraction(BubbleEdge.RIGHT),
+        BubblePosition.DEFAULT_Y_FRACTION,
+    )
     private var view: View? = null
     private var params: WindowManager.LayoutParams? = null
     private var framePosted = false
@@ -71,8 +74,9 @@ class OverlayWindowHost(
             onRevoked()
             return
         }
-        val point = BubblePosition.restore(anchor, bubblePx(), readScreen())
+        val point = BubblePosition.restoreFree(freePosition, bubblePx(), readScreen())
         ui.motionAllowed = true
+        ui.edge = edgeFor(freePosition.xFraction)
         show(point.x, point.y)
     }
 
@@ -120,7 +124,7 @@ class OverlayWindowHost(
             onRevoked()
             return
         }
-        val point = BubblePosition.restore(anchor, bubblePx(), readScreen())
+        val point = BubblePosition.restoreFree(freePosition, bubblePx(), readScreen())
         show(point.x, point.y)
     }
 
@@ -137,12 +141,15 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
-        anchor = BubblePosition.snapToEdge(layout.x, layout.y, size, screen)
-        ui.edge = anchor.edge
-        val point = BubblePosition.restore(anchor, size, screen)
+        // The window can be wider than the bubble while the greeting or quick
+        // actions are open. Save and restore against the bubble size so a later
+        // relayout does not treat the panel width as the bubble.
+        val size = bubblePx()
+        val point = BubblePosition.clamp(layout.x, layout.y, size, screen)
         show(point.x, point.y)
-        onSnapped(anchor)
+        freePosition = BubblePosition.toFree(point.x, point.y, size, screen)
+        ui.edge = edgeFor(freePosition.xFraction)
+        onPlaced(freePosition)
     }
 
     fun isAttached(): Boolean = view != null
@@ -153,7 +160,7 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
+        val size = bubblePx()
         val point = BubblePosition.clamp(layout.x + dx, layout.y + dy, size, screen)
         show(point.x, point.y)
     }
@@ -228,6 +235,9 @@ class OverlayWindowHost(
         Log.i(FloatingAsaHub.TAG, "window operation failed: ${error.javaClass.simpleName}")
         return false
     }
+
+    private fun edgeFor(xFraction: Float): BubbleEdge =
+        if (xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
 
     companion object {
         const val OVERLAY_FLAGS: Int =
