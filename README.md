@@ -169,7 +169,11 @@ Live2D on Home, as specified in `docs/plans/SPRINT_6_LIVE2D_PLAN.md`. Room schem
 
 Cubism SDK for Java 5-r.5 is vendored as `:live2d-framework`. Cubism Core is the committed AAR `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (`libLive2DCubismCoreJNI.so`). `abiFilters` are `arm64-v8a` and `x86_64` only. 32-bit devices do not install the APK. The sample model is Hiyori until `assets/live2d/asa/Asa.model3.json` exists. See `docs/live2d.md`, `third_party/live2d/NOTICE.md`, and `docs/THIRD_PARTY_NOTICES.md`.
 
-The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 222 shared tests and 108 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 226 shared tests and 127 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+
+## Sprint 6.5
+
+Hardening for leftover Sprint 5 and Sprint 6 issues, as specified in `docs/plans/SPRINT_6_5_HARDENING_PLAN.md`. The expanded bubble window stays on screen. Tab changes no longer resize the NavHost. Tab labels stay on one line at a large font. Live2D shutdown waits at most 500ms, does not release a SurfaceTexture while GL may still use it, and a second shutdown does not wait. A stage that fails to build falls back to the sprite. No device was used for this pass.
 
 ## Next
 
