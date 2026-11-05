@@ -47,6 +47,9 @@ class FloatingAsaManifestTest {
             PackageManager.MATCH_ALL,
         )
         assertTrue(accessibility.none { it.serviceInfo?.packageName == context.packageName })
+        val declared = manager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES).services.orEmpty()
+        assertTrue(declared.none { it.permission == "android.permission.BIND_ACCESSIBILITY_SERVICE" })
+        assertTrue(manifestServices().none { it == "android.permission.BIND_ACCESSIBILITY_SERVICE" })
         listOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
@@ -77,6 +80,14 @@ class FloatingAsaManifestTest {
             }
         }
         return ""
+    }
+
+    private fun manifestServices(): List<String?> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifestFile())
+        val services = document.getElementsByTagName("service")
+        return List(services.length) { index ->
+            services.item(index).attributes?.getNamedItem("android:permission")?.nodeValue
+        }
     }
 
     private fun manifestFile(): File {

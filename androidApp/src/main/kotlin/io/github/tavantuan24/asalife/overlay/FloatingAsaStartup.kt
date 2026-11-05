@@ -23,6 +23,7 @@ object FloatingAsaStartup {
         val phase = hub.state.value.phase
         val waitingForReturn = phase == FloatingAsaPhase.NEEDS_CONSENT && permitted
         val shouldStart = prefs.enabled && permitted && phase == FloatingAsaPhase.OFF
+        // enable() starts the service at most once while it is already starting or visible.
         if (waitingForReturn) {
             container.overlayPreferences.setEnabled(profile.id, true)
             container.overlayController.enable()

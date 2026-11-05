@@ -43,6 +43,7 @@ class FloatingAsaServiceTest {
         assertEquals(0, params.flags and WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
         assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)
+        assertEquals(0, params.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
         controller.destroy()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue((shadowOf(windowManager) as ShadowWindowManagerImpl).getViews().isEmpty())
@@ -85,5 +86,33 @@ class FloatingAsaServiceTest {
         )
         host.show(0, 0)
         assertFalse(host.isAttached())
+    }
+
+    @Test
+    fun queuedDrag_afterHide_doesNotReattach() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        val windowManager = app.getSystemService(WindowManager::class.java)
+        val host = OverlayWindowHost(
+            context = app,
+            windowManager = windowManager,
+            lifecycleOwner = OverlayLifecycleOwner(),
+            onRevoked = {},
+            onSnapped = {},
+            onTap = {},
+            onAction = {},
+        )
+        host.show(12, 24)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(host.isAttached())
+        host.queueDrag(30f, 16f)
+        host.hide()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(host.isAttached())
+        assertTrue((shadowOf(windowManager) as ShadowWindowManagerImpl).getViews().isEmpty())
+        host.finishDrag()
+        host.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue((shadowOf(windowManager) as ShadowWindowManagerImpl).getViews().isEmpty())
     }
 }

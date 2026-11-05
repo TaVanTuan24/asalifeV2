@@ -25,8 +25,13 @@ class AndroidOverlayPermissions(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:${context.packageName}"),
         )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        val activity = host
+        if (activity == null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        } else {
+            runCatching { activity.startActivity(intent) }
+        }
     }
 
     override fun requestNotifications() {

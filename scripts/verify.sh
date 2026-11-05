@@ -199,6 +199,8 @@ REQUIRED_APP = {
     "addView_usesOverlayTypeAndPassesOutsideTouches_andRemoveViewRunsOnDestroy",
     "bootAndPackageReplaced_doNotStartTheBubbleEvenWhenItIsEnabled",
     "tapsAndQuickActions_doNotChangeWalletTransactionsOrBalance",
+    "serviceBubbleTapAndQuickActions_doNotChangeWalletTransactionsOrBalance",
+    "queuedDrag_afterHide_doesNotReattach",
     "processStartHides_processStopShows_andAManualHideStaysHidden",
     "channel_isLowAndOngoing_withStopAndShowActions",
     "panel_hasTheFiveActionsInDecisionOrder",
@@ -278,8 +280,8 @@ if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
 if shared_n < 199:
     problems.append(f"shared tests {shared_n} < 199")
-if app_n < 84:
-    problems.append(f"androidApp tests {app_n} < 84")
+if app_n < 86:
+    problems.append(f"androidApp tests {app_n} < 86")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

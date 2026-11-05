@@ -321,6 +321,19 @@ fun AppNavGraph(
                         )
                     }
                 }
+                val consentLifecycle = LocalLifecycleOwner.current
+                DisposableEffect(consentLifecycle, floatingViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            returnFromOverlaySettings(container, navController, floatingViewModel)
+                        }
+                    }
+                    consentLifecycle.lifecycle.addObserver(observer)
+                    if (consentLifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        returnFromOverlaySettings(container, navController, floatingViewModel)
+                    }
+                    onDispose { consentLifecycle.lifecycle.removeObserver(observer) }
+                }
                 OverlayConsentScreen(
                     onAllow = { container.overlayPermissions.openOverlaySettings() },
                     onLater = {
@@ -332,6 +345,16 @@ fun AppNavGraph(
             }
         }
     }
+}
+
+private fun returnFromOverlaySettings(
+    container: AppContainer,
+    navController: NavHostController,
+    floatingViewModel: FloatingAsaViewModel?,
+) {
+    if (!container.overlayPermissions.current().canDrawOverlays) return
+    navController.popBackStack()
+    floatingViewModel?.onResume()
 }
 
 private fun NavDestination?.isTab(): Boolean =

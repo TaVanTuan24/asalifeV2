@@ -55,8 +55,18 @@ class OverlayWindowHost(
     private var framePosted = false
     private var pendingDx = 0
     private var pendingDy = 0
+    private var destroyed = false
+    private val frameCallback = Choreographer.FrameCallback {
+        framePosted = false
+        val appliedX = pendingDx
+        val appliedY = pendingDy
+        pendingDx = 0
+        pendingDy = 0
+        moveBy(appliedX, appliedY)
+    }
 
     fun showRemembered() {
+        if (destroyed) return
         if (!Settings.canDrawOverlays(context)) {
             onRevoked()
             return
@@ -67,6 +77,7 @@ class OverlayWindowHost(
     }
 
     fun show(x: Int, y: Int) {
+        if (destroyed) return
         if (!Settings.canDrawOverlays(context)) {
             onRevoked()
             return
@@ -89,6 +100,7 @@ class OverlayWindowHost(
     }
 
     fun hide() {
+        removeFrameCallback()
         ui.motionAllowed = false
         ui.panelOpen = false
         val current = view ?: return
@@ -97,40 +109,32 @@ class OverlayWindowHost(
     }
 
     fun destroy() {
+        destroyed = true
         hide()
         lifecycleOwner.destroy()
     }
 
     fun relayout() {
-        if (view == null && params == null) return
+        if (destroyed || view == null) return
         if (!Settings.canDrawOverlays(context)) {
             onRevoked()
             return
         }
         val point = BubblePosition.restore(anchor, bubblePx(), readScreen())
-        if (view == null) {
-            params = layoutParams(point.x, point.y)
-        } else {
-            show(point.x, point.y)
-        }
+        show(point.x, point.y)
     }
 
     fun queueDrag(dx: Float, dy: Float) {
+        if (destroyed || view == null) return
         pendingDx += dx.roundToInt()
         pendingDy += dy.roundToInt()
         if (framePosted) return
         framePosted = true
-        Choreographer.getInstance().postFrameCallback {
-            framePosted = false
-            val appliedX = pendingDx
-            val appliedY = pendingDy
-            pendingDx = 0
-            pendingDy = 0
-            moveBy(appliedX, appliedY)
-        }
+        Choreographer.getInstance().postFrameCallback(frameCallback)
     }
 
     fun finishDrag() {
+        if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
         val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
@@ -146,11 +150,19 @@ class OverlayWindowHost(
     fun currentParams(): WindowManager.LayoutParams? = params
 
     private fun moveBy(dx: Int, dy: Int) {
+        if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
         val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
         val point = BubblePosition.clamp(layout.x + dx, layout.y + dy, size, screen)
         show(point.x, point.y)
+    }
+
+    private fun removeFrameCallback() {
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        framePosted = false
+        pendingDx = 0
+        pendingDy = 0
     }
 
     private fun createView(): View {
@@ -220,8 +232,7 @@ class OverlayWindowHost(
     companion object {
         const val OVERLAY_FLAGS: Int =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
     }
 }
 

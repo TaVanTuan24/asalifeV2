@@ -26,6 +26,13 @@ class AndroidOverlayController(
             return OverlayResult.MissingConsent
         }
         val phase = hub.state.value.phase
+        if (
+            phase == FloatingAsaPhase.STARTING ||
+            phase == FloatingAsaPhase.SHOWN ||
+            phase == FloatingAsaPhase.HIDDEN
+        ) {
+            return OverlayResult.Success
+        }
         if (phase == FloatingAsaPhase.OFF || phase == FloatingAsaPhase.REVOKED || phase == FloatingAsaPhase.FAILED) {
             hub.reduce(FloatingAsaEvent.UserEnable)
         }

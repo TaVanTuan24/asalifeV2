@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.overlay
 
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -33,7 +34,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 class FloatingAsaService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -43,11 +43,13 @@ class FloatingAsaService : Service() {
     private lateinit var host: OverlayWindowHost
     private lateinit var foreground: FloatingAsaForegroundController
     private var observeJob: Job? = null
+    @Volatile
     private var userId: String? = null
     private var screenReceiver: BroadcastReceiver? = null
     private var opListener: AppOpsManager.OnOpChangedListener? = null
     private var processObserver: DefaultLifecycleObserver? = null
     private var started = false
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val hub: FloatingAsaHub
         get() = (application as AsaLifeApplication).floatingAsaHub
@@ -77,40 +79,33 @@ class FloatingAsaService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             OverlayIntents.ACTION_STOP -> {
+                enterForeground(notifier.ongoing(hidden = true))
                 stopFromUser()
                 return START_NOT_STICKY
             }
             OverlayIntents.ACTION_HIDE -> {
+                if (!ensureForeground()) return START_NOT_STICKY
                 foreground.onUserHide()
                 host.hide()
                 refreshNotification()
                 return START_NOT_STICKY
             }
             OverlayIntents.ACTION_SHOW -> {
+                if (!started) {
+                    if (!ensureForeground()) return START_NOT_STICKY
+                } else if (!enterForeground(notifier.ongoing(hidden = !host.isAttached()))) {
+                    hub.reduce(FloatingAsaEvent.StartFailed("foreground"))
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 foreground.onUserShow()
                 showIfAllowed()
                 refreshNotification()
                 return START_NOT_STICKY
             }
         }
-        if (!Settings.canDrawOverlays(this)) {
-            revoke()
-            return START_NOT_STICKY
-        }
-        if (!enterForeground(notifier.ongoing(hidden = true))) {
-            hub.reduce(FloatingAsaEvent.StartFailed("foreground"))
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            foreground.onProcessStart()
-        }
-        hub.reduce(FloatingAsaEvent.ServiceStarted)
+        if (!ensureForeground()) return START_NOT_STICKY
         showIfAllowed()
-        if (!started) {
-            started = true
-            observeJob = scope.launch { restoreFromPreferences() }
-        }
         refreshNotification()
         return START_NOT_STICKY
     }
@@ -126,6 +121,7 @@ class FloatingAsaService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         host.hide()
+        refreshNotification()
         super.onTaskRemoved(rootIntent)
     }
 
@@ -176,12 +172,12 @@ class FloatingAsaService : Service() {
         if (foreground.shouldAttach(true)) host.showRemembered() else host.hide()
     }
 
-    private fun onBubbleTap() {
+    internal fun onBubbleTap() {
         host.ui.line = greeting.onTap()
         host.ui.panelOpen = true
     }
 
-    private fun onQuickAction(action: BubbleQuickAction) {
+    internal fun onQuickAction(action: BubbleQuickAction) {
         when (val result = BubbleQuickActions.perform(action)) {
             is BubbleActionResult.Open -> {
                 host.ui.panelOpen = false
@@ -230,13 +226,39 @@ class FloatingAsaService : Service() {
 
     private fun writeEnabled(enabled: Boolean) {
         val app = application as? AsaLifeApplication ?: return
-        runCatching {
-            runBlocking(Dispatchers.IO) {
+        writes.launch {
+            runCatching {
                 val id = userId ?: app.ownedContainer.profileRepository.initialize().id
                 userId = id
                 app.ownedContainer.overlayPreferences.setEnabled(id, enabled)
             }
         }
+    }
+
+    /**
+     * A start from [android.content.Context.startForegroundService] must call
+     * [startForeground] before any early return. Permission loss after that
+     * still posts the notification, then removes it and stops.
+     */
+    private fun ensureForeground(): Boolean {
+        if (!enterForeground(notifier.ongoing(hidden = true))) {
+            hub.reduce(FloatingAsaEvent.StartFailed("foreground"))
+            stopSelf()
+            return false
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            revoke()
+            return false
+        }
+        if (!started) {
+            if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                foreground.onProcessStart()
+            }
+            hub.reduce(FloatingAsaEvent.ServiceStarted)
+            started = true
+            observeJob = scope.launch { restoreFromPreferences() }
+        }
+        return true
     }
 
     private fun refreshNotification() {
@@ -270,10 +292,10 @@ class FloatingAsaService : Service() {
                         host.hide()
                         refreshNotification()
                     }
-                    Intent.ACTION_USER_PRESENT -> {
-                        hub.reduce(FloatingAsaEvent.UserPresent)
-                        showIfAllowed()
-                        refreshNotification()
+                    Intent.ACTION_USER_PRESENT -> revealAfterUnlock()
+                    Intent.ACTION_SCREEN_ON -> {
+                        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+                        if (!locked) revealAfterUnlock()
                     }
                 }
             }
@@ -281,6 +303,7 @@ class FloatingAsaService : Service() {
         screenReceiver = receiver
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -288,6 +311,12 @@ class FloatingAsaService : Service() {
         } else {
             registerReceiver(receiver, filter)
         }
+    }
+
+    private fun revealAfterUnlock() {
+        hub.reduce(FloatingAsaEvent.UserPresent)
+        showIfAllowed()
+        refreshNotification()
     }
 
     private fun registerAppOps() {
