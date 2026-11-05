@@ -64,7 +64,7 @@ Người dùng mở Home và thấy một nhân vật Live2D chuyển động (i
 | M4 | Gate 1 yêu cầu “Home đổi outfit ngay”, nhưng model Live2D mẫu không có outfit AsaLife. | D6: có công tắc sprite; test Gate 1 chạy với sprite (mặc định trong test); Live2D không ảnh hưởng dữ liệu trang bị. |
 | M5 | Brief ghi “Cubism SDK (Native/Android) + JNI”. Live2D có SDK for Java dành riêng cho Android, dùng cùng Core (`.aar` chứa `.so`). | Đã chốt D7: Java, không JNI. |
 | M6 | `check-apk-contents.py` fail với `.png` ngoài mipmap, mà texture Live2D thường là `.png`. | S6-02 thêm ngoại lệ có giới hạn cho `assets/live2d/**/*.png` (hoặc chuyển texture sang WebP nếu SDK đọc được qua `BitmapFactory`; phải kiểm chứng). |
-| M7 | Core không có **armeabi-v7a**. | `abiFilters` = arm64-v8a, x86_64 (x86 tùy chọn). Máy 32-bit hoặc thiếu `.so` thì về fallback sprite. |
+| M7 | Core không có **armeabi-v7a**. | `abiFilters` chỉ arm64-v8a và x86_64. Không thêm armeabi-v7a, không đóng gói x86. Máy 32-bit không cài được APK. Thiếu `.so` trên ABI đã đóng gói thì Home về sprite. |
 | M8 | Brief nói “expectSDKLayout”; repo chưa có khái niệm này. | Hiểu là quy ước thư mục SDK mong đợi; định nghĩa ở mục 6 (`Live2DLayout`). |
 
 ## 6. Kiến trúc
@@ -79,15 +79,15 @@ shared/commonMain
 androidApp
   live2d/Live2DCore.kt              nạp Core (System.loadLibrary qua CubismFramework.startUp), bắt UnsatisfiedLinkError → unavailable
   live2d/Live2DModelLoader.kt       đọc model3.json + moc3 + textures + motions từ assets/live2d/<id>/
-  live2d/AsaLive2DRenderer.kt       GLSurfaceView.Renderer: CubismFramework.initialize, CubismUserModel subclass, update (CubismEyeBlink/CubismBreath hoặc motion idle), draw
-  live2d/Live2DSurfaceView.kt       GLSurfaceView (EGL context giữ khi pause), setZOrderOnTop(false), nền trong suốt (RGBA8888, PixelFormat.TRANSLUCENT)
-  live2d/Live2DStage.kt             @Composable AndroidView(factory = Live2DSurfaceView) + lifecycle (onResume/onPause), tap → hit area
+  live2d/AsaLive2DRenderer.kt       CubismFramework.initialize, CubismUserModel subclass, update (CubismEyeBlink/CubismBreath hoặc motion idle), draw
+  live2d/Live2DTextureView.kt       TextureView + EGL thread (RGBA8888, không SurfaceView). 30 fps, dừng khi motion tắt
+  live2d/Live2DStage.kt             @Composable AndroidView(factory = Live2DTextureView) + lifecycle (onResume/onPause), tap trong slop → motion
   live2d/Live2DModelRegistry.kt     chọn model: Asa nếu assets/live2d/asa/Asa.model3.json tồn tại && flag, ngược lại sample
 ```
 
-- **Interop Compose:** `AndroidView` bọc `GLSurfaceView` với `setEGLConfigChooser(8,8,8,8,16,0)`, `holder.setFormat(PixelFormat.TRANSLUCENT)`, `setZOrderMediaOverlay(true)` để phòng (Compose) vẽ phía sau và nhân vật trong suốt nằm trên. **Không** dùng `setZOrderOnTop(true)`, vì nó sẽ che menu ⋯/FAB/sheet. Nếu SurfaceView gây lỗi z-order với `ModalBottomSheet`, chuyển sang `TextureView` + GL thread riêng (ghi lại quyết định). Vòng đời gắn với `LocalLifecycleOwner`: ON_PAUSE → `onPause()`, ON_RESUME → `onResume()`; rời màn thì giải phóng renderer (`deleteRenderer()` có từ 5-r.5).
+- **Interop Compose:** `AndroidView` bọc `TextureView` (`Live2DTextureView`) với EGL RGBA8888 + depth 16 trên thread riêng. `SurfaceView` + `setZOrderMediaOverlay(true)` bị loại: stage `fillMaxSize` là một layer cửa sổ riêng và che menu, scrim, FAB, và tab bar trong suốt. Texture nằm trong cây view nên Compose vẽ phía trên. Vòng đời gắn với `LocalLifecycleOwner`: ON_PAUSE → dừng khung hình, ON_RESUME → vẽ lại; rời màn thì `glDeleteTextures` chạy trên GL thread và UI chờ latch trước khi detach.
 - **Chạm:** `onTap` của Home vẫn đi qua `AsaInteractionController`. Live2D phát motion “tap” nếu model có, không có thì chỉ hiện `DialogueBubble`. Logic kinh tế không đổi.
-- **Fallback (bắt buộc):** Core không nạp được (thiếu `.aar` lúc build, ABI không hỗ trợ, GL lỗi), model thiếu file, hoặc người dùng tắt công tắc → render `AsaCharacterStage` sprite như Sprint 5. Không bao giờ crash.
+- **Fallback (bắt buộc):** Trên máy đã cài (arm64-v8a hoặc x86_64), Core không nạp được, GL lỗi (kể cả `OutOfMemoryError`), model thiếu file, hoặc người dùng tắt công tắc → render `AsaCharacterStage` sprite như Sprint 5. Không bao giờ crash. Máy 32-bit không cài được APK, nên không có fallback lúc chạy cho những máy đó.
 - **Nơi đặt SDK:**
   - Framework (D7): mã nguồn `CubismJavaFramework` tag **5-r.5** vendored vào `third_party/live2d/CubismJavaFramework/` (giữ nguyên LICENSE của repo đó), include làm module Gradle `:live2d-framework` (`settings.gradle.kts`: `project(":live2d-framework").projectDir = file("third_party/live2d/CubismJavaFramework/framework")`). Chỉnh AGP/SDK của module cho khớp repo (compileSdk 37, minSdk 26) và ghi rõ diff.
   - Core (D2): `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` được commit; `androidApp` và `:live2d-framework` dùng `implementation(files(rootProject.file("third_party/live2d/.../Live2DCubismCore.aar")))`. Task `verifyLive2DCore` chạy trước `preBuild`: thiếu file thì fail với thông báo hướng dẫn. Cờ `asalife.live2d` mặc định **true**; false chỉ dùng debug cục bộ.
@@ -103,7 +103,7 @@ androidApp
 |---|---|
 | Gradle | `settings.gradle.kts` (+`:live2d-framework`), `androidApp/build.gradle.kts` (cờ `asalife.live2d` mặc định true, dependency file AAR, task `verifyLive2DCore`, `abiFilters`, `BuildConfig.LIVE2D_*`), `gradle/libs.versions.toml` (ghi chú version 5-r.5), `.gitattributes` (`*.aar binary`) |
 | SDK (D2, D7) | `third_party/live2d/CubismJavaFramework/` (nguồn 5-r.5 + LICENSE), `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (commit, người dùng cung cấp), `third_party/live2d/LICENSE.md`, `third_party/live2d/NOTICE.md` |
-| Android | mới `androidApp/.../live2d/Live2DCore.kt`, `Live2DModelLoader.kt`, `AsaLive2DRenderer.kt`, `Live2DSurfaceView.kt`, `Live2DStage.kt`, `Live2DModelRegistry.kt`, `AndroidCharacterRendererFactory.kt`; sửa `di/AndroidAppContainer.kt` |
+| Android | mới `androidApp/.../live2d/Live2DCore.kt`, `Live2DModelLoader.kt`, `AsaLive2DRenderer.kt`, `Live2DTextureView.kt`, `Live2DStage.kt`, `Live2DModelRegistry.kt`, `AndroidCharacterRendererFactory.kt`; sửa `di/AndroidAppContainer.kt` |
 | Shared | mới `platform/CharacterRenderer.kt` (+ `UnavailableCharacterRendererFactory` trong `UnsupportedPlatformAdapters.kt`), `feature/home/CharacterSlot.kt`; sửa `feature/home/HomeScreen.kt` (chèn slot), `app/AppContainer.kt`, `feature/settings/SettingsScreen.kt` (công tắc + tên model + mục “Giấy phép Live2D”), `data/local/entity/AppSettingsEntity.kt`, `dao/SettingsDao.kt`, `migration/Migration7To8.kt`, `shared/schemas/.../8.json` |
 | Assets (D4) | `androidApp/src/main/assets/live2d/hiyori/**` + `LICENSE_NOTICE.md` (commit) |
 | Kiểm tra gói | `scripts/check-apk-contents.py` (ngoại lệ `assets/live2d/**.png`), `scripts/apk-ignore-assets.txt` (không bỏ moc3/json) |
@@ -117,7 +117,7 @@ androidApp
 | S6-01 | P0 | Interface renderer + công tắc + `Migration7To8` + fallback sprite | — | ✔ | — |
 | S6-02 | P0 | Gradle: vendored framework + Core AAR đã commit, LICENSE/NOTICE, ABI, ngoại lệ APK check | D1, D2, D7; Core do người dùng cung cấp | ✔ | — |
 | S6-03 | P0 | Commit Hiyori + `Live2DModelRegistry` + cờ Asa | S6-02, D4, D5 | ✔ logic chọn model | ✔ |
-| S6-04 | P0 | `Live2DSurfaceView` + renderer: idle + blink + breath | S6-03 | — (GL) | ✔ **thấy chuyển động** |
+| S6-04 | P0 | `Live2DTextureView` + renderer: idle + blink + breath | S6-03 | — (GL) | ✔ **thấy chuyển động** |
 | S6-05 | P0 | `Live2DStage` vào Home (z-order với menu/FAB/sheet, lifecycle, tap) | S6-01, S6-04 | ✔ UI với stub | ✔ |
 | S6-06 | P0 | Không hồi quy + test + golden (GL mock) + verify | S6-05 | ✔ | — |
 | S6-07 | P1 | Pipeline Asa: checklist PSD → Cubism → export + tài liệu license | — (song song) | — | — |
@@ -189,10 +189,10 @@ androidApp
 | Diện miễn Publication License dựa trên hiểu biết của người dùng (D1) | Ghi rõ trong NOTICE; trước khi phát hành thương mại, người dùng xác nhận lại với Live2D. |
 | Core AAR chưa được người dùng đặt vào | `verifyLive2DCore` fail rõ; agent dừng và báo, không tự tải. |
 | AAR nhị phân làm phình repo | ~1–2 MB, `*.aar binary`; LFS tùy chọn. |
-| SurfaceView che UI Compose / sheet | `setZOrderMediaOverlay`, kiểm trên thiết bị; phương án TextureView. |
-| GL context mất khi pause/xoay → màn đen hoặc crash | `setPreserveEGLContextOnPause(true)`, nạp lại texture trong `onSurfaceCreated`, `deleteRenderer()` khi hủy. |
-| Pin/nhiệt | Dừng khi ON_PAUSE, giảm fps khi `motionAllowed=false`, đo trên thiết bị. |
-| ABI thiếu (32-bit) | Fallback sprite; `abiFilters`. |
+| SurfaceView che UI Compose / sheet | Đã chuyển sang `TextureView`. Không dùng `setZOrderMediaOverlay`. |
+| GL context mất khi pause/xoay → màn đen hoặc crash | Xóa texture trên GL thread trong `onSurfaceTextureDestroyed` / `onDetachedFromWindow` và chờ latch trước khi detach. |
+| Pin/nhiệt | Dừng khi ON_PAUSE, trần ~30 fps, không vẽ tiếp khi `motionAllowed=false`. |
+| ABI 32-bit (armeabi-v7a, x86) | Không cài được. `abiFilters` chỉ arm64-v8a và x86_64. Không thêm armeabi-v7a. Không có fallback sprite vì package không được cài. |
 | Hồi quy Gate 1 (outfit) | D6 + test chạy sprite. |
 | APK lớn hơn (texture 2048 + .so) | Không có giới hạn (D4 Sprint 2.5); in kích thước. |
 | Agent tự đồng ý license hoặc tự tải SDK | Cấm trong hướng dẫn; người dùng làm bước này. |

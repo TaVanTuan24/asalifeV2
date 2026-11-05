@@ -17,7 +17,8 @@ why Cubism Core is in the tree. It is not a new acceptance.
   the workspace by the owner and committed from that file. The agent did not
   download it from the Live2D site. The AAR contains
   `libLive2DCubismCoreJNI.so` for `arm64-v8a`, `x86`, and `x86_64`.
-  The app packages `arm64-v8a` and `x86_64` only.
+  The app packages `arm64-v8a` and `x86_64` only. `armeabi-v7a` is not added.
+  A 32-bit device cannot install the APK.
 - Sample model: Hiyori from Cubism Java Samples tag **5-r.5**
   (`3a379181fd2be590a2afaaa382f9592091c79b8f`), Free Material License.
   See `androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md`.

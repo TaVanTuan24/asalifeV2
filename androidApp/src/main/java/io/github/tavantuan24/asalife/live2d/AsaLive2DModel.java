@@ -7,6 +7,8 @@
  */
 package io.github.tavantuan24.asalife.live2d;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -53,9 +55,13 @@ public final class AsaLive2DModel extends CubismUserModel {
     private static final String GROUP_IDLE = "Idle";
     private static final String GROUP_TAP = "TapBody";
 
+    private static final long LOW_HEAP_BYTES = 192L * 1024L * 1024L;
+    private static final int MAX_TEXTURE_SAMPLE = 4;
+
     private final AssetManager assets;
     private final String modelJsonPath;
     private final String modelDirectory;
+    private final int textureSampleSize;
     private ICubismModelSetting modelSetting;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
@@ -69,9 +75,20 @@ public final class AsaLive2DModel extends CubismUserModel {
     private int viewHeight;
     private volatile boolean motionAllowed = true;
 
-    public AsaLive2DModel(AssetManager assets, String modelJsonPath) {
+    public static int sampleSizeFor(Context context) {
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        boolean lowRam = manager != null && manager.isLowRamDevice();
+        long heap = Runtime.getRuntime().maxMemory();
+        if (lowRam || (heap > 0L && heap <= LOW_HEAP_BYTES)) {
+            return 2;
+        }
+        return 1;
+    }
+
+    public AsaLive2DModel(AssetManager assets, String modelJsonPath, int textureSampleSize) {
         this.assets = assets;
         this.modelJsonPath = modelJsonPath;
+        this.textureSampleSize = textureSampleSize < 1 ? 1 : textureSampleSize;
         int slash = modelJsonPath.lastIndexOf('/');
         this.modelDirectory = slash < 0 ? "" : modelJsonPath.substring(0, slash + 1);
     }
@@ -275,13 +292,8 @@ public final class AsaLive2DModel extends CubismUserModel {
             if (relative == null || relative.isEmpty()) {
                 continue;
             }
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inPremultiplied = true;
             byte[] encoded = readBytes(resolve(relative));
-            Bitmap bitmap = BitmapFactory.decodeByteArray(encoded, 0, encoded.length, options);
-            if (bitmap == null) {
-                throw new IllegalStateException("Could not decode " + relative);
-            }
+            Bitmap bitmap = decodeTexture(relative, encoded);
             int[] ids = new int[1];
             GLES20.glGenTextures(1, ids, 0);
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
@@ -293,6 +305,28 @@ public final class AsaLive2DModel extends CubismUserModel {
             textureIds.add(ids[0]);
             renderer.bindTexture(index, ids[0]);
             renderer.isPremultipliedAlpha(true);
+        }
+    }
+
+    private Bitmap decodeTexture(String relative, byte[] encoded) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inPremultiplied = true;
+        options.inSampleSize = textureSampleSize;
+        while (true) {
+            try {
+                Bitmap bitmap = BitmapFactory.decodeByteArray(encoded, 0, encoded.length, options);
+                if (bitmap != null) {
+                    return bitmap;
+                }
+            } catch (OutOfMemoryError error) {
+                if (options.inSampleSize >= MAX_TEXTURE_SAMPLE) {
+                    throw error;
+                }
+            }
+            if (options.inSampleSize >= MAX_TEXTURE_SAMPLE) {
+                throw new IllegalStateException("Could not decode " + relative);
+            }
+            options.inSampleSize = Math.max(2, options.inSampleSize * 2);
         }
     }
 

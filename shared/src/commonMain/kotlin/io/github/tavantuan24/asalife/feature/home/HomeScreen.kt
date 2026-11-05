@@ -77,6 +77,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     characterRenderMode: CharacterRenderMode = CharacterRenderMode.SPRITE,
     live2dAvailable: Boolean = false,
+    live2dFailed: Boolean = false,
+    onLive2dFailed: () -> Unit = {},
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit =
         { _, _, _ -> },
 ) {
@@ -105,6 +107,8 @@ fun HomeScreen(
             modifier = modifier,
             characterRenderMode = characterRenderMode,
             live2dAvailable = live2dAvailable,
+            live2dFailed = live2dFailed,
+            onLive2dFailed = onLive2dFailed,
             live2dContent = live2dContent,
         )
     }
@@ -134,13 +138,16 @@ private fun HomeContent(
     modifier: Modifier,
     characterRenderMode: CharacterRenderMode,
     live2dAvailable: Boolean,
+    live2dFailed: Boolean,
+    onLive2dFailed: () -> Unit,
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
-    var live2dFailed by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
+    var failedThisVisit by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
     val expression = character?.animation?.expression ?: AsaExpression.IDLE
     val showLive2d = character != null &&
         !live2dFailed &&
+        !failedThisVisit &&
         resolveHomeCharacter(characterRenderMode, live2dAvailable) == CharacterRenderMode.LIVE2D
     Box(modifier.fillMaxSize().testTag("home_root")) {
         CharacterSlot(
@@ -152,8 +159,12 @@ private fun HomeContent(
                         state = state,
                         presentation = presentation,
                         motionAllowed = motionAllowed,
+                        bottomChrome = bottomChrome,
                         onTap = onTapAsa,
-                        onFailed = { live2dFailed = true },
+                        onFailed = {
+                            failedThisVisit = true
+                            onLive2dFailed()
+                        },
                         live2dContent = live2dContent,
                     )
                 }
@@ -224,6 +235,7 @@ private fun Live2dHome(
     state: HomeUiState.Content,
     presentation: AsaPresentationState,
     motionAllowed: Boolean,
+    bottomChrome: Dp,
     onTap: () -> Unit,
     onFailed: () -> Unit,
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
@@ -238,6 +250,7 @@ private fun Live2dHome(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .padding(bottom = bottomChrome)
                     .testTag("asa_character")
                     .clickable(onClick = onTap, role = Role.Button)
                     .semantics {

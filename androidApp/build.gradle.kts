@@ -25,8 +25,9 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
-        // Cubism Core ships arm64-v8a, x86, and x86_64. 32-bit x86 is optional
-        // and is omitted. A device outside these ABIs falls back to the sprite.
+        // Cubism Core's AAR also contains 32-bit x86. Package only arm64-v8a
+        // and x86_64. Do not add armeabi-v7a. A 32-bit device cannot install
+        // this APK, so there is no sprite fallback on that device.
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

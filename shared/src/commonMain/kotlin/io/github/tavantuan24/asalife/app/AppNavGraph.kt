@@ -126,6 +126,7 @@ fun AppNavGraph(
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
+                val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
                 val live2dAvailable = androidx.compose.runtime.remember(container) {
                     container.characterRenderer.isAvailable()
                 }
@@ -163,6 +164,8 @@ fun AppNavGraph(
                     modifier = Modifier.fillMaxSize(),
                     characterRenderMode = renderMode,
                     live2dAvailable = live2dAvailable,
+                    live2dFailed = live2dFailed,
+                    onLive2dFailed = viewModel::markLive2dFailed,
                     live2dContent = { motionAllowed, onTap, onFailed ->
                         container.live2dHome(
                             Live2DHomeRequest(

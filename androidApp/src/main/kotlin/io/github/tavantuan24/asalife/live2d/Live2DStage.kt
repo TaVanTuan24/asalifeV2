@@ -36,36 +36,36 @@ fun Live2DStage(
     AndroidView(
         modifier = modifier.testTag("live2d_stage"),
         factory = { viewContext ->
-            val surface = Live2DSurfaceView(viewContext)
+            val stage = Live2DTextureView(viewContext)
             val renderer = AsaLive2DRenderer(
+                context = context.applicationContext,
                 assets = context.applicationContext.assets,
                 modelJsonPath = model.modelJsonAssetPath,
                 onFailed = { mainThread.post { reportFailure.value.invoke() } },
             )
-            surface.bind(renderer) { reportTap.value.invoke() }
-            surface.layoutParams = ViewGroup.LayoutParams(
+            stage.bind(renderer) { reportTap.value.invoke() }
+            stage.layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_PAUSE -> surface.onPause()
-                    Lifecycle.Event.ON_RESUME -> surface.onResume()
+                    Lifecycle.Event.ON_PAUSE -> stage.onPause()
+                    Lifecycle.Event.ON_RESUME -> stage.onResume()
                     else -> Unit
                 }
             }
-            surface.lifecycleObserver = observer
+            stage.lifecycleObserver = observer
             lifecycle.addObserver(observer)
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                surface.onPause()
+                stage.onPause()
             }
-            surface
+            stage
         },
-        update = { surface -> surface.setMotionAllowed(motionAllowed) },
-        onRelease = { surface ->
-            surface.lifecycleObserver?.let { lifecycle.removeObserver(it) }
-            surface.queueEvent { surface.releaseRenderer() }
-            surface.onPause()
+        update = { stage -> stage.setMotionAllowed(motionAllowed) },
+        onRelease = { stage ->
+            stage.lifecycleObserver?.let { lifecycle.removeObserver(it) }
+            stage.shutdownAndWait()
         },
     )
 }

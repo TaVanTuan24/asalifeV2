@@ -51,6 +51,7 @@ class ViolationTest(unittest.TestCase):
         self.assertNotIn("!*_1024*", tokens)
         self.assertIn("!*.wav", tokens)
         self.assertIn("!*_1024.bin", tokens)
+        self.assertIn("!*README.md", tokens)
         found = violations(
             [
                 "assets/compose/asalife_probe_drop.wav",
@@ -76,6 +77,10 @@ class ViolationTest(unittest.TestCase):
         self.assertEqual(allowed, [])
         rejected = violations(["assets/live2d.png", "res/drawable/live2d_texture.png"])
         self.assertEqual(len(rejected), 2)
+
+    def test_asa_readme_is_not_packaged(self):
+        found = violations(["assets/live2d/asa/README.md"])
+        self.assertTrue(any(item.startswith("readme:") and item.endswith("README.md") for item in found))
 
     def test_core_requirement_names_the_jni_library_from_the_aar(self):
         missing = _module.core_requirements(["assets/live2d/hiyori/Hiyori.model3.json"])

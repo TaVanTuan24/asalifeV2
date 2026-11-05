@@ -312,6 +312,9 @@ shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|preferAsa_
 shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|missingAsa_selectsHiyori
 shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|nothingPresent_isUnavailable
 shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|preferAsaFalse_selectsHiyoriEvenIfAsaExists
+shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|parentSegments_areRejected
+shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|absolutePaths_areRejected
+shared io.github.tavantuan24.asalife.platform.Live2DModelRegistryTest|backslashPaths_areRejected
 shared io.github.tavantuan24.asalife.platform.Live2DModelLoaderTest|relativePaths_stayInsideTheModelDirectory
 shared io.github.tavantuan24.asalife.platform.Live2DModelLoaderTest|parentSegments_areRejected
 shared io.github.tavantuan24.asalife.platform.Live2DFrameClockTest|pausedFrame_doesNotAdvance

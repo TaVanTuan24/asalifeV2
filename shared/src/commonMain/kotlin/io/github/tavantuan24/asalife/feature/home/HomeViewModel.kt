@@ -30,6 +30,8 @@ class HomeViewModel(
         if (settings == null) CharacterRenderMode.SPRITE else CharacterRenderMode.LIVE2D,
     )
     val renderMode: StateFlow<CharacterRenderMode> = _renderMode.asStateFlow()
+    private val _live2dFailed = MutableStateFlow(false)
+    val live2dFailed: StateFlow<Boolean> = _live2dFailed.asStateFlow()
     private var job: Job? = null
     private var visibleJob: Job? = null
 
@@ -49,6 +51,10 @@ class HomeViewModel(
     fun onTapAsa() {
         sounds.play(SoundEffect.TAP)
         characterController.onTap()
+    }
+
+    fun markLive2dFailed() {
+        _live2dFailed.value = true
     }
 
     fun onResume() {

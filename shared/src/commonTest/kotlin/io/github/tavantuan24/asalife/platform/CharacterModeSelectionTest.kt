@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.platform
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -68,6 +69,30 @@ class Live2DModelRegistryTest {
         )
         assertEquals("hiyori", selected?.id)
         assertTrue(selected?.displayName == "Hiyori")
+    }
+
+    @Test
+    fun parentSegments_areRejected() {
+        assertFailsWith<IllegalStateException> {
+            resolveModelRelative("live2d/hiyori", "../secret.moc3")
+        }
+        assertFailsWith<IllegalStateException> {
+            resolveModelRelative("live2d/hiyori", "textures/../../secret.moc3")
+        }
+    }
+
+    @Test
+    fun absolutePaths_areRejected() {
+        assertFailsWith<IllegalStateException> {
+            resolveModelRelative("live2d/hiyori", "/etc/passwd")
+        }
+    }
+
+    @Test
+    fun backslashPaths_areRejected() {
+        assertFailsWith<IllegalStateException> {
+            resolveModelRelative("live2d/hiyori", "textures\\texture_00.png")
+        }
     }
 }
 

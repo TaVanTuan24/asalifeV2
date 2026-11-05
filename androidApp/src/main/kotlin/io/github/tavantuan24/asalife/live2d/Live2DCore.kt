@@ -1,19 +1,17 @@
 package io.github.tavantuan24.asalife.live2d
 
+import android.content.Context
 import android.content.res.AssetManager
-import android.opengl.GLSurfaceView
 import android.util.Log
 import com.live2d.sdk.cubism.core.ICubismLogger
 import com.live2d.sdk.cubism.framework.CubismFramework
 import com.live2d.sdk.cubism.framework.CubismFrameworkConfig
 import com.live2d.sdk.cubism.framework.ICubismLoadFileFunction
 import io.github.tavantuan24.asalife.platform.Live2DFrameClock
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 
 /**
- * Loads Cubism Core once per process. [LinkageError] means the ABI has no
- * `libLive2DCubismCoreJNI.so`; Home then keeps the sprite.
+ * Loads Cubism Core once per process. A missing JNI library or an
+ * [OutOfMemoryError] during startup leaves Home on the sprite.
  */
 object Live2DCore {
     private const val TAG = "Live2DCore"
@@ -40,20 +38,27 @@ object Live2DCore {
         val startedOk = CubismFramework.startUp(option)
         if (startedOk) CubismFramework.initialize()
         startedOk && CubismFramework.isInitialized()
-    } catch (error: LinkageError) {
+    } catch (error: Exception) {
+        Log.w(TAG, "Cubism Core is unavailable", error)
+        false
+    } catch (error: Error) {
         Log.w(TAG, "Cubism Core is unavailable", error)
         false
     }
 }
 
 class AsaLive2DRenderer(
+    context: Context,
     private val assets: AssetManager,
     private val modelJsonPath: String,
     private val onFailed: (Throwable) -> Unit,
-) : GLSurfaceView.Renderer {
+) {
     private val clock = Live2DFrameClock { System.nanoTime() }
+    private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
     private var model: AsaLive2DModel? = null
     private var failed = false
+
+    fun isFailed(): Boolean = failed
 
     fun setMotionAllowed(allowed: Boolean) {
         model?.setMotionAllowed(allowed)
@@ -68,32 +73,36 @@ class AsaLive2DRenderer(
         model = null
     }
 
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        if (failed) return
-        try {
-            val current = model ?: AsaLive2DModel(assets, modelJsonPath).also { model = it }
+    fun reportFailure(error: Throwable) {
+        fail(error)
+    }
+
+    fun onSurfaceCreated() {
+        guard {
+            val current = model ?: AsaLive2DModel(assets, modelJsonPath, textureSampleSize).also { model = it }
             current.onSurfaceCreated()
-        } catch (error: RuntimeException) {
-            fail(error)
         }
     }
 
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        if (failed) return
-        try {
-            model?.onSurfaceChanged(width, height)
-        } catch (error: RuntimeException) {
-            fail(error)
-        }
+    fun onSurfaceChanged(width: Int, height: Int) {
+        guard { model?.onSurfaceChanged(width, height) }
     }
 
-    override fun onDrawFrame(gl: GL10?) {
-        if (failed) return
+    fun onDrawFrame() {
         val current = model ?: return
-        try {
+        guard {
             current.setDeltaSeconds(clock.deltaSeconds(advance = true))
             current.onDrawFrame()
-        } catch (error: RuntimeException) {
+        }
+    }
+
+    private inline fun guard(block: () -> Unit) {
+        if (failed) return
+        try {
+            block()
+        } catch (error: Exception) {
+            fail(error)
+        } catch (error: Error) {
             fail(error)
         }
     }

@@ -298,8 +298,8 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 219:
-    problems.append(f"shared tests {shared_n} < 219")
+if shared_n < 222:
+    problems.append(f"shared tests {shared_n} < 222")
 if app_n < 108:
     problems.append(f"androidApp tests {app_n} < 108")
 missing_common = sorted(COMMON_CLASSES - shared_classes)

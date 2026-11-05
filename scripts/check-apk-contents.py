@@ -43,6 +43,14 @@ def ignore_tokens(path: Path = RULE_FILE) -> list[str]:
     return tokens
 
 
+def when_token(token: str) -> str:
+    if token == "!*.wav":
+        return "wav"
+    if token.lower().endswith("readme.md"):
+        return "readme"
+    return "1024"
+
+
 def _token_matches(token: str, filename: str) -> bool:
     body = token[1:] if token.startswith("!") else token
     if body.startswith("*") and body.endswith("*"):
@@ -63,7 +71,7 @@ def violations(names: list[str], tokens: list[str] | None = None) -> list[str]:
         filename = lower.rsplit("/", 1)[-1]
         for token in active:
             if _token_matches(token, filename):
-                kind = "wav" if token == "!*.wav" else "1024"
+                kind = when_token(token)
                 problems.append(f"{kind}: {name}")
         if any(snippet in lower for snippet in FORBIDDEN_SNIPPETS):
             problems.append(f"forbidden path: {name}")

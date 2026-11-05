@@ -2,7 +2,9 @@
 
 Home can draw an official Cubism model (idle, blink, breath) with Cubism SDK for Java 5-r.5. The sprite from Sprint 5 stays the fallback. Chat and voice are still stubs. The floating bubble stays a sprite.
 
-Cubism Core is `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar`. The native library inside it is `libLive2DCubismCoreJNI.so` (`arm64-v8a`, `x86`, `x86_64`). The app packages `arm64-v8a` and `x86_64`. Both of those builds are ELF-aligned to 16 KB. `packaging.jniLibs.useLegacyPackaging` is false so the APK stores them uncompressed on a 16 KB zip boundary.
+The character is a `TextureView` with its own EGL thread (`Live2DTextureView`), not a `SurfaceView`. A full-size `SurfaceView` using `setZOrderMediaOverlay(true)` is a separate window layer and covers the Compose menu, scrim, chat button, and translucent tab bar. The texture stays in the view tree, so those controls paint above it. The stage is padded by the Home bottom inset so the model sits above the tab bar; the room still draws edge to edge. Frames are capped at 30 fps and the loop waits while motion is off. Leaving Home deletes GL textures on that thread before the view is detached. A GL failure, including `OutOfMemoryError` while decoding textures, is remembered for the session and Home stays on the sprite. `assets/live2d/asa/README.md` is excluded from the APK.
+
+Cubism Core is `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar`. The native library inside it is `libLive2DCubismCoreJNI.so` (`arm64-v8a`, `x86`, `x86_64`). The app packages `arm64-v8a` and `x86_64` only. `armeabi-v7a` is not added, and 32-bit x86 is not packaged. A 32-bit device cannot install this APK. There is no sprite fallback on that device, because the package is not installed. The sprite fallback applies only after install, on arm64-v8a or x86_64, when Core or GL fails or Settings selects the sprite. Both packaged builds are ELF-aligned to 16 KB. `packaging.jniLibs.useLegacyPackaging` is false so the APK stores them uncompressed on a 16 KB zip boundary.
 
 There is no CMake, JNI source, or NDK project. Core's `.so` comes from the AAR.
 
