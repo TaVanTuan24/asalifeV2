@@ -1,0 +1,113 @@
+package io.github.tavantuan24.asalife.server
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+data class LlmTurn(
+    val role: String,
+    val content: String,
+)
+
+interface LlmProvider {
+    suspend fun complete(messages: List<LlmTurn>): String
+}
+
+class ProviderUnconfigured : Exception("provider_unconfigured")
+
+class ProviderFailed(message: String) : Exception(message)
+
+class OpenAiCompatibleClient(
+    private val http: HttpClient,
+    private val baseUrl: String,
+    private val model: String,
+    private val apiKey: String,
+) : LlmProvider {
+    override suspend fun complete(messages: List<LlmTurn>): String {
+        if (apiKey.isBlank()) throw ProviderUnconfigured()
+        val root = baseUrl.trim().trimEnd('/')
+        val response = try {
+            http.post("$root/chat/completions") {
+                header(HttpHeaders.Authorization, "Bearer $apiKey")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    CompletionRequest(
+                        model = model,
+                        messages = messages.map { CompletionMessage(it.role, it.content) },
+                        stream = false,
+                    ),
+                )
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            throw ProviderFailed(redact(error.message ?: "provider_io"))
+        }
+        if (!response.status.isSuccess()) {
+            throw ProviderFailed("provider_" + response.status.value)
+        }
+        val body = try {
+            response.body<CompletionResponse>()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            throw ProviderFailed(redact(error.message ?: "provider_body"))
+        }
+        val text = body.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+        if (text.isEmpty()) throw ProviderFailed("empty_completion")
+        return text
+    }
+
+    private fun redact(message: String): String {
+        val hidden = if (apiKey.isBlank()) message else message.replace(apiKey, "redacted")
+        return hidden.take(180)
+    }
+
+    companion object {
+        fun httpClient(): HttpClient = HttpClient(io.ktor.client.engine.cio.CIO) {
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 30_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 30_000
+            }
+            expectSuccess = false
+        }
+    }
+}
+
+@Serializable
+private data class CompletionRequest(
+    val model: String,
+    val messages: List<CompletionMessage>,
+    val stream: Boolean,
+)
+
+@Serializable
+private data class CompletionMessage(
+    val role: String,
+    val content: String,
+)
+
+@Serializable
+private data class CompletionResponse(
+    val choices: List<CompletionChoice> = emptyList(),
+)
+
+@Serializable
+private data class CompletionChoice(
+    val message: CompletionMessage? = null,
+)

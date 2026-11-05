@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 import java.util.zip.ZipFile
 
+val chatBackendUrl = resolveChatBackendUrl()
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinCompose)
@@ -45,6 +47,15 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    buildTypes {
+        debug {
+            buildConfigField("String", "CHAT_BACKEND_URL", asJavaStringLiteral(chatBackendUrl))
+        }
+        release {
+            buildConfigField("String", "CHAT_BACKEND_URL", "\"\"")
+        }
     }
 
     testOptions {
@@ -133,6 +144,7 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.process)
     implementation(libs.coroutines.android)
+    implementation(libs.ktor.client.core)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
@@ -229,6 +241,22 @@ registerApkCheck(
     "outputs/apk/release/androidApp-release-unsigned.apk",
     "assembleRelease",
 )
+
+fun resolveChatBackendUrl(): String {
+    val local = Properties()
+    val localFile = rootProject.file("local.properties")
+    if (localFile.isFile) {
+        localFile.inputStream().use { local.load(it) }
+    }
+    val fromLocal = local.getProperty("asalife.chat.backendUrl")?.trim().orEmpty()
+    val fromGradle = providers.gradleProperty("asalife.chat.backendUrl").orNull?.trim().orEmpty()
+    return fromLocal.ifBlank { fromGradle }.ifBlank { "http://16.178.123.60:8080" }
+}
+
+fun asJavaStringLiteral(value: String): String {
+    val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"$escaped\""
+}
 
 tasks.withType<Test>().configureEach {
     dependsOn(extractHostSqlite)

@@ -1,0 +1,53 @@
+package io.github.tavantuan24.asalife.server
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class HealthResponse(
+    val status: String,
+    val providerConfigured: Boolean,
+)
+
+@Serializable
+data class ChatContextWire(
+    val displayName: String = "",
+    val coinBalance: Long = 0,
+    val equippedAssetKey: String? = null,
+    val todaySummary: String = "",
+)
+
+@Serializable
+data class ChatRequest(
+    val installId: String,
+    val message: String,
+    val context: ChatContextWire = ChatContextWire(),
+)
+
+@Serializable
+data class ChatReply(
+    val id: String,
+    val role: String,
+    val content: String,
+    val createdAtEpochMillis: Long,
+)
+
+@Serializable
+data class DeleteHistoryRequest(
+    val installId: String,
+)
+
+@Serializable
+data class DeleteHistoryResponse(
+    val deleted: Boolean,
+)
+
+@Serializable
+data class ErrorResponse(
+    val error: String,
+    val detail: String? = null,
+    val scope: String? = null,
+)
+
+internal val INSTALL_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
+
+internal fun validInstallId(value: String): Boolean = INSTALL_ID.matches(value)

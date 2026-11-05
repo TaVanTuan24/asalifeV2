@@ -19,3 +19,8 @@ dist/
 logs/
 STATE.md
 .env
+# Live2D Editor sources and QA captures. Runtime exports under assets/live2d stay tracked.
+*.cmo3
+*.can3
+**/live2d/**/source/
+**/live2d/**/qa/

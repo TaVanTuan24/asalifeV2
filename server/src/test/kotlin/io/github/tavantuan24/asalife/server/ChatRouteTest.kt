@@ -1,0 +1,179 @@
+package io.github.tavantuan24.asalife.server
+
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import java.nio.file.Files
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import org.junit.Test
+
+class ChatRouteTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun health_isPublic_andDoesNotRequireAKey() = testApplication {
+        application { installChat(handler(limit = 5, provider = RecordingProvider()), providerConfigured = false) }
+        val response = client.get("/v1/health")
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = json.decodeFromString<HealthResponse>(response.bodyAsText())
+        assertEquals("ok", body.status)
+        assertFalse(body.providerConfigured)
+    }
+
+    @Test
+    fun chat_mapsProviderText_andDeleteDropsItFromTheNextPrompt() = testApplication {
+        val provider = RecordingProvider()
+        val database = tempDatabase()
+        val config = testConfig(limit = 10)
+        val handler = ChatHandler(database, RateLimiter(database, 10, 10), provider, config, clock = { 1_700_000_000_000L })
+        application { installChat(handler, providerConfigured = true) }
+        val first = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "xin chào", "Bạn", 40))
+        }
+        assertEquals(HttpStatusCode.OK, first.status)
+        val reply = json.decodeFromString<ChatReply>(first.bodyAsText())
+        assertEquals("assistant", reply.role)
+        assertEquals("Chào bạn", reply.content)
+        assertTrue(reply.id.isNotBlank())
+        val second = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "thêm một câu", "Bạn", 40))
+        }
+        assertEquals(HttpStatusCode.OK, second.status)
+        val prompt = provider.prompts.last()
+        assertTrue(prompt.any { it.role == "user" && it.content == "xin chào" })
+        assertTrue(prompt.any { it.role == "assistant" && it.content == "Chào bạn" })
+        assertTrue(prompt.any { it.role == "system" && it.content.contains("Asa Coin: 40") })
+        val deleted = client.delete("/v1/chat/history") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"installId":"install-0001"}""")
+        }
+        assertEquals(HttpStatusCode.OK, deleted.status)
+        assertEquals(true, json.decodeFromString<DeleteHistoryResponse>(deleted.bodyAsText()).deleted)
+        client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "sau khi xóa", "Bạn", 40))
+        }
+        val afterDelete = provider.prompts.last()
+        assertFalse(afterDelete.any { it.content == "xin chào" })
+        assertTrue(afterDelete.any { it.role == "user" && it.content == "sau khi xóa" })
+    }
+
+    @Test
+    fun missingKey_is503_andDoesNotStore() = testApplication {
+        val provider = RecordingProvider()
+        val database = tempDatabase()
+        val config = testConfig(limit = 5).copy(providerApiKey = "")
+        val handler = ChatHandler(database, RateLimiter(database, 5, 5), provider, config)
+        application { installChat(handler, providerConfigured = false) }
+        val response = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "xin chào", "Bạn", 1))
+        }
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertEquals("provider_unconfigured", json.decodeFromString<ErrorResponse>(response.bodyAsText()).error)
+        assertTrue(provider.prompts.isEmpty())
+        assertTrue(database.recent("install-0001", 10).isEmpty())
+    }
+
+    @Test
+    fun invalidInstallId_is400_andGetHistoryIsMissing() = testApplication {
+        application { installChat(handler(limit = 5, provider = RecordingProvider()), providerConfigured = true) }
+        val response = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("bad", "xin chào", "Bạn", 1))
+        }
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(HttpStatusCode.MethodNotAllowed, client.get("/v1/chat/history").status)
+    }
+
+    @Test
+    fun dailyLimit_returns429() = testApplication {
+        val database = tempDatabase()
+        val handler = ChatHandler(
+            database,
+            RateLimiter(database, installLimitPerDay = 1, ipLimitPerDay = 10),
+            RecordingProvider(),
+            testConfig(limit = 1),
+            clock = { 1_700_000_000_000L },
+        )
+        application { installChat(handler, providerConfigured = true) }
+        val first = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "một", "Bạn", 1))
+        }
+        assertEquals(HttpStatusCode.OK, first.status)
+        val second = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "hai", "Bạn", 1))
+        }
+        assertEquals(HttpStatusCode.TooManyRequests, second.status)
+        assertEquals("install", json.decodeFromString<ErrorResponse>(second.bodyAsText()).scope)
+    }
+
+    @Test
+    fun claimedAction_isReplacedBeforeStorage() = testApplication {
+        val provider = RecordingProvider(reply = "Mình đã hoàn thành nhiệm vụ giúp bạn.")
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val response = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0009", "xong chưa", "Bạn", 1))
+        }
+        val reply = json.decodeFromString<ChatReply>(response.bodyAsText())
+        assertFalse(reply.content.lowercase().contains("mình đã hoàn thành nhiệm vụ"))
+        assertTrue(reply.content.contains("không tự hoàn thành"))
+    }
+
+    private fun handler(limit: Int, provider: LlmProvider): ChatHandler {
+        val database = tempDatabase()
+        return ChatHandler(
+            database,
+            RateLimiter(database, limit, limit),
+            provider,
+            testConfig(limit),
+        )
+    }
+
+    private fun testConfig(limit: Int) = ServerConfig(
+        providerBaseUrl = "https://example.invalid/v1",
+        providerModel = "test-model",
+        providerApiKey = "test-key",
+        databasePath = "unused",
+        port = 8080,
+        installLimitPerDay = limit,
+        ipLimitPerDay = limit,
+        maxMessageChars = 2000,
+        maxContextMessages = 24,
+        maxStoredMessages = 200,
+    )
+
+    private fun tempDatabase(): ChatDatabase {
+        val file = Files.createTempFile("asalife-chat", ".db").toFile()
+        file.deleteOnExit()
+        return ChatDatabase(file.absolutePath)
+    }
+
+    private fun requestJson(installId: String, message: String, name: String, coins: Long) =
+        """{"installId":"$installId","message":"$message","context":{"displayName":"$name","coinBalance":$coins,"todaySummary":"Chưa hoàn thành nhiệm vụ hôm nay."}}"""
+}
+
+private class RecordingProvider(
+    private val reply: String = "Chào bạn",
+) : LlmProvider {
+    val prompts = mutableListOf<List<LlmTurn>>()
+
+    override suspend fun complete(messages: List<LlmTurn>): String {
+        prompts += messages
+        return reply
+    }
+}

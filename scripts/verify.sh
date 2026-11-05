@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife through Sprint 6.
+# Host verification for AsaLife through Sprint 7.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 
@@ -98,6 +98,9 @@ for notice in \
   docs/live2d.md \
   docs/plans/SPRINT_6_LIVE2D_PLAN.md \
   androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md \
+  androidApp/src/main/assets/live2d/asa/LICENSE_NOTICE.md \
+  docs/api/chat-v1.yaml \
+  server/README.md \
   third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar
 do
   if [[ ! -f "$notice" ]]; then
@@ -111,8 +114,8 @@ if find androidApp third_party/live2d \( -name CMakeLists.txt -o -name '*.cpp' -
 fi
 echo "LIVE2D CORE: PRESENT"
 
-echo "Running build, Android lint, and debug assemble"
-./gradlew --no-daemon build :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
+echo "Running build, server tests, Android lint, and debug assemble"
+./gradlew --no-daemon build :server:test :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
 preserve_build_evidence
 if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-debug.apk ]]; then
   echo "Debug APK was not produced" >&2
@@ -298,10 +301,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 228:
-    problems.append(f"shared tests {shared_n} < 228")
-if app_n < 127:
-    problems.append(f"androidApp tests {app_n} < 127")
+if shared_n < 237:
+    problems.append(f"shared tests {shared_n} < 237")
+if app_n < 128:
+    problems.append(f"androidApp tests {app_n} < 128")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

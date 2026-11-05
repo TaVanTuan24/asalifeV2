@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration4To5
 import io.github.tavantuan24.asalife.data.local.migration.Migration5To6
 import io.github.tavantuan24.asalife.data.local.migration.Migration6To7
 import io.github.tavantuan24.asalife.data.local.migration.Migration7To8
+import io.github.tavantuan24.asalife.data.local.migration.Migration8To9
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,7 +52,7 @@ class Migration2To3Test {
         assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
         assertEquals(4, database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
         assertEquals(0, database.itemConsumptionDao().count())
-        assertEquals(8L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(9L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
         database.close()
         val reopened = fixture.open()
         assertEquals(80L, reopened.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
@@ -68,7 +69,7 @@ class Migration2To3Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, profile.createdAt)
         assertEquals(1, database.walletDao().count())
         assertEquals(50L, database.walletDao().balance(profile.id))
-        assertEquals(8L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(9L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
     }
 
     @Test
@@ -90,7 +91,8 @@ class Migration2To3Test {
             fixture.databaseFile,
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table' AND name NOT LIKE 'android_%' ORDER BY name",
         )
-        assertEquals(14, tables.size)
+        assertEquals(15, tables.size)
+        assertTrue(tables.contains("chat_messages"))
         assertTrue(SchemaDatabaseFixture.readSchema("1.json").contains("\"version\": 1") || SchemaDatabaseFixture.readSchema("1.json").contains("\"version\":1"))
         assertTrue(SchemaDatabaseFixture.readSchema("2.json").contains("\"version\": 2") || SchemaDatabaseFixture.readSchema("2.json").contains("\"version\":2"))
         fresh.close()
@@ -110,7 +112,7 @@ class Migration2To3Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, failing, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8)
+            .addMigrations(Migration1To2, failing, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -128,7 +130,7 @@ class Migration2To3Test {
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
         assertEquals(null, recovered.inventoryDao().quantity("profile-v2", "food_cookie"))
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
-        assertEquals(8L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(9L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

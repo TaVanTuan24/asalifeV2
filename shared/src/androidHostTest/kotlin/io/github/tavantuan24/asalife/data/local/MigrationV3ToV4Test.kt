@@ -17,6 +17,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration4To5
 import io.github.tavantuan24.asalife.data.local.migration.Migration5To6
 import io.github.tavantuan24.asalife.data.local.migration.Migration6To7
 import io.github.tavantuan24.asalife.data.local.migration.Migration7To8
+import io.github.tavantuan24.asalife.data.local.migration.Migration8To9
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -138,7 +139,7 @@ class MigrationV3ToV4Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, Migration2To3, failing, Migration4To5, Migration5To6, Migration6To7, Migration7To8)
+            .addMigrations(Migration1To2, Migration2To3, failing, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -154,7 +155,7 @@ class MigrationV3ToV4Test {
         val recovered = createAndroidDatabase(context, file, Dispatchers.IO, fixture.time)
         assertEquals(50L, recovered.walletDao().balance(SchemaDatabaseFixture.V3_LEGACY))
         assertEquals(null, recovered.companionDao().find(SchemaDatabaseFixture.V3_LEGACY)?.equippedOutfitId)
-        assertEquals(8L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(9L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 

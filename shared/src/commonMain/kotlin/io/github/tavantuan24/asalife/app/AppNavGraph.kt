@@ -42,6 +42,7 @@ import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
+import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
@@ -125,6 +126,10 @@ fun AppNavGraph(
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
                 val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
+                val chatViewModel: ChatViewModel = viewModel(viewModelStoreOwner = entry) {
+                    container.createChatViewModel()
+                }
+                val chatState by chatViewModel.state.collectAsStateWithLifecycle()
                 val live2dAvailable = androidx.compose.runtime.remember(container) {
                     container.characterRenderer.isAvailable()
                 }
@@ -173,6 +178,16 @@ fun AppNavGraph(
                             ),
                         )
                     },
+                    chatState = chatState,
+                    onChatDraftChange = chatViewModel::onDraftChange,
+                    onChatSend = chatViewModel::send,
+                    onChatRetry = chatViewModel::retry,
+                    onChatAcceptPrivacy = chatViewModel::acceptPrivacy,
+                    onChatDismissPrivacy = chatViewModel::dismissPrivacy,
+                    onChatSpeak = chatViewModel::speak,
+                    onChatStopSpeech = chatViewModel::stopSpeech,
+                    onChatAutoRead = chatViewModel::setAutoRead,
+                    onChatDeleteHistory = chatViewModel::deleteHistory,
                 )
             }
             composable<Quests> { entry ->

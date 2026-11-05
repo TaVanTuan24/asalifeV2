@@ -169,13 +169,21 @@ Live2D on Home, as specified in `docs/plans/SPRINT_6_LIVE2D_PLAN.md`. Room schem
 
 Cubism SDK for Java 5-r.5 is vendored as `:live2d-framework`. Cubism Core is the committed AAR `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (`libLive2DCubismCoreJNI.so`). `abiFilters` are `arm64-v8a` and `x86_64` only. 32-bit devices do not install the APK. Home prefers the Cubism 5.3 Asa export at `assets/live2d/asa/Asa.model3.json` when `asalife.live2d.preferAsa` is true (the default). Hiyori stays packaged as the fallback when that file is missing or the flag is false. See `docs/live2d.md`, `third_party/live2d/NOTICE.md`, and `docs/THIRD_PARTY_NOTICES.md`.
 
-The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 228 shared tests and 127 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+The floating bubble stays a sprite. No device or emulator was used for the Live2D animation. Host verification expected 228 shared tests and 127 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
 
 ## Sprint 6.5
 
 Hardening for leftover Sprint 5 and Sprint 6 issues, as specified in `docs/plans/SPRINT_6_5_HARDENING_PLAN.md`. The expanded bubble window stays on screen. Tab changes no longer resize the NavHost. Tab labels stay on one line at a large font. Live2D shutdown waits at most 500ms, does not release a SurfaceTexture while GL may still use it, and a second shutdown does not wait. A stage that fails to build falls back to the sprite. No device was used for this pass.
 
+## Sprint 7
+
+Text chat on Home, as locked in the Sprint 7 decisions. Room schema is version 9. `Migration8To9` adds `installId`, `chatPrivacyAccepted`, and `ttsAutoRead` to `app_settings`, plus a local `chat_messages` table. The project server is the `:server` Ktor module. It stores turns by `installId` in SQLite and calls an OpenAI-compatible model. There is no auth, no streaming, and no `GET` history. `DELETE /v1/chat/history` clears the server copy. The contract is `docs/api/chat-v1.yaml`. Run notes are in `server/README.md`.
+
+The app sends chat only after a one-time privacy sheet. If the server or the provider fails, Asa answers from a local script. Android TTS speaks Vietnamese (`vi-VN`) on the device. There is no microphone and no server TTS. Debug builds may use cleartext for `10.0.2.2` and `16.178.123.60`. Release builds block cleartext and leave the chat URL empty, so they stay on the script. Debug `BuildConfig.CHAT_BACKEND_URL` defaults to `http://16.178.123.60:8080`. `local.properties` can set `asalife.chat.backendUrl=http://10.0.2.2:8080` for the emulator.
+
+No device or emulator was used for this pass. Gate 7 on a phone (real reply, offline fallback, privacy once, delete, TTS, cleartext) is still pending. Host verification expects 237 shared tests and 128 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+
 ## Next
 
-Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. Outfit on the Live2D rig is still later.
+Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. Outfit on the Live2D rig is still later. Streaming chat, auth, and certificate pinning are later.
 

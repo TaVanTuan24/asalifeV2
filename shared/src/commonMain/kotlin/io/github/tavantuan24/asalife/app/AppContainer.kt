@@ -17,7 +17,12 @@ import io.github.tavantuan24.asalife.domain.usecase.ConsumeItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
+import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.repository.MemoryChatHistoryStore
+import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
+import io.github.tavantuan24.asalife.platform.CompanionContext
+import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
 import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
@@ -69,6 +74,17 @@ class AppContainer(
     val overlayRoutes: MutableStateFlow<String?> = MutableStateFlow(null),
     val characterRenderer: CharacterRendererFactory = UnavailableCharacterRendererFactory(),
     val live2dHome: @Composable (Live2DHomeRequest) -> Unit = { request -> request.onFailed() },
+    val createChatViewModel: () -> ChatViewModel = {
+        ChatViewModel(
+            history = MemoryChatHistoryStore(),
+            contextLoader = ChatContextLoader {
+                CompanionContext("Bạn", 0L, null, "Chưa có nhiệm vụ")
+            },
+            gateway = ScriptedCompanionChatGateway(),
+            speech = speechEngine,
+            deleteRemote = { true },
+        )
+    },
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()
