@@ -32,7 +32,9 @@ import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import io.github.tavantuan24.asalife.live2d.Live2DStageHost
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
+import io.github.tavantuan24.asalife.platform.Live2DModelInfo
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -171,6 +173,59 @@ class HomeLive2DSlotUiTest {
         composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
         composeRule.onAllNodesWithTag("asa_motion", useUnmergedTree = true).assertCountEquals(1)
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+    }
+
+    @Test
+    fun stageFactoryFailure_fallsBackToSprite_andCanTryAgain() {
+        var mode by mutableStateOf(CharacterRenderMode.LIVE2D)
+        var failed by mutableStateOf(false)
+        var mounts by mutableIntStateOf(0)
+        val now = Instant.parse("2026-11-05T08:00:00Z")
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(
+                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
+                        onRetry = {},
+                        onOpenAlarms = {},
+                        onOpenSettings = {},
+                        character = presentation(now),
+                        motionAllowed = false,
+                        characterRenderMode = mode,
+                        live2dAvailable = true,
+                        live2dFailed = failed,
+                        onLive2dFailed = { failed = true },
+                        live2dContent = { motionAllowed, onTap, onFailed ->
+                            Live2DStageHost(
+                                model = Live2DModelInfo("hiyori", "Hiyori", "live2d/hiyori/Hiyori.model3.json"),
+                                motionAllowed = motionAllowed,
+                                onTap = onTap,
+                                onFailed = onFailed,
+                                stageFactory = {
+                                    mounts += 1
+                                    error("TextureView")
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        assertEquals(1, mounts)
+        assertEquals(true, failed)
+        composeRule.runOnIdle { mode = CharacterRenderMode.SPRITE }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            failed = false
+            mode = CharacterRenderMode.LIVE2D
+        }
+        composeRule.waitForIdle()
+        assertEquals(2, mounts)
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
     }
 
     @Test
