@@ -167,9 +167,9 @@ Host verification expected 199 shared tests and 86 androidApp tests in each of U
 
 Live2D on Home, as specified in `docs/plans/SPRINT_6_LIVE2D_PLAN.md`. Room schema is version 8. `Migration7To8` adds `characterRenderMode` (`LIVE2D` by default) to `app_settings`. Settings can switch back to the sprite. Host tests and goldens keep the sprite path. The Live2D golden is a fake composable, not a GL capture.
 
-Cubism SDK for Java 5-r.5 is vendored as `:live2d-framework`. Cubism Core is the committed AAR `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (`libLive2DCubismCoreJNI.so`). `abiFilters` are `arm64-v8a` and `x86_64` only. 32-bit devices do not install the APK. The sample model is Hiyori until `assets/live2d/asa/Asa.model3.json` exists. See `docs/live2d.md`, `third_party/live2d/NOTICE.md`, and `docs/THIRD_PARTY_NOTICES.md`.
+Cubism SDK for Java 5-r.5 is vendored as `:live2d-framework`. Cubism Core is the committed AAR `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (`libLive2DCubismCoreJNI.so`). `abiFilters` are `arm64-v8a` and `x86_64` only. 32-bit devices do not install the APK. Home prefers the Cubism 5.3 Asa export at `assets/live2d/asa/Asa.model3.json` when `asalife.live2d.preferAsa` is true (the default). Hiyori stays packaged as the fallback when that file is missing or the flag is false. See `docs/live2d.md`, `third_party/live2d/NOTICE.md`, and `docs/THIRD_PARTY_NOTICES.md`.
 
-The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 226 shared tests and 127 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 228 shared tests and 127 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
 
 ## Sprint 6.5
 
@@ -177,5 +177,5 @@ Hardening for leftover Sprint 5 and Sprint 6 issues, as specified in `docs/plans
 
 ## Next
 
-Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. A real Asa rig replaces Hiyori after the artist export in `docs/live2d.md`.
+Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. Outfit on the Live2D rig is still later.
 

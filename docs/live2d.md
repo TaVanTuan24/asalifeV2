@@ -17,28 +17,32 @@ This repository is private. Before it becomes public, remove the AAR from git hi
 `gradle.properties`:
 
 - `asalife.live2d=true` draws Live2D when Core loads. `false` keeps the sprite.
-- `asalife.live2d.preferAsa=true` uses `assets/live2d/asa/Asa.model3.json` when that file exists. Otherwise Home uses Hiyori.
+- `asalife.live2d.preferAsa=true` (the default) uses `assets/live2d/asa/Asa.model3.json`. Home uses Hiyori when that file is missing or the flag is false.
 
 Settings → Nhân vật Live2D stores `SPRITE` or `LIVE2D` on `app_settings.characterRenderMode` (Room schema 8). Turning it off returns to the sprite immediately and keeps that choice. Gate 1 outfit checks stay on the sprite. If Core fails to load, Home still draws the sprite.
 
-## Asa pipeline (artist)
+## Asa model
 
-The current PSD is not a rig. Do this in Cubism Editor, then drop the export in `androidApp/src/main/assets/live2d/asa/`. `Live2DModelRegistry` prefers that folder when `Asa.model3.json` is present.
+The Cubism 5.3 runtime export is in `androidApp/src/main/assets/live2d/asa/`. With `asalife.live2d.preferAsa=true` (the default), Home loads `Asa.model3.json`. Hiyori stays in the APK as the fallback when that json is removed or the flag is false. Its notice is `androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md`.
+
+The entry file is `Asa.model3.json` (capital A), matching `Live2DModelRegistry.ASA_MODEL_JSON`. Relative paths inside the json stay as exported: `asa.moc3`, `textures/texture_0.png`, `asa.physics3.json`, `asa.cdi3.json`, `motions/`, and `expressions/`. Motion groups `Idle` and `TapBody` match `AsaLive2DModel`. The atlas is 2048 RGBA. The hit area in this export is `Body`.
+
+`assets/live2d/asa/README.md` is excluded from the APK. Do not commit `asa.cmo3`, `source/`, or QA screenshots into this assets folder.
+
+## Re-export (artist)
 
 1. Align layers to `00_guide_front`. Split the kit sheet into separate layers. Merge line and fill for each part.
 2. Paint the hidden regions that deform will reveal.
 3. Import the PSD into Cubism Editor.
 4. Build ArtMeshes, deformers, and the standard parameters: `ParamAngleX`, `ParamAngleY`, `ParamAngleZ`, `ParamEyeLOpen`, `ParamEyeROpen`, `ParamMouthOpenY`, `ParamBreath`, `ParamBodyAngleX`.
-5. Add physics for hair, the bow, and the skirt. Add motions in groups `Idle` and `Tap` (or `TapBody`, which the runtime already plays).
-6. Export moc3 for Cubism SDK 5.x, `Asa.model3.json`, and 2048 textures. Keep the relative paths inside the json.
-7. Copy the export to `androidApp/src/main/assets/live2d/asa/` and leave `asalife.live2d.preferAsa` true.
-8. QA before replacing Hiyori: hit areas `HitAreaHead` and `HitAreaBody`, texture size 2048, motion groups named `Idle` and `TapBody`.
-
-Hiyori stays in the APK as the sample until that export exists. Its notice is `androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md`.
+5. Add physics for hair, the bow, and the skirt. Add motions in groups `Idle` and `TapBody`.
+6. Export moc3 for Cubism SDK 5.x and a 2048 texture. The Editor may name the json `asa.model3.json`. Rename that entry to `Asa.model3.json` and keep the relative paths inside it.
+7. Copy only the runtime export into `androidApp/src/main/assets/live2d/asa/` and leave `asalife.live2d.preferAsa` true.
+8. Confirm motion groups `Idle` and `TapBody` before replacing the files. Hiyori remains the fallback if `Asa.model3.json` is absent.
 
 ## What was not run on a device
 
-Idle, blink, breath, transparent room, menu z-order, rotation, and tab switches need an arm64 or x86_64 device or emulator. This environment did not run that pass. Host tests use the sprite or a fake Live2D composable. Roborazzi does not capture the GL surface.
+Idle, blink, breath, transparent room, menu z-order, rotation, and tab switches need an arm64 or x86_64 device or emulator. This environment did not run that pass. With Live2D on and `preferAsa` true, that pass should show the Asa export. Host tests use the sprite or a fake Live2D composable. Roborazzi does not capture the GL surface.
 
 ## Bubble
 
