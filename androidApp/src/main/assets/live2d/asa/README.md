@@ -1,7 +1,14 @@
 # Asa Live2D model
 
-`Live2DModelRegistry` loads `live2d/asa/Asa.model3.json` when this file exists
-and `BuildConfig.LIVE2D_PREFER_ASA` is true (the default).
+Cubism 5.3 runtime export. `Live2DModelRegistry` loads
+`live2d/asa/Asa.model3.json` when that file exists and
+`BuildConfig.LIVE2D_PREFER_ASA` is true (the default). If the json is
+missing, Home uses Hiyori.
 
-Export steps are in `docs/live2d.md`. Do not commit a hand-made `.moc3`.
-The directory stays empty until an artist exports from Cubism Editor.
+The entry file must be named `Asa.model3.json` (capital A). Relative paths
+inside it stay as exported: `asa.moc3`, `textures/texture_0.png`,
+`asa.physics3.json`, `asa.cdi3.json`, `motions/`, and `expressions/`.
+
+This README is excluded from the APK (`!*README.md` in
+`scripts/apk-ignore-assets.txt`). Do not put `asa.cmo3`, `source/`, or QA
+screenshots in this assets folder. Re-export notes are in `docs/live2d.md`.

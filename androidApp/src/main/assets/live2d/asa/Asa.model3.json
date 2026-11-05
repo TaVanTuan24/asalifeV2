@@ -1,0 +1,78 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "asa.moc3",
+    "Textures": [
+      "textures/texture_0.png"
+    ],
+    "Physics": "asa.physics3.json",
+    "Motions": {
+      "Idle": [
+        {
+          "File": "motions/idle.motion3.json",
+          "FadeInTime": 0.5,
+          "FadeOutTime": 0.5
+        }
+      ],
+      "TapBody": [
+        {
+          "File": "motions/tap.motion3.json",
+          "FadeInTime": 0.2,
+          "FadeOutTime": 0.4
+        }
+      ],
+      "Blink": [
+        {
+          "File": "motions/blink.motion3.json",
+          "FadeInTime": 0.05,
+          "FadeOutTime": 0.1
+        }
+      ],
+      "Greeting": [
+        {
+          "File": "motions/greeting.motion3.json",
+          "FadeInTime": 0.3,
+          "FadeOutTime": 0.4
+        }
+      ]
+    },
+    "Expressions": [
+      {
+        "Name": "neutral",
+        "File": "expressions/neutral.exp3.json"
+      },
+      {
+        "Name": "happy",
+        "File": "expressions/happy.exp3.json"
+      },
+      {
+        "Name": "shy",
+        "File": "expressions/shy.exp3.json"
+      }
+    ],
+    "DisplayInfo": "asa.cdi3.json"
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ],
+  "HitAreas": [
+    {
+      "Id": "ArtMesh14",
+      "Name": "Body"
+    }
+  ]
+}
