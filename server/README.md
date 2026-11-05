@@ -2,6 +2,21 @@
 
 Kotlin Ktor process (`:server`) for Sprint 7. It speaks REST only. There is no account auth, no SSE, and no server-side TTS.
 
+## Deploy blocker
+
+This process does not authenticate callers. A reachable port plus a real `PROVIDER_API_KEY` lets anyone who can open the port spend that key.
+
+**Do not open port 8080 to `0.0.0.0/0` with a real LLM key.** That remains a deploy blocker until either the network is locked down or a later sprint adds auth. TLS is not in this sprint; plan it next.
+
+The default bind is `127.0.0.1` (`BIND_HOST`). That is a breaking change from the first Sprint 7 note, which listened on `0.0.0.0`. Loopback is safe for a local process and for an SSH tunnel. Set `BIND_HOST=0.0.0.0` only when a firewall or security group already limits who can connect (a tester IP, or a private VPC). The process may still bind `0.0.0.0` for that locked-down case. It must not be the way the port is published to the internet.
+
+Prefer one of these for P0:
+
+- `BIND_HOST=127.0.0.1` and an SSH tunnel from the tester machine to port 8080.
+- `BIND_HOST=0.0.0.0` with the EC2 security group restricted to the tester IP, not `0.0.0.0/0`.
+
+Startup prints a warning when `BIND_HOST` is not loopback. The warning does not add auth.
+
 Public routes, limited by client IP and `installId`:
 
 - `GET /v1/health`
@@ -23,6 +38,7 @@ Copy `server/.env.example`. Never commit a real key.
 | `PROVIDER_API_KEY` | Bearer token. If empty, `ASALIFE_LLM_API_KEY` is used |
 | `DATABASE_PATH` | SQLite file. Default `asalife-chat.db` |
 | `PORT` | Default `8080` |
+| `BIND_HOST` | Default `127.0.0.1`. Set `0.0.0.0` only behind a firewall. See the deploy blocker above |
 | `RATE_LIMIT_INSTALL_PER_DAY` | Default `500`. Abuse guard, not a spend cap |
 | `RATE_LIMIT_IP_PER_DAY` | Default `2000` |
 
@@ -52,7 +68,9 @@ set +a
 nohup server/build/install/server/bin/server > logs/server.log 2>&1 &
 ```
 
-The process listens on `0.0.0.0:$PORT`.
+The process listens on `$BIND_HOST:$PORT`. With the default, that is `127.0.0.1:8080` only.
+
+`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 16 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 16 KiB. The provider call sends `max_tokens` 256.
 
 Check:
 
@@ -62,7 +80,7 @@ curl -sS http://127.0.0.1:8080/v1/health
 
 ## systemd
 
-Example unit for the VPS (`ubuntu@16.178.123.60`, EC2 `ap-southeast-2`). This repo does not provision the instance.
+Example unit for the VPS (`ubuntu@16.178.123.60`, EC2 `ap-southeast-2`). This repo does not provision the instance or its security group. Leave `BIND_HOST` at `127.0.0.1` and tunnel in, or set `BIND_HOST=0.0.0.0` in `/opt/asalife/.env` only after the security group allows a tester IP and not the whole internet.
 
 ```
 [Unit]

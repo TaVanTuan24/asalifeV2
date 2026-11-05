@@ -7,9 +7,13 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.writeFully
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -122,6 +126,67 @@ class ChatRouteTest {
     }
 
     @Test
+    fun oversizedContentLength_isRejectedBeforeParse() = testApplication {
+        val provider = RecordingProvider()
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val response = client.post("/v1/chat") {
+            setBody(declaredOversized("""{"installId":"install-0001","message":"xin chào"}"""))
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+        assertEquals("payload_too_large", json.decodeFromString<ErrorResponse>(response.bodyAsText()).error)
+        assertTrue(provider.prompts.isEmpty())
+        val deleted = client.delete("/v1/chat/history") {
+            setBody(declaredOversized("""{"installId":"install-0001"}"""))
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, deleted.status)
+    }
+
+    @Test
+    fun chunkedBodyOverTheCap_isNotParsed() = testApplication {
+        val provider = RecordingProvider()
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val payload = """{"installId":"install-0001","message":"${"a".repeat(MAX_REQUEST_BODY_BYTES)}"}"""
+        val response = client.post("/v1/chat") {
+            setBody(object : OutgoingContent.WriteChannelContent() {
+                override val contentType = ContentType.Application.Json
+                override suspend fun writeTo(channel: io.ktor.utils.io.ByteWriteChannel) {
+                    channel.writeFully(payload.encodeToByteArray())
+                }
+            })
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+        assertTrue(provider.prompts.isEmpty())
+    }
+
+    @Test
+    fun incrementBucket_countsEveryConcurrentCall() {
+        val database = tempDatabase()
+        val threads = 8
+        val perThread = 25
+        val start = CountDownLatch(1)
+        val done = CountDownLatch(threads)
+        val failures = AtomicInteger()
+        repeat(threads) {
+            Thread {
+                try {
+                    start.await()
+                    repeat(perThread) {
+                        database.incrementBucket("install:same", "2026-11-05")
+                    }
+                } catch (_: Exception) {
+                    failures.incrementAndGet()
+                } finally {
+                    done.countDown()
+                }
+            }.start()
+        }
+        start.countDown()
+        assertTrue(done.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(0, failures.get())
+        assertEquals(threads * perThread + 1, database.incrementBucket("install:same", "2026-11-05"))
+    }
+
+    @Test
     fun claimedAction_isReplacedBeforeStorage() = testApplication {
         val provider = RecordingProvider(reply = "Mình đã hoàn thành nhiệm vụ giúp bạn.")
         application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
@@ -150,6 +215,7 @@ class ChatRouteTest {
         providerApiKey = "test-key",
         databasePath = "unused",
         port = 8080,
+        bindHost = "127.0.0.1",
         installLimitPerDay = limit,
         ipLimitPerDay = limit,
         maxMessageChars = 2000,
@@ -161,6 +227,13 @@ class ChatRouteTest {
         val file = Files.createTempFile("asalife-chat", ".db").toFile()
         file.deleteOnExit()
         return ChatDatabase(file.absolutePath)
+    }
+
+    private fun declaredOversized(json: String) = object : OutgoingContent.ByteArrayContent() {
+        private val payload = json.encodeToByteArray()
+        override val contentType = ContentType.Application.Json
+        override val contentLength: Long = (MAX_REQUEST_BODY_BYTES + 1).toLong()
+        override fun bytes(): ByteArray = payload
     }
 
     private fun requestJson(installId: String, message: String, name: String, coins: Long) =

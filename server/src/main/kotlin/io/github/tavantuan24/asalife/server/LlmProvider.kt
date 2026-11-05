@@ -12,8 +12,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 
 data class LlmTurn(
     val role: String,
@@ -41,13 +43,7 @@ class OpenAiCompatibleClient(
             http.post("$root/chat/completions") {
                 header(HttpHeaders.Authorization, "Bearer $apiKey")
                 contentType(ContentType.Application.Json)
-                setBody(
-                    CompletionRequest(
-                        model = model,
-                        messages = messages.map { CompletionMessage(it.role, it.content) },
-                        stream = false,
-                    ),
-                )
+                setBody(completionRequest(model, messages))
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -75,6 +71,8 @@ class OpenAiCompatibleClient(
     }
 
     companion object {
+        const val MAX_COMPLETION_TOKENS = 256
+
         fun httpClient(): HttpClient = HttpClient(io.ktor.client.engine.cio.CIO) {
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
@@ -89,11 +87,24 @@ class OpenAiCompatibleClient(
     }
 }
 
+private fun completionRequest(model: String, messages: List<LlmTurn>): CompletionRequest =
+    CompletionRequest(
+        model = model,
+        messages = messages.map { CompletionMessage(it.role, it.content) },
+        stream = false,
+        maxTokens = OpenAiCompatibleClient.MAX_COMPLETION_TOKENS,
+    )
+
+internal fun completionRequestJson(model: String, messages: List<LlmTurn>): String =
+    Json.encodeToString(completionRequest(model, messages))
+
 @Serializable
 private data class CompletionRequest(
     val model: String,
     val messages: List<CompletionMessage>,
     val stream: Boolean,
+    @SerialName("max_tokens")
+    val maxTokens: Int,
 )
 
 @Serializable

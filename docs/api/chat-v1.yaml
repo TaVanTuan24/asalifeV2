@@ -6,6 +6,9 @@ info:
     Public REST chat for the AsaLife Android app. No auth in P0.
     The server stores turns by installId. There is no history read.
     Responses are a single JSON body. This API does not stream.
+    Request bodies over 16 KiB are rejected with 413 and are not parsed.
+    Do not expose this process to the internet. There is no authentication.
+    Bind loopback, or put a firewall in front, until a later sprint adds auth and TLS.
 servers:
   - url: http://16.178.123.60:8080
     description: Project VPS (cleartext, debug clients only)
@@ -41,6 +44,12 @@ paths:
                 $ref: "#/components/schemas/ChatReply"
         "400":
           description: installId or message is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Body is larger than 16 KiB. The body is not parsed.
           content:
             application/json:
               schema:
@@ -82,6 +91,12 @@ paths:
                 $ref: "#/components/schemas/DeleteHistoryResponse"
         "400":
           description: installId is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Body is larger than 16 KiB. The body is not parsed.
           content:
             application/json:
               schema:

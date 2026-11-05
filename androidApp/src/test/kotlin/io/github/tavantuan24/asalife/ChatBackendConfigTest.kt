@@ -15,8 +15,12 @@ class ChatBackendConfigTest {
         val debugManifest = repoFile("androidApp/src/debug/AndroidManifest.xml").readText()
         assertTrue(debugManifest.contains("network_security_config"))
         val network = repoFile("androidApp/src/debug/res/xml/network_security_config.xml").readText()
+        assertTrue(network.contains("<base-config cleartextTrafficPermitted=\"false\" />"))
+        assertFalse(network.contains("<base-config cleartextTrafficPermitted=\"true\""))
+        assertTrue(network.contains("<domain-config cleartextTrafficPermitted=\"true\">"))
         assertTrue(network.contains("10.0.2.2"))
         assertTrue(network.contains("16.178.123.60"))
+        assertTrue(debugManifest.contains("android:usesCleartextTraffic=\"false\""))
         assertFalse(manifest.contains("10.0.2.2"))
     }
 

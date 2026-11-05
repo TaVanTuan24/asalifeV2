@@ -360,6 +360,7 @@ shared io.github.tavantuan24.asalife.data.remote.BackendChatGatewayTest|success_
 shared io.github.tavantuan24.asalife.data.remote.BackendChatGatewayTest|providerFailure_usesScriptedFallback
 shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|firstSend_asksPrivacyBeforeCallingGateway
 shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|acceptedSend_showsOfflineWhenGatewayFails
+shared io.github.tavantuan24.asalife.data.repository.ChatInstallIdTest|concurrentInstallId_storesOneValue
 shared io.github.tavantuan24.asalife.data.local.Migration8To9Test|migrationTestHelper_validatesSchema9_andKeepsV8Rows
 shared io.github.tavantuan24.asalife.data.local.Migration8To9Test|privacyAndMessages_surviveCloseAndReopen
 app io.github.tavantuan24.asalife.ChatBackendConfigTest|debugChatBackendUrl_isHttp_andReleaseBlocksCleartext

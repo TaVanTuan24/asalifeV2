@@ -6,12 +6,12 @@ import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.Table
-import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.deleteWhere
+import org.jetbrains.exposed.sql.VarCharColumnType
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.statements.StatementType
 import org.jetbrains.exposed.sql.transactions.transaction
-import org.jetbrains.exposed.sql.update
 
 data class StoredTurn(
     val id: String,
@@ -89,24 +89,23 @@ class ChatDatabase(
     }
 
     fun incrementBucket(bucket: String, day: String): Int = transaction(database) {
-        val current = RateBuckets.selectAll()
-            .where { (RateBuckets.bucket eq bucket) and (RateBuckets.day eq day) }
-            .limit(1)
-            .firstOrNull()
-            ?.get(RateBuckets.count)
-        val next = (current ?: 0) + 1
-        if (current == null) {
-            RateBuckets.insert {
-                it[RateBuckets.bucket] = bucket
-                it[RateBuckets.day] = day
-                it[count] = next
-            }
-        } else {
-            RateBuckets.update({ (RateBuckets.bucket eq bucket) and (RateBuckets.day eq day) }) {
-                it[count] = next
-            }
+        val next = exec(
+            """
+            INSERT INTO rate_buckets (bucket, day, count)
+            VALUES (?, ?, 1)
+            ON CONFLICT(bucket, day) DO UPDATE SET count = count + 1
+            RETURNING count
+            """.trimIndent(),
+            args = listOf(
+                VarCharColumnType(160) to bucket,
+                VarCharColumnType(16) to day,
+            ),
+            explicitStatementType = StatementType.SELECT,
+        ) { rs ->
+            if (!rs.next()) error("rate bucket increment returned no row")
+            rs.getInt(1)
         }
-        next
+        next ?: error("rate bucket increment returned no row")
     }
 }
 

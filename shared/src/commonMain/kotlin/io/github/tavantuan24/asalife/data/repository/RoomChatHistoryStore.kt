@@ -1,5 +1,8 @@
 package io.github.tavantuan24.asalife.data.repository
 
+import androidx.room.PooledConnection
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.entity.ChatMessageEntity
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
@@ -43,12 +46,19 @@ class RoomChatHistoryStore(
     }
 
     override suspend fun installId(): String {
-        val id = userId()
-        val existing = database.settingsDao().installId(id)?.trim().orEmpty()
-        if (existing.isNotEmpty()) return existing
-        val created = newId()
-        database.settingsDao().setInstallId(id, created)
-        return created
+        val user = userId()
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val existing = readInstallId(user)
+                if (existing.isNotEmpty()) {
+                    existing
+                } else {
+                    val created = newId()
+                    val claimed = claimBlankInstallId(user, created)
+                    if (claimed == 1) created else readInstallId(user).ifEmpty { created }
+                }
+            }
+        }
     }
 
     override suspend fun autoRead(): Boolean =
@@ -56,5 +66,25 @@ class RoomChatHistoryStore(
 
     override suspend fun setAutoRead(enabled: Boolean) {
         database.settingsDao().setTtsAutoRead(userId(), enabled)
+    }
+
+    private suspend fun PooledConnection.readInstallId(user: String): String =
+        usePrepared("SELECT installId FROM app_settings WHERE userId = ?") { statement ->
+            statement.bindText(1, user)
+            if (statement.step()) statement.getText(0).trim() else ""
+        }
+
+    private suspend fun PooledConnection.claimBlankInstallId(user: String, created: String): Int {
+        usePrepared(
+            "UPDATE app_settings SET installId = ? WHERE userId = ? AND TRIM(installId) = ''",
+        ) { statement ->
+            statement.bindText(1, created)
+            statement.bindText(2, user)
+            statement.step()
+        }
+        return usePrepared("SELECT changes()") { statement ->
+            check(statement.step())
+            statement.getLong(0).toInt()
+        }
     }
 }
