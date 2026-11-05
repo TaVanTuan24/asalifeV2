@@ -1,5 +1,8 @@
 package io.github.tavantuan24.asalife.live2d
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +51,48 @@ class Live2DFailureGateTest {
         assertEquals(1, calls)
         assertTrue(recreated.isFailed())
         assertFalse(recreated.isShuttingDown())
+    }
+
+    @Test
+    fun concurrentReports_invokeCallbackAtMostOnce() {
+        val calls = AtomicInteger()
+        val gate = Live2DFailureGate { calls.incrementAndGet() }
+        val start = CountDownLatch(1)
+        val done = CountDownLatch(100)
+        repeat(100) {
+            Thread {
+                start.await()
+                gate.report(IllegalStateException("egl"))
+                done.countDown()
+            }.start()
+        }
+        start.countDown()
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        assertEquals(1, calls.get())
+        assertTrue(gate.isFailed())
+    }
+
+    @Test
+    fun shutdownMidFlight_skipsCallbackAndKeepsFailed() {
+        val calls = AtomicInteger()
+        val claimed = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val gate = Live2DFailureGate(
+            onFailed = { calls.incrementAndGet() },
+            afterClaim = {
+                claimed.countDown()
+                assertTrue(release.await(5, TimeUnit.SECONDS))
+            },
+        )
+        val worker = Thread { gate.report(IllegalStateException("egl")) }
+        worker.start()
+        assertTrue(claimed.await(5, TimeUnit.SECONDS))
+        gate.beginShutdown()
+        release.countDown()
+        worker.join(5_000)
+        assertEquals(0, calls.get())
+        assertTrue(gate.isFailed())
+        assertTrue(gate.isShuttingDown())
     }
 
     @Test
