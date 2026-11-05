@@ -46,3 +46,9 @@ class UnsupportedCompanionChatGateway(
     override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult =
         ChatResult.Unsupported(reason)
 }
+
+class UnavailableCharacterRendererFactory : CharacterRendererFactory {
+    override fun isAvailable(): Boolean = false
+
+    override fun modelInfo(): Live2DModelInfo? = null
+}

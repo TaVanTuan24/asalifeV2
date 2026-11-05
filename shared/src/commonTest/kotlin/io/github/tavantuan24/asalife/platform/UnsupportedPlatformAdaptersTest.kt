@@ -4,6 +4,7 @@ import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -60,5 +61,13 @@ class UnsupportedPlatformAdaptersTest {
             assertTrue(result is ChatResult.Unsupported)
             assertEquals(reason, (result as ChatResult.Unsupported).reason)
         }
+    }
+
+    @Test
+    fun live2d_factoryIsUnavailable() {
+        val factory = UnavailableCharacterRendererFactory()
+        assertFalse(factory.isAvailable())
+        assertNull(factory.modelInfo())
+        assertNull(factory.preferredModel())
     }
 }

@@ -25,6 +25,12 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET soundEnabled = :enabled WHERE userId = :userId")
     suspend fun setSound(userId: String, enabled: Boolean): Int
 
+    @Query("SELECT characterRenderMode FROM app_settings WHERE userId = :userId")
+    fun observeCharacterRenderMode(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET characterRenderMode = :mode WHERE userId = :userId")
+    suspend fun setCharacterRenderMode(userId: String, mode: String)
+
     @Query(
         """
         SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction

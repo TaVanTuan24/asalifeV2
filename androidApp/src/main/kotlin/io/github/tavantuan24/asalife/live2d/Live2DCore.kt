@@ -1,0 +1,116 @@
+package io.github.tavantuan24.asalife.live2d
+
+import android.content.Context
+import android.content.res.AssetManager
+import android.util.Log
+import com.live2d.sdk.cubism.core.ICubismLogger
+import com.live2d.sdk.cubism.framework.CubismFramework
+import com.live2d.sdk.cubism.framework.CubismFrameworkConfig
+import com.live2d.sdk.cubism.framework.ICubismLoadFileFunction
+import io.github.tavantuan24.asalife.platform.Live2DFrameClock
+
+/**
+ * Loads Cubism Core once per process. A missing JNI library or an
+ * [OutOfMemoryError] during startup leaves Home on the sprite.
+ */
+object Live2DCore {
+    private const val TAG = "Live2DCore"
+    private val gate = Any()
+    private var started = false
+    private var available = false
+
+    fun tryStart(assets: AssetManager): Boolean {
+        synchronized(gate) {
+            if (started) return available
+            available = start(assets)
+            started = true
+            return available
+        }
+    }
+
+    private fun start(assets: AssetManager): Boolean = try {
+        val option = CubismFramework.Option()
+        option.logFunction = ICubismLogger { message -> Log.i(TAG, message) }
+        option.loggingLevel = CubismFrameworkConfig.LogLevel.WARNING
+        option.loadFileFunction = ICubismLoadFileFunction { path ->
+            assets.open(path).use { it.readBytes() }
+        }
+        val startedOk = CubismFramework.startUp(option)
+        if (startedOk) CubismFramework.initialize()
+        startedOk && CubismFramework.isInitialized()
+    } catch (error: Exception) {
+        Log.w(TAG, "Cubism Core is unavailable", error)
+        false
+    } catch (error: Error) {
+        Log.w(TAG, "Cubism Core is unavailable", error)
+        false
+    }
+}
+
+class AsaLive2DRenderer(
+    context: Context,
+    private val assets: AssetManager,
+    private val modelJsonPath: String,
+    private val onFailed: (Throwable) -> Unit,
+) {
+    private val clock = Live2DFrameClock { System.nanoTime() }
+    private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
+    private var model: AsaLive2DModel? = null
+    private var failed = false
+
+    fun isFailed(): Boolean = failed
+
+    fun setMotionAllowed(allowed: Boolean) {
+        model?.setMotionAllowed(allowed)
+    }
+
+    fun playTap() {
+        model?.playTap()
+    }
+
+    fun release() {
+        model?.release()
+        model = null
+    }
+
+    fun reportFailure(error: Throwable) {
+        fail(error)
+    }
+
+    fun onSurfaceCreated() {
+        guard {
+            val current = model ?: AsaLive2DModel(assets, modelJsonPath, textureSampleSize).also { model = it }
+            current.onSurfaceCreated()
+        }
+    }
+
+    fun onSurfaceChanged(width: Int, height: Int) {
+        guard { model?.onSurfaceChanged(width, height) }
+    }
+
+    fun onDrawFrame() {
+        val current = model ?: return
+        guard {
+            current.setDeltaSeconds(clock.deltaSeconds(advance = true))
+            current.onDrawFrame()
+        }
+    }
+
+    private inline fun guard(block: () -> Unit) {
+        if (failed) return
+        try {
+            block()
+        } catch (error: Exception) {
+            fail(error)
+        } catch (error: Error) {
+            fail(error)
+        }
+    }
+
+    private fun fail(error: Throwable) {
+        if (failed) return
+        failed = true
+        Log.w("Live2D", "Falling back to the sprite", error)
+        onFailed(error)
+    }
+}

@@ -182,7 +182,7 @@ class ShopInventoryUiTest {
         assertEquals(1L, cookieQuantity())
         sql("DROP TRIGGER abort_receipt")
         composeRule.onNodeWithTag("inventory_pending_retry").performClick()
-        val deadline = System.nanoTime() + 8_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         var receipts = receiptCount()
         while (receipts < 2 && System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)

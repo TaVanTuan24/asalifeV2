@@ -6,4 +6,8 @@ interface SettingsRepository {
     fun observeSound(userId: String): Flow<Boolean?>
 
     suspend fun setSoundEnabled(userId: String, enabled: Boolean)
+
+    fun observeCharacterRenderMode(userId: String): Flow<String?>
+
+    suspend fun setCharacterRenderMode(userId: String, mode: String)
 }

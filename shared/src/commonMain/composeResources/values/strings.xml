@@ -112,6 +112,13 @@
     <string name="room_description">Phòng ngủ của Asa</string>
     <string name="decor_image_description">Đồ trang trí %1$s</string>
     <string name="coin_icon_description">Xu Asa</string>
+    <string name="settings_character_render">Nhân vật Live2D</string>
+    <string name="settings_character_live2d">Đang bật</string>
+    <string name="settings_character_sprite">Đang dùng sprite</string>
+    <string name="settings_character_model">Model: %1$s</string>
+    <string name="settings_character_unavailable">Live2D không tải được trên máy này. Asa vẫn hiện bằng sprite.</string>
+    <string name="settings_live2d_license_title">Giấy phép Live2D</string>
+    <string name="settings_live2d_license_body">© Live2D Inc. All rights reserved. Cubism SDK for Java 5-r.5. Không xóa thông báo bản quyền đi kèm SDK. Live2D Proprietary Software License, Live2D Open Software License, Free Material License (model Hiyori).</string>
     <string name="settings_sound">Âm thanh hiệu ứng</string>
     <string name="settings_sound_on">Đang bật</string>
     <string name="settings_sound_off">Đang tắt</string>

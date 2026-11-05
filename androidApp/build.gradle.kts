@@ -25,6 +25,16 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        // Cubism Core's AAR also contains 32-bit x86. Package only arm64-v8a
+        // and x86_64. Do not add armeabi-v7a. A 32-bit device cannot install
+        // this APK, so there is no sprite fallback on that device.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+        val live2dEnabled = providers.gradleProperty("asalife.live2d").orNull != "false"
+        val preferAsa = providers.gradleProperty("asalife.live2d.preferAsa").orNull != "false"
+        buildConfigField("boolean", "LIVE2D_ENABLED", live2dEnabled.toString())
+        buildConfigField("boolean", "LIVE2D_PREFER_ASA", preferAsa.toString())
     }
 
     compileOptions {
@@ -34,6 +44,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -47,6 +58,10 @@ android {
     packaging {
         resources {
             excludes += listOf("**/*.wav", "**/master/**", "**/previews/**", "**/*_1024*")
+        }
+        // Uncompressed JNI with 16 KB zip alignment (AGP 8.5+ default, kept explicit).
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
 
@@ -106,8 +121,12 @@ android {
     }
 }
 
+val live2dCoreAar = rootProject.file("third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar")
+
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":live2d-framework"))
+    implementation(files(live2dCoreAar))
     implementation(libs.activity.compose)
     implementation(libs.datetime)
     implementation(libs.compose.components.resources)
@@ -166,14 +185,38 @@ val extractHostSqlite = tasks.register("extractHostSqlite") {
     }
 }
 
+val verifyLive2DCore = tasks.register("verifyLive2DCore") {
+    group = "verification"
+    description = "Fails with setup instructions when Cubism Core is not at the vendored path."
+    doLast {
+        if (!live2dCoreAar.isFile) {
+            throw GradleException(
+                "Missing Live2D Cubism Core.\n" +
+                    "Place the file you downloaded from Live2D (after agreeing to the license) at:\n" +
+                    "  third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar\n" +
+                    "This build does not download Cubism Core.",
+            )
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(verifyLive2DCore)
+}
+
 fun registerApkCheck(taskName: String, apkRelative: String, assembleTask: String) =
     tasks.register<Exec>(taskName) {
         group = "verification"
-        description = "Fails if $apkRelative contains master art, WAV, previews, 1024px exports, or PNGs outside mipmap."
+        description = "Fails if $apkRelative contains master art, WAV, previews, 1024px exports, or PNGs outside mipmap and assets/live2d."
         val apk = layout.buildDirectory.file(apkRelative)
         inputs.file(apk)
         dependsOn(assembleTask)
-        commandLine("python3", rootProject.file("scripts/check-apk-contents.py").absolutePath, apk.get().asFile.absolutePath)
+        commandLine(
+            "python3",
+            rootProject.file("scripts/check-apk-contents.py").absolutePath,
+            apk.get().asFile.absolutePath,
+            "--require-core",
+        )
     }
 
 registerApkCheck(

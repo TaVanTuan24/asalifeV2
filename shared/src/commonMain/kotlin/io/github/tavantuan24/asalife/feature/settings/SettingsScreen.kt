@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +20,18 @@ import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.settings_empty
 import io.github.tavantuan24.asalife.resources.settings_icon_description
+import io.github.tavantuan24.asalife.resources.settings_character_live2d
+import io.github.tavantuan24.asalife.resources.settings_character_model
+import io.github.tavantuan24.asalife.resources.settings_character_render
+import io.github.tavantuan24.asalife.resources.settings_character_sprite
+import io.github.tavantuan24.asalife.resources.settings_character_unavailable
+import io.github.tavantuan24.asalife.resources.settings_live2d_license_body
+import io.github.tavantuan24.asalife.resources.settings_live2d_license_title
 import io.github.tavantuan24.asalife.resources.settings_sound
 import io.github.tavantuan24.asalife.resources.settings_sound_off
 import io.github.tavantuan24.asalife.resources.settings_sound_on
@@ -40,16 +49,25 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val _soundEnabled = MutableStateFlow(true)
     val soundEnabled: StateFlow<Boolean> = _soundEnabled.asStateFlow()
+    private val _renderMode = MutableStateFlow(CharacterRenderMode.LIVE2D)
+    val renderMode: StateFlow<CharacterRenderMode> = _renderMode.asStateFlow()
     private var userId: String? = null
 
     init {
         viewModelScope.launch {
             val profile = runCatching { profiles.initialize() }.getOrNull() ?: return@launch
             userId = profile.id
-            settings.observeSound(profile.id).collect { enabled ->
-                val value = enabled ?: true
-                _soundEnabled.value = value
-                soundGate.setAppSfx(value)
+            launch {
+                settings.observeSound(profile.id).collect { enabled ->
+                    val value = enabled ?: true
+                    _soundEnabled.value = value
+                    soundGate.setAppSfx(value)
+                }
+            }
+            launch {
+                settings.observeCharacterRenderMode(profile.id).collect { stored ->
+                    _renderMode.value = CharacterRenderMode.fromStored(stored)
+                }
             }
         }
     }
@@ -60,6 +78,14 @@ class SettingsViewModel(
         val id = userId ?: return
         viewModelScope.launch {
             settings.setSoundEnabled(id, enabled)
+        }
+    }
+
+    fun setCharacterRenderMode(mode: CharacterRenderMode) {
+        _renderMode.value = mode
+        val id = userId ?: return
+        viewModelScope.launch {
+            settings.setCharacterRenderMode(id, mode.name)
         }
     }
 }
@@ -73,6 +99,10 @@ fun SettingsScreen(
     floating: FloatingAsaUiState? = null,
     onFloatingChange: (Boolean) -> Unit = {},
     onBubbleSize: (BubbleSize) -> Unit = {},
+    characterRenderMode: CharacterRenderMode? = null,
+    live2dModelName: String? = null,
+    live2dAvailable: Boolean = false,
+    onCharacterRenderMode: (CharacterRenderMode) -> Unit = {},
 ) {
     DetailScreen(
         title = stringResource(Res.string.title_settings),
@@ -107,6 +137,70 @@ fun SettingsScreen(
                     onSize = onBubbleSize,
                 )
             }
+            if (characterRenderMode != null) {
+                CharacterRenderSection(
+                    mode = characterRenderMode,
+                    modelName = live2dModelName,
+                    live2dAvailable = live2dAvailable,
+                    onMode = onCharacterRenderMode,
+                )
+            }
         },
+    )
+}
+
+@Composable
+private fun CharacterRenderSection(
+    mode: CharacterRenderMode,
+    modelName: String?,
+    live2dAvailable: Boolean,
+    onMode: (CharacterRenderMode) -> Unit,
+) {
+    val live2d = mode == CharacterRenderMode.LIVE2D
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.settings_character_render),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(
+                if (live2d) Res.string.settings_character_live2d else Res.string.settings_character_sprite,
+            ),
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Switch(
+            checked = live2d,
+            onCheckedChange = { checked ->
+                onMode(if (checked) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE)
+            },
+            modifier = Modifier.testTag("settings_character_render"),
+        )
+    }
+    if (modelName != null) {
+        Text(
+            text = stringResource(Res.string.settings_character_model, modelName),
+            modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_character_model"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    if (live2d && !live2dAvailable) {
+        Text(
+            text = stringResource(Res.string.settings_character_unavailable),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Text(
+        text = stringResource(Res.string.settings_live2d_license_title),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("settings_live2d_license"),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Text(
+        text = stringResource(Res.string.settings_live2d_license_body),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodyMedium,
     )
 }

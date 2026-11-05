@@ -3,6 +3,8 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
 import io.github.tavantuan24.asalife.platform.SoundEffect
 import io.github.tavantuan24.asalife.platform.SoundPlayer
@@ -19,20 +21,40 @@ class HomeViewModel(
     private val characterController: AsaInteractionController,
     private val timeChanges: Flow<Unit>,
     private val sounds: SoundPlayer = NoOpSoundPlayer,
+    private val settings: SettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
     val character: StateFlow<AsaPresentationState> = characterController.state
+    private val _renderMode = MutableStateFlow(
+        if (settings == null) CharacterRenderMode.SPRITE else CharacterRenderMode.LIVE2D,
+    )
+    val renderMode: StateFlow<CharacterRenderMode> = _renderMode.asStateFlow()
+    private val _live2dFailed = MutableStateFlow(false)
+    val live2dFailed: StateFlow<Boolean> = _live2dFailed.asStateFlow()
     private var job: Job? = null
     private var visibleJob: Job? = null
 
     init {
+        val settingsRepository = settings
+        if (settingsRepository != null) {
+            viewModelScope.launch {
+                val profile = runCatching { repository.initialize() }.getOrNull() ?: return@launch
+                settingsRepository.observeCharacterRenderMode(profile.id).collect { stored ->
+                    _renderMode.value = CharacterRenderMode.fromStored(stored)
+                }
+            }
+        }
         begin()
     }
 
     fun onTapAsa() {
         sounds.play(SoundEffect.TAP)
         characterController.onTap()
+    }
+
+    fun markLive2dFailed() {
+        _live2dFailed.value = true
     }
 
     fun onResume() {

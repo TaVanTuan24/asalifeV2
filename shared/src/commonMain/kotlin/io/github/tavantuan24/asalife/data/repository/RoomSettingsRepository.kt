@@ -12,4 +12,11 @@ class RoomSettingsRepository(
     override suspend fun setSoundEnabled(userId: String, enabled: Boolean) {
         database.settingsDao().setSound(userId, enabled)
     }
+
+    override fun observeCharacterRenderMode(userId: String): Flow<String?> =
+        database.settingsDao().observeCharacterRenderMode(userId)
+
+    override suspend fun setCharacterRenderMode(userId: String, mode: String) {
+        database.settingsDao().setCharacterRenderMode(userId, mode)
+    }
 }

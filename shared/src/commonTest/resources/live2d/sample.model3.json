@@ -1,0 +1,14 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Sample.moc3",
+    "Textures": ["Sample.2048/texture_00.png"],
+    "Physics": "Sample.physics3.json",
+    "Pose": "",
+    "Motions": {
+      "Idle": [{ "File": "motions/idle.motion3.json" }],
+      "TapBody": [{ "File": "motions/tap.motion3.json" }]
+    }
+  },
+  "HitAreas": [{ "Id": "HitArea", "Name": "Body" }]
+}

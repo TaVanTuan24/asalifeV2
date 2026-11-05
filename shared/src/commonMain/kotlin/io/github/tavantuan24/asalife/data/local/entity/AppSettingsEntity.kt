@@ -32,4 +32,6 @@ data class AppSettingsEntity(
     val bubbleYFraction: Double = 0.5,
     @ColumnInfo(defaultValue = "-1")
     val bubbleXFraction: Double = -1.0,
+    @ColumnInfo(defaultValue = "'LIVE2D'")
+    val characterRenderMode: String = "LIVE2D",
 )

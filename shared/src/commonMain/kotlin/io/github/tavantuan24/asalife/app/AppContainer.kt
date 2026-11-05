@@ -29,7 +29,11 @@ import io.github.tavantuan24.asalife.platform.MemorySoundGate
 import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.platform.SoundPlayer
+import io.github.tavantuan24.asalife.platform.CharacterRendererFactory
+import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.platform.SpeechEngine
+import io.github.tavantuan24.asalife.platform.UnavailableCharacterRendererFactory
+import androidx.compose.runtime.Composable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +67,8 @@ class AppContainer(
     val overlayPermissions: OverlayPermissionMonitor = UnavailableOverlayPermissionMonitor,
     val overlayPreferences: OverlayPreferencesRepository? = null,
     val overlayRoutes: MutableStateFlow<String?> = MutableStateFlow(null),
+    val characterRenderer: CharacterRendererFactory = UnavailableCharacterRendererFactory(),
+    val live2dHome: @Composable (Live2DHomeRequest) -> Unit = { request -> request.onFailed() },
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

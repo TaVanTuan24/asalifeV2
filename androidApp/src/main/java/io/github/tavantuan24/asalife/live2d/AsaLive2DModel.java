@@ -1,0 +1,421 @@
+/*
+ * Copyright (c) Live2D Inc. All rights reserved.
+ *
+ * The motion, blink, and breath update order follows Cubism Java Samples 5-r.5
+ * (LAppModel / LAppMinimumModel) under the Live2D Open Software License:
+ * https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
+ */
+package io.github.tavantuan24.asalife.live2d;
+
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.opengl.GLES20;
+import android.opengl.GLUtils;
+
+import com.live2d.sdk.cubism.framework.CubismDefaultParameterId.ParameterId;
+import com.live2d.sdk.cubism.framework.CubismFramework;
+import com.live2d.sdk.cubism.framework.CubismModelSettingJson;
+import com.live2d.sdk.cubism.framework.ICubismModelSetting;
+import com.live2d.sdk.cubism.framework.effect.CubismBreath;
+import com.live2d.sdk.cubism.framework.effect.CubismEyeBlink;
+import com.live2d.sdk.cubism.framework.effect.CubismLook;
+import com.live2d.sdk.cubism.framework.id.CubismId;
+import com.live2d.sdk.cubism.framework.math.CubismMatrix44;
+import com.live2d.sdk.cubism.framework.model.CubismUserModel;
+import com.live2d.sdk.cubism.framework.motion.CubismBreathUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismEyeBlinkUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismLookUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismMotion;
+import com.live2d.sdk.cubism.framework.motion.CubismPhysicsUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismPoseUpdater;
+import com.live2d.sdk.cubism.framework.motion.IBooleanSupplier;
+import com.live2d.sdk.cubism.framework.rendering.CubismRenderer;
+import com.live2d.sdk.cubism.framework.rendering.android.CubismOffscreenManagerAndroid;
+import com.live2d.sdk.cubism.framework.rendering.android.CubismRendererAndroid;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * One Cubism model: idle motion, eye blink, breath, and an optional tap motion.
+ * GL calls stay on the GL thread. A load failure is thrown so Home can draw
+ * the sprite instead.
+ */
+public final class AsaLive2DModel extends CubismUserModel {
+    static final int PRIORITY_IDLE = 1;
+    static final int PRIORITY_NORMAL = 2;
+    private static final String GROUP_IDLE = "Idle";
+    private static final String GROUP_TAP = "TapBody";
+
+    private static final long LOW_HEAP_BYTES = 192L * 1024L * 1024L;
+    private static final int MAX_TEXTURE_SAMPLE = 4;
+
+    private final AssetManager assets;
+    private final String modelJsonPath;
+    private final String modelDirectory;
+    private final int textureSampleSize;
+    private ICubismModelSetting modelSetting;
+    private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
+    private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
+    private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
+    private final List<Integer> textureIds = new ArrayList<Integer>();
+    private final CubismMatrix44 projection = CubismMatrix44.create();
+    private boolean motionUpdated;
+    private boolean loaded;
+    private boolean released;
+    private int viewWidth;
+    private int viewHeight;
+    private volatile boolean motionAllowed = true;
+
+    public static int sampleSizeFor(Context context) {
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        boolean lowRam = manager != null && manager.isLowRamDevice();
+        long heap = Runtime.getRuntime().maxMemory();
+        if (lowRam || (heap > 0L && heap <= LOW_HEAP_BYTES)) {
+            return 2;
+        }
+        return 1;
+    }
+
+    public AsaLive2DModel(AssetManager assets, String modelJsonPath, int textureSampleSize) {
+        this.assets = assets;
+        this.modelJsonPath = modelJsonPath;
+        this.textureSampleSize = textureSampleSize < 1 ? 1 : textureSampleSize;
+        int slash = modelJsonPath.lastIndexOf('/');
+        this.modelDirectory = slash < 0 ? "" : modelJsonPath.substring(0, slash + 1);
+    }
+
+    public void setMotionAllowed(boolean allowed) {
+        motionAllowed = allowed;
+    }
+
+    public void onSurfaceCreated() {
+        if (released) {
+            return;
+        }
+        if (!loaded) {
+            loadAssets();
+            loaded = true;
+            return;
+        }
+        CubismRendererAndroid.reloadShader();
+        if (viewWidth > 0 && viewHeight > 0) {
+            reloadRenderer();
+        }
+    }
+
+    public void onSurfaceChanged(int width, int height) {
+        if (released || width <= 0 || height <= 0) {
+            return;
+        }
+        viewWidth = width;
+        viewHeight = height;
+        setRenderTargetSize(width, height);
+        if (loaded && getRenderer() == null) {
+            reloadRenderer();
+        }
+    }
+
+    public void onDrawFrame() {
+        if (released || model == null || getRenderer() == null || viewWidth <= 0 || viewHeight <= 0) {
+            return;
+        }
+        GLES20.glViewport(0, 0, viewWidth, viewHeight);
+        GLES20.glClearColor(0f, 0f, 0f, 0f);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+
+        CubismOffscreenManagerAndroid.getInstance().beginFrameProcess();
+        if (motionAllowed) {
+            updateMotion(deltaSeconds);
+        }
+        draw(buildProjection());
+        CubismOffscreenManagerAndroid.getInstance().endFrameProcess();
+        CubismOffscreenManagerAndroid.getInstance().releaseStaleRenderTextures();
+    }
+
+    private float deltaSeconds;
+
+    public void setDeltaSeconds(float deltaSeconds) {
+        this.deltaSeconds = deltaSeconds;
+    }
+
+    public void playTap() {
+        if (released || model == null || modelSetting == null) {
+            return;
+        }
+        if (modelSetting.getMotionCount(GROUP_TAP) > 0) {
+            startMotion(GROUP_TAP, 0, PRIORITY_NORMAL);
+        }
+    }
+
+    public void release() {
+        if (released) {
+            return;
+        }
+        released = true;
+        deleteTextures();
+        delete();
+    }
+
+    private void loadAssets() {
+        byte[] settingBytes = readBytes(modelJsonPath);
+        CubismModelSettingJson setting = new CubismModelSettingJson(settingBytes);
+        if (setting.getJson() == null) {
+            throw new IllegalStateException("Could not read " + modelJsonPath);
+        }
+        modelSetting = setting;
+
+        String moc = setting.getModelFileName();
+        if (moc == null || moc.isEmpty()) {
+            throw new IllegalStateException("Model json has no moc");
+        }
+        loadModel(readBytes(resolve(moc)), true);
+        if (model == null) {
+            throw new IllegalStateException("Moc failed to load");
+        }
+
+        String pose = setting.getPoseFileName();
+        if (pose != null && !pose.isEmpty()) {
+            loadPose(readBytes(resolve(pose)));
+        }
+        if (this.pose != null) {
+            updateScheduler.addUpdatableList(new CubismPoseUpdater(this.pose));
+        }
+
+        if (setting.getEyeBlinkParameterCount() > 0) {
+            eyeBlink = CubismEyeBlink.create(setting);
+            updateScheduler.addUpdatableList(new CubismEyeBlinkUpdater(new IBooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                    return motionUpdated;
+                }
+            }, eyeBlink));
+        }
+
+        breath = CubismBreath.create();
+        List<CubismBreath.BreathParameterData> breathParameters = new ArrayList<CubismBreath.BreathParameterData>();
+        breathParameters.add(new CubismBreath.BreathParameterData(id(ParameterId.ANGLE_X), 0.0f, 15.0f, 6.5345f, 0.5f));
+        breathParameters.add(new CubismBreath.BreathParameterData(id(ParameterId.ANGLE_Y), 0.0f, 8.0f, 3.5345f, 0.5f));
+        breathParameters.add(new CubismBreath.BreathParameterData(id(ParameterId.ANGLE_Z), 0.0f, 10.0f, 5.5345f, 0.5f));
+        breathParameters.add(new CubismBreath.BreathParameterData(id(ParameterId.BODY_ANGLE_X), 0.0f, 4.0f, 15.5345f, 0.5f));
+        breathParameters.add(new CubismBreath.BreathParameterData(id(ParameterId.BREATH), 0.5f, 0.5f, 3.2345f, 0.5f));
+        breath.setParameters(breathParameters);
+        updateScheduler.addUpdatableList(new CubismBreathUpdater(breath));
+
+        String physics = setting.getPhysicsFileName();
+        if (physics != null && !physics.isEmpty()) {
+            loadPhysics(readBytes(resolve(physics)));
+        }
+        if (this.physics != null) {
+            updateScheduler.addUpdatableList(new CubismPhysicsUpdater(this.physics));
+        }
+
+        CubismLook look = CubismLook.create();
+        List<CubismLook.LookParameterData> lookParameters = new ArrayList<CubismLook.LookParameterData>();
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.ANGLE_X), 30.0f));
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.ANGLE_Y), 0.0f, 30.0f));
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.ANGLE_Z), 0.0f, 0.0f, -30.0f));
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.BODY_ANGLE_X), 10.0f));
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.EYE_BALL_X), 1.0f));
+        lookParameters.add(new CubismLook.LookParameterData(id(ParameterId.EYE_BALL_Y), 0.0f, 1.0f));
+        look.setParameters(lookParameters);
+        this.look = look;
+        updateScheduler.addUpdatableList(new CubismLookUpdater(look, dragManager));
+        updateScheduler.sortUpdatableList();
+
+        for (int i = 0; i < setting.getEyeBlinkParameterCount(); i++) {
+            eyeBlinkIds.add(setting.getEyeBlinkParameterId(i));
+        }
+        for (int i = 0; i < setting.getLipSyncParameterCount(); i++) {
+            lipSyncIds.add(setting.getLipSyncParameterId(i));
+        }
+
+        Map<String, Float> layout = new HashMap<String, Float>();
+        if (setting.getLayoutMap(layout)) {
+            modelMatrix.setupFromLayout(layout);
+        }
+        model.saveParameters();
+
+        for (int i = 0; i < setting.getMotionGroupCount(); i++) {
+            preloadGroup(setting.getMotionGroupName(i));
+        }
+        motionManager.stopAllMotions();
+    }
+
+    private void preloadGroup(String group) {
+        int count = modelSetting.getMotionCount(group);
+        for (int i = 0; i < count; i++) {
+            String relative = modelSetting.getMotionFileName(group, i);
+            if (relative == null || relative.isEmpty()) {
+                continue;
+            }
+            CubismMotion motion = loadMotion(readBytes(resolve(relative)), true);
+            if (motion == null) {
+                continue;
+            }
+            float fadeIn = modelSetting.getMotionFadeInTimeValue(group, i);
+            if (fadeIn >= 0f) {
+                motion.setFadeInTime(fadeIn);
+            }
+            float fadeOut = modelSetting.getMotionFadeOutTimeValue(group, i);
+            if (fadeOut >= 0f) {
+                motion.setFadeOutTime(fadeOut);
+            }
+            motion.setEffectIds(eyeBlinkIds, lipSyncIds);
+            motions.put(group + "_" + i, motion);
+        }
+    }
+
+    private void reloadRenderer() {
+        deleteRenderer();
+        deleteTextures();
+        CubismRenderer renderer = CubismRendererAndroid.create(viewWidth, viewHeight);
+        setupRenderer(renderer);
+        setupTextures();
+    }
+
+    private void setupTextures() {
+        CubismRendererAndroid renderer = getRenderer();
+        if (renderer == null || modelSetting == null) {
+            return;
+        }
+        for (int index = 0; index < modelSetting.getTextureCount(); index++) {
+            String relative = modelSetting.getTextureFileName(index);
+            if (relative == null || relative.isEmpty()) {
+                continue;
+            }
+            byte[] encoded = readBytes(resolve(relative));
+            Bitmap bitmap = decodeTexture(relative, encoded);
+            int[] ids = new int[1];
+            GLES20.glGenTextures(1, ids, 0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
+            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            bitmap.recycle();
+            textureIds.add(ids[0]);
+            renderer.bindTexture(index, ids[0]);
+            renderer.isPremultipliedAlpha(true);
+        }
+    }
+
+    private Bitmap decodeTexture(String relative, byte[] encoded) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inPremultiplied = true;
+        options.inSampleSize = textureSampleSize;
+        while (true) {
+            try {
+                Bitmap bitmap = BitmapFactory.decodeByteArray(encoded, 0, encoded.length, options);
+                if (bitmap != null) {
+                    return bitmap;
+                }
+            } catch (OutOfMemoryError error) {
+                if (options.inSampleSize >= MAX_TEXTURE_SAMPLE) {
+                    throw error;
+                }
+            }
+            if (options.inSampleSize >= MAX_TEXTURE_SAMPLE) {
+                throw new IllegalStateException("Could not decode " + relative);
+            }
+            options.inSampleSize = Math.max(2, options.inSampleSize * 2);
+        }
+    }
+
+    private void updateMotion(float delta) {
+        isUpdated(false);
+        motionUpdated = false;
+        model.loadParameters();
+        if (motionManager.isFinished()) {
+            if (modelSetting.getMotionCount(GROUP_IDLE) > 0) {
+                startMotion(GROUP_IDLE, 0, PRIORITY_IDLE);
+            }
+        } else {
+            motionUpdated = motionManager.updateMotion(model, delta);
+        }
+        model.saveParameters();
+        updateScheduler.onLateUpdate(model, delta);
+        model.update();
+        isUpdated(true);
+    }
+
+    private int startMotion(String group, int number, int priority) {
+        if (priority == 3) {
+            motionManager.setReservationPriority(priority);
+        } else if (!motionManager.reserveMotion(priority)) {
+            return -1;
+        }
+        CubismMotion motion = motions.get(group + "_" + number);
+        if (motion == null) {
+            return -1;
+        }
+        return motionManager.startMotionPriority(motion, priority);
+    }
+
+    private void draw(CubismMatrix44 matrix) {
+        CubismMatrix44.multiply(modelMatrix.getArray(), matrix.getArray(), matrix.getArray());
+        CubismRendererAndroid renderer = getRenderer();
+        renderer.setMvpMatrix(matrix);
+        renderer.drawModel();
+    }
+
+    private CubismMatrix44 buildProjection() {
+        projection.loadIdentity();
+        float aspect = (float) viewWidth / (float) viewHeight;
+        float displayRatio = (float) viewHeight / (float) viewWidth;
+        float canvasRatio = model.getCanvasHeight() / model.getCanvasWidth();
+        if (canvasRatio < displayRatio) {
+            getModelMatrix().setWidth(2.0f);
+            projection.scale(1.0f, aspect);
+        } else {
+            getModelMatrix().setHeight(2.0f);
+            projection.scale(1.0f / aspect, 1.0f);
+        }
+        return projection;
+    }
+
+    private void deleteTextures() {
+        if (textureIds.isEmpty()) {
+            return;
+        }
+        int[] ids = new int[textureIds.size()];
+        for (int i = 0; i < textureIds.size(); i++) {
+            ids[i] = textureIds.get(i);
+        }
+        GLES20.glDeleteTextures(ids.length, ids, 0);
+        textureIds.clear();
+    }
+
+    private CubismId id(ParameterId parameter) {
+        return CubismFramework.getIdManager().getId(parameter.getId());
+    }
+
+    private String resolve(String relative) {
+        if (relative.indexOf('\\') >= 0 || relative.startsWith("/") || relative.contains("..")) {
+            throw new IllegalArgumentException("unsafe Live2D path: " + relative);
+        }
+        return modelDirectory + relative;
+    }
+
+    private byte[] readBytes(String path) {
+        try (InputStream stream = assets.open(path)) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = stream.read(buffer)) >= 0) {
+                output.write(buffer, 0, read);
+            }
+            return output.toByteArray();
+        } catch (IOException error) {
+            throw new IllegalStateException("Missing Live2D asset " + path, error);
+        }
+    }
+}

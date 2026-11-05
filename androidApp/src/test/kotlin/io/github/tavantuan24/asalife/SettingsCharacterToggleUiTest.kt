@@ -1,0 +1,99 @@
+package io.github.tavantuan24.asalife
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
+import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
+import java.util.Locale
+import kotlin.test.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
+class SettingsCharacterToggleUiTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun locale() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+    }
+
+    @Test
+    fun toggle_reportsSpriteThenLive2d() {
+        val modes = mutableListOf<CharacterRenderMode>()
+        var mode by mutableStateOf(CharacterRenderMode.LIVE2D)
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SettingsScreen(
+                        soundEnabled = true,
+                        onSoundChange = {},
+                        onBack = {},
+                        characterRenderMode = mode,
+                        live2dModelName = "Hiyori",
+                        live2dAvailable = true,
+                        onCharacterRenderMode = {
+                            modes += it
+                            mode = it
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_character_render").assertIsOn().performClick()
+        composeRule.onNodeWithTag("settings_character_render").assertIsOff()
+        composeRule.onNodeWithTag("settings_character_render").performClick()
+        composeRule.onNodeWithTag("settings_character_render").assertIsOn()
+        assertEquals(listOf(CharacterRenderMode.SPRITE, CharacterRenderMode.LIVE2D), modes)
+    }
+
+    @Test
+    fun licenseNotice_isShownWithTheToggle() {
+        show(CharacterRenderMode.LIVE2D, onMode = {})
+        composeRule.onNodeWithTag("settings_live2d_license").assertIsDisplayed()
+        composeRule.onNodeWithText("© Live2D Inc.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_character_model").assertIsDisplayed()
+        composeRule.onNodeWithText("Live2D không tải được", substring = true).assertIsDisplayed()
+    }
+
+    private fun show(mode: CharacterRenderMode, onMode: (CharacterRenderMode) -> Unit) {
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SettingsScreen(
+                        soundEnabled = true,
+                        onSoundChange = {},
+                        onBack = {},
+                        characterRenderMode = mode,
+                        live2dModelName = "Hiyori",
+                        live2dAvailable = false,
+                        onCharacterRenderMode = onMode,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+}

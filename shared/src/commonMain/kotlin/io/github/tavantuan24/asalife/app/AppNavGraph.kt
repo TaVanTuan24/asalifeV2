@@ -40,6 +40,7 @@ import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
+import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
@@ -119,10 +120,16 @@ fun AppNavGraph(
                         characterController = container.character,
                         timeChanges = container.timeChanges,
                         sounds = container.soundPlayer,
+                        settings = container.settingsRepository,
                     )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val character by viewModel.character.collectAsStateWithLifecycle()
+                val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
+                val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
+                val live2dAvailable = androidx.compose.runtime.remember(container) {
+                    container.characterRenderer.isAvailable()
+                }
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
                 val lifecycleState by lifecycle.currentStateAsState()
                 DisposableEffect(lifecycle, viewModel) {
@@ -155,6 +162,19 @@ fun AppNavGraph(
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                     bottomChrome = innerPadding.calculateBottomPadding() + 16.dp,
                     modifier = Modifier.fillMaxSize(),
+                    characterRenderMode = renderMode,
+                    live2dAvailable = live2dAvailable,
+                    live2dFailed = live2dFailed,
+                    onLive2dFailed = viewModel::markLive2dFailed,
+                    live2dContent = { motionAllowed, onTap, onFailed ->
+                        container.live2dHome(
+                            Live2DHomeRequest(
+                                motionAllowed = motionAllowed,
+                                onTap = onTap,
+                                onFailed = onFailed,
+                            ),
+                        )
+                    },
                 )
             }
             composable<Quests> { entry ->
@@ -301,6 +321,10 @@ fun AppNavGraph(
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
+                val live2dAvailable = androidx.compose.runtime.remember(container) {
+                    container.characterRenderer.isAvailable()
+                }
+                val live2dModelName = container.characterRenderer.preferredModel()?.displayName
                 if (repository == null) {
                     SettingsScreen(
                         soundEnabled = true,
@@ -309,12 +333,16 @@ fun AppNavGraph(
                         floating = floatingState,
                         onFloatingChange = { enabled -> floatingViewModel?.onToggle(enabled) },
                         onBubbleSize = { size -> floatingViewModel?.setSize(size) },
+                        characterRenderMode = io.github.tavantuan24.asalife.platform.CharacterRenderMode.SPRITE,
+                        live2dModelName = live2dModelName,
+                        live2dAvailable = live2dAvailable,
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
                         SettingsViewModel(container.profileRepository, repository, container.soundGate)
                     }
                     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
+                    val characterMode by viewModel.renderMode.collectAsStateWithLifecycle()
                     SettingsScreen(
                         soundEnabled = soundEnabled,
                         onSoundChange = viewModel::setSound,
@@ -322,6 +350,10 @@ fun AppNavGraph(
                         floating = floatingState,
                         onFloatingChange = { enabled -> floatingViewModel?.onToggle(enabled) },
                         onBubbleSize = { size -> floatingViewModel?.setSize(size) },
+                        characterRenderMode = characterMode,
+                        live2dModelName = live2dModelName,
+                        live2dAvailable = live2dAvailable,
+                        onCharacterRenderMode = viewModel::setCharacterRenderMode,
                     )
                 }
             }
