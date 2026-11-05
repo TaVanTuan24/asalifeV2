@@ -9,7 +9,5 @@ import android.content.pm.ServiceInfo
  * When that start is refused, the receiver posts the insistent notification fallback.
  */
 object AlarmForegroundTypes {
-    @Suppress("UNUSED_PARAMETER")
-    fun attempts(exactGranted: Boolean): List<Int> =
-        listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+    val ATTEMPTS: List<Int> = listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
 }
