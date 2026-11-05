@@ -182,7 +182,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid_request, rate_limited, provider_unconfigured, provider_failed]
+          enum: [invalid_request, rate_limited, provider_unconfigured, provider_failed, payload_too_large]
         detail:
           type: string
         scope:

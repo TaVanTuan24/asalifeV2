@@ -17,6 +17,8 @@ Prefer one of these for P0:
 
 Startup prints a warning when `BIND_HOST` is not loopback. The warning does not add auth.
 
+When `BIND_HOST` is `127.0.0.1`, or when clients arrive through an SSH tunnel, every TCP peer is `127.0.0.1`. Those clients share one per-IP bucket. Do not trust `X-Forwarded-For` to tell them apart. Rely on the per-`installId` limit. Treat the IP bucket as best-effort only.
+
 Public routes, limited by client IP and `installId`:
 
 - `GET /v1/health`
@@ -44,7 +46,7 @@ Copy `server/.env.example`. Never commit a real key.
 
 There is no token budget. A missing key still serves `/v1/health` and returns `503` from `/v1/chat` so the app can use its scripted replies.
 
-The limit uses the TCP peer address. `X-Forwarded-For` is ignored.
+The limit uses the TCP peer address. `X-Forwarded-For` is ignored. On loopback or an SSH tunnel the peer is always `127.0.0.1`, so the per-IP bucket is shared. The per-`installId` limit is the one that still separates clients. The IP bucket is best-effort only.
 
 ## Run locally
 
