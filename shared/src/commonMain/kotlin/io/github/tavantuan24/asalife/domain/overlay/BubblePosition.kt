@@ -79,6 +79,32 @@ object BubblePosition {
         )
     }
 
+    /**
+     * Keeps an expanded overlay window on screen. [x] and [y] are the window
+     * origin. [contentWidthPx] and [contentHeightPx] are the measured window,
+     * including the greeting and quick-action panel. The saved bubble anchor
+     * still uses [bubblePx] so opening the panel does not change [toFree].
+     * Content smaller than the bubble is treated as the bubble.
+     */
+    fun clampExpanded(
+        x: Int,
+        y: Int,
+        bubblePx: Int,
+        contentWidthPx: Int,
+        contentHeightPx: Int,
+        screen: BubbleScreen,
+    ): BubblePoint {
+        val bubble = bubblePx.coerceAtLeast(0)
+        val width = contentWidthPx.coerceAtLeast(bubble)
+        val height = contentHeightPx.coerceAtLeast(bubble)
+        val horizontal = span(screen.widthPx, screen.insets.left, screen.insets.right, width)
+        val vertical = span(screen.heightPx, screen.insets.top, screen.insets.bottom, height)
+        return BubblePoint(
+            x = x.coerceIn(horizontal.first, horizontal.second),
+            y = y.coerceIn(vertical.first, vertical.second),
+        )
+    }
+
     fun toFree(x: Int, y: Int, bubblePx: Int, screen: BubbleScreen): BubbleFreePosition {
         val point = clamp(x, y, bubblePx, screen)
         val box = bounds(bubblePx, screen)
@@ -118,6 +144,13 @@ object BubblePosition {
         val span = max - min
         if (span <= 0) return 0f
         return ((value - min).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+    }
+
+    private fun span(length: Int, startInset: Int, endInset: Int, content: Int): Pair<Int, Int> {
+        val size = length.coerceAtLeast(0)
+        val start = startInset.coerceIn(0, size)
+        val end = endInset.coerceIn(0, size - start)
+        return axis(size, start, end, content)
     }
 
     private fun axis(length: Int, startInset: Int, endInset: Int, bubble: Int): Pair<Int, Int> {

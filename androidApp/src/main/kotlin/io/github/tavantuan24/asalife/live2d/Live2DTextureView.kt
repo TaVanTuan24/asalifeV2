@@ -9,8 +9,6 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.ViewConfiguration
 import androidx.lifecycle.LifecycleEventObserver
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.math.hypot
 
 /**
@@ -23,9 +21,11 @@ import kotlin.math.hypot
  * [isOpaque] stays false. The room shows through a transparent GL clear in
  * [AsaLive2DModel]. TextureView throws if a background drawable is set.
  *
- * The GL thread deletes textures on detach, and [shutdownAndWait] blocks until
- * that delete has finished or the short wait elapses. A later call does not
- * block again. Frames are capped at 30 fps and stop while motion is paused.
+ * The GL thread deletes textures on detach. [shutdownAndWait] and a surface
+ * drop share one [RELEASE_WAIT_MS] budget, and a second shutdown does not
+ * wait. If the drop times out, [onSurfaceTextureDestroyed] returns false and
+ * the GL thread releases the [SurfaceTexture] only after the EGL window is
+ * gone. Frames are capped at 30 fps and stop while motion is paused.
  */
 class Live2DTextureView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
     private val renderThread = RenderThread()
@@ -42,7 +42,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         renderThread.start()
     }
 
-    fun bind(renderer: AsaLive2DRenderer, onTap: () -> Unit) {
+    fun bind(renderer: Live2DRenderer, onTap: () -> Unit) {
         tapListener = onTap
         renderThread.setRenderer(renderer)
     }
@@ -68,6 +68,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         renderThread.shutdownAndWait()
     }
 
+    internal fun isRenderThreadStopped(): Boolean = renderThread.isStopped()
+
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
         renderThread.onSurfaceAvailable(surface, width, height)
     }
@@ -77,8 +79,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        renderThread.dropWindowAndWait()
-        return true
+        if (renderThread.dropWindowAndWait()) return true
+        // Timed out: keep the texture until the GL thread has destroyed the window.
+        return renderThread.retainSurface(surface)
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
@@ -130,7 +133,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     private class RenderThread : Thread("AsaLive2D") {
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val lock = Object()
-        private var renderer: AsaLive2DRenderer? = null
+        private var renderer: Live2DRenderer? = null
         private var surfaceTexture: SurfaceTexture? = null
         private var width = 0
         private var height = 0
@@ -138,14 +141,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         private var paused = false
         private var pendingTap = false
         private var needsDraw = false
-        private var quit = false
-        private var dropSurface = false
-        private var dropLatch: CountDownLatch? = null
-        private var shutdownLatch: CountDownLatch? = null
-        private var shutdownWaitConsumed = false
-        @Volatile private var stopped = false
+        private val coordinator = Live2DReleaseCoordinator()
 
-        fun setRenderer(renderer: AsaLive2DRenderer) {
+        fun setRenderer(renderer: Live2DRenderer) {
             synchronized(lock) {
                 this.renderer = renderer
                 needsDraw = true
@@ -196,18 +194,18 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             }
         }
 
-        fun dropWindowAndWait() {
-            val latch = synchronized(lock) {
-                if (stopped) return
-                dropSurface = true
-                surfaceTexture = null
-                val created = CountDownLatch(1)
-                dropLatch = created
-                lock.notifyAll()
-                created
+        fun dropWindowAndWait(): Boolean {
+            synchronized(lock) { surfaceTexture = null }
+            return coordinator.dropWindowAndWait {
+                synchronized(lock) { lock.notifyAll() }
             }
-            latch.await(RELEASE_WAIT_SECONDS, TimeUnit.SECONDS)
         }
+
+        /** False: this thread will [SurfaceTexture.release] after the EGL window is gone. */
+        fun retainSurface(surface: SurfaceTexture): Boolean =
+            coordinator.retainUntilDropped {
+                surface.release()
+            }
 
         fun beginShutdown() {
             synchronized(lock) {
@@ -216,21 +214,13 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         }
 
         fun shutdownAndWait() {
-            val latch = synchronized(lock) {
-                renderer?.beginShutdown()
-                if (stopped || shutdownWaitConsumed) return
-                quit = true
-                val created = shutdownLatch ?: CountDownLatch(1).also { shutdownLatch = it }
-                lock.notifyAll()
-                created
-            }
-            if (Thread.currentThread() === this) return
-            try {
-                latch.await(RELEASE_WAIT_SECONDS, TimeUnit.SECONDS)
-            } finally {
-                synchronized(lock) { shutdownWaitConsumed = true }
+            synchronized(lock) { renderer?.beginShutdown() }
+            coordinator.shutdownAndWait(onRenderThread = Thread.currentThread() === this) {
+                synchronized(lock) { lock.notifyAll() }
             }
         }
+
+        fun isStopped(): Boolean = coordinator.isStopped()
 
         override fun run() {
             val egl = EglSession()
@@ -244,10 +234,11 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                         Action.QUIT -> break
                         Action.DROP_WINDOW -> {
                             egl.destroyWindow()
+                            coordinator.onWindowDestroyed()
                             windowBound = false
                             appliedWidth = -1
                             appliedHeight = -1
-                            signalDrop()
+                            synchronized(lock) { needsDraw = true }
                         }
                         Action.DRAW -> {
                             val failed = draw(
@@ -288,19 +279,18 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 } catch (_: Throwable) {
                     // Release already started. A driver error here is not a model failure.
                 }
-                synchronized(lock) {
-                    stopped = true
-                    shutdownLatch?.countDown()
-                    dropLatch?.countDown()
-                }
+                coordinator.onThreadExited()
             }
         }
 
         private fun waitForAction(): Action {
             synchronized(lock) {
                 while (true) {
-                    if (quit) return Action.QUIT
-                    if (dropSurface) return Action.DROP_WINDOW
+                    when (coordinator.pollAction()) {
+                        ReleaseAction.QUIT -> return Action.QUIT
+                        ReleaseAction.DROP_WINDOW -> return Action.DROP_WINDOW
+                        null -> Unit
+                    }
                     val ready = renderer != null &&
                         surfaceTexture != null &&
                         !paused &&
@@ -323,7 +313,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             val frameHeight: Int
             val tap: Boolean
             val motion: Boolean
-            val current: AsaLive2DRenderer
+            val current: Live2DRenderer
             synchronized(lock) {
                 val bound = renderer ?: return DrawState(windowBound, appliedWidth, appliedHeight, appliedMotion, stop = false)
                 val boundTexture = surfaceTexture
@@ -377,20 +367,11 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             val remain = FRAME_NANOS - (System.nanoTime() - frameStartedNanos)
             if (remain <= 0L) return
             synchronized(lock) {
-                if (!quit && !dropSurface) {
+                if (coordinator.pollAction() == null) {
                     val millis = remain / 1_000_000L
                     val nanos = (remain % 1_000_000L).toInt()
                     lock.wait(millis, nanos)
                 }
-            }
-        }
-
-        private fun signalDrop() {
-            synchronized(lock) {
-                dropSurface = false
-                dropLatch?.countDown()
-                dropLatch = null
-                needsDraw = true
             }
         }
     }
@@ -503,7 +484,5 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
     private companion object {
         const val FRAME_NANOS = 1_000_000_000L / 30L
-        /** Cap for a main-thread GL detach. A second wait must not stack into an ANR. */
-        const val RELEASE_WAIT_SECONDS = 1L
     }
 }

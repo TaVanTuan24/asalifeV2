@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -100,18 +103,13 @@ fun AppNavGraph(
             }
         },
     ) { innerPadding ->
-        // D12: Home draws edge-to-edge under the translucent tab bar. Every other
-        // route keeps the scaffold padding so detail bars still consume the status
-        // inset exactly once.
-        val homeIsShowing = destination?.hasRoute<Home>() == true
+        // D12: Home draws edge-to-edge under the translucent tab bar. The NavHost
+        // itself stays full-size so switching tabs does not resize it mid-transition.
+        // Every other route applies the scaffold padding inside its own destination.
         NavHost(
             navController = navController,
             startDestination = Home,
-            modifier = if (homeIsShowing) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().testTag("app_nav_host"),
         ) {
             composable<Home> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -178,6 +176,7 @@ fun AppNavGraph(
                 )
             }
             composable<Quests> { entry ->
+                TabContent(innerPadding) {
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     QuestsViewModel(
                         profileRepository = container.profileRepository,
@@ -214,8 +213,10 @@ fun AppNavGraph(
                     onComplete = viewModel::onComplete,
                     onRetry = viewModel::retry,
                 )
+                }
             }
             composable<Shop> { entry ->
+                TabContent(innerPadding) {
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     ShopViewModel(
                         profileRepository = container.profileRepository,
@@ -237,8 +238,10 @@ fun AppNavGraph(
                     },
                     onSelectCategory = viewModel::selectCategory,
                 )
+                }
             }
             composable<Inventory> { entry ->
+                TabContent(innerPadding) {
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     InventoryViewModel(
                         profileRepository = container.profileRepository,
@@ -282,13 +285,21 @@ fun AppNavGraph(
                     onBack = { navController.popBackStack() },
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                 )
+                }
             }
-            composable<House> { HouseScreen() }
-            composable<Chat> { ChatScreen() }
+            composable<House> {
+                TabContent(innerPadding) { HouseScreen() }
+            }
+            composable<Chat> {
+                TabContent(innerPadding) { ChatScreen() }
+            }
             composable<Alarms> {
-                AlarmsRoute(container = container, onBack = { navController.popBackStack() })
+                TabContent(innerPadding) {
+                    AlarmsRoute(container = container, onBack = { navController.popBackStack() })
+                }
             }
             composable<Settings> { entry ->
+                TabContent(innerPadding) {
                 val repository = container.settingsRepository
                 val preferences = container.overlayPreferences
                 val floatingViewModel = if (preferences == null) {
@@ -356,8 +367,10 @@ fun AppNavGraph(
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
                     )
                 }
+                }
             }
             composable<OverlayConsent> {
+                TabContent(innerPadding) {
                 val preferences = container.overlayPreferences
                 val settingsEntry = runCatching { navController.getBackStackEntry<Settings>() }.getOrNull()
                 val floatingViewModel = if (settingsEntry == null || preferences == null) {
@@ -393,8 +406,25 @@ fun AppNavGraph(
                     },
                     onBack = { navController.popBackStack() },
                 )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TabContent(
+    padding: PaddingValues,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier
+            .padding(padding)
+            .consumeWindowInsets(padding)
+            .fillMaxSize()
+            .testTag("padded_destination"),
+    ) {
+        content()
     }
 }
 
@@ -445,7 +475,14 @@ private fun <T : Any> TabItem(
             }
         },
         icon = icon,
-        label = { Text(label) },
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
+        },
         alwaysShowLabel = true,
         )
     }

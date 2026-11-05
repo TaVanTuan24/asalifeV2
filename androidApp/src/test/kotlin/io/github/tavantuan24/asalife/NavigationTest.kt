@@ -78,6 +78,52 @@ class NavigationTest {
     }
 
     @Test
+    fun tabSwitch_keepsNavHostBoundsStable() {
+        waitForHome()
+        val hostBefore = composeRule.onNodeWithTag("app_nav_host").getUnclippedBoundsInRoot()
+        val homeTop = composeRule.onNodeWithTag("home_root").getUnclippedBoundsInRoot().top
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        waitUntilText("Nhiệm vụ hôm nay")
+        val hostAfter = composeRule.onNodeWithTag("app_nav_host").getUnclippedBoundsInRoot()
+        assertEquals(hostBefore.top.value, hostAfter.top.value, 0.5f)
+        assertEquals(hostBefore.bottom.value, hostAfter.bottom.value, 0.5f)
+        assertEquals(hostBefore.left.value, hostAfter.left.value, 0.5f)
+        assertEquals(hostBefore.right.value, hostAfter.right.value, 0.5f)
+        val titleTop = composeRule.onNodeWithText("Nhiệm vụ hôm nay").getUnclippedBoundsInRoot().top
+        assertTrue(titleTop > homeTop)
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitUntilText("Mũ beret")
+        val hostShop = composeRule.onNodeWithTag("app_nav_host").getUnclippedBoundsInRoot()
+        assertEquals(hostBefore.top.value, hostShop.top.value, 0.5f)
+        assertEquals(hostBefore.bottom.value, hostShop.bottom.value, 0.5f)
+        composeRule.onNodeWithTag("tab_house").performClick()
+        waitUntilText("Nhà của Asa đang được xây. Tính năng này đang phát triển.")
+        val hostHouse = composeRule.onNodeWithTag("app_nav_host").getUnclippedBoundsInRoot()
+        assertEquals(hostBefore.top.value, hostHouse.top.value, 0.5f)
+        assertEquals(hostBefore.bottom.value, hostHouse.bottom.value, 0.5f)
+        composeRule.onNodeWithTag("tab_home").performClick()
+        waitForHome()
+        val homeAgain = composeRule.onNodeWithTag("home_root").getUnclippedBoundsInRoot().top
+        assertEquals(homeTop.value, homeAgain.value, 0.5f)
+        assertTrue(titleTop > homeTop)
+    }
+
+    @Test
+    @Config(
+        sdk = [36],
+        application = TestAsaLifeApplication::class,
+        qualifiers = "w411dp-h891dp-xxhdpi",
+        fontScale = 2.0f,
+    )
+    fun largeFontTabs_keepVietnameseLabels() {
+        waitForHome()
+        composeRule.onNodeWithText("Nhiệm vụ").assertIsDisplayed()
+        composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_shop").assertIsDisplayed()
+    }
+
+    @Test
     fun tabSwitch_restoresSavedDestinationState() {
         waitForHome()
         composeRule.onNodeWithTag("tab_quests").performClick()
