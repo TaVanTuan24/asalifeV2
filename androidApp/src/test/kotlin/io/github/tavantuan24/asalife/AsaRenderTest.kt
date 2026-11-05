@@ -13,9 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -75,12 +78,14 @@ class AsaRenderTest {
     fun home_light_matchesGolden() {
         showDeterministicHome()
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("home_menu").performClick()
         val density = composeRule.density.density
-        val bounds = composeRule.onNodeWithText("Báo thức").getUnclippedBoundsInRoot()
+        val bounds = composeRule.onNodeWithTag("open_alarms").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         assertTrue(bounds.right - bounds.left >= 48.dp)
-        val inventory = composeRule.onNodeWithText("Mở kho đồ").getUnclippedBoundsInRoot()
-        val settings = composeRule.onNodeWithText("Cài đặt").getUnclippedBoundsInRoot()
+        val inventory = composeRule.onNodeWithTag("open_inventory").getUnclippedBoundsInRoot()
+        val settings = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
         assertTrue(inventory.bottom - inventory.top >= 48.dp)
         assertTrue(settings.bottom - settings.top >= 48.dp)
         assertTrue(settings.right - settings.left >= 48.dp)
@@ -102,8 +107,8 @@ class AsaRenderTest {
     @Config(sdk = [36], qualifiers = "w411dp-h1600dp-night-xxhdpi", fontScale = 2.0f)
     fun home_darkLargeFont_matchesGolden() {
         showDeterministicHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
-        composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isEmpty())
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         assertHomeLabelsFit()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_dark_large_font.png")
@@ -126,8 +131,9 @@ class AsaRenderTest {
     }
 
     private fun assertHomeLabelsFit() {
-        val heights = listOf("Mở kho đồ", "Báo thức", "Cài đặt").map { label ->
-            val node = composeRule.onNodeWithText(label)
+        composeRule.onNodeWithTag("home_menu").performClick()
+        val heights = listOf("open_inventory", "open_alarms", "open_settings").map { tag ->
+            val node = composeRule.onNodeWithTag(tag)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom - bounds.top >= 48.dp)
@@ -140,7 +146,7 @@ class AsaRenderTest {
 
     private fun waitForHome() {
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            runCatching { composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed() }.isSuccess
+            runCatching { composeRule.onNodeWithTag("asa_character").assertIsDisplayed() }.isSuccess
         }
     }
 

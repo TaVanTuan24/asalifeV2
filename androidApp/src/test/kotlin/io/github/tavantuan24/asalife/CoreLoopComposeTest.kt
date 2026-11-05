@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -53,32 +55,37 @@ class CoreLoopComposeTest {
 
     @Test
     fun questToBow_purchaseEquipThenNewContainerRetainsState() {
-        waitForText("Số dư: 50 xu")
+        waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
-        waitForText("Số dư: 80 xu")
+        waitForText("Hôm nay đã nhận 30/100 xu")
         waitForText("Đã hoàn thành hôm nay")
         composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 80 xu")
         waitForText("Mũ beret")
         composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
         waitForText("Đã sở hữu")
+        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        waitForTag("equip_accessory_beret")
         composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo()
         waitForText("Đang mặc")
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Phụ kiện: Mũ beret")
+        waitForDescription("Mũ beret")
         scenario.recreate()
-        waitForText("Phụ kiện: Mũ beret")
+        waitForDescription("Mũ beret")
+        composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Số dư: 0 xu")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val before = runBlocking { snapshot(app) }
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitForDescription("Mũ beret")
+        composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Số dư: 0 xu")
-        waitForText("Phụ kiện: Mũ beret")
         val after = runBlocking { snapshot(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.rewardIds, after.rewardIds)
@@ -99,32 +106,35 @@ class CoreLoopComposeTest {
 
     @Test
     fun threeQuestsToOutfit_reopenKeepsSpriteAndZeroBalance() {
-        waitForText("Số dư: 50 xu")
+        waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Số dư: 80 xu")
+        waitForText("Hôm nay đã nhận 30/100 xu")
         composeRule.onNodeWithTag("complete_start_day").performClick()
-        waitForText("Số dư: 100 xu")
+        waitForText("Hôm nay đã nhận 50/100 xu")
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
-        waitForText("Số dư: 150 xu")
         waitForText("Hôm nay đã nhận 100/100 xu")
         waitForText("Đạt giới hạn")
         composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 150 xu")
         waitForText("Bộ đồ ngủ")
         composeRule.onNodeWithTag("buy_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 0 xu")
+        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        waitForTag("equip_outfit_pajama")
         composeRule.onNodeWithTag("equip_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("equip_outfit_pajama").performScrollTo()
         waitForText("Đang mặc")
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Trang phục: Bộ đồ ngủ")
+        waitForDescription("Bộ đồ ngủ")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitForDescription("Bộ đồ ngủ")
+        composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Số dư: 0 xu")
-        waitForText("Trang phục: Bộ đồ ngủ")
         val after = runBlocking { snapshot(app) }
         assertEquals(0L, after.balance)
         assertEquals(1L, after.sakuraQuantity)
@@ -143,15 +153,24 @@ class CoreLoopComposeTest {
     }
 
 
+    private fun waitForTag(tag: String) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag: " + tag)
+    }
+
     private fun waitForDescription(text: String) {
         val deadline = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            val found = runCatching { composeRule.onNodeWithContentDescription(text).assertIsDisplayed() }.isSuccess
-            if (found) return
+            if (composeRule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
         }
-        throw AssertionError("Missing description: " + text)
+        error("Missing description: " + text)
     }
 
     private fun waitForText(text: String) {

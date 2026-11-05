@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -100,7 +101,6 @@ class QuestShopUiTest {
                         message = "Chưa đủ xu",
                     ),
                     onBuy = {},
-                    onEquip = {},
                     onRetry = {},
                 )
             }
@@ -108,10 +108,10 @@ class QuestShopUiTest {
         composeRule.onAllNodesWithText("Đang mặc")[0].assertIsDisplayed()
         composeRule.onAllNodesWithText("Chưa đủ xu")[0].assertIsDisplayed()
         composeRule.onNodeWithText("Kho đồ").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Đang trang bị")[0].assertIsDisplayed()
         composeRule.onNodeWithTag("buy_accessory_beret").assertIsNotEnabled()
         composeRule.onNodeWithTag("buy_outfit_pajama").assertIsNotEnabled()
-        composeRule.onNodeWithTag("equip_accessory_beret").assertIsNotEnabled()
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("equip_accessory_beret").fetchSemanticsNodes().isEmpty())
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("Trang bị").fetchSemanticsNodes().isEmpty())
         val buyBounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((buyBounds.bottom - buyBounds.top) >= 48.dp)
         var retries = 0
@@ -129,7 +129,6 @@ class QuestShopUiTest {
                         pendingPurchase = true,
                     ),
                     onBuy = {},
-                    onEquip = {},
                     onRetry = { retries += 1 },
                 )
             }
@@ -147,14 +146,14 @@ class QuestShopUiTest {
         composeRule.onNodeWithText("Không thể tải nhiệm vụ. Vui lòng thử lại.").assertIsDisplayed()
         composeRule.onNodeWithText("Thử lại").assertIsEnabled()
         composeRule.activity.setContent {
-            AsaTheme { ShopScreen(ShopUiState.Empty(50L), {}, {}, {}) }
+            AsaTheme { ShopScreen(ShopUiState.Empty(50L), {}, {}) }
         }
         composeRule.onNodeWithText("Chưa có vật phẩm đang bán.").assertIsDisplayed()
     }
 
     @Test
     fun dayChangesWhileVisible_refreshQuestRowsWithoutRestart() {
-        waitForText("Số dư: 50 xu")
+        waitForTag("home_menu")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
@@ -181,6 +180,16 @@ class QuestShopUiTest {
         waitForText("Ngày 2026-11-03")
         waitForText("Đã hoàn thành hôm nay")
         waitForText("Đạt giới hạn")
+    }
+
+    private fun waitForTag(tag: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag: " + tag)
     }
 
     private fun waitForText(text: String) {

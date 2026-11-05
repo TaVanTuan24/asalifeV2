@@ -19,9 +19,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
-import io.github.tavantuan24.asalife.app.Chat
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.app.Home
+import io.github.tavantuan24.asalife.app.House
 import io.github.tavantuan24.asalife.app.Inventory
 import io.github.tavantuan24.asalife.app.Quests
 import io.github.tavantuan24.asalife.app.Shop
@@ -65,12 +65,16 @@ class NavigationTest {
         waitUntilText("Kho đồ")
         composeRule.onNodeWithTag("tab_shop").performClick()
         assertEquals(1, routeCount<Shop>())
-        openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
-        openTab("tab_chat", "Asa sẽ trò chuyện cùng bạn trong bản cập nhật sau.", "Bắt đầu trò chuyện")
-        assertEquals(1, routeCount<Chat>())
+        assertTrue(composeRule.onAllNodesWithTag("tab_chat").fetchSemanticsNodes().isEmpty())
+        openTab("tab_house", "Nhà của Asa đang được xây. Tính năng này đang phát triển.", "Xem nhà")
+        openTab("tab_house", "Nhà của Asa đang được xây. Tính năng này đang phát triển.", "Xem nhà")
+        assertEquals(1, routeCount<House>())
         composeRule.onNodeWithText("Tính năng chưa khả dụng trong phiên bản này.").assertIsDisplayed()
+        composeRule.onNodeWithText("đang phát triển", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_fab").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -94,18 +98,18 @@ class NavigationTest {
     @Test
     fun alarmBack_returnsToExistingHome() {
         waitForHome()
-        composeRule.onNodeWithText("Báo thức").performClick()
+        openHomeDestination("open_alarms")
         composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
-        composeRule.onNodeWithText("Báo thức").performClick()
+        openHomeDestination("open_alarms")
         waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
         pressSystemBack()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         assertFalse(composeRule.activity.isFinishing)
     }
@@ -113,18 +117,18 @@ class NavigationTest {
     @Test
     fun settingsBack_returnsToExistingHome() {
         waitForHome()
-        composeRule.onNodeWithText("Cài đặt").performClick()
+        openHomeDestination("open_settings")
         composeRule.onNodeWithText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
-        composeRule.onNodeWithText("Cài đặt").performClick()
+        openHomeDestination("open_settings")
         waitUntilText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.")
         pressSystemBack()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         assertFalse(composeRule.activity.isFinishing)
     }
@@ -136,7 +140,7 @@ class NavigationTest {
         waitUntilText("Kho đồ")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
         assertFalse(composeRule.activity.isFinishing)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
@@ -149,20 +153,20 @@ class NavigationTest {
         waitForHome()
         val density = composeRule.density.density
         applyStatusBar((24f * density).toInt())
-        composeRule.onNodeWithText("Báo thức").performClick()
+        openHomeDestination("open_alarms")
         waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
         val withInset = topBarHeight()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
         applyStatusBar(0)
-        composeRule.onNodeWithText("Cài đặt").performClick()
+        openHomeDestination("open_settings")
         waitUntilText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.")
         val withoutInset = topBarHeight()
         org.junit.Assert.assertEquals(withInset, withoutInset, 1f)
         org.junit.Assert.assertEquals(64f, withInset, 1f)
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
     }
 
     @Test
@@ -170,7 +174,7 @@ class NavigationTest {
         waitForHome()
         val density = composeRule.density.density
         applyStatusBar((24f * density).toInt())
-        composeRule.onNodeWithTag("open_inventory").performClick()
+        openHomeDestination("open_inventory")
         waitUntilText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
         assertEquals(1, routeCount<Inventory>())
@@ -179,7 +183,7 @@ class NavigationTest {
         waitForHome()
         assertEquals(1, routeCount<Home>())
         assertEquals(0, routeCount<Inventory>())
-        composeRule.onNodeWithTag("open_inventory").performClick()
+        openHomeDestination("open_inventory")
         waitUntilText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         assertEquals(1, routeCount<Inventory>())
         pressSystemBack()
@@ -241,6 +245,11 @@ class NavigationTest {
         return (bounds.bottom - bounds.top).value
     }
 
+    private fun openHomeDestination(tag: String) {
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag(tag).performClick()
+    }
+
     private fun openTab(tag: String, body: String, action: String) {
         composeRule.onNodeWithTag(tag).performClick()
         composeRule.onNodeWithText(body).assertIsDisplayed()
@@ -270,8 +279,10 @@ class NavigationTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+            if (composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty()
+            ) {
+                composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
                 return
             }
         }

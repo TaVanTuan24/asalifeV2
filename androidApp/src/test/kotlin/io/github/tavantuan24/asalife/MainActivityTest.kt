@@ -2,9 +2,12 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
@@ -35,11 +38,15 @@ class MainActivityTest {
     @Test
     fun launch_showsPersistedProfileFiftyCoinsAndAsa() {
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
-        composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isEmpty())
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Báo thức").assertIsDisplayed()
-        composeRule.onNodeWithText("Cài đặt").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithContentDescription("Báo thức").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 50 xu")
+        composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
         assertGiftCount(1)
     }
 
@@ -48,9 +55,21 @@ class MainActivityTest {
         waitForHome()
         composeRule.activityRule.scenario.recreate()
         waitForHome()
-        composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Số dư: 50 xu")
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
         assertGiftCount(1)
+    }
+
+    private fun waitForText(text: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        throw AssertionError("Missing text: " + text + "\n" + composeRule.onRoot(useUnmergedTree = true).printToString())
     }
 
     private fun waitForHome() {
@@ -60,8 +79,8 @@ class MainActivityTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithText("Xin chào, Bạn!").assertIsDisplayed()
+            if (composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
                 return
             }
         }

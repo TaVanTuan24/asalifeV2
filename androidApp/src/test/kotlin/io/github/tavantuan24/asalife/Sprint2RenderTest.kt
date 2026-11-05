@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -66,7 +67,8 @@ class Sprint2RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showHome(true, 1.5f)
-        composeRule.onNodeWithText("Mở kho đồ").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithContentDescription("Kho đồ").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_home_bubble_dark_large_font.png")
     }
 
@@ -181,7 +183,6 @@ class Sprint2RenderTest {
                     ShopScreen(
                         state = ShopUiState.Content(500L, items, emptyList(), CompanionEquipment(), null, null, null, false, ShopCategory.ALL),
                         onBuy = {},
-                        onEquip = {},
                         onRetry = {},
                         modifier = Modifier.fillMaxSize(),
                     )

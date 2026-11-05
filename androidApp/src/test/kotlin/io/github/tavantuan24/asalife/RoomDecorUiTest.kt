@@ -81,7 +81,6 @@ class RoomDecorUiTest {
         composeRule.waitForIdle()
         decorations.forEach { decor ->
             composeRule.onNodeWithContentDescription("Đồ trang trí " + decor.name).assertIsDisplayed()
-            composeRule.onNodeWithText("Trang trí: " + decor.name).assertIsDisplayed()
         }
     }
 }

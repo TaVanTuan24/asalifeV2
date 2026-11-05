@@ -8,6 +8,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,7 +66,7 @@ class CharacterInteractionUiTest {
 
     @Test
     fun tapAsa_showsVietnameseBubbleByNextFrameWhileWriterIsHeld() {
-        waitForText("Xin chào, Bạn!")
+        waitForHome()
         val app = app()
         val before = runBlocking {
             val db = app.ownedContainer.database
@@ -112,7 +113,7 @@ class CharacterInteractionUiTest {
 
     @Test
     fun successiveTaps_rotateVisibleLinesWithoutImmediateRepeat() {
-        waitForText("Xin chào, Bạn!")
+        waitForHome()
         val lines = listOf(
             "Mình ở đây, cùng bạn nhé!",
             "Hôm nay mình cùng cố gắng từng chút nhé!",
@@ -128,12 +129,12 @@ class CharacterInteractionUiTest {
             assertNotEquals(previous, line)
             previous = line
         }
-        composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
+        kotlin.test.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
     fun zeroScaleAndReducedMotion_keepStaticArtAndImmediateBubble() {
-        waitForText("Xin chào, Bạn!")
+        waitForHome()
         setDurationScale(0f)
         val frozen = sampleAfter(400)
         assertEquals(AsaMotionFrame.Still.encodedSample(), frozen.first)
@@ -148,7 +149,7 @@ class CharacterInteractionUiTest {
 
     @Test
     fun leavingCharacterSurface_stopsMotionAndResumeUsesCurrentTime() {
-        waitForText("Xin chào, Bạn!")
+        waitForHome()
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("asa_character").performClick()
         composeRule.waitForIdle()
@@ -163,7 +164,7 @@ class CharacterInteractionUiTest {
         app().epochMillis = Instant.parse("2026-11-04T07:00:00Z").toEpochMilliseconds()
         app().appContainer.notifyTimeChanged()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForText("Xin chào, Bạn!")
+        waitForHome()
         composeRule.onNodeWithContentDescription("Asa đang buồn ngủ.", substring = true).assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Mình ở đây, cùng bạn nhé!").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Bạn đã hoàn thành một việc rồi, giỏi lắm!").fetchSemanticsNodes().isEmpty())
@@ -202,6 +203,16 @@ class CharacterInteractionUiTest {
             Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
             null,
         )
+    }
+
+    private fun waitForHome() {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Home was not shown")
     }
 
     private fun waitForText(text: String) {

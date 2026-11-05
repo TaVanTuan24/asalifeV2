@@ -111,11 +111,11 @@ class ShopInventoryUiTest {
 
     @Test
     fun inventory_showsOwnedWornDecoratedFoodAndEmptyStates() {
-        waitForText("Xin chào, Bạn!")
+        waitForTag("home_menu")
         openInventory()
         waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         composeRule.onNodeWithTag("inventory_back").performClick()
-        waitForText("Xin chào, Bạn!")
+        waitForTag("home_menu")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -139,9 +139,10 @@ class ShopInventoryUiTest {
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Số dư: 80 xu")
+        waitForText("Hôm nay đã nhận 30/100 xu")
         sql("CREATE TRIGGER abort_purchase BEFORE INSERT ON wallet_transactions BEGIN SELECT RAISE(ABORT, 'purchase blocked'); END")
         openShop()
+        waitForText("Số dư: 80 xu")
         composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
         waitForText("Giao dịch trước chưa được xác nhận. Chọn Thử lại để kiểm tra trước khi mua tiếp.")
         composeRule.onNodeWithTag("buy_food_bento").performScrollTo().assertIsNotEnabled()
@@ -157,7 +158,7 @@ class ShopInventoryUiTest {
 
     @Test
     fun consumeRapidTaps_andPendingRetryUseOnePersistedOperation() {
-        waitForText("Xin chào, Bạn!")
+        waitForTag("home_menu")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -330,6 +331,9 @@ class ShopInventoryUiTest {
     }
 
     private fun openInventory() {
+        if (composeRule.onAllNodesWithTag("open_inventory").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag("home_menu").performClick()
+        }
         composeRule.onNodeWithTag("open_inventory", useUnmergedTree = true).performClick()
         waitForText("Kho đồ")
     }
@@ -380,6 +384,16 @@ class ShopInventoryUiTest {
         val db = app().ownedContainer.database
         val userId = db.profileDao().findProfile()!!.id
         db.inventoryDao().quantity(userId, "food_bento") ?: 0L
+    }
+
+    private fun waitForTag(tag: String) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag: " + tag)
     }
 
     private fun waitForText(text: String) {
