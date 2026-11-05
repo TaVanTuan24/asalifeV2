@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.datetime)
     implementation(libs.compose.components.resources)
     implementation(libs.core.ktx)
+    implementation(libs.lifecycle.process)
     implementation(libs.coroutines.android)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)

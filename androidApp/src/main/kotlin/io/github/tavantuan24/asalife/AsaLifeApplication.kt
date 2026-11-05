@@ -11,6 +11,7 @@ import io.github.tavantuan24.asalife.alarm.mirrorDirectBoot
 import io.github.tavantuan24.asalife.alarm.reconcileHoldingLock
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
+import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
+    val floatingAsaHub: FloatingAsaHub = FloatingAsaHub()
     private var owned: AndroidAppContainer? = null
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

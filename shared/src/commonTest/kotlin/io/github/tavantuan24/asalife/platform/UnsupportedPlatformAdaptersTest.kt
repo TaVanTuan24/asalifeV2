@@ -1,9 +1,11 @@
 package io.github.tavantuan24.asalife.platform
 
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 class UnsupportedPlatformAdaptersTest {
@@ -32,6 +34,7 @@ class UnsupportedPlatformAdaptersTest {
             assertTrue(result is OverlayResult.Unsupported)
             assertEquals(reason, (result as OverlayResult.Unsupported).reason)
             overlay.disable()
+            assertEquals(FloatingAsaPhase.OFF, overlay.state().first().phase)
         }
     }
 

@@ -137,7 +137,7 @@ Not in this sprint: onboarding, quests, wallet commands, shop, inventory, alarms
 
 Real alarms, as specified in `docs/plans/SPRINT_3_PLAN.md`. Room schema is version 5 (alarms, sessions, misses, and reward claims), with a tested migration from version 4. The repository accepts at most 10 alarms and rejects the 11th.
 
-Exact alarms use `SCHEDULE_EXACT_ALARM` only after a consent screen, then `AlarmManager.setAlarmClock`. Denial, or a `SecurityException`, falls back to `setAndAllowWhileIdle`. That alarm can be late, and on API 31+ it may only be allowed to post a notification. The list and the consent screen say so. “Đã đặt chính xác” appears only when exact scheduling is actually granted. `USE_EXACT_ALARM`, an accessibility service, and overlay permission are not used. See `docs/alarms.md`.
+Exact alarms use `SCHEDULE_EXACT_ALARM` only after a consent screen, then `AlarmManager.setAlarmClock`. Denial, or a `SecurityException`, falls back to `setAndAllowWhileIdle`. That alarm can be late, and on API 31+ it may only be allowed to post a notification. The list and the consent screen say so. “Đã đặt chính xác” appears only when exact scheduling is actually granted. `USE_EXACT_ALARM` and an accessibility service are not used. Sprint 3 did not request overlay permission. See `docs/alarms.md`.
 
 Snooze is 5 minutes, at most 3 times. A ring stops after 10 minutes, both in the process and with an AlarmManager timeout. Dismiss from a ring, or while a snooze is still pending after the alarm has rung, pays the daily wake reward once when there were at most 3 snoozes. A fourth snooze, a timeout, a missed alarm, or an alarm created or edited less than 5 minutes before it rings pays nothing. Exactly 5 minutes is eligible. A manual clock change onto a new local day still pays that new day once. A powered-off miss posts “Báo thức bị lỡ”, does not catch up the ring, and arms the next occurrence. After a fire, the next occurrence is armed even if the process stays alive.
 
@@ -147,11 +147,23 @@ Nearest-neighbor filtering is used for every integer sprite scale. Smoothing is 
 
 A catalog refund that would overflow `Long` clamps to `Long.MAX_VALUE`, so the migrated database can still open. Eaten units count as the oldest purchased units first.
 
-Host verification expects 176 shared tests and 67 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+Sprint 3 host verification required 176 shared tests and 67 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
 
 Gate 3 on a locked screen, Doze, reboot, a full-screen-intent revoke, and airplane mode has not been run here. There is no device in this environment. That part of Gate 3 is pending hardware.
 
+## Sprint 4
+
+Floating Asa, as specified in `docs/plans/SPRINT_4_PLAN.md`. Room schema is version 6. `Migration5To6` adds `floatingAsaEnabled` (default off), `bubbleSize`, `bubbleEdge`, and `bubbleYFraction` to `app_settings`. Existing rows stay.
+
+The bubble is off until the user turns it on in Settings, reads the Vietnamese explanation, and grants “Display over other apps” (`SYSTEM_ALERT_WINDOW` via `Settings.ACTION_MANAGE_OVERLAY_PERMISSION`). Declining or revoking that permission does not crash the app, and Home, quests, shop, and alarms keep working. There is no Accessibility Service and no screen reading. The bubble is not shown on the lock screen: screen off hides it, and unlock shows it again only while it is still enabled and permitted.
+
+The drawing window is a foreground service of type `specialUse`, with a persistent low-importance notification. `POST_NOTIFICATIONS` is requested when the bubble is turned on. If that permission is denied, the bubble still runs and can be hidden or stopped from the bubble or from Settings. Before a Play release, the special-use foreground service must be declared in Play Console with the same subtype text as the manifest property `android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, plus a demo video. That console step is not part of this code change.
+
+The bubble does not start after reboot or an app update. It starts only when the user opens AsaLife and the saved toggle is on and the overlay permission is still granted. It hides while AsaLife is in the foreground and comes back when the app is in the background, unless the user chose Hide. Tap opens Open app, Quests, Alarms, Hide, and Stop. A tap does not change the coin ledger. Size (72/96/128 dp) and the saved edge plus vertical fraction are restored and clamped to the current screen, rotation, and insets.
+
+Host verification expects 199 shared tests and 84 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles. It covers the state machine, position clamp, migration, consent UI, service window flags, manifest (including the absence of an accessibility service), notification actions, quick actions, ledger unchanged, no boot auto-start, and foreground hide. Gate 4 items that need a real phone are still pending. There is no device in this environment.
+
 ## Next
 
-Overlay, chat, and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service.
+Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above.
 

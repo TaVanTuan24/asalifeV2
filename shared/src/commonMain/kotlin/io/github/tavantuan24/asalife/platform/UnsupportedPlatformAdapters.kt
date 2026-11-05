@@ -1,5 +1,9 @@
 package io.github.tavantuan24.asalife.platform
 
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
 class UnsupportedAlarmScheduler(
     private val reason: UnsupportedReason,
 ) : AlarmScheduler {
@@ -24,6 +28,8 @@ class UnsupportedOverlayController(
     override suspend fun enable(): OverlayResult = OverlayResult.Unsupported(reason)
 
     override suspend fun disable() = Unit
+
+    override fun state(): Flow<FloatingAsaState> = flowOf(FloatingAsaState())
 }
 
 class UnsupportedSpeechEngine(
