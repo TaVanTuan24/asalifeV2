@@ -146,7 +146,7 @@ class FloatingAsaViewModel(
         viewModelScope.launch {
             val id = userId ?: return@launch
             val current = preferences.read(id)
-            preferences.setPlacement(id, size, current.edge, current.yFraction)
+            preferences.setPlacement(id, size, current.xFraction, current.yFraction)
             _state.update { it.copy(size = size) }
         }
     }

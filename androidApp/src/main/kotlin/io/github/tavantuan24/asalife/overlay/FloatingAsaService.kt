@@ -22,7 +22,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.domain.overlay.BubbleActionResult
-import io.github.tavantuan24.asalife.domain.overlay.BubbleAnchor
+import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
+import io.github.tavantuan24.asalife.domain.overlay.BubbleFreePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickActions
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
@@ -67,7 +68,7 @@ class FloatingAsaService : Service() {
             windowManager = windowManager,
             lifecycleOwner = OverlayLifecycleOwner(),
             onRevoked = { revoke() },
-            onSnapped = { anchor -> persist(anchor) },
+            onPlaced = { position -> persist(position) },
             onTap = { onBubbleTap() },
             onAction = { action -> onQuickAction(action) },
         )
@@ -149,18 +150,19 @@ class FloatingAsaService : Service() {
         userId = profile.id
         val prefs = container.overlayPreferences.read(profile.id)
         host.ui.size = prefs.size
-        host.ui.edge = prefs.edge
-        host.anchor = BubbleAnchor(prefs.edge, prefs.yFraction)
+        host.freePosition = BubbleFreePosition(prefs.xFraction, prefs.yFraction)
+        host.ui.edge = if (prefs.xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
         showIfAllowed()
         refreshNotification()
         container.overlayPreferences.observe(profile.id).collect { updated ->
             val sizeChanged = host.ui.size != updated.size
             host.ui.size = updated.size
-            if (updated.edge != host.anchor.edge || updated.yFraction != host.anchor.yFraction) {
-                host.anchor = BubbleAnchor(updated.edge, updated.yFraction)
-                host.ui.edge = updated.edge
+            val moved = updated.xFraction != host.freePosition.xFraction || updated.yFraction != host.freePosition.yFraction
+            if (moved) {
+                host.freePosition = BubbleFreePosition(updated.xFraction, updated.yFraction)
+                host.ui.edge = if (updated.xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
             }
-            if (sizeChanged || host.isAttached()) host.relayout()
+            if (sizeChanged || moved || host.isAttached()) host.relayout()
         }
     }
 
@@ -208,11 +210,11 @@ class FloatingAsaService : Service() {
         stopSelf()
     }
 
-    private fun persist(anchor: BubbleAnchor) {
+    private fun persist(position: BubbleFreePosition) {
         val id = userId ?: return
         val app = application as? AsaLifeApplication ?: return
         scope.launch {
-            app.ownedContainer.overlayPreferences.setPlacement(id, host.ui.size, anchor.edge, anchor.yFraction)
+            app.ownedContainer.overlayPreferences.setPlacement(id, host.ui.size, position.xFraction, position.yFraction)
         }
     }
 

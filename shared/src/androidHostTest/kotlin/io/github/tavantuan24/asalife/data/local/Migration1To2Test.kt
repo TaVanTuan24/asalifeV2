@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
 import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import io.github.tavantuan24.asalife.data.local.migration.Migration4To5
 import io.github.tavantuan24.asalife.data.local.migration.Migration5To6
+import io.github.tavantuan24.asalife.data.local.migration.Migration6To7
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlin.test.assertEquals
@@ -102,7 +103,7 @@ class Migration1To2Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6)
+            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7)
             .build()
         try {
             broken.profileDao().profileCount()

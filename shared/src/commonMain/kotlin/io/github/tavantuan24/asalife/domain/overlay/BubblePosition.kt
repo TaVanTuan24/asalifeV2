@@ -37,6 +37,11 @@ data class BubbleAnchor(
     val yFraction: Float,
 )
 
+data class BubbleFreePosition(
+    val xFraction: Float,
+    val yFraction: Float,
+)
+
 data class BubblePoint(
     val x: Int,
     val y: Int,
@@ -51,6 +56,7 @@ data class BubbleBounds(
 
 object BubblePosition {
     const val DEFAULT_Y_FRACTION = 0.5f
+    const val UNSET_X_FRACTION = -1f
 
     fun bounds(bubblePx: Int, screen: BubbleScreen): BubbleBounds {
         val bubble = bubblePx.coerceAtLeast(0)
@@ -73,18 +79,31 @@ object BubblePosition {
         )
     }
 
+    fun toFree(x: Int, y: Int, bubblePx: Int, screen: BubbleScreen): BubbleFreePosition {
+        val point = clamp(x, y, bubblePx, screen)
+        val box = bounds(bubblePx, screen)
+        return BubbleFreePosition(
+            xFraction = fraction(point.x, box.minX, box.maxX),
+            yFraction = fraction(point.y, box.minY, box.maxY),
+        )
+    }
+
+    fun restoreFree(position: BubbleFreePosition, bubblePx: Int, screen: BubbleScreen): BubblePoint {
+        val box = bounds(bubblePx, screen)
+        val x = box.minX + ((box.maxX - box.minX) * position.xFraction.coerceIn(0f, 1f)).roundToInt()
+        val y = box.minY + ((box.maxY - box.minY) * position.yFraction.coerceIn(0f, 1f)).roundToInt()
+        return clamp(x, y, bubblePx, screen)
+    }
+
+    fun legacyXFraction(edge: BubbleEdge): Float = if (edge == BubbleEdge.LEFT) 0f else 1f
+
+    @Deprecated("Dragging no longer snaps to an edge. Kept for migration and older tests.")
     fun snapToEdge(x: Int, y: Int, bubblePx: Int, screen: BubbleScreen): BubbleAnchor {
         val point = clamp(x, y, bubblePx, screen)
         val box = bounds(bubblePx, screen)
         val center = point.x + bubblePx.coerceAtLeast(0) / 2
         val edge = if (center < screen.widthPx.coerceAtLeast(0) / 2) BubbleEdge.LEFT else BubbleEdge.RIGHT
-        val span = box.maxY - box.minY
-        val fraction = if (span <= 0) {
-            0f
-        } else {
-            (point.y - box.minY).toFloat() / span.toFloat()
-        }
-        return BubbleAnchor(edge, fraction.coerceIn(0f, 1f))
+        return BubbleAnchor(edge, fraction(point.y, box.minY, box.maxY))
     }
 
     fun restore(anchor: BubbleAnchor, bubblePx: Int, screen: BubbleScreen): BubblePoint {
@@ -93,6 +112,12 @@ object BubblePosition {
         val y = box.minY + ((box.maxY - box.minY) * fraction).roundToInt()
         val x = if (anchor.edge == BubbleEdge.LEFT) box.minX else box.maxX
         return clamp(x, y, bubblePx, screen)
+    }
+
+    private fun fraction(value: Int, min: Int, max: Int): Float {
+        val span = max - min
+        if (span <= 0) return 0f
+        return ((value - min).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     }
 
     private fun axis(length: Int, startInset: Int, endInset: Int, bubble: Int): Pair<Int, Int> {

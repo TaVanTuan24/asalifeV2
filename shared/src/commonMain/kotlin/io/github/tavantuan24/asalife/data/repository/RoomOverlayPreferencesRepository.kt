@@ -23,11 +23,11 @@ class RoomOverlayPreferencesRepository(
         database.settingsDao().setFloatingAsaEnabled(userId, enabled)
     }
 
-    override suspend fun setPlacement(userId: String, size: BubbleSize, edge: BubbleEdge, yFraction: Float) {
+    override suspend fun setPlacement(userId: String, size: BubbleSize, xFraction: Float, yFraction: Float) {
         database.settingsDao().setBubblePlacement(
             userId = userId,
             size = size.name,
-            edge = edge.name,
+            xFraction = xFraction.coerceIn(0f, 1f).toDouble(),
             yFraction = yFraction.coerceIn(0f, 1f).toDouble(),
         )
     }
@@ -42,5 +42,8 @@ private fun OverlayPreferenceRow?.toPreferences(): OverlayPreferences {
         edge = edge,
         yFraction = bubbleYFraction.toFloat().coerceIn(0f, 1f).takeUnless { it.isNaN() }
             ?: BubblePosition.DEFAULT_Y_FRACTION,
+        xFraction = bubbleXFraction.toFloat().let { stored ->
+            if (stored < 0f || stored.isNaN()) BubblePosition.legacyXFraction(edge) else stored.coerceIn(0f, 1f)
+        },
     )
 }

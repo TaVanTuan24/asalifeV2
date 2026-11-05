@@ -10,6 +10,7 @@ data class OverlayPreferences(
     val size: BubbleSize = BubbleSize.M,
     val edge: BubbleEdge = BubbleEdge.RIGHT,
     val yFraction: Float = BubblePosition.DEFAULT_Y_FRACTION,
+    val xFraction: Float = BubblePosition.legacyXFraction(BubbleEdge.RIGHT),
 )
 
 interface OverlayPreferencesRepository {
@@ -19,5 +20,5 @@ interface OverlayPreferencesRepository {
 
     suspend fun setEnabled(userId: String, enabled: Boolean)
 
-    suspend fun setPlacement(userId: String, size: BubbleSize, edge: BubbleEdge, yFraction: Float)
+    suspend fun setPlacement(userId: String, size: BubbleSize, xFraction: Float, yFraction: Float)
 }

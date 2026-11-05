@@ -27,7 +27,7 @@ interface SettingsDao {
 
     @Query(
         """
-        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction
+        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction
         FROM app_settings WHERE userId = :userId
         """,
     )
@@ -35,7 +35,7 @@ interface SettingsDao {
 
     @Query(
         """
-        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction
+        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction
         FROM app_settings WHERE userId = :userId
         """,
     )
@@ -47,9 +47,9 @@ interface SettingsDao {
     @Query(
         """
         UPDATE app_settings
-        SET bubbleSize = :size, bubbleEdge = :edge, bubbleYFraction = :yFraction
+        SET bubbleSize = :size, bubbleXFraction = :xFraction, bubbleYFraction = :yFraction
         WHERE userId = :userId
         """,
     )
-    suspend fun setBubblePlacement(userId: String, size: String, edge: String, yFraction: Double)
+    suspend fun setBubblePlacement(userId: String, size: String, xFraction: Double, yFraction: Double)
 }
