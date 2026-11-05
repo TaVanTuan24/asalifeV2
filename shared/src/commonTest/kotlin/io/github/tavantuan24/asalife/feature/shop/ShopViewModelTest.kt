@@ -260,7 +260,7 @@ class ShopViewModelTest {
                 override suspend fun equip(userId: String, itemId: String) = EquipResult.Equipped
             }
             val time = TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })
-            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), EquipItemUseCase(companion), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
+            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
             runCurrent()
             assertEquals(emptyList<String>(), calls)
             viewModel.retry()
@@ -310,7 +310,7 @@ class ShopViewModelTest {
                 override suspend fun equip(userId: String, itemId: String) = EquipResult.Equipped
             }
             val time = TimeEnvironment(object : Clock { override fun now() = Instant.parse("2026-11-03T12:00:00Z") }, TimeZoneProvider { TimeZone.UTC })
-            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), EquipItemUseCase(companion), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
+            val viewModel = ShopViewModel(profiles, shops, PurchaseItemUseCase(shops), ObserveWalletUseCase(wallet), handle, AsaInteractionController(time))
             runCurrent()
             assertEquals(ShopUiState.Error, viewModel.state.value)
             assertEquals(emptyList<String>(), calls)
@@ -357,7 +357,6 @@ class ShopViewModelTest {
             profiles,
             shops,
             PurchaseItemUseCase(shops),
-            EquipItemUseCase(companion),
             ObserveWalletUseCase(wallet),
             handle,
             AsaInteractionController(

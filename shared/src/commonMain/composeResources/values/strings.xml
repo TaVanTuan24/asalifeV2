@@ -199,4 +199,22 @@
     <string name="overlay_notification_stop">Tắt Asa nổi</string>
     <string name="overlay_notification_show">Hiện lại</string>
     <string name="overlay_channel">Asa nổi</string>
+    <string name="tab_house">Nhà</string>
+    <string name="tab_house_icon">Biểu tượng nhà</string>
+    <string name="house_building">Nhà của Asa đang được xây. Tính năng này đang phát triển.</string>
+    <string name="house_action">Xem nhà</string>
+    <string name="home_menu">Mở menu</string>
+    <string name="home_menu_close">Đóng menu</string>
+    <string name="chat_coming_soon">Sắp ra mắt</string>
+    <string name="chat_close">Đóng</string>
+    <string name="quest_done">Đã xong</string>
+    <string name="quest_reward_chip">+%1$s xu</string>
+    <string name="quest_progress_done">Đã hoàn thành</string>
+    <string name="quest_progress_open">Chưa hoàn thành</string>
+    <string name="shop_tab_wearables">Trang phục</string>
+    <string name="shop_badge_placed">Đang đặt</string>
+    <string name="shop_buy_name">Mua %1$s</string>
+    <string name="shop_owned_reason">Đã sở hữu %1$s</string>
+    <string name="shop_insufficient_reason">Chưa đủ xu để mua %1$s</string>
+    <string name="shop_food_count">×%1$s</string>
 </resources>

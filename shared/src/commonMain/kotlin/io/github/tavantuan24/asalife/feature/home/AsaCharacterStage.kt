@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +24,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -38,6 +42,8 @@ import io.github.tavantuan24.asalife.art.AsaRoom
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.resources.Res
+import kotlin.math.PI
+import kotlin.math.sin
 import io.github.tavantuan24.asalife.resources.asa_eating_description
 import io.github.tavantuan24.asalife.resources.asa_tap_action
 import kotlin.coroutines.coroutineContext
@@ -69,6 +75,7 @@ fun AsaCharacterStage(
     eyewearAssetKey: String? = null,
     eyewearName: String? = null,
     decorations: List<EquippedDecoration> = emptyList(),
+    immersive: Boolean = false,
 ) {
     val expression = presentation.animation.expression
     val eatingKey = presentation.animation.eatingAssetKey
@@ -83,46 +90,80 @@ fun AsaCharacterStage(
     }
     val description = listOf(action, stateText, eating, worn.takeIf { it.isNotBlank() }).filterNotNull().joinToString(". ")
     val roomHeight = if (compact) 220.dp else 420.dp
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        presentation.bubbleLine?.let { line ->
-            DialogueBubble(line)
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("asa_character")
-                .clickable(onClick = onTap, role = Role.Button)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = description
-                },
+    val parallaxX = if (immersive && motionAllowed && motion.elapsed > 0L) {
+        (sin((motion.elapsed % 4_000L) / 4_000.0 * 2.0 * PI) * 6.0).dp
+    } else {
+        0.dp
+    }
+    val stageModifier = if (immersive) modifier.fillMaxSize() else modifier.fillMaxWidth()
+    Box(stageModifier) {
+        Column(
+            modifier = if (immersive) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            MotionSample(motion)
-            Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
-            AsaRoom(
-                decorationAssetKey = decorationAssetKey,
-                decorations = decorations,
-                modifier = Modifier.fillMaxWidth().height(roomHeight),
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    AsaCharacter(
-                        expression = expression,
-                        outfitAssetKey = outfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
-                        accessoryAssetKey = accessoryAssetKey,
-                        eyewearAssetKey = eyewearAssetKey,
-                        contentDescription = description,
-                        eatingAssetKey = eatingKey,
-                        decorative = true,
-                        elapsedReader = { motion.elapsed },
-                        motionAllowed = motionAllowed,
-                        phase = presentation.animation.phase,
-                        modifier = Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.86f),
-                    )
+            if (!immersive) {
+                presentation.bubbleLine?.let { line ->
+                    DialogueBubble(line)
                 }
             }
-            if (presentation.animation.phase == AsaReactionPhase.EATING) {
-                Box(Modifier.testTag("asa_eating").size(48.dp))
+            Box(
+                modifier = Modifier
+                    .then(if (immersive) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                    .heightIn(min = 48.dp)
+                    .testTag("asa_character")
+                    .clickable(onClick = onTap, role = Role.Button)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = description
+                    },
+            ) {
+                MotionSample(motion)
+                Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
+                AsaRoom(
+                    decorationAssetKey = decorationAssetKey,
+                    decorations = decorations,
+                    modifier = if (immersive) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(roomHeight),
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        if (immersive) {
+                            Canvas(
+                                Modifier
+                                    .fillMaxWidth(0.42f)
+                                    .height(18.dp)
+                                    .padding(bottom = 6.dp),
+                            ) {
+                                drawOval(Color.Black.copy(alpha = 0.18f))
+                            }
+                        }
+                        AsaCharacter(
+                            expression = expression,
+                            outfitAssetKey = outfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                            accessoryAssetKey = accessoryAssetKey,
+                            eyewearAssetKey = eyewearAssetKey,
+                            contentDescription = description,
+                            eatingAssetKey = eatingKey,
+                            decorative = true,
+                            elapsedReader = { motion.elapsed },
+                            motionAllowed = motionAllowed,
+                            phase = presentation.animation.phase,
+                            modifier = if (immersive) {
+                                Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.5f).offset(x = parallaxX)
+                            } else {
+                                Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.86f)
+                            },
+                        )
+                    }
+                }
+                if (presentation.animation.phase == AsaReactionPhase.EATING) {
+                    Box(Modifier.testTag("asa_eating").size(48.dp))
+                }
+            }
+        }
+        if (immersive) {
+            presentation.bubbleLine?.let { line ->
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 24.dp, end = 72.dp)) {
+                    DialogueBubble(line)
+                }
             }
         }
     }

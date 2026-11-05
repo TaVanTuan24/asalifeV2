@@ -20,6 +20,8 @@ sealed interface QuestsUiState {
         val quests: List<DailyQuest>,
         val busyQuestId: String?,
         val message: String?,
+        val earnedToday: Long = dailyEarned,
+        val maxToday: Long = dailyMaximum,
     ) : QuestsUiState
 }
 

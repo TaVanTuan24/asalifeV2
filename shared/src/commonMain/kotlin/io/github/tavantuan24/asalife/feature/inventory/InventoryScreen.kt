@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.inventory
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
+import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
@@ -37,6 +39,8 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.action_error
 import io.github.tavantuan24.asalife.resources.action_processing
 import io.github.tavantuan24.asalife.resources.back
+import io.github.tavantuan24.asalife.resources.coin_balance
+import io.github.tavantuan24.asalife.resources.coin_icon_description
 import io.github.tavantuan24.asalife.resources.consume_invalid_operation
 import io.github.tavantuan24.asalife.resources.consume_pending_explanation
 import io.github.tavantuan24.asalife.resources.decor_equip
@@ -67,6 +71,7 @@ import io.github.tavantuan24.asalife.resources.shop_category_food
 import io.github.tavantuan24.asalife.resources.shop_category_wearables
 import io.github.tavantuan24.asalife.resources.shop_invalid_item
 import io.github.tavantuan24.asalife.resources.shop_owned
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,6 +151,7 @@ fun InventoryScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            balanceOf(state)?.let { InventoryBalance(it) }
             noticeText(noticeOf(state))?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             if (pendingOf(state)) {
                 Text(stringResource(Res.string.consume_pending_explanation))
@@ -169,6 +175,28 @@ fun InventoryScreen(
             }
         }
     }
+}
+
+@Composable
+private fun InventoryBalance(balance: Long) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Image(
+            painter = painterResource(artDrawable("icon_asa_coin_256")),
+            contentDescription = stringResource(Res.string.coin_icon_description),
+            modifier = Modifier.size(28.dp),
+        )
+        Text(
+            text = stringResource(Res.string.coin_balance, balance.toString()),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("coin_balance"),
+        )
+    }
+}
+
+private fun balanceOf(state: InventoryUiState): Long? = when (state) {
+    is InventoryUiState.Content -> state.balance
+    is InventoryUiState.Empty -> state.balance
+    else -> null
 }
 
 @Composable

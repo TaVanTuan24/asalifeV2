@@ -171,6 +171,7 @@ class InventoryViewModel(
                 message = notice,
                 pendingConsumption = pending,
                 eating = eating,
+                balance = shop.balance,
             )
             return
         }

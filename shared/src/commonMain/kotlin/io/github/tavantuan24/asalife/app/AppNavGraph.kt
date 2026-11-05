@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -15,6 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,8 +37,9 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
-import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
+import io.github.tavantuan24.asalife.feature.home.HouseGlyph
+import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
 import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
@@ -47,12 +51,12 @@ import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.tab_chat_icon
 import io.github.tavantuan24.asalife.resources.tab_home_icon
+import io.github.tavantuan24.asalife.resources.tab_house_icon
 import io.github.tavantuan24.asalife.resources.tab_quests_icon
 import io.github.tavantuan24.asalife.resources.tab_shop_icon
-import io.github.tavantuan24.asalife.resources.tab_chat
 import io.github.tavantuan24.asalife.resources.tab_home
+import io.github.tavantuan24.asalife.resources.tab_house
 import io.github.tavantuan24.asalife.resources.tab_quests
 import io.github.tavantuan24.asalife.resources.tab_shop
 import org.jetbrains.compose.resources.painterResource
@@ -80,11 +84,14 @@ fun AppNavGraph(
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
                     TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home) }
                     TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests) }
                     TabItem(this, navController, destination, Shop, stringResource(Res.string.tab_shop), "tab_shop") { TabGlyph(TabGlyphKind.Shop) }
-                    TabItem(this, navController, destination, Chat, stringResource(Res.string.tab_chat), "tab_chat") { TabGlyph(TabGlyphKind.Chat) }
+                    TabItem(this, navController, destination, House, stringResource(Res.string.tab_house), "tab_house") { TabGlyph(TabGlyphKind.House) }
                 }
             }
         },
@@ -181,7 +188,6 @@ fun AppNavGraph(
                         profileRepository = container.profileRepository,
                         shopRepository = container.shopRepository,
                         purchaseItem = container.purchaseItem,
-                        equipItem = container.equipItem,
                         observeWallet = container.observeWallet,
                         savedStateHandle = entry.savedStateHandle,
                         character = container.character,
@@ -192,7 +198,6 @@ fun AppNavGraph(
                 ShopScreen(
                     state = state,
                     onBuy = viewModel::buy,
-                    onEquip = viewModel::equip,
                     onRetry = viewModel::retry,
                     onOpenInventory = {
                         navController.navigate(Inventory) { launchSingleTop = true }
@@ -245,7 +250,7 @@ fun AppNavGraph(
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                 )
             }
-            composable<Chat> { ChatScreen() }
+            composable<House> { HouseScreen() }
             composable<Alarms> {
                 AlarmsRoute(container = container, onBack = { navController.popBackStack() })
             }
@@ -361,7 +366,7 @@ private fun NavDestination?.isTab(): Boolean =
     this?.hasRoute<Home>() == true ||
         this?.hasRoute<Quests>() == true ||
         this?.hasRoute<Shop>() == true ||
-        this?.hasRoute<Chat>() == true
+        this?.hasRoute<House>() == true
 
 @Composable
 private fun <T : Any> TabItem(
@@ -377,7 +382,7 @@ private fun <T : Any> TabItem(
         is Home -> destination?.hasRoute<Home>() == true
         is Quests -> destination?.hasRoute<Quests>() == true
         is Shop -> destination?.hasRoute<Shop>() == true
-        is Chat -> destination?.hasRoute<Chat>() == true
+        is House -> destination?.hasRoute<House>() == true
         else -> false
     }
     with(rowScope) {
@@ -400,22 +405,30 @@ private fun <T : Any> TabItem(
     }
 }
 
-private enum class TabGlyphKind { Home, Quests, Shop, Chat }
+private enum class TabGlyphKind { Home, Quests, Shop, House }
 
 @Composable
 private fun TabGlyph(kind: TabGlyphKind) {
+    if (kind == TabGlyphKind.House) {
+        val description = stringResource(Res.string.tab_house_icon)
+        HouseGlyph(
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(24.dp).semantics { contentDescription = description },
+        )
+        return
+    }
     val name = when (kind) {
         TabGlyphKind.Home -> "icon_tab_home_256"
         TabGlyphKind.Quests -> "icon_tab_quests_256"
         TabGlyphKind.Shop -> "icon_tab_shop_256"
-        TabGlyphKind.Chat -> "icon_tab_chat_256"
+        TabGlyphKind.House -> "icon_tab_home_256"
     }
     val description = stringResource(
         when (kind) {
             TabGlyphKind.Home -> Res.string.tab_home_icon
             TabGlyphKind.Quests -> Res.string.tab_quests_icon
             TabGlyphKind.Shop -> Res.string.tab_shop_icon
-            TabGlyphKind.Chat -> Res.string.tab_chat_icon
+            TabGlyphKind.House -> Res.string.tab_house_icon
         },
     )
     Image(

@@ -106,6 +106,8 @@ class QuestsViewModelTest {
             viewModel.onResume()
             runCurrent()
             val content = viewModel.state.value as QuestsUiState.Content
+            assertEquals(0L, content.earnedToday)
+            assertEquals(30L, content.maxToday)
             repeat(10) { viewModel.onComplete("wake", "attempt-1", content.date) }
             runCurrent()
             assertEquals(listOf("attempt-1"), calls)
@@ -119,6 +121,8 @@ class QuestsViewModelTest {
             runCurrent()
             val updated = viewModel.state.value as QuestsUiState.Content
             assertEquals(80L, updated.balance)
+            assertEquals(30L, updated.earnedToday)
+            assertEquals(30L, updated.maxToday)
             assertTrue(updated.quests.single().completedToday)
             assertTrue(updated.quests.single().limitReached)
             assertFalse(updated.quests.single().canComplete)
