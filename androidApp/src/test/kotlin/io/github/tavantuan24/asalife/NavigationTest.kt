@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.printToString
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.Chat
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.Inventory
 import io.github.tavantuan24.asalife.app.Quests
@@ -195,6 +197,33 @@ class NavigationTest {
         assertEquals(1, routeCount<Shop>())
         assertEquals(0, routeCount<Inventory>())
         assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun bubbleRoute_opensQuestsAlarmsAndHome_andIgnoresUnknown() {
+        waitForHome()
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        composeRule.runOnUiThread {
+            app.ownedContainer.overlayRouteRequests.value = BubbleRoutes.QUESTS
+        }
+        waitUntilText("Nhiệm vụ hôm nay")
+        composeRule.runOnUiThread {
+            composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ALARMS))
+        }
+        waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+        composeRule.runOnUiThread {
+            composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, "Shop"))
+        }
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodesWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+                .fetchSemanticsNodes()
+                .isNotEmpty(),
+        )
+        composeRule.runOnUiThread {
+            composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, BubbleRoutes.HOME))
+        }
+        waitForHome()
     }
 
     private fun applyStatusBar(px: Int) {

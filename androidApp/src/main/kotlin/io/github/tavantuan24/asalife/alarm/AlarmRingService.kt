@@ -1,6 +1,5 @@
 package io.github.tavantuan24.asalife.alarm
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
@@ -196,13 +195,8 @@ class AlarmRingService : Service() {
     }
 
     private fun enterForeground(alarmId: String, notification: Notification): Boolean {
-        val exact = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            true
-        } else {
-            getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-        }
         val id = notifier.idFor(alarmId)
-        for (type in AlarmForegroundTypes.attempts(exact)) {
+        for (type in AlarmForegroundTypes.ATTEMPTS) {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     startForeground(id, notification, type)

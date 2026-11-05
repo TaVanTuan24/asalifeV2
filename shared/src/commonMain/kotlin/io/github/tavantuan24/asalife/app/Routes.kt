@@ -22,3 +22,6 @@ data object Alarms
 
 @Serializable
 data object Settings
+
+@Serializable
+data object OverlayConsent

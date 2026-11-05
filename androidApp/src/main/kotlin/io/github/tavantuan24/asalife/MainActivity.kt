@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,12 +11,21 @@ import androidx.navigation.compose.rememberNavController
 import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.di.AndroidTimeChanges
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
+import io.github.tavantuan24.asalife.overlay.FloatingAsaStartup
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     var navController: NavHostController? = null
         private set
 
     private var timeChanges: AndroidTimeChanges? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,6 +33,8 @@ class MainActivity : ComponentActivity() {
         val app = application as AsaLifeApplication
         val container = app.appContainer
         (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
+        (app.ownedContainer.overlayPermissions as? AndroidOverlayPermissions)?.host = this
+        deliverRoute(intent)
         setContent {
             val controller = rememberNavController()
             SideEffect { navController = controller }
@@ -30,17 +42,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deliverRoute(intent)
+    }
+
+    fun deliverRoute(intent: Intent?) {
+        val route = BubbleRoutes.parse(intent?.getStringExtra(BubbleRoutes.EXTRA)) ?: return
+        val app = application as? AsaLifeApplication ?: return
+        app.ownedContainer.overlayRouteRequests.value = route
+        intent?.removeExtra(BubbleRoutes.EXTRA)
+    }
+
     override fun onDestroy() {
-        val permissions = (application as? AsaLifeApplication)
-            ?.appContainer
-            ?.alarmPermissions as? AndroidAlarmPermissions
+        val app = application as? AsaLifeApplication
+        val permissions = app?.appContainer?.alarmPermissions as? AndroidAlarmPermissions
         if (permissions?.host === this) permissions.host = null
+        val overlay = app?.ownedContainer?.overlayPermissions as? AndroidOverlayPermissions
+        if (overlay?.host === this) overlay.host = null
+        scope.cancel()
         super.onDestroy()
     }
 
     override fun onStart() {
         super.onStart()
         val app = application as AsaLifeApplication
+        scope.launch { runCatching { FloatingAsaStartup.sync(this@MainActivity) } }
         if (timeChanges == null) {
             timeChanges = AndroidTimeChanges(this) {
                 app.appContainer.notifyTimeChanged()

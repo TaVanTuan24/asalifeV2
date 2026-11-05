@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.app
 
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
+import io.github.tavantuan24.asalife.domain.repository.OverlayPreferencesRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
@@ -19,7 +20,9 @@ import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
+import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
 import io.github.tavantuan24.asalife.platform.UnavailableAlarmPermissionMonitor
+import io.github.tavantuan24.asalife.platform.UnavailableOverlayPermissionMonitor
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
@@ -29,6 +32,7 @@ import io.github.tavantuan24.asalife.platform.SoundPlayer
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 class AppContainer(
@@ -56,6 +60,9 @@ class AppContainer(
     val claimAlarmReward: ClaimAlarmRewardUseCase? = null,
     val rescheduleAlarms: RescheduleAllAlarmsUseCase? = null,
     val alarmPermissions: AlarmPermissionMonitor = UnavailableAlarmPermissionMonitor,
+    val overlayPermissions: OverlayPermissionMonitor = UnavailableOverlayPermissionMonitor,
+    val overlayPreferences: OverlayPreferencesRepository? = null,
+    val overlayRoutes: MutableStateFlow<String?> = MutableStateFlow(null),
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

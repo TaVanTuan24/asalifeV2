@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife through Sprint 3.
+# Host verification for AsaLife through Sprint 4.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 
@@ -143,6 +143,13 @@ REQUIRED_SHARED = {
     "dismissWithinThreeSnoozes_pays_andAFourthSnoozeDoesNot",
     "leadTime_allowsExactlyFiveMinutes",
     "migrationTestHelper_validatesSchema5_andKeepsV4Rows",
+    "migrationTestHelper_validatesSchema6_andKeepsV5Rows",
+    "defaultsOff_roundTripsPlacement_andLeavesTheLedgerAlone",
+    "enableConsentAndService_showTheBubble",
+    "outOfOrderEvents_areIgnoredAndLogged",
+    "landscapeAnchor_restoresInsideAPortraitSafeArea",
+    "changingSize_keepsTheSavedEdge",
+    "toggleWithoutPermission_opensConsentOnce_andLaterKeepsTheBubbleOff",
     "overflowRefund_clampsAndStillOpensAtVersion5",
     "reschedule_afterTimeAndZoneChange_isIdempotent",
     "fire_armsTheNextOccurrence_andOneShotIsCancelled",
@@ -183,6 +190,21 @@ REQUIRED_APP = {
     "timeChange_replacesAPendingInexactAlarm",
     "alarmList_empty_lightAndDark_matchGoldens",
     "ringing_largeFont_lightAndDark_matchGoldens",
+    "overlayConsent_lightAndDark_matchGoldens",
+    "overlayConsent_largeFont_lightAndDark_matchGoldens",
+    "settingsFloating_lightAndDark_matchGoldens",
+    "bubblePanel_lightAndDark_matchGoldens",
+    "bubbleSizes_lightAndDark_matchGoldens",
+    "manifest_declaresSpecialUseOverlay_andNoAccessibilityService",
+    "addView_usesOverlayTypeAndPassesOutsideTouches_andRemoveViewRunsOnDestroy",
+    "bootAndPackageReplaced_doNotStartTheBubbleEvenWhenItIsEnabled",
+    "tapsAndQuickActions_doNotChangeWalletTransactionsOrBalance",
+    "serviceBubbleTapAndQuickActions_doNotChangeWalletTransactionsOrBalance",
+    "queuedDrag_afterHide_doesNotReattach",
+    "processStartHides_processStopShows_andAManualHideStaysHidden",
+    "channel_isLowAndOngoing_withStopAndShowActions",
+    "panel_hasTheFiveActionsInDecisionOrder",
+    "bubbleRoute_opensQuestsAlarmsAndHome_andIgnoresUnknown",
 }
 COMMON_CLASSES = {
     "io.github.tavantuan24.asalife.domain.time.TimeEnvironmentTest",
@@ -200,6 +222,8 @@ COMMON_CLASSES = {
     "io.github.tavantuan24.asalife.domain.alarm.AlarmRewardPolicyTest",
     "io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculatorTest",
     "io.github.tavantuan24.asalife.domain.alarm.MissedAlarmDetectorTest",
+    "io.github.tavantuan24.asalife.domain.overlay.FloatingAsaStateMachineTest",
+    "io.github.tavantuan24.asalife.domain.overlay.BubblePositionTest",
 }
 
 def leaf_cases(directory: Path):
@@ -254,10 +278,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 176:
-    problems.append(f"shared tests {shared_n} < 176")
-if app_n < 67:
-    problems.append(f"androidApp tests {app_n} < 67")
+if shared_n < 199:
+    problems.append(f"shared tests {shared_n} < 199")
+if app_n < 86:
+    problems.append(f"androidApp tests {app_n} < 86")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

@@ -11,6 +11,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,7 +30,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
+import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
+import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
@@ -62,6 +66,17 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = destination.isTab()
+    LaunchedEffect(container) {
+        container.overlayRoutes.collect { route ->
+            when (route) {
+                BubbleRoutes.HOME -> navController.popBackStack(Home, inclusive = false)
+                BubbleRoutes.QUESTS -> navController.navigate(Quests) { launchSingleTop = true }
+                BubbleRoutes.ALARMS -> navController.navigate(Alarms) { launchSingleTop = true }
+                else -> return@collect
+            }
+            container.overlayRoutes.value = null
+        }
+    }
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
@@ -236,8 +251,46 @@ fun AppNavGraph(
             }
             composable<Settings> { entry ->
                 val repository = container.settingsRepository
+                val preferences = container.overlayPreferences
+                val floatingViewModel = if (preferences == null) {
+                    null
+                } else {
+                    viewModel(viewModelStoreOwner = entry) {
+                        FloatingAsaViewModel(
+                            profiles = container.profileRepository,
+                            preferences = preferences,
+                            overlay = container.overlayController,
+                            permissions = container.overlayPermissions,
+                        )
+                    }
+                }
+                val floatingState = if (floatingViewModel == null) {
+                    null
+                } else {
+                    floatingViewModel.state.collectAsStateWithLifecycle().value
+                }
+                LaunchedEffect(floatingViewModel) {
+                    floatingViewModel?.openConsent?.collect {
+                        navController.navigate(OverlayConsent) { launchSingleTop = true }
+                    }
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner, floatingViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) floatingViewModel?.onResume()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
                 if (repository == null) {
-                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = { navController.popBackStack() })
+                    SettingsScreen(
+                        soundEnabled = true,
+                        onSoundChange = {},
+                        onBack = { navController.popBackStack() },
+                        floating = floatingState,
+                        onFloatingChange = { enabled -> floatingViewModel?.onToggle(enabled) },
+                        onBubbleSize = { size -> floatingViewModel?.setSize(size) },
+                    )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
                         SettingsViewModel(container.profileRepository, repository, container.soundGate)
@@ -247,11 +300,61 @@ fun AppNavGraph(
                         soundEnabled = soundEnabled,
                         onSoundChange = viewModel::setSound,
                         onBack = { navController.popBackStack() },
+                        floating = floatingState,
+                        onFloatingChange = { enabled -> floatingViewModel?.onToggle(enabled) },
+                        onBubbleSize = { size -> floatingViewModel?.setSize(size) },
                     )
                 }
             }
+            composable<OverlayConsent> {
+                val preferences = container.overlayPreferences
+                val settingsEntry = runCatching { navController.getBackStackEntry<Settings>() }.getOrNull()
+                val floatingViewModel = if (settingsEntry == null || preferences == null) {
+                    null
+                } else {
+                    viewModel(viewModelStoreOwner = settingsEntry) {
+                        FloatingAsaViewModel(
+                            profiles = container.profileRepository,
+                            preferences = preferences,
+                            overlay = container.overlayController,
+                            permissions = container.overlayPermissions,
+                        )
+                    }
+                }
+                val consentLifecycle = LocalLifecycleOwner.current
+                DisposableEffect(consentLifecycle, floatingViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            returnFromOverlaySettings(container, navController, floatingViewModel)
+                        }
+                    }
+                    consentLifecycle.lifecycle.addObserver(observer)
+                    if (consentLifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        returnFromOverlaySettings(container, navController, floatingViewModel)
+                    }
+                    onDispose { consentLifecycle.lifecycle.removeObserver(observer) }
+                }
+                OverlayConsentScreen(
+                    onAllow = { container.overlayPermissions.openOverlaySettings() },
+                    onLater = {
+                        floatingViewModel?.onConsentLater()
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
     }
+}
+
+private fun returnFromOverlaySettings(
+    container: AppContainer,
+    navController: NavHostController,
+    floatingViewModel: FloatingAsaViewModel?,
+) {
+    if (!container.overlayPermissions.current().canDrawOverlays) return
+    navController.popBackStack()
+    floatingViewModel?.onResume()
 }
 
 private fun NavDestination?.isTab(): Boolean =

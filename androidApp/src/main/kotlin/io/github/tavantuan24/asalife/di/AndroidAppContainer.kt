@@ -31,6 +31,10 @@ import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import android.app.AlarmManager
+import io.github.tavantuan24.asalife.data.repository.RoomOverlayPreferencesRepository
+import io.github.tavantuan24.asalife.overlay.AndroidOverlayController
+import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
+import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
@@ -40,12 +44,14 @@ import java.io.Closeable
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class AndroidAppContainer(
     context: Context,
     databaseFile: File = context.applicationContext.getDatabasePath("asalife.db"),
     val timeEnvironment: TimeEnvironment = createAndroidTimeEnvironment(),
     queryContext: CoroutineContext = Dispatchers.IO,
+    hub: FloatingAsaHub? = null,
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
@@ -74,7 +80,14 @@ class AndroidAppContainer(
     val alarmRepository = RoomAlarmRepository(database, timeEnvironment)
     val claimAlarmReward = ClaimAlarmRewardUseCase(alarmRepository)
     val rescheduleAlarms = RescheduleAllAlarmsUseCase(alarmRepository, alarmScheduler)
-    val overlayController: OverlayController = AndroidSprint0OverlayController()
+    val overlayPermissions = AndroidOverlayPermissions(context.applicationContext)
+    val overlayPreferences = RoomOverlayPreferencesRepository(database)
+    val overlayRouteRequests = MutableStateFlow<String?>(null)
+    val overlayController: OverlayController = AndroidOverlayController(
+        context = context.applicationContext,
+        hub = hub ?: (context.applicationContext as io.github.tavantuan24.asalife.AsaLifeApplication).floatingAsaHub,
+        permissions = overlayPermissions,
+    )
     val speechEngine: SpeechEngine = AndroidSprint0SpeechEngine()
     val companionChatGateway: CompanionChatGateway = AndroidSprint0CompanionChatGateway()
     val soundGate = MemorySoundGate()
@@ -105,6 +118,9 @@ class AndroidAppContainer(
         claimAlarmReward = claimAlarmReward,
         rescheduleAlarms = rescheduleAlarms,
         alarmPermissions = alarmPermissions,
+        overlayPermissions = overlayPermissions,
+        overlayPreferences = overlayPreferences,
+        overlayRoutes = overlayRouteRequests,
     )
 
     override fun close() {

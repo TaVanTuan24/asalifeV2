@@ -13,9 +13,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
+import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
+import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.settings_empty
@@ -67,6 +70,9 @@ fun SettingsScreen(
     onSoundChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    floating: FloatingAsaUiState? = null,
+    onFloatingChange: (Boolean) -> Unit = {},
+    onBubbleSize: (BubbleSize) -> Unit = {},
 ) {
     DetailScreen(
         title = stringResource(Res.string.title_settings),
@@ -92,6 +98,13 @@ fun SettingsScreen(
                     checked = soundEnabled,
                     onCheckedChange = onSoundChange,
                     modifier = Modifier.testTag("settings_sound"),
+                )
+            }
+            if (floating != null) {
+                FloatingAsaSettingsSection(
+                    state = floating,
+                    onToggle = onFloatingChange,
+                    onSize = onBubbleSize,
                 )
             }
         },
