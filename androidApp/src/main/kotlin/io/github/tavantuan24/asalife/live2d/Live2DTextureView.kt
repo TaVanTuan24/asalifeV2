@@ -59,7 +59,12 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         renderThread.setPaused(false)
     }
 
+    fun beginShutdown() {
+        renderThread.beginShutdown()
+    }
+
     fun shutdownAndWait() {
+        beginShutdown()
         renderThread.shutdownAndWait()
     }
 
@@ -204,8 +209,15 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             latch.await(RELEASE_WAIT_SECONDS, TimeUnit.SECONDS)
         }
 
+        fun beginShutdown() {
+            synchronized(lock) {
+                renderer?.beginShutdown()
+            }
+        }
+
         fun shutdownAndWait() {
             val latch = synchronized(lock) {
+                renderer?.beginShutdown()
                 if (stopped || shutdownWaitConsumed) return
                 quit = true
                 val created = shutdownLatch ?: CountDownLatch(1).also { shutdownLatch = it }
@@ -255,7 +267,10 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                     }
                 }
             } catch (error: Throwable) {
-                renderer?.reportFailure(error)
+                val current = renderer
+                if (current != null && !current.isShuttingDown()) {
+                    current.reportFailure(error)
+                }
             } finally {
                 try {
                     if (egl.hasContext()) egl.ensureCurrent()
@@ -263,7 +278,11 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 } catch (_: Throwable) {
                     // The context may already be gone. Still tear the display down.
                 }
-                egl.release()
+                try {
+                    egl.release()
+                } catch (_: Throwable) {
+                    // Release already started. A driver error here is not a model failure.
+                }
                 synchronized(lock) {
                     stopped = true
                     shutdownLatch?.countDown()

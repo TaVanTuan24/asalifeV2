@@ -18,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -63,6 +66,53 @@ class HomeLive2DSlotUiTest {
     }
 
     @Test
+    fun returningToLive2d_showsTheStageAfterFailureClears() {
+        var mode by mutableStateOf(CharacterRenderMode.LIVE2D)
+        var failed by mutableStateOf(false)
+        val now = Instant.parse("2026-11-05T08:00:00Z")
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(
+                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
+                        onRetry = {},
+                        onOpenAlarms = {},
+                        onOpenSettings = {},
+                        character = presentation(now),
+                        motionAllowed = false,
+                        characterRenderMode = mode,
+                        live2dAvailable = true,
+                        live2dFailed = failed,
+                        onLive2dFailed = { failed = true },
+                        live2dContent = { _, _, onFailed ->
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .testTag("live2d_stage")
+                                    .clickable(onClick = onFailed),
+                            ) {
+                                Text("Live2D")
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        composeRule.runOnIdle { mode = CharacterRenderMode.SPRITE }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { mode = CharacterRenderMode.LIVE2D }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        composeRule.runOnIdle { failed = false }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
+    }
+
+    @Test
     fun spriteBranch_hidesTheLive2dSlot() {
         show(live2d = false, onTap = {})
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
@@ -81,20 +131,7 @@ class HomeLive2DSlotUiTest {
                         onOpenAlarms = {},
                         onOpenSettings = {},
                         onTapAsa = onTap,
-                        character = AsaPresentationState(
-                            AsaAnimationState(
-                                AsaExpression.IDLE,
-                                AsaReactionPhase.REST,
-                                now,
-                                now,
-                                null,
-                                now,
-                                now,
-                                null,
-                                now,
-                            ),
-                            null,
-                        ),
+                        character = presentation(now),
                         motionAllowed = false,
                         characterRenderMode = if (live2d) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE,
                         live2dAvailable = live2d,
@@ -115,4 +152,19 @@ class HomeLive2DSlotUiTest {
         }
         composeRule.waitForIdle()
     }
+
+    private fun presentation(now: Instant) = AsaPresentationState(
+        AsaAnimationState(
+            AsaExpression.IDLE,
+            AsaReactionPhase.REST,
+            now,
+            now,
+            null,
+            now,
+            now,
+            null,
+            now,
+        ),
+        null,
+    )
 }

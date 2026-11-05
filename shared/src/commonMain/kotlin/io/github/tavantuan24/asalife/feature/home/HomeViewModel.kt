@@ -41,7 +41,7 @@ class HomeViewModel(
             viewModelScope.launch {
                 val profile = runCatching { repository.initialize() }.getOrNull() ?: return@launch
                 settingsRepository.observeCharacterRenderMode(profile.id).collect { stored ->
-                    _renderMode.value = CharacterRenderMode.fromStored(stored)
+                    applyRenderMode(CharacterRenderMode.fromStored(stored))
                 }
             }
         }
@@ -55,6 +55,13 @@ class HomeViewModel(
 
     fun markLive2dFailed() {
         _live2dFailed.value = true
+    }
+
+    private fun applyRenderMode(mode: CharacterRenderMode) {
+        if (mode == CharacterRenderMode.LIVE2D && _renderMode.value != CharacterRenderMode.LIVE2D) {
+            _live2dFailed.value = false
+        }
+        _renderMode.value = mode
     }
 
     fun onResume() {
