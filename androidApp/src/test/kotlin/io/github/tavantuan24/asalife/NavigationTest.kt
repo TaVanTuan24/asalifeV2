@@ -109,6 +109,21 @@ class NavigationTest {
     }
 
     @Test
+    @Config(
+        sdk = [36],
+        application = TestAsaLifeApplication::class,
+        qualifiers = "w411dp-h891dp-xxhdpi",
+        fontScale = 2.0f,
+    )
+    fun largeFontTabs_keepVietnameseLabels() {
+        waitForHome()
+        composeRule.onNodeWithText("Nhiệm vụ").assertIsDisplayed()
+        composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_shop").assertIsDisplayed()
+    }
+
+    @Test
     fun tabSwitch_restoresSavedDestinationState() {
         waitForHome()
         composeRule.onNodeWithTag("tab_quests").performClick()

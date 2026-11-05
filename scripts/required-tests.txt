@@ -73,6 +73,7 @@ app io.github.tavantuan24.asalife.MainActivityTest|activityRecreation_keepsProfi
 app io.github.tavantuan24.asalife.NavigationTest|fourTabs_showVietnameseScreensWithoutDuplicateEntries
 app io.github.tavantuan24.asalife.NavigationTest|tabSwitch_restoresSavedDestinationState
 app io.github.tavantuan24.asalife.NavigationTest|tabSwitch_keepsNavHostBoundsStable
+app io.github.tavantuan24.asalife.NavigationTest|largeFontTabs_keepVietnameseLabels
 app io.github.tavantuan24.asalife.NavigationTest|alarmBack_returnsToExistingHome
 app io.github.tavantuan24.asalife.NavigationTest|settingsBack_returnsToExistingHome
 app io.github.tavantuan24.asalife.NavigationTest|backFromOtherTab_returnsHomeThenExits
