@@ -49,12 +49,25 @@ object Live2DCore {
     }
 }
 
+internal interface Live2DRenderer {
+    fun isFailed(): Boolean
+    fun isShuttingDown(): Boolean
+    fun beginShutdown()
+    fun setMotionAllowed(allowed: Boolean)
+    fun playTap()
+    fun release()
+    fun reportFailure(error: Throwable)
+    fun onSurfaceCreated()
+    fun onSurfaceChanged(width: Int, height: Int)
+    fun onDrawFrame()
+}
+
 class AsaLive2DRenderer(
     context: Context,
     private val assets: AssetManager,
     private val modelJsonPath: String,
     onFailed: (Throwable) -> Unit,
-) {
+) : Live2DRenderer {
     private val clock = Live2DFrameClock { System.nanoTime() }
     private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
     private val failureGate = Live2DFailureGate(onFailed)

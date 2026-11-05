@@ -42,7 +42,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         renderThread.start()
     }
 
-    fun bind(renderer: AsaLive2DRenderer, onTap: () -> Unit) {
+    fun bind(renderer: Live2DRenderer, onTap: () -> Unit) {
         tapListener = onTap
         renderThread.setRenderer(renderer)
     }
@@ -67,6 +67,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         beginShutdown()
         renderThread.shutdownAndWait()
     }
+
+    internal fun isRenderThreadStopped(): Boolean = renderThread.isStopped()
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
         renderThread.onSurfaceAvailable(surface, width, height)
@@ -131,7 +133,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     private class RenderThread : Thread("AsaLive2D") {
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val lock = Object()
-        private var renderer: AsaLive2DRenderer? = null
+        private var renderer: Live2DRenderer? = null
         private var surfaceTexture: SurfaceTexture? = null
         private var width = 0
         private var height = 0
@@ -141,7 +143,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         private var needsDraw = false
         private val coordinator = Live2DReleaseCoordinator()
 
-        fun setRenderer(renderer: AsaLive2DRenderer) {
+        fun setRenderer(renderer: Live2DRenderer) {
             synchronized(lock) {
                 this.renderer = renderer
                 needsDraw = true
@@ -217,6 +219,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 synchronized(lock) { lock.notifyAll() }
             }
         }
+
+        fun isStopped(): Boolean = coordinator.isStopped()
 
         override fun run() {
             val egl = EglSession()
@@ -309,7 +313,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             val frameHeight: Int
             val tap: Boolean
             val motion: Boolean
-            val current: AsaLive2DRenderer
+            val current: Live2DRenderer
             synchronized(lock) {
                 val bound = renderer ?: return DrawState(windowBound, appliedWidth, appliedHeight, appliedMotion, stop = false)
                 val boundTexture = surfaceTexture
