@@ -66,6 +66,49 @@ class ViolationTest(unittest.TestCase):
         self.assertFalse(any(item.startswith("1024:") and "notes_1024_draft.png" in item for item in found))
         self.assertTrue(any(item.startswith("png outside mipmap:") and "notes_1024_draft.png" in item for item in found))
 
+    def test_live2d_png_is_allowed_only_under_assets(self):
+        allowed = violations(
+            [
+                "assets/live2d/hiyori/Hiyori.2048/texture_00.png",
+                "res/mipmap-xxhdpi/ic_launcher.png",
+            ]
+        )
+        self.assertEqual(allowed, [])
+        rejected = violations(["assets/live2d.png", "res/drawable/live2d_texture.png"])
+        self.assertEqual(len(rejected), 2)
+
+    def test_core_requirement_names_the_jni_library_from_the_aar(self):
+        missing = _module.core_requirements(["assets/live2d/hiyori/Hiyori.model3.json"])
+        self.assertTrue(any("libLive2DCubismCoreJNI.so" in item for item in missing))
+        present = _module.core_requirements(
+            [
+                "lib/arm64-v8a/libLive2DCubismCoreJNI.so",
+                "lib/x86_64/libLive2DCubismCoreJNI.so",
+                "assets/live2d/hiyori/Hiyori.model3.json",
+            ]
+        )
+        self.assertEqual(present, [])
+
+    def test_elf64_load_alignment_reads_pt_load(self):
+        aligned = _elf64(16384)
+        short = _elf64(4096)
+        self.assertEqual(_module.elf64_load_alignments(aligned), [16384])
+        self.assertEqual(_module.elf64_load_alignments(short), [4096])
+
+
+def _elf64(align: int) -> bytes:
+    header = bytearray(64)
+    header[0:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    header[32:40] = (64).to_bytes(8, "little")
+    header[54:56] = (56).to_bytes(2, "little")
+    header[56:58] = (1).to_bytes(2, "little")
+    program = bytearray(56)
+    program[0:4] = (1).to_bytes(4, "little")
+    program[48:56] = align.to_bytes(8, "little")
+    return bytes(header + program)
+
 
 if __name__ == "__main__":
     unittest.main()

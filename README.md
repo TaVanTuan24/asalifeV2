@@ -161,9 +161,17 @@ The drawing window is a foreground service of type `specialUse`, with a persiste
 
 The bubble does not start after reboot or an app update. It starts only when the user opens AsaLife and the saved toggle is on and the overlay permission is still granted. It hides while AsaLife is in the foreground and comes back when the app is in the background, unless the user chose Hide. Tap opens Open app, Quests, Alarms, Hide, and Stop. A tap does not change the coin ledger. Size (72/96/128 dp) and the saved edge plus vertical fraction are restored and clamped to the current screen, rotation, and insets.
 
-Host verification expects 199 shared tests and 86 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles. It covers the state machine, position clamp, migration, consent UI, service window flags, manifest (including the absence of an accessibility service), notification actions, quick actions, ledger unchanged, no boot auto-start, and foreground hide. Gate 4 items that need a real phone are still pending. There is no device in this environment.
+Host verification expected 199 shared tests and 86 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles. It covers the state machine, position clamp, migration, consent UI, service window flags, manifest (including the absence of an accessibility service), notification actions, quick actions, ledger unchanged, no boot auto-start, and foreground hide. Gate 4 items that need a real phone are still pending. There is no device in this environment.
+
+## Sprint 6
+
+Live2D on Home, as specified in `docs/plans/SPRINT_6_LIVE2D_PLAN.md`. Room schema is version 8. `Migration7To8` adds `characterRenderMode` (`LIVE2D` by default) to `app_settings`. Settings can switch back to the sprite. Host tests and goldens keep the sprite path. The Live2D golden is a fake composable, not a GL capture.
+
+Cubism SDK for Java 5-r.5 is vendored as `:live2d-framework`. Cubism Core is the committed AAR `third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar` (`libLive2DCubismCoreJNI.so`). The sample model is Hiyori until `assets/live2d/asa/Asa.model3.json` exists. See `docs/live2d.md`, `third_party/live2d/NOTICE.md`, and `docs/THIRD_PARTY_NOTICES.md`.
+
+The floating bubble stays a sprite. Chat and speech stay stubs. No device or emulator was used for the Live2D animation. Host verification expects 219 shared tests and 108 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
 
 ## Next
 
-Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above.
+Chat and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. A real Asa rig replaces Hiyori after the artist export in `docs/live2d.md`.
 

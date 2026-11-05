@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,10 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaRoom
 import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
+import io.github.tavantuan24.asalife.platform.resolveHomeCharacter
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.asa_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_celebrating_description
@@ -67,6 +75,10 @@ fun HomeScreen(
     motionAllowed: Boolean = true,
     bottomChrome: Dp = 16.dp,
     modifier: Modifier = Modifier,
+    characterRenderMode: CharacterRenderMode = CharacterRenderMode.SPRITE,
+    live2dAvailable: Boolean = false,
+    live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit =
+        { _, _, _ -> },
 ) {
     when (state) {
         HomeUiState.Loading -> StatusColumn(modifier) {
@@ -91,6 +103,9 @@ fun HomeScreen(
             motionAllowed = motionAllowed,
             bottomChrome = bottomChrome,
             modifier = modifier,
+            characterRenderMode = characterRenderMode,
+            live2dAvailable = live2dAvailable,
+            live2dContent = live2dContent,
         )
     }
 }
@@ -117,49 +132,74 @@ private fun HomeContent(
     motionAllowed: Boolean,
     bottomChrome: Dp,
     modifier: Modifier,
+    characterRenderMode: CharacterRenderMode,
+    live2dAvailable: Boolean,
+    live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
+    var live2dFailed by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
     val expression = character?.animation?.expression ?: AsaExpression.IDLE
+    val showLive2d = character != null &&
+        !live2dFailed &&
+        resolveHomeCharacter(characterRenderMode, live2dAvailable) == CharacterRenderMode.LIVE2D
     Box(modifier.fillMaxSize().testTag("home_root")) {
-        if (character != null) {
-            AsaCharacterStage(
-                presentation = character,
-                outfitAssetKey = state.equippedOutfitAssetKey,
-                accessoryAssetKey = state.equippedAccessoryAssetKey,
-                decorationAssetKey = state.equippedDecorationAssetKey,
-                outfitName = state.equippedOutfitName,
-                accessoryName = state.equippedAccessoryName,
-                decorationName = state.equippedDecorationName,
-                eyewearAssetKey = state.equippedEyewearAssetKey,
-                eyewearName = state.equippedEyewearName,
-                decorations = state.equippedDecorations,
-                foodName = null,
-                onTap = onTapAsa,
-                motionAllowed = motionAllowed,
-                immersive = true,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            AsaRoom(
-                decorationAssetKey = state.equippedDecorationAssetKey,
-                decorations = state.equippedDecorations,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    AsaCharacter(
-                        expression = expression,
-                        outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
-                        accessoryAssetKey = state.equippedAccessoryAssetKey,
-                        eyewearAssetKey = state.equippedEyewearAssetKey,
-                        modifier = Modifier
-                            .fillMaxWidth(0.62f)
-                            .fillMaxHeight(0.46f)
-                            .testTag("asa_character"),
-                        contentDescription = characterDescription(state, expression),
+        CharacterSlot(
+            useLive2d = showLive2d,
+            live2d = {
+                val presentation = character
+                if (presentation != null) {
+                    Live2dHome(
+                        state = state,
+                        presentation = presentation,
+                        motionAllowed = motionAllowed,
+                        onTap = onTapAsa,
+                        onFailed = { live2dFailed = true },
+                        live2dContent = live2dContent,
                     )
                 }
-            }
-        }
+            },
+            sprite = {
+                if (character != null) {
+                    AsaCharacterStage(
+                        presentation = character,
+                        outfitAssetKey = state.equippedOutfitAssetKey,
+                        accessoryAssetKey = state.equippedAccessoryAssetKey,
+                        decorationAssetKey = state.equippedDecorationAssetKey,
+                        outfitName = state.equippedOutfitName,
+                        accessoryName = state.equippedAccessoryName,
+                        decorationName = state.equippedDecorationName,
+                        eyewearAssetKey = state.equippedEyewearAssetKey,
+                        eyewearName = state.equippedEyewearName,
+                        decorations = state.equippedDecorations,
+                        foodName = null,
+                        onTap = onTapAsa,
+                        motionAllowed = motionAllowed,
+                        immersive = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    AsaRoom(
+                        decorationAssetKey = state.equippedDecorationAssetKey,
+                        decorations = state.equippedDecorations,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                            AsaCharacter(
+                                expression = expression,
+                                outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                                accessoryAssetKey = state.equippedAccessoryAssetKey,
+                                eyewearAssetKey = state.equippedEyewearAssetKey,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .fillMaxHeight(0.46f)
+                                    .testTag("asa_character"),
+                                contentDescription = characterDescription(state, expression),
+                            )
+                        }
+                    }
+                }
+            },
+        )
         HomeOverflowMenu(
             onOpenInventory = onOpenInventory,
             onOpenAlarms = onOpenAlarms,
@@ -176,6 +216,43 @@ private fun HomeContent(
     }
     if (chatOpen) {
         ChatComingSoonSheet(onDismiss = { chatOpen = false })
+    }
+}
+
+@Composable
+private fun Live2dHome(
+    state: HomeUiState.Content,
+    presentation: AsaPresentationState,
+    motionAllowed: Boolean,
+    onTap: () -> Unit,
+    onFailed: () -> Unit,
+    live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
+) {
+    val description = characterDescription(state, presentation.animation.expression)
+    Box(Modifier.fillMaxSize()) {
+        AsaRoom(
+            decorationAssetKey = state.equippedDecorationAssetKey,
+            decorations = state.equippedDecorations,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .testTag("asa_character")
+                    .clickable(onClick = onTap, role = Role.Button)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = description
+                    },
+            ) {
+                live2dContent(motionAllowed, onTap, onFailed)
+            }
+        }
+        presentation.bubbleLine?.let { line ->
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 24.dp, end = 72.dp)) {
+                DialogueBubble(line)
+            }
+        }
     }
 }
 

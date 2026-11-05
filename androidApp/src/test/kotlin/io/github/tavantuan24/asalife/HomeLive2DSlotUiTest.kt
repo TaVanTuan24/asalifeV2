@@ -1,0 +1,118 @@
+package io.github.tavantuan24.asalife
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.art.AsaAnimationState
+import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.art.AsaReactionPhase
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
+import io.github.tavantuan24.asalife.feature.home.HomeScreen
+import io.github.tavantuan24.asalife.feature.home.HomeUiState
+import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
+import java.util.Locale
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1200dp-xxhdpi")
+class HomeLive2DSlotUiTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun locale() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+    }
+
+    @Test
+    fun live2dBranch_keepsMenuFabAndCharacterTag() {
+        var taps = 0
+        show(live2d = true, onTap = { taps += 1 })
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_fab").assertIsDisplayed()
+        composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("chat_fab").performClick()
+        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun spriteBranch_hidesTheLive2dSlot() {
+        show(live2d = false, onTap = {})
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
+    }
+
+    private fun show(live2d: Boolean, onTap: () -> Unit) {
+        val now = Instant.parse("2026-11-05T08:00:00Z")
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(
+                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
+                        onRetry = {},
+                        onOpenAlarms = {},
+                        onOpenSettings = {},
+                        onTapAsa = onTap,
+                        character = AsaPresentationState(
+                            AsaAnimationState(
+                                AsaExpression.IDLE,
+                                AsaReactionPhase.REST,
+                                now,
+                                now,
+                                null,
+                                now,
+                                now,
+                                null,
+                                now,
+                            ),
+                            null,
+                        ),
+                        motionAllowed = false,
+                        characterRenderMode = if (live2d) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE,
+                        live2dAvailable = live2d,
+                        live2dContent = { _, tap, _ ->
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0x5532A4FF))
+                                    .testTag("live2d_stage")
+                                    .clickable(onClick = tap),
+                            ) {
+                                Text("Live2D")
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+}

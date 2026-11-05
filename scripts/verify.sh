@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife through Sprint 5.
+# Host verification for AsaLife through Sprint 6.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 
@@ -90,6 +90,26 @@ trap on_exit EXIT
 echo "Checking synced runtime assets against the whitelist"
 bash scripts/sync-assets.sh --check
 ( cd scripts && python3 test_check_apk_contents.py )
+
+for notice in \
+  third_party/live2d/LICENSE.md \
+  third_party/live2d/NOTICE.md \
+  docs/THIRD_PARTY_NOTICES.md \
+  docs/live2d.md \
+  docs/plans/SPRINT_6_LIVE2D_PLAN.md \
+  androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md \
+  third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar
+do
+  if [[ ! -f "$notice" ]]; then
+    echo "missing Live2D file: $notice" >&2
+    exit 1
+  fi
+done
+if find androidApp third_party/live2d \( -name CMakeLists.txt -o -name '*.cpp' -o -name '*.c' \) | grep -q .; then
+  echo "Live2D must not add CMake or JNI sources" >&2
+  exit 1
+fi
+echo "LIVE2D CORE: PRESENT"
 
 echo "Running build, Android lint, and debug assemble"
 ./gradlew --no-daemon build :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
@@ -278,10 +298,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 199:
-    problems.append(f"shared tests {shared_n} < 199")
-if app_n < 86:
-    problems.append(f"androidApp tests {app_n} < 86")
+if shared_n < 219:
+    problems.append(f"shared tests {shared_n} < 219")
+if app_n < 108:
+    problems.append(f"androidApp tests {app_n} < 108")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

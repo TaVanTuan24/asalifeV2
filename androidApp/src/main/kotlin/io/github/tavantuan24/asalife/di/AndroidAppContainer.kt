@@ -39,6 +39,9 @@ import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
+import io.github.tavantuan24.asalife.live2d.AndroidCharacterRendererFactory
+import io.github.tavantuan24.asalife.live2d.Live2DStage
+import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import java.io.Closeable
 import java.io.File
@@ -93,6 +96,7 @@ class AndroidAppContainer(
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
+    val characterRenderer = AndroidCharacterRendererFactory(context)
     val container: AppContainer = AppContainer(
         profileRepository = profileRepository,
         questRepository = questRepository,
@@ -121,6 +125,15 @@ class AndroidAppContainer(
         overlayPermissions = overlayPermissions,
         overlayPreferences = overlayPreferences,
         overlayRoutes = overlayRouteRequests,
+        characterRenderer = characterRenderer,
+        live2dHome = { request: Live2DHomeRequest ->
+            Live2DStage(
+                model = characterRenderer.modelInfo(),
+                motionAllowed = request.motionAllowed,
+                onTap = request.onTap,
+                onFailed = request.onFailed,
+            )
+        },
     )
 
     override fun close() {

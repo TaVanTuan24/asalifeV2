@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration3To4
 import io.github.tavantuan24.asalife.data.local.migration.Migration4To5
 import io.github.tavantuan24.asalife.data.local.migration.Migration5To6
 import io.github.tavantuan24.asalife.data.local.migration.Migration6To7
+import io.github.tavantuan24.asalife.data.local.migration.Migration7To8
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
@@ -55,7 +56,7 @@ class FileDatabaseFixture : Closeable {
             name = databaseFile.absolutePath,
         ).setDriver(driver)
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4(time), Migration4To5, Migration5To6, Migration6To7)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4(time), Migration4To5, Migration5To6, Migration6To7, Migration7To8)
             .build()
         databases += database
         return database
