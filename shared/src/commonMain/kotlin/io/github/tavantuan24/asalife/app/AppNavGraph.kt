@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.app
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
@@ -37,6 +38,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
+import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.feature.house.HouseScreen
@@ -87,6 +89,7 @@ fun AppNavGraph(
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 0.dp,
                 ) {
                     TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home) }
                     TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests) }
@@ -96,10 +99,18 @@ fun AppNavGraph(
             }
         },
     ) { innerPadding ->
+        // D12: Home draws edge-to-edge under the translucent tab bar. Every other
+        // route keeps the scaffold padding so detail bars still consume the status
+        // inset exactly once.
+        val homeIsShowing = destination?.hasRoute<Home>() == true
         NavHost(
             navController = navController,
             startDestination = Home,
-            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+            modifier = if (homeIsShowing) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()
+            },
         ) {
             composable<Home> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -142,6 +153,8 @@ fun AppNavGraph(
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
+                    bottomChrome = innerPadding.calculateBottomPadding() + 16.dp,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
             composable<Quests> { entry ->
@@ -251,6 +264,7 @@ fun AppNavGraph(
                 )
             }
             composable<House> { HouseScreen() }
+            composable<Chat> { ChatScreen() }
             composable<Alarms> {
                 AlarmsRoute(container = container, onBack = { navController.popBackStack() })
             }

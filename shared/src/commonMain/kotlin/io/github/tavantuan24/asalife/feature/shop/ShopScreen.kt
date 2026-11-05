@@ -343,6 +343,7 @@ private fun Badge(text: String, modifier: Modifier = Modifier) {
             text = text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFF2C2433),
             maxLines = 1,
         )
     }

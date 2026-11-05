@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -61,6 +65,7 @@ fun HomeScreen(
     onTapAsa: () -> Unit = {},
     character: AsaPresentationState? = null,
     motionAllowed: Boolean = true,
+    bottomChrome: Dp = 16.dp,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -84,6 +89,7 @@ fun HomeScreen(
             onTapAsa = onTapAsa,
             character = character,
             motionAllowed = motionAllowed,
+            bottomChrome = bottomChrome,
             modifier = modifier,
         )
     }
@@ -109,6 +115,7 @@ private fun HomeContent(
     onTapAsa: () -> Unit,
     character: AsaPresentationState?,
     motionAllowed: Boolean,
+    bottomChrome: Dp,
     modifier: Modifier,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
@@ -157,11 +164,14 @@ private fun HomeContent(
             onOpenInventory = onOpenInventory,
             onOpenAlarms = onOpenAlarms,
             onOpenSettings = onOpenSettings,
-            modifier = Modifier.fillMaxSize().padding(top = 8.dp, end = 12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 8.dp, end = 12.dp),
         )
         ChatFab(
             onClick = { chatOpen = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomChrome),
         )
     }
     if (chatOpen) {

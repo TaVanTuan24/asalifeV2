@@ -141,7 +141,10 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
+        // The window can be wider than the bubble while the greeting or quick
+        // actions are open. Save and restore against the bubble size so a later
+        // relayout does not treat the panel width as the bubble.
+        val size = bubblePx()
         val point = BubblePosition.clamp(layout.x, layout.y, size, screen)
         show(point.x, point.y)
         freePosition = BubblePosition.toFree(point.x, point.y, size, screen)
@@ -157,7 +160,7 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        val size = view?.width?.takeIf { it > 0 } ?: bubblePx()
+        val size = bubblePx()
         val point = BubblePosition.clamp(layout.x + dx, layout.y + dy, size, screen)
         show(point.x, point.y)
     }

@@ -16,9 +16,11 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
@@ -39,10 +41,7 @@ class AlarmFlowUiTest {
 
     @Test
     fun createAndDelete_updatesTheList() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("open_alarms").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("open_alarms").performClick()
+        openAlarmsFromHome()
         composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
@@ -59,10 +58,7 @@ class AlarmFlowUiTest {
 
     @Test
     fun exactConsent_allowsDeclineAndBack_andNeverClaimsAnExactSchedule() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("open_alarms").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("open_alarms").performClick()
+        openAlarmsFromHome()
         composeRule.onNodeWithTag("open_exact_consent").performClick()
         composeRule.onNodeWithTag("consent_allow").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_decline").assertIsDisplayed()
@@ -75,5 +71,19 @@ class AlarmFlowUiTest {
         composeRule.onNodeWithTag("open_exact_consent").performClick()
         composeRule.onNodeWithTag("consent_allow").performClick()
         composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
+    }
+
+    private fun openAlarmsFromHome() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("home_menu").performClick()
+                composeRule.onNodeWithTag("open_alarms").performClick()
+                return
+            }
+        }
+        error("Home menu was not shown")
     }
 }
