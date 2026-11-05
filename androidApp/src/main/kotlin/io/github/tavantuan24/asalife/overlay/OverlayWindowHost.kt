@@ -59,6 +59,12 @@ class OverlayWindowHost(
     private var pendingDx = 0
     private var pendingDy = 0
     private var destroyed = false
+    private var lastContentWidth = 0
+    private var lastContentHeight = 0
+    private var contentExpanded = false
+    private var anchorX = 0
+    private var anchorY = 0
+    private var anchorReady = false
     private val frameCallback = Choreographer.FrameCallback {
         framePosted = false
         val appliedX = pendingDx
@@ -89,6 +95,11 @@ class OverlayWindowHost(
         val layout = params ?: layoutParams(x, y)
         layout.x = x
         layout.y = y
+        if (!contentExpanded) {
+            anchorX = x
+            anchorY = y
+            anchorReady = true
+        }
         val existing = view
         if (existing != null) {
             runWindow { windowManager.updateViewLayout(existing, layout) }
@@ -107,6 +118,9 @@ class OverlayWindowHost(
         removeFrameCallback()
         ui.motionAllowed = false
         ui.panelOpen = false
+        lastContentWidth = 0
+        lastContentHeight = 0
+        contentExpanded = false
         val current = view ?: return
         runWindow { windowManager.removeView(current) }
         view = null
@@ -124,8 +138,18 @@ class OverlayWindowHost(
             onRevoked()
             return
         }
-        val point = BubblePosition.restoreFree(freePosition, bubblePx(), readScreen())
-        show(point.x, point.y)
+        val bubble = bubblePx()
+        val screen = readScreen()
+        val point = BubblePosition.restoreFree(freePosition, bubble, screen)
+        anchorX = point.x
+        anchorY = point.y
+        anchorReady = true
+        if (!contentExpanded) {
+            show(point.x, point.y)
+            return
+        }
+        val window = BubblePosition.clampExpanded(point.x, point.y, bubble, contentWidth(), contentHeight(), screen)
+        show(window.x, window.y)
     }
 
     fun queueDrag(dx: Float, dy: Float) {
@@ -141,13 +165,19 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        // The window can be wider than the bubble while the greeting or quick
-        // actions are open. Save and restore against the bubble size so a later
-        // relayout does not treat the panel width as the bubble.
+        // Save the bubble anchor, not the expanded window. Opening the greeting
+        // or quick actions must not call onPlaced or move the stored fraction.
         val size = bubblePx()
-        val point = BubblePosition.clamp(layout.x, layout.y, size, screen)
-        show(point.x, point.y)
-        freePosition = BubblePosition.toFree(point.x, point.y, size, screen)
+        val anchor = if (contentExpanded && anchorReady) {
+            val window = BubblePosition.clampExpanded(layout.x, layout.y, size, contentWidth(), contentHeight(), screen)
+            show(window.x, window.y)
+            BubblePosition.clamp(anchorX, anchorY, size, screen)
+        } else {
+            val point = BubblePosition.clamp(layout.x, layout.y, size, screen)
+            show(point.x, point.y)
+            point
+        }
+        freePosition = BubblePosition.toFree(anchor.x, anchor.y, size, screen)
         ui.edge = edgeFor(freePosition.xFraction)
         onPlaced(freePosition)
     }
@@ -160,9 +190,62 @@ class OverlayWindowHost(
         if (destroyed || view == null) return
         val layout = params ?: return
         val screen = readScreen()
-        val size = bubblePx()
-        val point = BubblePosition.clamp(layout.x + dx, layout.y + dy, size, screen)
+        val bubble = bubblePx()
+        val beforeX = layout.x
+        val beforeY = layout.y
+        val point = BubblePosition.clampExpanded(
+            layout.x + dx,
+            layout.y + dy,
+            bubble,
+            contentWidth(),
+            contentHeight(),
+            screen,
+        )
         show(point.x, point.y)
+        if (contentExpanded && anchorReady) {
+            anchorX += point.x - beforeX
+            anchorY += point.y - beforeY
+        }
+    }
+
+    /**
+     * Measured size of the overlay, including the greeting and quick actions.
+     * Opening or closing that content repositions the window and does not save.
+     */
+    internal fun noteMeasuredContent(width: Int, height: Int) {
+        if (destroyed || width <= 0 || height <= 0) return
+        val bubble = bubblePx()
+        val expanded = width > bubble + expansionSlop() || height > bubble + expansionSlop()
+        if (width == lastContentWidth && height == lastContentHeight && expanded == contentExpanded) return
+        val wasExpanded = contentExpanded
+        lastContentWidth = width
+        lastContentHeight = height
+        contentExpanded = expanded
+        if (!wasExpanded && !expanded) return
+        val layout = params ?: return
+        if (view == null) return
+        val screen = readScreen()
+        if (!expanded) {
+            val point = BubblePosition.restoreFree(freePosition, bubble, screen)
+            if (layout.x != point.x || layout.y != point.y) show(point.x, point.y)
+            return
+        }
+        if (!anchorReady) {
+            anchorX = layout.x
+            anchorY = layout.y
+            anchorReady = true
+        }
+        val window = BubblePosition.clampExpanded(layout.x, layout.y, bubble, width, height, screen)
+        if (window.x != layout.x || window.y != layout.y) show(window.x, window.y)
+    }
+
+    private fun contentWidth(): Int = lastContentWidth.coerceAtLeast(bubblePx())
+
+    private fun contentHeight(): Int = lastContentHeight.coerceAtLeast(bubblePx())
+
+    private fun expansionSlop(): Int {
+        val density = context.resources.displayMetrics.density
+        return (4f * density).roundToInt().coerceAtLeast(2)
     }
 
     private fun removeFrameCallback() {
@@ -184,6 +267,12 @@ class OverlayWindowHost(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
             )
             setContent { overlayContent() }
+            addOnLayoutChangeListener { v, _, _, _, _, oldLeft, oldTop, oldRight, oldBottom ->
+                val width = v.width
+                val height = v.height
+                if (width == oldRight - oldLeft && height == oldBottom - oldTop) return@addOnLayoutChangeListener
+                v.post { noteMeasuredContent(width, height) }
+            }
         }
     }
 

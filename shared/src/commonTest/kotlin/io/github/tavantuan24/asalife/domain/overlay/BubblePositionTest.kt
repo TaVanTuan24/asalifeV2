@@ -127,6 +127,63 @@ class BubblePositionTest {
     }
 
     @Test
+    fun expandedOnTheRight_staysInsideTheCutout() {
+        val screen = BubbleScreen(360, 640, BubbleInsets(left = 8, top = 24, right = 12, bottom = 16))
+        val bubble = BubbleSize.L.dp
+        val collapsed = BubblePosition.clamp(10_000, 10_000, bubble, screen)
+        val contentW = bubble + 160
+        val contentH = bubble + 96
+        val placed = BubblePosition.clampExpanded(
+            collapsed.x,
+            collapsed.y,
+            bubble,
+            contentW,
+            contentH,
+            screen,
+        )
+        assertTrue(placed.x >= screen.insets.left)
+        assertTrue(placed.y >= screen.insets.top)
+        assertTrue(placed.x + contentW <= screen.widthPx - screen.insets.right)
+        assertTrue(placed.y + contentH <= screen.heightPx - screen.insets.bottom)
+        assertTrue(placed.x < collapsed.x)
+        assertTrue(placed.y < collapsed.y)
+    }
+
+    @Test
+    fun expandedOnTheLeft_keepsTheOriginWhenThePanelFits() {
+        val screen = BubbleScreen(360, 640, BubbleInsets(left = 8, top = 24, right = 12, bottom = 16))
+        val bubble = BubbleSize.L.dp
+        val collapsed = BubblePosition.clamp(0, 40, bubble, screen)
+        val contentW = bubble + 80
+        val contentH = bubble + 40
+        val placed = BubblePosition.clampExpanded(
+            collapsed.x,
+            collapsed.y,
+            bubble,
+            contentW,
+            contentH,
+            screen,
+        )
+        assertEquals(collapsed, placed)
+        assertTrue(placed.x + contentW <= screen.widthPx - screen.insets.right)
+        assertTrue(placed.y + contentH <= screen.heightPx - screen.insets.bottom)
+    }
+
+    @Test
+    fun expandedContent_matchesBubbleClampWhenItIsTheBubble() {
+        val screen = BubbleScreen(360, 640, BubbleInsets(left = 4, top = 8, right = 6, bottom = 10))
+        val bubble = BubbleSize.L.dp
+        assertEquals(
+            BubblePosition.clamp(12, 20, bubble, screen),
+            BubblePosition.clampExpanded(12, 20, bubble, bubble, bubble, screen),
+        )
+        assertEquals(
+            BubblePosition.clamp(-4, 900, bubble, screen),
+            BubblePosition.clampExpanded(-4, 900, bubble, 0, 0, screen),
+        )
+    }
+
+    @Test
     fun sizeLarge_freePositionOnASmallScreen_staysOnScreen() {
         val tiny = BubbleScreen(80, 70, BubbleInsets(10, 10, 10, 10))
         val saved = BubblePosition.toFree(40, 40, BubbleSize.L.dp, tiny)
