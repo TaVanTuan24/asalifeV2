@@ -7,6 +7,8 @@ import com.live2d.sdk.cubism.core.ICubismLogger
 import com.live2d.sdk.cubism.framework.CubismFramework
 import com.live2d.sdk.cubism.framework.CubismFrameworkConfig
 import com.live2d.sdk.cubism.framework.ICubismLoadFileFunction
+import com.live2d.sdk.cubism.framework.rendering.android.CubismOffscreenManagerAndroid
+import com.live2d.sdk.cubism.framework.rendering.android.CubismRendererAndroid
 import io.github.tavantuan24.asalife.platform.Live2DFrameClock
 
 /**
@@ -57,6 +59,7 @@ class AsaLive2DRenderer(
     private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
     private val failureGate = Live2DFailureGate(onFailed)
     private var model: AsaLive2DModel? = null
+    private var glSession = 0
 
     fun isFailed(): Boolean = failureGate.isFailed()
 
@@ -76,8 +79,29 @@ class AsaLive2DRenderer(
     }
 
     fun release() {
-        model?.release()
-        model = null
+        try {
+            model?.release()
+        } finally {
+            model = null
+            val session = glSession
+            glSession = 0
+            if (session != 0) {
+                Live2DGlSessions.close(session) { releaseStaticGl() }
+            }
+        }
+    }
+
+    private fun releaseStaticGl() {
+        try {
+            CubismRendererAndroid.staticRelease()
+        } catch (error: Throwable) {
+            Log.w("Live2D", "Shader release failed", error)
+        }
+        try {
+            CubismOffscreenManagerAndroid.releaseInstance()
+        } catch (error: Throwable) {
+            Log.w("Live2D", "Offscreen release failed", error)
+        }
     }
 
     fun reportFailure(error: Throwable) {
@@ -86,6 +110,9 @@ class AsaLive2DRenderer(
 
     fun onSurfaceCreated() {
         guard {
+            // Own the process-wide GL singletons before this context compiles
+            // shaders. A stage that is already shutting down must not delete them.
+            glSession = Live2DGlSessions.open()
             val current = model ?: AsaLive2DModel(assets, modelJsonPath, textureSampleSize).also { model = it }
             current.onSurfaceCreated()
         }
@@ -118,5 +145,31 @@ class AsaLive2DRenderer(
         if (failureGate.isFailed() || failureGate.isShuttingDown()) return
         Log.w("Live2D", "Falling back to the sprite", error)
         failureGate.report(error)
+    }
+}
+
+/**
+ * Cubism keeps one shader set and one offscreen manager for the whole process.
+ * The stage that called [open] owns them until a newer stage does. Shutdown of
+ * the previous TextureView must not [CubismRendererAndroid.staticRelease] the
+ * programs the new context just compiled.
+ */
+internal object Live2DGlSessions {
+    private val lock = Any()
+    private var next = 0
+    private var owner = 0
+
+    fun open(): Int = synchronized(lock) {
+        next += 1
+        owner = next
+        next
+    }
+
+    fun close(session: Int, release: () -> Unit) {
+        synchronized(lock) {
+            if (owner != session) return
+            owner = 0
+            release()
+        }
     }
 }

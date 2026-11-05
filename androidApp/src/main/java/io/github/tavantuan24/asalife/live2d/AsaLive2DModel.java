@@ -14,6 +14,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.opengl.GLES20;
 import android.opengl.GLUtils;
+import android.util.Log;
 
 import com.live2d.sdk.cubism.framework.CubismDefaultParameterId.ParameterId;
 import com.live2d.sdk.cubism.framework.CubismFramework;
@@ -101,14 +102,21 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (released) {
             return;
         }
+        // Shader programs and offscreen targets are process-wide and belong to
+        // the EGL context that created them. Leaving Home (Settings, or Live2D
+        // off) destroys that context. Reusing the singletons clears the view
+        // and never throws, so the room stays empty.
+        prepareGlContext();
         if (!loaded) {
             loadAssets();
             loaded = true;
             return;
         }
-        CubismRendererAndroid.reloadShader();
         if (viewWidth > 0 && viewHeight > 0) {
             reloadRenderer();
+        } else {
+            deleteRenderer();
+            deleteTextures();
         }
     }
 
@@ -125,7 +133,13 @@ public final class AsaLive2DModel extends CubismUserModel {
     }
 
     public void onDrawFrame() {
-        if (released || model == null || getRenderer() == null || viewWidth <= 0 || viewHeight <= 0) {
+        if (released) {
+            return;
+        }
+        if (model == null || getRenderer() == null || viewWidth <= 0 || viewHeight <= 0) {
+            if (loaded && model != null && getRenderer() == null && viewWidth > 0 && viewHeight > 0) {
+                throw new IllegalStateException("Live2D renderer was not created");
+            }
             return;
         }
         GLES20.glViewport(0, 0, viewWidth, viewHeight);
@@ -272,6 +286,17 @@ public final class AsaLive2DModel extends CubismUserModel {
             }
             motion.setEffectIds(eyeBlinkIds, lipSyncIds);
             motions.put(group + "_" + i, motion);
+        }
+    }
+
+    private void prepareGlContext() {
+        Log.i("Live2D", "Rebuilding Cubism GL resources for this context");
+        CubismRendererAndroid.reloadShader();
+        CubismOffscreenManagerAndroid.releaseInstance();
+        for (int i = 0; i < 8; i++) {
+            if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {
+                break;
+            }
         }
     }
 
