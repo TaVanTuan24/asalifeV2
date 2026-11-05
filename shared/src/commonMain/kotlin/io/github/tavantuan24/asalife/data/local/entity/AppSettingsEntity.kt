@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
@@ -21,4 +22,12 @@ data class AppSettingsEntity(
     val onboardingComplete: Boolean,
     val soundEnabled: Boolean,
     val themeChoice: String,
+    @ColumnInfo(defaultValue = "0")
+    val floatingAsaEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "'M'")
+    val bubbleSize: String = "M",
+    @ColumnInfo(defaultValue = "'RIGHT'")
+    val bubbleEdge: String = "RIGHT",
+    @ColumnInfo(defaultValue = "0.5")
+    val bubbleYFraction: Double = 0.5,
 )

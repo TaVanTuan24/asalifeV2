@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import io.github.tavantuan24.asalife.data.local.entity.AppSettingsEntity
+import io.github.tavantuan24.asalife.data.local.entity.OverlayPreferenceRow
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,4 +24,32 @@ interface SettingsDao {
 
     @Query("UPDATE app_settings SET soundEnabled = :enabled WHERE userId = :userId")
     suspend fun setSound(userId: String, enabled: Boolean): Int
+
+    @Query(
+        """
+        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction
+        FROM app_settings WHERE userId = :userId
+        """,
+    )
+    fun observeOverlay(userId: String): Flow<OverlayPreferenceRow?>
+
+    @Query(
+        """
+        SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction
+        FROM app_settings WHERE userId = :userId
+        """,
+    )
+    suspend fun overlay(userId: String): OverlayPreferenceRow?
+
+    @Query("UPDATE app_settings SET floatingAsaEnabled = :enabled WHERE userId = :userId")
+    suspend fun setFloatingAsaEnabled(userId: String, enabled: Boolean)
+
+    @Query(
+        """
+        UPDATE app_settings
+        SET bubbleSize = :size, bubbleEdge = :edge, bubbleYFraction = :yFraction
+        WHERE userId = :userId
+        """,
+    )
+    suspend fun setBubblePlacement(userId: String, size: String, edge: String, yFraction: Double)
 }

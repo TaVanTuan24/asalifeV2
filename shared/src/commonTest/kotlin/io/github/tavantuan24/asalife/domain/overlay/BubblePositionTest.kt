@@ -1,0 +1,99 @@
+package io.github.tavantuan24.asalife.domain.overlay
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class BubblePositionTest {
+    @Test
+    fun corners_areClampedInsideTheScreen() {
+        val screen = BubbleScreen(100, 200)
+        assertEquals(BubblePoint(0, 0), BubblePosition.clamp(-40, -10, 10, screen))
+        assertEquals(BubblePoint(90, 190), BubblePosition.clamp(10_000, 10_000, 10, screen))
+    }
+
+    @Test
+    fun cutoutInsets_keepTheBubbleInTheSafeArea() {
+        val screen = BubbleScreen(
+            widthPx = 200,
+            heightPx = 400,
+            insets = BubbleInsets(left = 20, top = 30, right = 10, bottom = 40),
+        )
+        assertEquals(BubblePoint(20, 30), BubblePosition.clamp(0, 0, 10, screen))
+        assertEquals(BubblePoint(180, 350), BubblePosition.clamp(999, 999, 10, screen))
+    }
+
+    @Test
+    fun snap_picksTheNearestEdgeAndARelativeHeight() {
+        val screen = BubbleScreen(200, 400, BubbleInsets(top = 40, bottom = 40))
+        val left = BubblePosition.snapToEdge(0, 40, 20, screen)
+        assertEquals(BubbleEdge.LEFT, left.edge)
+        assertEquals(0f, left.yFraction)
+        val right = BubblePosition.snapToEdge(180, 340, 20, screen)
+        assertEquals(BubbleEdge.RIGHT, right.edge)
+        assertEquals(1f, right.yFraction)
+    }
+
+    @Test
+    fun landscapeAnchor_restoresInsideAPortraitSafeArea() {
+        val landscape = BubbleScreen(800, 400, BubbleInsets(left = 48, right = 48, top = 12, bottom = 12))
+        val saved = BubblePosition.snapToEdge(700, 300, 96, landscape)
+        assertEquals(BubbleEdge.RIGHT, saved.edge)
+        val portrait = BubbleScreen(400, 800, BubbleInsets(top = 80, bottom = 48, left = 0, right = 0))
+        val restored = BubblePosition.restore(saved, 96, portrait)
+        val box = BubblePosition.bounds(96, portrait)
+        assertTrue(restored.x in box.minX..box.maxX)
+        assertTrue(restored.y in box.minY..box.maxY)
+        assertEquals(box.maxX, restored.x)
+    }
+
+    @Test
+    fun yFractionZeroAndOne_useTheSafeVerticalEdges() {
+        val screen = BubbleScreen(200, 400, BubbleInsets(top = 10, bottom = 20))
+        val top = BubblePosition.restore(BubbleAnchor(BubbleEdge.LEFT, 0f), 20, screen)
+        val bottom = BubblePosition.restore(BubbleAnchor(BubbleEdge.RIGHT, 1f), 20, screen)
+        assertEquals(BubblePoint(0, 10), top)
+        assertEquals(BubblePoint(180, 360), bottom)
+        val overflow = BubblePosition.restore(BubbleAnchor(BubbleEdge.RIGHT, 4f), 20, screen)
+        val underflow = BubblePosition.restore(BubbleAnchor(BubbleEdge.LEFT, -2f), 20, screen)
+        assertEquals(bottom, overflow)
+        assertEquals(top.y, underflow.y)
+    }
+
+    @Test
+    fun largeBubbleOnASmallScreen_staysOnScreen() {
+        val tiny = BubbleScreen(50, 40)
+        assertEquals(BubblePoint(0, 0), BubblePosition.clamp(10, 10, 128, tiny))
+        assertEquals(BubblePoint(0, 0), BubblePosition.restore(BubbleAnchor(BubbleEdge.RIGHT, 1f), 128, tiny))
+        val almost = BubbleScreen(100, 80)
+        val point = BubblePosition.restore(BubbleAnchor(BubbleEdge.RIGHT, 1f), 128, almost)
+        assertEquals(BubblePoint(0, 0), point)
+    }
+
+    @Test
+    fun sizeLarge_onAScreenSmallerThanTheSafeArea_usesTheScreen() {
+        val screen = BubbleScreen(100, 100, BubbleInsets(40, 40, 40, 40))
+        val restored = BubblePosition.restore(BubbleAnchor(BubbleEdge.RIGHT, 1f), 80, screen)
+        val box = BubblePosition.bounds(80, screen)
+        assertEquals(0, box.minX)
+        assertEquals(20, box.maxX)
+        assertTrue(restored.x in box.minX..box.maxX)
+        assertTrue(restored.y in box.minY..box.maxY)
+        assertEquals(box.maxX, restored.x)
+        assertEquals(box.maxY, restored.y)
+    }
+
+    @Test
+    fun changingSize_keepsTheSavedEdge() {
+        val screen = BubbleScreen(400, 800, BubbleInsets(top = 24, bottom = 24))
+        val anchor = BubbleAnchor(BubbleEdge.LEFT, 0.25f)
+        val medium = BubblePosition.restore(anchor, BubbleSize.M.dp, screen)
+        val large = BubblePosition.restore(anchor, BubbleSize.L.dp, screen)
+        assertEquals(0, medium.x)
+        assertEquals(0, large.x)
+        assertTrue(medium.y >= screen.insets.top)
+        assertTrue(large.y >= screen.insets.top)
+        val right = BubblePosition.restore(anchor.copy(edge = BubbleEdge.RIGHT), BubbleSize.L.dp, screen)
+        assertEquals(screen.widthPx - BubbleSize.L.dp, right.x)
+    }
+}

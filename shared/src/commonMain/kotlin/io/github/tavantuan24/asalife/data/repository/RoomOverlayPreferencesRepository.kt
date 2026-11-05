@@ -1,0 +1,46 @@
+package io.github.tavantuan24.asalife.data.repository
+
+import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
+import io.github.tavantuan24.asalife.data.local.entity.OverlayPreferenceRow
+import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
+import io.github.tavantuan24.asalife.domain.overlay.BubblePosition
+import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
+import io.github.tavantuan24.asalife.domain.repository.OverlayPreferences
+import io.github.tavantuan24.asalife.domain.repository.OverlayPreferencesRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class RoomOverlayPreferencesRepository(
+    private val database: AsaLifeDatabase,
+) : OverlayPreferencesRepository {
+    override fun observe(userId: String): Flow<OverlayPreferences> =
+        database.settingsDao().observeOverlay(userId).map { it.toPreferences() }
+
+    override suspend fun read(userId: String): OverlayPreferences =
+        database.settingsDao().overlay(userId).toPreferences()
+
+    override suspend fun setEnabled(userId: String, enabled: Boolean) {
+        database.settingsDao().setFloatingAsaEnabled(userId, enabled)
+    }
+
+    override suspend fun setPlacement(userId: String, size: BubbleSize, edge: BubbleEdge, yFraction: Float) {
+        database.settingsDao().setBubblePlacement(
+            userId = userId,
+            size = size.name,
+            edge = edge.name,
+            yFraction = yFraction.coerceIn(0f, 1f).toDouble(),
+        )
+    }
+}
+
+private fun OverlayPreferenceRow?.toPreferences(): OverlayPreferences {
+    if (this == null) return OverlayPreferences()
+    val edge = BubbleEdge.entries.firstOrNull { it.name.equals(bubbleEdge, ignoreCase = true) } ?: BubbleEdge.RIGHT
+    return OverlayPreferences(
+        enabled = floatingAsaEnabled,
+        size = BubbleSize.fromStored(bubbleSize),
+        edge = edge,
+        yFraction = bubbleYFraction.toFloat().coerceIn(0f, 1f).takeUnless { it.isNaN() }
+            ?: BubblePosition.DEFAULT_Y_FRACTION,
+    )
+}
