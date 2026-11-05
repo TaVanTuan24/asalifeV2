@@ -18,7 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
@@ -110,6 +112,65 @@ class HomeLive2DSlotUiTest {
         composeRule.runOnIdle { failed = false }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
+    }
+
+    @Test
+    fun offThenOn_remountsLive2dSlot_andLaterFailureFallsBackToSprite() {
+        var mode by mutableStateOf(CharacterRenderMode.LIVE2D)
+        var failed by mutableStateOf(false)
+        var mounts by mutableIntStateOf(0)
+        val now = Instant.parse("2026-11-05T08:00:00Z")
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(
+                        state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
+                        onRetry = {},
+                        onOpenAlarms = {},
+                        onOpenSettings = {},
+                        character = presentation(now),
+                        motionAllowed = false,
+                        characterRenderMode = mode,
+                        live2dAvailable = true,
+                        live2dFailed = failed,
+                        onLive2dFailed = { failed = true },
+                        live2dContent = { _, _, onFailed ->
+                            DisposableEffect(Unit) {
+                                mounts += 1
+                                onDispose { }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .testTag("live2d_stage")
+                                    .clickable(onClick = onFailed),
+                            ) {
+                                Text("Live2D")
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("asa_motion", useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(1, mounts)
+        composeRule.runOnIdle { mode = CharacterRenderMode.SPRITE }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("asa_motion", useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.runOnIdle { mode = CharacterRenderMode.LIVE2D }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("asa_motion", useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(2, mounts)
+        composeRule.onNodeWithTag("live2d_stage").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("asa_motion", useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
     }
 
     @Test

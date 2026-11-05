@@ -274,9 +274,14 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             } finally {
                 try {
                     if (egl.hasContext()) egl.ensureCurrent()
+                } catch (_: Throwable) {
+                    // The window can already be invalid. Still release the model
+                    // so the next stage does not inherit this context's shaders.
+                }
+                try {
                     renderer?.release()
                 } catch (_: Throwable) {
-                    // The context may already be gone. Still tear the display down.
+                    // Teardown GL errors are not a model failure.
                 }
                 try {
                     egl.release()
