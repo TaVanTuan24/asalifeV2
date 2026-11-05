@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -41,11 +44,9 @@ import io.github.tavantuan24.asalife.resources.asa_idle_description
 import io.github.tavantuan24.asalife.resources.asa_outfit_accessory_description
 import io.github.tavantuan24.asalife.resources.asa_sleepy_description
 import io.github.tavantuan24.asalife.resources.asa_talking_description
-import io.github.tavantuan24.asalife.resources.alarm_icon_description
 import io.github.tavantuan24.asalife.resources.coin_balance
 import io.github.tavantuan24.asalife.resources.coin_icon_description
 import io.github.tavantuan24.asalife.resources.home_eyewear
-import io.github.tavantuan24.asalife.resources.settings_icon_description
 import io.github.tavantuan24.asalife.resources.data_error
 import io.github.tavantuan24.asalife.resources.empty_profile
 import io.github.tavantuan24.asalife.resources.home_accessory
@@ -207,28 +208,27 @@ private fun HomeContent(
         )
     }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeAction(
             onClick = onOpenInventory,
-            modifier = Modifier.weight(1f).testTag("open_inventory"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_inventory"),
             label = stringResource(Res.string.open_inventory),
+            icon = artDrawable("icon_tab_shop_256"),
         )
         HomeAction(
             onClick = onOpenAlarms,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_alarms"),
             label = stringResource(Res.string.title_alarms),
             icon = artDrawable("icon_alarm_256"),
-            iconDescription = stringResource(Res.string.alarm_icon_description),
         )
         HomeAction(
             onClick = onOpenSettings,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("open_settings"),
             label = stringResource(Res.string.title_settings),
             icon = artDrawable("icon_settings_256"),
-            iconDescription = stringResource(Res.string.settings_icon_description),
         )
     }
 }
@@ -239,7 +239,6 @@ private fun HomeAction(
     modifier: Modifier,
     label: String,
     icon: org.jetbrains.compose.resources.DrawableResource? = null,
-    iconDescription: String? = null,
 ) {
     Button(
         onClick = onClick,
@@ -250,8 +249,8 @@ private fun HomeAction(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (icon != null && iconDescription != null) {
-                ActionIcon(icon, iconDescription)
+            if (icon != null) {
+                ActionIcon(icon)
             }
             Text(
                 text = label,
@@ -263,11 +262,11 @@ private fun HomeAction(
 }
 
 @Composable
-private fun ActionIcon(resource: org.jetbrains.compose.resources.DrawableResource, description: String) {
+private fun ActionIcon(resource: org.jetbrains.compose.resources.DrawableResource) {
     val icon = with(LocalDensity.current) { 28.sp.toDp() }
     Image(
         painter = painterResource(resource),
-        contentDescription = description,
+        contentDescription = null,
         modifier = Modifier
             .size(icon)
             .clip(CircleShape)

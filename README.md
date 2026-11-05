@@ -1,6 +1,6 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Alarms, overlay, and chat AI are not implemented.
+Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Sprint 3 adds real alarms. Overlay and chat AI are not implemented.
 
 ## Open and build
 
@@ -94,11 +94,11 @@ Offline character, the full shop, and food use. Asa has five states (idle, happy
 
 Shop and inventory show each item's original artwork, price, and state: chưa mua, đã sở hữu, đang mặc, or a quantity for food. An unresolved purchase or food use disables the other actions. Only Retry restarts observation and reconciles that same operation. A normal tap never retries a different item.
 
-Host verification expects 139 shared tests and 40 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+Sprint 2 host verification was 139 shared tests and 40 androidApp tests. Current floors are in the Sprint 3 section.
 
 ## Assets
 
-`scripts/sync-assets.sh` copies the runtime WebP and OGG files, plus the launcher mipmaps, from `art/asalife_assets_v3/`. `scripts/sync-assets.sh --check` fails when those copies drift. `./gradlew :androidApp:checkApkContents` and `:androidApp:checkApkContentsRelease` fail if the debug or unsigned release APK contains a WAV, a `master/` or `previews/` path, a `*_1024*` file, or a PNG outside `res/mipmap-*`. AndroidX notification 9-patches under `res/drawable*` (`notification_*` and `notify_panel_*`) are the one exception, because the app does not author them. `packaging.resources.excludes` does not filter `assets/`. `androidResources.ignoreAssetsPattern` keeps the AGP defaults (including `<dir>_*`) and appends `!*.wav:!*_1024*` plus the suffix forms the asset merger actually matches (`!*_1024.png`, `!*_1024.webp`, `!*_1024.bin`, and the other image suffixes). A leading and trailing `*` is not a contains-match. Two composeResources probes (`asalife_probe_drop.wav`, `asalife_probe_1024.bin`) must stay out of the APK. `android.enableResourceOptimizations` and `android.r8.optimizedResourceShrinking` stay off so release packaging keeps drawable paths and the same PNG check still sees AndroidX notification 9-patches. The tasks print the APK size and do not fail on size. See `docs/ART_LICENSE.md` and `art/asalife_assets_v3/LICENSE_NOTES.md`.
+`scripts/sync-assets.sh` copies the runtime WebP and OGG files, plus the launcher mipmaps, from `art/asalife_assets_v3/`. `scripts/sync-assets.sh --check` fails when those copies drift. `./gradlew :androidApp:checkApkContents` and `:androidApp:checkApkContentsRelease` fail if the debug or unsigned release APK contains a WAV, a `master/` or `previews/` path, a `*_1024*` file, or a PNG outside `res/mipmap-*`. AndroidX notification 9-patches under `res/drawable*` (`notification_*` and `notify_panel_*`) are the one exception, because the app does not author them. `packaging.resources.excludes` does not filter `assets/`. `androidResources.ignoreAssetsPattern` keeps the AGP defaults (including `<dir>_*`) and appends the tokens in `scripts/apk-ignore-assets.txt`. Gradle and `scripts/check-apk-contents.py` both read that file. The tokens are `!*.wav` and suffix matches such as `!*_1024.png`, `!*_1024.webp`, and `!*_1024.bin`. A token with both a leading and a trailing `*` is not a contains-match, so `!*_1024*` is rejected and is not part of the rule. Two composeResources probes (`asalife_probe_drop.wav`, `asalife_probe_1024.bin`) must stay out of the APK. `android.enableResourceOptimizations` and `android.r8.optimizedResourceShrinking` stay off so release packaging keeps drawable paths and the same PNG check still sees AndroidX notification 9-patches. The tasks print the APK size and do not fail on size. See `docs/ART_LICENSE.md` and `art/asalife_assets_v3/LICENSE_NOTES.md`.
 
 ## Sprint 1 checklist
 
@@ -133,7 +133,25 @@ Not in this sprint: focus timer, daily review, full catalog UI, alarms, overlay,
 
 Not in this sprint: onboarding, quests, wallet commands, shop, inventory, alarms, overlay, chat, network, or API keys.
 
+## Sprint 3
+
+Real alarms, as specified in `docs/plans/SPRINT_3_PLAN.md`. Room schema is version 5 (alarms, sessions, misses, and reward claims), with a tested migration from version 4. The repository accepts at most 10 alarms and rejects the 11th.
+
+Exact alarms use `SCHEDULE_EXACT_ALARM` only after a consent screen, then `AlarmManager.setAlarmClock`. Denial, or a `SecurityException`, falls back to `setAndAllowWhileIdle`. That alarm can be late, and on API 31+ it may only be allowed to post a notification. The list and the consent screen say so. “Đã đặt chính xác” appears only when exact scheduling is actually granted. `USE_EXACT_ALARM`, an accessibility service, and overlay permission are not used. See `docs/alarms.md`.
+
+Snooze is 5 minutes, at most 3 times. A ring stops after 10 minutes, both in the process and with an AlarmManager timeout. Dismiss from a ring, or while a snooze is still pending after the alarm has rung, pays the daily wake reward once when there were at most 3 snoozes. A fourth snooze, a timeout, a missed alarm, or an alarm created or edited less than 5 minutes before it rings pays nothing. Exactly 5 minutes is eligible. A manual clock change onto a new local day still pays that new day once. A powered-off miss posts “Báo thức bị lỡ”, does not catch up the ring, and arms the next occurrence. After a fire, the next occurrence is armed even if the process stays alive.
+
+The ring is a foreground service of type `mediaPlayback` only. `setAlarmClock` is already exempt from the background foreground-service start limit, so `systemExempted` is not used. It plays the bundled chime and greeting with alarm-usage audio from a copy in device-protected storage, holds a partial wake lock, and opens a full-screen activity when that is allowed. If the foreground start is refused, an alarm-usage notification with `FLAG_INSISTENT` keeps ringing until dismiss, snooze, or the 10-minute timeout. If full-screen intent is revoked, the screen warns that the alarm may not appear on the lock screen, and the service still plays sound. If the process dies, the AlarmManager timeout still ends the session and no reward is written. That timeout uses `setExactAndAllowWhileIdle` when exact alarms are allowed, and does not call `setAlarmClock`. The activity cannot claim a reward by itself. Direct Boot stores the next trigger in device-protected storage, re-arms on `LOCKED_BOOT_COMPLETED` and `QUICKBOOT_POWERON`, and defers the reward until the user unlocks. Before unlock the notification and ringing screen show the time and “Báo thức”, not the alarm label. Dismissing a pending snooze pays once, on the local date of the dismiss. See `docs/alarms.md`.
+
+Nearest-neighbor filtering is used for every integer sprite scale. Smoothing is only for a fractional scale under 2. On Home, the three action buttons share one height, including when a large font wraps “Mở kho đồ” onto two lines.
+
+A catalog refund that would overflow `Long` clamps to `Long.MAX_VALUE`, so the migrated database can still open. Eaten units count as the oldest purchased units first.
+
+Host verification expects 176 shared tests and 67 androidApp tests in each of UTC, Asia/Saigon, and America/Los_Angeles.
+
+Gate 3 on a locked screen, Doze, reboot, a full-screen-intent revoke, and airplane mode has not been run here. There is no device in this environment. That part of Gate 3 is pending hardware.
+
 ## Next
 
-Sprint 3 adds real alarms. The plan is `docs/plans/SPRINT_3_PLAN.md`. It needs the next Room version after 4, `SCHEDULE_EXACT_ALARM` only after consent, and an inexact fallback. Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay, chat, and speech stay later. The alarm loop OGG is packaged and is not played yet.
+Overlay, chat, and speech stay later. Do not use `USE_EXACT_ALARM` or an accessibility service.
 

@@ -4,6 +4,10 @@ import android.content.Context
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.createAndroidDatabase
+import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
+import io.github.tavantuan24.asalife.alarm.AndroidAlarmScheduler
+import io.github.tavantuan24.asalife.alarm.SystemExactAlarmAccess
+import io.github.tavantuan24.asalife.data.repository.RoomAlarmRepository
 import io.github.tavantuan24.asalife.data.repository.RoomCompanionRepository
 import io.github.tavantuan24.asalife.data.repository.RoomProfileRepository
 import io.github.tavantuan24.asalife.data.repository.RoomQuestRepository
@@ -18,13 +22,15 @@ import io.github.tavantuan24.asalife.domain.repository.WalletRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
+import io.github.tavantuan24.asalife.domain.usecase.ClaimAlarmRewardUseCase
 import io.github.tavantuan24.asalife.domain.usecase.CompleteQuestUseCase
+import io.github.tavantuan24.asalife.domain.usecase.RescheduleAllAlarmsUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ConsumeItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
-import io.github.tavantuan24.asalife.platform.AlarmScheduler
+import android.app.AlarmManager
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
@@ -59,7 +65,15 @@ class AndroidAppContainer(
     val consumeItem: ConsumeItemUseCase = ConsumeItemUseCase(shopRepository)
     val character: AsaInteractionController = AsaInteractionController(timeEnvironment)
     val localDayObserver: LocalDayObserver = LocalDayObserver(timeEnvironment)
-    val alarmScheduler: AlarmScheduler = AndroidSprint0AlarmScheduler()
+    val alarmPermissions = AndroidAlarmPermissions(context.applicationContext)
+    val alarmScheduler = AndroidAlarmScheduler(
+        context = context.applicationContext,
+        time = timeEnvironment,
+        exactAccess = SystemExactAlarmAccess(context.applicationContext.getSystemService(AlarmManager::class.java)),
+    )
+    val alarmRepository = RoomAlarmRepository(database, timeEnvironment)
+    val claimAlarmReward = ClaimAlarmRewardUseCase(alarmRepository)
+    val rescheduleAlarms = RescheduleAllAlarmsUseCase(alarmRepository, alarmScheduler)
     val overlayController: OverlayController = AndroidSprint0OverlayController()
     val speechEngine: SpeechEngine = AndroidSprint0SpeechEngine()
     val companionChatGateway: CompanionChatGateway = AndroidSprint0CompanionChatGateway()
@@ -87,6 +101,10 @@ class AndroidAppContainer(
         settingsRepository = settingsRepository,
         soundGate = soundGate,
         soundPlayer = soundPlayer,
+        alarmRepository = alarmRepository,
+        claimAlarmReward = claimAlarmReward,
+        rescheduleAlarms = rescheduleAlarms,
+        alarmPermissions = alarmPermissions,
     )
 
     override fun close() {

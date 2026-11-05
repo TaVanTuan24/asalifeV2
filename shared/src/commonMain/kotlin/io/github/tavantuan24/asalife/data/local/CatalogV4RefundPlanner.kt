@@ -40,15 +40,22 @@ object LegacyCatalog {
 
 object CatalogV4RefundPlanner {
     /**
-     * Refund only coins that were actually paid and not already eaten.
+     * Refund only coins the user paid for units that are still on hand.
+     *
+     * Eaten units are treated as purchased units first. Consumptions are applied
+     * to the oldest purchases before any later gift is considered, so a gift that
+     * replaced an eaten purchase is not refunded.
      *
      * Consumable refundable units =
      * `min(remaining quantity, max(0, purchasedCount - consumedCount))`.
-     * Purchases are oldest first. Eaten units consume the earliest purchases,
-     * so a later gift is never refunded. Buy 1, eat it, receive 1 as a gift → 0.
+     * Buy 1, eat it, receive 1 as a gift → 0.
      * A durable with a purchase refunds that first purchase once. A durable with
      * no purchase (gift or starter) refunds nothing.
-     * The selected amounts are added with [addExactLong]; overflow throws.
+     *
+     * The selected amounts are added with [saturatingAddLong]. A total that would
+     * exceed [Long.MAX_VALUE] is clamped to [Long.MAX_VALUE]. [Migration3To4] uses
+     * this result, so an overflowing purchase history cannot throw and leave the
+     * database unopenable.
      */
     fun plan(holding: LegacyHolding): RefundInstruction? {
         if (!LegacyCatalog.isLegacy(holding.itemId)) return null
@@ -61,7 +68,7 @@ object CatalogV4RefundPlanner {
             val units = minOf(holding.quantity, unconsumed)
             if (units <= 0L) return null
             val start = consumed.coerceAtMost(paid.size.toLong()).toInt()
-            paid.drop(start).take(units.toInt()).fold(0L, ::addExactLong)
+            paid.drop(start).take(units.toInt()).fold(0L, ::saturatingAddLong)
         } else {
             paid.first()
         }
@@ -69,7 +76,7 @@ object CatalogV4RefundPlanner {
         return RefundInstruction(
             userId = holding.userId,
             itemId = holding.itemId,
-            amount = amount,
+            amount = amount.coerceAtMost(Long.MAX_VALUE),
             idempotencyKey = LegacyCatalog.refundKey(holding.userId, holding.itemId),
         )
     }
@@ -78,11 +85,15 @@ object CatalogV4RefundPlanner {
         holdings.mapNotNull(::plan)
 }
 
-/** Same overflow check as `Math.addExact` for a `long`. */
-internal fun addExactLong(left: Long, right: Long): Long {
+/**
+ * Adds two non-negative refund amounts. A sum that would overflow a signed
+ * 64-bit integer is clamped to [Long.MAX_VALUE] instead of throwing.
+ */
+internal fun saturatingAddLong(left: Long, right: Long): Long {
+    if (left < 0L || right < 0L) return 0L
     val sum = left + right
     if (((left xor sum) and (right xor sum)) < 0L) {
-        throw ArithmeticException("long overflow")
+        return Long.MAX_VALUE
     }
     return sum
 }

@@ -2,7 +2,6 @@ package io.github.tavantuan24.asalife.data.local
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class CatalogV4RefundPlannerTest {
@@ -41,10 +40,9 @@ class CatalogV4RefundPlannerTest {
     }
 
     @Test
-    fun refundAmount_rejectsLongOverflow() {
-        assertFailsWith<ArithmeticException> {
-            plan("food_cookie", 2, true, listOf(Long.MAX_VALUE, 1L), consumed = 0)
-        }
+    fun refundAmount_clampsLongOverflow() {
+        val refund = plan("food_cookie", 2, true, listOf(Long.MAX_VALUE, 1L), consumed = 0)
+        assertEquals(Long.MAX_VALUE, refund?.amount)
     }
 
     private fun plan(

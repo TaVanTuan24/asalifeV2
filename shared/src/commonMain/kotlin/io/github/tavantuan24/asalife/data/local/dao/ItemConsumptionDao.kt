@@ -19,4 +19,13 @@ interface ItemConsumptionDao {
 
     @Query("SELECT * FROM item_consumptions ORDER BY createdAt ASC, operationId ASC")
     suspend fun all(): List<ItemConsumptionEntity>
+
+    @Query(
+        """
+        SELECT * FROM item_consumptions
+        WHERE itemId IN (:itemIds)
+        ORDER BY createdAt ASC, operationId ASC
+        """,
+    )
+    suspend fun forItems(itemIds: List<String>): List<ItemConsumptionEntity>
 }

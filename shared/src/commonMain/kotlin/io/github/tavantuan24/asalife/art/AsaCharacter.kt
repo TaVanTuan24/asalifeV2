@@ -185,17 +185,24 @@ fun AsaCharacter(
  * flooring each height on its own makes Asa jump (880/384 → 2, 880/448 → 1).
  * The fit always uses [AsaSpriteRegistry.BERET_HEIGHT]. [frameHeight] is only
  * checked so a bad strip still fails closed.
+ *
+ * An integer scale below 2 leaves a 1080×880 stage near 1×. Until the stage can
+ * hold at least 2×, the fractional fit is used and [spriteFilter] selects
+ * high-quality filtering.
  */
 fun spriteScale(viewWidth: Float, viewHeight: Float, frameWidth: Float, frameHeight: Float): Float {
     if (viewWidth <= 0f || viewHeight <= 0f || frameWidth <= 0f || frameHeight <= 0f) return 1f
     val referenceHeight = AsaSpriteRegistry.BERET_HEIGHT.toFloat()
     val fit = min(viewWidth / frameWidth, viewHeight / referenceHeight)
     val whole = floor(fit)
-    return if (whole >= 1f) whole else fit
+    return if (whole >= 2f) whole else fit
 }
 
-private fun spriteFilter(scale: Float): FilterQuality =
-    if (scale >= 1f && scale == floor(scale)) FilterQuality.None else FilterQuality.High
+/** Nearest-neighbor for every integer scale. Smoothing is only for a fractional scale under 2. */
+internal fun spriteFilter(scale: Float): FilterQuality {
+    val fractional = scale != floor(scale)
+    return if (fractional && scale < 2f) FilterQuality.High else FilterQuality.None
+}
 
 @Composable
 fun AsaSpritePreview(

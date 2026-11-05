@@ -12,7 +12,8 @@ class RefundLegacyItemsUseCase(
     @OptIn(ExperimentalUuidApi::class)
     suspend fun apply(createdAt: Long): Int {
         val holdings = database.inventoryDao().holdings(LegacyCatalog.ids.toList())
-        val consumedByKey = database.itemConsumptionDao().all()
+        val legacyIds = LegacyCatalog.ids.toList()
+        val consumedByKey = database.itemConsumptionDao().forItems(legacyIds)
             .groupingBy { it.userId to it.itemId }
             .eachCount()
         val planned = holdings.mapNotNull { row ->

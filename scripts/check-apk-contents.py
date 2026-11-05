@@ -29,14 +29,42 @@ def _androidx_notification_png(lower: str) -> bool:
     return filename.startswith("notification_") or filename.startswith("notify_panel_")
 
 
-def violations(names: list[str]) -> list[str]:
+RULE_FILE = Path(__file__).with_name("apk-ignore-assets.txt")
+
+
+def ignore_tokens(path: Path = RULE_FILE) -> list[str]:
+    tokens = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        token = raw.split("#", 1)[0].strip()
+        if token:
+            tokens.append(token)
+    if any(token == "!*_1024*" for token in tokens):
+        raise ValueError("!*_1024* is not a contains-match and is not part of the shared rule")
+    return tokens
+
+
+def _token_matches(token: str, filename: str) -> bool:
+    body = token[1:] if token.startswith("!") else token
+    if body.startswith("*") and body.endswith("*"):
+        return False
+    lowered = filename.lower()
+    if body.startswith("*"):
+        return lowered.endswith(body[1:].lower())
+    if body.endswith("*"):
+        return lowered.startswith(body[:-1].lower())
+    return lowered == body.lower()
+
+
+def violations(names: list[str], tokens: list[str] | None = None) -> list[str]:
+    active = ignore_tokens() if tokens is None else tokens
     problems = []
     for name in names:
         lower = name.replace("\\", "/").lower()
-        if lower.endswith(".wav"):
-            problems.append(f"wav: {name}")
-        if "_1024" in lower or lower.endswith("1024.png") or lower.endswith("1024.webp"):
-            problems.append(f"1024: {name}")
+        filename = lower.rsplit("/", 1)[-1]
+        for token in active:
+            if _token_matches(token, filename):
+                kind = "wav" if token == "!*.wav" else "1024"
+                problems.append(f"{kind}: {name}")
         if any(snippet in lower for snippet in FORBIDDEN_SNIPPETS):
             problems.append(f"forbidden path: {name}")
         if lower.endswith(".png") and "/mipmap-" not in lower and not lower.startswith("res/mipmap-"):
