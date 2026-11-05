@@ -51,14 +51,21 @@ class AsaLive2DRenderer(
     context: Context,
     private val assets: AssetManager,
     private val modelJsonPath: String,
-    private val onFailed: (Throwable) -> Unit,
+    onFailed: (Throwable) -> Unit,
 ) {
     private val clock = Live2DFrameClock { System.nanoTime() }
     private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
+    private val failureGate = Live2DFailureGate(onFailed)
     private var model: AsaLive2DModel? = null
-    private var failed = false
 
-    fun isFailed(): Boolean = failed
+    fun isFailed(): Boolean = failureGate.isFailed()
+
+    fun isShuttingDown(): Boolean = failureGate.isShuttingDown()
+
+    /** GL errors after this return are teardown noise, not a sprite fallback. */
+    fun beginShutdown() {
+        failureGate.beginShutdown()
+    }
 
     fun setMotionAllowed(allowed: Boolean) {
         model?.setMotionAllowed(allowed)
@@ -97,7 +104,7 @@ class AsaLive2DRenderer(
     }
 
     private inline fun guard(block: () -> Unit) {
-        if (failed) return
+        if (failureGate.isFailed() || failureGate.isShuttingDown()) return
         try {
             block()
         } catch (error: Exception) {
@@ -108,9 +115,8 @@ class AsaLive2DRenderer(
     }
 
     private fun fail(error: Throwable) {
-        if (failed) return
-        failed = true
+        if (failureGate.isFailed() || failureGate.isShuttingDown()) return
         Log.w("Live2D", "Falling back to the sprite", error)
-        onFailed(error)
+        failureGate.report(error)
     }
 }

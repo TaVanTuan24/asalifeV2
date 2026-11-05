@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -143,6 +144,8 @@ private fun HomeContent(
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
+    val renderModeNow = rememberUpdatedState(characterRenderMode)
+    val live2dAvailableNow = rememberUpdatedState(live2dAvailable)
     var failedThisVisit by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
     val expression = character?.animation?.expression ?: AsaExpression.IDLE
     val showLive2d = character != null &&
@@ -161,7 +164,12 @@ private fun HomeContent(
                         motionAllowed = motionAllowed,
                         bottomChrome = bottomChrome,
                         onTap = onTapAsa,
-                        onFailed = {
+                        onFailed = onFailed@{
+                            val stillLive2d = resolveHomeCharacter(
+                                renderModeNow.value,
+                                live2dAvailableNow.value,
+                            ) == CharacterRenderMode.LIVE2D
+                            if (!stillLive2d) return@onFailed
                             failedThisVisit = true
                             onLive2dFailed()
                         },

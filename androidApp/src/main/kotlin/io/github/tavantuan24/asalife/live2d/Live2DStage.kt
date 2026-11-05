@@ -37,13 +37,19 @@ fun Live2DStage(
         modifier = modifier.testTag("live2d_stage"),
         factory = { viewContext ->
             val stage = Live2DTextureView(viewContext)
-            val renderer = AsaLive2DRenderer(
+            var renderer: AsaLive2DRenderer? = null
+            val created = AsaLive2DRenderer(
                 context = context.applicationContext,
                 assets = context.applicationContext.assets,
                 modelJsonPath = model.modelJsonAssetPath,
-                onFailed = { mainThread.post { reportFailure.value.invoke() } },
+                onFailed = {
+                    mainThread.post {
+                        if (renderer?.isShuttingDown() != true) reportFailure.value.invoke()
+                    }
+                },
             )
-            stage.bind(renderer) { reportTap.value.invoke() }
+            renderer = created
+            stage.bind(created) { reportTap.value.invoke() }
             stage.layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -64,6 +70,7 @@ fun Live2DStage(
         },
         update = { stage -> stage.setMotionAllowed(motionAllowed) },
         onRelease = { stage ->
+            stage.beginShutdown()
             stage.lifecycleObserver?.let { lifecycle.removeObserver(it) }
             stage.shutdownAndWait()
         },

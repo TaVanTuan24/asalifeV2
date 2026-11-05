@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -308,11 +311,47 @@ class HomeViewModelTest {
         }
     }
 
+    @Test
+    fun live2dFailure_clearsWhenModeReturnsToLive2d() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val settings = RenderModeSettings()
+            val repository = object : ProfileRepository {
+                override suspend fun initialize(): UserProfile = profile
+                override fun observeHome(): Flow<HomeSnapshot?> = flowOf(snapshot(12L))
+            }
+            val viewModel = homeModel(repository, settings)
+            advanceUntilIdle()
+            viewModel.markLive2dFailed()
+            settings.emit("LIVE2D")
+            advanceUntilIdle()
+            assertEquals(CharacterRenderMode.LIVE2D, viewModel.renderMode.value)
+            assertTrue(viewModel.live2dFailed.value)
+            settings.emit("LIVE2D")
+            advanceUntilIdle()
+            assertTrue(viewModel.live2dFailed.value)
+            settings.emit("SPRITE")
+            advanceUntilIdle()
+            assertEquals(CharacterRenderMode.SPRITE, viewModel.renderMode.value)
+            assertTrue(viewModel.live2dFailed.value)
+            settings.emit("LIVE2D")
+            advanceUntilIdle()
+            assertEquals(CharacterRenderMode.LIVE2D, viewModel.renderMode.value)
+            assertFalse(viewModel.live2dFailed.value)
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private val profile = UserProfile("profile-1", "Bạn", "UNSET", 10L)
 
     private fun snapshot(balance: Long) = HomeSnapshot(profile, balance)
 
-    private fun homeModel(repository: ProfileRepository) = HomeViewModel(
+    private fun homeModel(
+        repository: ProfileRepository,
+        settings: SettingsRepository? = null,
+    ) = HomeViewModel(
         repository,
         AsaInteractionController(
             TimeEnvironment(
@@ -323,5 +362,24 @@ class HomeViewModelTest {
             ),
         ),
         emptyFlow(),
+        settings = settings,
     )
+}
+
+private class RenderModeSettings : SettingsRepository {
+    private val modes = MutableSharedFlow<String?>(replay = 1, extraBufferCapacity = 16)
+
+    fun emit(mode: String?) {
+        check(modes.tryEmit(mode))
+    }
+
+    override fun observeSound(userId: String): Flow<Boolean?> = emptyFlow()
+
+    override suspend fun setSoundEnabled(userId: String, enabled: Boolean) = Unit
+
+    override fun observeCharacterRenderMode(userId: String): Flow<String?> = modes
+
+    override suspend fun setCharacterRenderMode(userId: String, mode: String) {
+        emit(mode)
+    }
 }
