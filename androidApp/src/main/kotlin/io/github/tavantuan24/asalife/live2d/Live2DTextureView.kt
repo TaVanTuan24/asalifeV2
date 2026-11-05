@@ -1,7 +1,6 @@
 package io.github.tavantuan24.asalife.live2d
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -20,12 +19,13 @@ import kotlin.math.hypot
  * A [android.view.SurfaceView] with `setZOrderMediaOverlay(true)` is a separate
  * window layer. At `fillMaxSize` that layer sits above the Compose window and
  * covers the menu, scrim, chat button, and translucent tab bar. TextureView
- * stays in the view tree, so later Compose siblings paint over the character
- * and a transparent clear color shows the room behind it.
+ * stays in the view tree, so later Compose siblings paint over the character.
+ * [isOpaque] stays false. The room shows through a transparent GL clear in
+ * [AsaLive2DModel]. TextureView throws if a background drawable is set.
  *
  * The GL thread deletes textures on detach, and [shutdownAndWait] blocks until
- * that delete has finished. Frames are capped at 30 fps and stop while motion
- * is paused.
+ * that delete has finished or the short wait elapses. A later call does not
+ * block again. Frames are capped at 30 fps and stop while motion is paused.
  */
 class Live2DTextureView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
     private val renderThread = RenderThread()
@@ -38,7 +38,6 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
     init {
         isOpaque = false
-        setBackgroundColor(Color.TRANSPARENT)
         surfaceTextureListener = this
         renderThread.start()
     }
@@ -138,6 +137,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         private var dropSurface = false
         private var dropLatch: CountDownLatch? = null
         private var shutdownLatch: CountDownLatch? = null
+        private var shutdownWaitConsumed = false
         @Volatile private var stopped = false
 
         fun setRenderer(renderer: AsaLive2DRenderer) {
@@ -206,14 +206,18 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
         fun shutdownAndWait() {
             val latch = synchronized(lock) {
-                if (stopped) return
+                if (stopped || shutdownWaitConsumed) return
                 quit = true
                 val created = shutdownLatch ?: CountDownLatch(1).also { shutdownLatch = it }
                 lock.notifyAll()
                 created
             }
             if (Thread.currentThread() === this) return
-            latch.await(RELEASE_WAIT_SECONDS, TimeUnit.SECONDS)
+            try {
+                latch.await(RELEASE_WAIT_SECONDS, TimeUnit.SECONDS)
+            } finally {
+                synchronized(lock) { shutdownWaitConsumed = true }
+            }
         }
 
         override fun run() {
@@ -475,6 +479,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
     private companion object {
         const val FRAME_NANOS = 1_000_000_000L / 30L
-        const val RELEASE_WAIT_SECONDS = 3L
+        /** Cap for a main-thread GL detach. A second wait must not stack into an ANR. */
+        const val RELEASE_WAIT_SECONDS = 1L
     }
 }

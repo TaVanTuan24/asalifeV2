@@ -129,6 +129,7 @@ public final class AsaLive2DModel extends CubismUserModel {
             return;
         }
         GLES20.glViewport(0, 0, viewWidth, viewHeight);
+        // TextureView cannot show a background drawable. Alpha 0 lets the room through.
         GLES20.glClearColor(0f, 0f, 0f, 0f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
