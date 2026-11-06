@@ -38,8 +38,11 @@ class ChatSheetImeTest {
     }
 
     @Test
-    fun chatDialog_doesNotResize_andComposerStaysOnTheSheetBottom() {
-        composeRule.activity.setContent {
+    fun chatDialog_resizesForTheIme_withoutTouchingTheActivityWindow() {
+        val activity = composeRule.activity
+        val activityMode = activity.window.attributes.softInputMode
+        val activityHeight = activity.window.decorView.height
+        activity.setContent {
             AsaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ChatSheet(
@@ -59,7 +62,10 @@ class ChatSheetImeTest {
         composeRule.onNodeWithTag("chat_input").assertExists()
         val dialog = checkNotNull(ShadowDialog.getLatestDialog()) { "chat sheet dialog was not shown" }
         val mode = dialog.window!!.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
-        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING, mode)
+        @Suppress("DEPRECATION")
+        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE, mode)
+        assertEquals(activityMode, activity.window.attributes.softInputMode)
+        assertEquals(activityHeight, activity.window.decorView.height)
 
         val sheet = composeRule.onNodeWithTag("chat_sheet").fetchSemanticsNode().boundsInRoot
         val input = composeRule.onNodeWithTag("chat_input").fetchSemanticsNode().boundsInRoot
@@ -69,5 +75,52 @@ class ChatSheetImeTest {
             "composer floated ${gapBelowComposer}px above the sheet",
             gapBelowComposer in 0f..maxGap,
         )
+    }
+
+    @Test
+    fun hostImeInset_liftsTheComposerOnceWhenTheDialogInsetIsZero() {
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ChatSheet(
+                        state = ChatPanelState(),
+                        onDismiss = {},
+                        onDraftChange = {},
+                        onSend = {},
+                        onRetry = {},
+                        onAcceptPrivacy = {},
+                        onDismissPrivacy = {},
+                        onSpeak = {},
+                        onStopSpeech = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("chat_input").assertExists()
+        val imePx = 600
+        dispatchImeTo(composeRule.activity.window.decorView, imePx)
+        composeRule.waitForIdle()
+
+        val sheet = composeRule.onNodeWithTag("chat_sheet").fetchSemanticsNode().boundsInRoot
+        val input = composeRule.onNodeWithTag("chat_input").fetchSemanticsNode().boundsInRoot
+        val gapBelowComposer = sheet.bottom - input.bottom
+        val slack = with(composeRule.density) { 48.dp.toPx() }
+        assertTrue(
+            "composer lifted ${gapBelowComposer}px, expected about ${imePx}px and not twice that",
+            gapBelowComposer in (imePx - slack)..(imePx + slack),
+        )
+    }
+
+    private fun dispatchImeTo(view: android.view.View, imePx: Int) {
+        val insets = android.view.WindowInsets.Builder()
+            .setInsets(
+                android.view.WindowInsets.Type.ime(),
+                android.graphics.Insets.of(0, 0, 0, imePx),
+            )
+            .setVisible(android.view.WindowInsets.Type.ime(), true)
+            .build()
+        composeRule.runOnUiThread {
+            view.dispatchApplyWindowInsets(insets)
+        }
     }
 }

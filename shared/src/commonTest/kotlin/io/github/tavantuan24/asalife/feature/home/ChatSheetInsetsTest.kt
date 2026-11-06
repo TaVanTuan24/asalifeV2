@@ -58,6 +58,93 @@ class ChatSheetInsetsTest {
     }
 
     @Test
+    fun visibleKeyboard_isNotClampedToASmallerDialogInset() {
+        // HyperOS cover: the dialog IME inset is missing and only the nav bar
+        // is reported, while the visible frame shows Gboard over the composer.
+        assertEquals(
+            900,
+            chatSheetBottomPadPx(
+                reportedBottomPx = 120,
+                viewBottomOnScreen = 2400,
+                visibleFrameBottom = 1500,
+                displayBottom = 2400,
+            ),
+        )
+        assertEquals(
+            900,
+            chatSheetBottomPadPx(
+                reportedBottomPx = 0,
+                viewBottomOnScreen = 2400,
+                visibleFrameBottom = 1500,
+                displayBottom = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun resizedWindow_withShrunkDisplayMetrics_doesNotPadAgain() {
+        // maximumWindowMetrics on some HyperOS builds follows the resized window,
+        // so the physical gap disappears while the IME inset is still reported.
+        assertEquals(
+            0,
+            chatSheetBottomPadPx(
+                reportedBottomPx = 900,
+                viewBottomOnScreen = 1500,
+                visibleFrameBottom = 1500,
+                displayBottom = 1500,
+                restingViewBottom = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun partialResize_padsOnlyTheOverlapThatRemains() {
+        assertEquals(
+            500,
+            chatSheetBottomPadPx(
+                reportedBottomPx = 900,
+                viewBottomOnScreen = 2000,
+                visibleFrameBottom = 1500,
+                displayBottom = 2400,
+                restingViewBottom = 2400,
+            ),
+        )
+    }
+
+    @Test
+    fun frameSlop_doesNotHideARealImeInset() {
+        // Robolectric and some dialogs measure 1px past the screen (b/193978485).
+        // That miss must not replace the keyboard height.
+        assertEquals(
+            600,
+            chatSheetBottomPadPx(
+                reportedBottomPx = 600,
+                viewBottomOnScreen = 2674,
+                visibleFrameBottom = 2673,
+                displayBottom = 2673,
+                restingViewBottom = 2674,
+            ),
+        )
+        val placed = chatSheetBottomPlacement(
+            reportedBottomPx = 600,
+            viewBottomOnScreen = 2674,
+            visibleFrameBottom = 2673,
+            displayBottom = 2673,
+            restingViewBottom = 2674,
+        )
+        assertEquals(0, placed.windowPx)
+        assertEquals(600, placed.contentPx)
+    }
+
+    @Test
+    fun reportedBottom_prefersTheHostImeWhenTheDialogInsetIsZero() {
+        assertEquals(900, chatSheetReportedBottomPx(dialogImePx = 0, hostImePx = 900, navigationPx = 120))
+        assertEquals(900, chatSheetReportedBottomPx(dialogImePx = 900, hostImePx = 900, navigationPx = 120))
+        assertEquals(120, chatSheetReportedBottomPx(dialogImePx = 0, hostImePx = 0, navigationPx = 120))
+        assertEquals(0, chatSheetReportedBottomPx(dialogImePx = -4, hostImePx = 0, navigationPx = 0))
+    }
+
+    @Test
     fun fullScreenWindow_usesTheInsetWhenTheVisibleFrameDoesNotMove() {
         assertEquals(
             900,
