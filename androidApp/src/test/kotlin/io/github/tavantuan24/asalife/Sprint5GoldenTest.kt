@@ -32,9 +32,11 @@ import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
+import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
@@ -95,10 +97,18 @@ class Sprint5GoldenTest {
 
     @Test
     fun homeChatSheet_matchesGolden() {
-        showHome(dark = false)
-        composeRule.onNodeWithTag("home_menu").performClick()
+        showHome(
+            dark = false,
+            chat = ChatPanelState(
+                lines = listOf(
+                    ChatMessage("u", "user", "hi", 1L),
+                    ChatMessage("a", "assistant", "Hi hi! Asa đây.", 2L),
+                ),
+            ),
+        )
         composeRule.onNodeWithTag("chat_fab").performClick()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_avatar_asa").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_chat_sheet.png")
     }
 
@@ -157,7 +167,7 @@ class Sprint5GoldenTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_house_placeholder.png")
     }
 
-    private fun showHome(dark: Boolean) {
+    private fun showHome(dark: Boolean, chat: ChatPanelState = ChatPanelState()) {
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -184,6 +194,7 @@ class Sprint5GoldenTest {
                             motionAllowed = false,
                             bottomChrome = 96.dp,
                             modifier = Modifier.fillMaxSize(),
+                            chatState = chat,
                         )
                         TranslucentTabs(Modifier.align(Alignment.BottomCenter))
                     }

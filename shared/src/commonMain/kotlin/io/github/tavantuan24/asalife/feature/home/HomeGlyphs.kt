@@ -93,6 +93,72 @@ fun PlusGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun PersonGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        drawCircle(color, size.minDimension * 0.16f, Offset(size.width / 2f, size.height * 0.30f))
+        drawArc(
+            color = color,
+            startAngle = 200f,
+            sweepAngle = 140f,
+            useCenter = true,
+            topLeft = Offset(size.width * 0.16f, size.height * 0.46f),
+            size = Size(size.width * 0.68f, size.height * 0.70f),
+        )
+    }
+}
+
+@Composable
+fun SpeakerGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(18.dp)) {
+        val body = Path().apply {
+            moveTo(size.width * 0.16f, size.height * 0.38f)
+            lineTo(size.width * 0.36f, size.height * 0.38f)
+            lineTo(size.width * 0.56f, size.height * 0.20f)
+            lineTo(size.width * 0.56f, size.height * 0.80f)
+            lineTo(size.width * 0.36f, size.height * 0.62f)
+            lineTo(size.width * 0.16f, size.height * 0.62f)
+            close()
+        }
+        drawPath(body, color)
+        drawArc(
+            color = color,
+            startAngle = -40f,
+            sweepAngle = 80f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.50f, size.height * 0.28f),
+            size = Size(size.width * 0.32f, size.height * 0.44f),
+            style = Stroke(width = size.minDimension * 0.08f, cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+fun StopGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(18.dp)) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.28f, size.height * 0.28f),
+            size = Size(size.width * 0.44f, size.height * 0.44f),
+            cornerRadius = CornerRadius(size.minDimension * 0.08f),
+        )
+    }
+}
+
+@Composable
+fun SendGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val plane = Path().apply {
+            moveTo(size.width * 0.16f, size.height * 0.48f)
+            lineTo(size.width * 0.84f, size.height * 0.18f)
+            lineTo(size.width * 0.48f, size.height * 0.84f)
+            lineTo(size.width * 0.42f, size.height * 0.54f)
+            close()
+        }
+        drawPath(plane, color)
+    }
+}
+
+@Composable
 fun CloseGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(20.dp)) {
         val stroke = size.minDimension * 0.12f

@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +25,9 @@ import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.chat_auto_read
+import io.github.tavantuan24.asalife.resources.chat_delete_history
+import io.github.tavantuan24.asalife.resources.chat_notice_delete
 import io.github.tavantuan24.asalife.resources.settings_empty
 import io.github.tavantuan24.asalife.resources.settings_icon_description
 import io.github.tavantuan24.asalife.resources.settings_character_live2d
@@ -35,6 +40,7 @@ import io.github.tavantuan24.asalife.resources.settings_live2d_license_title
 import io.github.tavantuan24.asalife.resources.settings_sound
 import io.github.tavantuan24.asalife.resources.settings_sound_off
 import io.github.tavantuan24.asalife.resources.settings_sound_on
+import io.github.tavantuan24.asalife.resources.tab_chat
 import io.github.tavantuan24.asalife.resources.title_settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +109,10 @@ fun SettingsScreen(
     live2dModelName: String? = null,
     live2dAvailable: Boolean = false,
     onCharacterRenderMode: (CharacterRenderMode) -> Unit = {},
+    chatAutoRead: Boolean? = null,
+    onChatAutoRead: (Boolean) -> Unit = {},
+    onChatDeleteHistory: () -> Unit = {},
+    chatDeleteFailed: Boolean = false,
 ) {
     DetailScreen(
         title = stringResource(Res.string.title_settings),
@@ -130,6 +140,14 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_sound"),
                 )
             }
+            if (chatAutoRead != null) {
+                ChatSettingsSection(
+                    autoRead = chatAutoRead,
+                    onAutoRead = onChatAutoRead,
+                    onDeleteHistory = onChatDeleteHistory,
+                    deleteFailed = chatDeleteFailed,
+                )
+            }
             if (floating != null) {
                 FloatingAsaSettingsSection(
                     state = floating,
@@ -147,6 +165,50 @@ fun SettingsScreen(
             }
         },
     )
+}
+
+@Composable
+private fun ChatSettingsSection(
+    autoRead: Boolean,
+    onAutoRead: (Boolean) -> Unit,
+    onDeleteHistory: () -> Unit,
+    deleteFailed: Boolean,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(Res.string.tab_chat),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("settings_chat_heading"),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.chat_auto_read),
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = autoRead,
+                onCheckedChange = onAutoRead,
+                modifier = Modifier.testTag("settings_chat_auto_read"),
+            )
+        }
+        TextButton(
+            onClick = onDeleteHistory,
+            modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_chat_delete_history"),
+        ) {
+            Text(stringResource(Res.string.chat_delete_history))
+        }
+        if (deleteFailed) {
+            Text(
+                text = stringResource(Res.string.chat_notice_delete),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_chat_notice"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

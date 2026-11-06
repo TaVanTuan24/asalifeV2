@@ -214,6 +214,7 @@
     <string name="home_menu_close">Đóng menu</string>
     <string name="chat_coming_soon">Sắp ra mắt</string>
     <string name="chat_close">Đóng</string>
+    <string name="chat_drag_handle">Kéo để đổi chiều cao</string>
     <string name="chat_input_label">Nhắn cho Asa</string>
     <string name="chat_send">Gửi</string>
     <string name="chat_typing">Asa đang trả lời…</string>

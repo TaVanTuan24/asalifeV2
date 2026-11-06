@@ -41,8 +41,10 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
+import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
+import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
@@ -126,7 +128,10 @@ fun AppNavGraph(
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
                 val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
-                val chatViewModel: ChatViewModel = viewModel(viewModelStoreOwner = entry) {
+                val chatViewModel: ChatViewModel = viewModel(
+                    viewModelStoreOwner = entry,
+                    key = HomeChatViewModelKey,
+                ) {
                     container.createChatViewModel()
                 }
                 val chatState by chatViewModel.state.collectAsStateWithLifecycle()
@@ -186,8 +191,6 @@ fun AppNavGraph(
                     onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
-                    onChatAutoRead = chatViewModel::setAutoRead,
-                    onChatDeleteHistory = chatViewModel::deleteHistory,
                 )
             }
             composable<Quests> { entry ->
@@ -317,6 +320,19 @@ fun AppNavGraph(
                 TabContent(innerPadding) {
                 val repository = container.settingsRepository
                 val preferences = container.overlayPreferences
+                val homeEntry = runCatching { navController.getBackStackEntry<Home>() }.getOrNull()
+                val chatViewModel = if (homeEntry == null) {
+                    null
+                } else {
+                    viewModel<ChatViewModel>(viewModelStoreOwner = homeEntry, key = HomeChatViewModelKey) {
+                        container.createChatViewModel()
+                    }
+                }
+                val chatState = if (chatViewModel == null) {
+                    null
+                } else {
+                    chatViewModel.state.collectAsStateWithLifecycle().value
+                }
                 val floatingViewModel = if (preferences == null) {
                     null
                 } else {
@@ -362,6 +378,10 @@ fun AppNavGraph(
                         characterRenderMode = io.github.tavantuan24.asalife.platform.CharacterRenderMode.SPRITE,
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
+                        chatAutoRead = chatState?.autoRead,
+                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
+                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
+                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -380,6 +400,10 @@ fun AppNavGraph(
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
+                        chatAutoRead = chatState?.autoRead,
+                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
+                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
+                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
                     )
                 }
                 }

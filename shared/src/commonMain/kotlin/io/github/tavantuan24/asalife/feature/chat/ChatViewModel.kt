@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+const val HomeChatViewModelKey = "home-chat"
+
 class ChatViewModel(
     private val history: ChatHistoryStore,
     private val contextLoader: ChatContextLoader,
@@ -83,9 +85,9 @@ class ChatViewModel(
     }
 
     fun setAutoRead(enabled: Boolean) {
+        _state.update { it.copy(autoRead = enabled) }
         viewModelScope.launch {
             history.setAutoRead(enabled)
-            _state.update { it.copy(autoRead = enabled) }
             if (!enabled) stopSpeech()
         }
     }

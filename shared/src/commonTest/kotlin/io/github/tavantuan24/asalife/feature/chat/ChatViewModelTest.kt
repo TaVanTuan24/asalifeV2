@@ -72,7 +72,53 @@ class ChatViewModelTest {
         }
     }
 
-    private fun model(history: MemoryChatHistoryStore, gateway: CountingGateway): ChatViewModel {
+    @Test
+    fun setAutoRead_persists() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            val viewModel = model(history, CountingGateway(ChatResult.Failure("down")))
+            advanceUntilIdle()
+            viewModel.setAutoRead(true)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.autoRead)
+            assertTrue(history.autoRead())
+            viewModel.setAutoRead(false)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.autoRead)
+            assertFalse(history.autoRead())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun deleteHistory_clearsLocalAndSurfacesRemoteFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setPrivacyAccepted(true)
+            val viewModel = model(history, CountingGateway(ChatResult.Failure("down")), deleteRemote = { false })
+            advanceUntilIdle()
+            viewModel.onDraftChange("hi")
+            viewModel.send()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.lines.isNotEmpty())
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(history.lines().isEmpty())
+            assertEquals(ChatNotice.DELETE_FAILED, viewModel.state.value.notice)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun model(
+        history: MemoryChatHistoryStore,
+        gateway: CountingGateway,
+        deleteRemote: suspend (String) -> Boolean = { true },
+    ): ChatViewModel {
         var next = 0
         return ChatViewModel(
             history = history,
@@ -82,7 +128,7 @@ class ChatViewModelTest {
                 override suspend fun speak(text: String): SpeechResult = SpeechResult.Success
                 override fun stop() = Unit
             },
-            deleteRemote = { true },
+            deleteRemote = deleteRemote,
             ids = {
                 next += 1
                 "id-$next"
