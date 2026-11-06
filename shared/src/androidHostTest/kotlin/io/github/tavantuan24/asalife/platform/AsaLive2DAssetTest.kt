@@ -18,27 +18,74 @@ class AsaLive2DAssetTest {
         assertEquals("live2d/asa/asa.moc3", model.mocPath)
         assertEquals(listOf("live2d/asa/textures/texture_0.png"), model.texturePaths)
         assertEquals("live2d/asa/asa.physics3.json", model.physicsPath)
-        assertEquals(listOf("live2d/asa/motions/idle.motion3.json"), model.motionGroups["Idle"])
+        assertEquals(
+            listOf(
+                "Blink",
+                "Greeting",
+                "Happy",
+                "Idle",
+                "LookLeft",
+                "LookRight",
+                "Nod",
+                "Shy",
+                "TapBody",
+                "Wave",
+            ),
+            model.motionGroups.keys.sorted(),
+        )
+        assertEquals(
+            listOf(
+                "live2d/asa/motions/idle_01.motion3.json",
+                "live2d/asa/motions/idle_02.motion3.json",
+            ),
+            model.motionGroups["Idle"],
+        )
         assertEquals(listOf("live2d/asa/motions/tap.motion3.json"), model.motionGroups["TapBody"])
-        assertEquals(listOf("Body"), model.hitAreaNames)
+        assertEquals(listOf("Body", "Head"), model.hitAreaNames)
 
         val moc = File(asaDir, "asa.moc3").readBytes()
         assertEquals("MOC3", moc.copyOfRange(0, 4).decodeToString())
         assertEquals(ASA_MOC_SHA256, sha256(moc))
-        assertPng2048Rgba(File(asaDir, "textures/texture_0.png").readBytes())
+        val texture = File(asaDir, "textures/texture_0.png").readBytes()
+        assertEquals(ASA_TEXTURE_SHA256, sha256(texture))
+        assertPng2048Rgba(texture)
 
-        listOf(
+        val runtimeFiles = listOf(
             "asa.physics3.json",
             "asa.cdi3.json",
-            "motions/idle.motion3.json",
+            "motions/idle_01.motion3.json",
+            "motions/idle_02.motion3.json",
             "motions/tap.motion3.json",
             "motions/blink.motion3.json",
             "motions/greeting.motion3.json",
+            "motions/wave.motion3.json",
+            "motions/nod.motion3.json",
+            "motions/look_L.motion3.json",
+            "motions/look_R.motion3.json",
+            "motions/happy.motion3.json",
+            "motions/shy.motion3.json",
+            "expressions/exp_neutral.exp3.json",
+            "expressions/exp_smile.exp3.json",
+            "expressions/exp_happy.exp3.json",
+            "expressions/exp_shy.exp3.json",
+            "expressions/exp_think.exp3.json",
+            "expressions/exp_sad.exp3.json",
+            "expressions/exp_surprised.exp3.json",
+        )
+        runtimeFiles.forEach { relative ->
+            assertTrue(File(asaDir, relative).isFile, relative)
+        }
+        model.motionGroups.values.flatten().forEach { assetPath ->
+            val relative = assetPath.removePrefix("live2d/asa/")
+            assertTrue(File(asaDir, relative).isFile, relative)
+        }
+        listOf(
+            "motions/idle.motion3.json",
             "expressions/neutral.exp3.json",
             "expressions/happy.exp3.json",
             "expressions/shy.exp3.json",
         ).forEach { relative ->
-            assertTrue(File(asaDir, relative).isFile, relative)
+            assertTrue(!File(asaDir, relative).exists(), relative)
         }
         val banned = asaDir.walkTopDown().filter { file ->
             file.isDirectory && (file.name == "source" || file.name == "qa") ||
@@ -105,6 +152,7 @@ class AsaLive2DAssetTest {
             (bytes[offset + 3].toInt() and 0xFF)
 
     private companion object {
-        const val ASA_MOC_SHA256 = "3e7d6f45b0d3b4e64ec84ab1acf51bce5b23a3bbb3a95107a97fc863f741e3c8"
+        const val ASA_MOC_SHA256 = "9d7307027c78a37207b377e20213b90d739fca006a31b9334847084ba5d1ea4e"
+        const val ASA_TEXTURE_SHA256 = "1a95dea2d2125c9c5bfa8c90662ef32849e838627ea78a35d743f8c62228f434"
     }
 }

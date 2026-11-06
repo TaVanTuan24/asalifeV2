@@ -23,9 +23,9 @@ Settings → Nhân vật Live2D stores `SPRITE` or `LIVE2D` on `app_settings.cha
 
 ## Asa model
 
-The Cubism 5.3 runtime export is in `androidApp/src/main/assets/live2d/asa/`. With `asalife.live2d.preferAsa=true` (the default), Home loads `Asa.model3.json`. Hiyori stays in the APK as the fallback when that json is removed or the flag is false. A runtime failure of the Asa model falls back to the sprite, not to Hiyori. The Asa notice is `androidApp/src/main/assets/live2d/asa/LICENSE_NOTICE.md`. Hiyori's notice is `androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md`.
+The natural-v5 Cubism runtime export is in `androidApp/src/main/assets/live2d/asa/`. With `asalife.live2d.preferAsa=true` (the default), Home loads `Asa.model3.json`. Hiyori stays in the APK as the fallback when that json is removed or the flag is false. A runtime failure of the Asa model falls back to the sprite, not to Hiyori. The Asa notice is `androidApp/src/main/assets/live2d/asa/LICENSE_NOTICE.md`. Hiyori's notice is `androidApp/src/main/assets/live2d/hiyori/LICENSE_NOTICE.md`.
 
-The entry file is `Asa.model3.json` (capital A), matching `Live2DModelRegistry.ASA_MODEL_JSON`. Relative paths inside the json stay as exported: `asa.moc3`, `textures/texture_0.png`, `asa.physics3.json`, `asa.cdi3.json`, `motions/`, and `expressions/`. Motion groups `Idle` and `TapBody` match `AsaLive2DModel`. The atlas is 2048 RGBA. The hit area in this export is `Body`.
+The entry file is `Asa.model3.json` (capital A), matching `Live2DModelRegistry.ASA_MODEL_JSON`. The Editor export is `asa.model3.json`; rename that file on install and keep the relative paths inside it: `asa.moc3`, `textures/texture_0.png`, `asa.physics3.json`, `asa.cdi3.json`, `motions/`, and `expressions/`. Replace the whole export together. Natural-v5 motions belong on this moc. `AsaLive2DModel` preloads every motion group and plays `Idle` index 0 (`motions/idle_01.motion3.json`) and `TapBody` index 0. When that reaction finishes, the same loop starts Idle again. `Idle` also lists `motions/idle_02.motion3.json`. Other groups in the json (`Blink`, `Greeting`, `Wave`, `Nod`, `LookLeft`, `LookRight`, `Happy`, `Shy`) stay in the export. Home does not start them. The atlas is 2048 RGBA. Hit areas are `Body` and `Head`. The moc defaults `ParamPosture` and `ParamAsaBalance` to 1 and `ParamPalmL` to 0. The palm is already mirrored in the deformer, so the texture is not flipped again.
 
 `assets/live2d/asa/README.md` is excluded from the APK. Do not commit `asa.cmo3`, `source/`, or QA screenshots into this assets folder.
 
@@ -42,7 +42,7 @@ The entry file is `Asa.model3.json` (capital A), matching `Live2DModelRegistry.A
 
 ## What was not run on a device
 
-Idle, blink, breath, transparent room, menu z-order, rotation, and tab switches need an arm64 or x86_64 device or emulator. This environment did not run that pass. With Live2D on and `preferAsa` true, that pass should show the Asa export. Host tests use the sprite or a fake Live2D composable. Roborazzi does not capture the GL surface.
+Idle, blink, breath, transparent room, menu z-order, rotation, and tab switches need an arm64 or x86_64 device or emulator. This environment did not run that pass. With Live2D on and `preferAsa` true, Home should show natural-v5 Asa: Idle index 0, then TapBody on a tap, then Idle again. Host tests use the sprite or a fake Live2D composable. Roborazzi does not capture the GL surface.
 
 ## Bubble
 

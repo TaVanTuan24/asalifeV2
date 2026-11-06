@@ -9,45 +9,108 @@
     "Motions": {
       "Idle": [
         {
-          "File": "motions/idle.motion3.json",
-          "FadeInTime": 0.5,
-          "FadeOutTime": 0.5
+          "File": "motions/idle_01.motion3.json",
+          "FadeInTime": 0.4,
+          "FadeOutTime": 0.4
+        },
+        {
+          "File": "motions/idle_02.motion3.json",
+          "FadeInTime": 0.4,
+          "FadeOutTime": 0.4
         }
       ],
       "TapBody": [
         {
           "File": "motions/tap.motion3.json",
-          "FadeInTime": 0.2,
-          "FadeOutTime": 0.4
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
         }
       ],
       "Blink": [
         {
           "File": "motions/blink.motion3.json",
-          "FadeInTime": 0.05,
-          "FadeOutTime": 0.1
+          "FadeInTime": 0.025,
+          "FadeOutTime": 0.025
         }
       ],
       "Greeting": [
         {
           "File": "motions/greeting.motion3.json",
-          "FadeInTime": 0.3,
-          "FadeOutTime": 0.4
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "Wave": [
+        {
+          "File": "motions/wave.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "Nod": [
+        {
+          "File": "motions/nod.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "LookLeft": [
+        {
+          "File": "motions/look_L.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "LookRight": [
+        {
+          "File": "motions/look_R.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "Happy": [
+        {
+          "File": "motions/happy.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
+        }
+      ],
+      "Shy": [
+        {
+          "File": "motions/shy.motion3.json",
+          "FadeInTime": 0.18,
+          "FadeOutTime": 0.18
         }
       ]
     },
     "Expressions": [
       {
         "Name": "neutral",
-        "File": "expressions/neutral.exp3.json"
+        "File": "expressions/exp_neutral.exp3.json"
+      },
+      {
+        "Name": "smile",
+        "File": "expressions/exp_smile.exp3.json"
       },
       {
         "Name": "happy",
-        "File": "expressions/happy.exp3.json"
+        "File": "expressions/exp_happy.exp3.json"
       },
       {
         "Name": "shy",
-        "File": "expressions/shy.exp3.json"
+        "File": "expressions/exp_shy.exp3.json"
+      },
+      {
+        "Name": "think",
+        "File": "expressions/exp_think.exp3.json"
+      },
+      {
+        "Name": "sad",
+        "File": "expressions/exp_sad.exp3.json"
+      },
+      {
+        "Name": "surprised",
+        "File": "expressions/exp_surprised.exp3.json"
       }
     ],
     "DisplayInfo": "asa.cdi3.json"
@@ -73,6 +136,10 @@
     {
       "Id": "ArtMesh14",
       "Name": "Body"
+    },
+    {
+      "Id": "ArtMesh11",
+      "Name": "Head"
     }
   ]
 }

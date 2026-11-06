@@ -19,7 +19,7 @@
 		{
 			"Id": "ParamEyeLOpen",
 			"GroupId": "",
-			"Name": "EyeL Open"
+			"Name": "Eye L Open"
 		},
 		{
 			"Id": "ParamEyeLSmile",
@@ -29,7 +29,7 @@
 		{
 			"Id": "ParamEyeROpen",
 			"GroupId": "",
-			"Name": "EyeR Open"
+			"Name": "Eye R Open"
 		},
 		{
 			"Id": "ParamEyeRSmile",
@@ -145,6 +145,111 @@
 			"Id": "ParamSkirt",
 			"GroupId": "",
 			"Name": "ParamSkirt"
+		},
+		{
+			"Id": "ParamArmL",
+			"GroupId": "",
+			"Name": "ParamArmL"
+		},
+		{
+			"Id": "ParamArmR",
+			"GroupId": "",
+			"Name": "ParamArmR"
+		},
+		{
+			"Id": "ParamFlower",
+			"GroupId": "",
+			"Name": "ParamFlower"
+		},
+		{
+			"Id": "ParamAsaRigV2",
+			"GroupId": "",
+			"Name": "ParamAsaRigV2"
+		},
+		{
+			"Id": "ParamElbowL",
+			"GroupId": "",
+			"Name": "ParamElbowL"
+		},
+		{
+			"Id": "ParamWristL",
+			"GroupId": "",
+			"Name": "ParamWristL"
+		},
+		{
+			"Id": "ParamElbowR",
+			"GroupId": "",
+			"Name": "ParamElbowR"
+		},
+		{
+			"Id": "ParamWristR",
+			"GroupId": "",
+			"Name": "ParamWristR"
+		},
+		{
+			"Id": "ParamAsaRigV3",
+			"GroupId": "",
+			"Name": "ParamAsaRigV3"
+		},
+		{
+			"Id": "ParamPalmL",
+			"GroupId": "",
+			"Name": "ParamPalmL"
+		},
+		{
+			"Id": "ParamAsaPalmV4",
+			"GroupId": "",
+			"Name": "ParamAsaPalmV4"
+		},
+		{
+			"Id": "ParamPosture",
+			"GroupId": "",
+			"Name": "Relaxed standing posture"
+		},
+		{
+			"Id": "ParamWeightShift",
+			"GroupId": "",
+			"Name": "ParamWeightShift"
+		},
+		{
+			"Id": "ParamAsaPostureV4",
+			"GroupId": "",
+			"Name": "ParamAsaPostureV4"
+		},
+		{
+			"Id": "ParamAsaCuffV4",
+			"GroupId": "",
+			"Name": "ParamAsaCuffV4"
+		},
+		{
+			"Id": "ParamAsaHingeV5",
+			"GroupId": "",
+			"Name": "ParamAsaHingeV5"
+		},
+		{
+			"Id": "ParamAsaBalance",
+			"GroupId": "",
+			"Name": "Loaded leg and torso counterbalance"
+		},
+		{
+			"Id": "ParamFreeKnee",
+			"GroupId": "",
+			"Name": "ParamFreeKnee"
+		},
+		{
+			"Id": "ParamAsaBalanceV5",
+			"GroupId": "",
+			"Name": "ParamAsaBalanceV5"
+		},
+		{
+			"Id": "ParamAsaTrimV5",
+			"GroupId": "",
+			"Name": "ParamAsaTrimV5"
+		},
+		{
+			"Id": "ParamAsaSleeveV5",
+			"GroupId": "",
+			"Name": "ParamAsaSleeveV5"
 		}
 	],
 	"ParameterGroups": [],
