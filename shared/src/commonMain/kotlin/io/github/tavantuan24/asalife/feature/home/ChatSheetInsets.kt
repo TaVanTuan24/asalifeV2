@@ -84,6 +84,20 @@ internal fun chatSheetBottomPlacement(
 
 internal data class ChatSheetBottomPlacement(val windowPx: Int, val contentPx: Int)
 
+/**
+ * Sheet height in pixels.
+ *
+ * [fraction] is applied only to the area above [contentBottomPx]. The inset is
+ * added back so the surface still paints under the keyboard or navigation bar:
+ * `contentBottom + fraction * (window - contentBottom)`.
+ */
+internal fun chatSheetHeightPx(fraction: Float, windowHeightPx: Float, contentBottomPx: Float): Float {
+    val window = windowHeightPx.coerceAtLeast(0f)
+    val inset = contentBottomPx.coerceIn(0f, window)
+    val shown = fraction.coerceIn(0f, 1f)
+    return inset + shown * (window - inset)
+}
+
 /** Status-bar overlap of a dialog view that draws behind the system bars. */
 internal fun chatSheetTopPadPx(viewTopOnScreen: Int, visibleFrameTop: Int): Int {
     val overlap = (visibleFrameTop - viewTopOnScreen).coerceAtLeast(0)

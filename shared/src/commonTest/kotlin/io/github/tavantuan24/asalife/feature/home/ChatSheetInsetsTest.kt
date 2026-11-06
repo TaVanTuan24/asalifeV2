@@ -133,4 +133,18 @@ class ChatSheetInsetsTest {
         assertEquals(0, nav.windowPx)
         assertEquals(120, nav.contentPx)
     }
+
+    @Test
+    fun height_appliesTheFractionOnlyAboveTheInset() {
+        // 40% of the area above a 900px keyboard, plus the band the surface paints under.
+        assertEquals(1500f, chatSheetHeightPx(0.40f, windowHeightPx = 2400f, contentBottomPx = 900f), 0.01f)
+        assertEquals(600f, chatSheetHeightPx(0.40f, 2400f, 900f) - 900f, 0.01f)
+        // 90% of that same visible area.
+        assertEquals(2250f, chatSheetHeightPx(0.90f, windowHeightPx = 2400f, contentBottomPx = 900f), 0.01f)
+        // No inset: the fraction is of the window, as before.
+        assertEquals(960f, chatSheetHeightPx(ChatSheetCompactFraction, windowHeightPx = 2400f, contentBottomPx = 0f), 0.01f)
+        assertEquals(2160f, chatSheetHeightPx(ChatSheetExpandedFraction, windowHeightPx = 2400f, contentBottomPx = 0f), 0.01f)
+        // An inset taller than the window cannot make the sheet taller than the window.
+        assertEquals(2400f, chatSheetHeightPx(0.40f, windowHeightPx = 2400f, contentBottomPx = 3000f), 0.01f)
+    }
 }

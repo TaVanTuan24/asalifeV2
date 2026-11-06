@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -46,16 +44,10 @@ internal actual fun rememberChatSheetInsets(): ChatSheetInsetPadding {
         WindowInsets.navigationBars.getBottom(density),
     )
     val safe = WindowInsets.safeDrawing
-    val reportedBottomState = rememberUpdatedState(reportedBottom)
-    var topPad by remember { mutableIntStateOf(0) }
-    var windowBottomPad by remember { mutableIntStateOf(0) }
-    var contentBottomPad by remember { mutableIntStateOf(0) }
+    var geometry by remember { mutableStateOf(ChatSheetGeometry()) }
     DisposableEffect(view) {
         fun publish() {
-            val pads = chatSheetPadsPx(view, reportedBottomState.value)
-            if (topPad != pads.top) topPad = pads.top
-            if (windowBottomPad != pads.windowBottom) windowBottomPad = pads.windowBottom
-            if (contentBottomPad != pads.contentBottom) contentBottomPad = pads.contentBottom
+            geometry = readChatSheetGeometry(view)
         }
         val listener = ViewTreeObserver.OnGlobalLayoutListener { publish() }
         val observer = view.viewTreeObserver
@@ -66,43 +58,52 @@ internal actual fun rememberChatSheetInsets(): ChatSheetInsetPadding {
             else view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
         }
     }
-    SideEffect {
-        val pads = chatSheetPadsPx(view, reportedBottom)
-        if (topPad != pads.top) topPad = pads.top
-        if (windowBottomPad != pads.windowBottom) windowBottomPad = pads.windowBottom
-        if (contentBottomPad != pads.contentBottom) contentBottomPad = pads.contentBottom
+    val bottom = if (geometry.ready) {
+        chatSheetBottomPlacement(
+            reportedBottomPx = reportedBottom,
+            viewBottomOnScreen = geometry.viewBottom,
+            visibleFrameBottom = geometry.frameBottom,
+            displayBottom = geometry.displayBottom,
+        )
+    } else {
+        ChatSheetBottomPlacement(windowPx = 0, contentPx = 0)
     }
+    val topPad = if (geometry.ready) chatSheetTopPadPx(geometry.viewTop, geometry.frameTop) else 0
     return ChatSheetInsetPadding(
         windowStart = with(density) { safe.getLeft(density, layoutDirection).toDp() },
         windowTop = with(density) { topPad.toDp() },
         windowEnd = with(density) { safe.getRight(density, layoutDirection).toDp() },
-        windowBottom = with(density) { windowBottomPad.toDp() },
-        contentBottom = with(density) { contentBottomPad.toDp() },
+        windowBottom = with(density) { bottom.windowPx.toDp() },
+        contentBottom = with(density) { bottom.contentPx.toDp() },
     )
 }
 
-private data class ChatSheetPadsPx(val top: Int, val windowBottom: Int, val contentBottom: Int)
+private data class ChatSheetGeometry(
+    val ready: Boolean = false,
+    val viewTop: Int = 0,
+    val viewBottom: Int = 0,
+    val frameTop: Int = 0,
+    val frameBottom: Int = 0,
+    val displayBottom: Int = 0,
+)
 
-private fun chatSheetPadsPx(view: View, reportedBottomPx: Int): ChatSheetPadsPx {
-    if (!view.isAttachedToWindow || view.height <= 0) return ChatSheetPadsPx(0, 0, 0)
+private fun readChatSheetGeometry(view: View): ChatSheetGeometry {
+    if (!view.isAttachedToWindow || view.height <= 0) return ChatSheetGeometry()
     val frame = Rect()
     // HyperOS often resizes the dialog for the IME and still reports the full inset.
     // The visible frame is the part of this view that is actually covered, so a
     // window that already ends on the keyboard is not padded a second time.
     view.getWindowVisibleDisplayFrame(frame)
-    if (frame.height() <= 0) return ChatSheetPadsPx(0, 0, 0)
+    if (frame.height() <= 0) return ChatSheetGeometry()
     val location = IntArray(2)
     view.getLocationOnScreen(location)
-    val bottom = chatSheetBottomPlacement(
-        reportedBottomPx = reportedBottomPx,
-        viewBottomOnScreen = location[1] + view.height,
-        visibleFrameBottom = frame.bottom,
+    return ChatSheetGeometry(
+        ready = true,
+        viewTop = location[1],
+        viewBottom = location[1] + view.height,
+        frameTop = frame.top,
+        frameBottom = frame.bottom,
         displayBottom = displayBottomPx(view),
-    )
-    return ChatSheetPadsPx(
-        top = chatSheetTopPadPx(location[1], frame.top),
-        windowBottom = bottom.windowPx,
-        contentBottom = bottom.contentPx,
     )
 }
 

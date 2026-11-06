@@ -50,6 +50,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -135,8 +136,8 @@ fun ChatSheet(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // Fling leftovers arrive as SideEffect. Consuming them pulls the sheet
-                // under the dismiss line; only a finger drag may collapse it.
+                // Fling leftovers arrive as NestedScrollSource.SideEffect. Consuming them
+                // pulls the sheet under the dismiss line; only a finger drag may collapse it.
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y > 0f) return Offset(0f, motion.consume(available.y))
                 return Offset.Zero
@@ -174,16 +175,26 @@ fun ChatSheet(
                         bottom = insets.windowBottom,
                     )
                     .onSizeChanged { size ->
-                        motion.heightPx = size.height.toFloat().coerceAtLeast(1f)
+                        motion.windowHeightPx = size.height.toFloat().coerceAtLeast(1f)
                     }
                     .testTag("chat_sheet_window"),
             ) {
-                val shown = motion.shown()
+                val contentBottomPx = with(LocalDensity.current) { insets.contentBottom.toPx() }
+                SideEffect { motion.contentBottomPx = contentBottomPx }
+                val shown = motion.shown().coerceIn(0.02f, ChatSheetExpandedFraction)
+                val windowPx = motion.windowHeightPx
+                // Fraction is of the area above the keyboard. The inset is added
+                // back so the surface still draws under it.
+                val fill = if (windowPx <= 0f) {
+                    shown
+                } else {
+                    (chatSheetHeightPx(shown, windowPx, contentBottomPx) / windowPx).coerceIn(0.02f, 1f)
+                }
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .fillMaxHeight(shown.coerceIn(0.02f, ChatSheetExpandedFraction))
+                        .fillMaxHeight(fill)
                         .testTag("chat_sheet"),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -506,13 +517,22 @@ private fun Composer(
 private class ChatSheetMotion(initial: Float = ChatSheetCompactFraction) {
     var raw by mutableFloatStateOf(initial)
     var settling by mutableStateOf(false)
-    var heightPx by mutableFloatStateOf(1f)
+    var windowHeightPx by mutableFloatStateOf(0f)
+    var contentBottomPx by mutableFloatStateOf(0f)
     val anim = Animatable(initial)
     private var settleJob: Job? = null
 
     fun shown(): Float = if (settling) anim.value else raw
 
     fun current(): Float = if (settling) anim.value else raw
+
+    /** Area the fraction describes: the window above the keyboard or navigation inset. */
+    private fun span(): Float {
+        val window = windowHeightPx
+        if (window <= 0f) return 1f
+        val inset = contentBottomPx.coerceIn(0f, window)
+        return (window - inset).coerceAtLeast(1f)
+    }
 
     fun consume(deltaY: Float): Float {
         if (settling) {
@@ -521,9 +541,10 @@ private class ChatSheetMotion(initial: Float = ChatSheetCompactFraction) {
             settleJob?.cancel()
         }
         val before = raw
-        val next = (before - deltaY / heightPx).coerceIn(0.08f, ChatSheetExpandedFraction)
+        val span = span()
+        val next = (before - deltaY / span).coerceIn(0.08f, ChatSheetExpandedFraction)
         raw = next
-        return (before - next) * heightPx
+        return (before - next) * span
     }
 
     fun settle(
