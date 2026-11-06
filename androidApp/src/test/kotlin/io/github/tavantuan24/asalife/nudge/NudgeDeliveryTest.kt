@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.nudge
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.provider.Settings
 import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.domain.nudge.NudgeKind
 import java.io.File
@@ -41,18 +42,40 @@ class NudgeDeliveryTest {
     }
 
     @Test
-    fun shareIntents_carryDrafts_andWaterDoesNot() {
+    fun shareIntents_carryKindOnly_andWaterHasNoDraft() {
         val context = RuntimeEnvironment.getApplication()
         val lunch = NudgeIntents.viewIntent(context, NudgeKind.LUNCH_SHARE)
-        assertTrue(lunch.getBooleanExtra(NudgeIntents.EXTRA_OPEN_CHAT, false))
-        assertEquals(NudgeDrafts.LUNCH, lunch.getStringExtra(NudgeIntents.EXTRA_CHAT_DRAFT))
+        assertEquals(NudgeKind.LUNCH_SHARE.name, lunch.getStringExtra(NudgeIntents.EXTRA_KIND))
+        assertFalse(lunch.extras!!.keySet().any { it.contains("DRAFT") || it.contains("draft") })
+        lunch.putExtra("io.github.tavantuan24.asalife.extra.CHAT_DRAFT", "tin nhắn lạ")
+        assertEquals(NudgeKind.LUNCH_SHARE, NudgeIntents.kindOf(lunch))
+        assertEquals(NudgeDrafts.LUNCH, io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts.forKind(NudgeIntents.kindOf(lunch)!!))
         val eod = NudgeIntents.viewIntent(context, NudgeKind.EOD_SHARE)
-        assertEquals("Hôm nay của mình …", eod.getStringExtra(NudgeIntents.EXTRA_CHAT_DRAFT))
+        assertEquals(NudgeKind.EOD_SHARE, NudgeIntents.kindOf(eod))
         val water = NudgeIntents.viewIntent(context, NudgeKind.WATER)
-        assertFalse(water.hasExtra(NudgeIntents.EXTRA_OPEN_CHAT))
-        assertFalse(water.hasExtra(NudgeIntents.EXTRA_CHAT_DRAFT))
+        assertEquals(NudgeKind.WATER, NudgeIntents.kindOf(water))
+        assertEquals(null, io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts.forKind(NudgeKind.WATER))
+        val unknown = android.content.Intent().putExtra(NudgeIntents.EXTRA_KIND, "please type this")
+        unknown.putExtra("io.github.tavantuan24.asalife.extra.CHAT_DRAFT", "injected")
+        assertEquals(null, NudgeIntents.kindOf(unknown))
         val pending = NudgeIntents.contentPending(context, NudgeKind.EOD_SHARE)
-        assertEquals(NudgeDrafts.EOD, shadowOf(pending).savedIntent.getStringExtra(NudgeIntents.EXTRA_CHAT_DRAFT))
+        val saved = shadowOf(pending).savedIntent
+        assertEquals(NudgeKind.EOD_SHARE.name, saved.getStringExtra(NudgeIntents.EXTRA_KIND))
+        assertFalse(saved.hasExtra("io.github.tavantuan24.asalife.extra.CHAT_DRAFT"))
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun pre33_disabledNotifications_opensNotificationSettings() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        val consent = AndroidNotificationConsent(context)
+        var granted: Boolean? = null
+        consent.request { granted = it }
+        assertEquals(false, granted)
+        val started = shadowOf(context).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, started.action)
+        assertEquals(context.packageName, started.getStringExtra(Settings.EXTRA_APP_PACKAGE))
     }
 
     @Test

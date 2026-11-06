@@ -62,5 +62,8 @@ class ProfileOnboardingStoreTest {
             finishOnboarding = true,
         )
         assertEquals(true, database.settingsDao().chatPrivacyAccepted(seeded.id))
+        val wiped = profiles.saveProfile(ProfileDraft(displayName = "  "), finishOnboarding = true)
+        assertTrue(ProfileFieldError.NAME_BLANK in assertIs<ProfileSaveResult.Rejected>(wiped).errors)
+        assertEquals("Lan", database.profileDao().findProfile()?.displayName)
     }
 }

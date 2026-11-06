@@ -9,7 +9,7 @@ object AsaPersona {
     """.trimIndent()
 
     fun contextSystem(context: ChatContextWire): String {
-        val name = context.displayName.trim().ifEmpty { "bạn" }
+        val name = clean(context.displayName, 40) ?: "bạn"
         val outfit = context.equippedAssetKey?.trim()?.ifEmpty { null } ?: "chưa mặc"
         val today = context.todaySummary.trim().ifEmpty { "chưa có tóm tắt" }
         val base = "Ngữ cảnh tối thiểu, không phải lời người dùng. Tên: $name. Asa Coin: ${context.coinBalance}. Trang phục: $outfit. Hôm nay: $today."

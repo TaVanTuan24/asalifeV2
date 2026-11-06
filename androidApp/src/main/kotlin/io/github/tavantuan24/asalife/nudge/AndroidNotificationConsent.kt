@@ -2,7 +2,9 @@ package io.github.tavantuan24.asalife.nudge
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.NotificationManagerCompat
 import io.github.tavantuan24.asalife.platform.NotificationConsent
@@ -22,6 +24,7 @@ class AndroidNotificationConsent(
         }
         val launch = launcher
         if (Build.VERSION.SDK_INT < 33 || launch == null) {
+            if (Build.VERSION.SDK_INT < 33) openNotificationSettings()
             onResult(false)
             return
         }
@@ -33,5 +36,13 @@ class AndroidNotificationConsent(
         val callback = pending
         pending = null
         callback?.invoke(granted)
+    }
+
+    private fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
 }

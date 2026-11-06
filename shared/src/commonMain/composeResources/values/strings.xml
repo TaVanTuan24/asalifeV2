@@ -265,6 +265,7 @@
     <string name="profile_gender_other">Khác</string>
     <string name="profile_gender_private">Không muốn nói</string>
     <string name="profile_error_name">Tên tối đa 40 ký tự.</string>
+    <string name="profile_error_name_blank">Hãy nhập tên.</string>
     <string name="profile_error_age">Tuổi là số nguyên từ 13 đến 120.</string>
     <string name="profile_error_occupation">Nghề tối đa 80 ký tự.</string>
     <string name="profile_error_schedule">Lịch làm tối đa 120 ký tự.</string>

@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
 import io.github.tavantuan24.asalife.di.AndroidTimeChanges
+import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.nudge.NudgeIntents
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
@@ -58,12 +59,11 @@ class MainActivity : ComponentActivity() {
     }
 
     fun deliverChat(intent: Intent?) {
-        if (intent?.getBooleanExtra(NudgeIntents.EXTRA_OPEN_CHAT, false) != true) return
-        val draft = intent.getStringExtra(NudgeIntents.EXTRA_CHAT_DRAFT)
+        val kind = NudgeIntents.kindOf(intent) ?: return
+        intent?.removeExtra(NudgeIntents.EXTRA_KIND)
+        val draft = NudgeDrafts.forKind(kind) ?: return
         val app = application as? AsaLifeApplication ?: return
         app.appContainer.chatOpens.value = ChatOpenRequest(token = System.nanoTime(), draft = draft)
-        intent.removeExtra(NudgeIntents.EXTRA_OPEN_CHAT)
-        intent.removeExtra(NudgeIntents.EXTRA_CHAT_DRAFT)
     }
 
     fun deliverRoute(intent: Intent?) {

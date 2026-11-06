@@ -136,6 +136,7 @@ class ShopInventoryUiTest {
 
     @Test
     fun unresolvedPurchase_disablesOtherButtonsUntilExplicitRetry() {
+        waitForTag("tab_quests")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
@@ -325,7 +326,7 @@ class ShopInventoryUiTest {
 
 
     private fun openShop() {
-
+        waitForTag("tab_shop")
         composeRule.onNodeWithTag("tab_shop").performClick()
         waitForText("Mũ beret")
     }

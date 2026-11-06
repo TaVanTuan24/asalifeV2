@@ -7,6 +7,12 @@ import kotlin.test.assertTrue
 
 class ProfileValidatorTest {
     @Test
+    fun blankName_isRejected() {
+        assertTrue(ProfileFieldError.NAME_BLANK in errors(ProfileDraft(displayName = "   ")))
+        assertTrue(ProfileFieldError.NAME_BLANK in errors(ProfileDraft()))
+    }
+
+    @Test
     fun blankOptionalFields_areIncompleteButAccepted() {
         val result = ProfileValidator.validate(ProfileDraft(displayName = "  Lan  "))
         val accepted = assertIs<ProfileValidation.Accepted>(result)

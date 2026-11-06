@@ -4,23 +4,22 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import io.github.tavantuan24.asalife.MainActivity
-import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.domain.nudge.NudgeKind
 
 object NudgeIntents {
-    const val EXTRA_OPEN_CHAT = "io.github.tavantuan24.asalife.extra.OPEN_CHAT"
-    const val EXTRA_CHAT_DRAFT = "io.github.tavantuan24.asalife.extra.CHAT_DRAFT"
+    const val EXTRA_KIND = "io.github.tavantuan24.asalife.extra.NUDGE_KIND"
     const val CHANNEL_ID = "asa_nudges"
 
-    fun viewIntent(context: Context, kind: NudgeKind): Intent {
-        val draft = NudgeDrafts.forKind(kind)
-        return Intent(context, MainActivity::class.java).apply {
+    fun viewIntent(context: Context, kind: NudgeKind): Intent =
+        Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (draft != null) {
-                putExtra(EXTRA_OPEN_CHAT, true)
-                putExtra(EXTRA_CHAT_DRAFT, draft)
-            }
+            putExtra(EXTRA_KIND, kind.name)
         }
+
+    /** Only a known [NudgeKind] name is accepted. Any other extra, including free-text drafts, is ignored. */
+    fun kindOf(intent: Intent?): NudgeKind? {
+        val raw = intent?.getStringExtra(EXTRA_KIND) ?: return null
+        return NudgeKind.entries.firstOrNull { it.name == raw }
     }
 
     fun contentPending(context: Context, kind: NudgeKind): PendingIntent =

@@ -26,6 +26,7 @@ import io.github.tavantuan24.asalife.resources.onboarding_skip
 import io.github.tavantuan24.asalife.resources.profile_age
 import io.github.tavantuan24.asalife.resources.profile_error_age
 import io.github.tavantuan24.asalife.resources.profile_error_name
+import io.github.tavantuan24.asalife.resources.profile_error_name_blank
 import io.github.tavantuan24.asalife.resources.profile_error_occupation
 import io.github.tavantuan24.asalife.resources.profile_error_schedule
 import io.github.tavantuan24.asalife.resources.profile_gender
@@ -68,8 +69,9 @@ fun ProfileForm(
             label = { Text(stringResource(Res.string.profile_name)) },
             modifier = Modifier.fillMaxWidth().testTag("profile_name"),
             singleLine = true,
-            isError = ProfileFieldError.NAME_TOO_LONG in errors,
-            supportingText = errorText(errors, ProfileFieldError.NAME_TOO_LONG, Res.string.profile_error_name),
+            isError = ProfileFieldError.NAME_TOO_LONG in errors || ProfileFieldError.NAME_BLANK in errors,
+            supportingText = errorText(errors, ProfileFieldError.NAME_TOO_LONG, Res.string.profile_error_name)
+                ?: errorText(errors, ProfileFieldError.NAME_BLANK, Res.string.profile_error_name_blank),
         )
         OutlinedTextField(
             value = draft.ageText,

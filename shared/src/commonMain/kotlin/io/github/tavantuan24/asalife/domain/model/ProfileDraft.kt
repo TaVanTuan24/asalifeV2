@@ -19,6 +19,7 @@ data class ProfileDraft(
 }
 
 enum class ProfileFieldError {
+    NAME_BLANK,
     NAME_TOO_LONG,
     AGE_INVALID,
     OCCUPATION_TOO_LONG,
@@ -57,6 +58,7 @@ object ProfileValidator {
         val schedule = draft.workSchedule.trim()
         val ageRaw = draft.ageText.trim()
         val errors = mutableSetOf<ProfileFieldError>()
+        if (name.isEmpty()) errors += ProfileFieldError.NAME_BLANK
         if (name.length > MAX_NAME) errors += ProfileFieldError.NAME_TOO_LONG
         if (occupation.length > MAX_OCCUPATION) errors += ProfileFieldError.OCCUPATION_TOO_LONG
         if (schedule.length > MAX_SCHEDULE) errors += ProfileFieldError.SCHEDULE_TOO_LONG
