@@ -382,6 +382,7 @@ fun AppNavGraph(
                         onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
                         onChatDeleteHistory = { chatViewModel?.deleteHistory() },
                         chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
+                        chatHistoryCleared = chatViewModel?.historyCleared,
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -404,6 +405,7 @@ fun AppNavGraph(
                         onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
                         onChatDeleteHistory = { chatViewModel?.deleteHistory() },
                         chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
+                        chatHistoryCleared = chatViewModel?.historyCleared,
                     )
                 }
                 }

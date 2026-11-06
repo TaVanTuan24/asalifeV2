@@ -215,6 +215,8 @@
     <string name="chat_coming_soon">Sắp ra mắt</string>
     <string name="chat_close">Đóng</string>
     <string name="chat_drag_handle">Kéo để đổi chiều cao</string>
+    <string name="chat_drag_expanded">Đang mở rộng</string>
+    <string name="chat_drag_compact">Đang thu gọn</string>
     <string name="chat_input_label">Nhắn cho Asa</string>
     <string name="chat_send">Gửi</string>
     <string name="chat_typing">Asa đang trả lời…</string>
@@ -226,6 +228,11 @@
     <string name="chat_retry">Thử lại</string>
     <string name="chat_auto_read">Tự đọc</string>
     <string name="chat_delete_history">Xóa lịch sử</string>
+    <string name="chat_delete_confirm_title">Xóa lịch sử?</string>
+    <string name="chat_delete_confirm_body">Tin nhắn trên máy này và trên máy chủ sẽ bị xóa.</string>
+    <string name="chat_delete_confirm">Xóa</string>
+    <string name="chat_delete_cancel">Hủy</string>
+    <string name="chat_delete_done">Đã xóa lịch sử trò chuyện.</string>
     <string name="chat_privacy_title">Trước khi gửi cho Asa</string>
     <string name="chat_privacy_body">Tin nhắn và một ít ngữ cảnh (tên hiển thị, số xu, trang phục, tóm tắt nhiệm vụ hôm nay) được gửi tới máy chủ AsaLife, rồi tới nhà cung cấp AI. Không dùng micro. Máy chủ lưu hội thoại theo mã cài đặt của máy này, không theo tài khoản. Bạn có thể xóa lịch sử đó. Giọng đọc chạy trên máy, tiếng Việt (vi-VN). Chưa gửi gì cho tới khi bạn đồng ý.</string>
     <string name="chat_privacy_accept">Đồng ý và gửi</string>

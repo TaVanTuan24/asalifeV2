@@ -10,20 +10,20 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,12 +33,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +50,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -67,6 +71,8 @@ import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.chat_asa
 import io.github.tavantuan24.asalife.resources.chat_close
+import io.github.tavantuan24.asalife.resources.chat_drag_compact
+import io.github.tavantuan24.asalife.resources.chat_drag_expanded
 import io.github.tavantuan24.asalife.resources.chat_drag_handle
 import io.github.tavantuan24.asalife.resources.chat_empty_transcript
 import io.github.tavantuan24.asalife.resources.chat_input_label
@@ -112,10 +118,18 @@ fun ChatSheet(
 ) {
     val dismiss = rememberUpdatedState(onDismiss)
     val scope = rememberCoroutineScope()
-    val motion = remember { ChatSheetMotion() }
+    var savedFraction by rememberSaveable { mutableFloatStateOf(ChatSheetCompactFraction) }
+    val motion = remember {
+        ChatSheetMotion(savedFraction.coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction))
+    }
+    SideEffect {
+        val shown = motion.shown().coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction)
+        if (kotlin.math.abs(savedFraction - shown) > 0.01f) savedFraction = shown
+    }
     val connection = remember(motion, scope) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y < 0f && motion.current() < ChatSheetExpandedFraction - 0.001f) {
                     return Offset(0f, motion.consume(available.y))
                 }
@@ -123,12 +137,15 @@ fun ChatSheet(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Fling leftovers arrive as SideEffect. Consuming them pulls the sheet
+                // under the dismiss line; only a finger drag may collapse it.
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y > 0f) return Offset(0f, motion.consume(available.y))
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                motion.settle(scope, available.y) { dismiss.value.invoke() }
+                motion.settle(scope, available.y, allowDismiss = false) {}
                 return available
             }
         }
@@ -141,8 +158,14 @@ fun ChatSheet(
             dismissOnBackPress = true,
         ),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().testTag("chat_sheet_window")) {
-            motion.heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .testTag("chat_sheet_window")
+                .onSizeChanged { size ->
+                    motion.heightPx = size.height.toFloat().coerceAtLeast(1f)
+                },
+        ) {
             val shown = motion.shown()
             Box(
                 Modifier
@@ -164,31 +187,34 @@ fun ChatSheet(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
             ) {
-                Column(Modifier.fillMaxSize().nestedScroll(connection)) {
+                Column(Modifier.fillMaxSize().nestedScroll(connection).imePadding()) {
+                    val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
                     SheetHeader(
+                        expanded = expanded,
                         onDismiss = onDismiss,
                         onDrag = motion::consume,
                         onDragStopped = { velocity ->
                             motion.settle(scope, velocity) { dismiss.value.invoke() }
                         },
                     )
-                    Column(
+                    LazyColumn(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp)
                             .testTag("chat_transcript"),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (state.lines.isEmpty()) {
-                            Text(
-                                text = stringResource(Res.string.chat_empty_transcript),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            item(key = "empty") {
+                                Text(
+                                    text = stringResource(Res.string.chat_empty_transcript),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        state.lines.forEach { line ->
+                        items(state.lines, key = { it.id }) { line ->
                             MessageRow(
                                 line = line,
                                 speaking = state.speakingId == line.id,
@@ -197,12 +223,14 @@ fun ChatSheet(
                             )
                         }
                         if (state.sending) {
-                            Text(
-                                stringResource(Res.string.chat_typing),
-                                modifier = Modifier.testTag("chat_typing"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            item(key = "typing") {
+                                Text(
+                                    stringResource(Res.string.chat_typing),
+                                    modifier = Modifier.testTag("chat_typing"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     Column(
@@ -269,12 +297,14 @@ private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetHeader(
+    expanded: Boolean,
     onDismiss: () -> Unit,
     onDrag: (Float) -> Float,
     onDragStopped: (Float) -> Unit,
 ) {
     val close = stringResource(Res.string.chat_close)
     val handle = stringResource(Res.string.chat_drag_handle)
+    val handleState = stringResource(if (expanded) Res.string.chat_drag_expanded else Res.string.chat_drag_compact)
     val drag = rememberDraggableState { delta -> onDrag(delta) }
     Column(Modifier.fillMaxWidth()) {
         Box(
@@ -282,7 +312,10 @@ private fun SheetHeader(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .testTag("chat_sheet_handle")
-                .semantics { contentDescription = handle }
+                .semantics {
+                    contentDescription = handle
+                    stateDescription = handleState
+                }
                 .draggable(
                     state = drag,
                     orientation = Orientation.Vertical,
@@ -290,7 +323,7 @@ private fun SheetHeader(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            BottomSheetDefaults.DragHandle()
+            BottomSheetDefaults.DragHandle(modifier = Modifier.clearAndSetSemantics { })
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -460,11 +493,11 @@ private fun Composer(
     }
 }
 
-private class ChatSheetMotion {
-    var raw by mutableFloatStateOf(ChatSheetCompactFraction)
+private class ChatSheetMotion(initial: Float = ChatSheetCompactFraction) {
+    var raw by mutableFloatStateOf(initial)
     var settling by mutableStateOf(false)
     var heightPx by mutableFloatStateOf(1f)
-    val anim = Animatable(ChatSheetCompactFraction)
+    val anim = Animatable(initial)
     private var settleJob: Job? = null
 
     fun shown(): Float = if (settling) anim.value else raw
@@ -487,10 +520,11 @@ private class ChatSheetMotion {
         scope: CoroutineScope,
         velocityY: Float,
         forced: Float? = null,
+        allowDismiss: Boolean = true,
         onDismiss: () -> Unit,
     ) {
         val current = current()
-        val target = forced ?: targetFor(current, velocityY)
+        val target = forced ?: targetFor(current, velocityY, allowDismiss)
         if (target > 0f && kotlin.math.abs(current - target) < 0.012f) {
             raw = target
             settling = false
@@ -516,12 +550,13 @@ private class ChatSheetMotion {
     }
 }
 
-private fun targetFor(current: Float, velocityY: Float): Float {
+private fun targetFor(current: Float, velocityY: Float, allowDismiss: Boolean): Float {
     val flungUp = velocityY < -FLING_PX_PER_SEC
     val flungDown = velocityY > FLING_PX_PER_SEC
     if (flungUp) return ChatSheetExpandedFraction
-    if (current < DISMISS_FRACTION || (flungDown && current < ChatSheetCompactFraction + 0.06f)) return 0f
-    if (flungDown) return ChatSheetCompactFraction
+    val dismiss = current < DISMISS_FRACTION || (flungDown && current < ChatSheetCompactFraction + 0.06f)
+    if (allowDismiss && dismiss) return 0f
+    if (flungDown || current < ChatSheetCompactFraction) return ChatSheetCompactFraction
     val midpoint = (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
     return if (current >= midpoint) ChatSheetExpandedFraction else ChatSheetCompactFraction
 }

@@ -13,9 +13,15 @@ import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.SpeechResult
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -34,6 +40,9 @@ class ChatViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ChatPanelState())
     val state: StateFlow<ChatPanelState> = _state.asStateFlow()
+    private val _historyCleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val historyCleared: SharedFlow<Unit> = _historyCleared.asSharedFlow()
+    private var turn: Job? = null
 
     init {
         viewModelScope.launch {
@@ -50,7 +59,7 @@ class ChatViewModel(
     fun send() {
         val text = _state.value.draft.trim()
         if (text.isEmpty() || _state.value.sending) return
-        viewModelScope.launch {
+        turn = viewModelScope.launch {
             if (!history.privacyAccepted()) {
                 _state.update { it.copy(privacyPrompt = true, pendingSend = true) }
                 return@launch
@@ -60,7 +69,7 @@ class ChatViewModel(
     }
 
     fun acceptPrivacy() {
-        viewModelScope.launch {
+        turn = viewModelScope.launch {
             history.setPrivacyAccepted(true)
             val text = _state.value.draft.trim()
             val pending = _state.value.pendingSend
@@ -78,7 +87,7 @@ class ChatViewModel(
     fun retry() {
         val snapshot = _state.value
         if (!snapshot.canRetry || snapshot.sending) return
-        viewModelScope.launch {
+        turn = viewModelScope.launch {
             _state.update { it.copy(sending = true, canRetry = false, notice = null) }
             finish(snapshot.lines)
         }
@@ -87,7 +96,12 @@ class ChatViewModel(
     fun setAutoRead(enabled: Boolean) {
         _state.update { it.copy(autoRead = enabled) }
         viewModelScope.launch {
-            history.setAutoRead(enabled)
+            val saved = runCatching { history.setAutoRead(enabled) }
+            if (saved.isFailure) {
+                val stored = runCatching { history.autoRead() }.getOrDefault(!enabled)
+                _state.update { it.copy(autoRead = stored) }
+                return@launch
+            }
             if (!enabled) stopSpeech()
         }
     }
@@ -103,7 +117,11 @@ class ChatViewModel(
     }
 
     fun deleteHistory() {
+        val running = turn
+        turn = null
         viewModelScope.launch {
+            running?.cancel()
+            running?.join()
             val installId = runCatching { history.installId() }.getOrDefault("")
             history.clear()
             speech.stop()
@@ -112,6 +130,7 @@ class ChatViewModel(
             }
             val remoteOk = if (installId.isBlank()) true else deleteRemote(installId)
             _state.update { it.copy(notice = if (remoteOk) null else ChatNotice.DELETE_FAILED) }
+            if (remoteOk) _historyCleared.tryEmit(Unit)
         }
     }
 
@@ -141,7 +160,9 @@ class ChatViewModel(
     }
 
     private suspend fun appendAssistant(message: ChatMessage, offline: Boolean) {
+        if (!coroutineContext.isActive) return
         history.append(message)
+        if (!coroutineContext.isActive) return
         val auto = _state.value.autoRead
         _state.update {
             it.copy(

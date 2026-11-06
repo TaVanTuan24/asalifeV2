@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
+import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestProgressRing
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.platform.ChatMessage
@@ -30,6 +31,7 @@ import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import io.github.tavantuan24.asalife.platform.UnsupportedReason
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -124,6 +126,10 @@ class Sprint5UiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
         composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForTag("home_menu")
@@ -131,6 +137,31 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
         composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
+    }
+
+    @Test
+    fun settings_clearHistory_confirmsThenShowsSnackbar() {
+        val cleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        composeRule.activity.setContent {
+            AsaTheme {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chatAutoRead = false,
+                    onChatDeleteHistory = { cleared.tryEmit(Unit) },
+                    chatHistoryCleared = cleared,
+                )
+            }
+        }
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
+        assertTrue(composeRule.onAllNodesWithText("Đã xóa lịch sử trò chuyện.").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Đã xóa lịch sử trò chuyện.").assertIsDisplayed()
     }
 
     @Test

@@ -1,15 +1,25 @@
 package io.github.tavantuan24.asalife.feature.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,6 +36,11 @@ import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.chat_auto_read
+import io.github.tavantuan24.asalife.resources.chat_delete_cancel
+import io.github.tavantuan24.asalife.resources.chat_delete_confirm
+import io.github.tavantuan24.asalife.resources.chat_delete_confirm_body
+import io.github.tavantuan24.asalife.resources.chat_delete_confirm_title
+import io.github.tavantuan24.asalife.resources.chat_delete_done
 import io.github.tavantuan24.asalife.resources.chat_delete_history
 import io.github.tavantuan24.asalife.resources.chat_notice_delete
 import io.github.tavantuan24.asalife.resources.settings_empty
@@ -42,6 +57,7 @@ import io.github.tavantuan24.asalife.resources.settings_sound_off
 import io.github.tavantuan24.asalife.resources.settings_sound_on
 import io.github.tavantuan24.asalife.resources.tab_chat
 import io.github.tavantuan24.asalife.resources.title_settings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,15 +129,24 @@ fun SettingsScreen(
     onChatAutoRead: (Boolean) -> Unit = {},
     onChatDeleteHistory: () -> Unit = {},
     chatDeleteFailed: Boolean = false,
+    chatHistoryCleared: Flow<Unit>? = null,
 ) {
-    DetailScreen(
-        title = stringResource(Res.string.title_settings),
-        body = stringResource(Res.string.settings_empty),
-        onBack = onBack,
-        modifier = modifier,
-        titleIcon = "icon_settings_256",
-        titleIconDescription = stringResource(Res.string.settings_icon_description),
-        extra = {
+    val snackbarHost = remember { SnackbarHostState() }
+    val clearedMessage = stringResource(Res.string.chat_delete_done)
+    LaunchedEffect(chatHistoryCleared, clearedMessage) {
+        chatHistoryCleared?.collect {
+            snackbarHost.showSnackbar(clearedMessage)
+        }
+    }
+    Box(modifier) {
+        DetailScreen(
+            title = stringResource(Res.string.title_settings),
+            body = stringResource(Res.string.settings_empty),
+            onBack = onBack,
+            modifier = Modifier.fillMaxSize(),
+            titleIcon = "icon_settings_256",
+            titleIconDescription = stringResource(Res.string.settings_icon_description),
+            extra = {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +189,12 @@ fun SettingsScreen(
                 )
             }
         },
-    )
+        )
+        SnackbarHost(
+            hostState = snackbarHost,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        )
+    }
 }
 
 @Composable
@@ -174,6 +204,7 @@ private fun ChatSettingsSection(
     onDeleteHistory: () -> Unit,
     deleteFailed: Boolean,
 ) {
+    var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.tab_chat),
@@ -195,10 +226,37 @@ private fun ChatSettingsSection(
             )
         }
         TextButton(
-            onClick = onDeleteHistory,
+            onClick = { confirm = true },
             modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_chat_delete_history"),
         ) {
             Text(stringResource(Res.string.chat_delete_history))
+        }
+        if (confirm) {
+            AlertDialog(
+                onDismissRequest = { confirm = false },
+                modifier = Modifier.testTag("settings_chat_delete_dialog"),
+                title = { Text(stringResource(Res.string.chat_delete_confirm_title)) },
+                text = { Text(stringResource(Res.string.chat_delete_confirm_body)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirm = false
+                            onDeleteHistory()
+                        },
+                        modifier = Modifier.testTag("settings_chat_delete_confirm"),
+                    ) {
+                        Text(stringResource(Res.string.chat_delete_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { confirm = false },
+                        modifier = Modifier.testTag("settings_chat_delete_cancel"),
+                    ) {
+                        Text(stringResource(Res.string.chat_delete_cancel))
+                    }
+                },
+            )
         }
         if (deleteFailed) {
             Text(

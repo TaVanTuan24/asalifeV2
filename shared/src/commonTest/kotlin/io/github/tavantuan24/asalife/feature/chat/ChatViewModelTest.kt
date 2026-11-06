@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.chat
 
 import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.MemoryChatHistoryStore
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.platform.ChatResult
@@ -12,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -114,9 +116,61 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun setAutoRead_rollsBackWhenSaveFails() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = object : ChatHistoryStore by MemoryChatHistoryStore(newId = { "install-0001" }) {
+                override suspend fun setAutoRead(enabled: Boolean) {
+                    error("disk")
+                }
+            }
+            val viewModel = model(history, CountingGateway(ChatResult.Failure("down")))
+            advanceUntilIdle()
+            viewModel.setAutoRead(true)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.autoRead)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun deleteHistory_cancelsInFlightSend() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setPrivacyAccepted(true)
+            val gate = CompletableDeferred<Unit>()
+            var replied = false
+            val gateway = object : CompanionChatGateway {
+                override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                    gate.await()
+                    replied = true
+                    return ChatResult.Success(ChatMessage("late", "assistant", "too late", 3L))
+                }
+            }
+            val viewModel = model(history, gateway)
+            advanceUntilIdle()
+            viewModel.onDraftChange("hi")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(listOf("user"), viewModel.state.value.lines.map { it.role })
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(history.lines().isEmpty())
+            assertFalse(replied)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
-        history: MemoryChatHistoryStore,
-        gateway: CountingGateway,
+        history: ChatHistoryStore,
+        gateway: CompanionChatGateway,
         deleteRemote: suspend (String) -> Boolean = { true },
     ): ChatViewModel {
         var next = 0
