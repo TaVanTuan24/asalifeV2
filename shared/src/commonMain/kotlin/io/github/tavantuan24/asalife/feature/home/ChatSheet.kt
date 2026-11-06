@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -63,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
@@ -152,21 +150,9 @@ fun ChatSheet(
     }
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = false,
-            dismissOnBackPress = true,
-        ),
+        properties = chatSheetDialogProperties(),
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .testTag("chat_sheet_window")
-                .onSizeChanged { size ->
-                    motion.heightPx = size.height.toFloat().coerceAtLeast(1f)
-                },
-        ) {
-            val shown = motion.shown()
+        Box(Modifier.fillMaxSize().testTag("chat_sheet_root")) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -177,88 +163,101 @@ fun ChatSheet(
                     )
                     .clearAndSetSemantics { },
             )
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(shown.coerceIn(0.02f, ChatSheetExpandedFraction))
-                    .testTag("chat_sheet"),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-            ) {
-                Column(Modifier.fillMaxSize().nestedScroll(connection).imePadding()) {
-                    val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
-                    SheetHeader(
-                        expanded = expanded,
-                        onDismiss = onDismiss,
-                        onDrag = motion::consume,
-                        onDragStopped = { velocity ->
-                            motion.settle(scope, velocity) { dismiss.value.invoke() }
-                        },
-                    )
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .testTag("chat_transcript"),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (state.lines.isEmpty()) {
-                            item(key = "empty") {
-                                Text(
-                                    text = stringResource(Res.string.chat_empty_transcript),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        items(state.lines, key = { it.id }) { line ->
-                            MessageRow(
-                                line = line,
-                                speaking = state.speakingId == line.id,
-                                onSpeak = onSpeak,
-                                onStopSpeech = onStopSpeech,
-                            )
-                        }
-                        if (state.sending) {
-                            item(key = "typing") {
-                                Text(
-                                    stringResource(Res.string.chat_typing),
-                                    modifier = Modifier.testTag("chat_typing"),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .chatSheetAboveSystemUi()
+                    .onSizeChanged { size ->
+                        motion.heightPx = size.height.toFloat().coerceAtLeast(1f)
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        state.notice?.let { notice ->
-                            Text(
-                                text = chatNoticeMessage(notice),
-                                modifier = Modifier.testTag("chat_notice"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        if (state.canRetry) {
-                            TextButton(onClick = onRetry, modifier = Modifier.testTag("chat_retry")) {
-                                Text(stringResource(Res.string.chat_retry))
-                            }
-                        }
-                        Composer(
-                            draft = state.draft,
-                            sending = state.sending,
-                            onDraftChange = onDraftChange,
-                            onSend = onSend,
-                            onFocus = {
-                                motion.settle(scope, 0f, forced = ChatSheetExpandedFraction) { dismiss.value.invoke() }
+                    .testTag("chat_sheet_window"),
+            ) {
+                val shown = motion.shown()
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(shown.coerceIn(0.02f, ChatSheetExpandedFraction))
+                        .testTag("chat_sheet"),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                ) {
+                    // Insets live on the window box. Padding the column as well leaves
+                    // the blank band between the composer and the keyboard.
+                    Column(Modifier.fillMaxSize().nestedScroll(connection)) {
+                        val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
+                        SheetHeader(
+                            expanded = expanded,
+                            onDismiss = onDismiss,
+                            onDrag = motion::consume,
+                            onDragStopped = { velocity ->
+                                motion.settle(scope, velocity) { dismiss.value.invoke() }
                             },
                         )
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .testTag("chat_transcript"),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (state.lines.isEmpty()) {
+                                item(key = "empty") {
+                                    Text(
+                                        text = stringResource(Res.string.chat_empty_transcript),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            items(state.lines, key = { it.id }) { line ->
+                                MessageRow(
+                                    line = line,
+                                    speaking = state.speakingId == line.id,
+                                    onSpeak = onSpeak,
+                                    onStopSpeech = onStopSpeech,
+                                )
+                            }
+                            if (state.sending) {
+                                item(key = "typing") {
+                                    Text(
+                                        stringResource(Res.string.chat_typing),
+                                        modifier = Modifier.testTag("chat_typing"),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            state.notice?.let { notice ->
+                                Text(
+                                    text = chatNoticeMessage(notice),
+                                    modifier = Modifier.testTag("chat_notice"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            if (state.canRetry) {
+                                TextButton(onClick = onRetry, modifier = Modifier.testTag("chat_retry")) {
+                                    Text(stringResource(Res.string.chat_retry))
+                                }
+                            }
+                            Composer(
+                                draft = state.draft,
+                                sending = state.sending,
+                                onDraftChange = onDraftChange,
+                                onSend = onSend,
+                                onFocus = {
+                                    motion.settle(scope, 0f, forced = ChatSheetExpandedFraction) { dismiss.value.invoke() }
+                                },
+                            )
+                        }
                     }
                 }
             }

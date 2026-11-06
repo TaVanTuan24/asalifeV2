@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,6 +31,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Pair edge-to-edge with adjustResize so IME insets are reported instead of
+        // panning the window. The chat dialog sets its own mode; this activity must
+        // not pan, or the Live2D stage behind the sheet shifts with the keyboard.
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val app = application as AsaLifeApplication
         val container = app.appContainer
         (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
