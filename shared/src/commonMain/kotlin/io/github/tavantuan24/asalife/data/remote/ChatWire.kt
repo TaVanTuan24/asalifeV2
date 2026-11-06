@@ -10,6 +10,11 @@ data class CompanionContextDto(
     val coinBalance: Long,
     val equippedAssetKey: String? = null,
     val todaySummary: String,
+    val gender: String? = null,
+    val ageYears: Int? = null,
+    val occupation: String? = null,
+    val workSchedule: String? = null,
+    val localTimeIso: String? = null,
 )
 
 @Serializable
@@ -37,6 +42,11 @@ fun CompanionContext.toDto(): CompanionContextDto = CompanionContextDto(
     coinBalance = coinBalance,
     equippedAssetKey = equippedAssetKey,
     todaySummary = todaySummary,
+    gender = gender?.trim()?.ifEmpty { null },
+    ageYears = ageYears,
+    occupation = occupation?.trim()?.ifEmpty { null },
+    workSchedule = workSchedule?.trim()?.ifEmpty { null },
+    localTimeIso = localTimeIso?.trim()?.ifEmpty { null },
 )
 
 fun CompanionContext.toChatRequest(installId: String, message: String): ChatRequestDto = ChatRequestDto(

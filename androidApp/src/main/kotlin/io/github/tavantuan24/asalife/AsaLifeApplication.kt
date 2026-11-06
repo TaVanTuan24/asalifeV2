@@ -60,6 +60,7 @@ open class AsaLifeApplication : Application() {
         }
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
+        appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
     }
 
     suspend fun publishReschedule() {

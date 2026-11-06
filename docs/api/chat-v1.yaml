@@ -5,6 +5,10 @@ info:
   description: |
     Public REST chat for the AsaLife Android app. No auth in P0.
     The server stores turns by installId. There is no history read.
+    Each chat may include the Sprint 7 context (display name, coins, outfit, today's quest summary)
+    plus optional profile fields the user typed (gender, age, occupation, work schedule) and local time.
+    installId is for storage and rate limits. It is not part of the model prompt.
+    Profile fields are omitted when the user has not filled them. There is no separate profile API.
     Responses are a single JSON body. This API does not stream.
     Request bodies over 16 KiB are rejected with 413 and are not parsed.
     Do not expose this process to the internet. There is no authentication.
@@ -137,6 +141,31 @@ components:
           nullable: true
         todaySummary:
           type: string
+        gender:
+          type: string
+          nullable: true
+          description: Optional profile code MALE, FEMALE, OTHER, or PREFER_NOT. Omitted when unset.
+          enum: [MALE, FEMALE, OTHER, PREFER_NOT]
+        ageYears:
+          type: integer
+          nullable: true
+          minimum: 13
+          maximum: 120
+          description: Optional age in years. Omitted when unset.
+        occupation:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: Optional occupation. Omitted when unset.
+        workSchedule:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Optional free-text work schedule. Omitted when unset.
+        localTimeIso:
+          type: string
+          nullable: true
+          description: Device local time as ISO-8601 with a numeric offset. Not a clock window for reminders.
     ChatRequest:
       type: object
       required: [installId, message]

@@ -12,8 +12,31 @@ object AsaPersona {
         val name = context.displayName.trim().ifEmpty { "bạn" }
         val outfit = context.equippedAssetKey?.trim()?.ifEmpty { null } ?: "chưa mặc"
         val today = context.todaySummary.trim().ifEmpty { "chưa có tóm tắt" }
-        return "Ngữ cảnh tối thiểu, không phải lời người dùng. Tên: $name. Asa Coin: ${context.coinBalance}. Trang phục: $outfit. Hôm nay: $today."
+        val base = "Ngữ cảnh tối thiểu, không phải lời người dùng. Tên: $name. Asa Coin: ${context.coinBalance}. Trang phục: $outfit. Hôm nay: $today."
+        val extra = buildList {
+            genderPhrase(context.gender)?.let { add("Giới tính: $it") }
+            context.ageYears?.takeIf { it in 13..120 }?.let { add("Tuổi: $it") }
+            clean(context.occupation, 80)?.let { add("Nghề: $it") }
+            clean(context.workSchedule, 120)?.let { add("Lịch làm: $it") }
+            clean(context.localTimeIso, 40)?.let { add("Giờ địa phương: $it") }
+        }
+        if (extra.isEmpty()) return base
+        return base + " " + extra.joinToString(". ") + "."
     }
+}
+
+private fun genderPhrase(code: String?): String? = when (code?.trim()?.uppercase()) {
+    "MALE" -> "Nam"
+    "FEMALE" -> "Nữ"
+    "OTHER" -> "Khác"
+    "PREFER_NOT" -> "Không muốn nói"
+    else -> null
+}
+
+private fun clean(value: String?, max: Int): String? {
+    val trimmed = value?.replace('\n', ' ')?.replace('\r', ' ')?.trim().orEmpty()
+    if (trimmed.isEmpty()) return null
+    return trimmed.take(max)
 }
 
 private val forbiddenClaims = listOf(

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AsaLife</string>
+    <string name="nudge_channel">Nhắc của Asa</string>
+    <string name="nudge_water_title">Uống nước nhé</string>
+    <string name="nudge_water_body">Asa nhắc bạn uống một ngụm nước.</string>
+    <string name="nudge_lunch_title">Kể Asa bữa trưa</string>
+    <string name="nudge_lunch_body">Bấm để kể Asa bạn ăn gì trưa nay.</string>
+    <string name="nudge_eod_title">Hôm nay của bạn</string>
+    <string name="nudge_eod_body">Bấm để kể Asa một chút về hôm nay.</string>
 </resources>

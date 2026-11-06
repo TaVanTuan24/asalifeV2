@@ -14,6 +14,11 @@ data class ChatContextWire(
     val coinBalance: Long = 0,
     val equippedAssetKey: String? = null,
     val todaySummary: String = "",
+    val gender: String? = null,
+    val ageYears: Int? = null,
+    val occupation: String? = null,
+    val workSchedule: String? = null,
+    val localTimeIso: String? = null,
 )
 
 @Serializable

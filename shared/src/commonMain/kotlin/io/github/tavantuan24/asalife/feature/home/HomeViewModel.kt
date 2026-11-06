@@ -32,6 +32,8 @@ class HomeViewModel(
     val renderMode: StateFlow<CharacterRenderMode> = _renderMode.asStateFlow()
     private val _live2dFailed = MutableStateFlow(false)
     val live2dFailed: StateFlow<Boolean> = _live2dFailed.asStateFlow()
+    private val _profileIncomplete = MutableStateFlow(false)
+    val profileIncomplete: StateFlow<Boolean> = _profileIncomplete.asStateFlow()
     private var job: Job? = null
     private var visibleJob: Job? = null
 
@@ -40,8 +42,15 @@ class HomeViewModel(
         if (settingsRepository != null) {
             viewModelScope.launch {
                 val profile = runCatching { repository.initialize() }.getOrNull() ?: return@launch
-                settingsRepository.observeCharacterRenderMode(profile.id).collect { stored ->
-                    applyRenderMode(CharacterRenderMode.fromStored(stored))
+                launch {
+                    settingsRepository.observeCharacterRenderMode(profile.id).collect { stored ->
+                        applyRenderMode(CharacterRenderMode.fromStored(stored))
+                    }
+                }
+                launch {
+                    settingsRepository.observeProfileIncomplete(profile.id).collect { incomplete ->
+                        _profileIncomplete.value = incomplete == true
+                    }
                 }
             }
         }

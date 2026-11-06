@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -56,10 +55,20 @@ import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
+import io.github.tavantuan24.asalife.feature.onboarding.OnboardingScreen
+import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
+import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
+import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
+import io.github.tavantuan24.asalife.feature.detail.DetailScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.onboarding_body
+import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
 import io.github.tavantuan24.asalife.resources.tab_house_icon
 import io.github.tavantuan24.asalife.resources.tab_quests_icon
@@ -79,6 +88,13 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = destination.isTab()
+    LaunchedEffect(container) {
+        container.chatOpens.collect { request ->
+            if (request == null) return@collect
+            val onHome = navController.currentBackStackEntry?.destination?.hasRoute<Home>() == true
+            if (!onHome) navController.popBackStack(Home, inclusive = false)
+        }
+    }
     LaunchedEffect(container) {
         container.overlayRoutes.collect { route ->
             when (route) {
@@ -111,9 +127,70 @@ fun AppNavGraph(
         // Every other route applies the scaffold padding inside its own destination.
         NavHost(
             navController = navController,
-            startDestination = Home,
+            startDestination = Startup,
             modifier = Modifier.fillMaxSize().testTag("app_nav_host"),
         ) {
+            composable<Startup> {
+                val viewModel = viewModel { StartupViewModel(container.profileRepository, container.settingsRepository) }
+                val destination by viewModel.destination.collectAsStateWithLifecycle()
+                var routed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(destination) {
+                    if (routed || destination == StartDestination.Loading) return@LaunchedEffect
+                    routed = true
+                    val route = if (destination == StartDestination.Onboarding) Onboarding else Home
+                    navController.navigate(route) {
+                        popUpTo(Startup) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                Box(Modifier.fillMaxSize().testTag("startup_loading"))
+            }
+            composable<Onboarding> { entry ->
+                val viewModel = viewModel(viewModelStoreOwner = entry) {
+                    ProfileFormViewModel(container.profileRepository, finishOnboarding = true, allowSkip = true)
+                }
+                val revision by viewModel.revision.collectAsStateWithLifecycle()
+                LaunchedEffect(viewModel) {
+                    viewModel.finished.collect {
+                        navController.navigate(Home) {
+                            popUpTo(Onboarding) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                OnboardingScreen(
+                    draft = viewModel.draft,
+                    errors = viewModel.errors,
+                    onDraftChange = viewModel::onDraftChange,
+                    onSave = viewModel::save,
+                    onSkip = viewModel::skip,
+                    modifier = Modifier.fillMaxSize().then(if (revision >= 0) Modifier else Modifier),
+                )
+            }
+            composable<ProfileEditor> { entry ->
+                val viewModel = viewModel(viewModelStoreOwner = entry) {
+                    ProfileFormViewModel(container.profileRepository, finishOnboarding = false, allowSkip = false)
+                }
+                val revision by viewModel.revision.collectAsStateWithLifecycle()
+                LaunchedEffect(viewModel) {
+                    viewModel.finished.collect { navController.popBackStack() }
+                }
+                DetailScreen(
+                    title = stringResource(Res.string.profile_editor_title),
+                    body = stringResource(Res.string.onboarding_body),
+                    onBack = { navController.popBackStack() },
+                    modifier = Modifier.fillMaxSize(),
+                    extra = {
+                        io.github.tavantuan24.asalife.feature.onboarding.ProfileForm(
+                            draft = viewModel.draft,
+                            errors = viewModel.errors,
+                            onDraftChange = viewModel::onDraftChange,
+                            onSave = viewModel::save,
+                            modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
+                        )
+                    },
+                )
+            }
             composable<Home> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     HomeViewModel(
@@ -128,6 +205,8 @@ fun AppNavGraph(
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
                 val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
+                val profileIncomplete by viewModel.profileIncomplete.collectAsStateWithLifecycle()
+                val chatLaunch by container.chatOpens.collectAsStateWithLifecycle()
                 val chatViewModel: ChatViewModel = viewModel(
                     viewModelStoreOwner = entry,
                     key = HomeChatViewModelKey,
@@ -191,6 +270,13 @@ fun AppNavGraph(
                     onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
+                    profileIncomplete = profileIncomplete,
+                    onCompleteProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                    chatLaunchToken = chatLaunch?.token ?: 0L,
+                    onChatLaunch = {
+                        chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
+                        container.chatOpens.value = null
+                    },
                 )
             }
             composable<Quests> { entry ->
@@ -386,10 +472,18 @@ fun AppNavGraph(
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
-                        SettingsViewModel(container.profileRepository, repository, container.soundGate)
+                        SettingsViewModel(
+                            container.profileRepository,
+                            repository,
+                            container.soundGate,
+                            container.nudgeSettings,
+                        )
                     }
                     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
                     val characterMode by viewModel.renderMode.collectAsStateWithLifecycle()
+                    val profileIncomplete by viewModel.profileIncomplete.collectAsStateWithLifecycle()
+                    val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
+                    val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
                     SettingsScreen(
                         soundEnabled = soundEnabled,
                         onSoundChange = viewModel::setSound,
@@ -406,6 +500,12 @@ fun AppNavGraph(
                         onChatDeleteHistory = { chatViewModel?.deleteHistory() },
                         chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
                         chatHistoryCleared = chatViewModel?.historyCleared,
+                        showProfile = true,
+                        profileIncomplete = profileIncomplete,
+                        onOpenProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                        nudgesEnabled = nudgesEnabled,
+                        onNudgesChange = viewModel::setNudges,
+                        nudgePermissionDenied = nudgeDenied,
                     )
                 }
                 }
@@ -508,7 +608,7 @@ private fun <T : Any> TabItem(
         selected = selected,
         onClick = {
             navController.navigate(route) {
-                popUpTo(navController.graph.findStartDestination().id) {
+                popUpTo<Home> {
                     saveState = true
                 }
                 launchSingleTop = true

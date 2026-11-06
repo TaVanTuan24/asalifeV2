@@ -168,6 +168,24 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun nudgeDraft_fillsABlankComposer_andLeavesTypedText() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = model(MemoryChatHistoryStore(newId = { "install-0001" }), CountingGateway(ChatResult.Failure("down")))
+            advanceUntilIdle()
+            viewModel.applyNudgeDraft("Trưa nay mình ăn …, kể với Asa nhé.")
+            assertEquals("Trưa nay mình ăn …, kể với Asa nhé.", viewModel.state.value.draft)
+            viewModel.onDraftChange("đang gõ")
+            viewModel.applyNudgeDraft("Hôm nay của mình …")
+            assertEquals("đang gõ", viewModel.state.value.draft)
+            viewModel.applyNudgeDraft(null)
+            assertEquals("đang gõ", viewModel.state.value.draft)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
         history: ChatHistoryStore,
         gateway: CompanionChatGateway,

@@ -147,6 +147,7 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
+    implementation(libs.work.runtime)
     implementation(libs.sqlite.bundled)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

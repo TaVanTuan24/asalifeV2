@@ -40,4 +40,8 @@ data class AppSettingsEntity(
     val chatPrivacyAccepted: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val ttsAutoRead: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val profileIncomplete: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val nudgesEnabled: Boolean = false,
 )

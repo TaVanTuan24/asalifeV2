@@ -40,10 +40,13 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-class TestAsaLifeApplication : AsaLifeApplication() {
+open class TestAsaLifeApplication : AsaLifeApplication() {
+    protected open val finishOnboarding: Boolean = true
+
     var epochMillis: Long = 1_793_707_200_000L
     var zoneId: String = "UTC"
     val controlledTime: TimeEnvironment = TimeEnvironment(
@@ -58,11 +61,18 @@ class TestAsaLifeApplication : AsaLifeApplication() {
 
     override fun createContainer(): AndroidAppContainer {
         val dir = databaseDir ?: Files.createTempDirectory("asalife-ui").toFile().also { databaseDir = it }
-        return AndroidAppContainer(
+        val container = AndroidAppContainer(
             context = this,
             databaseFile = File(dir, "asalife.db"),
             timeEnvironment = controlledTime,
         )
+        if (finishOnboarding) {
+            runBlocking {
+                val profile = container.profileRepository.initialize()
+                container.database.settingsDao().setOnboardingComplete(profile.id, true)
+            }
+        }
+        return container
     }
 
     fun deleteDatabaseDir() {
@@ -70,6 +80,10 @@ class TestAsaLifeApplication : AsaLifeApplication() {
         databaseDir?.deleteRecursively()
         databaseDir = null
     }
+}
+
+class FreshInstallApplication : TestAsaLifeApplication() {
+    override val finishOnboarding: Boolean = false
 }
 
 /**

@@ -32,3 +32,12 @@ data object Settings
 
 @Serializable
 data object OverlayConsent
+
+@Serializable
+data object Startup
+
+@Serializable
+data object Onboarding
+
+@Serializable
+data object ProfileEditor

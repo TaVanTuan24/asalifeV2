@@ -66,6 +66,11 @@ data class CompanionContext(
     val coinBalance: Long,
     val equippedAssetKey: String?,
     val todaySummary: String,
+    val gender: String? = null,
+    val ageYears: Int? = null,
+    val occupation: String? = null,
+    val workSchedule: String? = null,
+    val localTimeIso: String? = null,
 )
 
 sealed interface ChatResult {
