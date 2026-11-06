@@ -50,6 +50,7 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
     protected open val finishOnboarding: Boolean = true
 
     override fun installWorkManager() {
+        if (androidx.work.WorkManager.isInitialized()) return
         WorkManagerTestInitHelper.initializeTestWorkManager(this)
     }
 
@@ -99,6 +100,7 @@ class FreshInstallApplication : TestAsaLifeApplication() {
  */
 class RenderHostApplication : AsaLifeApplication() {
     override fun installWorkManager() {
+        if (androidx.work.WorkManager.isInitialized()) return
         WorkManagerTestInitHelper.initializeTestWorkManager(this)
     }
 
