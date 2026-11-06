@@ -1,7 +1,8 @@
 package io.github.tavantuan24.asalife.feature.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -11,14 +12,27 @@ import androidx.compose.ui.window.DialogProperties
 internal expect fun chatSheetDialogProperties(): DialogProperties
 
 /**
- * Insets the sheet's layout box once, above the status bar and the keyboard.
- * Do not also call [androidx.compose.foundation.layout.imePadding] on the sheet.
+ * Where the chat sheet spends system insets.
+ *
+ * [windowStart], [windowTop], and [windowEnd] shrink the sheet itself (status bar
+ * and side cutouts). [windowBottom] is only the 1-2px dialog-frame miss, which
+ * would otherwise change the sheet's measured height. [contentBottom] pads the
+ * column inside the surface, so the sheet background still draws under the
+ * navigation bar and the keyboard.
  */
+internal data class ChatSheetInsetPadding(
+    val windowStart: Dp = 0.dp,
+    val windowTop: Dp = 0.dp,
+    val windowEnd: Dp = 0.dp,
+    val windowBottom: Dp = 0.dp,
+    val contentBottom: Dp = 0.dp,
+)
+
 @Composable
-internal expect fun Modifier.chatSheetAboveSystemUi(): Modifier
+internal expect fun rememberChatSheetInsets(): ChatSheetInsetPadding
 
 /**
- * How far to lift the sheet above the bottom of its window.
+ * How far to lift the sheet content above the bottom of its window.
  *
  * [reportedBottomPx] is the IME or navigation-bar inset Compose observed.
  * [viewBottomOnScreen] and [visibleFrameBottom] are screen coordinates of the
@@ -44,6 +58,36 @@ internal fun chatSheetBottomPadPx(
     return reportedBottomPx.coerceAtLeast(0)
 }
 
+/**
+ * A 1-2px miss is the dialog view measuring past the screen (b/193978485), so it
+ * shrinks the layout box. A real inset stays in the content so the surface can
+ * paint under the navigation bar.
+ */
+internal fun chatSheetBottomPlacement(
+    reportedBottomPx: Int,
+    viewBottomOnScreen: Int,
+    visibleFrameBottom: Int,
+    displayBottom: Int,
+): ChatSheetBottomPlacement {
+    val raw = chatSheetBottomPadPx(
+        reportedBottomPx,
+        viewBottomOnScreen,
+        visibleFrameBottom,
+        displayBottom,
+    )
+    return if (raw <= FRAME_SLOP_PX) {
+        ChatSheetBottomPlacement(windowPx = raw, contentPx = 0)
+    } else {
+        ChatSheetBottomPlacement(windowPx = 0, contentPx = raw)
+    }
+}
+
+internal data class ChatSheetBottomPlacement(val windowPx: Int, val contentPx: Int)
+
 /** Status-bar overlap of a dialog view that draws behind the system bars. */
-internal fun chatSheetTopPadPx(viewTopOnScreen: Int, visibleFrameTop: Int): Int =
-    (visibleFrameTop - viewTopOnScreen).coerceAtLeast(0)
+internal fun chatSheetTopPadPx(viewTopOnScreen: Int, visibleFrameTop: Int): Int {
+    val overlap = (visibleFrameTop - viewTopOnScreen).coerceAtLeast(0)
+    return if (overlap <= FRAME_SLOP_PX) 0 else overlap
+}
+
+private const val FRAME_SLOP_PX = 2

@@ -152,6 +152,7 @@ fun ChatSheet(
         onDismissRequest = onDismiss,
         properties = chatSheetDialogProperties(),
     ) {
+        val insets = rememberChatSheetInsets()
         Box(Modifier.fillMaxSize().testTag("chat_sheet_root")) {
             Box(
                 Modifier
@@ -166,7 +167,12 @@ fun ChatSheet(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .chatSheetAboveSystemUi()
+                    .padding(
+                        start = insets.windowStart,
+                        top = insets.windowTop,
+                        end = insets.windowEnd,
+                        bottom = insets.windowBottom,
+                    )
                     .onSizeChanged { size ->
                         motion.heightPx = size.height.toFloat().coerceAtLeast(1f)
                     }
@@ -183,9 +189,14 @@ fun ChatSheet(
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 8.dp,
                 ) {
-                    // Insets live on the window box. Padding the column as well leaves
-                    // the blank band between the composer and the keyboard.
-                    Column(Modifier.fillMaxSize().nestedScroll(connection)) {
+                    // Bottom inset stays inside the surface so the sheet paints under
+                    // the navigation bar. A second imePadding is the blank band above the keyboard.
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(bottom = insets.contentBottom)
+                            .nestedScroll(connection),
+                    ) {
                         val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
                         SheetHeader(
                             expanded = expanded,

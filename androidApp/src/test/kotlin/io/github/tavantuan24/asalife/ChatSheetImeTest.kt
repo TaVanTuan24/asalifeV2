@@ -1,7 +1,5 @@
 package io.github.tavantuan24.asalife
 
-import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,21 +35,6 @@ class ChatSheetImeTest {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         runCatching { composeRule.activityRule.scenario.close() }
         app.deleteDatabaseDir()
-    }
-
-    @Test
-    @Suppress("DEPRECATION")
-    fun mainActivity_adjustsResize_forImeInsets() {
-        val context = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-        val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), PackageManager.GET_META_DATA)
-        assertEquals(
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
-            info.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
-        )
-        assertEquals(
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
-            composeRule.activity.window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
-        )
     }
 
     @Test

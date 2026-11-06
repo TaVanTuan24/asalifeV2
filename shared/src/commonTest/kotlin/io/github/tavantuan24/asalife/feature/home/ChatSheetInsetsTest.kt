@@ -108,7 +108,29 @@ class ChatSheetInsetsTest {
     @Test
     fun topPad_isOnlyTheStatusBarOverlap() {
         assertEquals(80, chatSheetTopPadPx(viewTopOnScreen = 0, visibleFrameTop = 80))
+        assertEquals(0, chatSheetTopPadPx(viewTopOnScreen = 0, visibleFrameTop = 2))
         assertEquals(0, chatSheetTopPadPx(viewTopOnScreen = 80, visibleFrameTop = 80))
         assertEquals(0, chatSheetTopPadPx(viewTopOnScreen = 100, visibleFrameTop = 80))
+    }
+
+    @Test
+    fun frameSlop_shrinksTheWindow_andRealInsetsPadContent() {
+        val slop = chatSheetBottomPlacement(
+            reportedBottomPx = 0,
+            viewBottomOnScreen = 3601,
+            visibleFrameBottom = 3600,
+            displayBottom = 3600,
+        )
+        assertEquals(1, slop.windowPx)
+        assertEquals(0, slop.contentPx)
+
+        val nav = chatSheetBottomPlacement(
+            reportedBottomPx = 120,
+            viewBottomOnScreen = 2400,
+            visibleFrameBottom = 2280,
+            displayBottom = 2400,
+        )
+        assertEquals(0, nav.windowPx)
+        assertEquals(120, nav.contentPx)
     }
 }
