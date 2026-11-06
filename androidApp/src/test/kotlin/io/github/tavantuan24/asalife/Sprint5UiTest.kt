@@ -5,8 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,13 +22,16 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
+import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestProgressRing
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.platform.ChatResult
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import io.github.tavantuan24.asalife.platform.UnsupportedReason
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,8 +64,104 @@ class Sprint5UiTest {
         composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_input").assertIsEnabled()
+        assertTrue(composeRule.onAllNodesWithText("Tự đọc").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Xóa lịch sử").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Đọc").fetchSemanticsNodes().isEmpty())
+        val compact = sheetFraction()
+        assertTrue("compact fraction $compact", compact in 0.34f..0.46f)
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun chatSheet_showsAvatars_andDragExpandsThenCollapses() {
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ChatSheet(
+                        state = ChatPanelState(
+                            lines = listOf(
+                                ChatMessage("1", "user", "hi", 1L),
+                                ChatMessage("2", "assistant", "Chào bạn", 2L),
+                            ),
+                        ),
+                        onDismiss = {},
+                        onDraftChange = {},
+                        onSend = {},
+                        onRetry = {},
+                        onAcceptPrivacy = {},
+                        onDismissPrivacy = {},
+                        onSpeak = {},
+                        onStopSpeech = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("chat_avatar_asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_avatar_you").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_speak").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Đọc").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Bạn").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Asa").fetchSemanticsNodes().isEmpty())
+        dragSheetBy(composeRule.onNodeWithTag("chat_transcript"), -1100f)
+        composeRule.waitForIdle()
+        val expanded = sheetFraction()
+        assertTrue("expanded fraction $expanded", expanded in 0.82f..0.96f)
+        dragSheetBy(composeRule.onNodeWithTag("chat_sheet_handle"), 1200f)
+        composeRule.waitForIdle()
+        val collapsed = sheetFraction()
+        assertTrue("collapsed fraction $collapsed", collapsed in 0.34f..0.46f)
+    }
+
+    @Test
+    fun settings_holdsAutoReadAndClearHistory() {
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
+        composeRule.onNodeWithText("Xóa lịch sử").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOff().performClick()
+        composeRule.waitForIdle()
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
+        composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
+    }
+
+    @Test
+    fun settings_clearHistory_confirmsThenShowsSnackbar() {
+        val cleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        composeRule.activity.setContent {
+            AsaTheme {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chatAutoRead = false,
+                    onChatDeleteHistory = { cleared.tryEmit(Unit) },
+                    chatHistoryCleared = cleared,
+                )
+            }
+        }
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
+        assertTrue(composeRule.onAllNodesWithText("Đã xóa lịch sử trò chuyện.").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Đã xóa lịch sử trò chuyện.").assertIsDisplayed()
     }
 
     @Test
@@ -117,8 +220,6 @@ class Sprint5UiTest {
                         onDismissPrivacy = {},
                         onSpeak = {},
                         onStopSpeech = {},
-                        onAutoReadChange = {},
-                        onDeleteHistory = {},
                     )
                 }
             }
@@ -146,6 +247,20 @@ class Sprint5UiTest {
         composeRule.onNodeWithContentDescription("Chưa hoàn thành").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Đã hoàn thành").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun sheetFraction(): Float {
+        val window = composeRule.onNodeWithTag("chat_sheet_window").fetchSemanticsNode().boundsInRoot
+        val sheet = composeRule.onNodeWithTag("chat_sheet").fetchSemanticsNode().boundsInRoot
+        return sheet.height / window.height
+    }
+
+    private fun dragSheetBy(node: androidx.compose.ui.test.SemanticsNodeInteraction, deltaY: Float) {
+        node.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, deltaY))
+            up()
+        }
     }
 
     private fun waitForTag(tag: String) {

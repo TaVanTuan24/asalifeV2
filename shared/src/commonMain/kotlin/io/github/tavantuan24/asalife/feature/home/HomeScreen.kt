@@ -91,8 +91,6 @@ fun HomeScreen(
     onChatDismissPrivacy: () -> Unit = {},
     onChatSpeak: (String) -> Unit = {},
     onChatStopSpeech: () -> Unit = {},
-    onChatAutoRead: (Boolean) -> Unit = {},
-    onChatDeleteHistory: () -> Unit = {},
 ) {
     when (state) {
         HomeUiState.Loading -> StatusColumn(modifier) {
@@ -130,8 +128,6 @@ fun HomeScreen(
             onChatDismissPrivacy = onChatDismissPrivacy,
             onChatSpeak = onChatSpeak,
             onChatStopSpeech = onChatStopSpeech,
-            onChatAutoRead = onChatAutoRead,
-            onChatDeleteHistory = onChatDeleteHistory,
         )
     }
 }
@@ -171,8 +167,6 @@ private fun HomeContent(
     onChatDismissPrivacy: () -> Unit,
     onChatSpeak: (String) -> Unit,
     onChatStopSpeech: () -> Unit,
-    onChatAutoRead: (Boolean) -> Unit,
-    onChatDeleteHistory: () -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
     val renderModeNow = rememberUpdatedState(characterRenderMode)
@@ -278,8 +272,6 @@ private fun HomeContent(
             onDismissPrivacy = onChatDismissPrivacy,
             onSpeak = onChatSpeak,
             onStopSpeech = onChatStopSpeech,
-            onAutoReadChange = onChatAutoRead,
-            onDeleteHistory = onChatDeleteHistory,
         )
     }
 }
