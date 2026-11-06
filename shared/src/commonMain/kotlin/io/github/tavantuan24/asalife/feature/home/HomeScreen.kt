@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaRoom
@@ -82,6 +83,16 @@ fun HomeScreen(
     onLive2dFailed: () -> Unit = {},
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit =
         { _, _, _ -> },
+    chatState: ChatPanelState = ChatPanelState(),
+    onChatDraftChange: (String) -> Unit = {},
+    onChatSend: () -> Unit = {},
+    onChatRetry: () -> Unit = {},
+    onChatAcceptPrivacy: () -> Unit = {},
+    onChatDismissPrivacy: () -> Unit = {},
+    onChatSpeak: (String) -> Unit = {},
+    onChatStopSpeech: () -> Unit = {},
+    onChatAutoRead: (Boolean) -> Unit = {},
+    onChatDeleteHistory: () -> Unit = {},
 ) {
     when (state) {
         HomeUiState.Loading -> StatusColumn(modifier) {
@@ -111,6 +122,16 @@ fun HomeScreen(
             live2dFailed = live2dFailed,
             onLive2dFailed = onLive2dFailed,
             live2dContent = live2dContent,
+            chatState = chatState,
+            onChatDraftChange = onChatDraftChange,
+            onChatSend = onChatSend,
+            onChatRetry = onChatRetry,
+            onChatAcceptPrivacy = onChatAcceptPrivacy,
+            onChatDismissPrivacy = onChatDismissPrivacy,
+            onChatSpeak = onChatSpeak,
+            onChatStopSpeech = onChatStopSpeech,
+            onChatAutoRead = onChatAutoRead,
+            onChatDeleteHistory = onChatDeleteHistory,
         )
     }
 }
@@ -142,6 +163,16 @@ private fun HomeContent(
     live2dFailed: Boolean,
     onLive2dFailed: () -> Unit,
     live2dContent: @Composable (motionAllowed: Boolean, onTap: () -> Unit, onFailed: () -> Unit) -> Unit,
+    chatState: ChatPanelState,
+    onChatDraftChange: (String) -> Unit,
+    onChatSend: () -> Unit,
+    onChatRetry: () -> Unit,
+    onChatAcceptPrivacy: () -> Unit,
+    onChatDismissPrivacy: () -> Unit,
+    onChatSpeak: (String) -> Unit,
+    onChatStopSpeech: () -> Unit,
+    onChatAutoRead: (Boolean) -> Unit,
+    onChatDeleteHistory: () -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
     val renderModeNow = rememberUpdatedState(characterRenderMode)
@@ -234,7 +265,22 @@ private fun HomeContent(
         )
     }
     if (chatOpen) {
-        ChatComingSoonSheet(onDismiss = { chatOpen = false })
+        ChatSheet(
+            state = chatState,
+            onDismiss = {
+                chatOpen = false
+                onChatStopSpeech()
+            },
+            onDraftChange = onChatDraftChange,
+            onSend = onChatSend,
+            onRetry = onChatRetry,
+            onAcceptPrivacy = onChatAcceptPrivacy,
+            onDismissPrivacy = onChatDismissPrivacy,
+            onSpeak = onChatSpeak,
+            onStopSpeech = onChatStopSpeech,
+            onAutoReadChange = onChatAutoRead,
+            onDeleteHistory = onChatDeleteHistory,
+        )
     }
 }
 

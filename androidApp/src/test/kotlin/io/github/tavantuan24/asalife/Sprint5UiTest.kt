@@ -6,7 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,7 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
-import io.github.tavantuan24.asalife.feature.home.ChatComingSoonSheet
+import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
+import io.github.tavantuan24.asalife.feature.home.ChatSheet
 import io.github.tavantuan24.asalife.feature.quest.QuestProgressRing
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.platform.ChatResult
@@ -54,8 +55,8 @@ class Sprint5UiTest {
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("chat_fab").performClick()
         composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
-        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat_soon_field").assertIsNotEnabled()
+        composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_input").assertIsEnabled()
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         composeRule.waitForIdle()
     }
@@ -106,11 +107,24 @@ class Sprint5UiTest {
         composeRule.activity.setContent {
             AsaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    ChatComingSoonSheet(onDismiss = {})
+                    ChatSheet(
+                        state = ChatPanelState(),
+                        onDismiss = {},
+                        onDraftChange = {},
+                        onSend = { calls += 1 },
+                        onRetry = {},
+                        onAcceptPrivacy = {},
+                        onDismissPrivacy = {},
+                        onSpeak = {},
+                        onStopSpeech = {},
+                        onAutoReadChange = {},
+                        onDeleteHistory = {},
+                    )
                 }
             }
         }
-        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_input").assertIsEnabled()
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         assertEquals(0, calls)
     }

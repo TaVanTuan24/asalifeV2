@@ -65,7 +65,7 @@ class HomeLive2DSlotUiTest {
         composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("chat_fab").performClick()
-        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         assertEquals(1, taps)
     }
 

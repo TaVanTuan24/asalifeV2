@@ -31,6 +31,24 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET characterRenderMode = :mode WHERE userId = :userId")
     suspend fun setCharacterRenderMode(userId: String, mode: String)
 
+    @Query("SELECT installId FROM app_settings WHERE userId = :userId")
+    suspend fun installId(userId: String): String?
+
+    @Query("UPDATE app_settings SET installId = :installId WHERE userId = :userId")
+    suspend fun setInstallId(userId: String, installId: String)
+
+    @Query("SELECT chatPrivacyAccepted FROM app_settings WHERE userId = :userId")
+    suspend fun chatPrivacyAccepted(userId: String): Boolean?
+
+    @Query("UPDATE app_settings SET chatPrivacyAccepted = :accepted WHERE userId = :userId")
+    suspend fun setChatPrivacyAccepted(userId: String, accepted: Boolean)
+
+    @Query("SELECT ttsAutoRead FROM app_settings WHERE userId = :userId")
+    suspend fun ttsAutoRead(userId: String): Boolean?
+
+    @Query("UPDATE app_settings SET ttsAutoRead = :enabled WHERE userId = :userId")
+    suspend fun setTtsAutoRead(userId: String, enabled: Boolean)
+
     @Query(
         """
         SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction

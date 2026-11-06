@@ -35,7 +35,16 @@ import io.github.tavantuan24.asalife.data.repository.RoomOverlayPreferencesRepos
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayController
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
+import io.github.tavantuan24.asalife.BuildConfig
+import io.github.tavantuan24.asalife.data.remote.BackendChatGateway
+import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
+import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
+import io.github.tavantuan24.asalife.data.repository.RoomChatHistoryStore
+import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
+import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
+import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
+import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
@@ -91,8 +100,21 @@ class AndroidAppContainer(
         hub = hub ?: (context.applicationContext as io.github.tavantuan24.asalife.AsaLifeApplication).floatingAsaHub,
         permissions = overlayPermissions,
     )
-    val speechEngine: SpeechEngine = AndroidSprint0SpeechEngine()
-    val companionChatGateway: CompanionChatGateway = AndroidSprint0CompanionChatGateway()
+    val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
+    val speechEngine: SpeechEngine = speechEngineImpl
+    private val chatClients = AndroidChatClients()
+    val chatHistoryStore = RoomChatHistoryStore(
+        database = database,
+        userId = { profileRepository.initialize().id },
+        newId = { ChatIds.new() },
+    )
+    val backendChat = BackendChatGateway(
+        clientProvider = { chatClients.get() },
+        baseUrl = BuildConfig.CHAT_BACKEND_URL,
+        fallback = ScriptedCompanionChatGateway(),
+        installId = { chatHistoryStore.installId() },
+    )
+    val companionChatGateway: CompanionChatGateway = backendChat
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
@@ -134,9 +156,24 @@ class AndroidAppContainer(
                 onFailed = request.onFailed,
             )
         },
+        createChatViewModel = {
+            ChatViewModel(
+                history = chatHistoryStore,
+                contextLoader = RepositoryChatContextLoader(
+                    profiles = profileRepository,
+                    quests = questRepository,
+                    time = timeEnvironment,
+                ),
+                gateway = backendChat,
+                speech = speechEngine,
+                deleteRemote = backendChat::deleteHistory,
+            )
+        },
     )
 
     override fun close() {
+        speechEngineImpl.shutdown()
+        chatClients.close()
         soundPlayer.release()
         database.close()
     }

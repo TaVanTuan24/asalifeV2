@@ -98,7 +98,7 @@ class Sprint5GoldenTest {
         showHome(dark = false)
         composeRule.onNodeWithTag("home_menu").performClick()
         composeRule.onNodeWithTag("chat_fab").performClick()
-        composeRule.onNodeWithText("Sắp ra mắt").assertIsDisplayed()
+        composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_chat_sheet.png")
     }
 

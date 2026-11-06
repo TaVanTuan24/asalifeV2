@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "AsaLife"
 include(":androidApp")
 include(":shared")
+include(":server")
 
 val live2dCore = file("third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar")
 if (!live2dCore.isFile) {

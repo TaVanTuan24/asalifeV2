@@ -1,6 +1,7 @@
 import java.time.zone.ZoneRulesException
 
 plugins {
+    alias(libs.plugins.kotlinJvm) apply false
     alias(libs.plugins.kotlinMultiplatform) apply false
     alias(libs.plugins.androidApplication) apply false
     alias(libs.plugins.androidLibrary) apply false
@@ -51,4 +52,5 @@ tasks.named("build").configure {
     dependsOn(":androidApp:lint")
     dependsOn(":shared:testAndroidHostTest")
     dependsOn(":androidApp:testDebugUnitTest")
+    dependsOn(":server:build")
 }

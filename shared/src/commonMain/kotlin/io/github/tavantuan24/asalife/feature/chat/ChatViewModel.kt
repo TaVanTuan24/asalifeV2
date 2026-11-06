@@ -1,0 +1,203 @@
+package io.github.tavantuan24.asalife.feature.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
+import io.github.tavantuan24.asalife.platform.ChatIds
+import io.github.tavantuan24.asalife.platform.ChatMessage
+import io.github.tavantuan24.asalife.platform.ChatResult
+import io.github.tavantuan24.asalife.platform.CompanionChatGateway
+import io.github.tavantuan24.asalife.platform.CompanionContext
+import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
+import io.github.tavantuan24.asalife.platform.SpeechEngine
+import io.github.tavantuan24.asalife.platform.SpeechResult
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class ChatViewModel(
+    private val history: ChatHistoryStore,
+    private val contextLoader: ChatContextLoader,
+    private val gateway: CompanionChatGateway,
+    private val speech: SpeechEngine,
+    private val deleteRemote: suspend (String) -> Boolean,
+    private val scripted: CompanionChatGateway = ScriptedCompanionChatGateway(),
+    private val ids: () -> String = { ChatIds.new() },
+    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) : ViewModel() {
+    private val _state = MutableStateFlow(ChatPanelState())
+    val state: StateFlow<ChatPanelState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val lines = runCatching { history.lines() }.getOrDefault(emptyList())
+            val auto = runCatching { history.autoRead() }.getOrDefault(false)
+            _state.update { it.copy(lines = lines, autoRead = auto) }
+        }
+    }
+
+    fun onDraftChange(value: String) {
+        _state.update { it.copy(draft = value.take(MAX_DRAFT)) }
+    }
+
+    fun send() {
+        val text = _state.value.draft.trim()
+        if (text.isEmpty() || _state.value.sending) return
+        viewModelScope.launch {
+            if (!history.privacyAccepted()) {
+                _state.update { it.copy(privacyPrompt = true, pendingSend = true) }
+                return@launch
+            }
+            deliver(text)
+        }
+    }
+
+    fun acceptPrivacy() {
+        viewModelScope.launch {
+            history.setPrivacyAccepted(true)
+            val text = _state.value.draft.trim()
+            val pending = _state.value.pendingSend
+            _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
+            if (pending && text.isNotEmpty() && !_state.value.sending) {
+                deliver(text)
+            }
+        }
+    }
+
+    fun dismissPrivacy() {
+        _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
+    }
+
+    fun retry() {
+        val snapshot = _state.value
+        if (!snapshot.canRetry || snapshot.sending) return
+        viewModelScope.launch {
+            _state.update { it.copy(sending = true, canRetry = false, notice = null) }
+            finish(snapshot.lines)
+        }
+    }
+
+    fun setAutoRead(enabled: Boolean) {
+        viewModelScope.launch {
+            history.setAutoRead(enabled)
+            _state.update { it.copy(autoRead = enabled) }
+            if (!enabled) stopSpeech()
+        }
+    }
+
+    fun speak(messageId: String) {
+        val line = _state.value.lines.find { it.id == messageId && it.role == "assistant" } ?: return
+        viewModelScope.launch { speakLine(line) }
+    }
+
+    fun stopSpeech() {
+        speech.stop()
+        _state.update { it.copy(speakingId = null) }
+    }
+
+    fun deleteHistory() {
+        viewModelScope.launch {
+            val installId = runCatching { history.installId() }.getOrDefault("")
+            history.clear()
+            speech.stop()
+            _state.update {
+                it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false)
+            }
+            val remoteOk = if (installId.isBlank()) true else deleteRemote(installId)
+            _state.update { it.copy(notice = if (remoteOk) null else ChatNotice.DELETE_FAILED) }
+        }
+    }
+
+    override fun onCleared() {
+        speech.stop()
+    }
+
+    private suspend fun deliver(text: String) {
+        val user = ChatMessage(ids(), "user", text, clock())
+        val soFar = _state.value.lines + user
+        _state.update {
+            it.copy(draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
+        }
+        history.append(user)
+        finish(soFar)
+    }
+
+    private suspend fun finish(soFar: List<ChatMessage>) {
+        val result = reply(soFar, loadContext())
+        when (result) {
+            is ChatResult.Success -> appendAssistant(result.message, offline = false)
+            is ChatResult.OfflineFallback -> appendAssistant(result.message, offline = true)
+            is ChatResult.Failure, is ChatResult.Unsupported -> {
+                _state.update { it.copy(sending = false, notice = ChatNotice.SEND_FAILED, canRetry = true) }
+            }
+        }
+    }
+
+    private suspend fun appendAssistant(message: ChatMessage, offline: Boolean) {
+        history.append(message)
+        val auto = _state.value.autoRead
+        _state.update {
+            it.copy(
+                lines = it.lines + message,
+                sending = false,
+                notice = if (offline) ChatNotice.OFFLINE else null,
+                canRetry = false,
+            )
+        }
+        if (auto) speakLine(message)
+    }
+
+    private suspend fun speakLine(message: ChatMessage) {
+        _state.update { state ->
+            state.copy(speakingId = message.id, notice = state.notice.takeUnless { it == ChatNotice.TTS_UNAVAILABLE })
+        }
+        when (speech.speak(message.content)) {
+            SpeechResult.Success -> Unit
+            is SpeechResult.Failure, is SpeechResult.Unsupported -> {
+                _state.update { it.copy(speakingId = null, notice = ChatNotice.TTS_UNAVAILABLE) }
+            }
+        }
+    }
+
+    private suspend fun loadContext(): CompanionContext =
+        try {
+            contextLoader.load()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            CompanionContext(
+                displayName = "bạn",
+                coinBalance = 0L,
+                equippedAssetKey = null,
+                todaySummary = "Chưa có tóm tắt nhiệm vụ.",
+            )
+        }
+
+    private suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+        val result = try {
+            gateway.reply(messages, context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            ChatResult.Failure(error.message ?: "chat_failed")
+        }
+        return when (result) {
+            is ChatResult.Success, is ChatResult.OfflineFallback -> result
+            is ChatResult.Failure, is ChatResult.Unsupported -> {
+                when (val fallback = scripted.reply(messages, context)) {
+                    is ChatResult.Success -> ChatResult.OfflineFallback(fallback.message)
+                    else -> fallback
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_DRAFT = 2000
+    }
+}

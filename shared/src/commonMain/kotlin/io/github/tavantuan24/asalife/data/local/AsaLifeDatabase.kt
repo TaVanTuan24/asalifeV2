@@ -4,6 +4,7 @@ import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import io.github.tavantuan24.asalife.data.local.dao.AlarmDao
+import io.github.tavantuan24.asalife.data.local.dao.ChatDao
 import io.github.tavantuan24.asalife.data.local.dao.CompanionDao
 import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotDao
 import io.github.tavantuan24.asalife.data.local.dao.InventoryDao
@@ -14,6 +15,7 @@ import io.github.tavantuan24.asalife.data.local.dao.SettingsDao
 import io.github.tavantuan24.asalife.data.local.dao.ShopDao
 import io.github.tavantuan24.asalife.data.local.dao.WalletDao
 import io.github.tavantuan24.asalife.data.local.entity.AlarmEntity
+import io.github.tavantuan24.asalife.data.local.entity.ChatMessageEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmMissEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmRewardClaimEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmSessionEntity
@@ -44,8 +46,9 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         AlarmSessionEntity::class,
         AlarmMissEntity::class,
         AlarmRewardClaimEntity::class,
+        ChatMessageEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)
@@ -69,4 +72,6 @@ abstract class AsaLifeDatabase : RoomDatabase() {
     abstract fun decorationSlotDao(): DecorationSlotDao
 
     abstract fun alarmDao(): AlarmDao
+
+    abstract fun chatDao(): ChatDao
 }

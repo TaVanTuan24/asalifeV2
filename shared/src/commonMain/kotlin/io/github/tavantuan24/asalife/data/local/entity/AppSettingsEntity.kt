@@ -34,4 +34,10 @@ data class AppSettingsEntity(
     val bubbleXFraction: Double = -1.0,
     @ColumnInfo(defaultValue = "'LIVE2D'")
     val characterRenderMode: String = "LIVE2D",
+    @ColumnInfo(defaultValue = "''")
+    val installId: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val chatPrivacyAccepted: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val ttsAutoRead: Boolean = false,
 )

@@ -73,5 +73,7 @@ sealed interface ChatResult {
 
     data class Success(val message: ChatMessage) : ChatResult
 
+    data class OfflineFallback(val message: ChatMessage) : ChatResult
+
     data class Failure(val detail: String) : ChatResult
 }
