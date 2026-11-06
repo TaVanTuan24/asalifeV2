@@ -136,8 +136,7 @@ class ShopInventoryUiTest {
 
     @Test
     fun unresolvedPurchase_disablesOtherButtonsUntilExplicitRetry() {
-        waitForTag("tab_quests")
-        composeRule.onNodeWithTag("tab_quests").performClick()
+        clickTab("tab_quests")
         waitForText("Thức dậy")
         composeRule.onNodeWithTag("complete_wake").performClick()
         waitForText("Hôm nay đã nhận 30/100 xu")
@@ -326,9 +325,14 @@ class ShopInventoryUiTest {
 
 
     private fun openShop() {
-        waitForTag("tab_shop")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        clickTab("tab_shop")
         waitForText("Mũ beret")
+    }
+
+    private fun clickTab(tag: String) {
+        waitForTag(tag)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(tag, useUnmergedTree = true).performClick()
     }
 
     private fun openInventory() {
@@ -392,7 +396,7 @@ class ShopInventoryUiTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+            if (composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) return
         }
         error("Missing tag: " + tag)
     }

@@ -3,6 +3,8 @@ package io.github.tavantuan24.asalife
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import io.github.tavantuan24.asalife.alarm.AlarmCoordination
 import io.github.tavantuan24.asalife.alarm.AlarmMissAnnouncer
 import io.github.tavantuan24.asalife.alarm.AlarmProcessStart
@@ -39,8 +41,18 @@ open class AsaLifeApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installWorkManager()
         if (!deviceUserUnlocked()) return
         Handler(Looper.getMainLooper()).post { startUnlockedWork() }
+    }
+
+    /**
+     * The library initializer is removed so tests can install a synchronous
+     * WorkManager before any nudge work is scheduled.
+     */
+    protected open fun installWorkManager() {
+        if (WorkManager.isInitialized()) return
+        WorkManager.initialize(this, Configuration.Builder().build())
     }
 
     /**

@@ -28,6 +28,8 @@ import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedAlarmScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.UnsupportedOverlayController
@@ -47,6 +49,10 @@ import kotlinx.datetime.TimeZone
 open class TestAsaLifeApplication : AsaLifeApplication() {
     protected open val finishOnboarding: Boolean = true
 
+    override fun installWorkManager() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(this)
+    }
+
     var epochMillis: Long = 1_793_707_200_000L
     var zoneId: String = "UTC"
     val controlledTime: TimeEnvironment = TimeEnvironment(
@@ -65,6 +71,7 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
             context = this,
             databaseFile = File(dir, "asalife.db"),
             timeEnvironment = controlledTime,
+            scheduler = NoOpNudgeScheduler,
         )
         if (finishOnboarding) {
             runBlocking {
@@ -91,6 +98,10 @@ class FreshInstallApplication : TestAsaLifeApplication() {
  * A second Robolectric sandbox cannot load the bundled native library again.
  */
 class RenderHostApplication : AsaLifeApplication() {
+    override fun installWorkManager() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(this)
+    }
+
     override val appContainer: AppContainer = presentationContainer(
         object : ProfileRepository {
             private val profile = UserProfile(id = "render", displayName = "Bạn", preferredMode = "UNSET", createdAt = 0L)

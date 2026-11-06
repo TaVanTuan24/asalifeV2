@@ -37,6 +37,7 @@ import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
 import io.github.tavantuan24.asalife.nudge.AndroidNotificationConsent
 import io.github.tavantuan24.asalife.nudge.AndroidNudgeScheduler
 import io.github.tavantuan24.asalife.nudge.SecureNudgeRandom
+import io.github.tavantuan24.asalife.platform.NudgeScheduler
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayController
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
@@ -69,6 +70,7 @@ class AndroidAppContainer(
     val timeEnvironment: TimeEnvironment = createAndroidTimeEnvironment(),
     queryContext: CoroutineContext = Dispatchers.IO,
     hub: FloatingAsaHub? = null,
+    scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
@@ -124,7 +126,7 @@ class AndroidAppContainer(
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
     val notificationConsent = AndroidNotificationConsent(context.applicationContext)
-    val nudgeScheduler = AndroidNudgeScheduler(context.applicationContext)
+    val nudgeScheduler: NudgeScheduler = scheduler
     val nudgeRepository = RoomNudgeRepository(database)
     val nudgeSettings = NudgeSettingsController(
         profiles = profileRepository,

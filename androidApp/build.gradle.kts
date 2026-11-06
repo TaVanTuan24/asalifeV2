@@ -150,6 +150,7 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.sqlite.bundled)
     testImplementation(libs.junit)
+    testImplementation(libs.work.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.ui.test.junit4)
