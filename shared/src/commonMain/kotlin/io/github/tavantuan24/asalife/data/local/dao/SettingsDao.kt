@@ -49,6 +49,27 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET ttsAutoRead = :enabled WHERE userId = :userId")
     suspend fun setTtsAutoRead(userId: String, enabled: Boolean)
 
+    @Query("SELECT onboardingComplete FROM app_settings WHERE userId = :userId")
+    suspend fun onboardingComplete(userId: String): Boolean?
+
+    @Query("UPDATE app_settings SET onboardingComplete = :complete WHERE userId = :userId")
+    suspend fun setOnboardingComplete(userId: String, complete: Boolean)
+
+    @Query("SELECT profileIncomplete FROM app_settings WHERE userId = :userId")
+    fun observeProfileIncomplete(userId: String): Flow<Boolean?>
+
+    @Query("UPDATE app_settings SET profileIncomplete = :incomplete WHERE userId = :userId")
+    suspend fun setProfileIncomplete(userId: String, incomplete: Boolean)
+
+    @Query("SELECT nudgesEnabled FROM app_settings WHERE userId = :userId")
+    suspend fun nudgesEnabled(userId: String): Boolean?
+
+    @Query("SELECT nudgesEnabled FROM app_settings WHERE userId = :userId")
+    fun observeNudgesEnabled(userId: String): Flow<Boolean?>
+
+    @Query("UPDATE app_settings SET nudgesEnabled = :enabled WHERE userId = :userId")
+    suspend fun setNudgesEnabled(userId: String, enabled: Boolean)
+
     @Query(
         """
         SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction

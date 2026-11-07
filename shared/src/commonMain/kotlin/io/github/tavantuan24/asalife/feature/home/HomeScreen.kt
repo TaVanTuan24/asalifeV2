@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,7 @@ import io.github.tavantuan24.asalife.resources.asa_talking_description
 import io.github.tavantuan24.asalife.resources.data_error
 import io.github.tavantuan24.asalife.resources.empty_profile
 import io.github.tavantuan24.asalife.resources.loading_data
+import io.github.tavantuan24.asalife.resources.profile_banner
 import io.github.tavantuan24.asalife.resources.retry
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,6 +94,10 @@ fun HomeScreen(
     onChatDismissPrivacy: () -> Unit = {},
     onChatSpeak: (String) -> Unit = {},
     onChatStopSpeech: () -> Unit = {},
+    profileIncomplete: Boolean = false,
+    onCompleteProfile: () -> Unit = {},
+    chatLaunchToken: Long = 0L,
+    onChatLaunch: () -> Unit = {},
 ) {
     when (state) {
         HomeUiState.Loading -> StatusColumn(modifier) {
@@ -128,6 +135,10 @@ fun HomeScreen(
             onChatDismissPrivacy = onChatDismissPrivacy,
             onChatSpeak = onChatSpeak,
             onChatStopSpeech = onChatStopSpeech,
+            profileIncomplete = profileIncomplete,
+            onCompleteProfile = onCompleteProfile,
+            chatLaunchToken = chatLaunchToken,
+            onChatLaunch = onChatLaunch,
         )
     }
 }
@@ -167,8 +178,17 @@ private fun HomeContent(
     onChatDismissPrivacy: () -> Unit,
     onChatSpeak: (String) -> Unit,
     onChatStopSpeech: () -> Unit,
+    profileIncomplete: Boolean,
+    onCompleteProfile: () -> Unit,
+    chatLaunchToken: Long,
+    onChatLaunch: () -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(chatLaunchToken) {
+        if (chatLaunchToken == 0L) return@LaunchedEffect
+        chatOpen = true
+        onChatLaunch()
+    }
     val renderModeNow = rememberUpdatedState(characterRenderMode)
     val live2dAvailableNow = rememberUpdatedState(live2dAvailable)
     var failedThisVisit by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
@@ -244,6 +264,25 @@ private fun HomeContent(
                 }
             },
         )
+        if (profileIncomplete) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(start = 12.dp, top = 8.dp, end = 72.dp)
+                    .clickable(onClick = onCompleteProfile)
+                    .testTag("profile_incomplete_banner"),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(
+                    text = stringResource(Res.string.profile_banner),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         HomeOverflowMenu(
             onOpenInventory = onOpenInventory,
             onOpenAlarms = onOpenAlarms,

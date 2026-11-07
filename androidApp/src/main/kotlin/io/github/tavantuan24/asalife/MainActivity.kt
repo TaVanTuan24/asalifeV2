@@ -4,13 +4,17 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
+import io.github.tavantuan24.asalife.app.ChatOpenRequest
 import io.github.tavantuan24.asalife.di.AndroidTimeChanges
+import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
+import io.github.tavantuan24.asalife.nudge.NudgeIntents
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaStartup
@@ -34,7 +38,12 @@ class MainActivity : ComponentActivity() {
         val container = app.appContainer
         (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
         (app.ownedContainer.overlayPermissions as? AndroidOverlayPermissions)?.host = this
+        val consent = app.ownedContainer.notificationConsent
+        consent.launcher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            consent.onResult(granted)
+        }
         deliverRoute(intent)
+        deliverChat(intent)
         setContent {
             val controller = rememberNavController()
             SideEffect { navController = controller }
@@ -46,6 +55,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         deliverRoute(intent)
+        deliverChat(intent)
+    }
+
+    fun deliverChat(intent: Intent?) {
+        val kind = NudgeIntents.kindOf(intent) ?: return
+        intent?.removeExtra(NudgeIntents.EXTRA_KIND)
+        val draft = NudgeDrafts.forKind(kind) ?: return
+        val app = application as? AsaLifeApplication ?: return
+        app.appContainer.chatOpens.value = ChatOpenRequest(token = System.nanoTime(), draft = draft)
     }
 
     fun deliverRoute(intent: Intent?) {

@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface SettingsRepository {
     fun observeSound(userId: String): Flow<Boolean?>
@@ -10,4 +11,18 @@ interface SettingsRepository {
     fun observeCharacterRenderMode(userId: String): Flow<String?>
 
     suspend fun setCharacterRenderMode(userId: String, mode: String)
+
+    suspend fun onboardingComplete(userId: String): Boolean = true
+
+    suspend fun setOnboardingComplete(userId: String, complete: Boolean) = Unit
+
+    fun observeProfileIncomplete(userId: String): Flow<Boolean?> = flowOf(false)
+
+    suspend fun setProfileIncomplete(userId: String, incomplete: Boolean) = Unit
+
+    fun observeNudgesEnabled(userId: String): Flow<Boolean?> = flowOf(false)
+
+    suspend fun nudgesEnabled(userId: String): Boolean = false
+
+    suspend fun setNudgesEnabled(userId: String, enabled: Boolean) = Unit
 }

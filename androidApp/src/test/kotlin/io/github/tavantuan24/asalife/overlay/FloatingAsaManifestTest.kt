@@ -57,7 +57,17 @@ class FloatingAsaManifestTest {
         ).forEach { action ->
             val receivers = manager.queryBroadcastReceivers(Intent(action), PackageManager.MATCH_ALL)
                 .filter { it.activityInfo.packageName == context.packageName }
-            assertEquals(listOf(AlarmEventReceiver::class.java.name), receivers.map { it.activityInfo.name })
+                .map { it.activityInfo.name }
+                .sorted()
+            val expected = if (action == Intent.ACTION_BOOT_COMPLETED) {
+                listOf(
+                    "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+                    AlarmEventReceiver::class.java.name,
+                ).sorted()
+            } else {
+                listOf(AlarmEventReceiver::class.java.name)
+            }
+            assertEquals(expected, receivers)
         }
     }
 

@@ -28,6 +28,8 @@ import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedAlarmScheduler
 import io.github.tavantuan24.asalife.platform.UnsupportedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.UnsupportedOverlayController
@@ -40,10 +42,18 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-class TestAsaLifeApplication : AsaLifeApplication() {
+open class TestAsaLifeApplication : AsaLifeApplication() {
+    protected open val finishOnboarding: Boolean = true
+
+    override fun installWorkManager() {
+        if (androidx.work.WorkManager.isInitialized()) return
+        WorkManagerTestInitHelper.initializeTestWorkManager(this)
+    }
+
     var epochMillis: Long = 1_793_707_200_000L
     var zoneId: String = "UTC"
     val controlledTime: TimeEnvironment = TimeEnvironment(
@@ -58,11 +68,19 @@ class TestAsaLifeApplication : AsaLifeApplication() {
 
     override fun createContainer(): AndroidAppContainer {
         val dir = databaseDir ?: Files.createTempDirectory("asalife-ui").toFile().also { databaseDir = it }
-        return AndroidAppContainer(
+        val container = AndroidAppContainer(
             context = this,
             databaseFile = File(dir, "asalife.db"),
             timeEnvironment = controlledTime,
+            scheduler = NoOpNudgeScheduler,
         )
+        if (finishOnboarding) {
+            runBlocking {
+                val profile = container.profileRepository.initialize()
+                container.database.settingsDao().setOnboardingComplete(profile.id, true)
+            }
+        }
+        return container
     }
 
     fun deleteDatabaseDir() {
@@ -72,11 +90,20 @@ class TestAsaLifeApplication : AsaLifeApplication() {
     }
 }
 
+class FreshInstallApplication : TestAsaLifeApplication() {
+    override val finishOnboarding: Boolean = false
+}
+
 /**
  * Screenshot tests replace the activity content and must not open SQLite.
  * A second Robolectric sandbox cannot load the bundled native library again.
  */
 class RenderHostApplication : AsaLifeApplication() {
+    override fun installWorkManager() {
+        if (androidx.work.WorkManager.isInitialized()) return
+        WorkManagerTestInitHelper.initializeTestWorkManager(this)
+    }
+
     override val appContainer: AppContainer = presentationContainer(
         object : ProfileRepository {
             private val profile = UserProfile(id = "render", displayName = "Bạn", preferredMode = "UNSET", createdAt = 0L)

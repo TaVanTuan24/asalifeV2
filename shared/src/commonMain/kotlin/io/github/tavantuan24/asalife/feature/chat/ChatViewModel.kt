@@ -56,6 +56,18 @@ class ChatViewModel(
         _state.update { it.copy(draft = value.take(MAX_DRAFT)) }
     }
 
+    /**
+     * Notification drafts fill an empty composer. A draft the user already
+     * started, and a send in flight, stay as they are.
+     */
+    fun applyNudgeDraft(draft: String?) {
+        if (draft.isNullOrBlank()) return
+        _state.update { state ->
+            if (state.sending || state.draft.isNotBlank()) state
+            else state.copy(draft = draft.take(MAX_DRAFT))
+        }
+    }
+
     fun send() {
         val text = _state.value.draft.trim()
         if (text.isEmpty() || _state.value.sending) return

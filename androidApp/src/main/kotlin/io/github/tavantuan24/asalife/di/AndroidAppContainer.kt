@@ -31,7 +31,13 @@ import io.github.tavantuan24.asalife.domain.usecase.ObserveWalletUseCase
 import io.github.tavantuan24.asalife.domain.usecase.PurchaseItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import android.app.AlarmManager
+import io.github.tavantuan24.asalife.data.repository.RoomNudgeRepository
 import io.github.tavantuan24.asalife.data.repository.RoomOverlayPreferencesRepository
+import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
+import io.github.tavantuan24.asalife.nudge.AndroidNotificationConsent
+import io.github.tavantuan24.asalife.nudge.AndroidNudgeScheduler
+import io.github.tavantuan24.asalife.nudge.SecureNudgeRandom
+import io.github.tavantuan24.asalife.platform.NudgeScheduler
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayController
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
@@ -64,6 +70,7 @@ class AndroidAppContainer(
     val timeEnvironment: TimeEnvironment = createAndroidTimeEnvironment(),
     queryContext: CoroutineContext = Dispatchers.IO,
     hub: FloatingAsaHub? = null,
+    scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
@@ -118,6 +125,18 @@ class AndroidAppContainer(
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
+    val notificationConsent = AndroidNotificationConsent(context.applicationContext)
+    val nudgeScheduler: NudgeScheduler = scheduler
+    val nudgeRepository = RoomNudgeRepository(database)
+    val nudgeSettings = NudgeSettingsController(
+        profiles = profileRepository,
+        settings = settingsRepository,
+        nudges = nudgeRepository,
+        scheduler = nudgeScheduler,
+        consent = notificationConsent,
+        random = SecureNudgeRandom(),
+        now = { timeEnvironment.snapshot().instant.toEpochMilliseconds() },
+    )
     val characterRenderer = AndroidCharacterRendererFactory(context)
     val container: AppContainer = AppContainer(
         profileRepository = profileRepository,
@@ -156,6 +175,10 @@ class AndroidAppContainer(
                 onFailed = request.onFailed,
             )
         },
+        chatOpens = MutableStateFlow(null),
+        notificationConsent = notificationConsent,
+        nudgeScheduler = nudgeScheduler,
+        nudgeSettings = nudgeSettings,
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,

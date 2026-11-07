@@ -3,7 +3,10 @@ package io.github.tavantuan24.asalife.data.remote
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 class ChatDtoMappingTest {
     @Test
@@ -31,6 +34,34 @@ class ChatDtoMappingTest {
         assertEquals("assistant", message?.role)
         assertEquals("Chào", message?.content)
         assertEquals(10L, message?.createdAtEpochMillis)
+    }
+
+    @Test
+    fun profileFields_areOmittedWhenUnset_andPresentWhenSet() {
+        val json = Json { explicitNulls = false }
+        val empty = CompanionContext("Bạn", 1L, "outfit_pajama", "Chưa hoàn thành nhiệm vụ hôm nay.").toDto()
+        val emptyJson = json.encodeToString(CompanionContextDto.serializer(), empty)
+        assertFalse(emptyJson.contains("gender"))
+        assertFalse(emptyJson.contains("ageYears"))
+        assertFalse(emptyJson.contains("installId"))
+        assertTrue(emptyJson.contains("outfit_pajama"))
+        val full = CompanionContext(
+            displayName = "Lan",
+            coinBalance = 12L,
+            equippedAssetKey = "Bộ đồ ngủ",
+            todaySummary = "Đã hoàn thành: Thức dậy",
+            gender = "FEMALE",
+            ageYears = 21,
+            occupation = "sinh viên",
+            workSchedule = "ca sáng",
+            localTimeIso = "2026-11-06T13:00:00+07:00",
+        ).toChatRequest("install-0001", "chào")
+        val contextJson = json.encodeToString(CompanionContextDto.serializer(), full.context)
+        assertEquals("FEMALE", full.context.gender)
+        assertEquals(21, full.context.ageYears)
+        assertTrue(contextJson.contains("2026-11-06T13:00:00+07:00"))
+        assertFalse(contextJson.contains("install"))
+        assertEquals("install-0001", full.installId)
     }
 
     @Test

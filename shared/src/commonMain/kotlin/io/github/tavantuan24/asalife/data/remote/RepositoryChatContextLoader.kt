@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.data.remote
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.toOffsetDateTime
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import kotlinx.coroutines.flow.first
 
@@ -19,7 +20,8 @@ class RepositoryChatContextLoader(
         val profile = profiles.initialize()
         quests.prepareDay(profile.id)
         val home = profiles.observeHome().first()
-        val day = quests.observeDay(profile.id, time.snapshot().localDate).first()
+        val snapshot = time.snapshot()
+        val day = quests.observeDay(profile.id, snapshot.localDate).first()
         val done = day.filter { it.completedToday }.map { it.definition.title }
         val summary = if (done.isEmpty()) {
             "Chưa hoàn thành nhiệm vụ hôm nay."
@@ -31,6 +33,11 @@ class RepositoryChatContextLoader(
             coinBalance = home?.coinBalance ?: 0L,
             equippedAssetKey = home?.equippedOutfitName ?: home?.equippedOutfitAssetKey,
             todaySummary = summary,
+            gender = profile.gender?.name,
+            ageYears = profile.ageYears,
+            occupation = profile.occupation?.trim()?.ifEmpty { null },
+            workSchedule = profile.workSchedule?.trim()?.ifEmpty { null },
+            localTimeIso = snapshot.toOffsetDateTime(),
         )
     }
 }

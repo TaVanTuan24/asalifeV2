@@ -19,4 +19,28 @@ class RoomSettingsRepository(
     override suspend fun setCharacterRenderMode(userId: String, mode: String) {
         database.settingsDao().setCharacterRenderMode(userId, mode)
     }
+
+    override suspend fun onboardingComplete(userId: String): Boolean =
+        database.settingsDao().onboardingComplete(userId) == true
+
+    override suspend fun setOnboardingComplete(userId: String, complete: Boolean) {
+        database.settingsDao().setOnboardingComplete(userId, complete)
+    }
+
+    override fun observeProfileIncomplete(userId: String): Flow<Boolean?> =
+        database.settingsDao().observeProfileIncomplete(userId)
+
+    override suspend fun setProfileIncomplete(userId: String, incomplete: Boolean) {
+        database.settingsDao().setProfileIncomplete(userId, incomplete)
+    }
+
+    override fun observeNudgesEnabled(userId: String): Flow<Boolean?> =
+        database.settingsDao().observeNudgesEnabled(userId)
+
+    override suspend fun nudgesEnabled(userId: String): Boolean =
+        database.settingsDao().nudgesEnabled(userId) == true
+
+    override suspend fun setNudgesEnabled(userId: String, enabled: Boolean) {
+        database.settingsDao().setNudgesEnabled(userId, enabled)
+    }
 }

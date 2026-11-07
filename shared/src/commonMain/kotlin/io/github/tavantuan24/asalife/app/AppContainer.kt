@@ -38,6 +38,11 @@ import io.github.tavantuan24.asalife.platform.CharacterRendererFactory
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.UnavailableCharacterRendererFactory
+import io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler
+import io.github.tavantuan24.asalife.platform.NudgeScheduler
+import io.github.tavantuan24.asalife.platform.NotificationConsent
+import io.github.tavantuan24.asalife.platform.UnavailableNotificationConsent
+import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -74,6 +79,10 @@ class AppContainer(
     val overlayRoutes: MutableStateFlow<String?> = MutableStateFlow(null),
     val characterRenderer: CharacterRendererFactory = UnavailableCharacterRendererFactory(),
     val live2dHome: @Composable (Live2DHomeRequest) -> Unit = { request -> request.onFailed() },
+    val chatOpens: MutableStateFlow<ChatOpenRequest?> = MutableStateFlow(null),
+    val notificationConsent: NotificationConsent = UnavailableNotificationConsent,
+    val nudgeScheduler: NudgeScheduler = NoOpNudgeScheduler,
+    val nudgeSettings: NudgeSettingsController? = null,
     val createChatViewModel: () -> ChatViewModel = {
         ChatViewModel(
             history = MemoryChatHistoryStore(),

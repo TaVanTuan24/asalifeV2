@@ -18,6 +18,29 @@ interface ProfileDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(profile: UserProfileEntity)
 
+    @Query("SELECT * FROM user_profiles LIMIT 1")
+    fun observeProfile(): Flow<UserProfileEntity?>
+
+    @Query(
+        """
+        UPDATE user_profiles
+        SET displayName = :displayName,
+            gender = :gender,
+            ageYears = :ageYears,
+            occupation = :occupation,
+            workSchedule = :workSchedule
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateDetails(
+        id: String,
+        displayName: String,
+        gender: String?,
+        ageYears: Int?,
+        occupation: String?,
+        workSchedule: String?,
+    )
+
     @Query(
         """
         SELECT
@@ -25,6 +48,10 @@ interface ProfileDao {
             p.displayName AS displayName,
             p.preferredMode AS preferredMode,
             p.createdAt AS createdAt,
+            p.gender AS gender,
+            p.ageYears AS ageYears,
+            p.occupation AS occupation,
+            p.workSchedule AS workSchedule,
             (
                 SELECT COALESCE(SUM(w.amountSigned), 0)
                 FROM wallet_transactions AS w

@@ -6,6 +6,7 @@ import io.github.tavantuan24.asalife.data.local.entity.QuestDefinitionEntity
 import io.github.tavantuan24.asalife.data.local.entity.ShopItemEntity
 import io.github.tavantuan24.asalife.data.local.entity.UserProfileEntity
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
+import io.github.tavantuan24.asalife.data.repository.toDomain
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlin.uuid.ExperimentalUuidApi
@@ -37,12 +38,7 @@ class SeedData(
             seedQuests()
             seedShop()
             RefundLegacyItemsUseCase(database).apply(createdAt)
-            UserProfile(
-                id = profile.id,
-                displayName = profile.displayName,
-                preferredMode = profile.preferredMode,
-                createdAt = profile.createdAt,
-            )
+            profile.toDomain()
         }
 
     @OptIn(ExperimentalUuidApi::class)

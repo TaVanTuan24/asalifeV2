@@ -9,6 +9,7 @@ import io.github.tavantuan24.asalife.data.local.dao.CompanionDao
 import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotDao
 import io.github.tavantuan24.asalife.data.local.dao.InventoryDao
 import io.github.tavantuan24.asalife.data.local.dao.ItemConsumptionDao
+import io.github.tavantuan24.asalife.data.local.dao.NudgeStateDao
 import io.github.tavantuan24.asalife.data.local.dao.ProfileDao
 import io.github.tavantuan24.asalife.data.local.dao.QuestDao
 import io.github.tavantuan24.asalife.data.local.dao.SettingsDao
@@ -24,6 +25,7 @@ import io.github.tavantuan24.asalife.data.local.entity.CompanionStateEntity
 import io.github.tavantuan24.asalife.data.local.entity.DecorationSlotEntity
 import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
 import io.github.tavantuan24.asalife.data.local.entity.ItemConsumptionEntity
+import io.github.tavantuan24.asalife.data.local.entity.NudgeStateEntity
 import io.github.tavantuan24.asalife.data.local.entity.QuestDefinitionEntity
 import io.github.tavantuan24.asalife.data.local.entity.QuestProgressEntity
 import io.github.tavantuan24.asalife.data.local.entity.ShopItemEntity
@@ -47,8 +49,9 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         AlarmMissEntity::class,
         AlarmRewardClaimEntity::class,
         ChatMessageEntity::class,
+        NudgeStateEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)
@@ -74,4 +77,6 @@ abstract class AsaLifeDatabase : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
 
     abstract fun chatDao(): ChatDao
+
+    abstract fun nudgeStateDao(): NudgeStateDao
 }

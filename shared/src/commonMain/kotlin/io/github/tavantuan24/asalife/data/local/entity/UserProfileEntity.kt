@@ -9,4 +9,8 @@ data class UserProfileEntity(
     val displayName: String,
     val preferredMode: String,
     val createdAt: Long,
+    val gender: String? = null,
+    val ageYears: Int? = null,
+    val occupation: String? = null,
+    val workSchedule: String? = null,
 )
