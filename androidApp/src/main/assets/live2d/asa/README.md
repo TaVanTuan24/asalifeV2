@@ -1,6 +1,6 @@
 # Asa Live2D model
 
-Cubism 5.3 runtime export. `Live2DModelRegistry` loads
+Natural-v5 Cubism runtime export. `Live2DModelRegistry` loads
 `live2d/asa/Asa.model3.json` when that file exists and
 `BuildConfig.LIVE2D_PREFER_ASA` is true (the default). If the json is
 missing, Home uses Hiyori.
