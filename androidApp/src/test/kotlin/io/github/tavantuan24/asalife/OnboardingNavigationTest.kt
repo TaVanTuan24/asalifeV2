@@ -53,7 +53,7 @@ class OnboardingNavigationTest {
         fontScale = 2.0f,
     )
     fun largeFont_canReachNext() {
-        waitForTag("onboarding_root")
+        waitForTag("onboarding_next")
         composeRule.onNodeWithTag("onboarding_next").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
         assertFalse(composeRule.activity.isFinishing)

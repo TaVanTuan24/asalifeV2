@@ -6,20 +6,23 @@ import io.ktor.server.netty.Netty
 fun main() {
     val config = ServerConfig.fromEnv()
     val database = ChatDatabase(config.databasePath)
+    val provider = OpenAiCompatibleClient(
+        http = OpenAiCompatibleClient.httpClient(),
+        baseUrl = config.providerBaseUrl,
+        model = config.providerModel,
+        apiKey = config.providerApiKey,
+    )
+    val limiter = RateLimiter(database, config.installLimitPerDay, config.ipLimitPerDay)
     val handler = ChatHandler(
         database = database,
-        limiter = RateLimiter(database, config.installLimitPerDay, config.ipLimitPerDay),
-        provider = OpenAiCompatibleClient(
-            http = OpenAiCompatibleClient.httpClient(),
-            baseUrl = config.providerBaseUrl,
-            model = config.providerModel,
-            apiKey = config.providerApiKey,
-        ),
+        limiter = limiter,
+        provider = provider,
         config = config,
     )
+    val schedule = ScheduleHandler(limiter, provider, config)
     warnIfExposed(config)
     embeddedServer(Netty, port = config.port, host = config.bindHost) {
-        installChat(handler, config.providerConfigured)
+        installChat(handler, config.providerConfigured, schedule)
     }.start(wait = true)
 }
 

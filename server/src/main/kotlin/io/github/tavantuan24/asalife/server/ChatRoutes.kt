@@ -23,7 +23,11 @@ internal const val MAX_REQUEST_BODY_BYTES = 16 * 1024
 
 private val requestJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
-fun Application.installChat(handler: ChatHandler, providerConfigured: Boolean) {
+fun Application.installChat(
+    handler: ChatHandler,
+    providerConfigured: Boolean,
+    schedule: ScheduleHandler? = null,
+) {
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true; explicitNulls = false })
     }
@@ -39,6 +43,23 @@ fun Application.installChat(handler: ChatHandler, providerConfigured: Boolean) {
                     when (val outcome = handler.chat(request, call.clientIp())) {
                         is ChatOutcome.Ok -> call.respond(outcome.reply)
                         is ChatOutcome.Rejected -> call.respond(HttpStatusCode.fromValue(outcome.status), outcome.error)
+                    }
+                }
+            }
+        }
+        post("/v1/schedule/interpret") {
+            val scheduleHandler = schedule
+            if (scheduleHandler == null) {
+                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse(error = "provider_unconfigured"))
+                return@post
+            }
+            when (val body = call.readLimitedBody()) {
+                LimitedBody.TooLarge -> call.respondTooLarge()
+                is LimitedBody.Bytes -> {
+                    val request = decodeBody<ScheduleInterpretRequest>(body.bytes)
+                    when (val outcome = scheduleHandler.interpret(request, call.clientIp())) {
+                        is ScheduleOutcome.Ok -> call.respond(outcome.body)
+                        is ScheduleOutcome.Rejected -> call.respond(HttpStatusCode.fromValue(outcome.status), outcome.error)
                     }
                 }
             }

@@ -87,6 +87,29 @@ class OnboardingWizardViewModelTest {
     }
 
     @Test
+    fun alreadyCompleteProfile_finishesWithoutAQuestion() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val profile = seed(displayName = "Lan", nameProvided = true).copy(
+                gender = io.github.tavantuan24.asalife.domain.model.Gender.FEMALE,
+                ageYears = 21,
+                occupation = "sinh viên",
+            )
+            val profiles = FakeProfiles(profile)
+            val viewModel = OnboardingWizardViewModel(profiles, SavedStateHandle(), WizardEntry.FIRST_RUN)
+            val finishes = mutableListOf<Unit>()
+            val collect = launch { viewModel.finished.collect { finishes += Unit } }
+            advanceUntilIdle()
+            assertEquals(null, viewModel.state.value.session)
+            assertEquals(1, finishes.size)
+            assertEquals(0, profiles.patches.size)
+            collect.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun laterOnACompleteDraft_sendsTheAnsweredPatch() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {

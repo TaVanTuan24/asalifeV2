@@ -141,7 +141,7 @@ class OnboardingWizardUiTest {
     @Test
     @Config(sdk = [36], application = FreshInstallApplication::class, qualifiers = "w411dp-h891dp-xxhdpi", fontScale = 2.0f)
     fun largeFont_reachesWizardActions() {
-        waitForTag("onboarding_root")
+        waitForTag("onboarding_next")
         composeRule.onNodeWithTag("onboarding_next").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
         composeRule.onAllNodesWithTag("onboarding_skip_step").assertCountEquals(0)

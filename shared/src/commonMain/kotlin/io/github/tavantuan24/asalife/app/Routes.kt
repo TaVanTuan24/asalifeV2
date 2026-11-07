@@ -15,6 +15,9 @@ data object Shop
 data object Inventory
 
 @Serializable
+data object Schedule
+
+@Serializable
 data object House
 
 /**
