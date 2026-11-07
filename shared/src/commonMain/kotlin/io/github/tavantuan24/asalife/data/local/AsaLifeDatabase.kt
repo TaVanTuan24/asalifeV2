@@ -51,7 +51,7 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         ChatMessageEntity::class,
         NudgeStateEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)

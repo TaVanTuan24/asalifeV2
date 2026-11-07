@@ -55,10 +55,12 @@ import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
-import io.github.tavantuan24.asalife.feature.onboarding.OnboardingScreen
+import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardScreen
+import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
 import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
+import io.github.tavantuan24.asalife.feature.onboarding.WizardEntry
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -146,30 +148,36 @@ fun AppNavGraph(
                 Box(Modifier.fillMaxSize().testTag("startup_loading"))
             }
             composable<Onboarding> { entry ->
-                val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ProfileFormViewModel(container.profileRepository, finishOnboarding = true, allowSkip = true)
-                }
-                val revision by viewModel.revision.collectAsStateWithLifecycle()
-                LaunchedEffect(viewModel) {
-                    viewModel.finished.collect {
+                WizardDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    entryMode = WizardEntry.FIRST_RUN,
+                    onFinished = {
                         navController.navigate(Home) {
                             popUpTo(Onboarding) { inclusive = true }
                             launchSingleTop = true
                         }
-                    }
-                }
-                OnboardingScreen(
-                    draft = viewModel.draft,
-                    errors = viewModel.errors,
-                    onDraftChange = viewModel::onDraftChange,
-                    onSave = viewModel::save,
-                    onSkip = viewModel::skip,
-                    modifier = Modifier.fillMaxSize().then(if (revision >= 0) Modifier else Modifier),
+                    },
+                    onLeave = { navController.popBackStack() },
+                )
+            }
+            composable<ProfileWizard> { entry ->
+                WizardDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    entryMode = WizardEntry.COMPLETE_PROFILE,
+                    onFinished = { navController.popBackStack() },
+                    onLeave = { navController.popBackStack() },
                 )
             }
             composable<ProfileEditor> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ProfileFormViewModel(container.profileRepository, finishOnboarding = false, allowSkip = false)
+                    ProfileFormViewModel(
+                        container.profileRepository,
+                        finishOnboarding = false,
+                        allowSkip = false,
+                        savedState = entry.savedStateHandle,
+                    )
                 }
                 val revision by viewModel.revision.collectAsStateWithLifecycle()
                 LaunchedEffect(viewModel) {
@@ -186,6 +194,9 @@ fun AppNavGraph(
                             errors = viewModel.errors,
                             onDraftChange = viewModel::onDraftChange,
                             onSave = viewModel::save,
+                            showFallbackAffordance = !viewModel.nameProvided,
+                            confirmFallbackName = viewModel.confirmFallbackName,
+                            onConfirmFallbackName = viewModel::onConfirmFallbackName,
                             modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
                         )
                     },
@@ -271,7 +282,11 @@ fun AppNavGraph(
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
                     profileIncomplete = profileIncomplete,
-                    onCompleteProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                    onCompleteProfile = {
+                        navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                            launchSingleTop = true
+                        }
+                    },
                     chatLaunchToken = chatLaunch?.token ?: 0L,
                     onChatLaunch = {
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
@@ -502,7 +517,11 @@ fun AppNavGraph(
                         chatHistoryCleared = chatViewModel?.historyCleared,
                         showProfile = true,
                         profileIncomplete = profileIncomplete,
-                        onOpenProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                        onOpenProfile = {
+                            navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                                launchSingleTop = true
+                            }
+                        },
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
@@ -551,6 +570,36 @@ fun AppNavGraph(
             }
         }
     }
+}
+
+@Composable
+private fun WizardDestination(
+    container: AppContainer,
+    savedState: androidx.lifecycle.SavedStateHandle,
+    entryMode: WizardEntry,
+    onFinished: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    val viewModel = viewModel {
+        OnboardingWizardViewModel(container.profileRepository, savedState, entryMode)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.finished.collect { onFinished() }
+    }
+    OnboardingWizardScreen(
+        state = state,
+        onText = viewModel::onText,
+        onGender = viewModel::onGender,
+        onNext = viewModel::next,
+        onSkipStep = viewModel::skipStep,
+        onPrevious = viewModel::previous,
+        onSaveLater = viewModel::saveLater,
+        consumesBack = viewModel.consumesSystemBack(),
+        onSystemBack = viewModel::onSystemBack,
+        onLeave = onLeave,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable

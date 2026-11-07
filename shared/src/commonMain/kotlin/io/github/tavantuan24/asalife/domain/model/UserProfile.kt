@@ -9,4 +9,5 @@ data class UserProfile(
     val ageYears: Int? = null,
     val occupation: String? = null,
     val workSchedule: String? = null,
+    val nameProvided: Boolean = false,
 )

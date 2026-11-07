@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host verification for AsaLife through Sprint 7.
+# Host verification for AsaLife through Sprint 9.
 # Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
 set -euo pipefail
 
@@ -301,10 +301,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 262:
-    problems.append(f"shared tests {shared_n} < 262")
-if app_n < 138:
-    problems.append(f"androidApp tests {app_n} < 138")
+if shared_n < 308:
+    problems.append(f"shared tests {shared_n} < 308")
+if app_n < 158:
+    problems.append(f"androidApp tests {app_n} < 158")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

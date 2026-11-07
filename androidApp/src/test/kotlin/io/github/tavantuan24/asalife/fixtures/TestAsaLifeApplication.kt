@@ -90,8 +90,52 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
     }
 }
 
-class FreshInstallApplication : TestAsaLifeApplication() {
+open class FreshInstallApplication : TestAsaLifeApplication() {
     override val finishOnboarding: Boolean = false
+}
+
+class MissingAgeApplication : TestAsaLifeApplication() {
+    override fun createContainer(): AndroidAppContainer {
+        val container = super.createContainer()
+        runBlocking {
+            val database = container.database
+            val profile = database.profileDao().findProfile()!!
+            database.profileDao().updateDetails(
+                id = profile.id,
+                displayName = "Lan",
+                gender = "FEMALE",
+                ageYears = null,
+                occupation = "sinh viên",
+                workSchedule = null,
+                nameProvided = true,
+            )
+            database.settingsDao().setOnboardingComplete(profile.id, true)
+            database.settingsDao().setProfileIncomplete(profile.id, true)
+        }
+        return container
+    }
+}
+
+class CompleteProfileApplication : TestAsaLifeApplication() {
+    override fun createContainer(): AndroidAppContainer {
+        val container = super.createContainer()
+        runBlocking {
+            val database = container.database
+            val profile = database.profileDao().findProfile()!!
+            database.profileDao().updateDetails(
+                id = profile.id,
+                displayName = "Lan",
+                gender = "FEMALE",
+                ageYears = 21,
+                occupation = "sinh viên",
+                workSchedule = "ca sáng",
+                nameProvided = true,
+            )
+            database.settingsDao().setOnboardingComplete(profile.id, true)
+            database.settingsDao().setProfileIncomplete(profile.id, false)
+        }
+        return container
+    }
 }
 
 /**

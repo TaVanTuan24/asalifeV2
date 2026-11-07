@@ -40,4 +40,7 @@ data object Startup
 data object Onboarding
 
 @Serializable
+data object ProfileWizard
+
+@Serializable
 data object ProfileEditor
