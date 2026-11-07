@@ -1,10 +1,10 @@
 package io.github.tavantuan24.asalife
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
@@ -35,11 +35,10 @@ class OnboardingNavigationTest {
     }
 
     @Test
-    fun skip_opensHomeWithBanner_andBackFinishes() {
-        waitForTag("onboarding_skip")
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().performClick()
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("profile_incomplete_banner").assertIsDisplayed()
+    fun backOnFirstQuestion_finishesTheActivity() {
+        waitForTag("onboarding_next")
+        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
@@ -53,9 +52,10 @@ class OnboardingNavigationTest {
         qualifiers = "w411dp-h891dp-xxhdpi",
         fontScale = 2.0f,
     )
-    fun largeFont_canReachSkip() {
+    fun largeFont_canReachNext() {
         waitForTag("onboarding_root")
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
         assertFalse(composeRule.activity.isFinishing)
     }
 

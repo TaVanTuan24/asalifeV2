@@ -203,6 +203,18 @@ fun AppNavGraph(
                 )
             }
             composable<Home> { entry ->
+                val gateProfile = container.profileRepository.observeProfile()
+                    .collectAsStateWithLifecycle(initialValue = null)
+                    .value
+                LaunchedEffect(gateProfile?.id, gateProfile?.nameProvided, gateProfile?.gender, gateProfile?.ageYears, gateProfile?.occupation) {
+                    val profile = gateProfile ?: return@LaunchedEffect
+                    if (io.github.tavantuan24.asalife.domain.model.ProfileCompleteness.isIncomplete(profile)) {
+                        navController.navigate(Onboarding) {
+                            popUpTo(Home) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     HomeViewModel(
                         repository = container.profileRepository,
@@ -573,6 +585,7 @@ fun AppNavGraph(
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun WizardDestination(
     container: AppContainer,
     savedState: androidx.lifecycle.SavedStateHandle,
@@ -592,12 +605,9 @@ private fun WizardDestination(
         onText = viewModel::onText,
         onGender = viewModel::onGender,
         onNext = viewModel::next,
-        onSkipStep = viewModel::skipStep,
         onPrevious = viewModel::previous,
-        onSaveLater = viewModel::saveLater,
         consumesBack = viewModel.consumesSystemBack(),
         onSystemBack = viewModel::onSystemBack,
-        onLeave = onLeave,
         modifier = Modifier.fillMaxSize(),
     )
 }

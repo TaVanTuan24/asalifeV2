@@ -77,7 +77,17 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
         if (finishOnboarding) {
             runBlocking {
                 val profile = container.profileRepository.initialize()
+                container.database.profileDao().updateDetails(
+                    id = profile.id,
+                    displayName = profile.displayName,
+                    gender = "FEMALE",
+                    ageYears = 21,
+                    occupation = "sinh viên",
+                    workSchedule = profile.workSchedule,
+                    nameProvided = true,
+                )
                 container.database.settingsDao().setOnboardingComplete(profile.id, true)
+                container.database.settingsDao().setProfileIncomplete(profile.id, false)
             }
         }
         return container

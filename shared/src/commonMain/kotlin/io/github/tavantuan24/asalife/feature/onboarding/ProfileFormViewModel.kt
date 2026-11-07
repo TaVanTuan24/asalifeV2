@@ -70,6 +70,16 @@ class ProfileFormViewModel(
 
     fun save() {
         if (saving) return
+        val missing = buildSet {
+            if (draft.gender == null) add(ProfileFieldError.GENDER_REQUIRED)
+            if (draft.ageText.isBlank()) add(ProfileFieldError.AGE_INVALID)
+            if (draft.occupation.isBlank()) add(ProfileFieldError.OCCUPATION_BLANK)
+        }
+        if (missing.isNotEmpty()) {
+            errors = missing
+            _revision.value += 1
+            return
+        }
         val current = baseline
         saving = true
         viewModelScope.launch {

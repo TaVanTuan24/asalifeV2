@@ -19,6 +19,7 @@ import io.github.tavantuan24.asalife.resources.profile_error_age
 import io.github.tavantuan24.asalife.resources.profile_error_name
 import io.github.tavantuan24.asalife.resources.profile_error_name_blank
 import io.github.tavantuan24.asalife.resources.profile_error_occupation
+import io.github.tavantuan24.asalife.resources.profile_error_occupation_blank
 import io.github.tavantuan24.asalife.resources.profile_error_schedule
 import io.github.tavantuan24.asalife.resources.profile_name
 import io.github.tavantuan24.asalife.resources.profile_occupation
@@ -95,8 +96,9 @@ fun ProfileOccupationField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
-        isError = ProfileFieldError.OCCUPATION_TOO_LONG in errors,
-        supportingText = errorText(errors, ProfileFieldError.OCCUPATION_TOO_LONG, Res.string.profile_error_occupation),
+        isError = ProfileFieldError.OCCUPATION_TOO_LONG in errors || ProfileFieldError.OCCUPATION_BLANK in errors,
+        supportingText = errorText(errors, ProfileFieldError.OCCUPATION_TOO_LONG, Res.string.profile_error_occupation)
+            ?: errorText(errors, ProfileFieldError.OCCUPATION_BLANK, Res.string.profile_error_occupation_blank),
     )
 }
 

@@ -56,6 +56,7 @@ class OnboardingWizardUiTest {
     fun backOnFirstQuestion_finishesWithoutWriting() {
         waitForTag("onboarding_next")
         composeRule.onAllNodesWithTag("onboarding_back").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
@@ -67,26 +68,27 @@ class OnboardingWizardUiTest {
     }
 
     @Test
-    fun typedBan_isProvided_andSkippedNameIsNot() {
-        waitForTag("profile_name")
-        composeRule.onNodeWithTag("profile_name").performTextInput("Bạn")
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().performClick()
-        waitForTag("profile_incomplete_banner")
+    fun typedBan_isProvidedAfterFourAnswers() {
+        answerName("Bạn")
+        answerGender()
+        answerAge("21")
+        answerOccupation("sinh viên")
+        waitForTag("home_menu")
         val stored = profile()
         assertEquals("Bạn", stored?.displayName)
         assertEquals(true, stored?.nameProvided)
         assertEquals(true, onboardingComplete())
         assertEquals(50L, balance())
+        composeRule.onAllNodesWithTag("profile_incomplete_banner").assertCountEquals(0)
     }
 
     @Test
-    fun skipEverything_keepsFallbackUnprovided() {
-        waitForTag("onboarding_skip")
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().performClick()
-        waitForTag("profile_incomplete_banner")
-        val stored = profile()
-        assertEquals("Bạn", stored?.displayName)
-        assertEquals(false, stored?.nameProvided)
+    fun legacyFallbackName_opensTheNameStep() {
+        waitForTag("onboarding_step_NAME")
+        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        composeRule.onNodeWithTag("profile_name").assertIsDisplayed()
+        assertEquals("Bạn", profile()?.displayName)
+        assertEquals(false, profile()?.nameProvided)
     }
 
     @Test
@@ -122,11 +124,12 @@ class OnboardingWizardUiTest {
     @Test
     fun headingProgressAndRadio_areExposed() {
         waitForTag("onboarding_progress")
-        composeRule.onNodeWithTag("onboarding_progress").assert(hasText("Bước 1/5", substring = true))
+        composeRule.onNodeWithTag("onboarding_progress").assert(hasText("Bước 1/4", substring = true))
         composeRule.onNodeWithText("Asa nên gọi bạn là gì?").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithTag("onboarding_progress").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Bước 1 trên 5")),
+            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Bước 1 trên 4")),
         )
+        composeRule.onNodeWithTag("profile_name").performTextInput("Lan")
         composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
         waitForTag("gender_FEMALE")
         composeRule.onNodeWithTag("gender_FEMALE").assert(
@@ -140,8 +143,8 @@ class OnboardingWizardUiTest {
     fun largeFont_reachesWizardActions() {
         waitForTag("onboarding_root")
         composeRule.onNodeWithTag("onboarding_next").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding_skip_step").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("onboarding_skip_step").assertCountEquals(0)
         assertFalse(composeRule.activity.isFinishing)
     }
 
@@ -158,27 +161,34 @@ class OnboardingWizardUiTest {
             ShadowLooper.idleMainLooper()
             composeRule.waitForIdle()
         }
-        waitForTag("onboarding_step_SCHEDULE")
-        composeRule.onNodeWithText("Bước 5/5").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("onboarding_step_NAME").assertCountEquals(0)
+        composeRule.onNodeWithText("Bước 1/4").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_step_NAME").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("onboarding_step_OCCUPATION").assertCountEquals(0)
+        assertEquals(false, profile()?.nameProvided)
     }
 
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun existingUser_opensHome_andBannerStartsAtTheMissingQuestion() {
-        waitForTag("home_menu")
-        composeRule.onAllNodesWithTag("onboarding_root").assertCountEquals(0)
-        composeRule.onNodeWithTag("profile_incomplete_banner").assertIsDisplayed().performClick()
+    fun existingUser_mustAnswerTheMissingAgeBeforeHome() {
         waitForTag("onboarding_step_AGE")
-        composeRule.onNodeWithText("Bước 3/5").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        composeRule.onNodeWithText("Bước 3/4").assertIsDisplayed()
         composeRule.onNodeWithText("Lan bao nhiêu tuổi?").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_age").performTextInput("21")
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
+        waitForTag("onboarding_step_OCCUPATION")
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
+        waitForTag("home_menu")
+        assertEquals(21, profile()?.ageYears)
+        assertEquals("Lan", profile()?.displayName)
+        assertEquals(true, profile()?.nameProvided)
+        assertEquals("sinh viên", profile()?.occupation)
+        composeRule.onAllNodesWithTag("profile_incomplete_banner").assertCountEquals(0)
     }
 
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun backBeforeStart_keepsWalking_andSavesAValidName() {
-        waitForTag("profile_incomplete_banner")
-        composeRule.onNodeWithTag("profile_incomplete_banner").performClick()
+    fun backBeforeStart_walksToName_thenClosesWithoutWriting() {
         waitForTag("onboarding_step_AGE")
         composeRule.onNodeWithTag("onboarding_back").performScrollTo().performClick()
         waitForTag("onboarding_step_GENDER")
@@ -190,72 +200,44 @@ class OnboardingWizardUiTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_menu")
-        val stored = profile()
-        assertEquals("Minh", stored?.displayName)
-        assertEquals(true, stored?.nameProvided)
-        assertEquals("sinh viên", stored?.occupation)
-        assertNull(stored?.ageYears)
+        assertTrue(composeRule.activity.isFinishing)
+        assertEquals("Lan", profile()?.displayName)
+        assertEquals(true, profile()?.nameProvided)
+        assertNull(profile()?.ageYears)
+        assertEquals("sinh viên", profile()?.occupation)
     }
 
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun backAtStart_savesValidAge_andInvalidAgeDoesNotTrapOrErase() {
-        waitForTag("profile_incomplete_banner")
-        composeRule.onNodeWithTag("profile_incomplete_banner").performClick()
+    fun backAtStart_discardsATypedAge() {
         waitForTag("profile_age")
         composeRule.onNodeWithTag("profile_age").performTextInput("21")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_menu")
-        assertEquals(21, profile()?.ageYears)
-        composeRule.onAllNodesWithTag("profile_incomplete_banner").assertCountEquals(0)
-        assertEquals("Lan", profile()?.displayName)
-    }
-
-    @Test
-    @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun age12_thenSkip_advancesWithoutSaving() {
-        waitForTag("profile_incomplete_banner")
-        composeRule.onNodeWithTag("profile_incomplete_banner").performClick()
-        waitForTag("profile_age")
-        composeRule.onNodeWithTag("profile_age").performTextInput("12")
-        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
-        composeRule.onNodeWithText("Tuổi là số nguyên từ 13 đến 120.").assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding_step_AGE").assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding_skip_step").performScrollTo().performClick()
-        waitForTag("onboarding_step_OCCUPATION")
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
-        ShadowLooper.idleMainLooper()
-        composeRule.waitForIdle()
-        waitForTag("onboarding_step_AGE")
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
-        ShadowLooper.idleMainLooper()
-        composeRule.waitForIdle()
-        waitForTag("home_menu")
+        assertTrue(composeRule.activity.isFinishing)
         assertNull(profile()?.ageYears)
         assertEquals("Lan", profile()?.displayName)
         assertEquals("sinh viên", profile()?.occupation)
     }
 
     @Test
-    @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun fillLater_savesTheCurrentAgeWithoutNext() {
-        waitForTag("profile_incomplete_banner")
-        composeRule.onNodeWithTag("profile_incomplete_banner").performClick()
+    @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun invalidAge_staysOnTheStep() {
         waitForTag("profile_age")
-        composeRule.onNodeWithTag("profile_age").performTextInput("22")
-        composeRule.onNodeWithTag("onboarding_skip").performScrollTo().performClick()
-        waitForTag("home_menu")
-        assertEquals(22, profile()?.ageYears)
-        composeRule.onAllNodesWithTag("profile_incomplete_banner").assertCountEquals(0)
+        composeRule.onNodeWithTag("profile_age").performTextInput("12")
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
+        composeRule.onNodeWithText("Tuổi là số nguyên từ 13 đến 120.").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_step_AGE").assertIsDisplayed()
+        assertNull(profile()?.ageYears)
+        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
     }
 
     @Test
     @Config(sdk = [36], application = CompleteProfileApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun completeProfile_settingsOpenTheForm() {
         waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("onboarding_root").assertCountEquals(0)
         composeRule.onAllNodesWithTag("profile_incomplete_banner").assertCountEquals(0)
         composeRule.onNodeWithTag("home_menu").performClick()
         composeRule.onNodeWithTag("open_settings").performClick()
@@ -270,38 +252,31 @@ class OnboardingWizardUiTest {
         assertEquals("Lan", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
         assertTrue(profile()?.occupation.orEmpty().contains("sinh viên"))
+        assertEquals("ca sáng", profile()?.workSchedule)
     }
 
-    @Test
-    @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h1200dp-xxhdpi")
-    fun fallbackForm_occupationAloneDoesNotConfirmTheName() {
-        openFallbackForm()
-        composeRule.onNodeWithTag("profile_occupation").performTextInput("sinh viên")
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
-        waitForTag("settings_profile")
-        assertEquals(false, profile()?.nameProvided)
-        assertEquals("Bạn", profile()?.displayName)
-        assertEquals("sinh viên", profile()?.occupation)
+    private fun answerName(value: String) {
+        waitForTag("profile_name")
+        composeRule.onNodeWithTag("profile_name").performTextReplacement(value)
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
     }
 
-    @Test
-    @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h1200dp-xxhdpi")
-    fun fallbackForm_affordanceConfirmsBan() {
-        openFallbackForm()
-        composeRule.onNodeWithTag("profile_confirm_fallback_name").performScrollTo().performClick()
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
-        waitForTag("settings_profile")
-        assertEquals(true, profile()?.nameProvided)
-        assertEquals("Bạn", profile()?.displayName)
+    private fun answerGender() {
+        waitForTag("gender_FEMALE")
+        composeRule.onNodeWithTag("gender_FEMALE").performClick()
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
     }
 
-    private fun openFallbackForm() {
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
-        composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.onNodeWithTag("settings_profile").performScrollTo().performClick()
-        waitForTag("profile_confirm_fallback_name")
-        waitForName("Bạn")
+    private fun answerAge(value: String) {
+        waitForTag("profile_age")
+        composeRule.onNodeWithTag("profile_age").performTextReplacement(value)
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
+    }
+
+    private fun answerOccupation(value: String) {
+        waitForTag("profile_occupation")
+        composeRule.onNodeWithTag("profile_occupation").performTextReplacement(value)
+        composeRule.onNodeWithTag("onboarding_next").performScrollTo().performClick()
     }
 
     private fun profile() = runBlocking {

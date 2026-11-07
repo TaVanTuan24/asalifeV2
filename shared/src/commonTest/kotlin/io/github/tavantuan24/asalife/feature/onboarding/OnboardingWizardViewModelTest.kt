@@ -61,15 +61,22 @@ class OnboardingWizardViewModelTest {
             advanceUntilIdle()
             val finishes = mutableListOf<Unit>()
             val collect = launch { viewModel.finished.collect { finishes += Unit } }
-            viewModel.saveLater()
-            viewModel.saveLater()
+            viewModel.onText("Lan")
+            viewModel.next()
+            viewModel.onGender(io.github.tavantuan24.asalife.domain.model.Gender.FEMALE)
+            viewModel.next()
+            viewModel.onText("21")
+            viewModel.next()
+            viewModel.onText("sinh viên")
+            viewModel.next()
+            viewModel.next()
             testScheduler.runCurrent()
             assertEquals(1, profiles.started)
             gate.complete(Unit)
             advanceUntilIdle()
             assertEquals(1, profiles.patches.size)
             assertEquals(1, finishes.size)
-            viewModel.saveLater()
+            viewModel.next()
             advanceUntilIdle()
             assertEquals(1, profiles.patches.size)
             assertEquals(1, finishes.size)
@@ -89,7 +96,8 @@ class OnboardingWizardViewModelTest {
             advanceUntilIdle()
             assertEquals(WizardStep.AGE, viewModel.state.value.session?.step)
             viewModel.onText("21")
-            viewModel.saveLater()
+            viewModel.next()
+            viewModel.next()
             advanceUntilIdle()
             val patch = profiles.patches.single()
             assertEquals("21", assertIs<FieldEdit.Set<String>>(patch.ageText).value)
@@ -109,11 +117,11 @@ class OnboardingWizardViewModelTest {
             advanceUntilIdle()
             val finishes = mutableListOf<Unit>()
             val collect = launch { viewModel.finished.collect { finishes += Unit } }
-            viewModel.saveLater()
+            fillMandatory(viewModel)
             advanceUntilIdle()
-            assertEquals(1, profiles.skipCalls)
-            assertEquals(1, finishes.size)
-            assertEquals(false, viewModel.state.value.saveFailed)
+            assertEquals(0, profiles.skipCalls)
+            assertTrue(finishes.isEmpty())
+            assertTrue(viewModel.state.value.saveFailed)
             collect.cancel()
 
             val stuck = FakeProfiles(seed(), saveError = IllegalStateException("db"), skipError = IllegalStateException("skip"))
@@ -121,9 +129,9 @@ class OnboardingWizardViewModelTest {
             advanceUntilIdle()
             val blockedFinishes = mutableListOf<Unit>()
             val blockedCollect = launch { blocked.finished.collect { blockedFinishes += Unit } }
-            blocked.saveLater()
+            fillMandatory(blocked)
             advanceUntilIdle()
-            assertEquals(1, stuck.skipCalls)
+            assertEquals(0, stuck.skipCalls)
             assertTrue(blockedFinishes.isEmpty())
             assertTrue(blocked.state.value.saveFailed)
             blockedCollect.cancel()
@@ -141,13 +149,12 @@ class OnboardingWizardViewModelTest {
             advanceUntilIdle()
             val finishes = mutableListOf<Unit>()
             val collect = launch { viewModel.finished.collect { finishes += Unit } }
-            viewModel.onText("Lan")
-            viewModel.saveLater()
+            fillMandatory(viewModel)
             advanceUntilIdle()
             assertEquals(0, profiles.skipCalls)
             assertTrue(finishes.isEmpty())
             assertTrue(viewModel.state.value.saveFailed)
-            assertEquals(WizardStep.NAME, viewModel.state.value.session?.step)
+            assertEquals(WizardStep.OCCUPATION, viewModel.state.value.session?.step)
             assertEquals("Lan", viewModel.state.value.session?.steps?.getValue(WizardStep.NAME)?.text)
             collect.cancel()
         } finally {
@@ -186,6 +193,17 @@ class OnboardingWizardViewModelTest {
             skipCalls += 1
             skipError?.let { throw it }
         }
+    }
+
+    private fun fillMandatory(viewModel: OnboardingWizardViewModel) {
+        viewModel.onText("Lan")
+        viewModel.next()
+        viewModel.onGender(io.github.tavantuan24.asalife.domain.model.Gender.FEMALE)
+        viewModel.next()
+        viewModel.onText("21")
+        viewModel.next()
+        viewModel.onText("sinh viên")
+        viewModel.next()
     }
 
     private fun seed(displayName: String = "Bạn", nameProvided: Boolean = false) = UserProfile(

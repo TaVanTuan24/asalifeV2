@@ -18,10 +18,11 @@ enum class WizardStep {
     GENDER,
     AGE,
     OCCUPATION,
-    SCHEDULE,
     ;
 
     val number: Int get() = ordinal + 1
+
+    val count: Int get() = entries.size
 
     fun previous(): WizardStep? = entries.getOrNull(ordinal - 1)
 
@@ -72,11 +73,7 @@ enum class WizardBackResult {
 
 object OnboardingWizard {
     fun initial(entry: WizardEntry, profile: UserProfile): WizardSession {
-        val start = when (entry) {
-            WizardEntry.FIRST_RUN -> WizardStep.NAME
-            WizardEntry.COMPLETE_PROFILE ->
-                ProfileCompleteness.firstMissing(profile)?.let(WizardStep::fromQuestion) ?: WizardStep.NAME
-        }
+        val start = ProfileCompleteness.firstMissing(profile)?.let(WizardStep::fromQuestion) ?: WizardStep.NAME
         val steps = WizardStep.entries.associateWith { step -> savedState(profile, step) }
         return WizardSession(
             entry = entry,
@@ -92,7 +89,6 @@ object OnboardingWizard {
         WizardStep.GENDER -> WizardStepState(gender = profile.gender)
         WizardStep.AGE -> WizardStepState(text = profile.ageYears?.toString().orEmpty())
         WizardStep.OCCUPATION -> WizardStepState(text = profile.occupation.orEmpty())
-        WizardStep.SCHEDULE -> WizardStepState(text = profile.workSchedule.orEmpty())
     }
 
     fun address(session: WizardSession): String {
@@ -121,26 +117,15 @@ object OnboardingWizard {
 
     fun next(session: WizardSession): WizardSession {
         val state = session.steps.getValue(session.step)
+        if (!hasValue(session.step, state)) {
+            return session.copy(error = requiredError(session.step))
+        }
         val failure = fieldError(session.step, state)
         if (failure != null) {
             return session.copy(error = failure)
         }
-        val answered = hasValue(session.step, state)
-        val committed = state.copy(
-            commitment = if (answered) WizardCommitment.ANSWERED else WizardCommitment.SKIPPED,
-        )
+        val committed = state.copy(commitment = WizardCommitment.ANSWERED)
         val steps = session.steps + (session.step to committed)
-        val following = session.step.next()
-        return session.copy(
-            step = following ?: session.step,
-            steps = steps,
-            error = null,
-        )
-    }
-
-    fun skipStep(session: WizardSession): WizardSession {
-        val reset = savedState(session.baseline, session.step).copy(commitment = WizardCommitment.SKIPPED)
-        val steps = session.steps + (session.step to reset)
         val following = session.step.next()
         return session.copy(
             step = following ?: session.step,
@@ -159,8 +144,7 @@ object OnboardingWizard {
         if (session.step.ordinal < session.startStep.ordinal && session.step != WizardStep.NAME) {
             return WizardBackResult.PREVIOUS
         }
-        if (session.entry == WizardEntry.FIRST_RUN) return WizardBackResult.CLOSE_APP
-        return if (hasPersistableInput(session)) WizardBackResult.SAVE_AND_LEAVE else WizardBackResult.LEAVE
+        return WizardBackResult.CLOSE_APP
     }
 
     fun patch(session: WizardSession): ProfilePatch {
@@ -178,11 +162,6 @@ object OnboardingWizard {
                 saved = session.baseline.occupation.orEmpty(),
                 state = steps.getValue(WizardStep.OCCUPATION),
             ),
-            workSchedule = textEdit(
-                step = WizardStep.SCHEDULE,
-                saved = session.baseline.workSchedule.orEmpty(),
-                state = steps.getValue(WizardStep.SCHEDULE),
-            ),
         )
     }
 
@@ -193,9 +172,15 @@ object OnboardingWizard {
         if (patch.gender is FieldEdit.Set) return true
         if (patch.ageText is FieldEdit.Set) return true
         if (patch.occupation is FieldEdit.Set) return true
-        if (patch.workSchedule is FieldEdit.Set) return true
         return false
     }
+}
+
+private fun requiredError(step: WizardStep): ProfileFieldError = when (step) {
+    WizardStep.NAME -> ProfileFieldError.NAME_BLANK
+    WizardStep.GENDER -> ProfileFieldError.GENDER_REQUIRED
+    WizardStep.AGE -> ProfileFieldError.AGE_INVALID
+    WizardStep.OCCUPATION -> ProfileFieldError.OCCUPATION_BLANK
 }
 
 internal fun fieldError(step: WizardStep, state: WizardStepState): ProfileFieldError? {
@@ -203,10 +188,9 @@ internal fun fieldError(step: WizardStep, state: WizardStepState): ProfileFieldE
     val result = ProfileValidator.validate(draft)
     val rejected = result as? ProfileValidation.Rejected ?: return null
     val relevant = when (step) {
-        WizardStep.NAME -> setOf(ProfileFieldError.NAME_TOO_LONG)
+        WizardStep.NAME -> setOf(ProfileFieldError.NAME_BLANK, ProfileFieldError.NAME_TOO_LONG)
         WizardStep.AGE -> setOf(ProfileFieldError.AGE_INVALID)
         WizardStep.OCCUPATION -> setOf(ProfileFieldError.OCCUPATION_TOO_LONG)
-        WizardStep.SCHEDULE -> setOf(ProfileFieldError.SCHEDULE_TOO_LONG)
         WizardStep.GENDER -> emptySet()
     }
     return rejected.errors.firstOrNull { it in relevant }
@@ -245,13 +229,6 @@ private fun probe(step: WizardStep, state: WizardStepState): ProfileDraft {
             gender = Gender.MALE,
             ageText = validAge,
             occupation = state.text,
-        )
-        WizardStep.SCHEDULE -> ProfileDraft(
-            displayName = validName,
-            gender = Gender.MALE,
-            ageText = validAge,
-            occupation = validJob,
-            workSchedule = state.text,
         )
     }
 }

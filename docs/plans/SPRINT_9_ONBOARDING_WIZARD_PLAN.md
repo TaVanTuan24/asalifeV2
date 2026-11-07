@@ -1,6 +1,7 @@
 # Sprint 9 — Onboarding wizard (mỗi trang 1 câu + animation chuyển bước) — FINAL DRAFT r3
 
-> **Trạng thái:** approved (2026-11-07). User duyệt bản r3. Q1–Q6 và **B1 = B** (migration `nameProvided`) đã chốt. Không còn câu hỏi mở.
+> **Trạng thái:** approved r3 (2026-11-07), then revised the same day.
+> **Revision locked 2026-11-07 19:06 Asia/Bangkok:** four mandatory questions (name, gender, age, occupation). No skip and no “Điền sau”. The schedule question left onboarding. Home stays closed until those four answers are actually complete (`nameProvided`, gender, age, occupation), including upgrades from Room 10 and the earlier Room 11 build. Already stored valid answers stay. The Room 10→11 migration is unchanged. The sections below are the original r3 record.
 > Đây là kế hoạch sản phẩm đã duyệt, copy vào repo lúc triển khai.
 > **Base đã đọc:** `TaVanTuan24/asalifeV2` main `d9b5d04f84ee9211df1c0745462a5ddd4f4be422`, đọc remote qua cursor-github, pin SHA.
 > **Đã xác minh:** `AsaLifeDatabase` `version = 10`, `exportSchema = true`; `shared/schemas/...AsaLifeDatabase/` có 1–10.json; `asaLifeMigrations()` (AndroidDatabaseFactory) kết thúc ở `Migration9To10`; iOS DB vẫn `Unsupported`. ⇒ Sprint 9 = **v10 → v11**.

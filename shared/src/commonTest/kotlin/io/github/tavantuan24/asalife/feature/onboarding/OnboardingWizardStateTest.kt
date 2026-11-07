@@ -14,116 +14,109 @@ import kotlin.test.assertTrue
 
 class OnboardingWizardStateTest {
     @Test
-    fun everyStepCanBeSkipped_andInvalidTextResetsToTheSavedValue() {
+    fun emptyAndInvalidAnswers_stayOnTheStep() {
         var session = OnboardingWizard.initial(WizardEntry.FIRST_RUN, seed())
+        assertEquals(WizardStep.NAME, session.startStep)
+        assertEquals(4, session.step.count)
+        val blank = OnboardingWizard.next(session)
+        assertEquals(ProfileFieldError.NAME_BLANK, blank.error)
+        assertEquals(WizardStep.NAME, blank.step)
         session = OnboardingWizard.edit(session, text = "Nguyễn".repeat(10))
         assertEquals(ProfileFieldError.NAME_TOO_LONG, OnboardingWizard.next(session).error)
-        assertEquals(WizardStep.NAME, OnboardingWizard.next(session).step)
-        session = OnboardingWizard.skipStep(session)
-        assertEquals("", session.steps.getValue(WizardStep.NAME).text)
-        assertEquals(WizardCommitment.SKIPPED, session.steps.getValue(WizardStep.NAME).commitment)
+        session = OnboardingWizard.edit(session, text = "Lan")
+        session = OnboardingWizard.next(session)
         assertEquals(WizardStep.GENDER, session.step)
-        session = OnboardingWizard.skipStep(session)
+        assertEquals(ProfileFieldError.GENDER_REQUIRED, OnboardingWizard.next(session).error)
+        session = OnboardingWizard.edit(session, gender = Gender.FEMALE)
+        session = OnboardingWizard.next(session)
         session = OnboardingWizard.edit(session, text = "12")
         assertEquals(ProfileFieldError.AGE_INVALID, OnboardingWizard.next(session).error)
-        session = OnboardingWizard.skipStep(session)
-        assertEquals("", session.steps.getValue(WizardStep.AGE).text)
+        assertEquals(WizardStep.AGE, session.step)
+        session = OnboardingWizard.edit(session, text = "21")
+        session = OnboardingWizard.next(session)
         assertEquals(WizardStep.OCCUPATION, session.step)
+        assertEquals(ProfileFieldError.OCCUPATION_BLANK, OnboardingWizard.next(session).error)
         session = OnboardingWizard.edit(session, text = "x".repeat(81))
-        session = OnboardingWizard.skipStep(session)
-        assertEquals("", session.steps.getValue(WizardStep.OCCUPATION).text)
-        session = OnboardingWizard.edit(session, text = "y".repeat(121))
-        session = OnboardingWizard.skipStep(session)
-        assertEquals(WizardStep.SCHEDULE, session.step)
-        assertEquals("", session.steps.getValue(WizardStep.SCHEDULE).text)
+        assertEquals(ProfileFieldError.OCCUPATION_TOO_LONG, OnboardingWizard.next(session).error)
         val patch = OnboardingWizard.patch(session)
-        assertIs<NameEdit.Omit>(patch.name)
-        assertIs<FieldEdit.Keep>(patch.gender)
-        assertIs<FieldEdit.Keep>(patch.ageText)
-        assertIs<FieldEdit.Keep>(patch.occupation)
-        assertIs<FieldEdit.Keep>(patch.workSchedule)
+        assertIs<NameEdit.Confirm>(patch.name)
         assertTrue(patch.usesNoClear())
+        assertIs<FieldEdit.Keep>(patch.workSchedule)
     }
 
     @Test
-    fun emptyName_isFallbackIntent_andTypedBan_isConfirm() {
+    fun typedBan_isConfirm_andABlankNameIsNotAFallback() {
         val fresh = OnboardingWizard.initial(WizardEntry.FIRST_RUN, seed())
         assertEquals("", fresh.steps.getValue(WizardStep.NAME).text)
-        val skipped = OnboardingWizard.next(fresh)
-        assertEquals(WizardCommitment.SKIPPED, skipped.steps.getValue(WizardStep.NAME).commitment)
-        assertIs<NameEdit.Omit>(OnboardingWizard.patch(skipped).name)
+        assertEquals(ProfileFieldError.NAME_BLANK, OnboardingWizard.next(fresh).error)
         val typed = OnboardingWizard.edit(fresh, text = "Bạn")
-        val confirmed = assertIs<NameEdit.Confirm>(OnboardingWizard.patch(typed).name)
+        val confirmed = assertIs<NameEdit.Confirm>(OnboardingWizard.patch(OnboardingWizard.next(typed)).name)
         assertEquals("Bạn", confirmed.text)
         assertEquals("Nguyễn", OnboardingWizard.edit(fresh, text = "Nguyễn").steps.getValue(WizardStep.NAME).text)
     }
 
     @Test
-    fun confirmedName_isKeptWhenCleared_andPrefilledWhenProvided() {
+    fun confirmedName_isKeptWhenTheProfileIsAlreadyComplete() {
         val profile = seed(displayName = "Lan", nameProvided = true, gender = Gender.FEMALE, ageYears = 21, occupation = "sinh viên")
         val session = OnboardingWizard.initial(WizardEntry.COMPLETE_PROFILE, profile)
         assertEquals(WizardStep.NAME, session.startStep)
         assertEquals("Lan", session.steps.getValue(WizardStep.NAME).text)
         val cleared = OnboardingWizard.next(OnboardingWizard.edit(session, text = ""))
-        assertEquals(WizardCommitment.SKIPPED, cleared.steps.getValue(WizardStep.NAME).commitment)
-        assertIs<NameEdit.Omit>(OnboardingWizard.patch(cleared).name)
+        assertEquals(ProfileFieldError.NAME_BLANK, cleared.error)
+        assertEquals(WizardStep.NAME, cleared.step)
         val same = OnboardingWizard.next(session)
         assertEquals("Lan", assertIs<NameEdit.Confirm>(OnboardingWizard.patch(same).name).text)
     }
 
     @Test
-    fun later_includesValidCurrentInput_withoutRequiringNext() {
+    fun legacyGap_startsAtTheFirstMissingAnswer_andKeepsTheOthers() {
         val profile = seed(displayName = "Lan", nameProvided = true, gender = Gender.FEMALE, occupation = "sinh viên")
-        val session = OnboardingWizard.initial(WizardEntry.COMPLETE_PROFILE, profile)
+        val session = OnboardingWizard.initial(WizardEntry.FIRST_RUN, profile)
         assertEquals(WizardStep.AGE, session.startStep)
-        assertEquals("Bước 3", "Bước ${session.step.number}")
+        assertEquals(3, session.step.number)
+        assertEquals("Lan", session.steps.getValue(WizardStep.NAME).text)
         val typed = OnboardingWizard.edit(session, text = "21")
         val age = assertIs<FieldEdit.Set<String>>(OnboardingWizard.patch(typed).ageText)
         assertEquals("21", age.value)
         assertIs<NameEdit.Omit>(OnboardingWizard.patch(typed).name)
-        val invalid = OnboardingWizard.edit(session, text = "13.5")
+        val invalid = OnboardingWizard.edit(session, text = "135")
+        assertEquals(ProfileFieldError.AGE_INVALID, OnboardingWizard.next(invalid).error)
         assertIs<FieldEdit.Keep>(OnboardingWizard.patch(invalid).ageText)
-        assertEquals(WizardBackResult.LEAVE, OnboardingWizard.back(invalid))
-        assertEquals(WizardBackResult.SAVE_AND_LEAVE, OnboardingWizard.back(typed))
+        assertEquals(WizardBackResult.CLOSE_APP, OnboardingWizard.back(typed))
     }
 
     @Test
-    fun systemBack_beforeTheStartStep_keepsWalkingUntilName() {
+    fun systemBack_beforeTheStartStep_keepsWalkingUntilName_thenCloses() {
         val profile = seed(displayName = "Lan", nameProvided = true, gender = Gender.FEMALE, occupation = "sinh viên")
         val start = OnboardingWizard.initial(WizardEntry.COMPLETE_PROFILE, profile)
-        assertEquals(WizardBackResult.LEAVE, OnboardingWizard.back(start))
+        assertEquals(WizardBackResult.CLOSE_APP, OnboardingWizard.back(start))
         val gender = OnboardingWizard.previous(start)
         assertEquals(WizardStep.GENDER, gender.step)
         assertEquals(WizardBackResult.PREVIOUS, OnboardingWizard.back(gender))
         val name = OnboardingWizard.previous(gender)
         assertEquals(WizardStep.NAME, name.step)
-        assertEquals(WizardBackResult.LEAVE, OnboardingWizard.back(name))
+        assertEquals(WizardBackResult.CLOSE_APP, OnboardingWizard.back(name))
         val renamed = OnboardingWizard.edit(name, text = "Minh")
-        assertEquals(WizardBackResult.SAVE_AND_LEAVE, OnboardingWizard.back(renamed))
         assertEquals("Minh", assertIs<NameEdit.Confirm>(OnboardingWizard.patch(renamed).name).text)
-        assertEquals("Lan", OnboardingWizard.address(name))
-        val answered = OnboardingWizard.next(OnboardingWizard.edit(name, text = "Minh"))
-        assertEquals("Minh", OnboardingWizard.address(answered))
+        assertEquals(WizardBackResult.CLOSE_APP, OnboardingWizard.back(renamed))
     }
 
     @Test
     fun firstRunBack_closesOnlyOnTheOpeningStep() {
         var session = OnboardingWizard.initial(WizardEntry.FIRST_RUN, seed())
         assertEquals(WizardBackResult.CLOSE_APP, OnboardingWizard.back(session))
-        session = OnboardingWizard.next(session)
+        session = OnboardingWizard.next(OnboardingWizard.edit(session, text = "Lan"))
+        assertEquals(WizardStep.GENDER, session.step)
         assertEquals(WizardBackResult.PREVIOUS, OnboardingWizard.back(session))
         assertEquals(WizardStep.NAME, OnboardingWizard.previous(session).step)
     }
 
     @Test
-    fun rapidNext_landsOnTheScheduleStep() {
+    fun rapidNext_cannotLeaveAStepBlank() {
         var session = OnboardingWizard.initial(WizardEntry.FIRST_RUN, seed())
         repeat(4) { session = OnboardingWizard.next(session) }
-        assertEquals(WizardStep.SCHEDULE, session.step)
-        assertNull(session.error)
-        val finished = OnboardingWizard.next(session)
-        assertEquals(WizardStep.SCHEDULE, finished.step)
-        assertEquals(WizardCommitment.SKIPPED, finished.steps.getValue(WizardStep.SCHEDULE).commitment)
+        assertEquals(WizardStep.NAME, session.step)
+        assertEquals(ProfileFieldError.NAME_BLANK, session.error)
     }
 
     @Test
@@ -138,12 +131,13 @@ class OnboardingWizardStateTest {
 
     @Test
     fun answeredGender_isSet_andAPrefilledValueIsKept() {
-        val profile = seed(gender = Gender.FEMALE, nameProvided = true, displayName = "Lan")
+        val profile = seed(gender = Gender.FEMALE, nameProvided = true, displayName = "Lan", ageYears = 21, occupation = "sinh viên")
         val session = OnboardingWizard.initial(WizardEntry.FIRST_RUN, profile).copy(step = WizardStep.GENDER)
         assertIs<FieldEdit.Keep>(OnboardingWizard.patch(session).gender)
         val selected = OnboardingWizard.edit(session, gender = Gender.MALE)
         assertEquals(Gender.MALE, assertIs<FieldEdit.Set<Gender>>(OnboardingWizard.patch(selected).gender).value)
         assertTrue(OnboardingWizard.patch(selected).usesNoClear())
+        assertNull(OnboardingWizard.next(selected).error)
     }
 
     private fun io.github.tavantuan24.asalife.domain.model.ProfilePatch.usesNoClear(): Boolean =

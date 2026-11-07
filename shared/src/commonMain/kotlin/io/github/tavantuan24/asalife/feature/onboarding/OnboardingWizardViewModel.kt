@@ -70,29 +70,19 @@ class OnboardingWizardViewModel(
     fun next() {
         val session = _state.value.session ?: return
         if (saving) return
-        if (session.step == WizardStep.SCHEDULE) {
-            val committed = OnboardingWizard.next(session)
-            publish(committed)
-            if (committed.error == null) save()
-            return
-        }
-        publish(OnboardingWizard.next(session))
-    }
-
-    fun skipStep() {
-        val session = _state.value.session ?: return
-        if (saving) return
-        publish(OnboardingWizard.skipStep(session))
+        val committed = OnboardingWizard.next(session)
+        publish(committed)
+        val finishedStep = committed.step == WizardStep.OCCUPATION &&
+            session.step == WizardStep.OCCUPATION &&
+            committed.error == null &&
+            committed.steps.getValue(WizardStep.OCCUPATION).commitment == WizardCommitment.ANSWERED
+        if (finishedStep) save()
     }
 
     fun previous() {
         val session = _state.value.session ?: return
         if (saving) return
         publish(OnboardingWizard.previous(session))
-    }
-
-    fun saveLater() {
-        save()
     }
 
     fun consumesSystemBack(): Boolean {
@@ -112,11 +102,7 @@ class OnboardingWizardViewModel(
                 publish(OnboardingWizard.previous(session))
                 WizardBackResult.PREVIOUS
             }
-            WizardBackResult.SAVE_AND_LEAVE -> {
-                save()
-                WizardBackResult.SAVE_AND_LEAVE
-            }
-            WizardBackResult.CLOSE_APP, WizardBackResult.LEAVE -> decision
+            WizardBackResult.SAVE_AND_LEAVE, WizardBackResult.CLOSE_APP, WizardBackResult.LEAVE -> decision
         }
     }
 
@@ -147,22 +133,8 @@ class OnboardingWizardViewModel(
                 throw cancelled
             } catch (_: Throwable) {
                 logWizardFailure("save")
-                if (finishOnboarding) {
-                    try {
-                        profiles.skipOnboarding()
-                        finishSuccessfully()
-                    } catch (cancelled: CancellationException) {
-                        saving = false
-                        throw cancelled
-                    } catch (_: Throwable) {
-                        logWizardFailure("skip")
-                        saving = false
-                        _state.value = _state.value.copy(saving = false, saveFailed = true)
-                    }
-                } else {
-                    saving = false
-                    _state.value = _state.value.copy(saving = false, saveFailed = true)
-                }
+                saving = false
+                _state.value = _state.value.copy(saving = false, saveFailed = true)
             }
         }
     }
