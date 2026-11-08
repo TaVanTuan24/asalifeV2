@@ -269,7 +269,14 @@
     <string name="schedule_phrase">Mô tả lịch bằng câu</string>
     <string name="schedule_previous_week">Tuần trước</string>
     <string name="schedule_next_week">Tuần sau</string>
-    <string name="schedule_empty">Chưa có việc trong tuần này.</string>
+    <string name="schedule_empty">Chưa có việc lặp lại. Chạm Thêm hoặc nút tròn góc phải.</string>
+    <string name="schedule_fixed">Một lịch cho mọi tuần · 06:00–22:00</string>
+    <string name="schedule_back">Quay lại</string>
+    <string name="schedule_ai">Điền lịch bằng câu</string>
+    <string name="schedule_ai_hint">Ví dụ: làm việc T2–T6 8:30 đến 6h, ăn trưa 12:45 đến 2h, rồi làm tiếp đến 6h.</string>
+    <string name="schedule_send">Xem trước</string>
+    <string name="schedule_legacy_outside">Việc đã lưu ngoài 06:00–22:00. Không bị xóa và không hiện trên lưới.</string>
+    <string name="schedule_legacy_dated">Việc một ngày đã lưu. Không lặp lại và không đổi thành lịch tuần.</string>
     <string name="schedule_cancel">Hủy</string>
     <string name="schedule_confirm_add">Lưu thêm</string>
     <string name="schedule_confirm_replace">Thay chỗ trùng</string>

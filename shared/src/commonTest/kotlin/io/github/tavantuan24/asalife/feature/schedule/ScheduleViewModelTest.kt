@@ -26,7 +26,7 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, failingInterpreter(), { LocalDate(2026, 1, 5) })
+            val viewModel = ScheduleViewModel({ "user" }, store, failingInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("work Mon-Fri 8:30 to 6h, lunch 12:45 to 2h")
             viewModel.interpret()
@@ -45,7 +45,7 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, readyInterpreter(), { LocalDate(2026, 1, 5) })
+            val viewModel = ScheduleViewModel({ "user" }, store, readyInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("work Mon-Fri 8:30 to 6h")
             viewModel.interpret()
@@ -63,10 +63,19 @@ class ScheduleViewModelTest {
             assertEquals(3, store.list("user").size)
 
             viewModel.beginAdd()
-            viewModel.edit(ScheduleEditor(title = "Đọc sách", start = "21:00", end = "02:00", date = "2026-01-06", weekdaysMask = 0))
+            viewModel.edit(
+                ScheduleEditor(
+                    title = "Đọc sách",
+                    start = "21:00",
+                    end = "02:00",
+                    weekdaysMask = ScheduleWeekday.MONDAY.bit,
+                ),
+            )
             viewModel.saveEditor()
             advanceUntilIdle()
-            assertTrue(store.list("user").any { it.title == "Đọc sách" && it.endMinute == 2 * 60 })
+            assertEquals(1, store.writes)
+            assertTrue(store.list("user").none { it.title == "Đọc sách" })
+            assertEquals("window", viewModel.state.value.editor?.error)
         } finally {
             Dispatchers.resetMain()
         }
@@ -77,7 +86,7 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, oversizedInterpreter(), { LocalDate(2026, 1, 5) })
+            val viewModel = ScheduleViewModel({ "user" }, store, oversizedInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("something vague")
             viewModel.interpret()
@@ -89,12 +98,87 @@ class ScheduleViewModelTest {
         }
     }
 
+    @Test
+    fun datedOrOutsidePreview_doesNotWrite() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val store = MemoryScheduleRepository()
+            val existing = ScheduleInterval(
+                id = "kept",
+                title = "Ca đêm",
+                category = ScheduleCategory.REST,
+                weekdaysMask = ScheduleWeekday.MONDAY.bit,
+                startMinute = 22 * 60,
+                endMinute = 23 * 60,
+            )
+            store.save("user", existing)
+            val before = store.writes
+            val viewModel = ScheduleViewModel({ "user" }, store, outsideInterpreter())
+            advanceUntilIdle()
+            assertEquals("Ca đêm", viewModel.state.value.rules.single().title)
+            viewModel.openAi()
+            viewModel.setPhrase("đêm muộn")
+            viewModel.interpret()
+            advanceUntilIdle()
+            viewModel.confirmPreview(replaceConflicts = true)
+            advanceUntilIdle()
+            assertEquals(before, store.writes)
+            assertEquals("window", viewModel.state.value.message)
+            assertEquals(listOf("Ca đêm"), store.list("user").map { it.title })
+
+            val datedStore = MemoryScheduleRepository()
+            val datedModel = ScheduleViewModel({ "user" }, datedStore, datedInterpreter())
+            advanceUntilIdle()
+            datedModel.setPhrase("một ngày")
+            datedModel.interpret()
+            advanceUntilIdle()
+            datedModel.confirmPreview(replaceConflicts = false)
+            advanceUntilIdle()
+            assertEquals(0, datedStore.writes)
+            assertEquals("dated", datedModel.state.value.message)
+            assertTrue(datedStore.list("user").isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun failingInterpreter() = object : ScheduleInterpreter {
         override suspend fun interpret(text: String) = InterpretOutcome.Failed("offline")
     }
 
     private fun oversizedInterpreter() = object : ScheduleInterpreter {
         override suspend fun interpret(text: String) = InterpretOutcome.Failed("json")
+    }
+
+    private fun outsideInterpreter() = object : ScheduleInterpreter {
+        override suspend fun interpret(text: String) = InterpretOutcome.Draft(
+            listOf(
+                ScheduleInterval(
+                    title = "Khuya",
+                    category = ScheduleCategory.REST,
+                    weekdaysMask = ScheduleWeekday.MONDAY.bit,
+                    startMinute = 22 * 60,
+                    endMinute = 23 * 60,
+                ),
+            ),
+            null,
+        )
+    }
+
+    private fun datedInterpreter() = object : ScheduleInterpreter {
+        override suspend fun interpret(text: String) = InterpretOutcome.Draft(
+            listOf(
+                ScheduleInterval(
+                    title = "Một buổi",
+                    category = ScheduleCategory.STUDY,
+                    weekdaysMask = 0,
+                    startMinute = 9 * 60,
+                    endMinute = 10 * 60,
+                    localDate = "2026-03-03",
+                ),
+            ),
+            null,
+        )
     }
 
     private fun readyInterpreter() = object : ScheduleInterpreter {

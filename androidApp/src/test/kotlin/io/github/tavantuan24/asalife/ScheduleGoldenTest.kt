@@ -18,7 +18,6 @@ import io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import java.util.Locale
-import kotlinx.datetime.LocalDate
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
+@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w393dp-h851dp-xxhdpi")
 class ScheduleGoldenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -74,14 +73,15 @@ class ScheduleGoldenTest {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ScheduleScreen(
                         state = state,
-                        onShiftWeek = {},
+                        onBack = {},
                         onBeginAdd = {},
                         onBeginEdit = {},
                         onEdit = {},
                         onDismissEditor = {},
                         onSaveEditor = {},
                         onDelete = {},
-                        onSkipDate = { _, _ -> },
+                        onOpenAi = {},
+                        onCloseAi = {},
                         onPhrase = {},
                         onInterpret = {},
                         onEditPreview = { _, _ -> },
@@ -94,7 +94,12 @@ class ScheduleGoldenTest {
         composeRule.waitForIdle()
     }
 
-    private fun empty() = ScheduleUiState(weekStart = LocalDate(2026, 1, 5), ready = true)
+    @Test
+    fun aiSheet_lightAndDark() {
+        capture(empty().copy(sheetOpen = true, phrase = "làm việc T2–T6 8:30 đến 6h"), "s9_schedule_ai")
+    }
+
+    private fun empty() = ScheduleUiState(ready = true)
 
     private fun sample(): ScheduleUiState {
         val mask = ScheduleWeekday.maskOf(
@@ -107,7 +112,6 @@ class ScheduleGoldenTest {
             ),
         )
         return ScheduleUiState(
-            weekStart = LocalDate(2026, 1, 5),
             ready = true,
             rules = listOf(
                 ScheduleInterval("work-am", "Công việc", ScheduleCategory.WORK, mask, 8 * 60 + 30, 12 * 60 + 45),

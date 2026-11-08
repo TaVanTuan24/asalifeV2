@@ -184,6 +184,44 @@ private fun coversOverlap(left: ScheduleInterval, right: ScheduleInterval): Bool
 
 const val SCHEDULE_TITLE_MAX = 40
 const val SCHEDULE_DRAFT_MAX = 32
+const val TEMPLATE_START_MINUTE = 6 * 60
+const val TEMPLATE_END_MINUTE = 22 * 60
+
+fun fitsTemplateWindow(startMinute: Int, endMinute: Int): Boolean =
+    startMinute >= TEMPLATE_START_MINUTE &&
+        endMinute <= TEMPLATE_END_MINUTE &&
+        endMinute > startMinute
+
+fun isFixedWeeklyTemplate(interval: ScheduleInterval): Boolean =
+    interval.localDate.isNullOrBlank() &&
+        ScheduleWeekday.fromMask(interval.weekdaysMask).isNotEmpty() &&
+        fitsTemplateWindow(interval.startMinute, interval.endMinute)
+
+/**
+ * Reason a new or confirmed block cannot join the fixed week.
+ * Dated rows and times outside 06:00–22:00 stay stored; they are not rewritten here.
+ */
+fun templateBlockReason(interval: ScheduleInterval): String? {
+    validateInterval(interval)?.let { return it }
+    if (!interval.localDate.isNullOrBlank()) return "dated"
+    if (ScheduleWeekday.fromMask(interval.weekdaysMask).isEmpty()) return "when"
+    if (!fitsTemplateWindow(interval.startMinute, interval.endMinute)) return "window"
+    return null
+}
+
+fun templateSegments(day: ScheduleWeekday, rules: List<ScheduleInterval>): List<DaySegment> =
+    rules.filter { isFixedWeeklyTemplate(it) && it.weekdaysMask and day.bit != 0 }
+        .map {
+            DaySegment(
+                intervalId = it.id,
+                title = it.title,
+                category = it.category,
+                startMinute = it.startMinute,
+                endMinute = it.endMinute,
+                overnightTail = false,
+            )
+        }
+        .sortedWith(compareBy({ it.startMinute }, { it.title }))
 
 fun validateInterval(interval: ScheduleInterval): String? {
     val title = interval.title.trim()

@@ -84,6 +84,28 @@ fun ChatGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun CalendarGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val stroke = size.minDimension * 0.08f
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.16f, size.height * 0.22f),
+            size = Size(size.width * 0.68f, size.height * 0.60f),
+            cornerRadius = CornerRadius(size.minDimension * 0.08f),
+            style = Stroke(width = stroke),
+        )
+        drawLine(
+            color,
+            Offset(size.width * 0.16f, size.height * 0.40f),
+            Offset(size.width * 0.84f, size.height * 0.40f),
+            stroke,
+        )
+        drawLine(color, Offset(size.width * 0.34f, size.height * 0.14f), Offset(size.width * 0.34f, size.height * 0.30f), stroke, StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.66f, size.height * 0.14f), Offset(size.width * 0.66f, size.height * 0.30f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
 fun PlusGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val stroke = size.minDimension * 0.12f

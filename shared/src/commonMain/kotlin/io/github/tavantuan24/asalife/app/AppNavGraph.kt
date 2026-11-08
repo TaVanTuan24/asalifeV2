@@ -74,8 +74,6 @@ import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
 import io.github.tavantuan24.asalife.resources.tab_house_icon
-import io.github.tavantuan24.asalife.resources.tab_schedule
-import io.github.tavantuan24.asalife.resources.tab_schedule_icon
 import io.github.tavantuan24.asalife.resources.tab_quests_icon
 import io.github.tavantuan24.asalife.resources.tab_shop_icon
 import io.github.tavantuan24.asalife.resources.tab_home
@@ -138,7 +136,6 @@ fun AppNavGraph(
                     TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home) }
                     TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests) }
                     TabItem(this, navController, destination, Shop, stringResource(Res.string.tab_shop), "tab_shop") { TabGlyph(TabGlyphKind.Shop) }
-                    TabItem(this, navController, destination, Schedule, stringResource(Res.string.tab_schedule), "tab_schedule") { TabGlyph(TabGlyphKind.Schedule) }
                     TabItem(this, navController, destination, House, stringResource(Res.string.tab_house), "tab_house") { TabGlyph(TabGlyphKind.House) }
                 }
             }
@@ -275,6 +272,7 @@ fun AppNavGraph(
                     onOpenInventory = {
                         navController.navigate(Inventory) { launchSingleTop = true }
                     },
+                    onOpenSchedule = { navController.navigate(Schedule) },
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
@@ -433,20 +431,20 @@ fun AppNavGraph(
                             userId = { container.profileRepository.initialize().id },
                             repository = container.scheduleRepository,
                             interpreter = container.scheduleInterpreter,
-                            today = { container.timeEnvironment.snapshot().localDate },
                         )
                     }
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
                         state = state,
-                        onShiftWeek = viewModel::shiftWeek,
+                        onBack = { navController.popBackStack() },
                         onBeginAdd = viewModel::beginAdd,
                         onBeginEdit = viewModel::beginEdit,
                         onEdit = viewModel::edit,
                         onDismissEditor = viewModel::dismissEditor,
                         onSaveEditor = viewModel::saveEditor,
                         onDelete = viewModel::delete,
-                        onSkipDate = viewModel::skipDate,
+                        onOpenAi = viewModel::openAi,
+                        onCloseAi = viewModel::closeAi,
                         onPhrase = viewModel::setPhrase,
                         onInterpret = viewModel::interpret,
                         onEditPreview = viewModel::editPreview,
@@ -679,7 +677,6 @@ private fun NavDestination?.isTab(): Boolean =
     this?.hasRoute<Home>() == true ||
         this?.hasRoute<Quests>() == true ||
         this?.hasRoute<Shop>() == true ||
-        this?.hasRoute<Schedule>() == true ||
         this?.hasRoute<House>() == true
 
 @Composable
@@ -696,7 +693,6 @@ private fun <T : Any> TabItem(
         is Home -> destination?.hasRoute<Home>() == true
         is Quests -> destination?.hasRoute<Quests>() == true
         is Shop -> destination?.hasRoute<Shop>() == true
-        is Schedule -> destination?.hasRoute<Schedule>() == true
         is House -> destination?.hasRoute<House>() == true
         else -> false
     }
@@ -727,15 +723,10 @@ private fun <T : Any> TabItem(
     }
 }
 
-private enum class TabGlyphKind { Home, Quests, Shop, Schedule, House }
+private enum class TabGlyphKind { Home, Quests, Shop, House }
 
 @Composable
 private fun TabGlyph(kind: TabGlyphKind) {
-    if (kind == TabGlyphKind.Schedule) {
-        val description = stringResource(Res.string.tab_schedule_icon)
-        Text("▦", modifier = Modifier.semantics { contentDescription = description })
-        return
-    }
     if (kind == TabGlyphKind.House) {
         val description = stringResource(Res.string.tab_house_icon)
         HouseGlyph(
@@ -748,7 +739,6 @@ private fun TabGlyph(kind: TabGlyphKind) {
         TabGlyphKind.Home -> "icon_tab_home_256"
         TabGlyphKind.Quests -> "icon_tab_quests_256"
         TabGlyphKind.Shop -> "icon_tab_shop_256"
-        TabGlyphKind.Schedule -> "icon_tab_home_256"
         TabGlyphKind.House -> "icon_tab_home_256"
     }
     val description = stringResource(
@@ -756,7 +746,6 @@ private fun TabGlyph(kind: TabGlyphKind) {
             TabGlyphKind.Home -> Res.string.tab_home_icon
             TabGlyphKind.Quests -> Res.string.tab_quests_icon
             TabGlyphKind.Shop -> Res.string.tab_shop_icon
-            TabGlyphKind.Schedule -> Res.string.tab_schedule_icon
             TabGlyphKind.House -> Res.string.tab_house_icon
         },
     )

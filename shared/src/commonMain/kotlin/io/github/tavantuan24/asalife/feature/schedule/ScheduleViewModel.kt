@@ -10,19 +10,17 @@ import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.domain.schedule.conflictingIds
+import io.github.tavantuan24.asalife.domain.schedule.fitsTemplateWindow
 import io.github.tavantuan24.asalife.domain.schedule.formatMinute
 import io.github.tavantuan24.asalife.domain.schedule.parseMinute
+import io.github.tavantuan24.asalife.domain.schedule.templateBlockReason
 import io.github.tavantuan24.asalife.domain.schedule.validateInterval
-import io.github.tavantuan24.asalife.domain.schedule.weekStart
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 
 data class ScheduleEditor(
     val id: String = "",
@@ -30,7 +28,9 @@ data class ScheduleEditor(
     val category: ScheduleCategory = ScheduleCategory.WORK,
     val weekdaysMask: Int = ScheduleWeekday.MONDAY.bit or ScheduleWeekday.TUESDAY.bit or
         ScheduleWeekday.WEDNESDAY.bit or ScheduleWeekday.THURSDAY.bit or ScheduleWeekday.FRIDAY.bit,
-    val date: String = "",
+    val legacyDate: String? = null,
+    val originalStart: Int? = null,
+    val originalEnd: Int? = null,
     val start: String = "08:30",
     val end: String = "12:00",
     val error: String? = null,
@@ -43,10 +43,10 @@ data class SchedulePreview(
 )
 
 data class ScheduleUiState(
-    val weekStart: LocalDate,
     val rules: List<ScheduleInterval> = emptyList(),
     val editor: ScheduleEditor? = null,
     val phrase: String = "",
+    val sheetOpen: Boolean = false,
     val asking: Boolean = false,
     val preview: SchedulePreview? = null,
     val message: String? = null,
@@ -57,9 +57,8 @@ class ScheduleViewModel(
     private val userId: suspend () -> String,
     private val repository: ScheduleRepository,
     private val interpreter: ScheduleInterpreter,
-    today: () -> LocalDate,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ScheduleUiState(weekStart = weekStart(today())))
+    private val _state = MutableStateFlow(ScheduleUiState())
     val state: StateFlow<ScheduleUiState> = _state.asStateFlow()
 
     init {
@@ -69,10 +68,6 @@ class ScheduleViewModel(
                 _state.update { it.copy(rules = rules, ready = true) }
             }
         }
-    }
-
-    fun shiftWeek(by: Int) {
-        _state.update { it.copy(weekStart = it.weekStart.plus(by * 7, DateTimeUnit.DAY)) }
     }
 
     fun beginAdd() {
@@ -88,10 +83,13 @@ class ScheduleViewModel(
                     title = rule.title,
                     category = rule.category,
                     weekdaysMask = rule.weekdaysMask,
-                    date = rule.localDate.orEmpty(),
+                    legacyDate = rule.localDate,
+                    originalStart = rule.startMinute,
+                    originalEnd = rule.endMinute,
                     start = formatMinute(rule.startMinute),
                     end = formatMinute(rule.endMinute),
                 ),
+                message = null,
             )
         }
     }
@@ -112,15 +110,26 @@ class ScheduleViewModel(
             _state.update { it.copy(editor = editor.copy(error = "time")) }
             return
         }
-        val dated = editor.date.isNotBlank()
+        val existing = _state.value.rules.firstOrNull { it.id == editor.id }
+        val sameTimes = editor.id.isNotBlank() && editor.originalStart == start && editor.originalEnd == end
+        val legacyDate = editor.legacyDate?.takeIf { it.isNotBlank() }
+        if (legacyDate == null && ScheduleWeekday.fromMask(editor.weekdaysMask).isEmpty()) {
+            _state.update { it.copy(editor = editor.copy(error = "when")) }
+            return
+        }
+        if (!sameTimes && !fitsTemplateWindow(start, end)) {
+            _state.update { it.copy(editor = editor.copy(error = "window")) }
+            return
+        }
         val interval = ScheduleInterval(
             id = editor.id,
             title = editor.title,
             category = editor.category,
-            weekdaysMask = if (dated) 0 else editor.weekdaysMask,
+            weekdaysMask = if (legacyDate == null) editor.weekdaysMask else 0,
             startMinute = start,
             endMinute = end,
-            localDate = editor.date.trim().ifBlank { null },
+            localDate = legacyDate,
+            exceptionDates = existing?.exceptionDates ?: emptySet(),
         )
         validateInterval(interval)?.let { reason ->
             _state.update { it.copy(editor = editor.copy(error = reason)) }
@@ -144,13 +153,12 @@ class ScheduleViewModel(
         }
     }
 
-    fun skipDate(id: String, date: String) {
-        viewModelScope.launch {
-            when (repository.skipDate(currentUser() ?: return@launch, id, date)) {
-                ScheduleWriteResult.Saved -> Unit
-                else -> _state.update { it.copy(message = "save_failed") }
-            }
-        }
+    fun openAi() {
+        _state.update { it.copy(sheetOpen = true, message = null, asking = false) }
+    }
+
+    fun closeAi() {
+        _state.update { it.copy(sheetOpen = false, asking = false) }
     }
 
     fun setPhrase(value: String) {
@@ -170,10 +178,13 @@ class ScheduleViewModel(
                 InterpretOutcome.Failed("offline")
             }
             when (outcome) {
-                is InterpretOutcome.Failed -> _state.update { it.copy(asking = false, preview = null, message = outcome.reason) }
+                is InterpretOutcome.Failed -> _state.update {
+                    it.copy(asking = false, preview = null, sheetOpen = true, message = outcome.reason)
+                }
                 is InterpretOutcome.Draft -> _state.update {
                     it.copy(
                         asking = false,
+                        sheetOpen = false,
                         preview = SchedulePreview(
                             events = outcome.events,
                             conflicts = conflictingIds(it.rules, outcome.events),
@@ -191,21 +202,31 @@ class ScheduleViewModel(
         if (index !in events.indices) return
         events[index] = event.copy(ambiguous = false)
         _state.update {
-            it.copy(preview = preview.copy(events = events, conflicts = conflictingIds(it.rules, events)))
+            it.copy(
+                preview = preview.copy(events = events, conflicts = conflictingIds(it.rules, events)),
+                message = null,
+            )
         }
     }
 
     fun cancelPreview() {
-        _state.update { it.copy(preview = null, asking = false) }
+        _state.update { it.copy(preview = null, asking = false, message = null) }
     }
 
     fun confirmPreview(replaceConflicts: Boolean) {
         val preview = _state.value.preview ?: return
+        val blocked = preview.events.firstNotNullOfOrNull(::templateBlockReason)
+        if (blocked != null) {
+            _state.update { it.copy(message = blocked) }
+            return
+        }
         viewModelScope.launch {
             val id = currentUser() ?: return@launch
             val replace = if (replaceConflicts) preview.conflicts else emptySet()
             when (val result = repository.confirm(id, preview.events, replace)) {
-                ScheduleWriteResult.Saved -> _state.update { it.copy(preview = null, phrase = "", message = null) }
+                ScheduleWriteResult.Saved -> _state.update {
+                    it.copy(preview = null, phrase = "", message = null, sheetOpen = false)
+                }
                 is ScheduleWriteResult.Rejected -> _state.update { it.copy(message = result.reason) }
                 is ScheduleWriteResult.Failed -> _state.update { it.copy(message = "save_failed") }
             }

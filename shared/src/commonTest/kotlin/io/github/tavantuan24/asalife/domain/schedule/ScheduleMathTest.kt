@@ -49,6 +49,22 @@ class ScheduleMathTest {
     }
 
     @Test
+    fun templateGrid_keepsOutsideAndDatedRulesOffTheWeek() {
+        val monday = ScheduleWeekday.MONDAY
+        val weekly = interval("work", ScheduleCategory.WORK, mask = monday.bit, start = minute(8, 30), end = minute(12, 0))
+        val outside = interval("late", ScheduleCategory.REST, mask = monday.bit, start = minute(22, 0), end = minute(23, 0))
+        val dated = interval("once", ScheduleCategory.STUDY, mask = 0, start = minute(9, 0), end = minute(10, 0), date = "2026-01-06")
+        val shown = templateSegments(monday, listOf(weekly, outside, dated))
+        assertEquals(listOf("work"), shown.map { it.intervalId })
+        assertNull(templateBlockReason(weekly))
+        assertEquals("window", templateBlockReason(outside))
+        assertEquals("dated", templateBlockReason(dated))
+        assertTrue(isFixedWeeklyTemplate(weekly))
+        assertFalse(isFixedWeeklyTemplate(outside))
+        assertFalse(isFixedWeeklyTemplate(dated))
+    }
+
+    @Test
     fun oneOffDate_doesNotRepeat_andFullDayMinutesStayAddressable() {
         val once = interval("once", ScheduleCategory.STUDY, mask = 0, start = minute(0, 15), end = minute(23, 45), date = "2026-01-06")
         val tuesday = LocalDate(2026, 1, 6)

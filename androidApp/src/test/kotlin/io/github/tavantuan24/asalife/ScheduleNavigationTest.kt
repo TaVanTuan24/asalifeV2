@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = CompleteProfileApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [36], application = CompleteProfileApplication::class, qualifiers = "w360dp-h800dp-xxhdpi")
 class ScheduleNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -32,13 +33,34 @@ class ScheduleNavigationTest {
     }
 
     @Test
-    fun homeTab_opensTheWeeklySchedule() {
-        waitForTag("tab_schedule")
-        composeRule.onNodeWithTag("tab_schedule").performClick()
-        waitForTag("schedule_empty")
+    fun overflow_opensTheFixedWeek_andTheBottomBarHasNoScheduleTab() {
+        waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("tab_schedule").assertCountEquals(0)
+        composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_shop").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_house").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("open_schedule").assertCountEquals(0)
+        composeRule.onNodeWithTag("home_menu").performClick()
+        waitForTag("open_schedule")
+        composeRule.onNodeWithTag("open_schedule").performClick()
         waitForTag("schedule_grid")
+        waitForTag("schedule_empty")
         composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_empty").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_day_MONDAY").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_day_SUNDAY").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_hour_6").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("schedule_hour_22").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("schedule_previous_week").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("schedule_next_week").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("tab_home").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_ai").performClick()
+        waitForTag("schedule_ai_sheet")
+        composeRule.onNodeWithTag("schedule_ai_cancel").performClick()
+        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_back").performClick()
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
     }
 
     @Test
@@ -49,10 +71,14 @@ class ScheduleNavigationTest {
         fontScale = 1.6f,
     )
     fun largeText_usesTheAgendaInsteadOfTheGrid() {
-        waitForTag("tab_schedule")
-        composeRule.onNodeWithTag("tab_schedule").performClick()
+        waitForTag("home_menu")
+        composeRule.onNodeWithTag("home_menu").performClick()
+        waitForTag("open_schedule")
+        composeRule.onNodeWithTag("open_schedule").performClick()
         waitForTag("schedule_agenda")
         composeRule.onNodeWithTag("schedule_agenda").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("schedule_grid").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_ai").assertIsDisplayed()
     }
 
     private fun waitForTag(tag: String) {
