@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.domain.repository
 
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.ProfileDraft
+import io.github.tavantuan24.asalife.domain.model.ProfilePatch
 import io.github.tavantuan24.asalife.domain.model.ProfileSaveResult
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,9 @@ interface ProfileRepository {
     fun observeProfile(): Flow<UserProfile?> = emptyFlow()
 
     suspend fun saveProfile(draft: ProfileDraft, finishOnboarding: Boolean): ProfileSaveResult =
+        ProfileSaveResult.Rejected(emptySet())
+
+    suspend fun saveProfilePatch(patch: ProfilePatch, finishOnboarding: Boolean): ProfileSaveResult =
         ProfileSaveResult.Rejected(emptySet())
 
     suspend fun skipOnboarding() = Unit

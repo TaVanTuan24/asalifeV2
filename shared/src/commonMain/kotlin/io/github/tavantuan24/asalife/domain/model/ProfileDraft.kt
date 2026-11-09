@@ -21,7 +21,9 @@ data class ProfileDraft(
 enum class ProfileFieldError {
     NAME_BLANK,
     NAME_TOO_LONG,
+    GENDER_REQUIRED,
     AGE_INVALID,
+    OCCUPATION_BLANK,
     OCCUPATION_TOO_LONG,
     SCHEDULE_TOO_LONG,
 }

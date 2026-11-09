@@ -28,7 +28,8 @@ interface ProfileDao {
             gender = :gender,
             ageYears = :ageYears,
             occupation = :occupation,
-            workSchedule = :workSchedule
+            workSchedule = :workSchedule,
+            nameProvided = :nameProvided
         WHERE id = :id
         """,
     )
@@ -39,6 +40,7 @@ interface ProfileDao {
         ageYears: Int?,
         occupation: String?,
         workSchedule: String?,
+        nameProvided: Boolean,
     )
 
     @Query(
@@ -52,6 +54,7 @@ interface ProfileDao {
             p.ageYears AS ageYears,
             p.occupation AS occupation,
             p.workSchedule AS workSchedule,
+            p.nameProvided AS nameProvided,
             (
                 SELECT COALESCE(SUM(w.amountSigned), 0)
                 FROM wallet_transactions AS w

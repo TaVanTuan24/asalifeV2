@@ -36,6 +36,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.domain.model.ProfileCompleteness
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
@@ -55,10 +56,12 @@ import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
-import io.github.tavantuan24.asalife.feature.onboarding.OnboardingScreen
+import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardScreen
+import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
 import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
+import io.github.tavantuan24.asalife.feature.onboarding.WizardEntry
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +91,22 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = destination.isTab()
+    val gateProfile by container.profileRepository.observeProfile()
+        .collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(destination, gateProfile?.nameProvided, gateProfile?.gender, gateProfile?.ageYears, gateProfile?.occupation) {
+        val profile = gateProfile ?: return@LaunchedEffect
+        if (!ProfileCompleteness.isIncomplete(profile)) return@LaunchedEffect
+        val current = runCatching { container.profileRepository.initialize() }.getOrNull() ?: profile
+        if (!ProfileCompleteness.isIncomplete(current)) return@LaunchedEffect
+        val allowed = destination?.hasRoute<Onboarding>() == true ||
+            destination?.hasRoute<Startup>() == true ||
+            destination?.hasRoute<ProfileWizard>() == true
+        if (allowed) return@LaunchedEffect
+        navController.navigate(Onboarding) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
     LaunchedEffect(container) {
         container.chatOpens.collect { request ->
             if (request == null) return@collect
@@ -146,30 +165,36 @@ fun AppNavGraph(
                 Box(Modifier.fillMaxSize().testTag("startup_loading"))
             }
             composable<Onboarding> { entry ->
-                val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ProfileFormViewModel(container.profileRepository, finishOnboarding = true, allowSkip = true)
-                }
-                val revision by viewModel.revision.collectAsStateWithLifecycle()
-                LaunchedEffect(viewModel) {
-                    viewModel.finished.collect {
+                WizardDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    entryMode = WizardEntry.FIRST_RUN,
+                    onFinished = {
                         navController.navigate(Home) {
                             popUpTo(Onboarding) { inclusive = true }
                             launchSingleTop = true
                         }
-                    }
-                }
-                OnboardingScreen(
-                    draft = viewModel.draft,
-                    errors = viewModel.errors,
-                    onDraftChange = viewModel::onDraftChange,
-                    onSave = viewModel::save,
-                    onSkip = viewModel::skip,
-                    modifier = Modifier.fillMaxSize().then(if (revision >= 0) Modifier else Modifier),
+                    },
+                    onLeave = { navController.popBackStack() },
+                )
+            }
+            composable<ProfileWizard> { entry ->
+                WizardDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    entryMode = WizardEntry.COMPLETE_PROFILE,
+                    onFinished = { navController.popBackStack() },
+                    onLeave = { navController.popBackStack() },
                 )
             }
             composable<ProfileEditor> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ProfileFormViewModel(container.profileRepository, finishOnboarding = false, allowSkip = false)
+                    ProfileFormViewModel(
+                        container.profileRepository,
+                        finishOnboarding = false,
+                        allowSkip = false,
+                        savedState = entry.savedStateHandle,
+                    )
                 }
                 val revision by viewModel.revision.collectAsStateWithLifecycle()
                 LaunchedEffect(viewModel) {
@@ -186,6 +211,9 @@ fun AppNavGraph(
                             errors = viewModel.errors,
                             onDraftChange = viewModel::onDraftChange,
                             onSave = viewModel::save,
+                            showFallbackAffordance = !viewModel.nameProvided,
+                            confirmFallbackName = viewModel.confirmFallbackName,
+                            onConfirmFallbackName = viewModel::onConfirmFallbackName,
                             modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
                         )
                     },
@@ -244,6 +272,7 @@ fun AppNavGraph(
                     onOpenInventory = {
                         navController.navigate(Inventory) { launchSingleTop = true }
                     },
+                    onOpenSchedule = { navController.navigate(Schedule) },
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
@@ -271,7 +300,11 @@ fun AppNavGraph(
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
                     profileIncomplete = profileIncomplete,
-                    onCompleteProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                    onCompleteProfile = {
+                        navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                            launchSingleTop = true
+                        }
+                    },
                     chatLaunchToken = chatLaunch?.token ?: 0L,
                     onChatLaunch = {
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
@@ -391,6 +424,35 @@ fun AppNavGraph(
                 )
                 }
             }
+            composable<Schedule> {
+                TabContent(innerPadding) {
+                    val viewModel = viewModel {
+                        io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel(
+                            userId = { container.profileRepository.initialize().id },
+                            repository = container.scheduleRepository,
+                            interpreter = container.scheduleInterpreter,
+                        )
+                    }
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onBeginAdd = viewModel::beginAdd,
+                        onBeginEdit = viewModel::beginEdit,
+                        onEdit = viewModel::edit,
+                        onDismissEditor = viewModel::dismissEditor,
+                        onSaveEditor = viewModel::saveEditor,
+                        onDelete = viewModel::delete,
+                        onOpenAi = viewModel::openAi,
+                        onCloseAi = viewModel::closeAi,
+                        onPhrase = viewModel::setPhrase,
+                        onInterpret = viewModel::interpret,
+                        onEditPreview = viewModel::editPreview,
+                        onCancelPreview = viewModel::cancelPreview,
+                        onConfirmPreview = viewModel::confirmPreview,
+                    )
+                }
+            }
             composable<House> {
                 TabContent(innerPadding) { HouseScreen() }
             }
@@ -502,7 +564,11 @@ fun AppNavGraph(
                         chatHistoryCleared = chatViewModel?.historyCleared,
                         showProfile = true,
                         profileIncomplete = profileIncomplete,
-                        onOpenProfile = { navController.navigate(ProfileEditor) { launchSingleTop = true } },
+                        onOpenProfile = {
+                            navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                                launchSingleTop = true
+                            }
+                        },
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
@@ -551,6 +617,34 @@ fun AppNavGraph(
             }
         }
     }
+}
+
+@Composable
+@Suppress("UNUSED_PARAMETER")
+private fun WizardDestination(
+    container: AppContainer,
+    savedState: androidx.lifecycle.SavedStateHandle,
+    entryMode: WizardEntry,
+    onFinished: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    val viewModel = viewModel {
+        OnboardingWizardViewModel(container.profileRepository, savedState, entryMode)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.finished.collect { onFinished() }
+    }
+    OnboardingWizardScreen(
+        state = state,
+        onText = viewModel::onText,
+        onGender = viewModel::onGender,
+        onNext = viewModel::next,
+        onPrevious = viewModel::previous,
+        consumesBack = viewModel.consumesSystemBack(),
+        onSystemBack = viewModel::onSystemBack,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable

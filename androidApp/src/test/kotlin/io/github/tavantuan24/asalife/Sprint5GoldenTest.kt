@@ -91,6 +91,7 @@ class Sprint5GoldenTest {
     fun homeMenuOpen_matchesGolden() {
         showHome(dark = false)
         composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("open_inventory").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_menu_open.png")
     }

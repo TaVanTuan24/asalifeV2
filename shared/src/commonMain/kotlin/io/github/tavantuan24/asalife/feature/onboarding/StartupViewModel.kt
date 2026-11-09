@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.model.ProfileCompleteness
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,17 +25,9 @@ class StartupViewModel(
 
     init {
         viewModelScope.launch {
-            if (settings == null) {
-                _destination.value = StartDestination.Home
-                return@launch
-            }
             val profile = runCatching { profiles.initialize() }.getOrNull()
-            if (profile == null) {
-                _destination.value = StartDestination.Home
-                return@launch
-            }
-            val complete = runCatching { settings.onboardingComplete(profile.id) }.getOrDefault(true)
-            _destination.value = if (complete) StartDestination.Home else StartDestination.Onboarding
+            val open = profile != null && !ProfileCompleteness.isIncomplete(profile)
+            _destination.value = if (open) StartDestination.Home else StartDestination.Onboarding
         }
     }
 }

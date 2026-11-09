@@ -43,6 +43,8 @@ import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.BuildConfig
 import io.github.tavantuan24.asalife.data.remote.BackendChatGateway
+import io.github.tavantuan24.asalife.data.remote.HttpScheduleInterpreter
+import io.github.tavantuan24.asalife.data.repository.RoomScheduleRepository
 import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
 import io.github.tavantuan24.asalife.data.repository.RoomChatHistoryStore
@@ -179,6 +181,12 @@ class AndroidAppContainer(
         notificationConsent = notificationConsent,
         nudgeScheduler = nudgeScheduler,
         nudgeSettings = nudgeSettings,
+        scheduleRepository = RoomScheduleRepository(database, timeEnvironment),
+        scheduleInterpreter = HttpScheduleInterpreter(
+            clientProvider = { chatClients.get() },
+            baseUrl = BuildConfig.CHAT_BACKEND_URL,
+            installId = { chatHistoryStore.installId() },
+        ),
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,

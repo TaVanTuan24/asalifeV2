@@ -157,6 +157,7 @@ val extractHostSqlite = tasks.register("extractHostSqlite") {
         val entry = when {
             os.contains("linux") && (arch == "amd64" || arch == "x86_64") -> "natives/linux_x64/libsqliteJni.so"
             os.contains("linux") && (arch.contains("aarch64") || arch.contains("arm64")) -> "natives/linux_arm64/libsqliteJni.so"
+            os.contains("windows") && (arch == "amd64" || arch == "x86_64") -> "natives/windows_x64/sqliteJni.dll"
             else -> error("Unsupported host for bundled SQLite extraction: $os $arch")
         }
         val jarFile = hostSqlite.singleFile
@@ -166,7 +167,7 @@ val extractHostSqlite = tasks.register("extractHostSqlite") {
             val zipEntry = zip.getEntry(entry)
                 ?: error("Missing $entry in " + jarFile.name)
             zip.getInputStream(zipEntry).use { input ->
-                destDir.resolve("libsqliteJni.so").outputStream().use { output -> input.copyTo(output) }
+                destDir.resolve(entry.substringAfterLast('/')).outputStream().use { output -> input.copyTo(output) }
             }
         }
     }
@@ -176,7 +177,8 @@ tasks.withType<Test>().configureEach {
     dependsOn(extractHostSqlite)
     val sqliteDir = layout.buildDirectory.dir("host-sqlite").get().asFile.absolutePath
     systemProperty("androidx.sqlite.driver.bundled.path", sqliteDir)
-    systemProperty("androidx.sqlite.driver.bundled.name", "libsqliteJni.so")
+    systemProperty("androidx.sqlite.driver.bundled.name",
+        if (System.getProperty("os.name").lowercase().contains("windows")) "sqliteJni.dll" else "libsqliteJni.so")
     systemProperty("asalife.sprites.blockLoads", "true")
 }
 

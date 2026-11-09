@@ -30,6 +30,7 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.home_menu
 import io.github.tavantuan24.asalife.resources.home_menu_close
 import io.github.tavantuan24.asalife.resources.inventory_title
+import io.github.tavantuan24.asalife.resources.schedule_title
 import io.github.tavantuan24.asalife.resources.title_alarms
 import io.github.tavantuan24.asalife.resources.title_settings
 import org.jetbrains.compose.resources.painterResource
@@ -40,12 +41,14 @@ fun HomeOverflowMenu(
     onOpenInventory: () -> Unit,
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSchedule: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val openLabel = stringResource(Res.string.home_menu)
     val closeLabel = stringResource(Res.string.home_menu_close)
     val inventoryLabel = stringResource(Res.string.inventory_title)
+    val scheduleLabel = stringResource(Res.string.schedule_title)
     val alarmLabel = stringResource(Res.string.title_alarms)
     val settingsLabel = stringResource(Res.string.title_settings)
     CloseOnBack(enabled = expanded) { expanded = false }
@@ -70,6 +73,16 @@ fun HomeOverflowMenu(
                 MoreGlyph(MaterialTheme.colorScheme.primary)
             }
             if (expanded) {
+                MenuDisc(
+                    label = scheduleLabel,
+                    tag = "open_schedule",
+                    onClick = {
+                        expanded = false
+                        onOpenSchedule()
+                    },
+                ) {
+                    CalendarGlyph(MaterialTheme.colorScheme.primary)
+                }
                 MenuDisc(
                     label = inventoryLabel,
                     tag = "open_inventory",

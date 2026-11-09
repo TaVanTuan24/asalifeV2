@@ -9,6 +9,7 @@ data class HomeSnapshotRow(
     val ageYears: Int?,
     val occupation: String?,
     val workSchedule: String?,
+    val nameProvided: Boolean,
     val coinBalance: Long,
     val equippedOutfitId: String?,
     val equippedOutfitName: String?,

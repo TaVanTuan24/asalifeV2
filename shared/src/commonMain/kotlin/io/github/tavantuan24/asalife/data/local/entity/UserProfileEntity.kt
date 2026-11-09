@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,4 +14,6 @@ data class UserProfileEntity(
     val ageYears: Int? = null,
     val occupation: String? = null,
     val workSchedule: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val nameProvided: Boolean = false,
 )

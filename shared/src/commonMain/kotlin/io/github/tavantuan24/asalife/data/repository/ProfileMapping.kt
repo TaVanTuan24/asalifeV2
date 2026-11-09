@@ -15,6 +15,7 @@ internal fun UserProfileEntity.toDomain(): UserProfile = UserProfile(
     ageYears = ageYears,
     occupation = occupation,
     workSchedule = workSchedule,
+    nameProvided = nameProvided,
 )
 
 internal fun NudgeStateEntity.toMemory(): NudgeMemory = NudgeMemory(
