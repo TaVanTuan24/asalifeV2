@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
@@ -21,6 +22,7 @@ import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.ami_cancel
 import io.github.tavantuan24.asalife.resources.ami_delete
@@ -64,6 +66,10 @@ fun AmiVoiceSettingsSection(
     onSourceTemplate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Settings stays on the legacy AsaTheme. Status colors exist only inside AsaV2Theme,
+    // so this section carries the surrounding light/dark choice across that boundary.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    AsaV2Theme(darkTheme = dark) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = AsaSpacing.md).testTag("settings_ami"),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
@@ -219,6 +225,7 @@ fun AmiVoiceSettingsSection(
                 singleLine = true,
             )
         }
+    }
     }
 }
 
