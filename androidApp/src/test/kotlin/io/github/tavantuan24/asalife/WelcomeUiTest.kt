@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife
 
 import android.provider.Settings
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpRect
@@ -89,7 +91,7 @@ class WelcomeUiTest {
     @Test
     fun explicitName_reachesHomeWithoutOtherAnswers() {
         waitForTag("welcome_expand_name")
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
         composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
@@ -104,7 +106,7 @@ class WelcomeUiTest {
     @Test
     fun explicitBan_isStoredAsProvided() {
         waitForTag("welcome_expand_name")
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Bạn")
         composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
         waitForTag("home_menu")
@@ -116,7 +118,7 @@ class WelcomeUiTest {
     fun nameAction_revealsInputAndRequestsFocusOnlyAfterTap() {
         waitForTag("welcome_expand_name")
         composeRule.onAllNodesWithTag("welcome_name").assertCountEquals(0)
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_name").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Focused))
@@ -125,7 +127,7 @@ class WelcomeUiTest {
     @Test
     fun imeDone_submitsVietnameseNameOnce() {
         waitForTag("welcome_expand_name")
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Nguyễn")
         composeRule.onNodeWithTag("welcome_name").performImeAction()
@@ -138,16 +140,16 @@ class WelcomeUiTest {
     @Test
     fun backFromExpandedName_keepsDraftThenBackCanExit() {
         waitForTag("welcome_expand_name")
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
         waitForTag("welcome_expand_name")
         assertFalse(composeRule.activity.isFinishing)
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").assertTextContains("Lan")
-        composeRule.onNodeWithTag("welcome_collapse_name").performScrollTo().performClick()
+        clickWhenReady("welcome_collapse_name")
         waitForTag("welcome_expand_name")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
@@ -165,7 +167,7 @@ class WelcomeUiTest {
     @Test
     fun activityRecreation_restoresExpandedNameAndText() {
         waitForTag("welcome_expand_name")
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Nguyễn")
         composeRule.activityRule.scenario.recreate()
         waitForTag("welcome_name")
@@ -183,7 +185,7 @@ class WelcomeUiTest {
             END
             """.trimIndent(),
         )
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
         composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
         waitForTag("welcome_save_error")
@@ -239,7 +241,7 @@ class WelcomeUiTest {
         waitForTag("welcome_continue")
         composeRule.onNodeWithText("Mình là Asa. Cùng làm ngày hôm nay nhẹ hơn nhé.").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNode(hasState("Chưa mở phần đặt tên")).assertIsDisplayed()
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithText("Bạn muốn Asa gọi là gì?").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNode(hasState("Đang mở phần đặt tên")).assertIsDisplayed()
         sql(
@@ -339,5 +341,25 @@ class WelcomeUiTest {
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
         error("Missing tag $tag")
+    }
+
+    /**
+     * Android performClick injects a touch at the node center. The welcome
+     * column is scrollable, so that touch can miss while the row is still
+     * settling. Invoke the click action once the control is actually enabled.
+     */
+    private fun clickWhenReady(tag: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            val ready = composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().any {
+                it.config.contains(SemanticsActions.OnClick)
+            }
+            if (!ready) continue
+            composeRule.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            return
+        }
+        error("Missing enabled action $tag")
     }
 }
