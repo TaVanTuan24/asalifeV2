@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -27,7 +28,9 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.HeldStartupApplication
 import io.github.tavantuan24.asalife.fixtures.ReducedMotionFreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.StartupLoadGate
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.net.Proxy
 import java.net.ProxySelector
@@ -55,6 +58,7 @@ class WelcomeUiTest {
 
     @After
     fun tearDown() {
+        StartupLoadGate.release()
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         runCatching { composeRule.activityRule.scenario.close() }
         app.deleteDatabaseDir()
@@ -201,13 +205,47 @@ class WelcomeUiTest {
     }
 
     @Test
+    @Config(sdk = [36], application = HeldStartupApplication::class, qualifiers = "w411dp-h891dp-mdpi")
     fun busyState_blocksDuplicateSubmitAndEdits() {
-        waitForTag("welcome_continue")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
-        composeRule.onNodeWithTag("welcome_continue").performClick()
+        // An unparked save finishes inside the first click, so a second click
+        // looks for a screen that has already left. Park Room and observe busy.
+        waitForTag("startup_loading")
+        StartupLoadGate.release()
+        waitForTag("welcome_expand_name")
+        clickWhenReady("welcome_expand_name")
+        waitForTag("welcome_name")
+        composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
+        sql("CREATE TABLE wp2_completion_writes(n INTEGER NOT NULL)")
+        sql("INSERT INTO wp2_completion_writes(n) VALUES (0)")
+        sql(
+            """
+            CREATE TRIGGER wp2_count_completion AFTER UPDATE OF onboardingComplete ON app_settings
+            BEGIN
+                UPDATE wp2_completion_writes SET n = n + 1;
+            END
+            """.trimIndent(),
+        )
+        StartupLoadGate.hold()
+        try {
+            composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+            waitForState("Đang lưu…")
+            composeRule.onNodeWithTag("welcome_continue").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled).not())
+            composeRule.onNodeWithTag("welcome_continue").performClick()
+            composeRule.onNodeWithTag("welcome_continue").performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNodeWithTag("welcome_name").assertIsNotEnabled()
+            runCatching { composeRule.onNodeWithTag("welcome_name").performTextInput("X") }
+            assertEquals("Lan", editableText("welcome_name"))
+            composeRule.onNodeWithTag("welcome_without_name").assertIsNotEnabled()
+            composeRule.onNodeWithTag("welcome_collapse_name").assertIsNotEnabled()
+            composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        } finally {
+            StartupLoadGate.release()
+        }
         waitForTag("home_menu")
+        assertEquals("Lan", profile()?.displayName)
+        assertEquals(true, profile()?.nameProvided)
         assertEquals(1, giftCount())
-        assertEquals(false, profile()?.nameProvided)
+        assertEquals(1L, completionWrites())
     }
 
     @Test
@@ -304,6 +342,20 @@ class WelcomeUiTest {
 
     private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
+    private fun waitForState(value: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        val matcher = hasState(value)
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing state $value")
+    }
+
+    private fun editableText(tag: String): String =
+        composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
     private fun profile() = runBlocking {
         ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().ownedContainer.database.profileDao().findProfile()
     }
@@ -330,6 +382,16 @@ class WelcomeUiTest {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         runBlocking {
             app.ownedContainer.database.useWriterConnection { it.execSQL(statement) }
+        }
+    }
+
+    private fun completionWrites(): Long = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        app.ownedContainer.database.useWriterConnection { connection ->
+            connection.usePrepared("SELECT n FROM wp2_completion_writes") { statement ->
+                check(statement.step())
+                statement.getLong(0)
+            }
         }
     }
 
