@@ -175,6 +175,15 @@ fun SettingsScreen(
     nudgesEnabled: Boolean? = null,
     onNudgesChange: (Boolean) -> Unit = {},
     nudgePermissionDenied: Boolean = false,
+    ami: AmiVoiceUiState? = null,
+    onAmiWifiOnly: (Boolean) -> Unit = {},
+    onAmiDownload: () -> Unit = {},
+    onAmiPause: () -> Unit = {},
+    onAmiResume: () -> Unit = {},
+    onAmiCancel: () -> Unit = {},
+    onAmiDelete: () -> Unit = {},
+    onAmiVoice: (AmiVoiceChoice) -> Unit = {},
+    onAmiSource: (String) -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     val clearedMessage = stringResource(Res.string.chat_delete_done)
@@ -285,6 +294,19 @@ fun SettingsScreen(
                     modelName = live2dModelName,
                     live2dAvailable = live2dAvailable,
                     onMode = onCharacterRenderMode,
+                )
+            }
+            if (ami != null) {
+                AmiVoiceSettingsSection(
+                    state = ami,
+                    onWifiOnly = onAmiWifiOnly,
+                    onDownload = onAmiDownload,
+                    onPause = onAmiPause,
+                    onResume = onAmiResume,
+                    onCancel = onAmiCancel,
+                    onDelete = onAmiDelete,
+                    onVoice = onAmiVoice,
+                    onSourceTemplate = onAmiSource,
                 )
             }
         },

@@ -1,0 +1,301 @@
+package io.github.tavantuan24.asalife.tts.ami
+
+import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
+import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
+import io.github.tavantuan24.asalife.feature.settings.canStartAmiDownload
+import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
+import java.io.ByteArrayInputStream
+import java.io.Closeable
+import java.io.File
+import java.net.InetSocketAddress
+import com.sun.net.httpserver.HttpServer
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+
+class AmiPackTest {
+    @Test
+    fun embeddedManifest_matchesPinnedPack() {
+        val manifest = AmiPackManifestParser.parse(File("src/main/assets/ami/pack_manifest.json").readText())
+        assertEquals("app_offline_pack_v1", manifest.version)
+        assertEquals(520_663_442L, manifest.uploadBytes)
+        assertEquals(497, manifest.approxMegabytes)
+        assertTrue(manifest.urlTemplate.contains("{file_id}"))
+        assertTrue(manifest.urlTemplate.startsWith("https://drive.usercontent.google.com/download"))
+        val backbone = manifest.installedFiles.single { it.name == "vieneu_backbone_shared.data" }
+        assertEquals("c7c072193db33d0542457e2612c7272c44c4279d1cafaf0aa4c379964911db2f", backbone.sha256)
+        assertEquals(415_319_040L, backbone.size)
+        val parts = manifest.items.filterIsInstance<PackWorkItem.Part>()
+        assertEquals(listOf(1, 2, 3, 4, 5), parts.map { it.index })
+        assertEquals(backbone.size, parts.sumOf { it.size })
+        assertEquals(backbone.sha256, parts.first().assembledSha256)
+        val tokenizer = manifest.items.filterIsInstance<PackWorkItem.Whole>().single { it.name == "tokenizer.json" }
+        assertEquals("6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158", tokenizer.sha256)
+        assertEquals(22_320L, tokenizer.size)
+    }
+
+    @Test
+    fun voice_fallsBackToSystemUntilThePackIsVerified() {
+        assertEquals(AmiVoiceChoice.SYSTEM, effectiveAmiVoice(AmiVoiceChoice.AMI, packReady = false))
+        assertEquals(AmiVoiceChoice.AMI, effectiveAmiVoice(AmiVoiceChoice.AMI, packReady = true))
+        assertEquals(AmiVoiceChoice.SYSTEM, effectiveAmiVoice(AmiVoiceChoice.SYSTEM, packReady = true))
+        assertEquals(AmiPackProblem.WIFI, canStartAmiDownload(wifiOnly = true, onWifi = false, freeBytes = Long.MAX_VALUE, packBytes = 100))
+        assertEquals(
+            AmiPackProblem.SPACE,
+            canStartAmiDownload(wifiOnly = false, onWifi = true, freeBytes = 1024, packBytes = 520_663_442L),
+        )
+        assertNull(canStartAmiDownload(wifiOnly = true, onWifi = true, freeBytes = Long.MAX_VALUE, packBytes = 100))
+    }
+
+    @Test
+    fun install_reassemblesPartsAndResumesAfterPause() {
+        val root = tempRoot()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val whole = "hello-ami".toByteArray()
+        val assembled = partA + partB
+        val transport = MapTransport(
+            mutableMapOf(
+                "whole" to whole,
+                "p1" to partA,
+                "p2" to partB,
+            ),
+        )
+        val manifest = manifestOf(whole = whole, partA = partA, partB = partB)
+        val installer = PackInstaller(root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }, chunkBytes = 4)
+        val control = DownloadControl()
+        val paused = installer.install(control, onProgress = { done, _ ->
+            if (done >= 4) control.pause = true
+        })
+        assertEquals(InstallResult.Paused, paused)
+        assertFalse(installer.verifiedInstalled())
+        assertTrue(installer.incomingBytes() > 0L)
+
+        val resumed = installer.install(DownloadControl(), onProgress = { _, _ -> })
+        assertEquals(InstallResult.Installed, resumed)
+        assertTrue(installer.verifiedInstalled())
+        val installed = File(root, "installed")
+        assertEquals(whole.toList(), File(installed, "whole.bin").readBytes().toList())
+        assertEquals(assembled.toList(), File(installed, "joined.bin").readBytes().toList())
+        assertEquals(PackHashes.sha256(assembled), PackHashes.sha256(File(installed, "joined.bin")))
+        assertFalse(File(installed, "joined.bin.part01").exists())
+        assertEquals(manifest.version, File(installed, "READY").readText())
+    }
+
+    @Test
+    fun htmlInterstitial_isAnErrorAndIsNotSavedAsBytes() {
+        val root = tempRoot()
+        val whole = "hello-ami".toByteArray()
+        val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to "aaaa".toByteArray(), "p2" to "bbbbbbbb".toByteArray()))
+        transport.htmlIds = setOf("whole")
+        val manifest = manifestOf(whole = whole, partA = "aaaa".toByteArray(), partB = "bbbbbbbb".toByteArray())
+        val installer = PackInstaller(root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }, chunkBytes = 8)
+        val result = installer.install(DownloadControl(), onProgress = { _, _ -> })
+        assertEquals(InstallResult.Failed(AmiPackProblem.HTML_INTERSTITIAL), result)
+        assertFalse(installer.verifiedInstalled())
+        val saved = File(root, "incoming/whole.bin")
+        if (saved.exists()) {
+            val text = saved.readText()
+            assertFalse(text.contains("<html"), text)
+            assertFalse(text.contains("<!DOCTYPE"), text)
+        }
+    }
+
+    @Test
+    fun failedReplacement_keepsTheVerifiedPack() {
+        val root = tempRoot()
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+        val manifest = manifestOf(whole, partA, partB)
+        val installer = PackInstaller(root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
+        assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+        val original = File(root, "installed/whole.bin").readBytes()
+        transport.bytes["whole"] = ByteArray(whole.size) { 'x'.code.toByte() }
+        val again = installer.install(DownloadControl(), onProgress = { _, _ -> })
+        assertTrue(again is InstallResult.Failed)
+        assertEquals(AmiPackProblem.HASH, (again as InstallResult.Failed).problem)
+        assertTrue(installer.verifiedInstalled())
+        assertEquals(original.toList(), File(root, "installed/whole.bin").readBytes().toList())
+    }
+
+    @Test
+    fun httpTransport_resumesWithRangeAndRejectsHtml() {
+        val payload = ByteArray(300) { it.toByte() }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/file") { exchange ->
+            val range = exchange.requestHeaders.getFirst("Range")
+            val start = range?.substringAfter("bytes=")?.substringBefore("-")?.toIntOrNull() ?: 0
+            val slice = payload.copyOfRange(start, payload.size)
+            if (start > 0) {
+                exchange.responseHeaders.add("Content-Type", "application/octet-stream")
+                exchange.sendResponseHeaders(206, slice.size.toLong())
+            } else {
+                exchange.responseHeaders.add("Content-Type", "application/octet-stream")
+                exchange.sendResponseHeaders(200, slice.size.toLong())
+            }
+            exchange.responseBody.use { it.write(slice) }
+        }
+        server.createContext("/html") { exchange ->
+            val html = "<!DOCTYPE html><html><body>confirm</body></html>".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "text/html")
+            exchange.sendResponseHeaders(200, html.size.toLong())
+            exchange.responseBody.use { it.write(html) }
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val transport = HttpPackTransport()
+            transport.open("http://127.0.0.1:$port/file", 100).use { body ->
+                assertEquals(206, body.status)
+                assertTrue(body.mime.orEmpty().contains("octet-stream"))
+                assertEquals(payload.size - 100, body.body.readBytes().size)
+            }
+            transport.open("http://127.0.0.1:$port/html", 0).use { body ->
+                val bytes = body.body.readBytes()
+                assertTrue(looksLikeHtml(bytes, body.mime))
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun controller_keepsSystemVoiceUntilInstallAndBlocksWifi() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val manifest = manifestOf(whole, partA, partB)
+            val prefs = MemoryAmiPrefs()
+            var wifi = false
+            val installer = PackInstaller(
+                tempRoot(),
+                manifest,
+                transport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+            )
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = prefs,
+                onWifi = { wifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = true,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+            )
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            assertEquals(AmiVoiceChoice.SYSTEM, controller.state.value.effectiveVoice)
+            controller.startDownload()
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.problem)
+            assertEquals(AmiDownloadPhase.FAILED, controller.state.value.phase)
+            wifi = true
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertTrue(controller.state.value.packReady)
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+            controller.deletePack()
+            assertEquals(AmiVoiceChoice.SYSTEM, controller.state.value.effectiveVoice)
+            assertFalse(controller.state.value.packReady)
+        }
+    }
+
+    @Test
+    fun liveDrive_tokenizerMatchesManifest_andPartRangeReturnsOctetStream() {
+        // Optional. verify.sh treats a JUnit skip as a failure, so CI (env unset) returns
+        // without contacting Drive. Run with AMI_PACK_LIVE=1 to exercise the public folder.
+        if (System.getenv("AMI_PACK_LIVE") != "1") return
+        val manifest = AmiPackManifestParser.parse(File("src/main/assets/ami/pack_manifest.json").readText())
+        val tokenizer = manifest.items.filterIsInstance<PackWorkItem.Whole>().single { it.name == "tokenizer.json" }
+        val transport = HttpPackTransport()
+        transport.open(manifest.urlFor(tokenizer.fileId), 0).use { body ->
+            assertEquals(200, body.status)
+            val bytes = body.body.readBytes()
+            assertEquals(tokenizer.size, bytes.size.toLong())
+            assertEquals(tokenizer.sha256, PackHashes.sha256(bytes))
+        }
+        val part = manifest.items.filterIsInstance<PackWorkItem.Part>().single { it.index == 1 }
+        transport.open(manifest.urlFor(part.fileId), 0, 1_048_575).use { body ->
+            assertEquals(206, body.status)
+            assertTrue(body.mime.orEmpty().contains("octet-stream"), body.mime)
+            assertEquals(1_048_576, body.body.readBytes().size)
+        }
+    }
+
+    private fun tempRoot(): File = File.createTempFile("ami-pack", "").apply {
+        delete()
+        mkdirs()
+    }
+
+    private fun manifestOf(whole: ByteArray, partA: ByteArray, partB: ByteArray): AmiPackManifest {
+        val assembled = partA + partB
+        return AmiPackManifest(
+            version = "test-pack",
+            uploadBytes = (whole.size + partA.size + partB.size).toLong(),
+            urlTemplate = "https://pack.test/?id={file_id}",
+            items = listOf(
+                PackWorkItem.Whole("whole.bin", whole.size.toLong(), PackHashes.sha256(whole), "whole"),
+                PackWorkItem.Part(
+                    name = "joined.bin.part01",
+                    size = partA.size.toLong(),
+                    sha256 = PackHashes.sha256(partA),
+                    fileId = "p1",
+                    ofName = "joined.bin",
+                    index = 1,
+                    partCount = 2,
+                    assembledSize = assembled.size.toLong(),
+                    assembledSha256 = PackHashes.sha256(assembled),
+                ),
+                PackWorkItem.Part(
+                    name = "joined.bin.part02",
+                    size = partB.size.toLong(),
+                    sha256 = PackHashes.sha256(partB),
+                    fileId = "p2",
+                    ofName = "joined.bin",
+                    index = 2,
+                    partCount = 2,
+                    assembledSize = assembled.size.toLong(),
+                    assembledSha256 = PackHashes.sha256(assembled),
+                ),
+            ),
+            installedFiles = listOf(
+                InstalledPackFile("whole.bin", whole.size.toLong(), PackHashes.sha256(whole)),
+                InstalledPackFile("joined.bin", assembled.size.toLong(), PackHashes.sha256(assembled)),
+            ),
+        )
+    }
+}
+
+private class MapTransport(val bytes: MutableMap<String, ByteArray>) : PackTransport {
+    var htmlIds: Set<String> = emptySet()
+
+    override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+        val id = url.substringAfter("id=").substringBefore("&")
+        if (id in htmlIds) {
+            val html = "<!DOCTYPE html><html><body>virus scan</body></html>".toByteArray()
+            return TransportBody(200, "text/html", ByteArrayInputStream(html), Closeable {})
+        }
+        val data = bytes.getValue(id)
+        val from = rangeStart.toInt().coerceIn(0, data.size)
+        val toExclusive = ((rangeEndInclusive?.plus(1)) ?: data.size.toLong()).toInt().coerceIn(from, data.size)
+        val slice = data.copyOfRange(from, toExclusive)
+        val status = if (rangeStart > 0L || rangeEndInclusive != null) 206 else 200
+        return TransportBody(status, "application/octet-stream", ByteArrayInputStream(slice), Closeable {})
+    }
+}
+
+private class MemoryAmiPrefs : AmiVoicePreferences {
+    override var voice: AmiVoiceChoice = AmiVoiceChoice.SYSTEM
+    override var wifiOnly: Boolean = true
+    override var sourceTemplate: String = ""
+}

@@ -16,3 +16,12 @@ Settings shows the Live2D copyright line. Original artwork in
 `art/asalife_assets_v3/` is separate; see `docs/ART_LICENSE.md`.
 
 How to install Core, switch models, and export Asa is in `docs/live2d.md`.
+
+## Offline Ami voice pack
+
+The optional on-device voice downloads official VieNeu-TTS-v3-Turbo ONNX weights
+and MOSS-Audio-Tokenizer-Nano-ONNX decode artifacts. Both are Apache-2.0.
+The pinned file list, checksums, and license notes live in
+`androidApp/src/main/assets/ami/pack_manifest.json`. The pack itself is not
+inside the APK. Settings explains the fallback to the system voice. See
+`docs/ami-offline-voice.md`.

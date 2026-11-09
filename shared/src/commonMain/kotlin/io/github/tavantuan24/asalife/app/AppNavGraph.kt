@@ -54,6 +54,7 @@ import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardScreen
@@ -515,6 +516,12 @@ fun AppNavGraph(
                     container.characterRenderer.isAvailable()
                 }
                 val live2dModelName = container.characterRenderer.preferredModel()?.displayName
+                val amiSettings = container.amiVoice
+                val amiState = if (amiSettings == null) {
+                    null
+                } else {
+                    amiSettings.state.collectAsStateWithLifecycle().value
+                }
                 if (repository == null) {
                     SettingsScreen(
                         soundEnabled = true,
@@ -531,6 +538,15 @@ fun AppNavGraph(
                         onChatDeleteHistory = { chatViewModel?.deleteHistory() },
                         chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
                         chatHistoryCleared = chatViewModel?.historyCleared,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -572,6 +588,15 @@ fun AppNavGraph(
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                     )
                 }
                 }

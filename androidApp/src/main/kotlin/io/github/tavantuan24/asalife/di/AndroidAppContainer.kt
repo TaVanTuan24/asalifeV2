@@ -53,6 +53,7 @@ import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
+import io.github.tavantuan24.asalife.tts.ami.AmiVoiceController
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
@@ -111,6 +112,10 @@ class AndroidAppContainer(
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
     val speechEngine: SpeechEngine = speechEngineImpl
+    val amiVoiceController: AmiVoiceController? = AmiVoiceController.create(
+        context.applicationContext,
+        showSourceField = BuildConfig.DEBUG,
+    )
     private val chatClients = AndroidChatClients()
     val chatHistoryStore = RoomChatHistoryStore(
         database = database,
@@ -187,6 +192,7 @@ class AndroidAppContainer(
             baseUrl = BuildConfig.CHAT_BACKEND_URL,
             installId = { chatHistoryStore.installId() },
         ),
+        amiVoice = amiVoiceController,
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,
@@ -203,6 +209,7 @@ class AndroidAppContainer(
     )
 
     override fun close() {
+        amiVoiceController?.close()
         speechEngineImpl.shutdown()
         chatClients.close()
         soundPlayer.release()
