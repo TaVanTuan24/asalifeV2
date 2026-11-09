@@ -325,6 +325,7 @@
     <string name="nudges_title">Nhắc ngẫu nhiên</string>
     <string name="nudges_body">Thỉnh thoảng Asa nhắc uống nước hoặc rủ bạn kể chuyện. Thời điểm chỉ gần đúng, không đúng từng phút. Mặc định tắt.</string>
     <string name="nudges_denied">Chưa có quyền thông báo nên nhắc đang tắt. App vẫn dùng bình thường.</string>
+    <string name="ds_saving">Đang lưu…</string>
     <string name="ami_section_title">Giọng Ami (offline)</string>
     <string name="ami_section_body">Tải gói giọng để Asa đọc trên máy. Nếu chưa tải, tải lỗi, gói hỏng hoặc máy không chạy được, Asa vẫn dùng giọng hệ thống.</string>
     <string name="ami_size">Dung lượng: khoảng %1$d MB</string>

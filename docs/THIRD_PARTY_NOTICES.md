@@ -17,6 +17,16 @@ Settings shows the Live2D copyright line. Original artwork in
 
 How to install Core, switch models, and export Asa is in `docs/live2d.md`.
 
+## Be Vietnam Pro
+
+The design system bundles Be Vietnam Pro 400, 500, and 600. Copyright Be Vietnam Pro Project Authors. The license is the [SIL Open Font License 1.1](third_party/fonts/be-vietnam-pro/OFL.txt).
+
+| Copy | Location |
+| --- | --- |
+| Source license and provenance | `third_party/fonts/be-vietnam-pro/OFL.txt`, `third_party/fonts/be-vietnam-pro/SOURCE.md` |
+| Runtime license | `shared/src/commonMain/composeResources/files/licenses/be_vietnam_pro/OFL.txt` |
+| Runtime fonts | `shared/src/commonMain/composeResources/font/be_vietnam_pro_regular.ttf`, `be_vietnam_pro_medium.ttf`, `be_vietnam_pro_semibold.ttf` |
+
 ## Offline Ami voice pack
 
 The optional on-device voice downloads official VieNeu-TTS-v3-Turbo ONNX weights

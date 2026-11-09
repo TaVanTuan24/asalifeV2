@@ -37,10 +37,13 @@ class MainActivity : ComponentActivity() {
         val app = application as AsaLifeApplication
         val container = app.appContainer
         (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
-        (app.ownedContainer.overlayPermissions as? AndroidOverlayPermissions)?.host = this
-        val consent = app.ownedContainer.notificationConsent
-        consent.launcher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            consent.onResult(granted)
+        val owned = app.realContainerOrNull()
+        (owned?.overlayPermissions as? AndroidOverlayPermissions)?.host = this
+        val consent = owned?.notificationConsent
+        if (consent != null) {
+            consent.launcher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                consent.onResult(granted)
+            }
         }
         deliverRoute(intent)
         deliverChat(intent)
@@ -69,7 +72,8 @@ class MainActivity : ComponentActivity() {
     fun deliverRoute(intent: Intent?) {
         val route = BubbleRoutes.parse(intent?.getStringExtra(BubbleRoutes.EXTRA)) ?: return
         val app = application as? AsaLifeApplication ?: return
-        app.ownedContainer.overlayRouteRequests.value = route
+        val owned = app.realContainerOrNull() ?: return
+        owned.overlayRouteRequests.value = route
         intent?.removeExtra(BubbleRoutes.EXTRA)
     }
 
@@ -77,7 +81,7 @@ class MainActivity : ComponentActivity() {
         val app = application as? AsaLifeApplication
         val permissions = app?.appContainer?.alarmPermissions as? AndroidAlarmPermissions
         if (permissions?.host === this) permissions.host = null
-        val overlay = app?.ownedContainer?.overlayPermissions as? AndroidOverlayPermissions
+        val overlay = app?.realContainerOrNull()?.overlayPermissions as? AndroidOverlayPermissions
         if (overlay?.host === this) overlay.host = null
         scope.cancel()
         super.onDestroy()

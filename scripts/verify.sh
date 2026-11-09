@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Host verification for AsaLife through Sprint 9 weekly schedule.
-# Honors an existing JAVA_HOME and ANDROID_HOME. Fills them only when unset.
+# Honors a working JAVA_HOME and ANDROID_HOME. A set-but-missing path
+# falls back to the machine-local JDK 21 and Android SDK.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if [[ -z "${JAVA_HOME:-}" && -x "${HOME}/.local/opt/jdk21/bin/java" ]]; then
+if [[ ! -x "${JAVA_HOME:-}/bin/java" && -x "${HOME}/.local/opt/jdk21/bin/java" ]]; then
   export JAVA_HOME="${HOME}/.local/opt/jdk21"
 fi
-if [[ -z "${ANDROID_HOME:-}" && -d "${HOME}/android-sdk" ]]; then
+if [[ ! -d "${ANDROID_HOME:-}" && -d "${HOME}/android-sdk" ]]; then
   export ANDROID_HOME="${HOME}/android-sdk"
+fi
+if [[ -n "${ANDROID_HOME:-}" && ! -d "${ANDROID_SDK_ROOT:-}" ]]; then
+  export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 fi
 if [[ -n "${JAVA_HOME:-}" ]]; then
   export PATH="${JAVA_HOME}/bin:${PATH}"
@@ -301,10 +305,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 324:
-    problems.append(f"shared tests {shared_n} < 324")
-if app_n < 162:
-    problems.append(f"androidApp tests {app_n} < 162")
+if shared_n < 330:
+    problems.append(f"shared tests {shared_n} < 330")
+if app_n < 190:
+    problems.append(f"androidApp tests {app_n} < 190")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))
