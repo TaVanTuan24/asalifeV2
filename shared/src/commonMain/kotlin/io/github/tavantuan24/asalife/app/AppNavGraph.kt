@@ -36,7 +36,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import io.github.tavantuan24.asalife.domain.model.ProfileCompleteness
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
@@ -56,12 +55,15 @@ import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
-import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardScreen
-import io.github.tavantuan24.asalife.feature.onboarding.OnboardingWizardViewModel
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.feature.onboarding.ProfileForm
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
+import io.github.tavantuan24.asalife.feature.onboarding.StartupScreen
 import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
-import io.github.tavantuan24.asalife.feature.onboarding.WizardEntry
+import io.github.tavantuan24.asalife.feature.onboarding.WelcomeScreen
+import io.github.tavantuan24.asalife.feature.onboarding.WelcomeViewModel
+import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,38 +93,35 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = destination.isTab()
-    val gateProfile by container.profileRepository.observeProfile()
-        .collectAsStateWithLifecycle(initialValue = null)
-    LaunchedEffect(destination, gateProfile?.nameProvided, gateProfile?.gender, gateProfile?.ageYears, gateProfile?.occupation) {
-        val profile = gateProfile ?: return@LaunchedEffect
-        if (!ProfileCompleteness.isIncomplete(profile)) return@LaunchedEffect
-        val current = runCatching { container.profileRepository.initialize() }.getOrNull() ?: profile
-        if (!ProfileCompleteness.isIncomplete(current)) return@LaunchedEffect
-        val allowed = destination?.hasRoute<Onboarding>() == true ||
-            destination?.hasRoute<Startup>() == true ||
-            destination?.hasRoute<ProfileWizard>() == true
-        if (allowed) return@LaunchedEffect
-        navController.navigate(Onboarding) {
-            popUpTo(navController.graph.id) { inclusive = true }
-            launchSingleTop = true
+    val overlayRoute by container.overlayRoutes.collectAsStateWithLifecycle()
+    val chatRequest by container.chatOpens.collectAsStateWithLifecycle()
+    LaunchedEffect(overlayRoute, chatRequest, backStackEntry?.id) {
+        val homeReady = runCatching { navController.getBackStackEntry<Home>() }.isSuccess
+        if (!homeReady) return@LaunchedEffect
+        val route = container.overlayRoutes.value
+        if (route != null) {
+            val handled = when (route) {
+                BubbleRoutes.HOME -> {
+                    navController.popBackStack(Home, inclusive = false)
+                    true
+                }
+                BubbleRoutes.QUESTS -> {
+                    navController.navigate(Quests) { launchSingleTop = true }
+                    true
+                }
+                BubbleRoutes.ALARMS -> {
+                    navController.navigate(Alarms) { launchSingleTop = true }
+                    true
+                }
+                else -> false
+            }
+            if (handled && container.overlayRoutes.value == route) {
+                container.overlayRoutes.value = null
+            }
         }
-    }
-    LaunchedEffect(container) {
-        container.chatOpens.collect { request ->
-            if (request == null) return@collect
+        if (container.chatOpens.value != null) {
             val onHome = navController.currentBackStackEntry?.destination?.hasRoute<Home>() == true
             if (!onHome) navController.popBackStack(Home, inclusive = false)
-        }
-    }
-    LaunchedEffect(container) {
-        container.overlayRoutes.collect { route ->
-            when (route) {
-                BubbleRoutes.HOME -> navController.popBackStack(Home, inclusive = false)
-                BubbleRoutes.QUESTS -> navController.navigate(Quests) { launchSingleTop = true }
-                BubbleRoutes.ALARMS -> navController.navigate(Alarms) { launchSingleTop = true }
-                else -> return@collect
-            }
-            container.overlayRoutes.value = null
         }
     }
     Scaffold(
@@ -151,72 +150,71 @@ fun AppNavGraph(
         ) {
             composable<Startup> {
                 val viewModel = viewModel { StartupViewModel(container.profileRepository, container.settingsRepository) }
-                val destination by viewModel.destination.collectAsStateWithLifecycle()
+                val startDestination by viewModel.destination.collectAsStateWithLifecycle()
                 var routed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(destination) {
-                    if (routed || destination == StartDestination.Loading) return@LaunchedEffect
+                LaunchedEffect(startDestination) {
+                    if (routed) return@LaunchedEffect
+                    if (startDestination != StartDestination.Home && startDestination != StartDestination.Onboarding) return@LaunchedEffect
                     routed = true
-                    val route = if (destination == StartDestination.Onboarding) Onboarding else Home
+                    val route = if (startDestination == StartDestination.Onboarding) Onboarding else Home
                     navController.navigate(route) {
                         popUpTo(Startup) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
-                Box(Modifier.fillMaxSize().testTag("startup_loading"))
+                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                    StartupScreen(
+                        destination = startDestination,
+                        onRetry = viewModel::retry,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             composable<Onboarding> { entry ->
-                WizardDestination(
-                    container = container,
-                    savedState = entry.savedStateHandle,
-                    entryMode = WizardEntry.FIRST_RUN,
-                    onFinished = {
-                        navController.navigate(Home) {
-                            popUpTo(Onboarding) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onLeave = { navController.popBackStack() },
-                )
-            }
-            composable<ProfileWizard> { entry ->
-                WizardDestination(
-                    container = container,
-                    savedState = entry.savedStateHandle,
-                    entryMode = WizardEntry.COMPLETE_PROFILE,
-                    onFinished = { navController.popBackStack() },
-                    onLeave = { navController.popBackStack() },
-                )
-            }
-            composable<ProfileEditor> { entry ->
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ProfileFormViewModel(
-                        container.profileRepository,
-                        finishOnboarding = false,
-                        allowSkip = false,
+                    WelcomeViewModel(
+                        profiles = container.profileRepository,
+                        settings = container.settingsRepository,
                         savedState = entry.savedStateHandle,
                     )
                 }
-                val revision by viewModel.revision.collectAsStateWithLifecycle()
-                LaunchedEffect(viewModel) {
-                    viewModel.finished.collect { navController.popBackStack() }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                var leftWelcome by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(state.completed) {
+                    if (!state.completed || leftWelcome) return@LaunchedEffect
+                    leftWelcome = true
+                    navController.navigate(Home) {
+                        popUpTo(Onboarding) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
-                DetailScreen(
-                    title = stringResource(Res.string.profile_editor_title),
-                    body = stringResource(Res.string.onboarding_body),
+                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                    WelcomeScreen(
+                        state = state,
+                        onExpandName = viewModel::expandName,
+                        onCollapseName = viewModel::collapseName,
+                        onNameChange = viewModel::onNameChange,
+                        onContinue = viewModel::continueToApp,
+                        onContinueWithoutName = viewModel::continueWithoutName,
+                        onRetryInitialization = viewModel::retryInitialization,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            composable<ProfileWizard> { entry ->
+                ProfileEditorDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    onFinished = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },
-                    modifier = Modifier.fillMaxSize(),
-                    extra = {
-                        io.github.tavantuan24.asalife.feature.onboarding.ProfileForm(
-                            draft = viewModel.draft,
-                            errors = viewModel.errors,
-                            onDraftChange = viewModel::onDraftChange,
-                            onSave = viewModel::save,
-                            showFallbackAffordance = !viewModel.nameProvided,
-                            confirmFallbackName = viewModel.confirmFallbackName,
-                            onConfirmFallbackName = viewModel::onConfirmFallbackName,
-                            modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
-                        )
-                    },
+                )
+            }
+            composable<ProfileEditor> { entry ->
+                ProfileEditorDestination(
+                    container = container,
+                    savedState = entry.savedStateHandle,
+                    onFinished = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable<Home> { entry ->
@@ -301,7 +299,7 @@ fun AppNavGraph(
                     onChatStopSpeech = chatViewModel::stopSpeech,
                     profileIncomplete = profileIncomplete,
                     onCompleteProfile = {
-                        navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                        navController.navigate(ProfileEditor) {
                             launchSingleTop = true
                         }
                     },
@@ -565,7 +563,7 @@ fun AppNavGraph(
                         showProfile = true,
                         profileIncomplete = profileIncomplete,
                         onOpenProfile = {
-                            navController.navigate(if (profileIncomplete) ProfileWizard else ProfileEditor) {
+                            navController.navigate(ProfileEditor) {
                                 launchSingleTop = true
                             }
                         },
@@ -620,30 +618,45 @@ fun AppNavGraph(
 }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
-private fun WizardDestination(
+private fun ProfileEditorDestination(
     container: AppContainer,
     savedState: androidx.lifecycle.SavedStateHandle,
-    entryMode: WizardEntry,
     onFinished: () -> Unit,
-    onLeave: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val viewModel = viewModel {
-        OnboardingWizardViewModel(container.profileRepository, savedState, entryMode)
+        ProfileFormViewModel(
+            container.profileRepository,
+            finishOnboarding = false,
+            allowSkip = false,
+            savedState = savedState,
+        )
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val revision by viewModel.revision.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.finished.collect { onFinished() }
     }
-    OnboardingWizardScreen(
-        state = state,
-        onText = viewModel::onText,
-        onGender = viewModel::onGender,
-        onNext = viewModel::next,
-        onPrevious = viewModel::previous,
-        consumesBack = viewModel.consumesSystemBack(),
-        onSystemBack = viewModel::onSystemBack,
+    DetailScreen(
+        title = stringResource(Res.string.profile_editor_title),
+        body = stringResource(Res.string.onboarding_body),
+        onBack = onBack,
         modifier = Modifier.fillMaxSize(),
+        extra = {
+            ProfileForm(
+                draft = viewModel.draft,
+                errors = viewModel.errors,
+                onDraftChange = viewModel::onDraftChange,
+                onSave = viewModel::save,
+                showFallbackAffordance = !viewModel.nameProvided,
+                confirmFallbackName = viewModel.confirmFallbackName,
+                onConfirmFallbackName = viewModel::onConfirmFallbackName,
+                saving = saving,
+                saveFailed = saveFailed,
+                modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
+            )
+        },
     )
 }
 

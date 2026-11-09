@@ -64,7 +64,7 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
     )
 
     var databaseDir: File? = null
-        private set
+        protected set
 
     override fun createContainer(): AndroidAppContainer {
         val dir = databaseDir ?: Files.createTempDirectory("asalife-ui").toFile().also { databaseDir = it }

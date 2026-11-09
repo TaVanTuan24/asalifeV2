@@ -3,16 +3,20 @@ package io.github.tavantuan24.asalife.feature.onboarding
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.model.NameEdit
 import io.github.tavantuan24.asalife.domain.model.ProfileDraft
 import io.github.tavantuan24.asalife.domain.model.ProfileFieldError
 import io.github.tavantuan24.asalife.domain.model.ProfileSaveResult
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.model.settingsFormPatch
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -32,8 +36,11 @@ class ProfileFormViewModel(
         private set
     private val _revision = MutableStateFlow(0)
     val revision = _revision
+    private val _saving = MutableStateFlow(false)
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
     private var baseline: UserProfile? = null
-    private var saving = false
     private val _finished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val finished: SharedFlow<Unit> = _finished.asSharedFlow()
 
@@ -57,6 +64,7 @@ class ProfileFormViewModel(
     fun onDraftChange(value: ProfileDraft) {
         draft = value
         errors = emptySet()
+        _saveFailed.value = false
         writeDraft()
         _revision.value += 1
     }
@@ -69,48 +77,55 @@ class ProfileFormViewModel(
     }
 
     fun save() {
-        if (saving) return
-        val missing = buildSet {
-            if (draft.gender == null) add(ProfileFieldError.GENDER_REQUIRED)
-            if (draft.ageText.isBlank()) add(ProfileFieldError.AGE_INVALID)
-            if (draft.occupation.isBlank()) add(ProfileFieldError.OCCUPATION_BLANK)
+        if (_saving.value) return
+        val current = baseline ?: return
+        val built = settingsFormPatch(current, draft, confirmFallbackName)
+        val patch = if (draft.displayName.isBlank() && !confirmFallbackName) {
+            built.copy(name = NameEdit.Omit)
+        } else {
+            built
         }
-        if (missing.isNotEmpty()) {
-            errors = missing
-            _revision.value += 1
-            return
-        }
-        val current = baseline
-        saving = true
+        _saving.value = true
+        _saveFailed.value = false
         viewModelScope.launch {
             try {
-                val result = if (confirmFallbackName && current != null) {
-                    profiles.saveProfilePatch(settingsFormPatch(current, draft, confirmFallback = true), finishOnboarding)
-                } else {
-                    profiles.saveProfile(draft, finishOnboarding)
-                }
-                when (result) {
-                    is ProfileSaveResult.Saved -> _finished.tryEmit(Unit)
+                when (val result = profiles.saveProfilePatch(patch, finishOnboarding)) {
+                    is ProfileSaveResult.Saved -> {
+                        _saveFailed.value = false
+                        _finished.tryEmit(Unit)
+                    }
                     is ProfileSaveResult.Rejected -> {
                         errors = result.errors
+                        _saveFailed.value = false
                         _revision.value += 1
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                _saveFailed.value = true
+                _revision.value += 1
             } finally {
-                saving = false
+                _saving.value = false
             }
         }
     }
 
     fun skip() {
-        if (!allowSkip || saving) return
-        saving = true
+        if (!allowSkip || _saving.value) return
+        _saving.value = true
+        _saveFailed.value = false
         viewModelScope.launch {
             try {
                 profiles.skipOnboarding()
                 _finished.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                _saveFailed.value = true
+                _revision.value += 1
             } finally {
-                saving = false
+                _saving.value = false
             }
         }
     }

@@ -5,12 +5,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.app.ChatOpenRequest
+import io.github.tavantuan24.asalife.app.ProfileWizard
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.MissingAgeApplication
+import io.github.tavantuan24.asalife.fixtures.Room12UnfinishedApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,28 +44,111 @@ class OnboardingNavigationTest {
     }
 
     @Test
-    fun backOnFirstQuestion_finishesTheActivity() {
-        waitForTag("onboarding_next")
-        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
+    fun freshInstall_backFromCollapsedWelcome_exitsWithoutCompleting() {
+        waitForTag("welcome_continue")
         composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
+        if (!composeRule.activity.isFinishing) {
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            ShadowLooper.idleMainLooper()
+            composeRule.waitForIdle()
+        }
         assertTrue(composeRule.activity.isFinishing)
+        assertEquals(false, onboardingComplete())
     }
 
     @Test
-    @Config(
-        sdk = [36],
-        application = FreshInstallApplication::class,
-        qualifiers = "w411dp-h891dp-xxhdpi",
-        fontScale = 2.0f,
-    )
-    fun largeFont_canReachNext() {
-        waitForTag("onboarding_next")
-        composeRule.onNodeWithTag("onboarding_next").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithTag("onboarding_skip").assertCountEquals(0)
-        assertFalse(composeRule.activity.isFinishing)
+    @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun completedIncompleteProfile_visitsTabsAndSettingsWithoutRedirect() {
+        waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_house").performClick()
+        composeRule.onNodeWithTag("tab_home").performClick()
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
+        waitForTag("settings_profile")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        composeRule.activityRule.scenario.recreate()
+        waitForTag("settings_profile")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(sdk = [36], application = Room12UnfinishedApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun room12User_withUnfinishedOldWizard_opensHomeDirectly() {
+        waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        val stored = runBlocking {
+            ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().ownedContainer.database.profileDao().findProfile()
+        }
+        assertEquals(false, stored?.nameProvided)
+        assertEquals(true, onboardingComplete())
+    }
+
+    @Test
+    fun welcomeCompletionAndRecreation_doNotDuplicateHomeOrRestoreWelcome() {
+        waitForTag("welcome_continue")
+        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        waitForTag("home_menu")
+        composeRule.activityRule.scenario.recreate()
+        waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        assertEquals(1, giftCount())
+    }
+
+    @Test
+    @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun profileWizardCompatibilityRoute_opensOptionalEditorAndReturns() {
+        waitForTag("home_menu")
+        composeRule.runOnUiThread {
+            composeRule.activity.navController?.navigate(ProfileWizard)
+        }
+        waitForTag("onboarding_save")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        waitForTag("home_menu")
+        composeRule.onAllNodesWithTag("onboarding_save").assertCountEquals(0)
+    }
+
+    @Test
+    fun pendingBubbleAndChatEntry_waitForHomeAndConsumeOnce() {
+        waitForTag("welcome_continue")
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        app.appContainer.overlayRoutes.value = BubbleRoutes.ALARMS
+        app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("welcome_root").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("alarm_status").assertCountEquals(0)
+        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        waitForTag("home_menu")
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
+        composeRule.waitForIdle()
+        assertEquals(null, app.appContainer.overlayRoutes.value)
+        assertEquals(null, app.appContainer.chatOpens.value)
+        app.appContainer.overlayRoutes.value = BubbleRoutes.QUESTS
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        waitForTag("tab_quests")
+        assertEquals(null, app.appContainer.overlayRoutes.value)
+    }
+
+    private fun onboardingComplete(): Boolean = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        val id = app.ownedContainer.database.profileDao().findProfile()!!.id
+        app.ownedContainer.database.settingsDao().onboardingComplete(id) == true
+    }
+
+    private fun giftCount(): Int = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        val id = app.ownedContainer.database.profileDao().findProfile()!!.id
+        app.ownedContainer.database.walletDao().history(id).count { it.type == "GIFT" }
     }
 
     private fun waitForTag(tag: String) {
@@ -66,6 +158,6 @@ class OnboardingNavigationTest {
             composeRule.waitForIdle()
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
-        error("Missing tag $tag")
+        error("Missing tag " + tag)
     }
 }

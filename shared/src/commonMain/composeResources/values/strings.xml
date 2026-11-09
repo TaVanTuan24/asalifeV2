@@ -254,7 +254,7 @@
     <string name="shop_insufficient_reason">Chưa đủ xu để mua %1$s</string>
     <string name="shop_food_count">×%1$s</string>
     <string name="onboarding_title">Chào bạn</string>
-    <string name="onboarding_body">Cho Asa biết một chút về bạn. Bạn có thể điền sau và sửa trong Cài đặt.</string>
+    <string name="onboarding_body">Thông tin thêm không bắt buộc. Bạn có thể sửa bất kỳ lúc nào.</string>
     <string name="onboarding_skip">Điền sau</string>
     <string name="onboarding_save">Lưu</string>
     <string name="onboarding_next">Tiếp</string>
@@ -318,7 +318,7 @@
     <string name="profile_error_occupation">Nghề tối đa 80 ký tự.</string>
     <string name="profile_error_schedule">Lịch làm tối đa 120 ký tự.</string>
     <string name="profile_banner">Hồ sơ chưa đủ. Bấm để hoàn thiện.</string>
-    <string name="profile_settings_complete">Hoàn thiện hồ sơ</string>
+    <string name="profile_settings_complete">Thông tin thêm · Không bắt buộc</string>
     <string name="profile_settings_edit">Sửa hồ sơ</string>
     <string name="profile_editor_title">Hồ sơ</string>
     <string name="profile_section">Hồ sơ</string>
@@ -326,4 +326,24 @@
     <string name="nudges_body">Thỉnh thoảng Asa nhắc uống nước hoặc rủ bạn kể chuyện. Thời điểm chỉ gần đúng, không đúng từng phút. Mặc định tắt.</string>
     <string name="nudges_denied">Chưa có quyền thông báo nên nhắc đang tắt. App vẫn dùng bình thường.</string>
     <string name="ds_saving">Đang lưu…</string>
+    <string name="welcome_brand">AsaLife</string>
+    <string name="welcome_intro">Mình là Asa. Cùng làm ngày hôm nay nhẹ hơn nhé.</string>
+    <string name="welcome_value_time">Nhìn lịch và báo thức.</string>
+    <string name="welcome_value_task">Hoàn thành một việc nhỏ.</string>
+    <string name="welcome_value_space">Có một góc riêng cùng Asa.</string>
+    <string name="welcome_continue">Vào cùng Asa</string>
+    <string name="welcome_name_first">Đặt tên trước</string>
+    <string name="welcome_name_heading">Bạn muốn Asa gọi là gì?</string>
+    <string name="welcome_name_label">Tên Asa gọi bạn · Không bắt buộc</string>
+    <string name="welcome_name_hint">Có thể đặt sau hoặc sửa trong Cài đặt.</string>
+    <string name="welcome_name_placeholder">Tên của bạn</string>
+    <string name="welcome_name_later">Để tên sau</string>
+    <string name="welcome_without_name">Vào không đặt tên</string>
+    <string name="welcome_name_expanded">Đang mở phần đặt tên</string>
+    <string name="welcome_name_collapsed">Chưa mở phần đặt tên</string>
+    <string name="welcome_save_error">Chưa lưu được. Tên bạn nhập vẫn được giữ. Thử lại nhé.</string>
+    <string name="welcome_without_name_error">Chưa lưu được bước bắt đầu. Bạn thử lại nhé.</string>
+    <string name="startup_loading">Đang mở AsaLife…</string>
+    <string name="startup_read_error">Chưa đọc được dữ liệu trên máy. Bạn thử lại nhé.</string>
+    <string name="startup_retry">Thử mở lại</string>
 </resources>

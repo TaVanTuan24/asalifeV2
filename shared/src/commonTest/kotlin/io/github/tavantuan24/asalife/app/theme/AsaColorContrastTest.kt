@@ -97,6 +97,23 @@ class AsaColorContrastTest {
         }
     }
 
+    @Test
+    fun welcomeInputAndErrorStates_lightAndDark_meetContrastRequirements() {
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            listOf(scheme.surface, scheme.background).forEach { base ->
+                text(scheme.onSurface, base, "welcome input")
+                text(scheme.onSurfaceVariant, base, "welcome placeholder")
+                text(scheme.error, base, "welcome error label")
+                nonText(scheme.outline, base, "welcome outline")
+                nonText(scheme.primary, base, "welcome focus")
+                nonText(scheme.error, base, "welcome error border")
+            }
+            text(scheme.primary, scheme.surface, "welcome focused label")
+            text(semantic.error.onContainer, semantic.error.container, "welcome inline error")
+            nonText(semantic.error.onContainer, semantic.error.container, "welcome error glyph")
+        }
+    }
+
     private fun text(foreground: Color, background: Color, name: String) {
         val ratio = contrastRatio(foreground, background)
         assertTrue(ratio >= 4.5, "$name contrast $ratio")
