@@ -126,6 +126,7 @@ class WelcomeUiTest {
     fun imeDone_submitsVietnameseNameOnce() {
         waitForTag("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().performClick()
+        waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Nguyễn")
         composeRule.onNodeWithTag("welcome_name").performImeAction()
         waitForTag("home_menu")

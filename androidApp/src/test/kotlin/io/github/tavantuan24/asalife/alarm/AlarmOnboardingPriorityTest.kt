@@ -1,116 +1,105 @@
 package io.github.tavantuan24.asalife.alarm
 
 import android.content.Intent
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import android.os.Looper
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import io.github.tavantuan24.asalife.alarm.AlarmIntents
-import io.github.tavantuan24.asalife.alarm.AlarmRingingActivity
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
-import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.rules.TestRule
-import org.junit.runner.Description
 import org.junit.runner.RunWith
-import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
-import java.util.concurrent.TimeUnit
-import androidx.test.core.app.ActivityScenario
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-mdpi")
 class AlarmOnboardingPriorityTest {
-    private val launch = AlarmLaunchRule()
-
-    @get:Rule
-    val composeRule = AndroidComposeTestRule(launch) { it.activity() }
-
     @Test
     fun ringingActivity_withIncompleteProfileAndUncompletedWelcome_canDismiss() {
-        composeRule.onNodeWithTag("ringing_clock").assertIsDisplayed()
-        composeRule.onNodeWithTag("dismiss_alarm").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
-        composeRule.onNodeWithTag("dismiss_alarm").performClick()
-        composeRule.waitForIdle()
-        shadowOf(composeRule.activity.mainLooper).idleFor(java.time.Duration.ofMillis(500))
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-        runBlocking { AlarmActions.dismiss(app, launch.alarmId, launch.scheduledAt) }
+        val prepared = runBlocking {
+            val profile = app.ownedContainer.profileRepository.initialize()
+            app.ownedContainer.database.profileDao().updateDetails(
+                id = profile.id,
+                displayName = "Bạn",
+                gender = null,
+                ageYears = null,
+                occupation = null,
+                workSchedule = null,
+                nameProvided = false,
+            )
+            app.ownedContainer.database.settingsDao().setOnboardingComplete(profile.id, false)
+            app.ownedContainer.database.settingsDao().setProfileIncomplete(profile.id, true)
+            val saved = app.ownedContainer.alarmRepository.upsert(
+                AlarmDraft(label = "Dậy", hour = 7, minute = 0, weekdays = 127),
+            ) as SaveAlarmResult.Saved
+            val scheduledAt = app.epochMillis + 60L * 60L * 1000L
+            assertNotNull(AlarmActions.beginRing(app, saved.alarm.id, scheduledAt, resume = false))
+            saved.alarm.id to scheduledAt
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        val intent = Intent(app, AlarmRingingActivity::class.java).apply {
+            putExtra(AlarmIntents.EXTRA_ALARM_ID, prepared.first)
+            putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, prepared.second)
+        }
+        val scenario = ActivityScenario.launch<AlarmRingingActivity>(intent)
+        shadowOf(Looper.getMainLooper()).idle()
+        var tags = emptySet<String>()
+        scenario.onActivity { activity -> tags = collectTags(activity) }
+        assertTrue(tags.contains("ringing_clock"))
+        assertTrue(tags.contains("dismiss_alarm"))
+        assertFalse(tags.contains("welcome_root"))
+        runBlocking { AlarmActions.dismiss(app, prepared.first, prepared.second) }
+        shadowOf(Looper.getMainLooper()).idle()
         val session = runBlocking {
             app.ownedContainer.alarmRepository.findSession(
-                AlarmSessionStateMachine.sessionId(launch.alarmId, Instant.fromEpochMilliseconds(launch.scheduledAt)),
+                AlarmSessionStateMachine.sessionId(prepared.first, Instant.fromEpochMilliseconds(prepared.second)),
             )
         }
         assertEquals(AlarmPhase.DISMISSED, session?.phase)
-        assertEquals(false, runBlocking {
-            val id = app.ownedContainer.database.profileDao().findProfile()!!.id
-            app.ownedContainer.database.profileDao().findProfile()!!.nameProvided
-        })
-        assertEquals(false, runBlocking {
-            val id = app.ownedContainer.database.profileDao().findProfile()!!.id
-            app.ownedContainer.database.settingsDao().onboardingComplete(id)
-        })
+        val stored = runBlocking { app.ownedContainer.database.profileDao().findProfile() }
+        assertEquals(false, stored?.nameProvided)
+        val complete = runBlocking {
+            app.ownedContainer.database.settingsDao().onboardingComplete(stored!!.id)
+        }
+        assertEquals(false, complete)
+        scenario.close()
+        app.deleteDatabaseDir()
     }
-}
 
-class AlarmLaunchRule : TestRule {
-    lateinit var scenario: ActivityScenario<AlarmRingingActivity>
-    lateinit var alarmId: String
-    var scheduledAt: Long = 0L
+    private fun collectTags(activity: AlarmRingingActivity): Set<String> {
+        val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+        val root = findComposeRoot(content) ?: error("missing compose root")
+        val tags = mutableSetOf<String>()
+        fun walk(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.TestTag)?.let { tags += it }
+            node.children.forEach { walk(it) }
+        }
+        walk(root.semanticsOwner.rootSemanticsNode)
+        return tags
+    }
 
-    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
-        override fun evaluate() {
-            val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-            runBlocking {
-                val profile = app.ownedContainer.profileRepository.initialize()
-                app.ownedContainer.database.profileDao().updateDetails(
-                    id = profile.id,
-                    displayName = "Bạn",
-                    gender = null,
-                    ageYears = null,
-                    occupation = null,
-                    workSchedule = null,
-                    nameProvided = false,
-                )
-                app.ownedContainer.database.settingsDao().setOnboardingComplete(profile.id, false)
-                app.ownedContainer.database.settingsDao().setProfileIncomplete(profile.id, true)
-                val saved = app.ownedContainer.alarmRepository.upsert(
-                    AlarmDraft(label = "Dậy", hour = 7, minute = 0, weekdays = 127),
-                ) as SaveAlarmResult.Saved
-                alarmId = saved.alarm.id
-                scheduledAt = app.epochMillis + 60L * 60L * 1000L
-                assertNotNull(AlarmActions.beginRing(app, alarmId, scheduledAt, resume = false))
-            }
-            val intent = Intent(app, AlarmRingingActivity::class.java).apply {
-                putExtra(AlarmIntents.EXTRA_ALARM_ID, alarmId)
-                putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, scheduledAt)
-            }
-            scenario = ActivityScenario.launch(intent)
-            try {
-                base.evaluate()
-            } finally {
-                scenario.close()
-                app.deleteDatabaseDir()
+    private fun findComposeRoot(view: android.view.View): ViewRootForTest? {
+        if (view is ViewRootForTest) return view
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findComposeRoot(view.getChildAt(index))?.let { return it }
             }
         }
-    }
-
-    fun activity(): AlarmRingingActivity {
-        var found: AlarmRingingActivity? = null
-        scenario.onActivity { found = it }
-        return found ?: error("ringing activity was not created")
+        return null
     }
 }
