@@ -547,6 +547,7 @@ fun AppNavGraph(
                         onAmiDelete = { amiSettings?.deletePack() },
                         onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -597,6 +598,7 @@ fun AppNavGraph(
                         onAmiDelete = { amiSettings?.deletePack() },
                         onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
                     )
                 }
                 }

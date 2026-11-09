@@ -146,6 +146,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.ktor.client.core)
     implementation(libs.serialization.json)
+    implementation(libs.onnxruntime.android)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
     implementation(libs.work.runtime)

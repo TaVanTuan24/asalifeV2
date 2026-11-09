@@ -184,6 +184,7 @@ fun SettingsScreen(
     onAmiDelete: () -> Unit = {},
     onAmiVoice: (AmiVoiceChoice) -> Unit = {},
     onAmiSource: (String) -> Unit = {},
+    onAmiBenchmark: () -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     val clearedMessage = stringResource(Res.string.chat_delete_done)
@@ -307,6 +308,7 @@ fun SettingsScreen(
                     onDelete = onAmiDelete,
                     onVoice = onAmiVoice,
                     onSourceTemplate = onAmiSource,
+                    onBenchmark = onAmiBenchmark,
                 )
             }
         },

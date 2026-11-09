@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.ami_benchmark
 import io.github.tavantuan24.asalife.resources.ami_cancel
 import io.github.tavantuan24.asalife.resources.ami_delete
 import io.github.tavantuan24.asalife.resources.ami_disabled
@@ -58,6 +59,7 @@ fun AmiVoiceSettingsSection(
     onDelete: () -> Unit,
     onVoice: (AmiVoiceChoice) -> Unit,
     onSourceTemplate: (String) -> Unit,
+    onBenchmark: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().testTag("settings_ami")) {
@@ -193,6 +195,14 @@ fun AmiVoiceSettingsSection(
                 modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_ami_disabled"),
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+        if (state.showBenchmark) {
+            TextButton(
+                onClick = onBenchmark,
+                modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_ami_benchmark"),
+            ) {
+                Text(stringResource(Res.string.ami_benchmark))
+            }
         }
         if (state.showSourceField) {
             OutlinedTextField(

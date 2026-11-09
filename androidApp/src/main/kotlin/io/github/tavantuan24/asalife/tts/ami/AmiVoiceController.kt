@@ -65,6 +65,7 @@ class AmiVoiceController(
     private val onWifi: () -> Boolean,
     private val freeBytes: () -> Long,
     private val showSourceField: Boolean,
+    private val benchmarkRun: () -> Unit = {},
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AmiVoiceSettings {
@@ -141,7 +142,10 @@ class AmiVoiceController(
         val running = job
         scope.launch {
             running?.join()
-            withContext(dispatcher) { installer.deleteAll() }
+            withContext(dispatcher) {
+                AmiEngines.close()
+                installer.deleteAll()
+            }
             preferences.voice = AmiVoiceChoice.SYSTEM
             publish()
         }
@@ -156,6 +160,13 @@ class AmiVoiceController(
     override fun setSourceTemplate(template: String) {
         preferences.sourceTemplate = template
         publish()
+    }
+
+    override fun benchmark() {
+        scope.launch(dispatcher) {
+            runCatching { benchmarkRun() }
+                .onFailure { error -> Log.w(TAG, "benchmark failed", error) }
+        }
     }
 
     fun close() {
@@ -197,6 +208,7 @@ class AmiVoiceController(
             problem = problem,
             showSourceField = showSourceField,
             sourceTemplate = preferences.sourceTemplate,
+            showBenchmark = showSourceField && ready,
         )
     }
 
@@ -224,6 +236,14 @@ class AmiVoiceController(
                     onWifi = { app.isOnWifi() },
                     freeBytes = { StatFs(root.absolutePath).availableBytes },
                     showSourceField = showSourceField,
+                    benchmarkRun = {
+                        val started = System.nanoTime()
+                        val raw = AmiEngines.synthesize(app, "Chào bạn!") { false }
+                        val audio = C4FinalProcessor.process(raw, C4FinalProcessor.SAMPLE_RATE)
+                        val seconds = audio.size / C4FinalProcessor.SAMPLE_RATE.toDouble()
+                        val rtf = if (seconds > 0.0) (System.nanoTime() - started) / 1_000_000_000.0 / seconds else 0.0
+                        Log.i(TAG, "benchmark chars=9 dur_s=$seconds rtf=$rtf samples=${audio.size}")
+                    },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                 )
             } catch (error: Exception) {

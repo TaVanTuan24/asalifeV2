@@ -1,0 +1,20 @@
+{
+  "sr": 48000,
+  "n_in": 24000,
+  "dc_in": 0.006844650990173317,
+  "deess_max_gr_db": 3.0,
+  "deess_mean_gr_db": 1.384913711400404,
+  "deess_pct_active": 91.87083333333334,
+  "lufs_in": -14.593297525510604,
+  "gain_db": -1.289151782838296,
+  "limiter_max_gr_db": 1.716475467856806,
+  "limited_samples": 2651,
+  "limited_pct": 11.045833333333333,
+  "lufs_out": -16.007290519842698,
+  "tp_out_dbtp": -1.2002902030944824,
+  "peak_out_dbfs": -1.2203341722488403,
+  "clip_out": 0,
+  "limiter_ceil_used_dbtp": -1.2,
+  "n_out": 24000,
+  "dc_out": -0.00023324838548433036
+}

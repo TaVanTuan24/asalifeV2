@@ -1,0 +1,600 @@
+package io.github.tavantuan24.asalife.tts.ami
+
+import ai.onnxruntime.OnnxJavaType
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.util.Log
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+import kotlin.random.Random
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * VieNeu-TTS v3 Turbo ONNX loop (vieneu 3.8.3 `OnnxV3LiteEngine`), fp32, no watermark.
+ * Sessions stay on CPU by default. XNNPACK or NNAPI are optional because the
+ * autoregressive KV cache is copied every step; either can be slower than CPU.
+ */
+class OnnxAmiEngine private constructor(
+    private val env: OrtEnvironment,
+    private val prefill: OrtSession,
+    private val decode: OrtSession,
+    private val acoustic: OrtSession,
+    private val codec: OrtSession,
+    private val text: VietnameseSpeechText,
+    private val tokenizer: PhonemeTokenizer,
+    private val weights: Weights,
+    private val cfg: ModelConfig,
+    private val anchor: FloatArray,
+    private val threads: Int,
+    private val provider: String,
+) {
+    fun synthesize(text: String, cancelled: () -> Boolean = { false }, random: Random = Random.Default): FloatArray {
+        if (cancelled()) return FloatArray(0)
+        val phonemes = this.text.phonemize(text)
+        if (phonemes.isBlank()) throw IllegalStateException("empty phonemes")
+        val phoneIds = tokenizer.encode(phonemes)
+        val rows = promptRows(phoneIds)
+        val embeds = embed(rows, anchor)
+        val prompt = prefill(embeds)
+        var hidden = prompt.hidden
+        var pastK = prompt.keys
+        var pastV = prompt.values
+        val history = Array(cfg.nVq) { ChannelWindow(64) }
+        val frames = ArrayList<IntArray>()
+        val limit = min(300, maxFrames(phonemes))
+        for (step in 0 until limit) {
+            if (cancelled()) return FloatArray(0)
+            val frame = acousticFrame(hidden, history, random)
+            frames += frame.codes
+            if (frame.eos) break
+            val slot = IntArray(cfg.nVq + 1) { cfg.audioPad }
+            slot[0] = cfg.speechStart
+            for (channel in frame.codes.indices) slot[channel + 1] = frame.codes[channel]
+            val stepEmbed = embed(arrayOf(slot), anchor)
+            val next = decode(stepEmbed, prompt.promptLength + step, pastK, pastV)
+            hidden = next.hidden
+            pastK = next.keys
+            pastV = next.values
+        }
+        if (frames.isEmpty()) throw IllegalStateException("no audio frames")
+        Log.i(TAG, "ami frames=${frames.size} provider=$provider threads=$threads")
+        return decodeCodec(frames)
+    }
+
+    fun close() {
+        prefill.close()
+        decode.close()
+        acoustic.close()
+        codec.close()
+    }
+
+    private fun promptRows(phoneIds: IntArray): Array<IntArray> {
+        val textIds = IntArray(phoneIds.size + 3)
+        textIds[0] = cfg.styleId
+        textIds[1] = cfg.textStart
+        phoneIds.copyInto(textIds, 2)
+        textIds[textIds.lastIndex] = cfg.textEnd
+        return Array(textIds.size) { index ->
+            IntArray(cfg.nVq + 1) { cfg.audioPad }.also { it[0] = textIds[index] }
+        }
+    }
+
+    private fun embed(rows: Array<IntArray>, anchor: FloatArray): FloatArray {
+        val hidden = cfg.hidden
+        val out = FloatArray(rows.size * hidden)
+        for (rowIndex in rows.indices) {
+            val base = rowIndex * hidden
+            val textRow = weights.text[rows[rowIndex][0]]
+            for (h in 0 until hidden) out[base + h] = textRow[h]
+            for (channel in 0 until cfg.nVq) {
+                val id = rows[rowIndex][channel + 1]
+                if (id == cfg.audioPad) continue
+                val audio = weights.audio[channel][id]
+                for (h in 0 until hidden) out[base + h] += audio[h]
+            }
+            for (h in 0 until hidden) out[base + h] += anchor[h]
+        }
+        return out
+    }
+
+    private fun prefill(embeds: FloatArray): CacheStep {
+        val steps = embeds.size / cfg.hidden
+        val feeds = HashMap<String, OnnxTensor>()
+        val result = try {
+            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()))
+            prefill.run(feeds)
+        } finally {
+            feeds.values.forEach { it.close() }
+        }
+        result.use {
+            val hidden = lastTime(it[0] as OnnxTensor)
+            val keys = Array(cfg.layers) { index -> copyTensor(it[1 + index] as OnnxTensor) }
+            val values = Array(cfg.layers) { index -> copyTensor(it[1 + cfg.layers + index] as OnnxTensor) }
+            return CacheStep(hidden, keys, values, steps)
+        }
+    }
+
+    private fun decode(embeds: FloatArray, position: Int, pastK: Array<TensorCopy>, pastV: Array<TensorCopy>): CacheStep {
+        val feeds = HashMap<String, OnnxTensor>()
+        val result = try {
+            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, 1, cfg.hidden.toLong()))
+            feeds["position_ids"] = longTensor(longArrayOf(position.toLong()), longArrayOf(1, 1))
+            for (index in pastK.indices) {
+                feeds["past_k_$index"] = fromCopy(pastK[index])
+                feeds["past_v_$index"] = fromCopy(pastV[index])
+            }
+            decode.run(feeds)
+        } finally {
+            feeds.values.forEach { it.close() }
+        }
+        result.use {
+            val hidden = vector(it[0] as OnnxTensor)
+            val keys = Array(cfg.layers) { index -> copyTensor(it[1 + index] as OnnxTensor) }
+            val values = Array(cfg.layers) { index -> copyTensor(it[1 + cfg.layers + index] as OnnxTensor) }
+            return CacheStep(hidden, keys, values, 0)
+        }
+    }
+
+    private fun acousticFrame(hidden: FloatArray, history: Array<ChannelWindow>, random: Random): AcousticFrame {
+        val cond = hidden
+        val start = weights.text[cfg.speechStart]
+        val token = FloatArray(cfg.hidden * 2)
+        cond.copyInto(token, 0)
+        start.copyInto(token, cfg.hidden)
+        var pastK = zeroLocal()
+        var pastV = zeroLocal()
+        var out = acousticStep(token, longArrayOf(0, 1), pastK, pastV)
+        pastK = out.keys[0]
+        pastV = out.values[0]
+        val slot0 = timeSlice(out.raw, 0)
+        val codes = IntArray(cfg.nVq)
+        codes[0] = sampleChannel(timeSlice(out.raw, 1), 0, history, random)
+        for (channel in 1 until cfg.nVq) {
+            val emb = weights.audio[channel - 1][codes[channel - 1]]
+            out = acousticStep(emb, longArrayOf((channel + 1).toLong()), pastK, pastV)
+            pastK = out.keys[0]
+            pastV = out.values[0]
+            codes[channel] = sampleChannel(timeSlice(out.raw, 0), channel, history, random)
+        }
+        val textLogits = matmul(slot0, weights.text)
+        val eos = argmax(textLogits) == cfg.speechEnd
+        return AcousticFrame(codes, eos)
+    }
+
+    private fun acousticStep(token: FloatArray, positions: LongArray, pastK: TensorCopy, pastV: TensorCopy): AcousticOut {
+        val steps = positions.size
+        val feeds = HashMap<String, OnnxTensor>()
+        val result = try {
+            feeds["token_emb"] = tensor(token, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()))
+            feeds["position_ids"] = longTensor(positions, longArrayOf(1, steps.toLong()))
+            feeds["past_k_0"] = fromCopy(pastK)
+            feeds["past_v_0"] = fromCopy(pastV)
+            acoustic.run(feeds)
+        } finally {
+            feeds.values.forEach { it.close() }
+        }
+        result.use {
+            val raw = copyTensor(it[0] as OnnxTensor)
+            return AcousticOut(raw, arrayOf(copyTensor(it[1] as OnnxTensor)), arrayOf(copyTensor(it[2] as OnnxTensor)))
+        }
+    }
+
+    private fun sampleChannel(vec: FloatArray, channel: Int, history: Array<ChannelWindow>, random: Random): Int {
+        val logits = FloatArray(weights.audioVocab)
+        val table = weights.audio[channel]
+        for (id in table.indices) {
+            var sum = 0f
+            val row = table[id]
+            for (h in row.indices) sum += vec[h] * row[h]
+            logits[id] = sum
+        }
+        val code = sample(logits, history[channel].codes(), random)
+        history[channel].add(code)
+        return code
+    }
+
+    private fun sample(logits: FloatArray, previous: IntArray, random: Random): Int {
+        val scores = logits.copyOf()
+        if (previous.isNotEmpty()) {
+            for (id in previous) {
+                val value = scores[id]
+                scores[id] = if (value < 0f) value * 1.2f else value / 1.2f
+            }
+        }
+        for (i in scores.indices) scores[i] = scores[i] / 0.8f
+        val top = topIndices(scores, 25)
+        val probs = softmax(FloatArray(top.size) { scores[top[it]] })
+        var keep = 0.0
+        var passed = false
+        for (i in probs.indices) {
+            if (passed) probs[i] = 0f
+            keep += probs[i]
+            if (!passed && keep - probs[i] >= 0.95f) {
+                probs[i] = 0f
+                passed = true
+            }
+        }
+        var sum = 0.0
+        for (p in probs) sum += p
+        if (sum <= 0.0) return top[0]
+        var cursor = random.nextDouble() * sum
+        for (i in probs.indices) {
+            cursor -= probs[i]
+            if (cursor <= 0.0) return top[i]
+        }
+        return top[top.lastIndex]
+    }
+
+    private fun decodeCodec(frames: List<IntArray>): FloatArray {
+        val time = frames.size
+        val codes = IntArray(time * cfg.nVq)
+        for (t in frames.indices) {
+            for (c in 0 until cfg.nVq) codes[t * cfg.nVq + c] = frames[t][c]
+        }
+        val feeds = HashMap<String, OnnxTensor>()
+        val result = try {
+            feeds["audio_codes"] = intTensor(codes, longArrayOf(1, time.toLong(), cfg.nVq.toLong()))
+            feeds["audio_code_lengths"] = intTensor(intArrayOf(time), longArrayOf(1))
+            codec.run(feeds)
+        } finally {
+            feeds.values.forEach { it.close() }
+        }
+        result.use {
+            val audio = it[0] as OnnxTensor
+            val shape = audio.info.shape
+            val data = audio.floats()
+            val channels = if (shape.size >= 2) shape[1].toInt() else 1
+            val length = if (shape.size >= 3) shape[2].toInt() else data.remaining() / channels
+            val mono = FloatArray(length)
+            val values = FloatArray(data.remaining())
+            data.get(values)
+            for (sample in 0 until length) {
+                var sum = 0f
+                for (channel in 0 until channels) sum += values[channel * length + sample]
+                mono[sample] = sum / channels
+            }
+            return mono
+        }
+    }
+
+    private fun zeroLocal(): TensorCopy = TensorCopy(longArrayOf(1, cfg.localHeads.toLong(), 0, cfg.localHeadDim.toLong()), FloatArray(0))
+
+    private fun tensor(data: FloatArray, shape: LongArray): OnnxTensor {
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.asFloatBuffer().put(data)
+        buffer.rewind()
+        return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.FLOAT)
+    }
+
+    private fun longTensor(data: LongArray, shape: LongArray): OnnxTensor {
+        val buffer = ByteBuffer.allocateDirect(data.size * 8).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.asLongBuffer().put(data)
+        buffer.rewind()
+        return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.INT64)
+    }
+
+    private fun intTensor(data: IntArray, shape: LongArray): OnnxTensor {
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.asIntBuffer().put(data)
+        buffer.rewind()
+        return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.INT32)
+    }
+
+    private fun fromCopy(copy: TensorCopy): OnnxTensor = tensor(copy.data, copy.shape)
+
+    private fun copyTensor(tensor: OnnxTensor): TensorCopy {
+        val shape = tensor.info.shape
+        val buffer = tensor.floats()
+        val data = FloatArray(buffer.remaining())
+        buffer.get(data)
+        return TensorCopy(shape, data)
+    }
+
+    private fun vector(tensor: OnnxTensor): FloatArray {
+        val data = copyTensor(tensor).data
+        return data.copyOfRange(data.size - cfg.hidden, data.size)
+    }
+
+    private fun lastTime(tensor: OnnxTensor): FloatArray = vector(tensor)
+
+    private fun timeSlice(tensor: TensorCopy, time: Int): FloatArray {
+        val hidden = cfg.hidden
+        val start = time * hidden
+        return tensor.data.copyOfRange(start, start + hidden)
+    }
+
+    private class CacheStep(val hidden: FloatArray, val keys: Array<TensorCopy>, val values: Array<TensorCopy>, val promptLength: Int)
+    private class AcousticOut(val raw: TensorCopy, val keys: Array<TensorCopy>, val values: Array<TensorCopy>)
+    private class AcousticFrame(val codes: IntArray, val eos: Boolean)
+    private class TensorCopy(val shape: LongArray, val data: FloatArray)
+
+    companion object {
+        private const val TAG = "AmiOnnx"
+
+        fun load(context: Context, packDir: File, providerName: String = "cpu"): OnnxAmiEngine {
+            val env = OrtEnvironment.getEnvironment()
+            val processors = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+            val threads = min(4, max(1, processors / 2))
+            val options = OrtSession.SessionOptions()
+            options.setIntraOpNumThreads(threads)
+            options.setInterOpNumThreads(1)
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            options.addConfigEntry("session.intra_op.allow_spinning", "0")
+            val provider = applyProvider(options, providerName, threads)
+            fun session(name: String) = env.createSession(File(packDir, name).absolutePath, options)
+            val cfg = ModelConfig.read(File(packDir, "config.json").readText())
+            val weights = Weights.read(Npy.readNpz(File(packDir, "vieneu_v3_heads.npz").readBytes()), cfg)
+            val centroid = context.assets.open("ami/c4_centroid.f32").readBytes()
+            val speaker = FloatArray(192)
+            ByteBuffer.wrap(centroid).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(speaker)
+            val text = VietnameseSpeechText.load(context.assets.open("ami/vi_lexicon.tsv").bufferedReader().readText())
+            val tokenizer = PhonemeTokenizer.parse(File(packDir, "tokenizer.json").readText())
+            Log.i(TAG, "loaded ami onnx provider=$provider threads=$threads")
+            return OnnxAmiEngine(
+                env = env,
+                prefill = session("vieneu_prefill.onnx"),
+                decode = session("vieneu_decode_step.onnx"),
+                acoustic = session("vieneu_acoustic_cached.onnx"),
+                codec = session("moss_audio_tokenizer_decode_full.onnx"),
+                text = text,
+                tokenizer = tokenizer,
+                weights = weights,
+                cfg = cfg,
+                anchor = weights.anchor(speaker),
+                threads = threads,
+                provider = provider,
+            )
+        }
+
+        private fun applyProvider(options: OrtSession.SessionOptions, name: String, threads: Int): String {
+            return try {
+                when (name) {
+                    "xnnpack" -> {
+                        options.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+                        "xnnpack"
+                    }
+                    "nnapi" -> {
+                        options.addNnapi()
+                        "nnapi"
+                    }
+                    else -> "cpu"
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "ort provider $name unavailable, using cpu", error)
+                "cpu"
+            }
+        }
+    }
+}
+
+private class ChannelWindow(private val window: Int) {
+    private val seen = HashMap<Int, Int>()
+    private val order = ArrayDeque<Int>()
+
+    fun add(code: Int) {
+        seen[code] = (seen[code] ?: 0) + 1
+        if (window > 0) {
+            order.addLast(code)
+            if (order.size > window) {
+                val old = order.removeFirst()
+                val count = seen[old] ?: 0
+                if (count <= 1) seen.remove(old) else seen[old] = count - 1
+            }
+        }
+    }
+
+    fun codes(): IntArray = seen.keys.toIntArray()
+}
+
+private class ModelConfig(
+    val nVq: Int,
+    val hidden: Int,
+    val layers: Int,
+    val localHeads: Int,
+    val localHeadDim: Int,
+    val audioPad: Int,
+    val textStart: Int,
+    val textEnd: Int,
+    val speechStart: Int,
+    val speechEnd: Int,
+    val styleId: Int,
+) {
+    companion object {
+        fun read(json: String): ModelConfig {
+            val root = Json.parseToJsonElement(json).jsonObject
+            fun num(name: String) = root.getValue(name).jsonPrimitive.int
+            val hidden = num("hidden_size")
+            val heads = root["local_num_attention_heads"]?.jsonPrimitive?.int ?: 8
+            return ModelConfig(
+                nVq = num("n_vq"),
+                hidden = hidden,
+                layers = num("num_hidden_layers"),
+                localHeads = heads,
+                localHeadDim = hidden / heads,
+                audioPad = num("audio_pad_token_id"),
+                textStart = num("text_prompt_start_token_id"),
+                textEnd = num("text_prompt_end_token_id"),
+                speechStart = num("speech_generation_start_token_id"),
+                speechEnd = num("speech_generation_end_token_id"),
+                styleId = root["default_style_token_id"]?.jsonPrimitive?.int ?: 16,
+            )
+        }
+    }
+}
+
+private class Weights(
+    val text: Array<FloatArray>,
+    val audio: Array<Array<FloatArray>>,
+    val audioVocab: Int,
+    val xvecW: Array<FloatArray>,
+    val xvecB: FloatArray,
+    val lnW: FloatArray,
+    val lnB: FloatArray,
+    val lnEps: Float,
+) {
+    fun anchor(speaker: FloatArray): FloatArray {
+        val hidden = xvecB.size
+        val projected = FloatArray(hidden)
+        for (row in 0 until hidden) {
+            var sum = xvecB[row]
+            val weights = xvecW[row]
+            for (column in speaker.indices) sum += speaker[column] * weights[column]
+            projected[row] = sum
+        }
+        var mean = 0f
+        for (v in projected) mean += v
+        mean /= projected.size
+        var variance = 0f
+        for (v in projected) {
+            val d = v - mean
+            variance += d * d
+        }
+        variance /= projected.size
+        val scale = 1f / sqrt(variance + lnEps)
+        return FloatArray(hidden) { index -> ((projected[index] - mean) * scale) * lnW[index] + lnB[index] }
+    }
+
+    companion object {
+        fun read(npz: Map<String, NpyArray>, cfg: ModelConfig): Weights {
+            fun matrix(name: String, rows: Int, cols: Int): Array<FloatArray> {
+                val flat = npz.getValue(name).floats
+                return Array(rows) { row -> flat.copyOfRange(row * cols, (row + 1) * cols) }
+            }
+            val audioFlat = npz.getValue("audio_emb").floats
+            val audio = Array(cfg.nVq) { channel ->
+                Array(1024) { id ->
+                    val start = (channel * 1024 + id) * cfg.hidden
+                    audioFlat.copyOfRange(start, start + cfg.hidden)
+                }
+            }
+            return Weights(
+                text = matrix("text_emb", npz.getValue("text_emb").shape[0], cfg.hidden),
+                audio = audio,
+                audioVocab = 1024,
+                xvecW = matrix("xvec_w", cfg.hidden, 192),
+                xvecB = npz.getValue("xvec_b").floats,
+                lnW = npz.getValue("xvec_ln_w").floats,
+                lnB = npz.getValue("xvec_ln_b").floats,
+                lnEps = npz.getValue("xvec_ln_eps").floats[0],
+            )
+        }
+    }
+}
+
+private fun topIndices(scores: FloatArray, k: Int): IntArray {
+    return scores.indices.sortedByDescending { scores[it] }.take(k).toIntArray()
+}
+
+private fun softmax(values: FloatArray): FloatArray {
+    var max = Float.NEGATIVE_INFINITY
+    for (v in values) if (v > max) max = v
+    var sum = 0.0
+    val out = FloatArray(values.size)
+    for (i in values.indices) {
+        val e = exp((values[i] - max).toDouble())
+        out[i] = e.toFloat()
+        sum += e
+    }
+    for (i in out.indices) out[i] = (out[i] / sum).toFloat()
+    return out
+}
+
+private fun argmax(values: FloatArray): Int {
+    var best = 0
+    for (i in 1 until values.size) if (values[i] > values[best]) best = i
+    return best
+}
+
+private fun matmul(vec: FloatArray, rows: Array<FloatArray>): FloatArray {
+    val out = FloatArray(rows.size)
+    for (i in rows.indices) {
+        var sum = 0f
+        val row = rows[i]
+        for (h in vec.indices) sum += vec[h] * row[h]
+        out[i] = sum
+    }
+    return out
+}
+
+private fun OnnxTensor.floats(): FloatBuffer = getFloatBuffer()
+
+object AmiEngines {
+    private val lock = Any()
+    private var engine: OnnxAmiEngine? = null
+    private var loadedFrom: String? = null
+
+    fun synthesize(context: Context, text: String, cancelled: () -> Boolean): FloatArray {
+        val dir = File(context.applicationContext.filesDir, "ami-voice/installed")
+        val current = synchronized(lock) {
+            val path = dir.absolutePath
+            if (engine == null || loadedFrom != path) {
+                engine?.close()
+                val provider = context.applicationContext
+                    .getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
+                    .getString("ort_provider", "cpu")
+                    .orEmpty()
+                    .ifBlank { "cpu" }
+                OnnxAmiEngine.load(context.applicationContext, dir, provider).also {
+                    engine = it
+                    loadedFrom = path
+                }
+            } else {
+                engine!!
+            }
+        }
+        return current.synthesize(text, cancelled)
+    }
+
+    fun close() {
+        synchronized(lock) {
+            engine?.close()
+            engine = null
+            loadedFrom = null
+        }
+    }
+}
+
+private fun maxFrames(phonemes: String): Int {
+    val stripped = Regex("<\\|emotion_\\d+\\|>|</?en>").replace(phonemes, "")
+    val cap = 24 + ceil(2.0 * stripped.length).toInt()
+    val vowels = "aeiouyæɐɑɒɔəɘɛɜɤɯɵøœʉʊʌɪɨ"
+    var syllables = 0
+    for (token in stripped.split(' ')) {
+        if (token.isBlank()) continue
+        var groups = 0
+        var inVowel = false
+        var consonant = true
+        for (ch in token) {
+            if (ch in vowels) {
+                if (!inVowel && consonant) groups += 1
+                inVowel = true
+                consonant = false
+            } else if (ch !in "ːˈˌ" && !ch.isDigit()) {
+                inVowel = false
+                consonant = true
+            }
+        }
+        syllables += if (groups == 0) 1 else groups
+    }
+    syllables = max(1, syllables)
+    val limited = if (!phonemes.contains("<|emotion_") && syllables <= 4 && stripped.length <= 24 * syllables) {
+        min(cap, 13 + 5 * (syllables - 1))
+    } else {
+        cap
+    }
+    return max(1, min(300, limited))
+}
+

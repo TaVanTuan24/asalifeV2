@@ -52,8 +52,12 @@ import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
+import io.github.tavantuan24.asalife.tts.ami.AmiEngines
 import io.github.tavantuan24.asalife.tts.ami.AmiVoiceController
+import io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayer
+import io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngine
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
@@ -111,7 +115,15 @@ class AndroidAppContainer(
         permissions = overlayPermissions,
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
-    val speechEngine: SpeechEngine = speechEngineImpl
+    val speechSelector: SelectingSpeechEngine = SelectingSpeechEngine(
+        system = speechEngineImpl,
+        player = AndroidPcmPlayer(),
+        voice = { amiVoiceController?.state?.value?.voice ?: AmiVoiceChoice.SYSTEM },
+        packReady = { amiVoiceController?.state?.value?.packReady == true },
+        synthesize = { text, cancelled -> AmiEngines.synthesize(context.applicationContext, text, cancelled) },
+        shutdownSystem = { speechEngineImpl.shutdown() },
+    )
+    val speechEngine: SpeechEngine = speechSelector
     val amiVoiceController: AmiVoiceController? = AmiVoiceController.create(
         context.applicationContext,
         showSourceField = BuildConfig.DEBUG,
@@ -210,7 +222,8 @@ class AndroidAppContainer(
 
     override fun close() {
         amiVoiceController?.close()
-        speechEngineImpl.shutdown()
+        AmiEngines.close()
+        speechSelector.shutdown()
         chatClients.close()
         soundPlayer.release()
         database.close()

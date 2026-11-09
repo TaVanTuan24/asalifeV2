@@ -39,6 +39,7 @@ data class AmiVoiceUiState(
     val problem: AmiPackProblem?,
     val showSourceField: Boolean,
     val sourceTemplate: String,
+    val showBenchmark: Boolean = false,
 )
 
 interface AmiVoiceSettings {
@@ -51,6 +52,7 @@ interface AmiVoiceSettings {
     fun deletePack()
     fun selectVoice(choice: AmiVoiceChoice)
     fun setSourceTemplate(template: String)
+    fun benchmark() {}
 }
 
 fun effectiveAmiVoice(selected: AmiVoiceChoice, packReady: Boolean): AmiVoiceChoice =

@@ -21,12 +21,22 @@ Chạy kiểm tra Drive thật (không chạy trên CI):
 AMI_PACK_LIVE=1 ./gradlew :androidApp:testDebugUnitTest --tests io.github.tavantuan24.asalife.tts.ami.AmiPackTest.liveDrive_tokenizerMatchesManifest_andPartRangeReturnsOctetStream
 ```
 
+## Động cơ ONNX
+
+Khi người dùng chọn Ami và gói đã xác minh, câu được tách theo dấu câu, chạy ngoài luồng giao diện, rồi phát dần. Lỗi model, gói hỏng, hoặc máy không tải được ONNX Runtime thì câu còn lại đọc bằng giọng hệ thống.
+
+Chuỗi giống VieNeu 3.8.3 `OnnxV3LiteEngine` (commit SDK `6cdb62e`): chuẩn hóa số + tra từ điển sea-g2p 0.9.1, BPE `tokenizer.json`, prefill, vòng `decode_step` với acoustic cache, mẫu `temperature 0.8 / top_k 25 / top_p 0.95 / repetition_penalty 1.2` cửa sổ 64, giải mã MOSS, rồi C4 final (không Perth). Embedding Ami (192 float32, sha256 `bce180f2…`) nằm trong APK.
+
+ORT mặc định CPU fp32, `intra_op` = min(4, số lõi / 2), `inter_op` = 1, không spin. Trên Redmi K40 / POCO F5 (8 lõi) đó là 4 luồng. XNNPACK hoặc NNAPI không bật sẵn: vòng KV-cache copy mỗi bước, EP máy gia tốc thường chậm hơn CPU (cùng lý do SDK bỏ CUDA EP). Bản gỡ lỗi có thể thử bằng preference `ami_voice` / `ort_provider` = `xnnpack` hoặc `nnapi`; nếu tạo session lỗi thì quay lại CPU. Nút “Đo tốc độ một câu” (chỉ bản gỡ lỗi, khi gói sẵn) ghi log `AmiSpeech` / `AmiOnnx` với RTF. RTF trên điện thoại chưa đo; máy hộp khoảng 0.8–1.25.
+
 ## Việc cần thử trên máy
 
 1. Cài đặt → Giọng Ami (offline): thấy khoảng 497 MB, chỉ Wi-Fi đang bật, Ami bị mờ.
 2. Tắt Wi-Fi, bấm Tải xuống: có câu nhắc bật Wi-Fi hoặc tắt tùy chọn. Giọng hệ thống vẫn đọc chat.
 3. Bật Wi-Fi, tải, thấy tiến độ. Tạm dừng, thoát app, mở lại, Tiếp tục, tải nốt.
 4. Hủy khi đang tải: phần dở bị xóa, giọng hệ thống vẫn dùng được.
-5. Khi gói “Đã tải và xác minh”, chọn Ami offline. (Động cơ ONNX đọc câu đó ở PR engine; trước PR đó lựa chọn được lưu và giọng hệ thống vẫn đọc.)
-6. Xóa gói: dung lượng trả lại, lựa chọn về Hệ thống.
-7. Máy gần đầy: Tải xuống báo thiếu chỗ, không ghi nửa gói lên chỗ đã cài.
+5. Khi gói “Đã tải và xác minh”, chọn Ami offline. Một câu ngắn trong chat phát giọng Ami. Logcat `AmiSpeech` có `rtf=`.
+6. Rút gói (xóa file trong bộ nhớ app hoặc làm hỏng) rồi đọc lại: câu đó về giọng hệ thống, app không đứng.
+7. Xóa gói: dung lượng trả lại, lựa chọn về Hệ thống.
+8. Máy gần đầy: Tải xuống báo thiếu chỗ, không ghi nửa gói lên chỗ đã cài.
+9. Bản gỡ lỗi: bấm “Đo tốc độ một câu” và gửi log RTF.
