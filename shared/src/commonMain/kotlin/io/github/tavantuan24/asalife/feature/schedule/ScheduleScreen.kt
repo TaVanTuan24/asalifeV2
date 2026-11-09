@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -400,11 +403,19 @@ private fun AiSheet(
     onInterpret: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val close = {
+        focus.clearFocus()
+        keyboard?.hide()
+        onClose()
+    }
     Box(
         Modifier
             .fillMaxSize()
+            .imePadding()
             .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(onClick = onClose)
+            .clickable(onClick = close)
             .testTag("schedule_ai_sheet"),
     ) {
         Column(
@@ -417,31 +428,41 @@ private fun AiSheet(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(Res.string.schedule_ai), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(Res.string.schedule_ai_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = state.phrase,
-                onValueChange = onPhrase,
-                modifier = Modifier.fillMaxWidth().testTag("schedule_phrase"),
-                label = { Text(stringResource(Res.string.schedule_ai)) },
-                minLines = 2,
-            )
-            if (state.asking) {
-                CircularProgressIndicator(Modifier.size(24.dp).testTag("schedule_ai_loading"))
-            }
-            if (state.message != null) {
-                Text(scheduleMessage(state.message), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("schedule_message"))
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(Res.string.schedule_ai), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(Res.string.schedule_ai_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = state.phrase,
+                    onValueChange = onPhrase,
+                    modifier = Modifier.fillMaxWidth().testTag("schedule_phrase"),
+                    label = { Text(stringResource(Res.string.schedule_ai)) },
+                    minLines = 2,
+                    maxLines = 4,
+                )
+                if (state.asking) {
+                    CircularProgressIndicator(Modifier.size(24.dp).testTag("schedule_ai_loading"))
+                }
+                if (state.message != null) {
+                    Text(scheduleMessage(state.message), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("schedule_message"))
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onClose, modifier = Modifier.testTag("schedule_ai_cancel")) {
+                TextButton(onClick = close, modifier = Modifier.testTag("schedule_ai_cancel")) {
                     Text(stringResource(Res.string.schedule_cancel))
                 }
                 Button(
-                    onClick = onInterpret,
+                    onClick = {
+                        focus.clearFocus()
+                        keyboard?.hide()
+                        onInterpret()
+                    },
                     enabled = !state.asking && state.phrase.isNotBlank(),
                     modifier = Modifier.testTag("schedule_interpret"),
                 ) {
@@ -713,7 +734,12 @@ private fun scheduleMessage(code: String): String = when (code) {
     "title" -> "Hãy nhập tên, tối đa 40 ký tự."
     "when" -> "Hãy chọn ít nhất một thứ."
     "offline", "unavailable" -> "Chưa kết nối được máy chủ. Lịch trên máy không đổi."
-    "http_404", "http_503" -> "Máy chủ chưa có mục điền lịch. Lịch trên máy không đổi."
+    "timeout" -> "Máy chủ phản hồi quá chậm. Hãy thử lại. Lịch trên máy không đổi."
+    "http_503" -> "Dịch vụ điền lịch tạm thời chưa sẵn sàng. Hãy thử lại sau."
+    "http_429" -> "Đã đạt giới hạn yêu cầu hôm nay. Hãy thử lại sau."
+    "http_422" -> "Chưa hiểu được câu này. Hãy ghi rõ thứ và giờ bắt đầu, kết thúc."
+    "http_500", "http_502", "http_504" -> "Máy chủ đang gặp lỗi. Hãy thử lại sau."
+    "http_404" -> "Máy chủ chưa có mục điền lịch. Lịch trên máy không đổi."
     "json", "size", "request", "category", "day" -> "Câu chưa đọc được thành lịch. Chưa có gì được lưu."
     "save_failed" -> "Không lưu được. Dữ liệu cũ vẫn nguyên."
     else -> "Chưa lưu được."

@@ -7,6 +7,9 @@ import io.github.tavantuan24.asalife.domain.schedule.parseMinute
 import io.github.tavantuan24.asalife.domain.schedule.splitWorkAroundMeals
 import io.github.tavantuan24.asalife.domain.schedule.validateDraft
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -52,6 +55,12 @@ class HttpScheduleInterpreter(
             decodeDraft(body)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: HttpRequestTimeoutException) {
+            InterpretOutcome.Failed("timeout")
+        } catch (_: ConnectTimeoutException) {
+            InterpretOutcome.Failed("timeout")
+        } catch (_: SocketTimeoutException) {
+            InterpretOutcome.Failed("timeout")
         } catch (_: Exception) {
             InterpretOutcome.Failed("offline")
         }

@@ -467,3 +467,6 @@ app io.github.tavantuan24.asalife.ScheduleGoldenTest|emptyAndPopulatedWeek_large
 app io.github.tavantuan24.asalife.ScheduleGoldenTest|aiSheet_lightAndDark
 shared io.github.tavantuan24.asalife.domain.schedule.ScheduleMathTest|templateGrid_keepsOutsideAndDatedRulesOffTheWeek
 shared io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModelTest|datedOrOutsidePreview_doesNotWrite
+shared io.github.tavantuan24.asalife.data.remote.ScheduleHttpTest|connectionTimeout_isNotReportedAsGenericOffline
+shared io.github.tavantuan24.asalife.data.remote.ScheduleHttpTest|missingRoute_retainsHttpStatus
+app io.github.tavantuan24.asalife.ScheduleGoldenTest|aiSheet_smallViewport_keepsActionsVisible_andInputScrollable

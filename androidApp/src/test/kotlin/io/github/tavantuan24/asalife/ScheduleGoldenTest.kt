@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
@@ -97,6 +99,18 @@ class ScheduleGoldenTest {
     @Test
     fun aiSheet_lightAndDark() {
         capture(empty().copy(sheetOpen = true, phrase = "làm việc T2–T6 8:30 đến 6h"), "s9_schedule_ai")
+    }
+
+    @Test
+    @Config(sdk = [36], application = RenderHostApplication::class,
+        qualifiers = "w393dp-h320dp-xxhdpi", fontScale = 1.6f)
+    fun aiSheet_smallViewport_keepsActionsVisible_andInputScrollable() {
+        show(empty().copy(sheetOpen = true,
+            phrase = "làm việc từ 8h sáng đến 5h chiều từ thứ 2 đến thứ 6 ".repeat(8),
+            message = "offline"), dark = false)
+        composeRule.onNodeWithTag("schedule_interpret").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("schedule_ai_cancel").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_phrase").performScrollTo().assertIsDisplayed()
     }
 
     private fun empty() = ScheduleUiState(ready = true)
