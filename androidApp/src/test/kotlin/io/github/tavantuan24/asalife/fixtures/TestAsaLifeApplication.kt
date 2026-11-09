@@ -153,6 +153,13 @@ class CompleteProfileApplication : TestAsaLifeApplication() {
  * A second Robolectric sandbox cannot load the bundled native library again.
  */
 class RenderHostApplication : AsaLifeApplication() {
+    override fun usesRealDatabase(): Boolean = false
+
+    override fun startUnlockedWork() {
+        // Screenshot hosts must not open Room. A second Robolectric sandbox
+        // cannot load the bundled SQLite native library again.
+    }
+
     override fun installWorkManager() {
         if (androidx.work.WorkManager.isInitialized()) return
         WorkManagerTestInitHelper.initializeTestWorkManager(this)

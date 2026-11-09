@@ -2,17 +2,25 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +28,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
@@ -41,6 +51,7 @@ import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -50,6 +61,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
@@ -311,6 +323,140 @@ class ShopInventoryUiTest {
         val back = composeRule.onNodeWithContentDescription("Quay lại")
         assertTrue(back.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= 48.dp)
         assertTrue(back.getUnclippedBoundsInRoot().let { it.right - it.left } >= 48.dp)
+    }
+
+    @Test
+    fun inventoryCategorySelection_exposesSelectedStateAndCheckmark() {
+        waitForTag("home_menu")
+        openInventory()
+        composeRule.onNodeWithTag("inventory_back").performClick()
+        waitForTag("home_menu")
+        give("food_bento", 1)
+        give("accessory_beret", 1)
+        give("decor_vase", 1)
+        openInventory()
+        waitForTag("category_ALL")
+        composeRule.onNodeWithTag("category_ALL").performScrollTo().assertIsSelected()
+        assertCategoryCheck("ALL", true)
+        assertCategoryCheck("FOOD", false)
+        composeRule.onNodeWithTag("category_ALL").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        composeRule.onNodeWithTag("category_FOOD").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("category_FOOD").assertIsSelected()
+        composeRule.onNodeWithTag("category_ALL").assertIsNotSelected()
+        composeRule.onNodeWithTag("category_WEARABLES").assertIsNotSelected()
+        composeRule.onNodeWithTag("category_DECORATION").assertIsNotSelected()
+        assertCategoryCheck("FOOD", true)
+        assertCategoryCheck("WEARABLES", false)
+        waitForText("Cơm hộp")
+        composeRule.onNodeWithText("Mũ beret").assertDoesNotExist()
+        composeRule.onNodeWithTag("category_WEARABLES").performClick()
+        waitForText("Mũ beret")
+        composeRule.onNodeWithText("Cơm hộp").assertDoesNotExist()
+        composeRule.onNodeWithTag("category_DECORATION").performClick()
+        waitForText("Bình hoa anh đào")
+        composeRule.onNodeWithText("Mũ beret").assertDoesNotExist()
+        composeRule.onNodeWithTag("category_ALL").performClick()
+        waitForText("Cơm hộp")
+        waitForText("Mũ beret")
+    }
+
+    @Test
+    fun inventoryCategories_atTwoHundredPercent_wrapAndKeepCallbacks() {
+        val now = Instant.parse("2026-11-03T12:00:00Z")
+        val items = listOf(
+            InventoryItem("outfit_pajama", "Bộ đồ ngủ", "OUTFIT", "outfit.pajama.v1", 1, true),
+            InventoryItem("food_bento", "Cơm hộp", "FOOD", "food.bento.v1", 2, false),
+            InventoryItem("decor_vase", "Bình hoa anh đào", "DECORATION", "decor.vase.v1", 1, false),
+        )
+        val cases = listOf(
+            "w360dp-h640dp-mdpi" to false,
+            "w360dp-h640dp-night-mdpi" to true,
+            "w411dp-h891dp-mdpi" to false,
+            "w411dp-h891dp-night-mdpi" to true,
+        )
+        try {
+            RuntimeEnvironment.setFontScale(2f)
+            cases.forEach { (qualifiers, dark) ->
+                RuntimeEnvironment.setQualifiers(qualifiers)
+                val category = mutableStateOf(ShopCategory.ALL)
+                val selects = mutableStateOf(0)
+                scenario.onActivity { activity ->
+                    activity.setContent {
+                        AsaTheme(darkTheme = dark) {
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                InventoryScreen(
+                                    state = InventoryUiState.Content(
+                                        20L,
+                                        items,
+                                        CompanionEquipment(),
+                                        null,
+                                        null,
+                                        null,
+                                        true,
+                                        category.value,
+                                        false,
+                                    ),
+                                    character = AsaPresentationState(
+                                        AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
+                                        null,
+                                    ),
+                                    onConsume = {},
+                                    onEquip = {},
+                                    onRetry = {},
+                                    onTapAsa = {},
+                                    onSelectCategory = {
+                                        selects.value += 1
+                                        category.value = ShopCategory.valueOf(it)
+                                    },
+                                    onBack = {},
+                                    motionAllowed = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                val tags = listOf("category_ALL", "category_WEARABLES", "category_FOOD", "category_DECORATION")
+                val bounds = tags.map { tag ->
+                    val node = composeRule.onNodeWithTag(tag).performScrollTo().assertIsEnabled()
+                    val rect = node.getUnclippedBoundsInRoot()
+                    assertTrue(rect.right - rect.left >= 48.dp && rect.bottom - rect.top >= 48.dp, tag + " " + qualifiers)
+                    rect
+                }
+                for (left in bounds.indices) {
+                    for (right in left + 1 until bounds.size) {
+                        val a = bounds[left]
+                        val b = bounds[right]
+                        assertFalse(
+                            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+                            tags[left] + " overlaps " + tags[right],
+                        )
+                    }
+                }
+                composeRule.onNodeWithTag("category_FOOD").performScrollTo().performTouchInput {
+                    click(Offset(2f, this.height / 2f))
+                }
+                composeRule.waitForIdle()
+                assertEquals(ShopCategory.FOOD, category.value)
+                assertTrue(selects.value >= 1)
+                composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Bộ đồ ngủ").assertDoesNotExist()
+                composeRule.onNodeWithTag("consume_food_bento").assertIsNotEnabled()
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+            RuntimeEnvironment.setQualifiers("w411dp-h1200dp-xxhdpi")
+        }
+    }
+
+    private fun assertCategoryCheck(category: String, visible: Boolean) {
+        val node = composeRule.onNode(
+            hasTestTag("category_" + category) and hasAnyDescendant(hasTestTag("asa_chip_check")),
+            useUnmergedTree = true,
+        )
+        if (visible) node.assertExists() else node.assertDoesNotExist()
     }
 
     private fun eatLineVisible(): Boolean {

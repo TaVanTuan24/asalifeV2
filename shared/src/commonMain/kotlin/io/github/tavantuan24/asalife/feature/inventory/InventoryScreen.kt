@@ -2,14 +2,19 @@ package io.github.tavantuan24.asalife.feature.inventory
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
@@ -206,14 +212,7 @@ private fun InventoryList(
     onEquip: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryChip(ShopCategory.ALL, stringResource(Res.string.shop_category_all), state.selectedCategory, onSelectCategory)
-        CategoryChip(ShopCategory.WEARABLES, stringResource(Res.string.shop_category_wearables), state.selectedCategory, onSelectCategory)
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryChip(ShopCategory.FOOD, stringResource(Res.string.shop_category_food), state.selectedCategory, onSelectCategory)
-        CategoryChip(ShopCategory.DECORATION, stringResource(Res.string.shop_category_decor), state.selectedCategory, onSelectCategory)
-    }
+    CategoryChips(state.selectedCategory, onSelectCategory)
     val visible = state.visibleItems()
     if (visible.isEmpty()) {
         Text(stringResource(Res.string.inventory_category_empty))
@@ -224,12 +223,32 @@ private fun InventoryList(
 }
 
 @Composable
-private fun CategoryChip(category: ShopCategory, label: String, selected: ShopCategory, onSelect: (String) -> Unit) {
-    Button(
-        onClick = { onSelect(category.name) },
-        modifier = Modifier.heightIn(min = 48.dp).testTag("category_" + category.name),
-    ) {
-        Text(if (selected == category) label else label)
+@OptIn(ExperimentalLayoutApi::class)
+private fun CategoryChips(selected: ShopCategory, onSelect: (String) -> Unit) {
+    val chips = listOf(
+        ShopCategory.ALL to stringResource(Res.string.shop_category_all),
+        ShopCategory.WEARABLES to stringResource(Res.string.shop_category_wearables),
+        ShopCategory.FOOD to stringResource(Res.string.shop_category_food),
+        ShopCategory.DECORATION to stringResource(Res.string.shop_category_decor),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = 2,
+        ) {
+            chips.forEach { (category, label) ->
+                AsaChoiceChip(
+                    label = label,
+                    selected = selected == category,
+                    onClick = { onSelect(category.name) },
+                    modifier = Modifier
+                        .widthIn(max = this@BoxWithConstraints.maxWidth)
+                        .testTag("category_" + category.name),
+                )
+            }
+        }
     }
 }
 

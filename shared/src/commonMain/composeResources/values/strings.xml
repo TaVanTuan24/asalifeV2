@@ -325,4 +325,5 @@
     <string name="nudges_title">Nhắc ngẫu nhiên</string>
     <string name="nudges_body">Thỉnh thoảng Asa nhắc uống nước hoặc rủ bạn kể chuyện. Thời điểm chỉ gần đúng, không đúng từng phút. Mặc định tắt.</string>
     <string name="nudges_denied">Chưa có quyền thông báo nên nhắc đang tắt. App vẫn dùng bình thường.</string>
+    <string name="ds_saving">Đang lưu…</string>
 </resources>
