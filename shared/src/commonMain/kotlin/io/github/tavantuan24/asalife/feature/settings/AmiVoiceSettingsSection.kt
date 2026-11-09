@@ -212,12 +212,11 @@ fun AmiVoiceSettingsSection(
             )
         }
         if (state.showBenchmark) {
-            TextButton(
+            AsaTextButton(
+                label = stringResource(Res.string.ami_benchmark),
                 onClick = onBenchmark,
-                modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_ami_benchmark"),
-            ) {
-                Text(stringResource(Res.string.ami_benchmark))
-            }
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_benchmark"),
+            )
         }
         if (state.showSourceField) {
             OutlinedTextField(
