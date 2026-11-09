@@ -2,12 +2,22 @@
 
 Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Sprint 3 adds real alarms. Overlay and chat AI are not implemented.
 
+## Design system (WP1)
+
+The app root still uses legacy `AsaTheme` (the pre-WP1 palette, system type, and Material shapes). New screens opt in with `AsaV2Theme`. Be Vietnam Pro 400/500/600 is bundled for that theme; `useSystemFont = true` keeps the same metrics on the system font. Provenance is in [`third_party/fonts/be-vietnam-pro/SOURCE.md`](third_party/fonts/be-vietnam-pro/SOURCE.md).
+
+WP1 sample goldens are `wp1_typography_*`, `wp1_controls_*`, `wp1_status_*`, `wp1_empty_*`, `wp1_error_*`, and `wp1_fallback_360x640_*_fs200`. Record them with:
+
+```bash
+./gradlew --no-daemon :androidApp:testDebugUnitTest -PtestTz=UTC -Proborazzi.test.record=true --rerun-tasks
+```
+
 ## Open and build
 
 Requirements on this machine:
 
-- JDK 21. The verifier uses JAVA_HOME if it is already set, otherwise `$HOME/.local/opt/jdk21`.
-- Android SDK with `platforms;android-37.0` and `build-tools;36.0.0`. The verifier uses ANDROID_HOME if it is already set, otherwise `$HOME/android-sdk`.
+- JDK 21. The verifier uses JAVA_HOME when that JDK's `java` binary exists, otherwise `$HOME/.local/opt/jdk21`.
+- Android SDK with `platforms;android-37.0` and `build-tools;36.0.0`. The verifier uses ANDROID_HOME when that directory exists, otherwise `$HOME/android-sdk`.
 - `local.properties` at the repo root with `sdk.dir` set to the SDK path. That file is gitignored.
 
 ```bash

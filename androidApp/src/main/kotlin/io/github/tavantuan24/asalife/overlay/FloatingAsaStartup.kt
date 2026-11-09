@@ -8,7 +8,7 @@ import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 object FloatingAsaStartup {
     suspend fun sync(activity: Activity) {
         val app = activity.application as? AsaLifeApplication ?: return
-        val container = app.ownedContainer
+        val container = app.realContainerOrNull() ?: return
         val profile = runCatching { container.profileRepository.initialize() }.getOrNull() ?: return
         val prefs = container.overlayPreferences.read(profile.id)
         val permitted = container.overlayPermissions.current().canDrawOverlays
