@@ -30,7 +30,7 @@ class Migration11To12Test {
     fun tearDown() = fixture.close()
 
     @Test
-    fun v11ToV12_keepsProfileChatCoinsInventorySettingsAndNudges() = runBlocking {
+    fun v11ToCurrent_keepsProfileChatCoinsInventorySettingsAndNudges() = runBlocking {
         val file = File(fixture.directory, "v11.db")
         SchemaDatabaseFixture.createVersion(file, 11)
         val seed = BundledSQLiteDriver().open(file.absolutePath)
@@ -69,12 +69,12 @@ class Migration11To12Test {
         assertEquals(true, migrated.settingsDao().nudgesEnabled("lan"))
         assertEquals(5, migrated.nudgeStateDao().find("lan")?.weekCount)
         assertEquals(0, migrated.scheduleDao().countAll())
-        assertEquals(12L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(13L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
     @Test
-    fun v10ToV12_keepsTheFreeTextScheduleAndName() = runBlocking {
+    fun v10ToCurrent_keepsTheFreeTextScheduleAndName() = runBlocking {
         val file = File(fixture.directory, "v10.db")
         SchemaDatabaseFixture.createVersion(file, 10)
         val seed = BundledSQLiteDriver().open(file.absolutePath)
@@ -93,7 +93,7 @@ class Migration11To12Test {
         assertEquals(true, profile?.nameProvided)
         assertEquals("chào", migrated.chatDao().all().single().content)
         assertEquals(0, migrated.scheduleDao().countAll())
-        assertEquals(12L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(13L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
