@@ -36,6 +36,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.domain.model.ProfileCompleteness
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
@@ -90,6 +91,22 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = destination.isTab()
+    val gateProfile by container.profileRepository.observeProfile()
+        .collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(destination, gateProfile?.nameProvided, gateProfile?.gender, gateProfile?.ageYears, gateProfile?.occupation) {
+        val profile = gateProfile ?: return@LaunchedEffect
+        if (!ProfileCompleteness.isIncomplete(profile)) return@LaunchedEffect
+        val current = runCatching { container.profileRepository.initialize() }.getOrNull() ?: profile
+        if (!ProfileCompleteness.isIncomplete(current)) return@LaunchedEffect
+        val allowed = destination?.hasRoute<Onboarding>() == true ||
+            destination?.hasRoute<Startup>() == true ||
+            destination?.hasRoute<ProfileWizard>() == true
+        if (allowed) return@LaunchedEffect
+        navController.navigate(Onboarding) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
     LaunchedEffect(container) {
         container.chatOpens.collect { request ->
             if (request == null) return@collect
@@ -203,18 +220,6 @@ fun AppNavGraph(
                 )
             }
             composable<Home> { entry ->
-                val gateProfile = container.profileRepository.observeProfile()
-                    .collectAsStateWithLifecycle(initialValue = null)
-                    .value
-                LaunchedEffect(gateProfile?.id, gateProfile?.nameProvided, gateProfile?.gender, gateProfile?.ageYears, gateProfile?.occupation) {
-                    val profile = gateProfile ?: return@LaunchedEffect
-                    if (io.github.tavantuan24.asalife.domain.model.ProfileCompleteness.isIncomplete(profile)) {
-                        navController.navigate(Onboarding) {
-                            popUpTo(Home) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
-                }
                 val viewModel = viewModel(viewModelStoreOwner = entry) {
                     HomeViewModel(
                         repository = container.profileRepository,
@@ -267,6 +272,7 @@ fun AppNavGraph(
                     onOpenInventory = {
                         navController.navigate(Inventory) { launchSingleTop = true }
                     },
+                    onOpenSchedule = { navController.navigate(Schedule) },
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
@@ -416,6 +422,35 @@ fun AppNavGraph(
                     onBack = { navController.popBackStack() },
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                 )
+                }
+            }
+            composable<Schedule> {
+                TabContent(innerPadding) {
+                    val viewModel = viewModel {
+                        io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel(
+                            userId = { container.profileRepository.initialize().id },
+                            repository = container.scheduleRepository,
+                            interpreter = container.scheduleInterpreter,
+                        )
+                    }
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onBeginAdd = viewModel::beginAdd,
+                        onBeginEdit = viewModel::beginEdit,
+                        onEdit = viewModel::edit,
+                        onDismissEditor = viewModel::dismissEditor,
+                        onSaveEditor = viewModel::saveEditor,
+                        onDelete = viewModel::delete,
+                        onOpenAi = viewModel::openAi,
+                        onCloseAi = viewModel::closeAi,
+                        onPhrase = viewModel::setPhrase,
+                        onInterpret = viewModel::interpret,
+                        onEditPreview = viewModel::editPreview,
+                        onCancelPreview = viewModel::cancelPreview,
+                        onConfirmPreview = viewModel::confirmPreview,
+                    )
                 }
             }
             composable<House> {

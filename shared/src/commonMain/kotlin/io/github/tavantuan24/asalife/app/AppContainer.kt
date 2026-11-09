@@ -5,6 +5,10 @@ import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.OverlayPreferencesRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.data.remote.UnavailableScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.repository.MemoryScheduleRepository
+import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.repository.ShopRepository
 import io.github.tavantuan24.asalife.domain.repository.WalletRepository
@@ -94,6 +98,8 @@ class AppContainer(
             deleteRemote = { true },
         )
     },
+    val scheduleRepository: ScheduleRepository = MemoryScheduleRepository(),
+    val scheduleInterpreter: ScheduleInterpreter = UnavailableScheduleInterpreter(),
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

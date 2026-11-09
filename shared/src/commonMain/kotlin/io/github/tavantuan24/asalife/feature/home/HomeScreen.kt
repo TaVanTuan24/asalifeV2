@@ -75,6 +75,7 @@ fun HomeScreen(
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenInventory: () -> Unit = {},
+    onOpenSchedule: () -> Unit = {},
     onTapAsa: () -> Unit = {},
     character: AsaPresentationState? = null,
     motionAllowed: Boolean = true,
@@ -117,6 +118,7 @@ fun HomeScreen(
             onOpenAlarms = onOpenAlarms,
             onOpenSettings = onOpenSettings,
             onOpenInventory = onOpenInventory,
+            onOpenSchedule = onOpenSchedule,
             onTapAsa = onTapAsa,
             character = character,
             motionAllowed = motionAllowed,
@@ -160,6 +162,7 @@ private fun HomeContent(
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenInventory: () -> Unit,
+    onOpenSchedule: () -> Unit,
     onTapAsa: () -> Unit,
     character: AsaPresentationState?,
     motionAllowed: Boolean,
@@ -285,6 +288,7 @@ private fun HomeContent(
         }
         HomeOverflowMenu(
             onOpenInventory = onOpenInventory,
+            onOpenSchedule = onOpenSchedule,
             onOpenAlarms = onOpenAlarms,
             onOpenSettings = onOpenSettings,
             modifier = Modifier

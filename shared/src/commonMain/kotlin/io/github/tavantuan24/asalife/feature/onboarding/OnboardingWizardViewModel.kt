@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.Gender
+import io.github.tavantuan24.asalife.domain.model.ProfileCompleteness
 import io.github.tavantuan24.asalife.domain.model.ProfileFieldError
 import io.github.tavantuan24.asalife.domain.model.ProfileSaveResult
 import io.github.tavantuan24.asalife.domain.model.UserProfile
@@ -30,7 +31,7 @@ class OnboardingWizardViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(WizardUiState())
     val state: StateFlow<WizardUiState> = _state.asStateFlow()
-    private val _finished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _finished = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
     val finished: SharedFlow<Unit> = _finished.asSharedFlow()
     private var saving = false
     private var finishedEmitted = false
@@ -50,6 +51,10 @@ class OnboardingWizardViewModel(
                     return@launch
                 }
                 if (readSession() != null) return@launch
+                if (!ProfileCompleteness.isIncomplete(profile)) {
+                    finishSuccessfully()
+                    return@launch
+                }
                 publish(OnboardingWizard.initial(entry, profile))
             }
         }

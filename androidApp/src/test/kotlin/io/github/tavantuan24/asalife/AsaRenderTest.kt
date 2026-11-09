@@ -84,11 +84,15 @@ class AsaRenderTest {
         val bounds = composeRule.onNodeWithTag("open_alarms").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         assertTrue(bounds.right - bounds.left >= 48.dp)
+        val schedule = composeRule.onNodeWithTag("open_schedule").getUnclippedBoundsInRoot()
         val inventory = composeRule.onNodeWithTag("open_inventory").getUnclippedBoundsInRoot()
         val settings = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
+        assertTrue(schedule.bottom - schedule.top >= 48.dp)
+        assertTrue(schedule.right - schedule.left >= 48.dp)
         assertTrue(inventory.bottom - inventory.top >= 48.dp)
         assertTrue(settings.bottom - settings.top >= 48.dp)
         assertTrue(settings.right - settings.left >= 48.dp)
+        assertEquals(bounds.bottom - bounds.top, schedule.bottom - schedule.top)
         assertEquals(bounds.bottom - bounds.top, inventory.bottom - inventory.top)
         assertEquals(bounds.bottom - bounds.top, settings.bottom - settings.top)
         assertTrue(density > 0f)
@@ -132,7 +136,7 @@ class AsaRenderTest {
 
     private fun assertHomeLabelsFit() {
         composeRule.onNodeWithTag("home_menu").performClick()
-        val heights = listOf("open_inventory", "open_alarms", "open_settings").map { tag ->
+        val heights = listOf("open_schedule", "open_inventory", "open_alarms", "open_settings").map { tag ->
             val node = composeRule.onNodeWithTag(tag)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
@@ -142,6 +146,7 @@ class AsaRenderTest {
         }
         assertEquals(heights[0], heights[1])
         assertEquals(heights[0], heights[2])
+        assertEquals(heights[0], heights[3])
     }
 
     private fun waitForHome() {
