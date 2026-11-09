@@ -8,6 +8,10 @@ import androidx.sqlite.execSQL
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.nio.file.Files
@@ -48,6 +52,59 @@ class StartupReadFailureApplication : FreshInstallApplication() {
             }
         }
         return container
+    }
+}
+
+/**
+ * Parks Room work so a fresh install stays on the loading screen until [StartupLoadGate.release].
+ * The loading frame can then be asserted before welcome replaces it.
+ */
+class HeldStartupApplication : FreshInstallApplication() {
+    override fun createContainer(): AndroidAppContainer {
+        StartupLoadGate.hold()
+        val dir = databaseDir ?: Files.createTempDirectory("asalife-held-startup").toFile().also { databaseDir = it }
+        return AndroidAppContainer(
+            context = this,
+            databaseFile = File(dir, "asalife.db"),
+            timeEnvironment = controlledTime,
+            queryContext = StartupLoadGate.dispatcher,
+            scheduler = NoOpNudgeScheduler,
+        )
+    }
+}
+
+object StartupLoadGate {
+    private val lock = Any()
+    private val pending = ArrayDeque<Runnable>()
+    private var held = false
+
+    fun hold() {
+        synchronized(lock) { held = true }
+    }
+
+    fun release() {
+        val queued = ArrayList<Runnable>()
+        synchronized(lock) {
+            held = false
+            while (pending.isNotEmpty()) queued.add(pending.removeFirst())
+        }
+        queued.forEach { block -> Dispatchers.IO.dispatch(EmptyCoroutineContext, block) }
+    }
+
+    val dispatcher: CoroutineDispatcher = object : CoroutineDispatcher() {
+        override fun isDispatchNeeded(context: CoroutineContext): Boolean = true
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            val runNow = synchronized(lock) {
+                if (held) {
+                    pending.add(block)
+                    false
+                } else {
+                    true
+                }
+            }
+            if (runNow) Dispatchers.IO.dispatch(context, block)
+        }
     }
 }
 

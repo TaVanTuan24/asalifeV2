@@ -9,7 +9,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
-import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.HeldStartupApplication
+import io.github.tavantuan24.asalife.fixtures.StartupLoadGate
 import io.github.tavantuan24.asalife.fixtures.StartupReadFailureApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
@@ -32,22 +33,23 @@ class StartupUiTest {
 
     @After
     fun tearDown() {
+        StartupLoadGate.release()
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         runCatching { composeRule.activityRule.scenario.close() }
         app.deleteDatabaseDir()
     }
 
     @Test
-    @Config(sdk = [36], application = FreshInstallApplication::class, qualifiers = "w411dp-h891dp-mdpi")
+    @Config(sdk = [36], application = HeldStartupApplication::class, qualifiers = "w411dp-h891dp-mdpi")
     fun loading_doesNotFlashWelcomeOrHome() {
-        val seenWelcome = composeRule.onAllNodesWithTag("welcome_root").fetchSemanticsNodes().isNotEmpty()
-        val seenHome = composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty()
+        waitForTag("startup_loading")
+        composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        StartupLoadGate.release()
         waitForTag("welcome_continue")
-        if (!seenWelcome && !seenHome) {
-            composeRule.onNodeWithTag("startup_loading").assertExists()
-        }
         composeRule.onNodeWithTag("welcome_continue").assertExists()
         composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("startup_loading").assertCountEquals(0)
     }
 
     @Test
