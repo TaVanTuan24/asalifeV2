@@ -34,6 +34,14 @@ open class AsaLifeApplication : Application() {
     val ownedContainer: AndroidAppContainer
         get() = owned ?: createContainer().also { owned = it }
 
+    /**
+     * Screenshot hosts override this so activity startup does not open Room.
+     * A second Robolectric sandbox cannot load the bundled SQLite library.
+     */
+    protected open fun usesRealDatabase(): Boolean = true
+
+    fun realContainerOrNull(): AndroidAppContainer? = if (usesRealDatabase()) ownedContainer else null
+
     open val appContainer: AppContainer
         get() = ownedContainer.container
 
@@ -61,7 +69,7 @@ open class AsaLifeApplication : Application() {
      * that component is the one owner of miss detection for this start.
      * USER_UNLOCKED calls this too: the process is not recreated on unlock.
      */
-    fun startUnlockedWork() {
+    open fun startUnlockedWork() {
         if (!deviceUserUnlocked() || unlockedWorkStarted) return
         unlockedWorkStarted = true
         val container = appContainer

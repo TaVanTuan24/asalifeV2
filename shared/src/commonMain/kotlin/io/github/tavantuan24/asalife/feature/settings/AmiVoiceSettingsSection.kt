@@ -1,22 +1,26 @@
 package io.github.tavantuan24.asalife.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
+import io.github.tavantuan24.asalife.app.components.AsaMessageTone
+import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.ami_cancel
 import io.github.tavantuan24.asalife.resources.ami_delete
@@ -60,39 +64,41 @@ fun AmiVoiceSettingsSection(
     onSourceTemplate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().testTag("settings_ami")) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = AsaSpacing.md).testTag("settings_ami"),
+        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+    ) {
         Text(
             text = stringResource(Res.string.ami_section_title),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("settings_ami_heading"),
+            modifier = Modifier.padding(top = AsaSpacing.md).testTag("settings_ami_heading"),
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
             text = stringResource(Res.string.ami_section_body),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
             text = stringResource(Res.string.ami_size, state.approxMegabytes),
-            modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_ami_size"),
+            modifier = Modifier.testTag("settings_ami_size"),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
             text = stringResource(Res.string.ami_free, formatPackBytes(state.freeBytes)),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).testTag("settings_ami_free"),
+            modifier = Modifier.testTag("settings_ami_free"),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
             text = stringResource(Res.string.ami_license),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
         )
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(Res.string.ami_wifi_only),
                 modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
             )
             Switch(
                 checked = state.wifiOnly,
@@ -104,23 +110,24 @@ fun AmiVoiceSettingsSection(
             val fraction = if (state.bytesTotal <= 0L) 0f else (state.bytesDone.toFloat() / state.bytesTotal.toFloat()).coerceIn(0f, 1f)
             LinearProgressIndicator(
                 progress = { fraction },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("settings_ami_progress"),
+                modifier = Modifier.fillMaxWidth().padding(vertical = AsaSpacing.xs).testTag("settings_ami_progress"),
             )
+            val progressLabel = when (state.phase) {
+                AmiDownloadPhase.VERIFYING -> stringResource(Res.string.ami_verifying)
+                AmiDownloadPhase.PAUSED -> stringResource(Res.string.ami_paused)
+                else -> stringResource(Res.string.ami_progress, formatPackBytes(state.bytesDone), formatPackBytes(state.bytesTotal))
+            }
             Text(
-                text = when (state.phase) {
-                    AmiDownloadPhase.VERIFYING -> stringResource(Res.string.ami_verifying)
-                    AmiDownloadPhase.PAUSED -> stringResource(Res.string.ami_paused)
-                    else -> stringResource(Res.string.ami_progress, formatPackBytes(state.bytesDone), formatPackBytes(state.bytesTotal))
-                },
-                modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_ami_progress_label"),
+                text = progressLabel,
+                modifier = Modifier.testTag("settings_ami_progress_label"),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
         if (state.phase == AmiDownloadPhase.READY) {
-            Text(
+            AsaStatusMessage(
                 text = stringResource(Res.string.ami_ready),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_ami_ready"),
-                style = MaterialTheme.typography.bodyMedium,
+                tone = AsaMessageTone.Success,
+                modifier = Modifier.testTag("settings_ami_ready"),
             )
         }
         val problemText = state.problem?.let { problem ->
@@ -134,63 +141,71 @@ fun AmiVoiceSettingsSection(
             }
         }
         if (problemText != null) {
-            Text(
+            AsaStatusMessage(
                 text = problemText,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_ami_message"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
+                tone = AsaMessageTone.Error,
+                modifier = Modifier.testTag("settings_ami_message"),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            if (state.phase == AmiDownloadPhase.DOWNLOADING) {
-                TextButton(onClick = onPause, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_ami_pause")) {
-                    Text(stringResource(Res.string.ami_pause))
-                }
-            }
-            if (state.phase == AmiDownloadPhase.PAUSED) {
-                TextButton(onClick = onResume, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_ami_resume")) {
-                    Text(stringResource(Res.string.ami_resume))
-                }
-            }
-            if (state.phase == AmiDownloadPhase.IDLE || state.phase == AmiDownloadPhase.FAILED) {
-                TextButton(onClick = onDownload, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_ami_download")) {
-                    Text(stringResource(Res.string.ami_download))
-                }
-            }
-            if (state.phase == AmiDownloadPhase.DOWNLOADING || state.phase == AmiDownloadPhase.PAUSED) {
-                TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_ami_cancel")) {
-                    Text(stringResource(Res.string.ami_cancel))
-                }
-            }
-            if (state.packReady || state.phase == AmiDownloadPhase.PAUSED || state.bytesDone > 0L) {
-                TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_ami_delete")) {
-                    Text(stringResource(Res.string.ami_delete))
-                }
-            }
+        if (state.phase == AmiDownloadPhase.DOWNLOADING) {
+            AsaSecondaryButton(
+                label = stringResource(Res.string.ami_pause),
+                onClick = onPause,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_pause"),
+            )
+        }
+        if (state.phase == AmiDownloadPhase.PAUSED) {
+            AsaPrimaryButton(
+                label = stringResource(Res.string.ami_resume),
+                onClick = onResume,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_resume"),
+            )
+        }
+        if (state.phase == AmiDownloadPhase.IDLE || state.phase == AmiDownloadPhase.FAILED) {
+            AsaPrimaryButton(
+                label = stringResource(Res.string.ami_download),
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_download"),
+            )
+        }
+        if (state.phase == AmiDownloadPhase.DOWNLOADING || state.phase == AmiDownloadPhase.PAUSED) {
+            AsaTextButton(
+                label = stringResource(Res.string.ami_cancel),
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_cancel"),
+            )
+        }
+        if (state.packReady || state.phase == AmiDownloadPhase.PAUSED || state.bytesDone > 0L) {
+            AsaTextButton(
+                label = stringResource(Res.string.ami_delete),
+                onClick = onDelete,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_delete"),
+            )
         }
         Text(
             text = stringResource(Res.string.ami_voice),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            modifier = Modifier.padding(top = AsaSpacing.xs),
             style = MaterialTheme.typography.titleSmall,
         )
-        VoiceRow(
-            label = stringResource(Res.string.ami_system),
-            selected = state.voice == AmiVoiceChoice.SYSTEM,
-            enabled = true,
-            tag = "settings_ami_voice_system",
-            onSelect = { onVoice(AmiVoiceChoice.SYSTEM) },
-        )
-        VoiceRow(
-            label = stringResource(Res.string.ami_offline),
-            selected = state.voice == AmiVoiceChoice.AMI,
-            enabled = state.packReady,
-            tag = "settings_ami_voice_ami",
-            onSelect = { onVoice(AmiVoiceChoice.AMI) },
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+            AsaChoiceChip(
+                label = stringResource(Res.string.ami_system),
+                selected = state.voice == AmiVoiceChoice.SYSTEM,
+                onClick = { onVoice(AmiVoiceChoice.SYSTEM) },
+                modifier = Modifier.testTag("settings_ami_voice_system"),
+            )
+            AsaChoiceChip(
+                label = stringResource(Res.string.ami_offline),
+                selected = state.voice == AmiVoiceChoice.AMI,
+                onClick = { onVoice(AmiVoiceChoice.AMI) },
+                enabled = state.packReady,
+                modifier = Modifier.testTag("settings_ami_voice_ami"),
+            )
+        }
         if (!state.packReady) {
             Text(
                 text = stringResource(Res.string.ami_disabled),
-                modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_ami_disabled"),
+                modifier = Modifier.testTag("settings_ami_disabled"),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -198,34 +213,12 @@ fun AmiVoiceSettingsSection(
             OutlinedTextField(
                 value = state.sourceTemplate,
                 onValueChange = onSourceTemplate,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("settings_ami_source"),
+                modifier = Modifier.fillMaxWidth().padding(vertical = AsaSpacing.xs).testTag("settings_ami_source"),
                 label = { Text(stringResource(Res.string.ami_source)) },
                 placeholder = { Text(stringResource(Res.string.ami_source_hint)) },
                 singleLine = true,
             )
         }
-    }
-}
-
-@Composable
-private fun VoiceRow(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    tag: String,
-    onSelect: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = onSelect,
-            enabled = enabled,
-            modifier = Modifier.testTag(tag),
-        )
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
