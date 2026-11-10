@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -32,12 +33,18 @@ import androidx.compose.ui.unit.dp
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.feature.onboarding.WelcomeUiState
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.HeldStartupApplication
 import io.github.tavantuan24.asalife.fixtures.ReducedMotionFreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.RecordingWelcomeApplication
 import io.github.tavantuan24.asalife.fixtures.StartupLoadGate
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.clickWhenReady
+import io.github.tavantuan24.asalife.fixtures.Wp2Welcome
+import io.github.tavantuan24.asalife.fixtures.Wp2Wide
+import io.github.tavantuan24.asalife.fixtures.showWp2
+import io.github.tavantuan24.asalife.fixtures.welcomeIdle
 import java.net.URI
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
@@ -83,7 +90,7 @@ class WelcomeUiTest {
     @Test
     fun enterWithoutName_reachesHomeWithOneGift() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         val stored = profile()
         assertEquals("Bạn", stored?.displayName)
@@ -96,12 +103,36 @@ class WelcomeUiTest {
     }
 
     @Test
+    fun continue_isPresentButNotClickableWhileWelcomeIsLoading() {
+        val savedLocale = java.util.Locale.getDefault()
+        try {
+            composeRule.showWp2(Wp2Wide, dark = false, fontScale = 1f) {
+                Wp2Welcome(WelcomeUiState(loading = true))
+            }
+            composeRule.onNodeWithTag("welcome_continue").assertIsDisplayed().assertIsNotEnabled()
+            val loading = composeRule.onNodeWithTag("welcome_continue").fetchSemanticsNode().config
+            assertTrue(loading.contains(SemanticsActions.OnClick))
+            assertTrue(loading.contains(SemanticsProperties.Disabled))
+            composeRule.showWp2(Wp2Wide, dark = false, fontScale = 1f) {
+                Wp2Welcome(welcomeIdle())
+            }
+            val ready = composeRule.onNodeWithTag("welcome_continue").fetchSemanticsNode().config
+            assertTrue(ready.contains(SemanticsActions.OnClick))
+            assertFalse(ready.contains(SemanticsProperties.Disabled))
+        } finally {
+            java.util.Locale.setDefault(savedLocale)
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+            org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
+        }
+    }
+
+    @Test
     fun explicitName_reachesHomeWithoutOtherAnswers() {
         waitForTag("welcome_expand_name")
         clickWhenReady("welcome_expand_name")
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         assertEquals("Lan", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
@@ -115,7 +146,7 @@ class WelcomeUiTest {
         waitForTag("welcome_expand_name")
         clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Bạn")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         assertEquals("Bạn", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
@@ -194,13 +225,13 @@ class WelcomeUiTest {
         )
         clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("welcome_save_error")
         composeRule.onNodeWithTag("welcome_name").assertTextContains("Lan")
         composeRule.onNodeWithTag("welcome_without_name").performScrollTo().assertIsDisplayed()
         assertEquals(false, onboardingComplete())
         sql("DROP TRIGGER wp2_abort_named")
-        composeRule.onNodeWithTag("welcome_without_name").performScrollTo().performClick()
+        clickWhenReady("welcome_without_name")
         waitForTag("home_menu")
         assertEquals("Bạn", profile()?.displayName)
         assertEquals(false, profile()?.nameProvided)
@@ -292,7 +323,7 @@ class WelcomeUiTest {
             """.trimIndent(),
         )
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("welcome_save_error")
         composeRule.onNodeWithTag("welcome_save_error").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
     }
@@ -302,7 +333,7 @@ class WelcomeUiTest {
     fun reducedMotionAndSystemFont_keepWelcomeUsable() {
         waitForTag("welcome_continue")
         assertEquals(0f, Settings.Global.getFloat(composeRule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE))
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         assertEquals(1, giftCount())
     }
@@ -313,7 +344,7 @@ class WelcomeUiTest {
         val app = ApplicationProvider.getApplicationContext<RecordingWelcomeApplication>()
         try {
             waitForTag("welcome_continue")
-            composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+            clickWhenReady("welcome_continue")
             waitForTag("home_menu")
             assertEquals(emptyList<String>(), app.calls.toList())
             assertEquals(emptyList<URI>(), app.network.toList())
@@ -506,22 +537,8 @@ class WelcomeUiTest {
     }
 
     /**
-     * Android performClick injects a touch at the node center. The welcome
-     * column is scrollable, so that touch can miss while the row is still
-     * settling. Invoke the click action once the control is actually enabled.
+     * Coordinate clicks on the scrollable welcome column can miss. The shared
+     * helper waits until the control is enabled and invokes its click action.
      */
-    private fun clickWhenReady(tag: String) {
-        val deadline = System.nanoTime() + 15_000_000_000L
-        while (System.nanoTime() < deadline) {
-            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            composeRule.waitForIdle()
-            val ready = composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().any {
-                it.config.contains(SemanticsActions.OnClick)
-            }
-            if (!ready) continue
-            composeRule.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-            return
-        }
-        error("Missing enabled action $tag")
-    }
+    private fun clickWhenReady(tag: String) = composeRule.clickWhenReady(tag)
 }

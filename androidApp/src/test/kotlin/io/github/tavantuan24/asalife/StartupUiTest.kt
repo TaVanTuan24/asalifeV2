@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
@@ -13,6 +12,7 @@ import io.github.tavantuan24.asalife.fixtures.HeldStartupApplication
 import io.github.tavantuan24.asalife.fixtures.StartupLoadGate
 import io.github.tavantuan24.asalife.fixtures.StartupReadFailureApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.clickWhenReady
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -74,7 +74,7 @@ class StartupUiTest {
         composeRule.onNodeWithTag("startup_retry").performClick()
         waitForTag("welcome_continue")
         composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        composeRule.clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         assertEquals(1, giftCount())
     }

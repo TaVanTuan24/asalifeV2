@@ -20,6 +20,7 @@ import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.clickWhenReady
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -110,7 +111,7 @@ class OptionalProfileUiTest {
 
     private fun openOptionalForm() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        composeRule.clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         composeRule.onNodeWithTag("home_menu").performClick()
         composeRule.onNodeWithTag("open_settings").performClick()

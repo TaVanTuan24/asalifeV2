@@ -5,9 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
 import io.github.tavantuan24.asalife.app.ProfileWizard
@@ -16,6 +14,7 @@ import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.MissingAgeApplication
 import io.github.tavantuan24.asalife.fixtures.Room12UnfinishedApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.clickWhenReady
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -92,7 +91,7 @@ class OnboardingNavigationTest {
     @Test
     fun welcomeCompletionAndRecreation_doNotDuplicateHomeOrRestoreWelcome() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        composeRule.clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         composeRule.activityRule.scenario.recreate()
         waitForTag("home_menu")
@@ -126,7 +125,7 @@ class OnboardingNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("welcome_root").assertIsDisplayed()
         composeRule.onAllNodesWithTag("alarm_status").assertCountEquals(0)
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
+        composeRule.clickWhenReady("welcome_continue")
         waitForTag("home_menu")
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
