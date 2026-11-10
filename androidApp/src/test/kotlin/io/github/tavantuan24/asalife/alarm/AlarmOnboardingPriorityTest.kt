@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.alarm
 
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,6 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -63,8 +65,35 @@ class AlarmOnboardingPriorityTest {
         assertTrue(tags.contains("ringing_clock"))
         assertTrue(tags.contains("dismiss_alarm"))
         assertFalse(tags.contains("welcome_root"))
-        runBlocking { AlarmActions.dismiss(app, prepared.first, prepared.second) }
+        val ringing = runBlocking {
+            app.ownedContainer.alarmRepository.findSession(
+                AlarmSessionStateMachine.sessionId(prepared.first, Instant.fromEpochMilliseconds(prepared.second)),
+            )?.phase
+        }
+        assertEquals(AlarmPhase.RINGING, ringing)
+        val started = mutableListOf<Intent>()
+        scenario.onActivity { activity ->
+            clickTag(activity, "dismiss_alarm")
+            started += generateSequence { shadowOf(activity).nextStartedService }.toList()
+        }
         shadowOf(Looper.getMainLooper()).idle()
+        started += generateSequence { shadowOf(app).nextStartedService }.toList()
+        val dismiss = started.single { it.action == AlarmIntents.ACTION_DISMISS }
+        assertEquals(prepared.first, dismiss.getStringExtra(AlarmIntents.EXTRA_ALARM_ID))
+        assertEquals(prepared.second, dismiss.getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L))
+        val controller = Robolectric.buildService(AlarmRingService::class.java, dismiss).create()
+        controller.startCommand(0, 1)
+        val deadline = System.nanoTime() + 5_000_000_000L
+        var phase: AlarmPhase? = null
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+            phase = runBlocking {
+                app.ownedContainer.alarmRepository.findSession(
+                    AlarmSessionStateMachine.sessionId(prepared.first, Instant.fromEpochMilliseconds(prepared.second)),
+                )?.phase
+            }
+            if (phase == AlarmPhase.DISMISSED) break
+        }
         val session = runBlocking {
             app.ownedContainer.alarmRepository.findSession(
                 AlarmSessionStateMachine.sessionId(prepared.first, Instant.fromEpochMilliseconds(prepared.second)),
@@ -101,5 +130,19 @@ class AlarmOnboardingPriorityTest {
             }
         }
         return null
+    }
+
+    private fun clickTag(activity: AlarmRingingActivity, tag: String) {
+        val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+        val root = findComposeRoot(content) ?: error("missing compose root")
+        var target: SemanticsNode? = null
+        fun walk(node: SemanticsNode) {
+            if (node.config.getOrNull(SemanticsProperties.TestTag) == tag) target = node
+            node.children.forEach { walk(it) }
+        }
+        walk(root.semanticsOwner.rootSemanticsNode)
+        val node = target ?: error("missing " + tag)
+        val click = node.config.getOrNull(SemanticsActions.OnClick)?.action ?: error("missing click on " + tag)
+        assertTrue(click.invoke())
     }
 }
