@@ -114,6 +114,58 @@ class AsaColorContrastTest {
         }
     }
 
+    @Test
+    fun wp3NavigationAndUtilityPairs_lightAndDark_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            assertEquals(1f, scheme.surface.alpha)
+            assertEquals(1f, scheme.background.alpha)
+            text(scheme.onSurface, scheme.surface, "selected tab label")
+            text(scheme.onSurfaceVariant, scheme.surface, "unselected tab label")
+            nonText(scheme.primary, scheme.primaryContainer, "selected tab check")
+            nonText(scheme.primary, scheme.surface, "selected tab border")
+            text(scheme.onPrimaryContainer, scheme.primaryContainer, "selected chip")
+            text(scheme.onSurface, scheme.surface, "unselected chip")
+            nonText(scheme.outline, scheme.surface, "chip outline")
+            nonText(scheme.primary, scheme.primaryContainer, "chip selected border")
+            listOf(scheme.surface, semantic.surfaceRaised).forEach { base ->
+                text(scheme.onSurface, base, "utility body")
+                text(scheme.onSurfaceVariant, base, "utility support")
+                text(scheme.primary, base, "utility action")
+            }
+            listOf(pressed, focused).forEach { alpha ->
+                val chip = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.primaryContainer)
+                text(scheme.onPrimaryContainer, chip, "chip pressed a=$alpha")
+                nonText(scheme.primary, chip, "chip focus a=$alpha")
+                val utility = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.surface)
+                text(scheme.onSurface, utility, "utility pressed a=$alpha")
+                text(scheme.primary, utility, "utility action pressed a=$alpha")
+            }
+        }
+    }
+
+    @Test
+    fun wp3TaskErrorAndCompletionPairs_lightAndDark_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            text(scheme.onSurfaceVariant, scheme.surface, "task reward")
+            text(semantic.success.onContainer, semantic.success.container, "task done")
+            nonText(semantic.success.onContainer, semantic.success.container, "task done glyph")
+            text(semantic.error.onContainer, semantic.error.container, "task error")
+            nonText(semantic.error.onContainer, semantic.error.container, "task error glyph")
+            text(semantic.info.onContainer, semantic.info.container, "task guidance")
+            listOf(pressed, focused).forEach { alpha ->
+                val done = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), semantic.success.container)
+                text(semantic.success.onContainer, done, "done pressed a=$alpha")
+                val error = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), semantic.error.container)
+                text(semantic.error.onContainer, error, "error pressed a=$alpha")
+                nonText(semantic.error.onContainer, error, "error glyph pressed a=$alpha")
+            }
+        }
+    }
+
     private fun text(foreground: Color, background: Color, name: String) {
         val ratio = contrastRatio(foreground, background)
         assertTrue(ratio >= 4.5, "$name contrast $ratio")
