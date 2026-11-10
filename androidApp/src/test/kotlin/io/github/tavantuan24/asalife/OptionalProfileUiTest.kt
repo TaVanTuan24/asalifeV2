@@ -118,13 +118,14 @@ class OptionalProfileUiTest {
     @Test
     fun optionalEditor_atWidthsAndFontScales_staysInsideWithoutOverlapOrOverflow() {
         try {
+            openOptionalForm()
             listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi").forEach { qualifiers ->
                 listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
                     org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
                     org.robolectric.RuntimeEnvironment.setFontScale(scale)
                     composeRule.activityRule.scenario.recreate()
                     assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
-                    ensureOptionalForm()
+                    restoreOptionalForm()
                     assertOptionalEditorLayout(scale)
                 }
             }
@@ -170,21 +171,29 @@ class OptionalProfileUiTest {
         error("Missing tag " + tag)
     }
 
-    private fun ensureOptionalForm() {
+    private fun restoreOptionalForm() {
         val deadline = System.nanoTime() + 15_000_000_000L
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
             if (exists("onboarding_save")) {
-                waitUntilSaveEnabled()
-                return
+                val nodes = composeRule.onAllNodesWithTag("onboarding_save").fetchSemanticsNodes()
+                if (nodes.isNotEmpty() && !nodes.first().config.contains(SemanticsProperties.Disabled)) return
+                continue
+            }
+            if (exists("welcome_retry")) {
+                composeRule.onNodeWithTag("welcome_retry").performScrollTo().performClick()
+                continue
             }
             if (exists("settings_profile")) {
                 composeRule.onNodeWithTag("settings_profile").performScrollTo().performClick()
                 continue
             }
             if (exists("welcome_continue")) {
-                composeRule.clickWhenReady("welcome_continue")
+                val ready = composeRule.onAllNodesWithTag("welcome_continue").fetchSemanticsNodes().any {
+                    !it.config.contains(SemanticsProperties.Disabled)
+                }
+                if (ready) composeRule.clickWhenReady("welcome_continue")
                 continue
             }
             if (exists("open_settings")) {
@@ -196,17 +205,6 @@ class OptionalProfileUiTest {
             }
         }
         error("optional form not shown")
-    }
-
-    private fun waitUntilSaveEnabled() {
-        val deadline = System.nanoTime() + 15_000_000_000L
-        while (System.nanoTime() < deadline) {
-            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            composeRule.waitForIdle()
-            val nodes = composeRule.onAllNodesWithTag("onboarding_save").fetchSemanticsNodes()
-            if (nodes.isNotEmpty() && !nodes.first().config.contains(SemanticsProperties.Disabled)) return
-        }
-        error("save stayed disabled")
     }
 
     private fun assertOptionalEditorLayout(scale: Float) {
