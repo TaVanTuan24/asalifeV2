@@ -49,6 +49,8 @@ import kotlinx.datetime.TimeZone
 open class TestAsaLifeApplication : AsaLifeApplication() {
     protected open val finishOnboarding: Boolean = true
 
+    protected open fun welcomeProbes(): WelcomeProbeOverrides? = null
+
     override fun installWorkManager() {
         if (androidx.work.WorkManager.isInitialized()) return
         WorkManagerTestInitHelper.initializeTestWorkManager(this)
@@ -68,11 +70,19 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
 
     override fun createContainer(): AndroidAppContainer {
         val dir = databaseDir ?: Files.createTempDirectory("asalife-ui").toFile().also { databaseDir = it }
+        val probes = welcomeProbes()
         val container = AndroidAppContainer(
             context = this,
             databaseFile = File(dir, "asalife.db"),
             timeEnvironment = controlledTime,
-            scheduler = NoOpNudgeScheduler,
+            scheduler = probes?.scheduler ?: NoOpNudgeScheduler,
+            chatGatewayOverride = probes?.chat,
+            deleteRemoteOverride = probes?.deleteRemote,
+            scheduleInterpreterOverride = probes?.schedule,
+            speechEngineOverride = probes?.speech,
+            alarmPermissionOverride = probes?.alarms,
+            overlayPermissionOverride = probes?.overlay,
+            notificationConsentOverride = probes?.consent,
         )
         if (finishOnboarding) {
             runBlocking {

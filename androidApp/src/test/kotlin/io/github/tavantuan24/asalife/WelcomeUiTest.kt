@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +25,8 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.room.execSQL
@@ -30,11 +35,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.HeldStartupApplication
 import io.github.tavantuan24.asalife.fixtures.ReducedMotionFreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.RecordingWelcomeApplication
 import io.github.tavantuan24.asalife.fixtures.StartupLoadGate
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
-import java.net.Proxy
-import java.net.ProxySelector
-import java.net.SocketAddress
 import java.net.URI
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
@@ -125,7 +128,7 @@ class WelcomeUiTest {
         clickWhenReady("welcome_expand_name")
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").assertIsDisplayed()
-        composeRule.onNodeWithTag("welcome_name").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Focused))
+        composeRule.onNodeWithTag("welcome_name").assertIsFocused()
     }
 
     @Test
@@ -305,24 +308,55 @@ class WelcomeUiTest {
     }
 
     @Test
+    @Config(sdk = [36], application = RecordingWelcomeApplication::class, qualifiers = "w411dp-h891dp-mdpi")
     fun firstRun_requestsNoPermissionsAndMakesNoNetworkCalls() {
-        val calls = mutableListOf<URI>()
-        val previous = ProxySelector.getDefault()
-        ProxySelector.setDefault(object : ProxySelector() {
-            override fun select(uri: URI): List<Proxy> {
-                calls += uri
-                return listOf(Proxy.NO_PROXY)
-            }
-            override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: java.io.IOException?) = Unit
-        })
+        val app = ApplicationProvider.getApplicationContext<RecordingWelcomeApplication>()
         try {
             waitForTag("welcome_continue")
             composeRule.onNodeWithTag("welcome_continue").performScrollTo().performClick()
             waitForTag("home_menu")
-            assertEquals(emptyList<URI>(), calls)
+            assertEquals(emptyList<String>(), app.calls.toList())
+            assertEquals(emptyList<URI>(), app.network.toList())
             assertEquals(null, shadowOf(composeRule.activity).lastRequestedPermission)
+            assertNoSpecialPermissionIntents()
         } finally {
-            ProxySelector.setDefault(previous)
+            app.restoreNetwork()
+        }
+    }
+
+    @Test
+    fun inputAndError_atFontScales_stayInsideAndUntruncated() {
+        try {
+            listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi").forEach { qualifiers ->
+                listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
+                    org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
+                    org.robolectric.RuntimeEnvironment.setFontScale(scale)
+                    composeRule.activityRule.scenario.recreate()
+                    assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
+                    showExpandedNameError()
+                    listOf("welcome_name", "welcome_name_error", "welcome_continue", "welcome_without_name", "welcome_collapse_name").forEach { tag ->
+                        val rect = bounds(tag)
+                        val root = composeRule.onNodeWithTag("welcome_root").getUnclippedBoundsInRoot()
+                        assertTrue(rect.top >= root.top - 1.dp && rect.bottom <= root.bottom + 1.dp, tag + " " + scale)
+                        assertTrue(rect.left >= root.left - 1.dp && rect.right <= root.right + 1.dp, tag + " " + scale)
+                        if (tag != "welcome_name_error") {
+                            assertTrue(rect.bottom - rect.top >= 48.dp, tag + " " + scale)
+                            assertTrue(rect.right - rect.left >= 48.dp, tag + " " + scale)
+                        }
+                    }
+                    assertFalse(overlaps(bounds("welcome_continue"), bounds("welcome_without_name")))
+                    listOf(
+                        "Tên tối đa 40 ký tự.",
+                        "Vào cùng Asa",
+                        "Vào không đặt tên",
+                        "Để tên sau",
+                        "Có thể đặt sau hoặc sửa trong Cài đặt.",
+                    ).forEach { label -> assertNoOverflow(label) }
+                }
+            }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+            org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
         }
     }
 
@@ -336,6 +370,72 @@ class WelcomeUiTest {
     }
 
     private fun bounds(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
+
+    private fun showExpandedNameError() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            val expanded = composeRule.onAllNodesWithTag("welcome_name").fetchSemanticsNodes().isNotEmpty()
+            val collapsed = composeRule.onAllNodesWithTag("welcome_expand_name").fetchSemanticsNodes().isNotEmpty()
+            if (expanded || collapsed) break
+        }
+        if (composeRule.onAllNodesWithTag("welcome_name").fetchSemanticsNodes().isEmpty()) {
+            clickWhenReady("welcome_expand_name")
+        }
+        waitForTag("welcome_name")
+        composeRule.onNodeWithTag("welcome_name").performTextReplacement("Nguyễn".repeat(7))
+        clickWhenReady("welcome_continue")
+        waitForTag("welcome_name_error")
+    }
+
+    private fun assertNoOverflow(label: String) {
+        val nodes = composeRule.onAllNodesWithText(label, useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        assertTrue(count > 0, label)
+        for (index in 0 until count) {
+            val results = mutableListOf<TextLayoutResult>()
+            nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertFalse(label, layout.didOverflowHeight)
+            val limit = layout.layoutInput.constraints.maxWidth.toFloat()
+            for (line in 0 until layout.lineCount) {
+                assertFalse(label, layout.isLineEllipsized(line))
+                assertTrue(layout.getLineRight(line) <= limit + 1f, label + " line " + line)
+            }
+        }
+    }
+
+    private fun assertNoSpecialPermissionIntents() {
+        val blocked = setOf(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+        )
+        val actions = startedIntents().mapNotNull { it.action }.filter { it in blocked }
+        assertEquals(emptyList<String>(), actions)
+    }
+
+    private fun startedIntents(): List<Intent> {
+        val intents = mutableListOf<Intent>()
+        val activity = shadowOf(composeRule.activity)
+        while (true) {
+            val next = activity.nextStartedActivity ?: break
+            intents += next
+        }
+        while (true) {
+            val result = activity.nextStartedActivityForResult ?: break
+            intents += result.intent
+        }
+        val application = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+        while (true) {
+            val next = application.nextStartedActivity ?: break
+            intents += next
+        }
+        return intents
+    }
 
     private fun overlaps(a: DpRect, b: DpRect): Boolean =
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
