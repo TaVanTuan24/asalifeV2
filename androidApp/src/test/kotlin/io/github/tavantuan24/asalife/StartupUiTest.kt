@@ -59,9 +59,7 @@ class StartupUiTest {
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
         composeRule.onNodeWithTag("startup_retry").performClick()
-        ShadowLooper.idleMainLooper()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("startup_error", useUnmergedTree = true).assertExists()
+        waitForSettledStartupError()
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
     }
 
@@ -69,9 +67,7 @@ class StartupUiTest {
     fun repeatedRetry_recoversWithOneDestinationAndNoExtraGift() {
         waitForTag("startup_retry")
         composeRule.onNodeWithTag("startup_retry").performClick()
-        ShadowLooper.idleMainLooper()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("startup_error", useUnmergedTree = true).assertExists()
+        waitForSettledStartupError()
         sql("DROP TRIGGER wp2_abort_init")
         composeRule.onNodeWithTag("startup_retry").performClick()
         waitForTag("welcome_continue")
@@ -100,5 +96,28 @@ class StartupUiTest {
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
         error("Missing tag " + tag)
+    }
+
+    private fun waitForSettledStartupError() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        var stable = 0
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag("welcome_root").fetchSemanticsNodes().isNotEmpty()) {
+                error("Failed startup retry left the error screen")
+            }
+            val loading = composeRule.onAllNodesWithTag("startup_loading", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            val error = composeRule.onAllNodesWithTag("startup_error", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            if (error && !loading) {
+                stable += 1
+                if (stable >= 2) return
+            } else {
+                stable = 0
+            }
+        }
+        error("Startup error did not settle after retry")
     }
 }
