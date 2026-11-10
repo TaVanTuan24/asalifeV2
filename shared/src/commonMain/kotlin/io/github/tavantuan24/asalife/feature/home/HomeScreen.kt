@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -45,12 +46,15 @@ import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp3Layout
 import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.art.AsaCharacter
+import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.AsaRoom
 import io.github.tavantuan24.asalife.domain.schedule.formatMinute
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.onboarding.rememberReducedMotion
 import io.github.tavantuan24.asalife.feature.quest.QuestRow
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
+import io.github.tavantuan24.asalife.feature.quest.QuestMessages
 import io.github.tavantuan24.asalife.feature.quest.suggestedQuest
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.resolveHomeCharacter
@@ -407,8 +411,22 @@ private fun CharacterBlock(
                     AsaRoom(
                         decorationAssetKey = state.equippedDecorationAssetKey,
                         decorations = state.equippedDecorations,
-                        modifier = Modifier.fillMaxSize().testTag("asa_character"),
-                    ) {}
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                            AsaCharacter(
+                                expression = AsaExpression.IDLE,
+                                outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                                accessoryAssetKey = state.equippedAccessoryAssetKey,
+                                eyewearAssetKey = state.equippedEyewearAssetKey,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .fillMaxHeight(0.46f)
+                                    .testTag("asa_character"),
+                                contentDescription = characterDescription(state, AsaExpression.IDLE),
+                            )
+                        }
+                    }
                 }
             },
         )
@@ -452,20 +470,33 @@ private fun TaskBlock(
         is QuestsUiState.Content -> {
             val suggestion = suggestedQuest(questsState.quests, questsState.busyQuestId, questsState.actionErrorQuestId)
             val allDone = questsState.quests.isNotEmpty() && questsState.quests.all { it.completedToday }
-            when {
-                suggestion != null -> Column(Modifier.testTag("home_suggestion"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
-                    Text(stringResource(Res.string.wp3_suggestion), style = MaterialTheme.typography.titleMedium)
-                    QuestRow(
-                        quest = suggestion,
-                        busy = questsState.busyQuestId == suggestion.definition.id,
-                        enabled = suggestion.canComplete && questsState.busyQuestId == null,
-                        errorMessage = if (questsState.actionErrorQuestId == suggestion.definition.id) questsState.message else null,
-                        onComplete = { onCompleteQuest(suggestion.definition.id, suggestion.attempt.id, questsState.date) },
+            val confirmed = questsState.message?.takeIf {
+                questsState.actionErrorQuestId == null && it != QuestMessages.ACTION_ERROR
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+                if (confirmed != null) {
+                    AsaStatusMessage(
+                        text = confirmed,
+                        tone = if (confirmed == QuestMessages.DAY_CHANGED) AsaMessageTone.Info else AsaMessageTone.Success,
+                        announce = true,
+                        modifier = Modifier.testTag("home_task_result"),
                     )
                 }
-                allDone -> Column(Modifier.testTag("home_all_done"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-                    Text(stringResource(Res.string.wp3_all_done), style = MaterialTheme.typography.bodyLarge)
-                    AsaSecondaryButton(stringResource(Res.string.wp3_open_corner), onOpenCorner, Modifier.fillMaxWidth().testTag("open_corner"))
+                when {
+                    suggestion != null -> Column(Modifier.testTag("home_suggestion"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+                        Text(stringResource(Res.string.wp3_suggestion), style = MaterialTheme.typography.titleMedium)
+                        QuestRow(
+                            quest = suggestion,
+                            busy = questsState.busyQuestId == suggestion.definition.id,
+                            enabled = suggestion.canComplete && questsState.busyQuestId == null,
+                            errorMessage = if (questsState.actionErrorQuestId == suggestion.definition.id) questsState.message else null,
+                            onComplete = { onCompleteQuest(suggestion.definition.id, suggestion.attempt.id, questsState.date) },
+                        )
+                    }
+                    allDone -> Column(Modifier.testTag("home_all_done"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+                        Text(stringResource(Res.string.wp3_all_done), style = MaterialTheme.typography.bodyLarge)
+                        AsaSecondaryButton(stringResource(Res.string.wp3_open_corner), onOpenCorner, Modifier.fillMaxWidth().testTag("open_corner"))
+                    }
                 }
             }
         }

@@ -44,6 +44,7 @@ internal class HomeSummaryViewModel(
     private var alarmJob: Job? = null
     private var scheduleJob: Job? = null
     private var tickerJob: Job? = null
+    private var minuteJob: Job? = null
 
     fun onResume() {
         resumed = true
@@ -63,6 +64,8 @@ internal class HomeSummaryViewModel(
         scheduleJob = null
         tickerJob?.cancel()
         tickerJob = null
+        minuteJob?.cancel()
+        minuteJob = null
     }
 
     fun retryAlarms() {
@@ -143,14 +146,29 @@ internal class HomeSummaryViewModel(
                 timeChanges.collect {
                     snapshot = time.snapshot()
                     publish()
+                    armMinute()
                 }
             }
-            while (isActive) {
-                delay(millisUntilNextCivilMinute(snapshot))
-                snapshot = time.snapshot()
-                publish()
-            }
+            armMinute()
         }
+    }
+
+    private fun armMinute() {
+        val previous = minuteJob
+        if (!resumed) {
+            previous?.cancel()
+            minuteJob = null
+            return
+        }
+        val next = viewModelScope.launch {
+            delay(millisUntilNextCivilMinute(snapshot))
+            if (!isActive || !resumed) return@launch
+            snapshot = time.snapshot()
+            publish()
+            armMinute()
+        }
+        minuteJob = next
+        if (previous != null && previous != next) previous.cancel()
     }
 
     private fun publish() {

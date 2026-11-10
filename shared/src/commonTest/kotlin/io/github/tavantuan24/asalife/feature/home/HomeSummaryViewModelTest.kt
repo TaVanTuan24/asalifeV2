@@ -227,6 +227,41 @@ class HomeSummaryViewModelTest {
         }
     }
 
+    @Test
+    fun timeChange_rearmsTheMinuteWait() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var instant = Instant.parse("2026-11-10T00:30:00Z")
+            val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            val viewModel = HomeSummaryViewModel(
+                FakeProfiles(),
+                FakeAlarms(rows = listOf(sampleAlarm("a", 8, 0))),
+                FakeSchedules(listOf(study())),
+                TimeEnvironment(object : Clock { override fun now() = instant }, TimeZoneProvider { TimeZone.of("Asia/Saigon") }),
+                changes,
+            )
+            viewModel.onResume()
+            runCurrent()
+            val before = viewModel.state.value.schedule
+            assertIs<HomeUtilityState.Ready<UpcomingHomeSchedule>>(before)
+            assertEquals(false, before.value?.happeningNow)
+            instant = Instant.parse("2026-11-10T00:59:59Z")
+            assertTrue(changes.tryEmit(Unit))
+            runCurrent()
+            assertEquals(1000L, millisUntilNextCivilMinute(viewModel.state.value.snapshot))
+            instant += 1000.milliseconds
+            advanceTimeBy(1000)
+            runCurrent()
+            val after = viewModel.state.value.schedule
+            assertIs<HomeUtilityState.Ready<UpcomingHomeSchedule>>(after)
+            assertEquals(true, after.value?.happeningNow)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
         alarms: AlarmRepository?,
         schedules: ScheduleRepository,

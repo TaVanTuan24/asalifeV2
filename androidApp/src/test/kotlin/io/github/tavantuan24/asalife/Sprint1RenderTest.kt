@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -89,11 +90,12 @@ class Sprint1RenderTest {
     @Test
     fun homeWithOutfit_lightAndDark_matchGoldens() {
         showHome(false)
-        assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.onNodeWithTag("asa_character").assertContentDescriptionContains("Bộ đồ ngủ", substring = true)
         kotlin.test.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_light.png")
         showHome(true)
-        assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("asa_character").assertContentDescriptionContains("Bộ đồ ngủ", substring = true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_dark.png")
     }
 
