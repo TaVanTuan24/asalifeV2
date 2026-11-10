@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaMotion
@@ -76,6 +77,8 @@ fun AsaCharacterStage(
     eyewearName: String? = null,
     decorations: List<EquippedDecoration> = emptyList(),
     immersive: Boolean = false,
+    stageHeight: Dp? = null,
+    showDialogue: Boolean = true,
 ) {
     val expression = presentation.animation.expression
     val eatingKey = presentation.animation.eatingAssetKey
@@ -90,6 +93,7 @@ fun AsaCharacterStage(
     }
     val description = listOf(action, stateText, eating, worn.takeIf { it.isNotBlank() }).filterNotNull().joinToString(". ")
     val roomHeight = if (compact) 220.dp else 420.dp
+    val resolvedRoomHeight = stageHeight ?: roomHeight
     val parallaxX = if (immersive && motionAllowed && motion.elapsed > 0L) {
         (sin((motion.elapsed % 4_000L) / 4_000.0 * 2.0 * PI) * 6.0).dp
     } else {
@@ -102,8 +106,10 @@ fun AsaCharacterStage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!immersive) {
-                presentation.bubbleLine?.let { line ->
-                    DialogueBubble(line)
+                if (showDialogue) {
+                    presentation.bubbleLine?.let { line ->
+                        DialogueBubble(line)
+                    }
                 }
             }
             Box(
@@ -122,7 +128,11 @@ fun AsaCharacterStage(
                 AsaRoom(
                     decorationAssetKey = decorationAssetKey,
                     decorations = decorations,
-                    modifier = if (immersive) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(roomHeight),
+                    modifier = if (immersive) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.fillMaxWidth().height(resolvedRoomHeight).padding(bottom = if (stageHeight != null) 8.dp else 0.dp)
+                    },
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         if (immersive) {
@@ -160,9 +170,11 @@ fun AsaCharacterStage(
             }
         }
         if (immersive) {
-            presentation.bubbleLine?.let { line ->
-                Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 24.dp, end = 72.dp)) {
-                    DialogueBubble(line)
+            if (showDialogue) {
+                presentation.bubbleLine?.let { line ->
+                    Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 24.dp, end = 72.dp)) {
+                        DialogueBubble(line)
+                    }
                 }
             }
         }

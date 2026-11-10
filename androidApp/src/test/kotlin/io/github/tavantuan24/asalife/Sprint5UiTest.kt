@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -56,11 +58,11 @@ class Sprint5UiTest {
     }
 
     @Test
-    fun home_hasNoGreetingOrBalance_andChatFabOpensALocalSheet() {
-        waitForTag("home_menu")
-        assertTrue(composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isEmpty())
+    fun home_hasGreetingAndLabelledChat_andOpensTheExistingSheet() {
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("chat_fab").performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_input").assertIsEnabled()
@@ -115,8 +117,7 @@ class Sprint5UiTest {
 
     @Test
     fun settings_holdsAutoReadAndClearHistory() {
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
+        waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
         composeRule.onNodeWithText("Xóa lịch sử").assertIsDisplayed()
@@ -132,8 +133,7 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
+        waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
         composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
@@ -165,28 +165,29 @@ class Sprint5UiTest {
     }
 
     @Test
-    fun homeMenu_opensInventoryAlarmsAndSettingsByDescription() {
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
-        composeRule.onNodeWithContentDescription("Kho đồ").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Báo thức").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_alarms").performClick()
+    fun homeLabelledActions_openPlannerCornerAndSettings() {
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
         composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_home").performClick()
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        waitForText("Kho đồ")
     }
 
     @Test
-    fun balance_isOnShopAndInventory_andAbsentFromHomeQuestsAndHouse() {
-        waitForTag("home_menu")
+    fun balance_isOnCornerContent_andAbsentFromTodayAndSmallTasks() {
+        waitForTag("home_greeting")
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Thức dậy")
+        waitForText("Bắt đầu ngày mới")
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("quest_today_coins").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_house").performClick()
-        waitForText("đang phát triển")
-        assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        waitForText("Bạn chưa sở hữu vật phẩm nào")
+        composeRule.onNodeWithTag("coin_balance").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
         composeRule.onNodeWithTag("open_inventory").performClick()
@@ -231,21 +232,37 @@ class Sprint5UiTest {
     }
 
     @Test
-    fun questRing_isOnlyEmptyOrDone_andNeverShowsAPercent() {
+    fun completedQuest_usesOneCheckAndLabel_withoutRingOrDisabledCta() {
+        val date = kotlinx.datetime.LocalDate(2026, 11, 10)
+        val quest = io.github.tavantuan24.asalife.domain.model.DailyQuest(
+            io.github.tavantuan24.asalife.domain.model.QuestDefinition("wake", "Thức dậy", "WAKE", 30L, 1, true),
+            io.github.tavantuan24.asalife.domain.model.QuestAttempt("a", "wake", date, 1, io.github.tavantuan24.asalife.domain.model.QuestStatus.CLAIMED),
+            1,
+            30L,
+        )
         composeRule.activity.setContent {
-            AsaTheme {
-                Surface {
-                    androidx.compose.foundation.layout.Row {
-                        QuestProgressRing(completed = false)
-                        QuestProgressRing(completed = true)
-                    }
-                }
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
+                io.github.tavantuan24.asalife.feature.quest.QuestsScreen(
+                    state = io.github.tavantuan24.asalife.feature.quest.QuestsUiState.Content(
+                        date = date,
+                        zoneId = "Asia/Saigon",
+                        balance = 50L,
+                        dailyEarned = 30L,
+                        dailyMaximum = 100L,
+                        quests = listOf(quest),
+                        busyQuestId = null,
+                        message = null,
+                    ),
+                    onComplete = { _, _, _ -> },
+                    onRetry = {},
+                )
             }
         }
-        composeRule.onNodeWithTag("quest_ring_open").assertIsDisplayed()
-        composeRule.onNodeWithTag("quest_ring_done").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Chưa hoàn thành").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Đã hoàn thành").assertIsDisplayed()
+        composeRule.onNodeWithTag("quest_done_wake").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã xong hôm nay").assertIsDisplayed()
+        composeRule.onNodeWithTag("quest_check_wake").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("quest_ring_done").assertCountEquals(0)
         assertTrue(composeRule.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().isEmpty())
     }
 

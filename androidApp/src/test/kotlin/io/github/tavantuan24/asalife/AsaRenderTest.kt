@@ -79,13 +79,12 @@ class AsaRenderTest {
         showDeterministicHome()
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("home_menu").performClick()
         val density = composeRule.density.density
         val bounds = composeRule.onNodeWithTag("open_alarms").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         assertTrue(bounds.right - bounds.left >= 48.dp)
         val schedule = composeRule.onNodeWithTag("open_schedule").getUnclippedBoundsInRoot()
-        val inventory = composeRule.onNodeWithTag("open_inventory").getUnclippedBoundsInRoot()
+        val inventory = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
         val settings = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
         assertTrue(schedule.bottom - schedule.top >= 48.dp)
         assertTrue(schedule.right - schedule.left >= 48.dp)
@@ -135,8 +134,7 @@ class AsaRenderTest {
     }
 
     private fun assertHomeLabelsFit() {
-        composeRule.onNodeWithTag("home_menu").performClick()
-        val heights = listOf("open_schedule", "open_inventory", "open_alarms", "open_settings").map { tag ->
+        val heights = listOf("open_schedule", "open_alarms", "open_settings", "home_chat").map { tag ->
             val node = composeRule.onNodeWithTag(tag)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()

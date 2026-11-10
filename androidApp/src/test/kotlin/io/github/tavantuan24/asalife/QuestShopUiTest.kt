@@ -78,7 +78,7 @@ class QuestShopUiTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã hoàn thành hôm nay").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã xong hôm nay").assertIsDisplayed()
         composeRule.onNodeWithText("Đạt giới hạn").assertIsDisplayed()
         composeRule.onNodeWithText("Chưa làm").assertIsDisplayed()
         composeRule.onAllNodesWithText("Tự xác nhận")[0].assertIsDisplayed()
@@ -153,11 +153,11 @@ class QuestShopUiTest {
 
     @Test
     fun dayChangesWhileVisible_refreshQuestRowsWithoutRestart() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Thức dậy")
+        waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Đã hoàn thành hôm nay")
+        waitForText("Đã xong hôm nay")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val oldDate = app.controlledTime.snapshot().localDate
         val attempt = runBlocking {
@@ -178,7 +178,7 @@ class QuestShopUiTest {
         app.epochMillis = Instant.parse("2026-11-03T12:00:00Z").toEpochMilliseconds()
         app.appContainer.notifyTimeChanged()
         waitForText("Ngày 2026-11-03")
-        waitForText("Đã hoàn thành hôm nay")
+        waitForText("Đã xong hôm nay")
         waitForText("Đạt giới hạn")
     }
 

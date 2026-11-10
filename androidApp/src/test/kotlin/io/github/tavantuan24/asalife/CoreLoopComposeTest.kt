@@ -57,11 +57,11 @@ class CoreLoopComposeTest {
     fun questToBow_purchaseEquipThenNewContainerRetainsState() {
         waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Thức dậy")
+        waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
         waitForText("Hôm nay đã nhận 30/100 xu")
-        waitForText("Đã hoàn thành hôm nay")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        waitForText("Đã xong hôm nay")
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 80 xu")
         waitForText("Mũ beret")
         composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
@@ -76,7 +76,7 @@ class CoreLoopComposeTest {
         waitForDescription("Mũ beret")
         scenario.recreate()
         waitForDescription("Mũ beret")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 0 xu")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val before = runBlocking { snapshot(app) }
@@ -84,7 +84,7 @@ class CoreLoopComposeTest {
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForDescription("Mũ beret")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 0 xu")
         val after = runBlocking { snapshot(app) }
         assertEquals(before.giftId, after.giftId)
@@ -100,7 +100,7 @@ class CoreLoopComposeTest {
             assertTrue(replay is PurchaseResult.AlreadyPurchased)
         }
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Đã hoàn thành hôm nay")
+        waitForText("Đã xong hôm nay")
         composeRule.onNodeWithTag("complete_wake").assertIsNotEnabled()
     }
 
@@ -108,7 +108,7 @@ class CoreLoopComposeTest {
     fun threeQuestsToOutfit_reopenKeepsSpriteAndZeroBalance() {
         waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Thức dậy")
+        waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()
         waitForText("Hôm nay đã nhận 30/100 xu")
         composeRule.onNodeWithTag("complete_start_day").performClick()
@@ -116,7 +116,7 @@ class CoreLoopComposeTest {
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
         waitForText("Hôm nay đã nhận 100/100 xu")
         waitForText("Đạt giới hạn")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 150 xu")
         waitForText("Bộ đồ ngủ")
         composeRule.onNodeWithTag("buy_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
@@ -133,7 +133,7 @@ class CoreLoopComposeTest {
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForDescription("Bộ đồ ngủ")
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 0 xu")
         val after = runBlocking { snapshot(app) }
         assertEquals(0L, after.balance)

@@ -60,11 +60,11 @@ class Sprint1RenderTest {
     @Test
     fun quests_lightAndDark_matchGoldens() {
         showQuests(false)
-        composeRule.onAllNodesWithText("Đã hoàn thành hôm nay")[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Đã xong hôm nay")[0].assertIsDisplayed()
         composeRule.onAllNodesWithText("Chưa làm")[0].assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/quests_light.png")
         showQuests(true)
-        composeRule.onNodeWithText("Nhiệm vụ hôm nay").assertIsDisplayed()
+        composeRule.onNodeWithText("Việc nhỏ hôm nay").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/quests_dark.png")
     }
 

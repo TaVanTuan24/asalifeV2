@@ -138,8 +138,7 @@ class OptionalProfileUiTest {
     private fun openOptionalForm() {
         waitForTag("welcome_continue")
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
+        waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").performClick()
         waitForTag("settings_profile")
         composeRule.onNodeWithTag("settings_profile").performScrollTo().performClick()
@@ -200,8 +199,8 @@ class OptionalProfileUiTest {
                 composeRule.onNodeWithTag("open_settings").performClick()
                 continue
             }
-            if (exists("home_menu")) {
-                composeRule.onNodeWithTag("home_menu").performClick()
+            if (exists("home_greeting")) {
+                composeRule.onNodeWithTag("home_greeting").performClick()
             }
         }
         error("optional form not shown")

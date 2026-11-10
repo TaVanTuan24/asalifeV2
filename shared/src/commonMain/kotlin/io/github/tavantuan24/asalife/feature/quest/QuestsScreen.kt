@@ -1,62 +1,36 @@
 package io.github.tavantuan24.asalife.feature.quest
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import io.github.tavantuan24.asalife.art.artDrawable
-import io.github.tavantuan24.asalife.domain.model.DailyQuest
-import io.github.tavantuan24.asalife.feature.home.SunGlyph
-import io.github.tavantuan24.asalife.feature.home.TargetGlyph
-import io.github.tavantuan24.asalife.feature.home.TomatoGlyph
+import io.github.tavantuan24.asalife.app.components.AsaMessageTone
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.feature.home.vietnameseDate
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.action_processing
-import io.github.tavantuan24.asalife.resources.coin_icon_description
 import io.github.tavantuan24.asalife.resources.loading_data
-import io.github.tavantuan24.asalife.resources.quest_complete
-import io.github.tavantuan24.asalife.resources.quest_complete_description
-import io.github.tavantuan24.asalife.resources.quest_completed_today
 import io.github.tavantuan24.asalife.resources.quest_daily_earnings
-import io.github.tavantuan24.asalife.resources.quest_done
-import io.github.tavantuan24.asalife.resources.quest_limit_reached
-import io.github.tavantuan24.asalife.resources.quest_not_started
-import io.github.tavantuan24.asalife.resources.quest_reward_chip
-import io.github.tavantuan24.asalife.resources.quest_self_report
-import io.github.tavantuan24.asalife.resources.quest_self_report_explanation
-import io.github.tavantuan24.asalife.resources.quests_empty
-import io.github.tavantuan24.asalife.resources.quests_error
-import io.github.tavantuan24.asalife.resources.quests_local_day
-import io.github.tavantuan24.asalife.resources.quests_today
 import io.github.tavantuan24.asalife.resources.retry
+import io.github.tavantuan24.asalife.resources.wp3_quests_progress
+import io.github.tavantuan24.asalife.resources.wp3_quests_title
+import io.github.tavantuan24.asalife.resources.wp3_self_report
+import io.github.tavantuan24.asalife.resources.wp3_tasks_empty
+import io.github.tavantuan24.asalife.resources.wp3_tasks_load_error
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 
 @Composable
 fun QuestsScreen(
@@ -68,27 +42,28 @@ fun QuestsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(AsaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
     ) {
         Text(
-            text = stringResource(Res.string.quests_today),
+            text = stringResource(Res.string.wp3_quests_title),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
         )
         when (state) {
             QuestsUiState.Loading -> {
-                CircularProgressIndicator()
-                Text(stringResource(Res.string.loading_data), style = MaterialTheme.typography.bodyLarge)
+                AsaStatusMessage(text = stringResource(Res.string.loading_data), tone = AsaMessageTone.Info)
             }
             QuestsUiState.Empty -> {
-                Text(stringResource(Res.string.quests_empty), style = MaterialTheme.typography.bodyLarge)
-                RetryButton(onRetry)
+                Text(text = stringResource(Res.string.wp3_tasks_empty), style = MaterialTheme.typography.bodyLarge)
+                AsaSecondaryButton(label = stringResource(Res.string.retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
             QuestsUiState.Error -> {
-                Text(stringResource(Res.string.quests_error), style = MaterialTheme.typography.bodyLarge)
-                RetryButton(onRetry)
+                AsaStatusMessage(text = stringResource(Res.string.wp3_tasks_load_error), tone = AsaMessageTone.Error, announce = true)
+                AsaSecondaryButton(label = stringResource(Res.string.retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
             is QuestsUiState.Content -> QuestContent(state, onComplete)
         }
@@ -100,140 +75,45 @@ private fun QuestContent(
     state: QuestsUiState.Content,
     onComplete: (questId: String, attemptId: String, displayedDate: LocalDate) -> Unit,
 ) {
-    DailyCoinHeader(state.earnedToday, state.maxToday)
+    val done = state.quests.count { it.completedToday }
     Text(
-        text = stringResource(Res.string.quests_local_day, state.date.toString(), state.zoneId),
+        text = stringResource(Res.string.wp3_quests_progress, done.toString(), state.quests.size.toString()),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+    Text(
+        text = vietnameseDate(state.date),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = stringResource(Res.string.quest_daily_earnings, state.earnedToday.toString(), state.maxToday.toString()),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("quest_today_coins"),
     )
-    state.message?.let { message ->
-        Text(text = message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+    val banner = state.message
+    if (banner != null && state.actionErrorQuestId == null) {
+        val tone = when (banner) {
+            QuestMessages.DAY_CHANGED -> AsaMessageTone.Info
+            QuestMessages.ACTION_ERROR -> AsaMessageTone.Error
+            else -> AsaMessageTone.Success
+        }
+        AsaStatusMessage(text = banner, tone = tone, announce = true)
     }
     state.quests.forEach { quest ->
-        QuestCard(
+        val id = quest.definition.id
+        QuestRow(
             quest = quest,
-            busy = state.busyQuestId == quest.definition.id,
+            busy = state.busyQuestId == id,
             enabled = quest.canComplete && state.busyQuestId == null,
-            onComplete = { onComplete(quest.definition.id, quest.attempt.id, state.date) },
+            errorMessage = if (state.actionErrorQuestId == id) state.message else null,
+            onComplete = { onComplete(id, quest.attempt.id, state.date) },
         )
     }
     Text(
-        text = stringResource(Res.string.quest_self_report_explanation),
+        text = stringResource(Res.string.wp3_self_report),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-@Composable
-private fun DailyCoinHeader(earned: Long, max: Long) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(artDrawable("icon_asa_coin_256")),
-                contentDescription = stringResource(Res.string.coin_icon_description),
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(Res.string.quest_daily_earnings, earned.toString(), max.toString()),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.testTag("quest_today_coins"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuestCard(
-    quest: DailyQuest,
-    busy: Boolean,
-    enabled: Boolean,
-    onComplete: () -> Unit,
-) {
-    val description = stringResource(Res.string.quest_complete_description, quest.definition.title)
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("quest_${quest.definition.id}"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            QuestArt(quest.definition.id)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = quest.definition.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text(
-                        text = stringResource(Res.string.quest_reward_chip, quest.definition.rewardAmount.toString()),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Text(text = stringResource(Res.string.quest_self_report), style = MaterialTheme.typography.bodySmall)
-                if (!quest.completedToday && !quest.limitReached) {
-                    Text(text = stringResource(Res.string.quest_not_started), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (quest.completedToday) {
-                    Text(text = stringResource(Res.string.quest_completed_today), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (quest.limitReached) {
-                    Text(text = stringResource(Res.string.quest_limit_reached), style = MaterialTheme.typography.bodyMedium)
-                }
-                val label = when {
-                    busy -> stringResource(Res.string.action_processing)
-                    quest.completedToday -> stringResource(Res.string.quest_done)
-                    !enabled -> stringResource(Res.string.quest_not_started)
-                    else -> stringResource(Res.string.quest_complete)
-                }
-                Button(
-                    onClick = onComplete,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("complete_${quest.definition.id}")
-                        .semantics { contentDescription = description },
-                    colors = ButtonDefaults.buttonColors(),
-                ) {
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            QuestProgressRing(completed = quest.completedToday)
-        }
-    }
-}
-
-@Composable
-private fun QuestArt(questId: String) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(72.dp)) {
-        Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-            when (questId) {
-                "wake" -> SunGlyph(MaterialTheme.colorScheme.primary)
-                "start_day" -> TomatoGlyph(MaterialTheme.colorScheme.error)
-                else -> TargetGlyph(MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RetryButton(onRetry: () -> Unit) {
-    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(stringResource(Res.string.retry))
-    }
 }
