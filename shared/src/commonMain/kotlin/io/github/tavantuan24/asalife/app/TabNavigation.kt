@@ -6,7 +6,7 @@ import io.github.tavantuan24.asalife.feature.shop.ShopCategory
 
 enum class AppTab { Today, SmallTasks, Planner, Corner }
 
-internal enum class PlannerSection { Schedule, Alarms }
+enum class PlannerSection { Schedule, Alarms }
 
 enum class CornerSection { Owned, Shop }
 

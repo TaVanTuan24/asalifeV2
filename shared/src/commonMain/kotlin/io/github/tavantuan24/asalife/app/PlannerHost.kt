@@ -20,7 +20,7 @@ import io.github.tavantuan24.asalife.resources.wp3_planner_schedule
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun PlannerHost(
+fun PlannerHost(
     section: PlannerSection,
     onSectionChange: (PlannerSection) -> Unit,
     modifier: Modifier = Modifier,

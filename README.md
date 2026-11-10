@@ -16,6 +16,10 @@ WP1 sample goldens are `wp1_typography_*`, `wp1_controls_*`, `wp1_status_*`, `wp
 
 A new install shows one welcome. The name is optional; gender, age, and occupation are not asked. Continuing without a name keeps the fallback Bạn with nameProvided false and does not mint a second gift. A Room 12 database migrates to schema 13 and opens Home, including an install that never finished the old wizard. A fresh v13 install still sees the welcome until it is completed. New screenshots use the wp2_ prefix (welcome, name, save error, saving, name IME, loading, startup error, profile, and fallback). Record or verify them with the same Roborazzi commands as WP1.
 
+## Today (WP3)
+
+The labelled tabs are Hôm nay, Việc nhỏ, Lịch, and Góc Asa. Hôm nay shows a greeting, a bounded character, one suggested task, and shortcuts to the next alarm and today's schedule. Việc nhỏ uses compact self-confirmed rows. Lịch hosts the existing schedule and alarms. Góc Asa hosts owned items and the shop; the old House route opens owned decorations. Back from any tab returns to Hôm nay, then exits. New screenshots use the wp3_ prefix. Record or verify them with the same Roborazzi commands as WP1.
+
 ## Open and build
 
 Requirements on this machine:

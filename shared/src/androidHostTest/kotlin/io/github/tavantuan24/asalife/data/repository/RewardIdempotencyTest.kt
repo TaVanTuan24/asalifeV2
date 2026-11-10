@@ -2,6 +2,9 @@ package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
+import io.github.tavantuan24.asalife.domain.alarm.ClaimAlarmRewardResult
+import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.usecase.DailyQuestPolicy
 import java.util.concurrent.atomic.AtomicInteger
@@ -16,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import org.junit.After
@@ -170,6 +174,26 @@ class RewardIdempotencyTest {
             """.trimIndent(),
             "DROP TRIGGER abort_claim",
         )
+    }
+
+    @Test
+    fun eitherSurfaceOrAlarmWake_paysOnceAcrossReopen() = runBlocking {
+        val (database, userId) = fixture.seededDatabase()
+        val awarded = fixture.claim(database, userId, "wake")
+        assertTrue(awarded is CompleteQuestResult.Awarded)
+        database.close()
+        val reopened = fixture.open()
+        val again = fixture.claim(reopened, userId, "wake")
+        assertTrue(again is CompleteQuestResult.AlreadyClaimed)
+        val alarms = RoomAlarmRepository(reopened, fixture.time)
+        val saved = alarms.upsert(AlarmDraft(hour = 8, minute = 0)) as SaveAlarmResult.Saved
+        val now = Instant.fromEpochMilliseconds(fixture.epochMillis)
+        val session = alarms.beginRinging(saved.alarm.id, Instant.fromEpochMilliseconds(fixture.epochMillis + 3_600_000), now, true)
+            ?: error("session was not created")
+        val dismissed = alarms.dismissAndClaim(session.sessionId)
+        assertTrue(dismissed is ClaimAlarmRewardResult.AlreadyClaimed)
+        assertEquals(1, reopened.rewardCount(userId))
+        assertEquals(80L, reopened.walletDao().balance(userId))
     }
 
     @Test
