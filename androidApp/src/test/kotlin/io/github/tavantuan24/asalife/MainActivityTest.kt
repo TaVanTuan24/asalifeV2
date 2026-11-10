@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
@@ -41,9 +42,8 @@ class MainActivityTest {
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("Xin chào, Bạn!").fetchSemanticsNodes().isEmpty())
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("home_greeting").performClick()
-        composeRule.onNodeWithContentDescription("Báo thức").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_alarms").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()

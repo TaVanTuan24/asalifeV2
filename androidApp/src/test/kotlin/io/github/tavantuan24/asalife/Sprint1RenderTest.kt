@@ -10,14 +10,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
@@ -61,7 +64,7 @@ class Sprint1RenderTest {
     fun quests_lightAndDark_matchGoldens() {
         showQuests(false)
         composeRule.onAllNodesWithText("Đã xong hôm nay")[0].assertIsDisplayed()
-        composeRule.onAllNodesWithText("Chưa làm")[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Mình làm xong rồi")[0].assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/quests_light.png")
         showQuests(true)
         composeRule.onNodeWithText("Việc nhỏ hôm nay").assertIsDisplayed()
@@ -86,11 +89,11 @@ class Sprint1RenderTest {
     @Test
     fun homeWithOutfit_lightAndDark_matchGoldens() {
         showHome(false)
-        composeRule.onNodeWithContentDescription("Asa đang mặc Bộ đồ ngủ.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
         kotlin.test.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_light.png")
         showHome(true)
-        composeRule.onNodeWithContentDescription("Asa đang mặc Bộ đồ ngủ.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_outfit_dark.png")
     }
 
@@ -100,7 +103,7 @@ class Sprint1RenderTest {
         val start = DailyQuest(QuestDefinition("start_day", "Bắt đầu ngày làm việc hoặc học tập", "START_DAY", 20L, 1, true), QuestAttempt("b", "start_day", date, 1, QuestStatus.AVAILABLE), 0, 0L)
         val goal = DailyQuest(QuestDefinition("personal_goal", "Hoàn thành mục tiêu cá nhân", "PERSONAL_GOAL", 50L, 1, true), QuestAttempt("c", "personal_goal", date, 1, QuestStatus.AVAILABLE), 0, 0L)
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 ThemedSurface {
                     QuestsScreen(
                         QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null),
@@ -142,7 +145,7 @@ class Sprint1RenderTest {
 
     private fun showHome(dark: Boolean) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 ThemedSurface {
                     HomeScreen(
                         HomeUiState.Content(

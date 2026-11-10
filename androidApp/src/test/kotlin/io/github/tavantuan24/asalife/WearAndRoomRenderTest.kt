@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
@@ -67,7 +68,7 @@ class WearAndRoomRenderTest {
 
     private fun show(eyewear: Boolean, beret: Boolean, dark: Boolean, file: String) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(
@@ -100,7 +101,7 @@ class WearAndRoomRenderTest {
     private fun showDecor(slots: List<RoomSlot>, file: String, dark: Boolean) {
         val decor = slots.map(::equipped)
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(

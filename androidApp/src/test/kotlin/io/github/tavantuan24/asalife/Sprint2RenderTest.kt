@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
@@ -67,9 +68,8 @@ class Sprint2RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showHome(true, 1.5f)
-        composeRule.onNodeWithTag("home_greeting").performClick()
-        composeRule.onNodeWithContentDescription("Lịch trình").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Kho đồ").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_schedule").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_home_bubble_dark_large_font.png")
     }
 
@@ -125,7 +125,7 @@ class Sprint2RenderTest {
 
     private fun showHome(dark: Boolean, font: Float) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(
@@ -157,7 +157,7 @@ class Sprint2RenderTest {
             AsaExpression.CELEBRATING -> AsaReactionPhase.CELEBRATING
         }
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 50L, equippedOutfitName = "Bộ đồ ngủ", equippedOutfitAssetKey = "outfit.pajama.v1", equippedAccessoryName = "Mũ beret", equippedAccessoryAssetKey = "accessory.beret.v1"),

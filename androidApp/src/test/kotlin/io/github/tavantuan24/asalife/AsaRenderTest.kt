@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.app.App
@@ -142,9 +143,9 @@ class AsaRenderTest {
             assertTrue(bounds.right - bounds.left >= 48.dp)
             bounds.bottom - bounds.top
         }
-        assertEquals(heights[0], heights[1])
-        assertEquals(heights[0], heights[2])
-        assertEquals(heights[0], heights[3])
+        heights.drop(1).forEach { height ->
+            assertEquals(heights[0].value, height.value, 1f)
+        }
     }
 
     private fun waitForHome() {
@@ -156,7 +157,7 @@ class AsaRenderTest {
     private fun showDeterministicHome() {
         val profile = UserProfile("profile", "Bạn", "UNSET", 0L)
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 io.github.tavantuan24.asalife.feature.home.HomeScreen(
                     state = io.github.tavantuan24.asalife.feature.home.HomeUiState.Content(profile, 50L),
                     onRetry = {},

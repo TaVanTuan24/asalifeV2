@@ -54,9 +54,13 @@ class Wp3QuestsUiTest {
 
     @Test fun completedRow_hasCheckTextAndNoLargeDisabledAction() {
         openQuests()
-        composeRule.onNodeWithTag("complete_wake").performClick()
-        idle()
-        composeRule.onNodeWithTag("quest_done_wake").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("complete_wake", useUnmergedTree = true).performScrollTo().performClick()
+        val deadline = System.nanoTime() + 8_000_000_000L
+        while (System.nanoTime() < deadline) {
+            idle()
+            if (composeRule.onAllNodesWithTag("quest_done_wake", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) break
+        }
+        composeRule.onNodeWithTag("quest_done_wake", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Đã xong hôm nay").assertIsDisplayed()
         composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
     }
@@ -84,7 +88,7 @@ class Wp3QuestsUiTest {
     fun largeTextAndTalkBackSemantics_keepAllRowsAndActionsReachable() {
         openQuests()
         listOf("quest_wake", "quest_start_day", "quest_personal_goal").forEach { tag ->
-            composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
         composeRule.onNodeWithText("Bạn tự đánh dấu", substring = true).performScrollTo().assertIsDisplayed()
     }

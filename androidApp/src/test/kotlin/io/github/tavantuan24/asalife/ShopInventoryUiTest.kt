@@ -140,6 +140,7 @@ class ShopInventoryUiTest {
         equip("accessory", "accessory_beret")
         equip("decoration", "decor_vase")
         openInventory()
+        composeRule.onNodeWithTag("category_ALL").performScrollTo().performClick()
         waitForText("Đang mặc")
         waitForText("Đang trang trí")
         waitForText("Số lượng: 2")

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
@@ -70,7 +71,7 @@ class QuestShopUiTest {
             0L,
         )
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 QuestsScreen(
                     state = QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start), "start_day", "Đang xử lý…"),
                     onComplete = { _, _, _ -> },
@@ -79,12 +80,12 @@ class QuestShopUiTest {
             }
         }
         composeRule.onNodeWithText("Đã xong hôm nay").assertIsDisplayed()
-        composeRule.onNodeWithText("Đạt giới hạn").assertIsDisplayed()
-        composeRule.onNodeWithText("Chưa làm").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Tự xác nhận")[0].assertIsDisplayed()
-        composeRule.onNodeWithTag("complete_wake").assertIsNotEnabled()
+        composeRule.onNodeWithText("Đã xong hôm nay").assertIsDisplayed()
+        composeRule.onNodeWithText("Mình làm xong rồi").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Bạn tự đánh dấu", substring = true)[0].assertIsDisplayed()
+        composeRule.onNodeWithTag("quest_done_wake", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("complete_start_day").assertIsNotEnabled()
-        val bounds = composeRule.onNodeWithTag("complete_wake").getUnclippedBoundsInRoot()
+        val bounds = composeRule.onNodeWithTag("complete_start_day").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, 1L)
         val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
@@ -139,11 +140,11 @@ class QuestShopUiTest {
         val retryBounds = composeRule.onNodeWithTag("shop_pending_retry").getUnclippedBoundsInRoot()
         assertTrue((retryBounds.bottom - retryBounds.top) >= 48.dp)
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 QuestsScreen(QuestsUiState.Error, { _, _, _ -> }, {})
             }
         }
-        composeRule.onNodeWithText("Không thể tải nhiệm vụ. Vui lòng thử lại.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa đọc được việc nhỏ trên máy.").assertIsDisplayed()
         composeRule.onNodeWithText("Thử lại").assertIsEnabled()
         composeRule.activity.setContent {
             AsaTheme { ShopScreen(ShopUiState.Empty(50L), {}, {}) }
@@ -167,8 +168,8 @@ class QuestShopUiTest {
         }
         app.epochMillis = Instant.parse("2026-11-04T00:30:00Z").toEpochMilliseconds()
         app.appContainer.notifyTimeChanged()
-        waitForText("Ngày 2026-11-04")
-        waitForText("Chưa làm")
+        waitForText("4 tháng 11")
+        waitForText("Mình làm xong rồi")
         val balance = runBlocking {
             val result = app.ownedContainer.completeQuest(attempt.second, "wake", oldDate, attempt.first)
             assertTrue(result is CompleteQuestResult.DayChanged)
@@ -177,9 +178,8 @@ class QuestShopUiTest {
         assertEquals(80L, balance)
         app.epochMillis = Instant.parse("2026-11-03T12:00:00Z").toEpochMilliseconds()
         app.appContainer.notifyTimeChanged()
-        waitForText("Ngày 2026-11-03")
+        waitForText("3 tháng 11")
         waitForText("Đã xong hôm nay")
-        waitForText("Đạt giới hạn")
     }
 
     private fun waitForTag(tag: String) {

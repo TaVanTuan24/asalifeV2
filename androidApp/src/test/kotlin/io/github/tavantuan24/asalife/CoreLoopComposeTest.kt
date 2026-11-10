@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -101,7 +102,7 @@ class CoreLoopComposeTest {
         }
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Đã xong hôm nay")
-        composeRule.onNodeWithTag("complete_wake").assertIsNotEnabled()
+        composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
     }
 
     @Test
@@ -115,7 +116,7 @@ class CoreLoopComposeTest {
         waitForText("Hôm nay đã nhận 50/100 xu")
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
         waitForText("Hôm nay đã nhận 100/100 xu")
-        waitForText("Đạt giới hạn")
+        waitForText("Đã xong hôm nay")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 150 xu")
         waitForText("Bộ đồ ngủ")
