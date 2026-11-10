@@ -113,7 +113,7 @@ class Migration10To11Test {
         assertEquals(" Bạn ", reopened.useWriterConnection { it.textOf("SELECT displayName FROM user_profiles WHERE id = 'pad'") })
         assertEquals("0", reopened.useWriterConnection { it.textOf("SELECT nameProvided FROM user_profiles WHERE id = 'pad'") })
         assertEquals("Bạn\n", reopened.useWriterConnection { it.textOf("SELECT displayName FROM user_profiles WHERE id = 'nl'") })
-        assertEquals(false, reopened.settingsDao().find("exact")?.onboardingComplete)
+        assertEquals(true, reopened.settingsDao().find("exact")?.onboardingComplete)
         assertEquals(true, reopened.settingsDao().find("exact")?.profileIncomplete)
         reopened.close()
     }

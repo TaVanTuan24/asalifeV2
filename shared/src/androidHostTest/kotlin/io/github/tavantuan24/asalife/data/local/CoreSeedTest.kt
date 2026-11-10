@@ -123,7 +123,9 @@ class CoreSeedTest {
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, migrated.profileDao().findProfile()?.id)
         assertEquals(1, migrated.walletDao().count())
         assertEquals(50L, migrated.walletDao().balance(SchemaDatabaseFixture.PROFILE_ID))
-        assertEquals(0, migrated.settingsDao().count())
+        // Room 12 to 13 grandfathered a settings row for this existing profile before seed ran.
+        assertEquals(1, migrated.settingsDao().count())
+        assertEquals(true, migrated.settingsDao().onboardingComplete(SchemaDatabaseFixture.PROFILE_ID))
         assertEquals(0, migrated.companionDao().count())
         assertEquals(0, migrated.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, migrated.shopDao().itemCount())

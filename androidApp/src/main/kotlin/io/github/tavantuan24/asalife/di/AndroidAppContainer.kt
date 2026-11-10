@@ -44,6 +44,7 @@ import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.BuildConfig
 import io.github.tavantuan24.asalife.data.remote.BackendChatGateway
 import io.github.tavantuan24.asalife.data.remote.HttpScheduleInterpreter
+import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
 import io.github.tavantuan24.asalife.data.repository.RoomScheduleRepository
 import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
@@ -54,6 +55,9 @@ import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
 import io.github.tavantuan24.asalife.platform.OverlayController
+import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
+import io.github.tavantuan24.asalife.platform.NotificationConsent
+import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
 import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
 import io.github.tavantuan24.asalife.live2d.AndroidCharacterRendererFactory
@@ -73,6 +77,13 @@ class AndroidAppContainer(
     queryContext: CoroutineContext = Dispatchers.IO,
     hub: FloatingAsaHub? = null,
     scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
+    chatGatewayOverride: CompanionChatGateway? = null,
+    deleteRemoteOverride: (suspend (String) -> Boolean)? = null,
+    scheduleInterpreterOverride: ScheduleInterpreter? = null,
+    speechEngineOverride: SpeechEngine? = null,
+    alarmPermissionOverride: AlarmPermissionMonitor? = null,
+    overlayPermissionOverride: OverlayPermissionMonitor? = null,
+    notificationConsentOverride: NotificationConsent? = null,
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
@@ -92,7 +103,8 @@ class AndroidAppContainer(
     val consumeItem: ConsumeItemUseCase = ConsumeItemUseCase(shopRepository)
     val character: AsaInteractionController = AsaInteractionController(timeEnvironment)
     val localDayObserver: LocalDayObserver = LocalDayObserver(timeEnvironment)
-    val alarmPermissions = AndroidAlarmPermissions(context.applicationContext)
+    val alarmPermissions: AlarmPermissionMonitor =
+        alarmPermissionOverride ?: AndroidAlarmPermissions(context.applicationContext)
     val alarmScheduler = AndroidAlarmScheduler(
         context = context.applicationContext,
         time = timeEnvironment,
@@ -101,7 +113,8 @@ class AndroidAppContainer(
     val alarmRepository = RoomAlarmRepository(database, timeEnvironment)
     val claimAlarmReward = ClaimAlarmRewardUseCase(alarmRepository)
     val rescheduleAlarms = RescheduleAllAlarmsUseCase(alarmRepository, alarmScheduler)
-    val overlayPermissions = AndroidOverlayPermissions(context.applicationContext)
+    val overlayPermissions: OverlayPermissionMonitor =
+        overlayPermissionOverride ?: AndroidOverlayPermissions(context.applicationContext)
     val overlayPreferences = RoomOverlayPreferencesRepository(database)
     val overlayRouteRequests = MutableStateFlow<String?>(null)
     val overlayController: OverlayController = AndroidOverlayController(
@@ -110,7 +123,7 @@ class AndroidAppContainer(
         permissions = overlayPermissions,
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
-    val speechEngine: SpeechEngine = speechEngineImpl
+    val speechEngine: SpeechEngine = speechEngineOverride ?: speechEngineImpl
     private val chatClients = AndroidChatClients()
     val chatHistoryStore = RoomChatHistoryStore(
         database = database,
@@ -123,11 +136,12 @@ class AndroidAppContainer(
         fallback = ScriptedCompanionChatGateway(),
         installId = { chatHistoryStore.installId() },
     )
-    val companionChatGateway: CompanionChatGateway = backendChat
+    val companionChatGateway: CompanionChatGateway = chatGatewayOverride ?: backendChat
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
     val notificationConsent = AndroidNotificationConsent(context.applicationContext)
+    val consentMonitor: NotificationConsent = notificationConsentOverride ?: notificationConsent
     val nudgeScheduler: NudgeScheduler = scheduler
     val nudgeRepository = RoomNudgeRepository(database)
     val nudgeSettings = NudgeSettingsController(
@@ -135,7 +149,7 @@ class AndroidAppContainer(
         settings = settingsRepository,
         nudges = nudgeRepository,
         scheduler = nudgeScheduler,
-        consent = notificationConsent,
+        consent = consentMonitor,
         random = SecureNudgeRandom(),
         now = { timeEnvironment.snapshot().instant.toEpochMilliseconds() },
     )
@@ -178,11 +192,11 @@ class AndroidAppContainer(
             )
         },
         chatOpens = MutableStateFlow(null),
-        notificationConsent = notificationConsent,
+        notificationConsent = consentMonitor,
         nudgeScheduler = nudgeScheduler,
         nudgeSettings = nudgeSettings,
         scheduleRepository = RoomScheduleRepository(database, timeEnvironment),
-        scheduleInterpreter = HttpScheduleInterpreter(
+        scheduleInterpreter = scheduleInterpreterOverride ?: HttpScheduleInterpreter(
             clientProvider = { chatClients.get() },
             baseUrl = BuildConfig.CHAT_BACKEND_URL,
             installId = { chatHistoryStore.installId() },
@@ -195,9 +209,9 @@ class AndroidAppContainer(
                     quests = questRepository,
                     time = timeEnvironment,
                 ),
-                gateway = backendChat,
+                gateway = companionChatGateway,
                 speech = speechEngine,
-                deleteRemote = backendChat::deleteHistory,
+                deleteRemote = deleteRemoteOverride ?: backendChat::deleteHistory,
             )
         },
     )

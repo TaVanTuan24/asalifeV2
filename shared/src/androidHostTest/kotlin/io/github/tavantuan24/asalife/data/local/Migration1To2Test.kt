@@ -18,6 +18,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration7To8
 import io.github.tavantuan24.asalife.data.local.migration.Migration8To9
 import io.github.tavantuan24.asalife.data.local.migration.Migration10To11
 import io.github.tavantuan24.asalife.data.local.migration.Migration11To12
+import io.github.tavantuan24.asalife.data.local.migration.Migration12To13
 import io.github.tavantuan24.asalife.data.local.migration.Migration9To10
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -59,7 +60,7 @@ class Migration1To2Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, gift.createdAt)
         assertEquals(50L, database.walletDao().balance(profile.id))
         val version = database.useWriterConnection { it.longOf("PRAGMA user_version") }
-        assertEquals(12L, version)
+        assertEquals(13L, version)
         fixture.repository(database).initialize()
         assertEquals(3, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
@@ -108,7 +109,7 @@ class Migration1To2Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12)
+            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12, Migration12To13)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -128,7 +129,7 @@ class Migration1To2Test {
         kotlin.test.assertNotNull(profile)
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, profile.id)
         assertEquals(50L, recovered.walletDao().balance(profile.id))
-        assertEquals(12L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(13L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

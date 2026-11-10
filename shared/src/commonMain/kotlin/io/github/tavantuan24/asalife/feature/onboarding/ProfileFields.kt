@@ -33,6 +33,7 @@ fun ProfileNameField(
     onValueChange: (String) -> Unit,
     errors: Set<ProfileFieldError>,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     placeholder: String? = null,
     imeAction: ImeAction = ImeAction.Default,
     onImeAction: () -> Unit = {},
@@ -43,6 +44,7 @@ fun ProfileNameField(
         ?: errorText(errors, ProfileFieldError.NAME_BLANK, Res.string.profile_error_name_blank)
     OutlinedTextField(
         value = value,
+        enabled = enabled,
         onValueChange = onValueChange,
         label = { Text(stringResource(Res.string.profile_name)) },
         placeholder = placeholder?.let { label -> { Text(label) } },
@@ -64,9 +66,11 @@ fun ProfileAgeField(
     imeAction: ImeAction = ImeAction.Default,
     onImeAction: () -> Unit = {},
     focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
 ) {
     OutlinedTextField(
         value = value,
+        enabled = enabled,
         onValueChange = { onValueChange(it.filter { char -> char.isDigit() }.take(3)) },
         label = { Text(stringResource(Res.string.profile_age)) },
         modifier = modifier.fillMaxWidth().testTag("profile_age").withFocus(focusRequester),
@@ -87,9 +91,11 @@ fun ProfileOccupationField(
     imeAction: ImeAction = ImeAction.Default,
     onImeAction: () -> Unit = {},
     focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
 ) {
     OutlinedTextField(
         value = value,
+        enabled = enabled,
         onValueChange = onValueChange,
         label = { Text(stringResource(Res.string.profile_occupation)) },
         modifier = modifier.fillMaxWidth().testTag("profile_occupation").withFocus(focusRequester),
@@ -111,9 +117,11 @@ fun ProfileScheduleField(
     imeAction: ImeAction = ImeAction.Default,
     onImeAction: () -> Unit = {},
     focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
 ) {
     OutlinedTextField(
         value = value,
+        enabled = enabled,
         onValueChange = onValueChange,
         label = { Text(stringResource(Res.string.profile_schedule)) },
         modifier = modifier.fillMaxWidth().testTag("profile_schedule").withFocus(focusRequester),
