@@ -1,8 +1,15 @@
 package io.github.tavantuan24.asalife
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaCornerHost
@@ -17,14 +24,33 @@ import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
+import io.github.tavantuan24.asalife.domain.model.InventoryItem
+import io.github.tavantuan24.asalife.domain.model.ItemType
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
+import io.github.tavantuan24.asalife.feature.alarm.AlarmRowUi
+import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
+import io.github.tavantuan24.asalife.feature.alarm.AlarmsUiState
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeSummaryState
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.feature.home.HomeUtilityState
+import io.github.tavantuan24.asalife.feature.home.NextHomeAlarm
+import io.github.tavantuan24.asalife.feature.home.UpcomingHomeSchedule
+import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
+import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.Wp3Compact
 import io.github.tavantuan24.asalife.fixtures.Wp3Viewport
@@ -72,7 +98,10 @@ class Wp3GoldenTest {
     @Test fun homeUtilityStates_360And411_200_lightAndDark() {
         listOf(Wp3Compact, Wp3Wide).forEach { viewport ->
             themes(viewport, 2f, "utilities_loading", "bottom", "home_schedule_summary") { HomeSample(alarm = HomeUtilityState.Loading, schedule = HomeUtilityState.Loading) }
-            themes(viewport, 2f, "utilities_empty", "bottom", "home_schedule_summary") { HomeSample() }
+            themes(viewport, 2f, "utilities_empty", "bottom", "home_schedule_summary") {
+                HomeSample(alarm = HomeUtilityState.Ready(null), schedule = HomeUtilityState.Ready(null))
+            }
+            themes(viewport, 2f, "utilities_ready", "bottom", "home_alarm_summary") { HomeSample() }
             themes(viewport, 2f, "alarm_error", "bottom", "retry_alarms") { HomeSample(alarm = HomeUtilityState.Error) }
             themes(viewport, 2f, "schedule_error", "bottom", "retry_schedule") { HomeSample(schedule = HomeUtilityState.Error) }
         }
@@ -105,18 +134,23 @@ class Wp3GoldenTest {
             AppTab.entries.forEach { tab ->
                 themes(viewport, 2f, "bar_" + tab.name.lowercase(), "bottom", null, tab) { HomeSample() }
             }
-            themes(viewport, 2f, "planner_alarms", "top", null, AppTab.Planner) {
-                PlannerHost(PlannerSection.Alarms, {}, schedule = {}, alarms = {})
+            themes(viewport, 2f, "planner_alarms", "top", null, AppTab.Planner, legacyTheme = true) {
+                PlannerHost(PlannerSection.Alarms, {}, schedule = { ScheduleSample() }, alarms = { AlarmSample() })
             }
-            themes(viewport, 2f, "corner_decor", "top", null, AppTab.Corner) {
-                AsaCornerHost(CornerSection.Owned, {}, owned = {}, shop = {})
+            themes(viewport, 2f, "corner_decor", "top", null, AppTab.Corner, legacyTheme = true) {
+                AsaCornerHost(CornerSection.Owned, {}, owned = { OwnedDecorSample() }, shop = { OwnedDecorSample() })
             }
         }
     }
 
     @Test fun fallbackAndReducedMotion_360_200_lightAndDark() {
         themes(Wp3Compact, 2f, "system_font", "top", null, AppTab.Today, systemFont = true) { HomeSample() }
-        themes(Wp3Compact, 2f, "sprite_after_live2d_failure", "action", "home_chat") { HomeSample() }
+        val failures = intArrayOf(0)
+        themes(Wp3Compact, 2f, "sprite_after_live2d_failure", "action", "home_chat", afterShow = {
+            composeRule.onAllNodesWithTag("live2d_fake_slot").assertCountEquals(0)
+            kotlin.test.assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
+            kotlin.test.assertTrue(failures[0] >= 1)
+        }) { FailedLive2dSample { failures[0] += 1 } }
     }
 
     private fun homePair(viewport: Wp3Viewport, scale: Float) {
@@ -137,23 +171,39 @@ class Wp3GoldenTest {
         scrollTo: String? = null,
         selected: AppTab = AppTab.Today,
         systemFont: Boolean = false,
+        legacyTheme: Boolean = false,
+        afterShow: (() -> Unit)? = null,
         content: @Composable () -> Unit,
     ) {
         listOf(false, true).forEach { dark ->
-            composeRule.captureWp3(viewport, dark, scale, specimen, anchor, scrollTo, systemFont, selected, content)
+            composeRule.captureWp3(
+                viewport,
+                dark,
+                scale,
+                specimen,
+                anchor,
+                scrollTo,
+                systemFont,
+                selected,
+                legacyTheme,
+                afterShow,
+                content,
+            )
         }
     }
 }
 
 private val sampleNow = Instant.parse("2026-11-10T00:00:00Z")
 private val sampleDate = LocalDate(2026, 11, 10)
+private val loadedAlarm = HomeUtilityState.Ready(NextHomeAlarm("wp3-wed", Instant.parse("2026-11-11T00:00:00Z")))
+private val loadedSchedule = HomeUtilityState.Ready(UpcomingHomeSchedule("study", "Học", 8 * 60 + 30, 11 * 60 + 30, false))
 
 @Composable
 private fun HomeSample(
     done: Boolean = false,
     errorId: String? = null,
-    alarm: HomeUtilityState<io.github.tavantuan24.asalife.feature.home.NextHomeAlarm> = HomeUtilityState.Ready(null),
-    schedule: HomeUtilityState<io.github.tavantuan24.asalife.feature.home.UpcomingHomeSchedule> = HomeUtilityState.Ready(null),
+    alarm: HomeUtilityState<NextHomeAlarm> = loadedAlarm,
+    schedule: HomeUtilityState<UpcomingHomeSchedule> = loadedSchedule,
 ) {
     HomeScreen(
         state = HomeUiState.Content(UserProfile("wp3-user", "Nguyễn Thảo Uyên", "UNSET", 0L, nameProvided = true), 50L),
@@ -169,6 +219,116 @@ private fun HomeSample(
             alarm = alarm,
             schedule = schedule,
         ),
+    )
+}
+
+@Composable
+private fun FailedLive2dSample(onRendererFailed: () -> Unit = {}) {
+    HomeScreen(
+        state = HomeUiState.Content(UserProfile("wp3-user", "Nguyễn Thảo Uyên", "UNSET", 0L, nameProvided = true), 50L),
+        onRetry = {},
+        onOpenAlarms = {},
+        onOpenSettings = {},
+        character = stillCharacter(),
+        motionAllowed = false,
+        modifier = Modifier.fillMaxSize(),
+        characterRenderMode = CharacterRenderMode.LIVE2D,
+        live2dAvailable = true,
+        live2dContent = { _, _, onFailed ->
+            Text("Live2D", modifier = Modifier.testTag("live2d_fake_slot"))
+            LaunchedEffect(Unit) {
+                onRendererFailed()
+                onFailed()
+            }
+        },
+        questsState = questContent(done = false, error = null, busy = null, message = "Xong rồi · +30 xu"),
+        summaryState = HomeSummaryState(
+            snapshot = TimeSnapshot(sampleNow, TimeZone.of("Asia/Saigon"), sampleDate),
+            alarm = loadedAlarm,
+            schedule = loadedSchedule,
+        ),
+    )
+}
+
+@Composable
+private fun AlarmSample() {
+    AlarmsScreen(
+        state = AlarmsUiState(
+            loading = false,
+            alarms = listOf(AlarmRowUi("wp3-wed", "Dậy", "07:00", "Mỗi ngày", true, "07:00 ngày mai")),
+        ),
+        onBack = {},
+        onAdd = {},
+        onToggle = { _, _ -> },
+        onEdit = {},
+        onDelete = {},
+        onOpenExactConsent = {},
+        onOpenNotificationSettings = {},
+        onOpenFullScreenConsent = {},
+        onOpenBatterySettings = {},
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun ScheduleSample() {
+    ScheduleScreen(
+        state = ScheduleUiState(
+            rules = listOf(
+                ScheduleInterval(
+                    id = "study",
+                    title = "Học",
+                    category = ScheduleCategory.STUDY,
+                    weekdaysMask = ScheduleWeekday.TUESDAY.bit,
+                    startMinute = 8 * 60 + 30,
+                    endMinute = 11 * 60 + 30,
+                ),
+            ),
+            ready = true,
+        ),
+        onBack = {},
+        onBeginAdd = {},
+        onBeginEdit = {},
+        onEdit = {},
+        onDismissEditor = {},
+        onSaveEditor = {},
+        onDelete = {},
+        onOpenAi = {},
+        onCloseAi = {},
+        onPhrase = {},
+        onInterpret = {},
+        onEditPreview = { _, _ -> },
+        onCancelPreview = {},
+        onConfirmPreview = {},
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun OwnedDecorSample() {
+    InventoryScreen(
+        state = InventoryUiState.Content(
+            balance = 50L,
+            inventory = listOf(InventoryItem("decor_vase", "Bình hoa anh đào", ItemType.DECORATION, "decor.vase.v1", 1L, true)),
+            equipment = CompanionEquipment(
+                decorations = listOf(EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")),
+            ),
+            busyItemId = null,
+            busyAction = null,
+            message = null,
+            pendingConsumption = false,
+            selectedCategory = ShopCategory.DECORATION,
+            eating = false,
+        ),
+        character = stillCharacter(),
+        onConsume = {},
+        onEquip = {},
+        onRetry = {},
+        onTapAsa = {},
+        onSelectCategory = {},
+        onBack = {},
+        motionAllowed = false,
+        modifier = Modifier.fillMaxSize(),
     )
 }
 

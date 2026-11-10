@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import android.graphics.BitmapFactory
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
@@ -31,6 +32,10 @@ import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
+import io.github.tavantuan24.asalife.domain.model.InventoryItem
+import io.github.tavantuan24.asalife.domain.model.ItemType
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
@@ -43,6 +48,8 @@ import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.feature.house.HouseScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -51,12 +58,15 @@ import io.github.tavantuan24.asalife.feature.shop.ShopUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import java.util.Locale
 import kotlin.time.Instant
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -72,6 +82,12 @@ class Sprint5GoldenTest {
     @Before
     fun locale() {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+    }
+
+    @After
+    fun restoreQualifiers() {
+        RuntimeEnvironment.setFontScale(1f)
+        RuntimeEnvironment.setQualifiers("w411dp-h1200dp-xxhdpi")
     }
 
     @Test
@@ -94,10 +110,41 @@ class Sprint5GoldenTest {
 
     @Test
     fun homeLabelledUtilities_matchesGolden() {
-        showHome(dark = false)
-        composeRule.onNodeWithTag("open_alarms").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().assertIsDisplayed()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/wp3_home_utilities_411x891_light_fs100.png")
+        captureReplacement("wp3_home_utilities_411x891_light_fs100.png") {
+            Column(Modifier.fillMaxSize()) {
+                HomeScreen(
+                    state = HomeUiState.Content(UserProfile("wp3-user", "Nguyễn Thảo Uyên", "UNSET", 0L, nameProvided = true), 50L),
+                    onRetry = {},
+                    onOpenAlarms = {},
+                    onOpenSettings = {},
+                    character = AsaPresentationState(
+                        AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
+                        null,
+                    ),
+                    motionAllowed = false,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    summaryState = io.github.tavantuan24.asalife.feature.home.HomeSummaryState(
+                        snapshot = io.github.tavantuan24.asalife.domain.time.TimeSnapshot(
+                            now,
+                            kotlinx.datetime.TimeZone.of("Asia/Saigon"),
+                            LocalDate(2026, 11, 10),
+                        ),
+                        alarm = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(
+                            io.github.tavantuan24.asalife.feature.home.NextHomeAlarm("wp3-wed", Instant.parse("2026-11-11T00:00:00Z")),
+                        ),
+                        schedule = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(
+                            io.github.tavantuan24.asalife.feature.home.UpcomingHomeSchedule("study", "Học", 8 * 60 + 30, 11 * 60 + 30, false),
+                        ),
+                    ),
+                )
+                io.github.tavantuan24.asalife.app.AsaBottomBar(
+                    selected = io.github.tavantuan24.asalife.app.AppTab.Today,
+                    onSelect = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Báo thức tiếp theo", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Học", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -160,19 +207,69 @@ class Sprint5GoldenTest {
 
     @Test
     fun houseCompatibilityRoute_showsOwnedDecorationsGolden() {
+        captureReplacement("wp3_house_alias_411x891_light_fs100.png") {
+            AsaTheme {
+                io.github.tavantuan24.asalife.app.AsaCornerHost(
+                    section = io.github.tavantuan24.asalife.app.CornerSection.Owned,
+                    onSectionChange = {},
+                    owned = {
+                        InventoryScreen(
+                            state = InventoryUiState.Content(
+                                balance = 50L,
+                                inventory = listOf(
+                                    InventoryItem("decor_vase", "Bình hoa anh đào", ItemType.DECORATION, "decor.vase.v1", 1L, true),
+                                ),
+                                equipment = CompanionEquipment(
+                                    decorations = listOf(
+                                        EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1"),
+                                    ),
+                                ),
+                                busyItemId = null,
+                                busyAction = null,
+                                message = null,
+                                pendingConsumption = false,
+                                selectedCategory = ShopCategory.DECORATION,
+                                eating = false,
+                            ),
+                            character = AsaPresentationState(
+                                AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
+                                null,
+                            ),
+                            onConsume = {},
+                            onEquip = {},
+                            onRetry = {},
+                            onTapAsa = {},
+                            onSelectCategory = {},
+                            onBack = {},
+                            motionAllowed = false,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
+                    shop = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đồ của mình").assertIsDisplayed()
+        composeRule.onNodeWithText("Bình hoa anh đào").assertIsDisplayed()
+    }
+
+    private fun captureReplacement(name: String, content: @Composable () -> Unit) {
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
+        RuntimeEnvironment.setFontScale(1f)
         composeRule.activity.setContent {
-            io.github.tavantuan24.asalife.app.AsaCornerHost(
-                section = io.github.tavantuan24.asalife.app.CornerSection.Owned,
-                onSectionChange = {},
-                owned = {
-                    Text("Đồ trang trí", modifier = Modifier.padding(16.dp).testTag("corner_owned"))
-                },
-                shop = {},
-            )
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = false) {
+                Surface(
+                    Modifier.size(411.dp, 891.dp).testTag("wp3_replacement"),
+                    color = MaterialTheme.colorScheme.background,
+                ) { content() }
+            }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Đồ của mình").assertIsDisplayed()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/wp3_house_alias_411x891_light_fs100.png")
+        val path = "src/test/screenshots/" + name
+        composeRule.onNodeWithTag("wp3_replacement").captureRoboImage(path)
+        val bitmap = BitmapFactory.decodeFile(java.io.File(path).absolutePath)
+        assertEquals(411, bitmap.width)
+        assertEquals(891, bitmap.height)
     }
 
     private fun showHome(dark: Boolean, chat: ChatPanelState = ChatPanelState()) {

@@ -23,6 +23,7 @@ import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaBottomBar
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import java.io.File
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -39,6 +40,7 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.sho
     fontScale: Float,
     useSystemFont: Boolean = false,
     selected: AppTab = AppTab.Today,
+    legacyTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Locale.setDefault(Locale.forLanguageTag("vi-VN"))
@@ -46,14 +48,21 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.sho
     RuntimeEnvironment.setQualifiers("w" + viewport.widthDp + "dp-h" + viewport.heightDp + "dp" + night + "-mdpi")
     RuntimeEnvironment.setFontScale(fontScale)
     activity.setContent {
-        key(dark, fontScale, useSystemFont, viewport, selected) {
-            AsaV2Theme(darkTheme = dark, useSystemFont = useSystemFont) {
+        key(dark, fontScale, useSystemFont, viewport, selected, legacyTheme) {
+            val frame: @Composable (@Composable () -> Unit) -> Unit = if (legacyTheme) {
+                { inner -> AsaTheme(darkTheme = dark) { inner() } }
+            } else {
+                { inner -> AsaV2Theme(darkTheme = dark, useSystemFont = useSystemFont) { inner() } }
+            }
+            frame {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier.size(viewport.widthDp.dp, viewport.heightDp.dp).testTag("wp3_sample"),
                     ) {
                         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 24.dp)) { content() }
-                        AsaBottomBar(selected = selected, onSelect = {})
+                        AsaV2Theme(darkTheme = dark, useSystemFont = useSystemFont) {
+                            AsaBottomBar(selected = selected, onSelect = {})
+                        }
                         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp))
                     }
                 }
@@ -72,9 +81,12 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.cap
     scrollTo: String? = null,
     useSystemFont: Boolean = false,
     selected: AppTab = AppTab.Today,
+    legacyTheme: Boolean = false,
+    afterShow: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    showWp3(viewport, dark, fontScale, useSystemFont, selected, content)
+    showWp3(viewport, dark, fontScale, useSystemFont, selected, legacyTheme, content)
+    afterShow?.invoke()
     if (scrollTo != null) {
         onNodeWithTag(scrollTo).performScrollTo()
         waitForIdle()
