@@ -262,6 +262,35 @@ fun asJavaStringLiteral(value: String): String {
     return "\"$escaped\""
 }
 
+androidComponents {
+    // Debug-only. Release stays versionCode 1 / versionName 0.1.0.
+    // The debug keystore and application id are unchanged, so install-over keeps the pack.
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val sha = gitShortSha()
+        variant.outputs.forEach { output ->
+            output.versionCode.set(2)
+            output.versionName.set("0.1.0-$sha")
+        }
+    }
+}
+
+fun gitShortSha(): String {
+    return try {
+        val process = ProcessBuilder("git", "rev-parse", "--short=7", "HEAD")
+            .directory(rootProject.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText().trim()
+        if (process.waitFor() == 0 && output.matches(Regex("[0-9a-fA-F]{7,40}"))) {
+            output.take(7)
+        } else {
+            "unknown"
+        }
+    } catch (_: Exception) {
+        "unknown"
+    }
+}
+
 tasks.withType<Test>().configureEach {
     dependsOn(extractHostSqlite)
     val sqliteDir = layout.buildDirectory.dir("host-sqlite").get().asFile.absolutePath

@@ -6,15 +6,32 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.github.tavantuan24.asalife.app.App
+import io.github.tavantuan24.asalife.app.AppNavGraph
+import io.github.tavantuan24.asalife.app.Settings
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
 import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import io.github.tavantuan24.asalife.fixtures.presentationContainer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.domain.model.Gender
+import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +84,72 @@ class AmiVoiceSettingsThemeTest {
         }
     }
 
+    @Test
+    fun appRoot_opensDownloadedAmiSettingsWithoutCrashing() {
+        val ready = "Đã tải và xác minh"
+        val driveError = "Google Drive trả về trang xác nhận thay vì file. Hãy kiểm tra quyền chia sẻ rồi thử lại."
+        val cases = listOf(
+            amiState(AmiDownloadPhase.READY, ready = true) to ready,
+            amiState(AmiDownloadPhase.FAILED, problem = AmiPackProblem.HTML_INTERSTITIAL) to driveError,
+        )
+        for (dark in listOf(false, true)) {
+            for ((state, visible) in cases) {
+                composeRule.activity.setContent {
+                    val navController = rememberNavController()
+                    AsaTheme(darkTheme = dark) {
+                        AppNavGraph(
+                            container = presentationContainer(completeProfile(), FixedAmiVoice(state)),
+                            navController = navController,
+                        )
+                        LaunchedEffect(navController) {
+                            val deadline = System.currentTimeMillis() + 10_000
+                            var route = ""
+                            while (System.currentTimeMillis() < deadline) {
+                                route = navController.currentBackStackEntry?.destination?.route.orEmpty()
+                                if (route.contains("Home") || route.contains("Onboarding")) break
+                                delay(50)
+                            }
+                            check(route.contains("Home") || route.contains("Onboarding")) {
+                                "startup never finished, route=$route"
+                            }
+                            navController.navigate(Settings) { launchSingleTop = true }
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Giọng Ami (offline)").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+            }
+        }
+        composeRule.activity.setContent {
+            App(container = presentationContainer(completeProfile(), FixedAmiVoice(cases.first().first)))
+        }
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home_menu").performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(ready).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun completeProfile(): ProfileRepository = object : ProfileRepository {
+        private val profile = UserProfile(
+            id = "render",
+            displayName = "Bạn",
+            preferredMode = "UNSET",
+            createdAt = 0L,
+            gender = Gender.FEMALE,
+            ageYears = 21,
+            occupation = "sinh viên",
+            nameProvided = true,
+        )
+
+        override suspend fun initialize(): UserProfile = profile
+
+        override fun observeHome() = flowOf(HomeSnapshot(profile, 50L))
+    }
+
     private fun amiState(
         phase: AmiDownloadPhase,
         ready: Boolean = false,
@@ -87,4 +170,16 @@ class AmiVoiceSettingsThemeTest {
         showSourceField = false,
         sourceTemplate = "",
     )
+}
+
+private class FixedAmiVoice(initial: AmiVoiceUiState) : AmiVoiceSettings {
+    override val state = MutableStateFlow(initial)
+    override fun setWifiOnly(enabled: Boolean) = Unit
+    override fun pauseDownload() = Unit
+    override fun resumeDownload() = Unit
+    override fun startDownload() = Unit
+    override fun cancelDownload() = Unit
+    override fun deletePack() = Unit
+    override fun selectVoice(choice: AmiVoiceChoice) = Unit
+    override fun setSourceTemplate(template: String) = Unit
 }
