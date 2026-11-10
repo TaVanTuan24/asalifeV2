@@ -86,7 +86,15 @@ class Wp2WelcomeGoldenTest {
     @Test fun optionalProfile_360And411_200_lightAndDark() {
         listOf(Wp2Compact, Wp2Wide).forEach { viewport ->
             themes(viewport, 2f, "profile_selected", bottom = false, legacy = true, anchor = "gender_FEMALE") { Wp2Profile(false) }
-            themes(viewport, 2f, "profile_error", bottom = true, legacy = true, anchor = "profile_save_error") { Wp2Profile(true) }
+            themes(
+                viewport,
+                2f,
+                "profile_error",
+                bottom = true,
+                legacy = true,
+                anchor = "onboarding_save",
+                alsoInside = listOf("profile_save_error"),
+            ) { Wp2Profile(true) }
         }
     }
 
@@ -108,6 +116,7 @@ class Wp2WelcomeGoldenTest {
         systemFont: Boolean = false,
         ime: Boolean = false,
         anchor: String? = null,
+        alsoInside: List<String> = emptyList(),
         content: @Composable () -> Unit,
     ) {
         listOf(false, true).forEach { dark ->
@@ -117,6 +126,7 @@ class Wp2WelcomeGoldenTest {
             val node = composeRule.onNodeWithTag(scrollTag)
             if (specimen == "loading" || specimen == "startup_error") node.assertIsDisplayed() else node.performScrollTo().assertIsDisplayed()
             assertInside(scrollTag)
+            alsoInside.forEach { tag -> assertInside(tag) }
             capture(fileName(specimen, viewport, dark, scale), viewport)
         }
     }
