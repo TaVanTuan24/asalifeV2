@@ -69,6 +69,8 @@ class StartupUiTest {
     fun repeatedRetry_recoversWithOneDestinationAndNoExtraGift() {
         waitForTag("startup_retry")
         composeRule.onNodeWithTag("startup_retry").performClick()
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("startup_error").assertExists()
         sql("DROP TRIGGER wp2_abort_init")
         composeRule.onNodeWithTag("startup_retry").performClick()
