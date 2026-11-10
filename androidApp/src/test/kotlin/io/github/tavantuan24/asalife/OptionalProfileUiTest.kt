@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,11 +10,16 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
@@ -109,6 +115,25 @@ class OptionalProfileUiTest {
         assertEquals(false, profile()?.nameProvided)
     }
 
+    @Test
+    fun optionalEditor_atWidthsAndFontScales_staysInsideWithoutOverlapOrOverflow() {
+        try {
+            listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi").forEach { qualifiers ->
+                listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
+                    org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
+                    org.robolectric.RuntimeEnvironment.setFontScale(scale)
+                    composeRule.activityRule.scenario.recreate()
+                    assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
+                    ensureOptionalForm()
+                    assertOptionalEditorLayout(scale)
+                }
+            }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+            org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
+        }
+    }
+
     private fun openOptionalForm() {
         waitForTag("welcome_continue")
         composeRule.clickWhenReady("welcome_continue")
@@ -144,4 +169,125 @@ class OptionalProfileUiTest {
         }
         error("Missing tag " + tag)
     }
+
+    private fun ensureOptionalForm() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (exists("onboarding_save")) {
+                waitUntilSaveEnabled()
+                return
+            }
+            if (exists("settings_profile")) {
+                composeRule.onNodeWithTag("settings_profile").performScrollTo().performClick()
+                continue
+            }
+            if (exists("welcome_continue")) {
+                composeRule.clickWhenReady("welcome_continue")
+                continue
+            }
+            if (exists("open_settings")) {
+                composeRule.onNodeWithTag("open_settings").performClick()
+                continue
+            }
+            if (exists("home_menu")) {
+                composeRule.onNodeWithTag("home_menu").performClick()
+            }
+        }
+        error("optional form not shown")
+    }
+
+    private fun waitUntilSaveEnabled() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            val nodes = composeRule.onAllNodesWithTag("onboarding_save").fetchSemanticsNodes()
+            if (nodes.isNotEmpty() && !nodes.first().config.contains(SemanticsProperties.Disabled)) return
+        }
+        error("save stayed disabled")
+    }
+
+    private fun assertOptionalEditorLayout(scale: Float) {
+        val controls = listOf(
+            "gender_MALE",
+            "gender_FEMALE",
+            "gender_OTHER",
+            "gender_PREFER_NOT",
+            "profile_name",
+            "profile_confirm_fallback_name",
+            "profile_age",
+            "profile_occupation",
+            "profile_schedule",
+            "onboarding_save",
+        )
+        controls.forEach { tag ->
+            val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+            val rect = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
+            assertTrue(contained(rect, root), tag + " " + scale + " inside")
+            assertTrue(rect.bottom - rect.top >= 48.dp, tag + " " + scale + " height")
+            assertTrue(rect.right - rect.left >= 48.dp, tag + " " + scale + " width")
+        }
+        assertNoOverlaps(boundsAt("gender_MALE", controls), scale)
+        assertNoOverlaps(boundsAt("onboarding_save", controls), scale)
+        listOf(
+            "Giới tính",
+            "Nam",
+            "Nữ",
+            "Khác",
+            "Không muốn nói",
+            "Tên",
+            "Asa đang tạm gọi bạn là “Bạn”.",
+            "Dùng tên “Bạn”",
+            "Tuổi",
+            "Nghề nghiệp",
+            "Lịch làm việc (không bắt buộc)",
+            "Lưu",
+            "Thông tin thêm không bắt buộc. Bạn có thể sửa bất kỳ lúc nào.",
+            "Hồ sơ",
+        ).forEach { label -> assertNoOverflow(label) }
+    }
+
+    private fun boundsAt(anchor: String, tags: List<String>): List<DpRect> {
+        composeRule.onNodeWithTag(anchor).performScrollTo()
+        return tags.map { composeRule.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+    }
+
+    private fun assertNoOverlaps(rects: List<DpRect>, scale: Float) {
+        for (left in rects.indices) {
+            for (right in left + 1 until rects.size) {
+                assertTrue(!overlaps(rects[left], rects[right]), "overlap " + scale)
+            }
+        }
+    }
+
+    private fun contained(rect: DpRect, root: DpRect): Boolean =
+        rect.top >= root.top - 1.dp &&
+            rect.bottom <= root.bottom + 1.dp &&
+            rect.left >= root.left - 1.dp &&
+            rect.right <= root.right + 1.dp
+
+    private fun overlaps(a: DpRect, b: DpRect): Boolean =
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+    private fun assertNoOverflow(label: String) {
+        val nodes = composeRule.onAllNodesWithText(label, useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        assertTrue(count > 0, label)
+        for (index in 0 until count) {
+            val results = mutableListOf<TextLayoutResult>()
+            nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertTrue(!layout.didOverflowHeight, label)
+            val limit = layout.layoutInput.constraints.maxWidth.toFloat()
+            for (line in 0 until layout.lineCount) {
+                assertTrue(!layout.isLineEllipsized(line), label)
+                assertTrue(layout.getLineRight(line) <= limit + 1f, label + " line " + line)
+            }
+        }
+    }
+
+    private fun exists(tag: String): Boolean =
+        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 }
