@@ -101,18 +101,61 @@ class VietnameseSpeechText(private val lexicon: Map<String, String>) {
     }
 }
 
+private const val AMI_CLAUSE_LIMIT = 96
+
 fun amiSentences(text: String): List<String> {
-    val rough = text.split(Regex("(?<=[.!?…])\\s+|\\R+"))
+    val prepared = text.trim().replace(Regex("\\.{3,}"), "…")
+    if (prepared.isEmpty()) return emptyList()
+    val rough = prepared.split(Regex("(?<=[.!?…])\\s+|\\R+"))
         .map { it.trim() }
         .filter { it.isNotEmpty() }
-    if (rough.isEmpty() && text.isNotBlank()) return listOf(text.trim())
     val packed = ArrayList<String>()
-    for (sentence in rough) {
-        if (sentence.length <= 256) {
-            packed += sentence
-        } else {
-            packed += sentence.split(Regex("(?<=,)\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
-        }
+    for (sentence in rough.ifEmpty { listOf(prepared) }) {
+        packed += capClause(sentence)
     }
-    return packed.ifEmpty { listOf(text.trim()) }.filter { it.isNotEmpty() }
+    return packed.filter { it.isNotEmpty() }.ifEmpty { listOf(prepared) }
+}
+
+private fun capClause(sentence: String): List<String> {
+    if (sentence.length <= AMI_CLAUSE_LIMIT) return listOf(sentence)
+    val pieces = sentence.split(Regex("(?<=[,;:])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+    if (pieces.size <= 1) return splitWords(sentence)
+    val out = ArrayList<String>()
+    val buffer = StringBuilder()
+    for (piece in pieces) {
+        if (piece.length > AMI_CLAUSE_LIMIT) {
+            if (buffer.isNotEmpty()) {
+                out += buffer.toString()
+                buffer.clear()
+            }
+            out += splitWords(piece)
+            continue
+        }
+        val next = if (buffer.isEmpty()) piece.length else buffer.length + 1 + piece.length
+        if (buffer.isNotEmpty() && next > AMI_CLAUSE_LIMIT) {
+            out += buffer.toString()
+            buffer.clear()
+        }
+        if (buffer.isNotEmpty()) buffer.append(' ')
+        buffer.append(piece)
+    }
+    if (buffer.isNotEmpty()) out += buffer.toString()
+    return out.ifEmpty { listOf(sentence) }
+}
+
+private fun splitWords(sentence: String): List<String> {
+    val words = sentence.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.size <= 1) return listOf(sentence)
+    val out = ArrayList<String>()
+    val buffer = StringBuilder()
+    for (word in words) {
+        if (buffer.isNotEmpty() && buffer.length + 1 + word.length > AMI_CLAUSE_LIMIT) {
+            out += buffer.toString()
+            buffer.clear()
+        }
+        if (buffer.isNotEmpty()) buffer.append(' ')
+        buffer.append(word)
+    }
+    if (buffer.isNotEmpty()) out += buffer.toString()
+    return out
 }

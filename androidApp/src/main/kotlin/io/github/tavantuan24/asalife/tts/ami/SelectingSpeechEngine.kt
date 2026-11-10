@@ -28,6 +28,8 @@ class SelectingSpeechEngine(
     private val shutdownSystem: () -> Unit = {},
 ) : SpeechEngine {
     private val cancelled = AtomicBoolean(false)
+    var lastReport: AmiSpeakReport? = null
+        private set
 
     override suspend fun speak(text: String): SpeechResult {
         val spoken = text.trim()
@@ -39,26 +41,23 @@ class SelectingSpeechEngine(
         val sentences = amiSentences(spoken)
         return try {
             withContext(Dispatchers.Default) {
-                for ((index, sentence) in sentences.withIndex()) {
-                    if (cancelled.get()) return@withContext SpeechResult.Success
-                    try {
-                        val started = System.nanoTime()
-                        val raw = synthesize(sentence) { cancelled.get() }
-                        val audio = C4FinalProcessor.process(raw, C4FinalProcessor.SAMPLE_RATE)
-                        val seconds = audio.size / C4FinalProcessor.SAMPLE_RATE.toDouble()
-                        val rtf = if (seconds > 0.0) ((System.nanoTime() - started) / 1_000_000_000.0) / seconds else 0.0
-                        amiLog("ami sentence chars=${sentence.length} dur_s=$seconds rtf=$rtf")
-                        if (!cancelled.get() && audio.isNotEmpty()) player.write(audio, C4FinalProcessor.SAMPLE_RATE)
-                    } catch (cancelledError: CancellationException) {
-                        throw cancelledError
-                    } catch (error: Exception) {
-                        amiLog("ami failed, falling back to the system voice", error)
-                        player.stop()
-                        val rest = sentences.drop(index).joinToString(" ")
-                        return@withContext system.speak(rest.ifBlank { spoken })
+                try {
+                    val report = AmiSentencePlayer(synthesize, player, cancelled).play(sentences)
+                    lastReport = report
+                    for (sentence in report.sentences) {
+                        amiLog(
+                            "ami sentence chars=${sentence.text.length} synth_ms=${sentence.synthMillis} " +
+                                "audio_ms=${sentence.audioMillis} rtf=${formatRtf(sentence.rtf)}",
+                        )
                     }
+                    amiLog("ami ttfa_ms=${report.timeToFirstAudioMillis}")
+                    SpeechResult.Success
+                } catch (error: AmiSentenceFailure) {
+                    amiLog("ami failed, falling back to the system voice", error)
+                    player.stop()
+                    val rest = sentences.drop(error.index).joinToString(" ")
+                    system.speak(rest.ifBlank { spoken })
                 }
-                SpeechResult.Success
             }
         } catch (cancelledError: CancellationException) {
             player.stop()

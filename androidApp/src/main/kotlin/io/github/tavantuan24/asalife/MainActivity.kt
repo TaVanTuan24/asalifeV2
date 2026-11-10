@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         timeChanges?.unregister()
+        (application as? AsaLifeApplication)?.realContainerOrNull()?.releaseAmiSessions()
         super.onStop()
     }
 }

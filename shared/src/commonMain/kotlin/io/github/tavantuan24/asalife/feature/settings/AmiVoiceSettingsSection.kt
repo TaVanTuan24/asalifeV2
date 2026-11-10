@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
@@ -66,8 +67,12 @@ fun AmiVoiceSettingsSection(
     onVoice: (AmiVoiceChoice) -> Unit,
     onSourceTemplate: (String) -> Unit,
     onBenchmark: () -> Unit = {},
+    onPreload: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(state.packReady) {
+        if (state.packReady) onPreload()
+    }
     // Settings stays on the legacy AsaTheme. Status colors exist only inside AsaV2Theme,
     // so this section carries the surrounding light/dark choice across that boundary.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -223,6 +228,13 @@ fun AmiVoiceSettingsSection(
                 onClick = onBenchmark,
                 modifier = Modifier.fillMaxWidth().testTag("settings_ami_benchmark"),
             )
+            state.benchmarkResult?.let { result ->
+                Text(
+                    text = result,
+                    modifier = Modifier.testTag("settings_ami_benchmark_result"),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         if (state.showSourceField) {
             OutlinedTextField(

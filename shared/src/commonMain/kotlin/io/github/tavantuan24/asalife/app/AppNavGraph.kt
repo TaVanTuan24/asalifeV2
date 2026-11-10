@@ -548,6 +548,7 @@ fun AppNavGraph(
                         onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -599,6 +600,7 @@ fun AppNavGraph(
                         onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
                     )
                 }
                 }

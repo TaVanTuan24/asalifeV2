@@ -24,8 +24,9 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * VieNeu-TTS v3 Turbo ONNX loop (vieneu 3.8.3 `OnnxV3LiteEngine`), fp32, no watermark.
- * Sessions stay on CPU by default. XNNPACK or NNAPI are optional because the
- * autoregressive KV cache is copied every step; either can be slower than CPU.
+ * Sessions use graph optimization ALL. Intra-op threads follow the big-core
+ * cluster. XNNPACK is tried first and CPU is the fallback. NNAPI stays off
+ * unless the debug preference asks for it.
  */
 class OnnxAmiEngine private constructor(
     private val env: OrtEnvironment,
@@ -324,17 +325,23 @@ class OnnxAmiEngine private constructor(
     companion object {
         private const val TAG = "AmiOnnx"
 
-        fun load(context: Context, packDir: File, providerName: String = "cpu"): OnnxAmiEngine {
+        fun load(context: Context, packDir: File, providerName: String = "xnnpack"): OnnxAmiEngine {
             val env = OrtEnvironment.getEnvironment()
             val processors = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-            val threads = min(4, max(1, processors / 2))
-            val options = OrtSession.SessionOptions()
-            options.setIntraOpNumThreads(threads)
-            options.setInterOpNumThreads(1)
-            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            options.addConfigEntry("session.intra_op.allow_spinning", "0")
-            val provider = applyProvider(options, providerName, threads)
-            fun session(name: String) = env.createSession(File(packDir, name).absolutePath, options)
+            val freqs = (0 until processors).map { index ->
+                runCatching {
+                    File("/sys/devices/system/cpu/cpu$index/cpufreq/cpuinfo_max_freq").readText().trim().toLong()
+                }.getOrDefault(0L)
+            }
+            val threads = amiIntraOpThreads(freqs, processors)
+            val requested = providerName.ifBlank { "xnnpack" }
+            val opened = try {
+                openSessions(env, packDir, threads, requested)
+            } catch (error: Exception) {
+                if (requested == "cpu") throw error
+                Log.w(TAG, "ort provider $requested failed, using cpu", error)
+                openSessions(env, packDir, threads, "cpu")
+            }
             val cfg = ModelConfig.read(File(packDir, "config.json").readText())
             val weights = Weights.read(Npy.readNpz(File(packDir, "vieneu_v3_heads.npz").readBytes()), cfg)
             val centroid = context.assets.open("ami/c4_centroid.f32").readBytes()
@@ -342,21 +349,51 @@ class OnnxAmiEngine private constructor(
             ByteBuffer.wrap(centroid).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(speaker)
             val text = VietnameseSpeechText.load(context.assets.open("ami/vi_lexicon.tsv").bufferedReader().readText())
             val tokenizer = PhonemeTokenizer.parse(File(packDir, "tokenizer.json").readText())
-            Log.i(TAG, "loaded ami onnx provider=$provider threads=$threads")
+            Log.i(TAG, "loaded ami onnx provider=${opened.provider} threads=$threads")
             return OnnxAmiEngine(
                 env = env,
-                prefill = session("vieneu_prefill.onnx"),
-                decode = session("vieneu_decode_step.onnx"),
-                acoustic = session("vieneu_acoustic_cached.onnx"),
-                codec = session("moss_audio_tokenizer_decode_full.onnx"),
+                prefill = opened.sessions[0],
+                decode = opened.sessions[1],
+                acoustic = opened.sessions[2],
+                codec = opened.sessions[3],
                 text = text,
                 tokenizer = tokenizer,
                 weights = weights,
                 cfg = cfg,
                 anchor = weights.anchor(speaker),
                 threads = threads,
-                provider = provider,
+                provider = opened.provider,
             )
+        }
+
+        private fun openSessions(
+            env: OrtEnvironment,
+            packDir: File,
+            threads: Int,
+            requested: String,
+        ): OpenedSessions {
+            val options = OrtSession.SessionOptions()
+            options.setIntraOpNumThreads(threads)
+            options.setInterOpNumThreads(1)
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            options.addConfigEntry("session.intra_op.allow_spinning", "0")
+            val provider = applyProvider(options, requested, threads)
+            val names = listOf(
+                "vieneu_prefill.onnx",
+                "vieneu_decode_step.onnx",
+                "vieneu_acoustic_cached.onnx",
+                "moss_audio_tokenizer_decode_full.onnx",
+            )
+            val sessions = ArrayList<OrtSession>(names.size)
+            try {
+                for (name in names) {
+                    sessions += env.createSession(File(packDir, name).absolutePath, options)
+                }
+            } catch (error: Exception) {
+                sessions.forEach { runCatching { it.close() } }
+                throw error
+            }
+            return OpenedSessions(sessions, provider)
         }
 
         private fun applyProvider(options: OrtSession.SessionOptions, name: String, threads: Int): String {
@@ -378,6 +415,19 @@ class OnnxAmiEngine private constructor(
             }
         }
     }
+}
+
+private class OpenedSessions(val sessions: List<OrtSession>, val provider: String)
+
+internal fun amiIntraOpThreads(maxFreqKHz: List<Long>, processors: Int): Int {
+    val cpus = processors.coerceAtLeast(1)
+    val positive = maxFreqKHz.filter { it > 0L }
+    if (positive.size < 2 || positive.distinct().size <= 1) {
+        return min(4, max(1, cpus / 2))
+    }
+    val slowest = positive.minOrNull() ?: return min(4, max(1, cpus / 2))
+    val big = positive.count { it >= (slowest * 1.2).toLong() }
+    return big.coerceIn(1, cpus)
 }
 
 private class ChannelWindow(private val window: Int) {
@@ -535,35 +585,71 @@ object AmiEngines {
     private val lock = Any()
     private var engine: OnnxAmiEngine? = null
     private var loadedFrom: String? = null
+    private var inUse = 0
+    private var closeRequested = false
 
     fun synthesize(context: Context, text: String, cancelled: () -> Boolean): FloatArray {
-        val dir = File(context.applicationContext.filesDir, "ami-voice/installed")
         val current = synchronized(lock) {
-            val path = dir.absolutePath
-            if (engine == null || loadedFrom != path) {
-                engine?.close()
-                val provider = context.applicationContext
-                    .getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
-                    .getString("ort_provider", "cpu")
-                    .orEmpty()
-                    .ifBlank { "cpu" }
-                OnnxAmiEngine.load(context.applicationContext, dir, provider).also {
-                    engine = it
-                    loadedFrom = path
-                }
-            } else {
-                engine!!
+            inUse += 1
+            closeRequested = false
+            load(context)
+        }
+        return try {
+            current.synthesize(text, cancelled)
+        } finally {
+            synchronized(lock) {
+                inUse -= 1
+                if (closeRequested && inUse == 0) closeLocked()
             }
         }
-        return current.synthesize(text, cancelled)
+    }
+
+    fun preload(context: Context) {
+        val dir = File(context.applicationContext.filesDir, "ami-voice/installed")
+        if (!File(dir, "READY").isFile) return
+        synchronized(lock) {
+            if (closeRequested) return
+            load(context)
+        }
+    }
+
+    fun closeIfIdle() {
+        synchronized(lock) {
+            if (inUse > 0) {
+                closeRequested = true
+                return
+            }
+            closeLocked()
+        }
     }
 
     fun close() {
         synchronized(lock) {
-            engine?.close()
-            engine = null
-            loadedFrom = null
+            closeRequested = false
+            closeLocked()
         }
+    }
+
+    private fun load(context: Context): OnnxAmiEngine {
+        val dir = File(context.applicationContext.filesDir, "ami-voice/installed")
+        val path = dir.absolutePath
+        val current = engine
+        if (current != null && loadedFrom == path) return current
+        current?.close()
+        val stored = context.applicationContext
+            .getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
+            .getString("ort_provider", null)
+        val provider = if (stored == "cpu" || stored == "nnapi" || stored == "xnnpack") stored else "xnnpack"
+        return OnnxAmiEngine.load(context.applicationContext, dir, provider).also {
+            engine = it
+            loadedFrom = path
+        }
+    }
+
+    private fun closeLocked() {
+        engine?.close()
+        engine = null
+        loadedFrom = null
     }
 }
 

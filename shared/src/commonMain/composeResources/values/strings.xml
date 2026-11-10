@@ -353,5 +353,5 @@
     <string name="ami_source_hint">Để trống nếu dùng Google Drive</string>
     <string name="ami_license">Gói gồm VieNeu-TTS và MOSS Audio Tokenizer theo Apache-2.0. Không gắn watermark.</string>
     <string name="ami_disabled">Ami offline chỉ chọn được khi gói đã xác minh.</string>
-    <string name="ami_benchmark">Đo tốc độ một câu (bản gỡ lỗi)</string>
+    <string name="ami_benchmark">Đo tốc độ (bản gỡ lỗi)</string>
 </resources>

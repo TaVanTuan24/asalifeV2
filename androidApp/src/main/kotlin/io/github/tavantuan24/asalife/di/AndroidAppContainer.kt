@@ -220,6 +220,10 @@ class AndroidAppContainer(
         },
     )
 
+    fun releaseAmiSessions() {
+        AmiEngines.closeIfIdle()
+    }
+
     override fun close() {
         amiVoiceController?.close()
         AmiEngines.close()

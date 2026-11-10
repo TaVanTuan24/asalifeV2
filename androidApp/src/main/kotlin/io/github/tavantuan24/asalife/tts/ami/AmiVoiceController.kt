@@ -65,10 +65,12 @@ class AmiVoiceController(
     private val onWifi: () -> Boolean,
     private val freeBytes: () -> Long,
     private val showSourceField: Boolean,
-    private val benchmarkRun: () -> Unit = {},
+    private val benchmarkRun: () -> String = { "Không đo được" },
+    private val preloadRun: () -> Unit = {},
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AmiVoiceSettings {
+    private var benchmarkText: String? = null
     private val _state = MutableStateFlow(snapshot(phaseOverride = null, problem = null, bytesDone = 0L))
     override val state: StateFlow<AmiVoiceUiState> = _state.asStateFlow()
     private var control = DownloadControl()
@@ -155,6 +157,7 @@ class AmiVoiceController(
         if (choice == AmiVoiceChoice.AMI && !installer.verifiedInstalled()) return
         preferences.voice = choice
         publish()
+        if (choice == AmiVoiceChoice.AMI) preload()
     }
 
     override fun setSourceTemplate(template: String) {
@@ -163,9 +166,22 @@ class AmiVoiceController(
     }
 
     override fun benchmark() {
+        benchmarkText = "Đang đo…"
+        publish()
         scope.launch(dispatcher) {
-            runCatching { benchmarkRun() }
-                .onFailure { error -> Log.w(TAG, "benchmark failed", error) }
+            val text = runCatching { benchmarkRun() }.getOrElse { error ->
+                Log.w(TAG, "benchmark failed", error)
+                "Không đo được"
+            }
+            benchmarkText = text
+            publish()
+        }
+    }
+
+    override fun preload() {
+        scope.launch(dispatcher) {
+            runCatching { preloadRun() }
+                .onFailure { error -> Log.w(TAG, "ami session preload failed", error) }
         }
     }
 
@@ -209,6 +225,7 @@ class AmiVoiceController(
             showSourceField = showSourceField,
             sourceTemplate = preferences.sourceTemplate,
             showBenchmark = showSourceField && ready,
+            benchmarkResult = benchmarkText,
         )
     }
 
@@ -237,13 +254,23 @@ class AmiVoiceController(
                     freeBytes = { StatFs(root.absolutePath).availableBytes },
                     showSourceField = showSourceField,
                     benchmarkRun = {
-                        val started = System.nanoTime()
-                        val raw = AmiEngines.synthesize(app, "Chào bạn!") { false }
-                        val audio = C4FinalProcessor.process(raw, C4FinalProcessor.SAMPLE_RATE)
-                        val seconds = audio.size / C4FinalProcessor.SAMPLE_RATE.toDouble()
-                        val rtf = if (seconds > 0.0) (System.nanoTime() - started) / 1_000_000_000.0 / seconds else 0.0
-                        Log.i(TAG, "benchmark chars=9 dur_s=$seconds rtf=$rtf samples=${audio.size}")
+                        val player = AndroidPcmPlayer()
+                        try {
+                            val report = kotlinx.coroutines.runBlocking {
+                                AmiSentencePlayer(
+                                    synthesize = { text, cancelled -> AmiEngines.synthesize(app, text, cancelled) },
+                                    player = player,
+                                    cancelled = java.util.concurrent.atomic.AtomicBoolean(false),
+                                ).play(amiSentences("Chào bạn! Hôm nay thế nào?"))
+                            }
+                            val line = report.summary()
+                            Log.i(TAG, line)
+                            line
+                        } finally {
+                            player.stop()
+                        }
                     },
+                    preloadRun = { AmiEngines.preload(app) },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                 )
             } catch (error: Exception) {

@@ -3,8 +3,13 @@ package io.github.tavantuan24.asalife.tts.ami
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.SpeechResult
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
@@ -42,6 +47,95 @@ class SelectingSpeechEngineTest {
         assertEquals(SpeechResult.Success, result)
         assertTrue(system.spoken.isEmpty())
         assertEquals(1, player.writes)
+    }
+
+    @Test
+    fun pipeline_playsTheFirstSentenceWhileTheNextIsSynthesized() {
+        val order = Collections.synchronizedList(mutableListOf<String>())
+        val playing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) {
+                order += "play"
+                playing.countDown()
+                release.await(3, TimeUnit.SECONDS)
+            }
+
+            override fun stop() {
+                release.countDown()
+            }
+        }
+        val engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { text, _ ->
+                if (text.startsWith("Hai")) assertTrue(playing.await(3, TimeUnit.SECONDS))
+                order += text
+                FloatArray(32) { 0.05f }
+            },
+        )
+        runBlocking {
+            val job = launch(Dispatchers.Default) {
+                engine.speak("Một. Hai.")
+            }
+            assertTrue(playing.await(3, TimeUnit.SECONDS))
+            release.countDown()
+            job.join()
+        }
+        assertTrue(order.indexOf("play") < order.indexOf("Hai."))
+        assertTrue(order.contains("Một."))
+    }
+
+    @Test
+    fun stop_cancelsSentencesThatHaveNotStarted() {
+        var synthesized = 0
+        lateinit var engine: SelectingSpeechEngine
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) = Unit
+            override fun stop() = Unit
+        }
+        engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { _, cancelled ->
+                synthesized += 1
+                if (synthesized == 1) engine.stop()
+                if (cancelled()) FloatArray(0) else FloatArray(16) { 0.05f }
+            },
+        )
+        val result = runBlocking { engine.speak("Một. Hai. Ba. Bốn.") }
+        assertEquals(SpeechResult.Success, result)
+        assertEquals(1, synthesized)
+    }
+
+    @Test
+    fun sentencesPlayInOrder() {
+        val synthesized = mutableListOf<String>()
+        var writes = 0
+        val engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = object : PcmPlayer {
+                override fun write(samples: FloatArray, sampleRate: Int) {
+                    writes += 1
+                }
+
+                override fun stop() = Unit
+            },
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { text, _ ->
+                synthesized += text
+                FloatArray(24) { 0.05f }
+            },
+        )
+        val result = runBlocking { engine.speak("Một. Hai. Ba.") }
+        assertEquals(SpeechResult.Success, result)
+        assertEquals(listOf("Một.", "Hai.", "Ba."), synthesized)
+        assertEquals(3, writes)
     }
 
     private fun engine(system: RecordingSpeech, packReady: Boolean, ami: (String) -> FloatArray) =
