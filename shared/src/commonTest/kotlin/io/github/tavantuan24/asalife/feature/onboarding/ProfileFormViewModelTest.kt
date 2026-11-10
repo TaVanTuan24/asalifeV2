@@ -187,11 +187,72 @@ class ProfileFormViewModelTest {
             val vm = ProfileFormViewModel(repo, false, false, saved)
             assertEquals("Nháp", vm.draft.displayName)
             assertEquals(Gender.FEMALE, vm.draft.gender)
+            assertFalse(vm.baselineReady)
+            vm.onDraftChange(vm.draft.copy(displayName = "Khác", occupation = ""))
+            vm.onConfirmFallbackName(true)
+            vm.save()
+            assertEquals("Nháp", vm.draft.displayName)
+            assertEquals("viết", vm.draft.occupation)
+            assertFalse(vm.confirmFallbackName)
             gate.complete(Unit)
             advanceUntilIdle()
+            assertTrue(vm.baselineReady)
             assertEquals("Nháp", vm.draft.displayName)
             assertEquals("22", vm.draft.ageText)
             assertEquals("viết", vm.draft.occupation)
+            assertEquals(0, repo.patches.size)
+        }
+    }
+
+    @Test
+    fun heldInitialization_keepsStoredDemographicsWhenOnlyTheNameChanges() = runTest {
+        withMain {
+            val saved = SavedStateHandle()
+            val repo = EditorProfiles(
+                profile(
+                    displayName = "Lan",
+                    nameProvided = true,
+                    gender = Gender.FEMALE,
+                    ageYears = 21,
+                    occupation = "sinh viên",
+                    workSchedule = "ca sáng",
+                ),
+            )
+            val gate = CompletableDeferred<Unit>()
+            repo.initGate = gate
+            val vm = ProfileFormViewModel(repo, finishOnboarding = false, allowSkip = false, saved)
+            vm.onDraftChange(vm.draft.copy(displayName = "Mai"))
+            vm.onConfirmFallbackName(true)
+            vm.save()
+            advanceUntilIdle()
+            assertFalse(vm.baselineReady)
+            assertEquals("", vm.draft.displayName)
+            assertEquals(null, vm.draft.gender)
+            assertFalse(vm.confirmFallbackName)
+            assertEquals(null, saved.get<Boolean>("profile_form_ready"))
+            assertEquals(0, repo.patches.size)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(vm.baselineReady)
+            assertEquals("Lan", vm.draft.displayName)
+            assertEquals(Gender.FEMALE, vm.draft.gender)
+            assertEquals("21", vm.draft.ageText)
+            assertEquals("sinh viên", vm.draft.occupation)
+            assertEquals("ca sáng", vm.draft.workSchedule)
+            vm.onDraftChange(vm.draft.copy(displayName = "Mai"))
+            vm.save()
+            advanceUntilIdle()
+            val patch = repo.patches.single().first
+            assertEquals("Mai", assertIs<NameEdit.Confirm>(patch.name).text)
+            assertEquals(Gender.FEMALE, assertIs<FieldEdit.Set<Gender>>(patch.gender).value)
+            assertEquals("21", assertIs<FieldEdit.Set<String>>(patch.ageText).value)
+            assertEquals("sinh viên", assertIs<FieldEdit.Set<String>>(patch.occupation).value)
+            assertEquals("ca sáng", assertIs<FieldEdit.Set<String>>(patch.workSchedule).value)
+            assertEquals("Mai", repo.profile.displayName)
+            assertEquals(Gender.FEMALE, repo.profile.gender)
+            assertEquals(21, repo.profile.ageYears)
+            assertEquals("sinh viên", repo.profile.occupation)
+            assertEquals("ca sáng", repo.profile.workSchedule)
         }
     }
 }

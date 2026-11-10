@@ -654,6 +654,7 @@ private fun ProfileEditorDestination(
                 onConfirmFallbackName = viewModel::onConfirmFallbackName,
                 saving = saving,
                 saveFailed = saveFailed,
+                enabled = viewModel.baselineReady,
                 modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
             )
         },

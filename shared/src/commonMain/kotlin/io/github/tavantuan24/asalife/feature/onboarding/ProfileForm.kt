@@ -51,8 +51,9 @@ fun ProfileForm(
     onConfirmFallbackName: (Boolean) -> Unit = {},
     saving: Boolean = false,
     saveFailed: Boolean = false,
+    enabled: Boolean = true,
 ) {
-    val editable = !saving
+    val editable = enabled && !saving
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),

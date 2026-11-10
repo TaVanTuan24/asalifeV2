@@ -26,6 +26,8 @@ class ProfileFormViewModel(
     val allowSkip: Boolean,
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
+    // Read before any edit. A keystroke during a slow load must not look like a restored draft.
+    private val restoredDraft = savedState.get<Boolean>(KEY_READY) == true
     var draft: ProfileDraft = readDraft() ?: ProfileDraft()
         private set
     var errors: Set<ProfileFieldError> = emptySet()
@@ -33,6 +35,8 @@ class ProfileFormViewModel(
     var nameProvided: Boolean = savedState.get<Boolean>(KEY_PROVIDED) == true
         private set
     var confirmFallbackName: Boolean = savedState.get<Boolean>(KEY_CONFIRM) == true
+        private set
+    var baselineReady: Boolean = false
         private set
     private val _revision = MutableStateFlow(0)
     val revision = _revision
@@ -52,16 +56,17 @@ class ProfileFormViewModel(
             baseline = profile
             nameProvided = profile.nameProvided
             savedState[KEY_PROVIDED] = profile.nameProvided
-            if (savedState.get<Boolean>(KEY_READY) != true) {
+            if (!restoredDraft) {
                 draft = ProfileDraft.from(profile)
                 writeDraft()
-                savedState[KEY_READY] = true
             }
+            baselineReady = true
             _revision.value += 1
         }
     }
 
     fun onDraftChange(value: ProfileDraft) {
+        if (!baselineReady) return
         draft = value
         errors = emptySet()
         _saveFailed.value = false
@@ -70,6 +75,7 @@ class ProfileFormViewModel(
     }
 
     fun onConfirmFallbackName(enabled: Boolean) {
+        if (!baselineReady) return
         confirmFallbackName = enabled
         savedState[KEY_CONFIRM] = enabled
         errors = emptySet()
@@ -77,7 +83,7 @@ class ProfileFormViewModel(
     }
 
     fun save() {
-        if (_saving.value) return
+        if (!baselineReady || _saving.value) return
         val current = baseline ?: return
         val built = settingsFormPatch(current, draft, confirmFallbackName)
         val patch = if (draft.displayName.isBlank() && !confirmFallbackName) {
@@ -112,7 +118,7 @@ class ProfileFormViewModel(
     }
 
     fun skip() {
-        if (!allowSkip || _saving.value) return
+        if (!allowSkip || !baselineReady || _saving.value) return
         _saving.value = true
         _saveFailed.value = false
         viewModelScope.launch {
