@@ -61,7 +61,7 @@ class StartupUiTest {
         composeRule.onNodeWithTag("startup_retry").performClick()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("startup_error").assertExists()
+        composeRule.onNodeWithTag("startup_error", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
     }
 
@@ -71,7 +71,7 @@ class StartupUiTest {
         composeRule.onNodeWithTag("startup_retry").performClick()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("startup_error").assertExists()
+        composeRule.onNodeWithTag("startup_error", useUnmergedTree = true).assertExists()
         sql("DROP TRIGGER wp2_abort_init")
         composeRule.onNodeWithTag("startup_retry").performClick()
         waitForTag("welcome_continue")
