@@ -7,8 +7,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import androidx.navigation.NavDestination.Companion.hasRoute
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
+import io.github.tavantuan24.asalife.app.Alarms
+import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.ProfileWizard
+import io.github.tavantuan24.asalife.app.Quests
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.MissingAgeApplication
@@ -120,22 +124,41 @@ class OnboardingNavigationTest {
         waitForTag("welcome_continue")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         app.appContainer.overlayRoutes.value = BubbleRoutes.ALARMS
-        app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("welcome_root").assertIsDisplayed()
         composeRule.onAllNodesWithTag("alarm_status").assertCountEquals(0)
+        assertEquals(BubbleRoutes.ALARMS, app.appContainer.overlayRoutes.value)
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_menu")
+        waitForTag("alarm_status")
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
         assertEquals(null, app.appContainer.overlayRoutes.value)
+        assertDestination<Alarms>()
+        assertEquals(1, routeCount<Alarms>())
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        assertEquals(1, routeCount<Alarms>())
+        app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        waitForTag("home_menu")
+        waitForTag("chat_sheet")
         assertEquals(null, app.appContainer.chatOpens.value)
+        assertDestination<Home>()
+        assertEquals(1, routeCount<Home>())
+        assertEquals(0, routeCount<Alarms>())
         app.appContainer.overlayRoutes.value = BubbleRoutes.QUESTS
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("tab_quests")
+        waitForTag("quest_today_coins")
         assertEquals(null, app.appContainer.overlayRoutes.value)
+        assertDestination<Quests>()
+        assertEquals(1, routeCount<Quests>())
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        assertDestination<Quests>()
+        assertEquals(1, routeCount<Quests>())
     }
 
     private fun onboardingComplete(): Boolean = runBlocking {
@@ -158,5 +181,15 @@ class OnboardingNavigationTest {
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
         error("Missing tag " + tag)
+    }
+
+    private inline fun <reified T : Any> assertDestination() {
+        val nav = composeRule.activity.navController ?: error("missing nav")
+        assertTrue(nav.currentBackStackEntry?.destination?.hasRoute<T>() == true)
+    }
+
+    private inline fun <reified T : Any> routeCount(): Int {
+        val nav = composeRule.activity.navController ?: return 0
+        return nav.currentBackStack.value.count { it.destination.hasRoute<T>() }
     }
 }
