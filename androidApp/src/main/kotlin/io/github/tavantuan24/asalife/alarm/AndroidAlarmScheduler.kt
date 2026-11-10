@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.domain.alarm.AlarmIds
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.platform.AlarmCapability
 import io.github.tavantuan24.asalife.platform.AlarmRule
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
@@ -189,6 +190,7 @@ class AndroidAlarmScheduler(
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(AlarmIntents.EXTRA_ALARM_ID, alarmId)
+            putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ALARMS)
         }
         return PendingIntent.getActivity(
             context,

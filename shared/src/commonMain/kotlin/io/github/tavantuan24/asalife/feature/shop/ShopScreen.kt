@@ -126,6 +126,7 @@ private fun ShopGrid(
     Column(
         Modifier
             .fillMaxSize()
+            .testTag("shop_list")
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

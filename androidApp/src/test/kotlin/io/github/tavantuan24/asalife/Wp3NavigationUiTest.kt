@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +23,7 @@ import io.github.tavantuan24.asalife.app.House
 import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.app.Quests
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.alarm.AlarmIntents
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
@@ -78,12 +80,18 @@ class Wp3NavigationUiTest {
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Mũ beret")
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        val offset = scrollOffset("shop_list")
+        val row = composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top
+        assertTrue(offset > 0f)
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Mũ beret")
+        waitForTag("shop_list")
         composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        assertEquals(offset, scrollOffset("shop_list"), 1f)
+        assertEquals(row.value, composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top.value, 1f)
     }
 
     @Test fun rootBack_returnsHomeThenExits() {
@@ -156,11 +164,76 @@ class Wp3NavigationUiTest {
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Mũ beret")
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        val offset = scrollOffset("shop_list")
+        assertTrue(offset > 0f)
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        waitForText("Mũ beret")
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        assertEquals(offset, scrollOffset("shop_list"), 1f)
         assertEquals(1, routeCount<AsaCorner>())
+    }
+
+    @Test fun externalHomeAndChat_keepTheCornerSectionAndScroll() {
+        waitForHome()
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.onNodeWithTag("corner_shop").performClick()
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        val offset = scrollOffset("shop_list")
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        composeRule.runOnUiThread { app.appContainer.overlayRoutes.value = BubbleRoutes.HOME }
+        waitForHome()
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        assertEquals(offset, scrollOffset("shop_list"), 1f)
+        composeRule.runOnUiThread {
+            app.appContainer.chatOpens.value = ChatOpenRequest(token = 11L, draft = "nháp góc")
+        }
+        waitForTag("chat_input")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        assertEquals(offset, scrollOffset("shop_list"), 1f)
+    }
+
+    @Test fun alarmEditorAndConsentBack_returnToTheListBeforeHome() {
+        waitForHome()
+        composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
+        waitForTag("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performScrollTo().performClick()
+        waitForTag("save_alarm")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("add_alarm").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        if (composeRule.onAllNodesWithTag("open_exact_consent").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
+            waitForText("Cho phép")
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
+        }
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        waitForTag("home_greeting")
+    }
+
+    @Test fun nextAlarmClock_opensPlannerOnColdAndWarmEntry() {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        waitForHome()
+        val warm = android.content.Intent(composeRule.activity, MainActivity::class.java).apply {
+            putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ALARMS)
+            putExtra(AlarmIntents.EXTRA_ALARM_ID, "warm-alarm")
+        }
+        composeRule.runOnUiThread { composeRule.activity.deliverRoute(warm) }
+        waitForText("Chưa có báo thức")
+        composeRule.onNodeWithTag("planner_alarms").assertIsSelected()
+        assertEquals(null, app.appContainer.overlayRoutes.value)
     }
 
     @Test fun hostBoundsAndSystemInsets_remainStableWithoutCharacterOverlap() {
@@ -178,6 +251,11 @@ class Wp3NavigationUiTest {
 
     private fun waitForHome() {
         waitForTag("home_greeting")
+    }
+
+    private fun scrollOffset(tag: String): Float {
+        val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+        return node.config[SemanticsProperties.VerticalScrollAxisRange].value()
     }
 
     private fun waitForTag(tag: String) {

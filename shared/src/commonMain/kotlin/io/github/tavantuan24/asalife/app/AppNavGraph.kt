@@ -100,7 +100,7 @@ fun AppNavGraph(
         if (route != null) {
             val handled = when (route) {
                 BubbleRoutes.HOME -> {
-                    navController.popBackStack(Home, inclusive = false)
+                    navController.openTab(AppTab.Today)
                     true
                 }
                 BubbleRoutes.QUESTS -> {
@@ -119,7 +119,7 @@ fun AppNavGraph(
         }
         if (container.chatOpens.value != null) {
             val onHome = navController.currentBackStackEntry?.destination?.hasRoute<Home>() == true
-            if (!onHome) navController.popBackStack(Home, inclusive = false)
+            if (!onHome) navController.openTab(AppTab.Today)
         }
     }
     CloseOnBack(
