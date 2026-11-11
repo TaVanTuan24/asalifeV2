@@ -138,6 +138,48 @@ class SelectingSpeechEngineTest {
         assertEquals(3, writes)
     }
 
+    @Test
+    fun streamSynthesize_playsTheFirstSliceBeforeTheRestFinishes() {
+        val order = Collections.synchronizedList(mutableListOf<String>())
+        val playing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) {
+                order += "play"
+                playing.countDown()
+                release.await(3, TimeUnit.SECONDS)
+            }
+
+            override fun stop() {
+                release.countDown()
+            }
+        }
+        val engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { _, _ -> FloatArray(24) { 0.05f } },
+            streamSynthesize = { _, _, onPcm, timing ->
+                timing.prefillMs = 12
+                timing.arMs = 80
+                timing.steps = 8
+                onPcm(FloatArray(48) { 0.05f })
+                assertTrue(playing.await(3, TimeUnit.SECONDS))
+                order += "rest"
+                onPcm(FloatArray(48) { 0.04f })
+                FloatArray(96) { 0.05f }
+            },
+        )
+        runBlocking {
+            val job = launch(Dispatchers.Default) { engine.speak("Xin chào") }
+            assertTrue(playing.await(3, TimeUnit.SECONDS))
+            release.countDown()
+            job.join()
+        }
+        assertTrue(order.indexOf("play") < order.indexOf("rest"))
+    }
+
     private fun engine(system: RecordingSpeech, packReady: Boolean, ami: (String) -> FloatArray) =
         SelectingSpeechEngine(
             system = system,

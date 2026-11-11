@@ -25,6 +25,7 @@ class SelectingSpeechEngine(
     private val voice: () -> AmiVoiceChoice,
     private val packReady: () -> Boolean,
     private val synthesize: (String, () -> Boolean) -> FloatArray,
+    private val streamSynthesize: ((String, () -> Boolean, (FloatArray) -> Unit, AmiStageTiming) -> FloatArray)? = null,
     private val shutdownSystem: () -> Unit = {},
 ) : SpeechEngine {
     private val cancelled = AtomicBoolean(false)
@@ -42,7 +43,7 @@ class SelectingSpeechEngine(
         return try {
             withContext(Dispatchers.Default) {
                 try {
-                    val report = AmiSentencePlayer(synthesize, player, cancelled).play(sentences)
+                    val report = AmiSentencePlayer(synthesize, player, cancelled, streamSynthesize).play(sentences)
                     lastReport = report
                     for (sentence in report.sentences) {
                         amiLog(

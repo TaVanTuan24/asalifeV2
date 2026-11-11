@@ -113,7 +113,28 @@ fun amiSentences(text: String): List<String> {
     for (sentence in rough.ifEmpty { listOf(prepared) }) {
         packed += capClause(sentence)
     }
-    return packed.filter { it.isNotEmpty() }.ifEmpty { listOf(prepared) }
+    return splitFirstChunkEarly(packed.filter { it.isNotEmpty() }.ifEmpty { listOf(prepared) })
+}
+
+internal const val AMI_FIRST_CHUNK_WORDS = 4
+internal const val AMI_FIRST_CHUNK_MIN_WORDS = 7
+
+internal fun splitFirstChunkEarly(parts: List<String>): List<String> {
+    if (parts.isEmpty()) return parts
+    val first = parts[0]
+    val comma = first.split(Regex("(?<=[,;:])\\s+"), limit = 2).map { it.trim() }.filter { it.isNotEmpty() }
+    if (comma.size == 2 && comma[0].split(Regex("\\s+")).size >= 2) {
+        return listOf(comma[0], comma[1]) + parts.drop(1)
+    }
+    val words = first.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.size >= AMI_FIRST_CHUNK_MIN_WORDS) {
+        val head = words.take(AMI_FIRST_CHUNK_WORDS).joinToString(" ")
+        val tail = words.drop(AMI_FIRST_CHUNK_WORDS).joinToString(" ")
+        if (head.isNotEmpty() && tail.isNotEmpty()) {
+            return listOf(head, tail) + parts.drop(1)
+        }
+    }
+    return parts
 }
 
 private fun capClause(sentence: String): List<String> {

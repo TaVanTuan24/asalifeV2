@@ -121,6 +121,9 @@ class AndroidAppContainer(
         voice = { amiVoiceController?.state?.value?.voice ?: AmiVoiceChoice.SYSTEM },
         packReady = { amiVoiceController?.state?.value?.packReady == true },
         synthesize = { text, cancelled -> AmiEngines.synthesize(context.applicationContext, text, cancelled) },
+        streamSynthesize = { text, cancelled, onPcm, timing ->
+            AmiEngines.synthesize(context.applicationContext, text, cancelled, onPcm, timing)
+        },
         shutdownSystem = { speechEngineImpl.shutdown() },
     )
     val speechEngine: SpeechEngine = speechSelector

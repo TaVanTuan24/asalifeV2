@@ -261,6 +261,9 @@ class AmiVoiceController(
                                     synthesize = { text, cancelled -> AmiEngines.synthesize(app, text, cancelled) },
                                     player = player,
                                     cancelled = java.util.concurrent.atomic.AtomicBoolean(false),
+                                    streamSynthesize = { text, cancelled, onPcm, timing ->
+                                        AmiEngines.synthesize(app, text, cancelled, onPcm, timing)
+                                    },
                                 ).play(amiSentences("Chào bạn! Hôm nay thế nào?"))
                             }
                             val line = report.summary()

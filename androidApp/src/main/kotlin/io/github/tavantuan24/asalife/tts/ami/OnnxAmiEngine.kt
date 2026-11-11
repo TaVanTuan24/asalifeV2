@@ -42,24 +42,48 @@ class OnnxAmiEngine private constructor(
     private val threads: Int,
     private val provider: String,
 ) {
-    fun synthesize(text: String, cancelled: () -> Boolean = { false }, random: Random = Random.Default): FloatArray {
+    fun synthesize(
+        text: String,
+        cancelled: () -> Boolean = { false },
+        random: Random = Random.Default,
+        onPcm: ((FloatArray) -> Unit)? = null,
+        timing: AmiStageTiming? = null,
+    ): FloatArray {
         if (cancelled()) return FloatArray(0)
+        var mark = System.nanoTime()
         val phonemes = this.text.phonemize(text)
         if (phonemes.isBlank()) throw IllegalStateException("empty phonemes")
         val phoneIds = tokenizer.encode(phonemes)
+        timing?.tokenizeMs = elapsedMs(mark)
+        mark = System.nanoTime()
         val rows = promptRows(phoneIds)
         val embeds = embed(rows, anchor)
+        timing?.embedMs = elapsedMs(mark)
+        mark = System.nanoTime()
         val prompt = prefill(embeds)
+        timing?.prefillMs = elapsedMs(mark)
         var hidden = prompt.hidden
         var pastK = prompt.keys
         var pastV = prompt.values
         val history = Array(cfg.nVq) { ChannelWindow(64) }
         val frames = ArrayList<IntArray>()
         val limit = min(300, maxFrames(phonemes))
+        var emitted = 0
+        var codecMs = 0L
+        val arStarted = System.nanoTime()
         for (step in 0 until limit) {
             if (cancelled()) return FloatArray(0)
             val frame = acousticFrame(hidden, history, random)
             frames += frame.codes
+            if (onPcm != null && (frames.size == FIRST_STREAM_FRAMES || (frames.size > FIRST_STREAM_FRAMES && !frame.eos))) {
+                val t0 = System.nanoTime()
+                val pcm = decodeCodec(frames)
+                codecMs += elapsedMs(t0)
+                if (pcm.size > emitted) {
+                    onPcm(pcm.copyOfRange(emitted, pcm.size))
+                    emitted = pcm.size
+                }
+            }
             if (frame.eos) break
             val slot = IntArray(cfg.nVq + 1) { cfg.audioPad }
             slot[0] = cfg.speechStart
@@ -70,9 +94,36 @@ class OnnxAmiEngine private constructor(
             pastK = next.keys
             pastV = next.values
         }
+        timing?.arMs = (elapsedMs(arStarted) - codecMs).coerceAtLeast(0L)
+        timing?.steps = frames.size
         if (frames.isEmpty()) throw IllegalStateException("no audio frames")
         Log.i(TAG, "ami frames=${frames.size} provider=$provider threads=$threads")
-        return decodeCodec(frames)
+        mark = System.nanoTime()
+        val full = decodeCodec(frames)
+        codecMs += elapsedMs(mark)
+        timing?.codecMs = codecMs
+        if (onPcm != null && emitted > 0 && full.size > emitted) {
+            onPcm(full.copyOfRange(emitted, full.size))
+        }
+        return full
+    }
+
+    fun warmup() {
+        runCatching {
+            val token = FloatArray(cfg.hidden * 2)
+            weights.text[cfg.speechStart].copyInto(token, cfg.hidden)
+            val dummy = FloatArray(cfg.hidden * 3)
+            for (row in 0 until 3) {
+                val textRow = weights.text[if (row == 0) cfg.styleId else if (row == 1) cfg.textStart else cfg.textEnd]
+                textRow.copyInto(dummy, row * cfg.hidden)
+                for (h in 0 until cfg.hidden) dummy[row * cfg.hidden + h] += anchor[h]
+            }
+            val prompt = prefill(dummy)
+            acousticFrame(prompt.hidden, Array(cfg.nVq) { ChannelWindow(64) }, Random.Default)
+            val step = embed(arrayOf(IntArray(cfg.nVq + 1) { cfg.audioPad }.also { it[0] = cfg.speechStart }), anchor)
+            decode(step, prompt.promptLength, prompt.keys, prompt.values)
+            decodeCodec(listOf(IntArray(cfg.nVq)))
+        }.onFailure { error -> Log.w(TAG, "ami warmup failed", error) }
     }
 
     fun close() {
@@ -115,7 +166,7 @@ class OnnxAmiEngine private constructor(
         val steps = embeds.size / cfg.hidden
         val feeds = HashMap<String, OnnxTensor>()
         val result = try {
-            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()))
+            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()), "prefill_emb")
             prefill.run(feeds)
         } finally {
             feeds.values.forEach { it.close() }
@@ -131,11 +182,11 @@ class OnnxAmiEngine private constructor(
     private fun decode(embeds: FloatArray, position: Int, pastK: Array<TensorCopy>, pastV: Array<TensorCopy>): CacheStep {
         val feeds = HashMap<String, OnnxTensor>()
         val result = try {
-            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, 1, cfg.hidden.toLong()))
-            feeds["position_ids"] = longTensor(longArrayOf(position.toLong()), longArrayOf(1, 1))
+            feeds["inputs_embeds"] = tensor(embeds, longArrayOf(1, 1, cfg.hidden.toLong()), "decode_emb")
+            feeds["position_ids"] = longTensor(longArrayOf(position.toLong()), longArrayOf(1, 1), "decode_pos")
             for (index in pastK.indices) {
-                feeds["past_k_$index"] = fromCopy(pastK[index])
-                feeds["past_v_$index"] = fromCopy(pastV[index])
+                feeds["past_k_$index"] = fromCopy(pastK[index], "pk$index")
+                feeds["past_v_$index"] = fromCopy(pastV[index], "pv$index")
             }
             decode.run(feeds)
         } finally {
@@ -179,10 +230,10 @@ class OnnxAmiEngine private constructor(
         val steps = positions.size
         val feeds = HashMap<String, OnnxTensor>()
         val result = try {
-            feeds["token_emb"] = tensor(token, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()))
-            feeds["position_ids"] = longTensor(positions, longArrayOf(1, steps.toLong()))
-            feeds["past_k_0"] = fromCopy(pastK)
-            feeds["past_v_0"] = fromCopy(pastV)
+            feeds["token_emb"] = tensor(token, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()), "ac_emb")
+            feeds["position_ids"] = longTensor(positions, longArrayOf(1, steps.toLong()), "ac_pos")
+            feeds["past_k_0"] = fromCopy(pastK, "apk")
+            feeds["past_v_0"] = fromCopy(pastV, "apv")
             acoustic.run(feeds)
         } finally {
             feeds.values.forEach { it.close() }
@@ -194,13 +245,32 @@ class OnnxAmiEngine private constructor(
     }
 
     private fun sampleChannel(vec: FloatArray, channel: Int, history: Array<ChannelWindow>, random: Random): Int {
-        val logits = FloatArray(weights.audioVocab)
-        val table = weights.audio[channel]
-        for (id in table.indices) {
+        val vocab = weights.audioVocab
+        val hidden = cfg.hidden
+        val logits = logitsScratch
+        val table = weights.audioFlat
+        var off = channel * vocab * hidden
+        for (id in 0 until vocab) {
             var sum = 0f
-            val row = table[id]
-            for (h in row.indices) sum += vec[h] * row[h]
+            var h = 0
+            val limit = hidden - 7
+            while (h < limit) {
+                sum += vec[h] * table[off + h] +
+                    vec[h + 1] * table[off + h + 1] +
+                    vec[h + 2] * table[off + h + 2] +
+                    vec[h + 3] * table[off + h + 3] +
+                    vec[h + 4] * table[off + h + 4] +
+                    vec[h + 5] * table[off + h + 5] +
+                    vec[h + 6] * table[off + h + 6] +
+                    vec[h + 7] * table[off + h + 7]
+                h += 8
+            }
+            while (h < hidden) {
+                sum += vec[h] * table[off + h]
+                h += 1
+            }
             logits[id] = sum
+            off += hidden
         }
         val code = sample(logits, history[channel].codes(), random)
         history[channel].add(code)
@@ -208,7 +278,8 @@ class OnnxAmiEngine private constructor(
     }
 
     private fun sample(logits: FloatArray, previous: IntArray, random: Random): Int {
-        val scores = logits.copyOf()
+        val scores = scoresScratch
+        logits.copyInto(scores)
         if (previous.isNotEmpty()) {
             for (id in previous) {
                 val value = scores[id]
@@ -273,28 +344,67 @@ class OnnxAmiEngine private constructor(
 
     private fun zeroLocal(): TensorCopy = TensorCopy(longArrayOf(1, cfg.localHeads.toLong(), 0, cfg.localHeadDim.toLong()), FloatArray(0))
 
-    private fun tensor(data: FloatArray, shape: LongArray): OnnxTensor {
-        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+    private val floatBuffers = HashMap<String, ByteBuffer>()
+    private val longBuffers = HashMap<String, ByteBuffer>()
+    private val intBuffers = HashMap<String, ByteBuffer>()
+    private val logitsScratch = FloatArray(1024)
+    private val scoresScratch = FloatArray(1024)
+
+    private fun floatBuf(key: String, bytes: Int): ByteBuffer {
+        val current = floatBuffers[key]
+        if (current != null && current.capacity() >= bytes) {
+            current.clear()
+            current.limit(bytes)
+            return current
+        }
+        val created = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        floatBuffers[key] = created
+        created.limit(bytes)
+        return created
+    }
+
+    private fun tensor(data: FloatArray, shape: LongArray, key: String = "f${data.size}"): OnnxTensor {
+        val buffer = floatBuf(key, data.size * 4)
         buffer.asFloatBuffer().put(data)
         buffer.rewind()
+        buffer.limit(data.size * 4)
         return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.FLOAT)
     }
 
-    private fun longTensor(data: LongArray, shape: LongArray): OnnxTensor {
-        val buffer = ByteBuffer.allocateDirect(data.size * 8).order(ByteOrder.LITTLE_ENDIAN)
+    private fun longTensor(data: LongArray, shape: LongArray, key: String = "l${data.size}"): OnnxTensor {
+        val bytes = data.size * 8
+        val current = longBuffers[key]
+        val buffer = if (current != null && current.capacity() >= bytes) {
+            current.clear()
+            current.limit(bytes)
+            current
+        } else {
+            ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN).also { longBuffers[key] = it }
+        }
         buffer.asLongBuffer().put(data)
         buffer.rewind()
+        buffer.limit(bytes)
         return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.INT64)
     }
 
     private fun intTensor(data: IntArray, shape: LongArray): OnnxTensor {
-        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = data.size * 4
+        val key = "i${data.size}"
+        val current = intBuffers[key]
+        val buffer = if (current != null && current.capacity() >= bytes) {
+            current.clear()
+            current.limit(bytes)
+            current
+        } else {
+            ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN).also { intBuffers[key] = it }
+        }
         buffer.asIntBuffer().put(data)
         buffer.rewind()
+        buffer.limit(bytes)
         return OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.INT32)
     }
 
-    private fun fromCopy(copy: TensorCopy): OnnxTensor = tensor(copy.data, copy.shape)
+    private fun fromCopy(copy: TensorCopy, key: String): OnnxTensor = tensor(copy.data, copy.shape, key)
 
     private fun copyTensor(tensor: OnnxTensor): TensorCopy {
         val shape = tensor.info.shape
@@ -324,6 +434,9 @@ class OnnxAmiEngine private constructor(
 
     companion object {
         private const val TAG = "AmiOnnx"
+        internal const val FIRST_STREAM_FRAMES = 4
+
+        private fun elapsedMs(started: Long): Long = (System.nanoTime() - started) / 1_000_000L
 
         fun load(context: Context, packDir: File, providerName: String = "xnnpack"): OnnxAmiEngine {
             val env = OrtEnvironment.getEnvironment()
@@ -488,6 +601,7 @@ private class ModelConfig(
 private class Weights(
     val text: Array<FloatArray>,
     val audio: Array<Array<FloatArray>>,
+    val audioFlat: FloatArray,
     val audioVocab: Int,
     val xvecW: Array<FloatArray>,
     val xvecB: FloatArray,
@@ -533,6 +647,7 @@ private class Weights(
             return Weights(
                 text = matrix("text_emb", npz.getValue("text_emb").shape[0], cfg.hidden),
                 audio = audio,
+                audioFlat = npz.getValue("audio_emb").floats,
                 audioVocab = 1024,
                 xvecW = matrix("xvec_w", cfg.hidden, 192),
                 xvecB = npz.getValue("xvec_b").floats,
@@ -545,7 +660,21 @@ private class Weights(
 }
 
 private fun topIndices(scores: FloatArray, k: Int): IntArray {
-    return scores.indices.sortedByDescending { scores[it] }.take(k).toIntArray()
+    val ids = IntArray(k) { -1 }
+    val best = FloatArray(k) { Float.NEGATIVE_INFINITY }
+    for (i in scores.indices) {
+        val score = scores[i]
+        if (score <= best[k - 1]) continue
+        var at = k - 1
+        while (at > 0 && score > best[at - 1]) {
+            best[at] = best[at - 1]
+            ids[at] = ids[at - 1]
+            at -= 1
+        }
+        best[at] = score
+        ids[at] = i
+    }
+    return ids
 }
 
 private fun softmax(values: FloatArray): FloatArray {
@@ -588,14 +717,20 @@ object AmiEngines {
     private var inUse = 0
     private var closeRequested = false
 
-    fun synthesize(context: Context, text: String, cancelled: () -> Boolean): FloatArray {
+    fun synthesize(
+        context: Context,
+        text: String,
+        cancelled: () -> Boolean,
+        onPcm: ((FloatArray) -> Unit)? = null,
+        timing: AmiStageTiming? = null,
+    ): FloatArray {
         val current = synchronized(lock) {
             inUse += 1
             closeRequested = false
             load(context)
         }
         return try {
-            current.synthesize(text, cancelled)
+            current.synthesize(text, cancelled, onPcm = onPcm, timing = timing)
         } finally {
             synchronized(lock) {
                 inUse -= 1
@@ -607,9 +742,30 @@ object AmiEngines {
     fun preload(context: Context) {
         val dir = File(context.applicationContext.filesDir, "ami-voice/installed")
         if (!File(dir, "READY").isFile) return
-        synchronized(lock) {
-            if (closeRequested) return
-            load(context)
+        var held = false
+        val engine = try {
+            synchronized(lock) {
+                if (closeRequested) return
+                inUse += 1
+                held = true
+                load(context)
+            }
+        } catch (error: Exception) {
+            if (held) {
+                synchronized(lock) {
+                    inUse -= 1
+                    if (closeRequested && inUse == 0) closeLocked()
+                }
+            }
+            throw error
+        }
+        try {
+            engine.warmup()
+        } finally {
+            synchronized(lock) {
+                inUse -= 1
+                if (closeRequested && inUse == 0) closeLocked()
+            }
         }
     }
 

@@ -34,7 +34,7 @@ object C4FinalProcessor {
         doubleArrayOf(1.0, -2.0, 1.0, 1.0, -1.2548684183007608, 0.7534306439916445),
     )
 
-    fun process(samples: FloatArray, sampleRate: Int = SAMPLE_RATE): FloatArray {
+    fun process(samples: FloatArray, sampleRate: Int = SAMPLE_RATE, normalizePasses: Int = 8): FloatArray {
         require(sampleRate == SAMPLE_RATE) { "C4 final expects $SAMPLE_RATE Hz" }
         if (samples.isEmpty()) return FloatArray(0)
         var y = DoubleArray(samples.size) { samples[it].toDouble() }
@@ -46,7 +46,7 @@ object C4FinalProcessor {
         y = sos(lowShelf(sampleRate.toDouble()), y)
         y = sos(highShelf(sampleRate.toDouble()), y)
         y = deEss(y, sampleRate.toDouble())
-        return normalize(y, sampleRate.toDouble())
+        return normalize(y, sampleRate.toDouble(), normalizePasses.coerceAtLeast(1))
     }
 
     private fun lowShelf(sr: Double) = rbjShelf(sr, 140.0, -1.5, 0.707, high = false)
@@ -140,7 +140,7 @@ object C4FinalProcessor {
         return env
     }
 
-    private fun normalize(y: DoubleArray, sr: Double): FloatArray {
+    private fun normalize(y: DoubleArray, sr: Double, passes: Int = 8): FloatArray {
         var loud = integratedLufs(y, sr)
         if (!loud.isFinite()) {
             var energy = 0.0
@@ -150,7 +150,7 @@ object C4FinalProcessor {
         }
         var gain = -16.0 - loud
         var best = FloatArray(y.size)
-        repeat(8) {
+        repeat(passes) {
             val scaled = DoubleArray(y.size) { y[it] * 10.0.pow(gain / 20.0) }
             var ceil = -1.2
             var limited = limit(scaled, sr, ceil, 20.0)

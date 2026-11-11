@@ -56,6 +56,47 @@ class AmiTextTest {
     }
 
     @Test
+    fun firstSentenceSplitsAtAComma() {
+        assertEquals(
+            listOf("Chào buổi tối,", "hôm nay của bạn thế nào?"),
+            amiSentences("Chào buổi tối, hôm nay của bạn thế nào?"),
+        )
+    }
+
+    @Test
+    fun shortGreetingStaysTogether() {
+        assertEquals(listOf("Chào bạn!"), amiSentences("Chào bạn!"))
+    }
+
+    @Test
+    fun longFirstClauseSplitsAfterAFewWords() {
+        val words = (1..10).joinToString(" ") { "từ" }
+        val parts = amiSentences(words)
+        assertEquals("từ từ từ từ", parts.first())
+        assertTrue(parts.size > 1)
+        assertTrue(parts.all { it.isNotBlank() })
+    }
+
+    @Test
+    fun summaryIncludesTheStageBreakdown() {
+        val report = AmiSpeakReport(
+            timeToFirstAudioMillis = 900L,
+            sentences = listOf(
+                AmiSentenceTiming(
+                    text = "Chào bạn!",
+                    synthMillis = 800L,
+                    audioMillis = 640L,
+                    stages = "Prefill 40 · AR 600 (8 bước, 75 ms/bước) · Codec 30",
+                ),
+            ),
+        )
+        val text = report.summary()
+        assertTrue("Câu đầu 900 ms" in text)
+        assertTrue("Prefill 40" in text)
+        assertTrue("8 bước" in text)
+    }
+
+    @Test
     fun playbackChunkFadesTheEdges() {
         val flat = FloatArray(4_800) { 0.4f }
         val faded = fadeAndPad(flat, 48_000)
