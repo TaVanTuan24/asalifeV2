@@ -294,6 +294,26 @@ class AlarmsViewModelTest {
         }
     }
 
+    @Test
+    fun retry_restartsOneObserverSoLaterSavesAppear() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val harness = harness()
+            harness.repo.failObserveOnce = true
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.loadError)
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.loadError)
+            harness.repo.rows.value = listOf(sample(1))
+            advanceUntilIdle()
+            assertEquals(listOf("a1"), viewModel.state.value.alarms.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun AlarmsViewModel.declinePath() {
         save()
         declineExact()
@@ -355,11 +375,16 @@ private class FakeAlarmRepository : AlarmRepository {
     var failDelete = false
     var failReschedule = false
     var unsupported = false
+    var failObserveOnce = false
     var hold: CompletableDeferred<Unit>? = null
-    override fun observe(): Flow<List<Alarm>> = if (unsupported) {
-        kotlinx.coroutines.flow.flow { throw UnsupportedOperationException("unsupported") }
-    } else {
-        rows
+    override fun observe(): Flow<List<Alarm>> = when {
+        unsupported -> kotlinx.coroutines.flow.flow { throw UnsupportedOperationException("unsupported") }
+        failObserveOnce -> kotlinx.coroutines.flow.flow {
+            failObserveOnce = false
+            emit(rows.value)
+            error("ended")
+        }
+        else -> rows
     }
     override suspend fun list() = rows.value
     override suspend fun count() = rows.value.size

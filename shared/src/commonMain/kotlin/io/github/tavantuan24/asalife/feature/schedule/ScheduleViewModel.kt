@@ -217,7 +217,7 @@ class ScheduleViewModel(
     fun edit(editor: ScheduleEditor) {
         val next = editor.copy(error = null)
         persistEditor(next)
-        _state.update { it.copy(editor = next) }
+        _state.update { it.copy(editor = next, message = null) }
     }
 
     fun dismissEditor() {
@@ -230,15 +230,24 @@ class ScheduleViewModel(
         if (_state.value.saving || _state.value.deleting) return
         val failure = editorFailure(editor)
         if (failure != null) {
-            _state.update { it.copy(editor = editor.copy(error = failure)) }
+            _state.update { it.copy(editor = editor.copy(error = failure), message = null) }
             return
         }
-        val interval = editorInterval(editor) ?: return
-        _state.update { it.copy(saving = true, editor = editor.copy(error = null)) }
+        _state.update { it.copy(saving = true, editor = editor.copy(error = null), message = null) }
         viewModelScope.launch {
             val id = currentUser()
             if (id == null) {
                 _state.update { it.copy(saving = false, editor = editor, message = "save_failed") }
+                return@launch
+            }
+            val interval = try {
+                intervalForSave(id, editor)
+            } catch (cancelled: CancellationException) {
+                _state.update { it.copy(saving = false) }
+                throw cancelled
+            }
+            if (interval == null) {
+                _state.update { it.copy(saving = false, editor = editor.copy(error = "missing")) }
                 return@launch
             }
             try {
@@ -437,7 +446,6 @@ class ScheduleViewModel(
                 return
             }
         }
-        val replace = if (replaceConflicts) preview.conflicts else emptySet()
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             val id = currentUser()
@@ -445,8 +453,33 @@ class ScheduleViewModel(
                 _state.update { it.copy(saving = false, message = "save_failed") }
                 return@launch
             }
+            val latest = _state.value
+            val latestPreview = latest.preview
+            if (latestPreview == null || latestPreview.events != preview.events) {
+                _state.update { it.copy(saving = false) }
+                return@launch
+            }
+            val replace = if (replaceConflicts) {
+                val affected = affectedRules(latest.rules, latestPreview.events)
+                if (!latest.replaceConfirmationOpen || affected != preview.replacementSnapshot) {
+                    _state.update {
+                        it.copy(
+                            saving = false,
+                            replaceConfirmationOpen = false,
+                            preview = latestPreview.copy(
+                                conflicts = affected.map { rule -> rule.id }.toSet(),
+                                replacementSnapshot = affected,
+                            ),
+                        )
+                    }
+                    return@launch
+                }
+                affected.map { rule -> rule.id }.toSet()
+            } else {
+                emptySet()
+            }
             try {
-                when (val result = repository.confirm(id, preview.events, replace)) {
+                when (val result = repository.confirm(id, latestPreview.events, replace)) {
                     ScheduleWriteResult.Saved -> {
                         savedStateHandle[KEY_PHRASE] = ""
                         _state.update {
@@ -540,6 +573,27 @@ class ScheduleViewModel(
         val legacy = editor.legacyDate?.takeIf { it.isNotBlank() }
         if (legacy == null && ScheduleWeekday.fromMask(editor.weekdaysMask).isEmpty()) return "when"
         return editorInterval(editor)?.let { validateInterval(it) }
+    }
+
+    private suspend fun intervalForSave(userId: String, editor: ScheduleEditor): ScheduleInterval? {
+        val draft = editorInterval(editor) ?: return null
+        if (editor.creating) return draft.copy(exceptionDates = emptySet())
+        val persisted = try {
+            repository.list(userId).firstOrNull { it.id == editor.id }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            return null
+        } ?: return null
+        return persisted.copy(
+            title = draft.title,
+            category = draft.category,
+            weekdaysMask = draft.weekdaysMask,
+            startMinute = draft.startMinute,
+            endMinute = draft.endMinute,
+            localDate = draft.localDate,
+            ambiguous = false,
+        )
     }
 
     private fun editorInterval(editor: ScheduleEditor): ScheduleInterval? {

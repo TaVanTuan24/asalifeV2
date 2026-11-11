@@ -318,6 +318,108 @@ class Wp4ScheduleViewModelTest {
         }
     }
 
+    @Test
+    fun restoredEdit_preservesExceptionDatesBeforeObservation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val store = MemoryScheduleRepository()
+            store.save("user", rule("study-am").copy(exceptionDates = setOf("2026-11-18")))
+            val handle = SavedStateHandle(
+                mapOf(
+                    "wp4.schedule.editor" to true,
+                    "wp4.schedule.editor.id" to "study-am",
+                    "wp4.schedule.editor.creating" to false,
+                    "wp4.schedule.editor.title" to "Học",
+                    "wp4.schedule.editor.start" to "08:30",
+                    "wp4.schedule.editor.end" to "09:30",
+                    "wp4.schedule.editor.mask" to ScheduleWeekday.WEDNESDAY.bit,
+                    "wp4.schedule.editor.baseTitle" to "Học",
+                    "wp4.schedule.editor.baseStart" to "08:30",
+                    "wp4.schedule.editor.baseEnd" to "09:30",
+                    "wp4.schedule.editor.baseMask" to ScheduleWeekday.WEDNESDAY.bit,
+                ),
+            )
+            val viewModel = model(store, handle = handle)
+            viewModel.edit(viewModel.state.value.editor!!.copy(title = "Học mới"))
+            viewModel.saveEditor()
+            advanceUntilIdle()
+            val saved = store.list("user").single()
+            assertEquals(setOf("2026-11-18"), saved.exceptionDates)
+            assertEquals("Học mới", saved.title)
+            assertEquals(null, viewModel.state.value.editor)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun restoredEdit_blocksSaveWhenThePersistedRuleCannotBeRead() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val store = ListFailingScheduleRepository(rule("study-am").copy(exceptionDates = setOf("2026-11-18")))
+            val handle = SavedStateHandle(
+                mapOf(
+                    "wp4.schedule.editor" to true,
+                    "wp4.schedule.editor.id" to "study-am",
+                    "wp4.schedule.editor.creating" to false,
+                    "wp4.schedule.editor.title" to "Học",
+                    "wp4.schedule.editor.start" to "08:30",
+                    "wp4.schedule.editor.end" to "09:30",
+                    "wp4.schedule.editor.mask" to ScheduleWeekday.WEDNESDAY.bit,
+                ),
+            )
+            val viewModel = model(store, handle = handle)
+            viewModel.saveEditor()
+            advanceUntilIdle()
+            assertEquals(0, store.writes)
+            assertEquals(setOf("2026-11-18"), store.rows.value.single().exceptionDates)
+            assertEquals("missing", viewModel.state.value.editor?.error)
+            assertEquals(false, viewModel.state.value.saving)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun confirmReplace_dropsStaleIdsAfterIdentityResolves() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val gate = CompletableDeferred<Unit>()
+            var calls = 0
+            val store = MemoryScheduleRepository()
+            store.save("user", rule("study-am", start = 8 * 60, end = 12 * 60))
+            val viewModel = ScheduleViewModel(
+                userId = {
+                    calls += 1
+                    if (calls > 1) gate.await()
+                    "user"
+                },
+                repository = store,
+                interpreter = CountingInterpreter(draft = true),
+                time = fixedTime(),
+                interpretationAvailable = true,
+            )
+            advanceUntilIdle()
+            viewModel.setPhrase("trùng")
+            viewModel.interpret()
+            viewModel.acceptPhraseConsent()
+            advanceUntilIdle()
+            viewModel.requestReplace()
+            val writes = store.writes
+            viewModel.confirmPreview(true)
+            store.save("user", rule("other", start = 9 * 60, end = 10 * 60, title = "Khác"))
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(writes + 1, store.writes)
+            assertTrue(store.list("user").any { it.id == "study-am" })
+            assertEquals(false, viewModel.state.value.saving)
+            assertEquals(false, viewModel.state.value.replaceConfirmationOpen)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
         store: ScheduleRepository,
         interpreter: ScheduleInterpreter = CountingInterpreter(),
@@ -423,6 +525,23 @@ private class HoldingScheduleRepository(private val gate: CompletableDeferred<Un
         }
         writes += 1
         rows.value = rows.value + interval
+        return ScheduleWriteResult.Saved
+    }
+    override suspend fun delete(userId: String, id: String) = ScheduleWriteResult.Saved
+    override suspend fun skipDate(userId: String, id: String, date: String) = ScheduleWriteResult.Saved
+    override suspend fun confirm(userId: String, drafts: List<ScheduleInterval>, replaceIds: Set<String>) = ScheduleWriteResult.Saved
+}
+
+private class ListFailingScheduleRepository(initial: ScheduleInterval) : ScheduleRepository {
+    val rows = MutableStateFlow(listOf(initial))
+    var writes = 0
+    override fun observe(userId: String): Flow<List<ScheduleInterval>> = flow {
+        emit(emptyList())
+        kotlinx.coroutines.awaitCancellation()
+    }
+    override suspend fun list(userId: String): List<ScheduleInterval> = error("io")
+    override suspend fun save(userId: String, interval: ScheduleInterval): ScheduleWriteResult {
+        writes += 1
         return ScheduleWriteResult.Saved
     }
     override suspend fun delete(userId: String, id: String) = ScheduleWriteResult.Saved

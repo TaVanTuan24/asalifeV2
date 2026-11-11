@@ -38,27 +38,10 @@ class AlarmsViewModel(
     val state: StateFlow<AlarmsUiState> = _state.asStateFlow()
     private var loaded: List<Alarm> = emptyList()
     private var sawRows = false
+    private var observeJob: kotlinx.coroutines.Job? = null
 
     init {
-        viewModelScope.launch {
-            try {
-                alarms.observe().collect { rows ->
-                    loaded = rows
-                    sawRows = true
-                    publish(rows)
-                    reconcile()
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Throwable) {
-                val unsupported = error is UnsupportedOperationException
-                _state.value = _state.value.copy(
-                    loading = false,
-                    loadError = !unsupported,
-                    supported = if (unsupported) false else _state.value.supported,
-                )
-            }
-        }
+        startObserving()
         viewModelScope.launch { timeChanges.collect { refreshProjections() } }
     }
 
@@ -85,16 +68,28 @@ class AlarmsViewModel(
     fun retry() {
         if (!_state.value.supported && _state.value.loadError.not() && loaded.isEmpty() && !sawRows) return
         _state.value = _state.value.copy(loadError = false, loading = true)
-        viewModelScope.launch {
+        startObserving()
+    }
+
+    private fun startObserving() {
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
             try {
-                loaded = alarms.list()
-                sawRows = true
-                publish(loaded)
+                alarms.observe().collect { rows ->
+                    loaded = rows
+                    sawRows = true
+                    publish(rows)
+                    reconcile()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
                 val unsupported = error is UnsupportedOperationException
-                _state.value = _state.value.copy(loading = false, loadError = !unsupported, supported = if (unsupported) false else _state.value.supported)
+                _state.value = _state.value.copy(
+                    loading = false,
+                    loadError = !unsupported,
+                    supported = if (unsupported) false else _state.value.supported,
+                )
             }
         }
     }

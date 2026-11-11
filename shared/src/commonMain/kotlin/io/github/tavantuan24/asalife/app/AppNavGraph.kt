@@ -765,11 +765,12 @@ private fun PlannerDestination(
     LaunchedEffect(entry.id) {
         val settings = container.settingsRepository ?: return@LaunchedEffect
         val userId = runCatching { container.profileRepository.initialize().id }.getOrNull() ?: return@LaunchedEffect
-        if (!entry.savedStateHandle.contains(PLANNER_SECTION_KEY)) {
-            val raw = runCatching { settings.observePlannerSection(userId).first() }.getOrNull()
-            if (!entry.savedStateHandle.contains(PLANNER_SECTION_KEY) && raw != null) {
-                entry.savedStateHandle[PLANNER_SECTION_KEY] = rememberedPlannerSection(raw)
-            }
+        // getStateFlow already inserts the empty sentinel, so contains() cannot see a cold entry.
+        if (entry.savedStateHandle.get<String>(PLANNER_SECTION_KEY).orEmpty().isNotEmpty()) return@LaunchedEffect
+        val raw = runCatching { settings.observePlannerSection(userId).first() }.getOrNull()
+        if (entry.savedStateHandle.get<String>(PLANNER_SECTION_KEY).orEmpty().isNotEmpty()) return@LaunchedEffect
+        if (raw != null) {
+            entry.savedStateHandle[PLANNER_SECTION_KEY] = rememberedPlannerSection(raw)
         }
     }
     LaunchedEffect(stored) {
