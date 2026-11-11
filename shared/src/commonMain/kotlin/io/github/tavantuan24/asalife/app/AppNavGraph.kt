@@ -653,7 +653,7 @@ private fun LegacyAlias(
             }
             return@LaunchedEffect
         }
-        stashLegacyOperation(navController, entry, code)
+        stashLegacyStack(navController)
         if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
         applyPendingAlias(navController, container, code)
     }
@@ -678,6 +678,17 @@ private fun stashLegacyOperation(
         home.savedStateHandle[LEGACY_OPERATION_PREFIX + key] = value
     }
     home.savedStateHandle[LEGACY_OPERATION_TICK] = (home.savedStateHandle.get<Int>(LEGACY_OPERATION_TICK) ?: 0) + 1
+}
+
+private fun stashLegacyStack(navController: NavHostController) {
+    navController.currentBackStack.value.forEach { stacked ->
+        val code = when {
+            stacked.destination.hasRoute<Shop>() -> "shop"
+            stacked.destination.hasRoute<Inventory>() -> "owned"
+            else -> null
+        } ?: return@forEach
+        stashLegacyOperation(navController, stacked, code)
+    }
 }
 
 private fun NavHostController.takeLegacyOperation(key: String): String? {

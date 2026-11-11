@@ -230,6 +230,39 @@ class Wp3NavigationUiTest {
         assertEquals(0, routeCount<Inventory>())
     }
 
+    @Test fun nestedLegacyShopThenInventory_restoresBothHandles() {
+        waitForHome()
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runBlocking {
+            val id = app.ownedContainer.database.profileDao().findProfile()!!.id
+            app.ownedContainer.database.useWriterConnection {
+                it.execSQL("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$id', 'decor_teddy', 1)")
+            }
+        }
+        composeRule.runOnUiThread {
+            val nav = composeRule.activity.navController!!
+            nav.navigate(Shop)
+            val shop = nav.getBackStackEntry<Shop>()
+            shop.savedStateHandle[ShopViewModel.KEY_CATEGORY] = ShopCategory.FOOD.name
+            shop.savedStateHandle[ShopViewModel.KEY_ITEM] = "food.bento.v1"
+            shop.savedStateHandle[ShopViewModel.KEY_OP] = "op-shop-nested"
+            nav.navigate(Inventory)
+            val owned = nav.getBackStackEntry<Inventory>()
+            owned.savedStateHandle[InventoryViewModel.KEY_CATEGORY] = ShopCategory.DECORATION.name
+            owned.savedStateHandle[InventoryViewModel.KEY_ITEM] = "decor.teddy"
+            owned.savedStateHandle[InventoryViewModel.KEY_OP] = "op-inv-nested"
+        }
+        waitForTag("inventory_pending_retry")
+        waitForTag("category_DECORATION")
+        composeRule.onNodeWithTag("category_DECORATION").assertIsSelected()
+        assertEquals(0, routeCount<Shop>())
+        assertEquals(0, routeCount<Inventory>())
+        composeRule.onNodeWithTag("corner_shop").performClick()
+        waitForTag("shop_pending_retry")
+        composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("Mũ beret").fetchSemanticsNodes().size)
+    }
+
     @Test fun externalHomeAndChat_keepTheCornerSectionAndScroll() {
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
