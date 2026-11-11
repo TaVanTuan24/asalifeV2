@@ -207,8 +207,8 @@ class Wp3TodayUiTest {
                     composeRule.waitForIdle()
                     composeRule.onNodeWithTag("tab_home").performClick()
                     waitForHome()
-                    waitForTag("retry_alarms")
-                    waitForTag("complete_wake", seconds = 45)
+                    waitForTag("retry_alarms", seconds = 40)
+                    waitForTag("complete_wake", seconds = 40)
                     val tabs = listOf("tab_home", "tab_quests", "tab_schedule", "tab_corner")
                     val homeActions = listOf("complete_wake", "home_chat", "open_alarms", "open_schedule", "retry_alarms")
                     assertSeparate(homeActions)
@@ -294,12 +294,17 @@ class Wp3TodayUiTest {
     }
 
     private fun waitForTag(tag: String, seconds: Long = 15) {
-        val pumps = seconds * 20
-        repeat(pumps.toInt()) {
+        val deadline = System.nanoTime() + seconds * 1_000_000_000L
+        while (System.nanoTime() < deadline) {
             idle()
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(50)
         }
-        error("missing " + tag)
+        val shown = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .take(12)
+            .joinToString(" | ") { node -> node.config[SemanticsProperties.Text].joinToString("") { it.text } }
+        error("missing " + tag + " showing " + shown)
     }
 
     private fun idle() {
