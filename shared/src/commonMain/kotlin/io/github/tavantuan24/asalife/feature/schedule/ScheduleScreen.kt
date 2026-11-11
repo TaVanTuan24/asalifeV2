@@ -61,6 +61,7 @@ import io.github.tavantuan24.asalife.domain.schedule.isFixedWeeklyTemplate
 import io.github.tavantuan24.asalife.domain.schedule.parseMinute
 import io.github.tavantuan24.asalife.domain.schedule.templateBlockReason
 import io.github.tavantuan24.asalife.domain.schedule.templateSegments
+import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.feature.home.PlusGlyph
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.schedule_add
@@ -109,6 +110,7 @@ fun ScheduleScreen(
     val weekly = state.rules.filter(::isFixedWeeklyTemplate)
     val outside = state.rules.filter { it.localDate.isNullOrBlank() && !isFixedWeeklyTemplate(it) }
     val dated = state.rules.filter { !it.localDate.isNullOrBlank() }
+    CloseOnBack(enabled = state.sheetOpen, onBack = onCloseAi)
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("schedule_root")) {
         Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 64.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

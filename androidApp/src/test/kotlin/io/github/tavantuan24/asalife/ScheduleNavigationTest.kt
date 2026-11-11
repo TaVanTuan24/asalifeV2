@@ -64,6 +64,26 @@ class ScheduleNavigationTest {
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
     }
 
+    @Test fun back_closesTheScheduleSheetAndStaysInPlanner() {
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
+        waitForTag("schedule_grid")
+        composeRule.onNodeWithTag("schedule_ai").performClick()
+        waitForTag("schedule_ai_sheet")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onNodeWithTag("tab_home").performClick()
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("tab_schedule").performClick()
+        waitForTag("schedule_grid")
+        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
+    }
+
     @Test
     @Config(
         sdk = [36],
