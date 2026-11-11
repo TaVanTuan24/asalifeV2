@@ -27,7 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -344,7 +344,7 @@ private fun CharacterBlock(
             .height(hero)
             .testTag("home_character_region")
             .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInWindow()
+                val bounds = coords.boundsInRoot()
                 var rootNode = coords
                 var parent = rootNode.parentLayoutCoordinates
                 while (parent != null) {

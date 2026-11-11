@@ -55,6 +55,8 @@ import org.jetbrains.compose.resources.stringResource
 
 val AsaMotionSampleKey = SemanticsPropertyKey<String>("AsaMotionSample")
 var SemanticsPropertyReceiver.asaMotionSample by AsaMotionSampleKey
+val AsaMotionGateKey = SemanticsPropertyKey<String>("AsaMotionGate")
+var SemanticsPropertyReceiver.asaMotionGate by AsaMotionGateKey
 
 fun AsaMotionFrame.encodedSample(): String =
     "$scale|$translateYDp|$eyesClosed|$foodOffsetDp"
@@ -184,6 +186,7 @@ fun AsaCharacterStage(
 private class AsaMotionClock {
     var frame by mutableStateOf(AsaMotionFrame.Still)
     var elapsed by mutableLongStateOf(0L)
+    var gate by mutableStateOf("paused")
 }
 
 @Composable
@@ -192,7 +195,10 @@ private fun MotionSample(clock: AsaMotionClock) {
         Modifier
             .testTag("asa_motion")
             .size(48.dp)
-            .semantics { asaMotionSample = clock.frame.encodedSample() },
+            .semantics {
+                asaMotionSample = clock.frame.encodedSample()
+                asaMotionGate = clock.gate
+            },
     )
 }
 
@@ -207,6 +213,7 @@ private fun rememberAsaMotion(
     LaunchedEffect(motionAllowed, expression, eatingKey) {
         val epoch = ++epochs[0]
         fun ownsFrame() = epochs[0] == epoch
+        if (ownsFrame()) clock.gate = if (motionAllowed) "running" else "paused"
         if (!motionAllowed) {
             if (ownsFrame()) {
                 clock.frame = AsaMotionFrame.Still
