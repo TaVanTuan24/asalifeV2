@@ -80,7 +80,7 @@ class AmiVoiceSettingsThemeTest {
                     }
                 }
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("Giọng Ami (offline)").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Giọng Asa (offline)").performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
             }
         }
@@ -97,7 +97,7 @@ class AmiVoiceSettingsThemeTest {
                 showQuality = true,
                 quality = AmiVoiceQuality.FAST,
                 fast = delta.copy(phase = AmiDownloadPhase.DOWNLOADING, bytesDone = 30_000_000L),
-            ) to "Trong lúc chưa tải xong, Ami vẫn đọc bằng bản tự nhiên.",
+            ) to "Trong lúc chưa tải xong, Asa vẫn đọc bằng bản tự nhiên.",
             ready.copy(
                 showQuality = true,
                 quality = AmiVoiceQuality.FAST,
@@ -121,7 +121,7 @@ class AmiVoiceSettingsThemeTest {
                     }
                 }
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("Chất lượng giọng Ami").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Chất lượng giọng Asa").performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithTag("settings_ami_quality_fast").performScrollTo().performClick()
                 check(picked == listOf(AmiVoiceQuality.FAST)) { "picked=$picked" }
@@ -172,7 +172,7 @@ class AmiVoiceSettingsThemeTest {
                     }
                 }
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("Giọng Ami (offline)").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Giọng Asa (offline)").performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
             }
         }

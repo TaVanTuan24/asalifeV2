@@ -424,7 +424,7 @@ class AmiVoiceController(
                                     },
                                 ).play(amiSentences("Chào bạn! Hôm nay thế nào?"))
                             }
-                            val tag = if (amiInstalledDir(app).parentFile?.name == AMI_FAST_DIR) "[nhanh] " else "[tự nhiên] "
+                            val tag = if (amiInstalledDir(app).parentFile?.name == AMI_FAST_DIR) "[Asa nhanh] " else "[Asa tự nhiên] "
                             val line = tag + report.summary(loadMs = if (cold) loadMs else null)
                             Log.i(TAG, line)
                             line

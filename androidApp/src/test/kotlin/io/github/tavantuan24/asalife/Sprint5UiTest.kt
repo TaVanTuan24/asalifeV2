@@ -120,6 +120,11 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
         composeRule.onNodeWithText("Xóa lịch sử").assertIsDisplayed()
+        // Auto-read is on by default; the switch still turns it off and back on.
+        composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn().performClick()
+        composeRule.waitForIdle()
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOff().performClick()
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)

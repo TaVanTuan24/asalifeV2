@@ -44,10 +44,13 @@ class ChatViewModel(
     val historyCleared: SharedFlow<Unit> = _historyCleared.asSharedFlow()
     private var turn: Job? = null
 
+    /** Cleared by an explicit stop (stop button, closing chat, leaving Home) so a late reply stays quiet. */
+    private var autoSpeakArmed = false
+
     init {
         viewModelScope.launch {
             val lines = runCatching { history.lines() }.getOrDefault(emptyList())
-            val auto = runCatching { history.autoRead() }.getOrDefault(false)
+            val auto = runCatching { history.autoRead() }.getOrDefault(true)
             _state.update { it.copy(lines = lines, autoRead = auto) }
         }
     }
@@ -99,6 +102,7 @@ class ChatViewModel(
     fun retry() {
         val snapshot = _state.value
         if (!snapshot.canRetry || snapshot.sending) return
+        autoSpeakArmed = true
         turn = viewModelScope.launch {
             _state.update { it.copy(sending = true, canRetry = false, notice = null) }
             finish(snapshot.lines)
@@ -124,6 +128,7 @@ class ChatViewModel(
     }
 
     fun stopSpeech() {
+        autoSpeakArmed = false
         speech.stop()
         _state.update { it.copy(speakingId = null) }
     }
@@ -153,8 +158,11 @@ class ChatViewModel(
     private suspend fun deliver(text: String) {
         val user = ChatMessage(ids(), "user", text, clock())
         val soFar = _state.value.lines + user
+        // A new message interrupts whatever Asa is still reading.
+        speech.stop()
+        autoSpeakArmed = true
         _state.update {
-            it.copy(draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
+            it.copy(speakingId = null, draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
         }
         history.append(user)
         finish(soFar)
@@ -184,7 +192,7 @@ class ChatViewModel(
                 canRetry = false,
             )
         }
-        if (auto) speakLine(message)
+        if (auto && autoSpeakArmed) speakLine(message)
     }
 
     private suspend fun speakLine(message: ChatMessage) {

@@ -76,6 +76,7 @@ class SeedData(
                     onboardingComplete = false,
                     soundEnabled = true,
                     themeChoice = THEME_SYSTEM,
+                    ttsAutoRead = true,
                 ),
             )
         }

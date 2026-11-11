@@ -265,6 +265,17 @@ fun AppNavGraph(
                         viewModel.onPause()
                     }
                 }
+                // Auto-read stops when Asa's chat is no longer on screen.
+                DisposableEffect(lifecycle, chatViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) chatViewModel.stopSpeech()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        chatViewModel.stopSpeech()
+                    }
+                }
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,

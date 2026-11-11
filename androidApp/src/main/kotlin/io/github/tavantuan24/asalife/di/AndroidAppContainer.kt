@@ -14,6 +14,8 @@ import io.github.tavantuan24.asalife.data.repository.RoomQuestRepository
 import io.github.tavantuan24.asalife.data.repository.RoomSettingsRepository
 import io.github.tavantuan24.asalife.data.repository.RoomShopRepository
 import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
+import io.github.tavantuan24.asalife.domain.repository.AutoReadOnByDefault
+import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.CompanionRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
@@ -132,10 +134,15 @@ class AndroidAppContainer(
         showSourceField = BuildConfig.DEBUG,
     )
     private val chatClients = AndroidChatClients()
-    val chatHistoryStore = RoomChatHistoryStore(
-        database = database,
-        userId = { profileRepository.initialize().id },
-        newId = { ChatIds.new() },
+    private val chatDefaults = context.applicationContext.getSharedPreferences("chat_defaults", Context.MODE_PRIVATE)
+    val chatHistoryStore: ChatHistoryStore = AutoReadOnByDefault(
+        delegate = RoomChatHistoryStore(
+            database = database,
+            userId = { profileRepository.initialize().id },
+            newId = { ChatIds.new() },
+        ),
+        applied = { chatDefaults.getBoolean(KEY_AUTO_READ_DEFAULT_ON, false) },
+        markApplied = { chatDefaults.edit().putBoolean(KEY_AUTO_READ_DEFAULT_ON, true).apply() },
     )
     val backendChat = BackendChatGateway(
         clientProvider = { chatClients.get() },
@@ -240,3 +247,5 @@ class AndroidAppContainer(
         database.close()
     }
 }
+
+private const val KEY_AUTO_READ_DEFAULT_ON = "auto_read_default_on_v1"

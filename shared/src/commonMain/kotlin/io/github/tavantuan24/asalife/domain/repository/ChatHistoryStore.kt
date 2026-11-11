@@ -21,6 +21,29 @@ interface ChatHistoryStore {
     suspend fun setAutoRead(enabled: Boolean)
 }
 
+/**
+ * Turns chat auto-read on once for installs that predate it being the
+ * default. After that the user's own choice in Settings is kept as is.
+ */
+class AutoReadOnByDefault(
+    private val delegate: ChatHistoryStore,
+    private val applied: () -> Boolean,
+    private val markApplied: () -> Unit,
+) : ChatHistoryStore by delegate {
+    override suspend fun autoRead(): Boolean {
+        if (!applied()) {
+            delegate.setAutoRead(true)
+            markApplied()
+        }
+        return delegate.autoRead()
+    }
+
+    override suspend fun setAutoRead(enabled: Boolean) {
+        delegate.setAutoRead(enabled)
+        markApplied()
+    }
+}
+
 class MemoryChatHistoryStore(
     private val newId: () -> String = { ChatIds.new() },
 ) : ChatHistoryStore {
