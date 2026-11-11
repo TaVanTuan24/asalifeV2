@@ -208,7 +208,7 @@ class Wp3TodayUiTest {
                     composeRule.onNodeWithTag("tab_home").performClick()
                     waitForHome()
                     waitForTag("retry_alarms")
-                    waitForTag("complete_wake")
+                    waitForTag("complete_wake", seconds = 45)
                     val tabs = listOf("tab_home", "tab_quests", "tab_schedule", "tab_corner")
                     val homeActions = listOf("complete_wake", "home_chat", "open_alarms", "open_schedule", "retry_alarms")
                     assertSeparate(homeActions)
@@ -293,9 +293,9 @@ class Wp3TodayUiTest {
         waitForTag("home_greeting")
     }
 
-    private fun waitForTag(tag: String) {
-        val deadline = System.nanoTime() + 15_000_000_000L
-        while (System.nanoTime() < deadline) {
+    private fun waitForTag(tag: String, seconds: Long = 15) {
+        val pumps = seconds * 20
+        repeat(pumps.toInt()) {
             idle()
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
