@@ -20,6 +20,14 @@ A new install shows one welcome. The name is optional; gender, age, and occupati
 
 The labelled tabs are Hôm nay, Việc nhỏ, Lịch, and Góc Asa. Hôm nay shows a greeting, a bounded character, one suggested task, and shortcuts to the next alarm and today's schedule. Việc nhỏ uses compact self-confirmed rows. Lịch hosts the existing schedule and alarms. Góc Asa hosts owned items and the shop; the old House route opens owned decorations. Back from any tab returns to Hôm nay, then exits. New screenshots use the wp3_ prefix. Record or verify them with the same Roborazzi commands as WP1.
 
+Host verification before these changes is the WP2 acceptance run on `4b2b122` (the same tree as `3b1048f`): 363 shared tests and 216 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors then were 362 and 213. A second pre-change `verify.sh` log was not saved when WP3 started.
+
+After WP3, `bash scripts/verify.sh` reported 391 shared tests and 261 androidApp tests in each of those zones, with zero failures, errors, or skips. Floors are 391 and 261.
+
+The unsigned release APK grew from the saved WP2 artifact at 26,801,728 bytes to 26,835,200 bytes (+33,472). Both archives contain 348 entries. The debug APK on this tree is 32,703,780 bytes; no pre-change debug APK was kept. Font files are unchanged: Be Vietnam Pro regular 132,948 bytes, medium 135,980, semibold 136,736, and the OFL at 4,397 bytes, packaged once under composeResources.
+
+The device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are still pending hardware and are carried to WP8. No device model or API was observed.
+
 ## Open and build
 
 Requirements on this machine:
@@ -38,6 +46,8 @@ bash scripts/verify.sh
 Debug APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 
 There is no emulator or device in this environment. Installation, launcher appearance, system Back, and screen-reader checks are pending hardware.
+
+WP2 and WP3 device lists are in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) and are carried to WP8. No model or API was observed.
 
 ## Modules
 
