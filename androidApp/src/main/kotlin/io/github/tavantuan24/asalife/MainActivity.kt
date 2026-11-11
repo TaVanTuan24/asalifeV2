@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         timeChanges?.register()
+        app.realContainerOrNull()?.preloadAmiSessions()
     }
 
     override fun onStop() {

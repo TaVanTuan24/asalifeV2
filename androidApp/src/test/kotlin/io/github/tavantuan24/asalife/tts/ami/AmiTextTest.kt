@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -95,6 +96,29 @@ class AmiTextTest {
         assertTrue("Prefill 40" in text)
         assertTrue("8 bước" in text)
         assertTrue(" — " in text)
+    }
+
+    @Test
+    fun summaryShowsAColdLoadSeparatelyAndExplainsRtf() {
+        val report = AmiSpeakReport(
+            timeToFirstAudioMillis = 450L,
+            sentences = listOf(AmiSentenceTiming("Chào bạn!", 700L, 640L, "Văn bản 12 · Prefill 121")),
+        )
+        val cold = report.summary(loadMs = 3_600L)
+        assertTrue("Câu đầu 450 ms (nạp mô hình 3600 ms, không tính)" in cold, cold)
+        assertTrue("RTF 1.09 (<1 là kịp đọc liền)" in cold, cold)
+        val warm = report.summary()
+        assertFalse("nạp mô hình" in warm)
+        assertTrue("Văn bản 0" in AmiStageTiming().breakdown())
+    }
+
+    @Test
+    fun phoneAtRealtime_releasesTheFirstFourFramesImmediately() {
+        // Xiaomi numbers from 0.1.0-507d3ee: 54-57 ms per AR step, ~40 ms for the first codec chunk.
+        assertEquals(120L, amiLeadNeededMs(framesDone = 4, elapsedMs = 4 * 57L + 40L, estimatedFrames = 12))
+        assertEquals(120L, amiLeadNeededMs(framesDone = 4, elapsedMs = 4 * 54L + 40L, estimatedFrames = 60))
+        // 320 ms of audio after 4 frames already covers that lead, so nothing waits for the sentence end.
+        assertTrue(4 * 80L >= amiLeadNeededMs(4, 4 * 57L + 40L, 60))
     }
 
     @Test

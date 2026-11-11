@@ -23,10 +23,17 @@ data class AmiSpeakReport(
     val timeToFirstAudioMillis: Long,
     val sentences: List<AmiSentenceTiming>,
 ) {
-    fun summary(): String {
+    /**
+     * Benchmark text. Line one: time to first audio and per-sentence RTF
+     * (synthesis time / audio length, below 1 means the sentence is produced
+     * faster than it plays). A cold model load is shown separately and is
+     * not part of either number. Line two (after " — "): first-sentence stages.
+     */
+    fun summary(loadMs: Long? = null): String {
         if (sentences.isEmpty() || timeToFirstAudioMillis < 0L) return "Không đo được"
         val rtfs = sentences.joinToString(" · ") { formatRtf(it.rtf) }
-        val head = "Câu đầu $timeToFirstAudioMillis ms. RTF $rtfs"
+        val load = if (loadMs != null) " (nạp mô hình $loadMs ms, không tính)" else ""
+        val head = "Câu đầu $timeToFirstAudioMillis ms$load. RTF $rtfs (<1 là kịp đọc liền)"
         val stages = sentences.first().stages
         return if (stages.isBlank()) head else "$head — $stages"
     }
@@ -48,7 +55,7 @@ class AmiStageTiming {
 
     fun breakdown(): String {
         val per = if (steps > 0) arMs / steps else 0L
-        return "Prefill $prefillMs · AR $arMs (${steps} bước, $per ms/bước) · Codec $codecMs · C4 $postMs"
+        return "Văn bản ${tokenizeMs + embedMs} · Prefill $prefillMs · AR $arMs (${steps} bước, $per ms/bước) · Codec $codecMs · C4 $postMs"
     }
 }
 

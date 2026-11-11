@@ -30,6 +30,8 @@ class PackInstaller(
     private val urlFor: (String) -> String,
     private val chunkBytes: Int = 64 * 1024,
     private val seedFrom: File? = null,
+    /** Earlier manifest versions with byte-identical files, accepted as installed. */
+    private val legacyVersions: Set<String> = emptySet(),
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
@@ -37,7 +39,9 @@ class PackInstaller(
 
     fun verifiedInstalled(): Boolean {
         val marker = File(installed, READY)
-        if (!marker.isFile || marker.readText() != manifest.version) return false
+        if (!marker.isFile) return false
+        val version = marker.readText()
+        if (version != manifest.version && version !in legacyVersions) return false
         return manifest.installedFiles.all { file ->
             val onDisk = File(installed, file.name)
             onDisk.isFile && onDisk.length() == file.size

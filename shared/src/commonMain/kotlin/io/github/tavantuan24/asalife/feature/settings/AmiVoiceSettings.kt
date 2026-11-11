@@ -7,6 +7,22 @@ enum class AmiVoiceChoice {
     AMI,
 }
 
+/** Which Ami pack speaks: the full-precision v1 or the int8 "fast" variant. */
+enum class AmiVoiceQuality {
+    NATURAL,
+    FAST,
+}
+
+/** Download state of the optional fast pack (only the changed graph is fetched). */
+data class AmiFastPackUi(
+    val ready: Boolean = false,
+    val phase: AmiDownloadPhase = AmiDownloadPhase.IDLE,
+    val bytesDone: Long = 0L,
+    val bytesTotal: Long = 0L,
+    val approxMegabytes: Int = 0,
+    val problem: AmiPackProblem? = null,
+)
+
 enum class AmiDownloadPhase {
     IDLE,
     DOWNLOADING,
@@ -41,8 +57,9 @@ data class AmiVoiceUiState(
     val sourceTemplate: String,
     val showBenchmark: Boolean = false,
     val benchmarkResult: String? = null,
-    val showTestPack: Boolean = false,
-    val testPackSelected: Boolean = false,
+    val showQuality: Boolean = false,
+    val quality: AmiVoiceQuality = AmiVoiceQuality.NATURAL,
+    val fast: AmiFastPackUi = AmiFastPackUi(),
 )
 
 interface AmiVoiceSettings {
@@ -56,7 +73,10 @@ interface AmiVoiceSettings {
     fun selectVoice(choice: AmiVoiceChoice)
     fun setSourceTemplate(template: String)
     fun benchmark() {}
-    fun selectTestPack(enabled: Boolean) {}
+    fun selectQuality(quality: AmiVoiceQuality) {}
+    fun startFastDownload() {}
+    fun cancelFastDownload() {}
+    fun deleteFastPack() {}
     fun preload() {}
 }
 

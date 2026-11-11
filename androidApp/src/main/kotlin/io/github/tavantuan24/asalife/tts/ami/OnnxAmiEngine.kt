@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.util.Log
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceQuality
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -791,14 +792,21 @@ private fun matmul(vec: FloatArray, rows: Array<FloatArray>): FloatArray {
 
 private fun OnnxTensor.floats(): FloatBuffer = getFloatBuffer()
 
-const val AMI_INT8_TEST_DIR = "ami-voice-int8"
+/** Install root of the "Ami nhanh" int8 pack (kept from the debug int8 test so it is not re-downloaded). */
+const val AMI_FAST_DIR = "ami-voice-int8"
+internal val AMI_FAST_LEGACY_VERSIONS = setOf("app_offline_pack_int8_test")
 
-/** v1 install, or the int8 test install when a debug build selected it. */
+/**
+ * Pack the engine loads: the fast pack when the user chose it and it is
+ * installed, otherwise v1. Choosing fast before it is downloaded keeps the
+ * natural voice instead of dropping to the system voice.
+ */
 fun amiInstalledDir(context: Context): File {
     val app = context.applicationContext
-    val variant = app.getSharedPreferences("ami_voice", Context.MODE_PRIVATE).getString("pack_variant", PACK_V1)
-    val root = if (io.github.tavantuan24.asalife.BuildConfig.DEBUG && variant == PACK_INT8_TEST) AMI_INT8_TEST_DIR else "ami-voice"
-    return File(File(app.filesDir, root), "installed")
+    val prefs = app.getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
+    val fast = File(File(app.filesDir, AMI_FAST_DIR), "installed")
+    if (amiQualityFrom(prefs) == AmiVoiceQuality.FAST && File(fast, "READY").isFile) return fast
+    return File(File(app.filesDir, "ami-voice"), "installed")
 }
 
 object AmiEngines {
@@ -858,6 +866,11 @@ object AmiEngines {
                 if (closeRequested && inUse == 0) closeLocked()
             }
         }
+    }
+
+    /** True when sessions for the currently selected pack are already open. */
+    fun isLoaded(context: Context): Boolean = synchronized(lock) {
+        engine != null && loadedFrom == amiInstalledDir(context).absolutePath
     }
 
     fun closeIfIdle() {

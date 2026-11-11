@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.tts.ami
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
 import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceQuality
 import io.github.tavantuan24.asalife.feature.settings.canStartAmiDownload
 import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import java.io.ByteArrayInputStream
@@ -211,22 +212,39 @@ class AmiPackTest {
     }
 
     @Test
-    fun debugInt8Manifest_changesOnlyTheDecodeGraph() {
+    fun fastManifest_changesOnlyTheDecodeGraph() {
         val v1 = AmiPackManifestParser.parse(File("src/main/assets/ami/pack_manifest.json").readText())
-        val int8 = AmiPackManifestParser.parse(File("src/debug/assets/ami/pack_manifest_int8_test.json").readText())
-        assertEquals("app_offline_pack_int8_test", int8.version)
-        assertEquals(v1.urlTemplate, int8.urlTemplate)
-        assertEquals(v1.installedFiles.map { it.name }, int8.installedFiles.map { it.name })
-        val changed = int8.installedFiles.filter { file -> v1.installedFiles.none { it == file } }
+        val fast = AmiPackManifestParser.parse(File("src/main/assets/ami/pack_manifest_fast.json").readText())
+        assertEquals("app_offline_pack_fast_int8_v1", fast.version)
+        assertEquals(v1.urlTemplate, fast.urlTemplate)
+        assertEquals(v1.installedFiles.map { it.name }, fast.installedFiles.map { it.name })
+        val changed = fast.installedFiles.filter { file -> v1.installedFiles.none { it == file } }
         assertEquals(listOf("vieneu_decode_step.onnx"), changed.map { it.name })
         assertEquals(117_179_199L, changed.single().size)
-        val decodeParts = int8.items.filterIsInstance<PackWorkItem.Part>().filter { it.ofName == "vieneu_decode_step.onnx" }
+        val decodeParts = fast.items.filterIsInstance<PackWorkItem.Part>().filter { it.ofName == "vieneu_decode_step.onnx" }
         assertEquals(listOf(1, 2), decodeParts.map { it.index })
         assertTrue(decodeParts.all { it.size < 100L * 1024L * 1024L })
+        // The parts live in the stable fast_int8_v1 folder, not the earlier int8_test copy.
+        assertEquals(listOf("1gcBbtVu6Vg18W4i-eb3Eh3jVk-PF5CQN", "1ODMxWSjbro-eAVbvCzIcBhgmblm_iknC"), decodeParts.map { it.fileId })
         val v1Ids = v1.items.map { it.fileId }.toSet()
-        val newItems = int8.items.filter { it.fileId !in v1Ids }
+        val newItems = fast.items.filter { it.fileId !in v1Ids }
         assertEquals(decodeParts.map { it.fileId }, newItems.map { it.fileId })
-        assertFalse(File("src/main/assets/ami/pack_manifest_int8_test.json").exists())
+        assertFalse(File("src/debug/assets/ami/pack_manifest_int8_test.json").exists())
+    }
+
+    @Test
+    fun installer_acceptsALegacyVersionWithTheSameFiles() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        val root = tempRoot()
+        val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+        val old = PackInstaller(root, manifest.copy(version = "int8-test"), transport, urlFor = { id -> "https://pack.test/?id=$id" })
+        assertEquals(InstallResult.Installed, old.install(DownloadControl(), onProgress = { _, _ -> }))
+        val renamed = manifest.copy(version = "fast-v1")
+        assertFalse(PackInstaller(root, renamed, transport, urlFor = { it }).verifiedInstalled())
+        assertTrue(PackInstaller(root, renamed, transport, urlFor = { it }, legacyVersions = setOf("int8-test")).verifiedInstalled())
     }
 
     @Test
@@ -249,19 +267,24 @@ class AmiPackTest {
     }
 
     @Test
-    fun controller_switchesToTheInt8TestPackAndBack() {
+    fun controller_choosesFastVoiceDownloadsOnlyTheDeltaAndCanDeleteIt() {
         runBlocking {
             val whole = "hello-ami".toByteArray()
             val partA = "aaaa".toByteArray()
             val partB = "bbbbbbbb".toByteArray()
+            val fastWhole = "fast-ami!!".toByteArray()
             val manifest = manifestOf(whole, partA, partB)
             val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
             val v1Root = tempRoot()
             val v1 = PackInstaller(v1Root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
-            val testManifest = manifest.copy(version = "int8-test")
-            val test = AmiTestPack(
-                testManifest,
-                PackInstaller(tempRoot(), testManifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }, seedFrom = File(v1Root, "installed")),
+            val fastManifest = manifestWithChangedWhole(manifest, fastWhole)
+            val fastTransport = MapTransport(mutableMapOf("fast" to fastWhole))
+            val fastInstaller = PackInstaller(
+                tempRoot(),
+                fastManifest,
+                fastTransport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = File(v1Root, "installed"),
             )
             val prefs = MemoryAmiPrefs()
             var closed = 0
@@ -271,26 +294,46 @@ class AmiPackTest {
                 preferences = prefs,
                 onWifi = { true },
                 freeBytes = { Long.MAX_VALUE },
-                showSourceField = true,
+                showSourceField = false,
                 scope = CoroutineScope(Dispatchers.Unconfined),
                 dispatcher = Dispatchers.Unconfined,
-                testPack = test,
+                fastPack = AmiFastPack(fastManifest, fastInstaller),
                 closeEngines = { closed += 1 },
             )
             controller.startDownload()
-            assertTrue(controller.state.value.packReady)
-            assertTrue(controller.state.value.showTestPack)
-            assertFalse(controller.state.value.testPackSelected)
-            controller.selectTestPack(true)
-            assertEquals(PACK_INT8_TEST, prefs.packVariant)
-            assertTrue(controller.state.value.testPackSelected)
-            assertFalse(controller.state.value.packReady)
-            controller.startDownload()
-            assertTrue(controller.state.value.packReady)
-            controller.selectTestPack(false)
-            assertEquals(PACK_V1, prefs.packVariant)
-            assertTrue(controller.state.value.packReady)
-            assertEquals(2, closed)
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            val start = controller.state.value
+            assertTrue(start.showQuality)
+            assertEquals(AmiVoiceQuality.NATURAL, start.quality)
+            assertFalse(start.fast.ready)
+            assertEquals(fastWhole.size.toLong(), start.fast.bytesTotal)
+
+            // Choosing fast before it is downloaded keeps Ami (natural) speaking.
+            controller.selectQuality(AmiVoiceQuality.FAST)
+            assertEquals(AmiVoiceQuality.FAST, prefs.quality)
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+            assertEquals(0, closed)
+
+            controller.startFastDownload()
+            val ready = controller.state.value
+            assertTrue(ready.fast.ready)
+            assertEquals(AmiDownloadPhase.READY, ready.fast.phase)
+            assertTrue(ready.packReady)
+            assertEquals(1, closed)
+            assertEquals(listOf("fast"), fastTransport.requested.distinct())
+
+            controller.deleteFastPack()
+            assertFalse(controller.state.value.fast.ready)
+            assertEquals(AmiVoiceQuality.NATURAL, prefs.quality)
+            assertTrue(v1.verifiedInstalled())
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+
+            controller.selectQuality(AmiVoiceQuality.FAST)
+            controller.startFastDownload()
+            controller.deletePack()
+            assertFalse(fastInstaller.verifiedInstalled())
+            assertEquals(AmiVoiceQuality.NATURAL, prefs.quality)
+            assertEquals(AmiVoiceChoice.SYSTEM, controller.state.value.effectiveVoice)
         }
     }
 
@@ -319,6 +362,17 @@ class AmiPackTest {
     private fun tempRoot(): File = File.createTempFile("ami-pack", "").apply {
         delete()
         mkdirs()
+    }
+
+    /** Same pack with whole.bin replaced, the way the fast pack swaps only the decode graph. */
+    private fun manifestWithChangedWhole(base: AmiPackManifest, whole: ByteArray): AmiPackManifest {
+        val items = base.items.map { item ->
+            if (item is PackWorkItem.Whole) PackWorkItem.Whole("whole.bin", whole.size.toLong(), PackHashes.sha256(whole), "fast") else item
+        }
+        val files = base.installedFiles.map { file ->
+            if (file.name == "whole.bin") InstalledPackFile("whole.bin", whole.size.toLong(), PackHashes.sha256(whole)) else file
+        }
+        return base.copy(version = "fast-pack", uploadBytes = items.sumOf { it.size }, items = items, installedFiles = files)
     }
 
     private fun manifestOf(whole: ByteArray, partA: ByteArray, partB: ByteArray): AmiPackManifest {
@@ -362,9 +416,11 @@ class AmiPackTest {
 
 private class MapTransport(val bytes: MutableMap<String, ByteArray>) : PackTransport {
     var htmlIds: Set<String> = emptySet()
+    val requested = ArrayList<String>()
 
     override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
         val id = url.substringAfter("id=").substringBefore("&")
+        requested += id
         if (id in htmlIds) {
             val html = "<!DOCTYPE html><html><body>virus scan</body></html>".toByteArray()
             return TransportBody(200, "text/html", ByteArrayInputStream(html), Closeable {})
@@ -382,5 +438,5 @@ private class MemoryAmiPrefs : AmiVoicePreferences {
     override var voice: AmiVoiceChoice = AmiVoiceChoice.SYSTEM
     override var wifiOnly: Boolean = true
     override var sourceTemplate: String = ""
-    override var packVariant: String = PACK_V1
+    override var quality: AmiVoiceQuality = AmiVoiceQuality.NATURAL
 }

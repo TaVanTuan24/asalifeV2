@@ -549,7 +549,10 @@ fun AppNavGraph(
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
                         onAmiPreload = { amiSettings?.preload() },
-                        onAmiTestPack = { amiSettings?.selectTestPack(it) },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -602,7 +605,10 @@ fun AppNavGraph(
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
                         onAmiPreload = { amiSettings?.preload() },
-                        onAmiTestPack = { amiSettings?.selectTestPack(it) },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
                 }
                 }

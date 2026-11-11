@@ -16,8 +16,10 @@ import io.github.tavantuan24.asalife.app.AppNavGraph
 import io.github.tavantuan24.asalife.app.Settings
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
+import io.github.tavantuan24.asalife.feature.settings.AmiFastPackUi
 import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceQuality
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
@@ -82,6 +84,59 @@ class AmiVoiceSettingsThemeTest {
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
             }
         }
+    }
+
+    @Test
+    fun qualityChooser_offersNaturalAndFastWithDeltaDownloadAndDelete() {
+        val ready = amiState(AmiDownloadPhase.READY, ready = true)
+        val delta = AmiFastPackUi(bytesTotal = 117_179_199L, approxMegabytes = 112)
+        val cases = listOf(
+            ready.copy(showQuality = true, fast = delta) to "Giàu cảm xúc hơn, đọc chậm hơn một chút. Dùng gói đã tải.",
+            ready.copy(showQuality = true, quality = AmiVoiceQuality.FAST, fast = delta) to "Tải bản nhanh",
+            ready.copy(
+                showQuality = true,
+                quality = AmiVoiceQuality.FAST,
+                fast = delta.copy(phase = AmiDownloadPhase.DOWNLOADING, bytesDone = 30_000_000L),
+            ) to "Trong lúc chưa tải xong, Ami vẫn đọc bằng bản tự nhiên.",
+            ready.copy(
+                showQuality = true,
+                quality = AmiVoiceQuality.FAST,
+                fast = delta.copy(ready = true, phase = AmiDownloadPhase.READY),
+            ) to "Xóa bản nhanh",
+        )
+        for (dark in listOf(false, true)) {
+            for ((state, visible) in cases) {
+                val picked = ArrayList<AmiVoiceQuality>()
+                composeRule.activity.setContent {
+                    AsaTheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize()) {
+                            SettingsScreen(
+                                soundEnabled = true,
+                                onSoundChange = {},
+                                onBack = {},
+                                ami = state,
+                                onAmiQuality = { picked += it },
+                            )
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Chất lượng giọng Ami").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithTag("settings_ami_quality_fast").performScrollTo().performClick()
+                check(picked == listOf(AmiVoiceQuality.FAST)) { "picked=$picked" }
+            }
+        }
+        // Without the fast manifest (or before the base pack is ready) the chooser stays hidden.
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, ami = amiState(AmiDownloadPhase.IDLE).copy(showQuality = true))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        check(composeRule.onAllNodesWithTag("settings_ami_quality").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

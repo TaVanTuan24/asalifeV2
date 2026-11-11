@@ -1,6 +1,6 @@
 {
-  "version": "app_offline_pack_int8_test",
-  "created_at": "2026-11-11T13:50:00+07:00",
+  "version": "app_offline_pack_fast_int8_v1",
+  "created_at": "2026-11-11T19:30:00+07:00",
   "timezone": "Asia/Bangkok",
   "license": "Apache-2.0",
   "license_notice": "This pack redistributes official VieNeu-TTS-v3-Turbo ONNX (onnx_update/) and MOSS-Audio-Tokenizer-Nano-ONNX decode artifacts under Apache License 2.0. See LICENSE and NOTICE. No Ami centroid or Ami data is included.",
@@ -59,16 +59,18 @@
           "size": 58589600,
           "sha256": "a5f16f6a6937b4c31a4ae3a962d468c1d6b54db314439017e92c92c85b00b222",
           "order": 1,
-          "drive_file_id": "1-x-TsK71QXEDFJ65yS4HkyjxLfp7HbkX",
-          "download_url": "https://drive.usercontent.google.com/download?id=1-x-TsK71QXEDFJ65yS4HkyjxLfp7HbkX&export=download&confirm=t"
+          "drive_file_id": "1gcBbtVu6Vg18W4i-eb3Eh3jVk-PF5CQN",
+          "download_url": "https://drive.usercontent.google.com/download?id=1gcBbtVu6Vg18W4i-eb3Eh3jVk-PF5CQN&export=download&confirm=t",
+          "webViewLink": "https://drive.google.com/file/d/1gcBbtVu6Vg18W4i-eb3Eh3jVk-PF5CQN/view?usp=drivesdk"
         },
         {
           "name": "vieneu_decode_step_int8.part2",
           "size": 58589599,
           "sha256": "1582d5058b2f4942bdc1fbfa5b90f6aeaa67e3864c4c58f5661684b58fba3c85",
           "order": 2,
-          "drive_file_id": "1n_bVJzwkH9A9VilYtXU_2ULGryiRV912",
-          "download_url": "https://drive.usercontent.google.com/download?id=1n_bVJzwkH9A9VilYtXU_2ULGryiRV912&export=download&confirm=t"
+          "drive_file_id": "1ODMxWSjbro-eAVbvCzIcBhgmblm_iknC",
+          "download_url": "https://drive.usercontent.google.com/download?id=1ODMxWSjbro-eAVbvCzIcBhgmblm_iknC&export=download&confirm=t",
+          "webViewLink": "https://drive.google.com/file/d/1ODMxWSjbro-eAVbvCzIcBhgmblm_iknC/view?usp=drivesdk"
         }
       ],
       "drive_file_id": null,
@@ -259,10 +261,11 @@
     }
   ],
   "drive": {
-    "folder_id": "1BLq1HgDykdxjodNhb4ADjM2UimLkWOob",
-    "parent_folder_id": "1zuWLHUjaM763BBHsjTrMsJ9S3cJMooTb"
+    "folder_id": "1xTLxqou3acSxJimPWEzQmzE4EQOxKWll",
+    "parent_folder_id": "1zuWLHUjaM763BBHsjTrMsJ9S3cJMooTb",
+    "folder_name": "fast_int8_v1"
   },
-  "updated_at": "2026-11-11T13:50:00+07:00",
+  "updated_at": "2026-11-11T19:30:00+07:00",
   "quantization": {
     "base": "app_offline_pack_v1",
     "changed_files": [
@@ -270,6 +273,6 @@
     ],
     "method": "onnxruntime MatMulNBitsQuantizer, weight-only int8 (bits=8), block_size=32, symmetric, accuracy_level=4; all 84 transformer MatMul weights in decode_step; prefill, acoustic, heads, codec stay fp32 from v1",
     "source_sha256": "bedc379cea61ea5d616312750d95ad3924e055856662d19187a889a5edc24ceb",
-    "note": "Debug test pack. Unchanged files keep their v1 Drive ids; only the int8 decode graph lives in int8_test."
+    "note": "'Ami nhanh' voice. Unchanged files keep their v1 Drive ids; only the int8 decode graph lives in fast_int8_v1 (same bytes as the earlier int8_test copy)."
   }
 }

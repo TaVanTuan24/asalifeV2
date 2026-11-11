@@ -354,6 +354,13 @@
     <string name="ami_license">Gói gồm VieNeu-TTS và MOSS Audio Tokenizer theo Apache-2.0. Không gắn watermark.</string>
     <string name="ami_disabled">Ami offline chỉ chọn được khi gói đã xác minh.</string>
     <string name="ami_benchmark">Đo tốc độ (bản gỡ lỗi)</string>
-    <string name="ami_test_pack">Gói int8 (thử)</string>
-    <string name="ami_test_pack_body">Chỉ bản gỡ lỗi. Tải phần thay đổi (~112 MB), gói v1 giữ nguyên. Tắt để quay lại v1.</string>
+    <string name="ami_quality">Chất lượng giọng Ami</string>
+    <string name="ami_quality_natural">Ami tự nhiên</string>
+    <string name="ami_quality_fast">Ami nhanh</string>
+    <string name="ami_quality_natural_body">Giàu cảm xúc hơn, đọc chậm hơn một chút. Dùng gói đã tải.</string>
+    <string name="ami_quality_fast_body">Đọc nhanh hơn nhưng ít cảm xúc hơn. Cần tải thêm khoảng %1$d MB.</string>
+    <string name="ami_quality_fast_pending">Trong lúc chưa tải xong, Ami vẫn đọc bằng bản tự nhiên.</string>
+    <string name="ami_quality_fast_ready">Đang dùng Ami nhanh</string>
+    <string name="ami_fast_download">Tải bản nhanh</string>
+    <string name="ami_fast_delete">Xóa bản nhanh</string>
 </resources>

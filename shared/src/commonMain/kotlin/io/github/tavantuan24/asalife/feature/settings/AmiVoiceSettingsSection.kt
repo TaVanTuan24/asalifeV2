@@ -36,12 +36,21 @@ import io.github.tavantuan24.asalife.resources.ami_error_html
 import io.github.tavantuan24.asalife.resources.ami_error_network
 import io.github.tavantuan24.asalife.resources.ami_error_space
 import io.github.tavantuan24.asalife.resources.ami_error_wifi
+import io.github.tavantuan24.asalife.resources.ami_fast_delete
+import io.github.tavantuan24.asalife.resources.ami_fast_download
 import io.github.tavantuan24.asalife.resources.ami_free
 import io.github.tavantuan24.asalife.resources.ami_license
 import io.github.tavantuan24.asalife.resources.ami_offline
 import io.github.tavantuan24.asalife.resources.ami_pause
 import io.github.tavantuan24.asalife.resources.ami_paused
 import io.github.tavantuan24.asalife.resources.ami_progress
+import io.github.tavantuan24.asalife.resources.ami_quality
+import io.github.tavantuan24.asalife.resources.ami_quality_fast
+import io.github.tavantuan24.asalife.resources.ami_quality_fast_body
+import io.github.tavantuan24.asalife.resources.ami_quality_fast_pending
+import io.github.tavantuan24.asalife.resources.ami_quality_fast_ready
+import io.github.tavantuan24.asalife.resources.ami_quality_natural
+import io.github.tavantuan24.asalife.resources.ami_quality_natural_body
 import io.github.tavantuan24.asalife.resources.ami_ready
 import io.github.tavantuan24.asalife.resources.ami_resume
 import io.github.tavantuan24.asalife.resources.ami_section_body
@@ -50,8 +59,6 @@ import io.github.tavantuan24.asalife.resources.ami_size
 import io.github.tavantuan24.asalife.resources.ami_source
 import io.github.tavantuan24.asalife.resources.ami_source_hint
 import io.github.tavantuan24.asalife.resources.ami_system
-import io.github.tavantuan24.asalife.resources.ami_test_pack
-import io.github.tavantuan24.asalife.resources.ami_test_pack_body
 import io.github.tavantuan24.asalife.resources.ami_verifying
 import io.github.tavantuan24.asalife.resources.ami_voice
 import io.github.tavantuan24.asalife.resources.ami_wifi_only
@@ -70,7 +77,10 @@ fun AmiVoiceSettingsSection(
     onSourceTemplate: (String) -> Unit,
     onBenchmark: () -> Unit = {},
     onPreload: () -> Unit = {},
-    onTestPack: (Boolean) -> Unit = {},
+    onQuality: (AmiVoiceQuality) -> Unit = {},
+    onFastDownload: () -> Unit = {},
+    onFastCancel: () -> Unit = {},
+    onFastDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(state.packReady) {
@@ -122,27 +132,6 @@ fun AmiVoiceSettingsSection(
                 modifier = Modifier.testTag("settings_ami_wifi"),
             )
         }
-        if (state.showTestPack) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(Res.string.ami_test_pack),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Switch(
-                    checked = state.testPackSelected,
-                    onCheckedChange = onTestPack,
-                    modifier = Modifier.testTag("settings_ami_test_pack"),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.ami_test_pack_body),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         if (state.phase == AmiDownloadPhase.DOWNLOADING || state.phase == AmiDownloadPhase.VERIFYING || state.phase == AmiDownloadPhase.PAUSED) {
             val fraction = if (state.bytesTotal <= 0L) 0f else (state.bytesDone.toFloat() / state.bytesTotal.toFloat()).coerceIn(0f, 1f)
             LinearProgressIndicator(
@@ -167,16 +156,7 @@ fun AmiVoiceSettingsSection(
                 modifier = Modifier.testTag("settings_ami_ready"),
             )
         }
-        val problemText = state.problem?.let { problem ->
-            when (problem) {
-                AmiPackProblem.HTML_INTERSTITIAL -> stringResource(Res.string.ami_error_html)
-                AmiPackProblem.NETWORK -> stringResource(Res.string.ami_error_network)
-                AmiPackProblem.HASH -> stringResource(Res.string.ami_error_hash)
-                AmiPackProblem.SPACE -> stringResource(Res.string.ami_error_space, state.approxMegabytes)
-                AmiPackProblem.WIFI -> stringResource(Res.string.ami_error_wifi)
-                AmiPackProblem.CORRUPT -> stringResource(Res.string.ami_error_corrupt)
-            }
-        }
+        val problemText = state.problem?.let { amiProblemText(it, state.approxMegabytes) }
         if (problemText != null) {
             AsaStatusMessage(
                 text = problemText,
@@ -239,6 +219,15 @@ fun AmiVoiceSettingsSection(
                 modifier = Modifier.testTag("settings_ami_voice_ami"),
             )
         }
+        if (state.showQuality && state.packReady) {
+            AmiQualityChooser(
+                state = state,
+                onQuality = onQuality,
+                onFastDownload = onFastDownload,
+                onFastCancel = onFastCancel,
+                onFastDelete = onFastDelete,
+            )
+        }
         if (!state.packReady) {
             Text(
                 text = stringResource(Res.string.ami_disabled),
@@ -280,6 +269,110 @@ fun AmiVoiceSettingsSection(
         }
     }
     }
+}
+
+@Composable
+private fun AmiQualityChooser(
+    state: AmiVoiceUiState,
+    onQuality: (AmiVoiceQuality) -> Unit,
+    onFastDownload: () -> Unit,
+    onFastCancel: () -> Unit,
+    onFastDelete: () -> Unit,
+) {
+    val fast = state.fast
+    Text(
+        text = stringResource(Res.string.ami_quality),
+        modifier = Modifier.padding(top = AsaSpacing.xs).testTag("settings_ami_quality"),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+        AsaChoiceChip(
+            label = stringResource(Res.string.ami_quality_natural),
+            selected = state.quality == AmiVoiceQuality.NATURAL,
+            onClick = { onQuality(AmiVoiceQuality.NATURAL) },
+            modifier = Modifier.testTag("settings_ami_quality_natural"),
+        )
+        AsaChoiceChip(
+            label = stringResource(Res.string.ami_quality_fast),
+            selected = state.quality == AmiVoiceQuality.FAST,
+            onClick = { onQuality(AmiVoiceQuality.FAST) },
+            modifier = Modifier.testTag("settings_ami_quality_fast"),
+        )
+    }
+    Text(
+        text = if (state.quality == AmiVoiceQuality.FAST) {
+            stringResource(Res.string.ami_quality_fast_body, fast.approxMegabytes)
+        } else {
+            stringResource(Res.string.ami_quality_natural_body)
+        },
+        modifier = Modifier.testTag("settings_ami_quality_body"),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (state.quality != AmiVoiceQuality.FAST) return
+    if (fast.ready) {
+        AsaStatusMessage(
+            text = stringResource(Res.string.ami_quality_fast_ready),
+            tone = AsaMessageTone.Success,
+            modifier = Modifier.testTag("settings_ami_fast_ready"),
+        )
+        AsaTextButton(
+            label = stringResource(Res.string.ami_fast_delete),
+            onClick = onFastDelete,
+            modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_delete"),
+        )
+        return
+    }
+    val busy = fast.phase == AmiDownloadPhase.DOWNLOADING || fast.phase == AmiDownloadPhase.VERIFYING
+    if (busy) {
+        val fraction = if (fast.bytesTotal <= 0L) 0f else (fast.bytesDone.toFloat() / fast.bytesTotal.toFloat()).coerceIn(0f, 1f)
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().padding(vertical = AsaSpacing.xs).testTag("settings_ami_fast_progress"),
+        )
+        Text(
+            text = if (fast.phase == AmiDownloadPhase.VERIFYING) {
+                stringResource(Res.string.ami_verifying)
+            } else {
+                stringResource(Res.string.ami_progress, formatPackBytes(fast.bytesDone), formatPackBytes(fast.bytesTotal))
+            },
+            modifier = Modifier.testTag("settings_ami_fast_progress_label"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    fast.problem?.let { problem ->
+        AsaStatusMessage(
+            text = amiProblemText(problem, fast.approxMegabytes),
+            tone = AsaMessageTone.Error,
+            modifier = Modifier.testTag("settings_ami_fast_message"),
+        )
+    }
+    Text(
+        text = stringResource(Res.string.ami_quality_fast_pending),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (busy) {
+        AsaTextButton(
+            label = stringResource(Res.string.ami_cancel),
+            onClick = onFastCancel,
+            modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_cancel"),
+        )
+    } else {
+        AsaPrimaryButton(
+            label = stringResource(Res.string.ami_fast_download),
+            onClick = onFastDownload,
+            modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
+        )
+    }
+}
+
+@Composable
+private fun amiProblemText(problem: AmiPackProblem, megabytes: Int): String = when (problem) {
+    AmiPackProblem.HTML_INTERSTITIAL -> stringResource(Res.string.ami_error_html)
+    AmiPackProblem.NETWORK -> stringResource(Res.string.ami_error_network)
+    AmiPackProblem.HASH -> stringResource(Res.string.ami_error_hash)
+    AmiPackProblem.SPACE -> stringResource(Res.string.ami_error_space, megabytes)
+    AmiPackProblem.WIFI -> stringResource(Res.string.ami_error_wifi)
+    AmiPackProblem.CORRUPT -> stringResource(Res.string.ami_error_corrupt)
 }
 
 internal fun formatPackBytes(bytes: Long): String {

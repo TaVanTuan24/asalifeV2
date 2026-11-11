@@ -223,6 +223,10 @@ class AndroidAppContainer(
         },
     )
 
+    fun preloadAmiSessions() {
+        amiVoiceController?.preloadIfSelected()
+    }
+
     fun releaseAmiSessions() {
         AmiEngines.closeIfIdle()
     }
