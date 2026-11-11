@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,9 +20,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
+import android.provider.Settings
+import io.github.tavantuan24.asalife.art.AsaMotionFrame
+import io.github.tavantuan24.asalife.feature.home.AsaMotionGateKey
+import io.github.tavantuan24.asalife.feature.home.encodedSample
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.RecordingHomeApplication
+import java.net.URI
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import org.junit.After
@@ -41,6 +52,7 @@ class Wp3TodayUiTest {
 
     @After fun tearDown() {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        if (app is RecordingHomeApplication) app.restoreNetwork()
         runCatching { composeRule.activityRule.scenario.close() }
         app.deleteDatabaseDir()
     }
@@ -48,23 +60,54 @@ class Wp3TodayUiTest {
     @Test fun sharedTaskCommand_blocksRapidHomeAndListClaims() {
         waitForHome()
         waitForTag("complete_wake")
-        composeRule.onNodeWithTag("complete_wake").performScrollTo().performClick()
+        val release = holdWriter()
+        try {
+            composeRule.onNodeWithTag("complete_wake").performScrollTo().performClick()
+            idle()
+            composeRule.onNodeWithTag("tab_quests").performClick()
+            idle()
+            composeRule.onNodeWithTag("complete_start_day").performScrollTo().performClick()
+            idle()
+            assertEquals(0, rewardCount())
+            assertEquals(
+                1,
+                composeRule.onAllNodes(
+                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang lưu…"),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes().size,
+            )
+        } finally {
+            release.countDown()
+        }
+        waitForTag("quest_done_wake")
+        composeRule.onNodeWithTag("quest_done_wake").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("quest_done_start_day").assertCountEquals(0)
+        assertEquals(1, rewardCount())
+        composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("home_task_result")
         composeRule.onNodeWithText("Xong rồi", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("home_task_result").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite),
         )
-        composeRule.onNodeWithTag("home_suggestion").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_quests").performClick()
-        idle()
-        composeRule.onNodeWithTag("quest_done_wake").assertIsDisplayed()
     }
 
     @Test fun utilityFailure_keepsOtherCardsAndCharacterUsable() {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runBlocking {
+            app.ownedContainer.database.useWriterConnection {
+                it.execSQL("PRAGMA foreign_keys = OFF")
+                it.execSQL("ALTER TABLE alarms RENAME TO alarms_wp3_hidden")
+            }
+        }
+        composeRule.activityRule.scenario.recreate()
         waitForHome()
-        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_alarm_summary").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa đọc được báo thức trên máy.", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("retry_alarms").assertIsDisplayed()
         composeRule.onNodeWithTag("home_schedule_summary").performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Chưa đọc được lịch trên máy.").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
+        composeRule.onNodeWithTag("asa_character").performClick()
+        composeRule.onNodeWithText("Mình ở đây", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
         composeRule.onNodeWithTag("chat_input").assertIsDisplayed()
     }
@@ -104,6 +147,8 @@ class Wp3TodayUiTest {
                     composeRule.onNodeWithTag("tab_home").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
                 }
             }
+            assertLongNames("Nguyễn Thảo Uyên · Design review")
+            assertLongNames("Nguye\u0302\u0303n Tha\u0309o Uye\u0302n")
         } finally {
             RuntimeEnvironment.setFontScale(1f)
             RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
@@ -120,19 +165,60 @@ class Wp3TodayUiTest {
     }
 
     @Test fun reducedMotionOffscreenAndChat_pauseCharacterButKeepFeedback() {
-        waitForHome()
-        composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
-        composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        try {
+            setDurationScale(1f)
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            assertEquals("running", motionGate())
+            composeRule.onNodeWithTag("asa_character").performClick()
+            composeRule.onNodeWithText("Mình ở đây", substring = true).assertIsDisplayed()
+            RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            val hidden = composeRule.onNodeWithTag("home_character_region").getUnclippedBoundsInRoot()
+            val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+            assertTrue(hidden.top >= root.bottom - 1.dp || hidden.bottom <= root.top + 1.dp)
+            assertEquals("paused", motionGate())
+            assertEquals(AsaMotionFrame.Still.encodedSample(), motionSample())
+            composeRule.onNodeWithTag("home_character_region").performScrollTo()
+            assertEquals("running", motionGate())
+            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
+            composeRule.onNodeWithTag("home_greeting").performScrollTo().assertIsDisplayed()
+            assertEquals("paused", motionGate())
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+            RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
+            setDurationScale(0f)
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            assertEquals("paused", motionGate())
+            assertEquals(AsaMotionFrame.Still.encodedSample(), motionSample())
+            composeRule.onNodeWithTag("asa_character").performClick()
+            idle()
+            composeRule.onNodeWithTag("asa_bubble").assertIsDisplayed()
+        } finally {
+            setDurationScale(1f)
+            RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
+        }
     }
 
-    @Test fun homeDisplayAndChatOpen_doNotRequestPermissionsOrSendNetwork() {
-        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+    @Test
+    @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun homeDisplayAndChatOpen_doNotRequestPermissionsOrSendNetwork() {
+        val app = ApplicationProvider.getApplicationContext<RecordingHomeApplication>()
         waitForHome()
+        app.calls.clear()
+        app.network.clear()
         composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
         idle()
+        val permissionCalls = app.calls.filter {
+            it.startsWith("alarm.") || it.startsWith("overlay.") || it.startsWith("consent.") || it == "chat.reply"
+        }
+        assertEquals(emptyList<String>(), permissionCalls)
+        assertEquals(emptyList<URI>(), app.network.toList())
         assertTrue(app.appContainer.overlayRoutes.value == null)
+        app.restoreNetwork()
     }
 
     private fun waitForHome() {
@@ -166,5 +252,84 @@ class Wp3TodayUiTest {
             assertFalse(layout.isLineEllipsized(line))
             assertTrue(layout.getLineRight(line) <= limit + 1f)
         }
+    }
+
+    private fun assertLongNames(name: String) {
+        setDisplayName(name)
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        composeRule.activityRule.scenario.recreate()
+        waitForHome()
+        val greeting = "Chào " + name
+        composeRule.onNodeWithText(greeting, substring = true).performScrollTo().assertIsDisplayed()
+        assertTextIntact(greeting)
+        val settings = composeRule.onNodeWithTag("open_settings").performScrollTo().getUnclippedBoundsInRoot()
+        val chat = composeRule.onNodeWithTag("home_chat").performScrollTo().getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag("tab_home").getUnclippedBoundsInRoot()
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        listOf(settings, chat).forEach { bounds ->
+            assertTrue(bounds.bottom <= bar.top + 1.dp)
+            assertTrue(bounds.left >= root.left && bounds.right <= root.right + 1.dp)
+        }
+    }
+
+    private fun setDisplayName(name: String) {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runBlocking {
+            val profile = app.ownedContainer.database.profileDao().findProfile()!!
+            app.ownedContainer.database.profileDao().updateDetails(
+                id = profile.id,
+                displayName = name,
+                gender = profile.gender,
+                ageYears = profile.ageYears,
+                occupation = profile.occupation,
+                workSchedule = profile.workSchedule,
+                nameProvided = true,
+            )
+        }
+    }
+
+    private fun holdWriter(): CountDownLatch {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        val release = CountDownLatch(1)
+        val held = CountDownLatch(1)
+        Thread({
+            runBlocking {
+                app.ownedContainer.database.useWriterConnection {
+                    held.countDown()
+                    while (!release.await(50, TimeUnit.MILLISECONDS)) {
+                        // The writer stays checked out until the cross-tab assertion releases it.
+                    }
+                }
+            }
+        }, "wp3-hold-home").apply { isDaemon = true }.start()
+        check(held.await(8, TimeUnit.SECONDS)) { "writer was not held" }
+        return release
+    }
+
+    private fun rewardCount(): Int = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        val id = app.ownedContainer.database.profileDao().findProfile()!!.id
+        app.ownedContainer.database.walletDao().history(id).count { it.type == "REWARD" }
+    }
+
+    private fun motionSample(): String {
+        val node = composeRule.onNodeWithTag("asa_motion", useUnmergedTree = true).fetchSemanticsNode()
+        return node.config[io.github.tavantuan24.asalife.feature.home.AsaMotionSampleKey]
+    }
+
+    private fun motionGate(): String {
+        composeRule.waitForIdle()
+        val node = composeRule.onNodeWithTag("asa_motion", useUnmergedTree = true).fetchSemanticsNode()
+        return node.config[AsaMotionGateKey]
+    }
+
+    private fun setDurationScale(scale: Float) {
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
+        app.contentResolver.notifyChange(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), null)
+        val field = android.animation.ValueAnimator::class.java.getDeclaredField("sDurationScale")
+        field.isAccessible = true
+        field.setFloat(null, scale)
     }
 }

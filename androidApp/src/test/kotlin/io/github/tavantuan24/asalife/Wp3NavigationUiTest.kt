@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -12,21 +13,31 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.AsaCorner
+import io.github.tavantuan24.asalife.app.Chat
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
 import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.House
+import io.github.tavantuan24.asalife.app.Inventory
 import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.app.Quests
+import io.github.tavantuan24.asalife.app.Shop
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.alarm.AlarmIntents
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
+import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +68,9 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Việc nhỏ hôm nay")
         composeRule.onNodeWithTag("tab_quests").assertIsSelected()
+        val icon = composeRule.onNodeWithTag("tab_selected_icon", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val check = composeRule.onNodeWithTag("tab_check", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(check.left >= icon.right - 0.5.dp)
     }
 
     @Test fun repeatedTabAndShortcutTaps_keepOneCanonicalEntry() {
@@ -134,18 +148,22 @@ class Wp3NavigationUiTest {
 
     @Test fun legacyChat_opensHomeSheetOnceAndPreservesDraft() {
         waitForHome()
-        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-        composeRule.runOnUiThread {
-            app.appContainer.chatOpens.value = ChatOpenRequest(token = 9L, draft = "nháp")
-        }
+        composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+        waitForTag("chat_input")
+        composeRule.onNodeWithTag("chat_input").performTextInput("nháp giữ")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.navController!!.navigate(Chat) }
+        waitForTag("chat_input")
+        assertEquals(1, composeRule.onAllNodesWithTag("chat_sheet").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("chat_input").assertTextEquals("nháp giữ")
+        assertEquals(0, routeCount<Chat>())
+        composeRule.runOnUiThread { composeRule.activity.navController!!.navigate(Chat) }
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper()
-        composeRule.onNodeWithTag("chat_input").assertIsDisplayed()
-        composeRule.runOnUiThread {
-            app.appContainer.chatOpens.value = ChatOpenRequest(token = 9L, draft = "nháp")
-        }
-        composeRule.waitForIdle()
-        assertEquals(1, composeRule.onAllNodesWithTag("chat_sheet").fetchSemanticsNodes().size.coerceAtMost(1))
+        assertEquals(1, composeRule.onAllNodesWithTag("chat_sheet").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("chat_input").assertTextEquals("nháp giữ")
+        assertEquals(0, routeCount<Chat>())
     }
 
     @Test
@@ -174,6 +192,42 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("corner_shop").assertIsSelected()
         assertEquals(offset, scrollOffset("shop_list"), 1f)
         assertEquals(1, routeCount<AsaCorner>())
+    }
+
+    @Test fun legacyShopAndInventory_restoreCategoryAndPendingOperation() {
+        waitForHome()
+        composeRule.runOnUiThread {
+            val nav = composeRule.activity.navController!!
+            nav.navigate(Shop)
+            val entry = nav.getBackStackEntry<Shop>()
+            entry.savedStateHandle[ShopViewModel.KEY_CATEGORY] = ShopCategory.FOOD.name
+            entry.savedStateHandle[ShopViewModel.KEY_ITEM] = "food.bento.v1"
+            entry.savedStateHandle[ShopViewModel.KEY_OP] = "op-shop-restored"
+        }
+        waitForTag("shop_pending_retry")
+        composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("Mũ beret").fetchSemanticsNodes().size)
+        assertEquals(1, routeCount<AsaCorner>())
+        assertEquals(0, routeCount<Shop>())
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        runBlocking {
+            val id = app.ownedContainer.database.profileDao().findProfile()!!.id
+            app.ownedContainer.database.useWriterConnection {
+                it.execSQL("INSERT INTO inventory_entries (userId, itemId, quantity) VALUES ('$id', 'decor_teddy', 1)")
+            }
+        }
+        composeRule.runOnUiThread {
+            val nav = composeRule.activity.navController!!
+            nav.navigate(Inventory)
+            val entry = nav.getBackStackEntry<Inventory>()
+            entry.savedStateHandle[InventoryViewModel.KEY_CATEGORY] = ShopCategory.DECORATION.name
+            entry.savedStateHandle[InventoryViewModel.KEY_ITEM] = "decor.teddy"
+            entry.savedStateHandle[InventoryViewModel.KEY_OP] = "op-inv-restored"
+        }
+        waitForTag("inventory_pending_retry")
+        waitForTag("category_DECORATION")
+        composeRule.onNodeWithTag("category_DECORATION").assertIsSelected()
+        assertEquals(0, routeCount<Inventory>())
     }
 
     @Test fun externalHomeAndChat_keepTheCornerSectionAndScroll() {
