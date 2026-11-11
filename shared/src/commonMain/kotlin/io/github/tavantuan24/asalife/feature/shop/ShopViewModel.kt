@@ -66,6 +66,20 @@ class ShopViewModel(
         publish()
     }
 
+    fun adoptLegacy(category: String?, item: String?, operation: String?) {
+        var changed = false
+        if (!category.isNullOrBlank() && savedStateHandle.get<String>(KEY_CATEGORY) == null) {
+            savedStateHandle[KEY_CATEGORY] = category
+            changed = true
+        }
+        if (!item.isNullOrBlank() && !operation.isNullOrBlank() && pendingOperation() == null) {
+            savedStateHandle[KEY_ITEM] = item
+            savedStateHandle[KEY_OP] = operation
+            changed = true
+        }
+        if (changed) publish()
+    }
+
     fun buy(itemId: String) {
         if (purchaseBusy || !loaded || userId == null) return
         if (pendingOperation() != null) return

@@ -653,9 +653,38 @@ private fun LegacyAlias(
             }
             return@LaunchedEffect
         }
+        stashLegacyOperation(navController, entry, code)
         if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
         applyPendingAlias(navController, container, code)
     }
+}
+
+private const val LEGACY_OPERATION_PREFIX = "wp3.legacy."
+private const val LEGACY_OPERATION_TICK = "wp3.legacy.tick"
+
+private fun stashLegacyOperation(
+    navController: NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    code: String,
+) {
+    val keys = when (code) {
+        "shop" -> listOf(ShopViewModel.KEY_CATEGORY, ShopViewModel.KEY_ITEM, ShopViewModel.KEY_OP)
+        "owned" -> listOf(InventoryViewModel.KEY_CATEGORY, InventoryViewModel.KEY_ITEM, InventoryViewModel.KEY_OP)
+        else -> return
+    }
+    val home = runCatching { navController.getBackStackEntry<Home>() }.getOrNull() ?: return
+    keys.forEach { key ->
+        val value = entry.savedStateHandle.get<String>(key)?.takeIf { it.isNotBlank() } ?: return@forEach
+        home.savedStateHandle[LEGACY_OPERATION_PREFIX + key] = value
+    }
+    home.savedStateHandle[LEGACY_OPERATION_TICK] = (home.savedStateHandle.get<Int>(LEGACY_OPERATION_TICK) ?: 0) + 1
+}
+
+private fun NavHostController.takeLegacyOperation(key: String): String? {
+    val home = runCatching { getBackStackEntry<Home>() }.getOrNull() ?: return null
+    val stored = home.savedStateHandle.get<String>(LEGACY_OPERATION_PREFIX + key) ?: return null
+    home.savedStateHandle.remove<String>(LEGACY_OPERATION_PREFIX + key)
+    return stored
 }
 
 private fun applyPendingAlias(navController: NavHostController, container: AppContainer, alias: String): Boolean {
@@ -797,6 +826,22 @@ private fun CornerDestination(
             inventoryViewModel.selectCategory(request)
             entry.savedStateHandle[CORNER_CATEGORY_REQUEST_KEY] = ""
         }
+    }
+    val legacyTick by navController.getBackStackEntry<Home>().savedStateHandle
+        .getStateFlow(LEGACY_OPERATION_TICK, 0)
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(legacyTick) {
+        if (legacyTick == 0) return@LaunchedEffect
+        shopViewModel.adoptLegacy(
+            navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY),
+            navController.takeLegacyOperation(ShopViewModel.KEY_ITEM),
+            navController.takeLegacyOperation(ShopViewModel.KEY_OP),
+        )
+        inventoryViewModel.adoptLegacy(
+            navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY),
+            navController.takeLegacyOperation(InventoryViewModel.KEY_ITEM),
+            navController.takeLegacyOperation(InventoryViewModel.KEY_OP),
+        )
     }
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
         AsaCornerHost(
