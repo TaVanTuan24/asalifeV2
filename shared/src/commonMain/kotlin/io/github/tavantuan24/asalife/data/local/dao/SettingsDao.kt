@@ -70,6 +70,18 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET nudgesEnabled = :enabled WHERE userId = :userId")
     suspend fun setNudgesEnabled(userId: String, enabled: Boolean)
 
+    @Query("SELECT plannerSection FROM app_settings WHERE userId = :userId")
+    fun observePlannerSection(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET plannerSection = :section WHERE userId = :userId")
+    suspend fun setPlannerSection(userId: String, section: String): Int
+
+    @Query("SELECT scheduleView FROM app_settings WHERE userId = :userId")
+    fun observeScheduleView(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET scheduleView = :view WHERE userId = :userId")
+    suspend fun setScheduleView(userId: String, view: String): Int
+
     @Query(
         """
         SELECT floatingAsaEnabled, bubbleSize, bubbleEdge, bubbleYFraction, bubbleXFraction

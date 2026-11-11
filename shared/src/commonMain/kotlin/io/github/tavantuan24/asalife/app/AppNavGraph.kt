@@ -63,6 +63,12 @@ import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.first
+import kotlin.coroutines.cancellation.CancellationException
 import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.art.artDrawable
@@ -72,6 +78,7 @@ import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
 import io.github.tavantuan24.asalife.resources.tab_home
 import io.github.tavantuan24.asalife.resources.tab_quests
+import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
@@ -749,16 +756,56 @@ private fun PlannerDestination(
     entry: androidx.navigation.NavBackStackEntry,
     padding: PaddingValues,
 ) {
-    val sectionName by entry.savedStateHandle.getStateFlow(PLANNER_SECTION_KEY, PlannerSection.Schedule.name)
+    val stored by entry.savedStateHandle.getStateFlow(PLANNER_SECTION_KEY, "")
         .collectAsStateWithLifecycle()
-    val section = plannerSectionOrDefault(sectionName)
+    val section = if (stored.isEmpty()) PlannerSection.Schedule else plannerSectionOrDefault(stored)
+    val scope = rememberCoroutineScope()
+    val writes = remember { Mutex() }
+    var preferenceWarning by remember { mutableStateOf(false) }
+    LaunchedEffect(entry.id) {
+        val settings = container.settingsRepository ?: return@LaunchedEffect
+        val userId = runCatching { container.profileRepository.initialize().id }.getOrNull() ?: return@LaunchedEffect
+        if (!entry.savedStateHandle.contains(PLANNER_SECTION_KEY)) {
+            val raw = runCatching { settings.observePlannerSection(userId).first() }.getOrNull()
+            if (!entry.savedStateHandle.contains(PLANNER_SECTION_KEY) && raw != null) {
+                entry.savedStateHandle[PLANNER_SECTION_KEY] = rememberedPlannerSection(raw)
+            }
+        }
+    }
+    LaunchedEffect(stored) {
+        if (entry.savedStateHandle.get<Boolean>(PLANNER_PERSIST_KEY) != true) return@LaunchedEffect
+        if (stored.isEmpty()) return@LaunchedEffect
+        val settings = container.settingsRepository ?: return@LaunchedEffect
+        val userId = runCatching { container.profileRepository.initialize().id }.getOrNull() ?: return@LaunchedEffect
+        scope.launch {
+            writes.withLock {
+                try {
+                    settings.setPlannerSection(userId, rememberedPlannerSection(stored))
+                    preferenceWarning = false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    preferenceWarning = true
+                }
+            }
+        }
+    }
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
         PlannerHost(
             section = section,
-            onSectionChange = { entry.savedStateHandle[PLANNER_SECTION_KEY] = it.name },
+            onSectionChange = { chosen ->
+                entry.savedStateHandle[PLANNER_SECTION_KEY] = chosen.name
+                entry.savedStateHandle[PLANNER_PERSIST_KEY] = true
+            },
             schedule = { ScheduleBody(container, navController, entry) },
             alarms = { AlarmsRoute(container = container, onBack = { navController.openTab(AppTab.Today) }) },
         )
+        if (preferenceWarning) {
+            androidx.compose.material3.Text(
+                text = stringResource(Res.string.wp4_preference_unsaved),
+                modifier = Modifier.padding(16.dp).testTag("planner_preference_warning"),
+            )
+        }
     }
 }
 
@@ -776,7 +823,20 @@ private fun ScheduleBody(
             userId = { container.profileRepository.initialize().id },
             repository = container.scheduleRepository,
             interpreter = container.scheduleInterpreter,
+            time = container.timeEnvironment,
+            settings = container.settingsRepository,
+            timeChanges = container.timeChanges,
+            interpretationAvailable = container.scheduleInterpretationAvailable,
+            savedStateHandle = entry.savedStateHandle,
         )
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshTime()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
@@ -795,6 +855,16 @@ private fun ScheduleBody(
         onEditPreview = viewModel::editPreview,
         onCancelPreview = viewModel::cancelPreview,
         onConfirmPreview = viewModel::confirmPreview,
+        onViewChange = viewModel::setView,
+        onDayChange = viewModel::selectDay,
+        onRetry = viewModel::retry,
+        onShowAddMethods = viewModel::showAddMethods,
+        onCloseAddMethods = viewModel::closeAddMethods,
+        onAcceptPhraseConsent = viewModel::acceptPhraseConsent,
+        onDeclinePhraseConsent = viewModel::declinePhraseConsent,
+        onConfirmAmbiguity = viewModel::confirmAmbiguity,
+        onRequestReplace = viewModel::requestReplace,
+        onCancelReplace = viewModel::cancelReplace,
     )
 }
 

@@ -27,7 +27,27 @@ data class AlarmsUiState(
     val page: AlarmPage = AlarmPage.LIST,
     val draft: AlarmDraft = AlarmDraft(),
     val message: String? = null,
+    val saving: Boolean = false,
+    val deleting: Boolean = false,
+    val busyAlarmIds: Set<String> = emptySet(),
+    val loadError: Boolean = false,
+    val supported: Boolean = true,
+    val creating: Boolean = true,
+    val timeInput: AlarmTimeInput = AlarmTimeInput(),
+    val draftNextTrigger: String? = null,
+    val nextAlarmId: String? = null,
+    val consentOrigin: AlarmConsentOrigin = AlarmConsentOrigin.List,
+    val awaitingSystemReturn: Boolean = false,
+    val deleteConfirmationOpen: Boolean = false,
+    val discardConfirmationOpen: Boolean = false,
+    val inexactAcknowledged: Boolean = false,
+    val baselineHour: String = "07",
+    val baselineMinute: String = "00",
+    val baselineLabel: String = "",
+    val baselineMask: Int = 0,
 )
+
+enum class AlarmConsentOrigin { List, Editor }
 
 data class RingingUiState(
     val sessionId: String?,

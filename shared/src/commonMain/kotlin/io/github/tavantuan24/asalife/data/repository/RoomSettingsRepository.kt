@@ -43,4 +43,22 @@ class RoomSettingsRepository(
     override suspend fun setNudgesEnabled(userId: String, enabled: Boolean) {
         database.settingsDao().setNudgesEnabled(userId, enabled)
     }
+
+    override fun observePlannerSection(userId: String) = database.settingsDao().observePlannerSection(userId)
+
+    override suspend fun setPlannerSection(userId: String, section: String) {
+        require(section == "Schedule" || section == "Alarms") { "invalid planner section" }
+        if (database.settingsDao().setPlannerSection(userId, section) == 0) {
+            error("preference write failed")
+        }
+    }
+
+    override fun observeScheduleView(userId: String) = database.settingsDao().observeScheduleView(userId)
+
+    override suspend fun setScheduleView(userId: String, view: String) {
+        require(view == "Day" || view == "Week") { "invalid schedule view" }
+        if (database.settingsDao().setScheduleView(userId, view) == 0) {
+            error("preference write failed")
+        }
+    }
 }

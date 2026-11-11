@@ -25,4 +25,12 @@ interface SettingsRepository {
     suspend fun nudgesEnabled(userId: String): Boolean = false
 
     suspend fun setNudgesEnabled(userId: String, enabled: Boolean) = Unit
+
+    fun observePlannerSection(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun setPlannerSection(userId: String, section: String) = Unit
+
+    fun observeScheduleView(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun setScheduleView(userId: String, view: String) = Unit
 }

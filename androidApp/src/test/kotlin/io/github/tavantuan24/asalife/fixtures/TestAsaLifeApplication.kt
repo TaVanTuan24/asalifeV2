@@ -48,6 +48,7 @@ import kotlinx.datetime.TimeZone
 
 open class TestAsaLifeApplication : AsaLifeApplication() {
     protected open val finishOnboarding: Boolean = true
+    protected open val scheduleInterpretationAvailable: Boolean = false
 
     protected open fun welcomeProbes(): WelcomeProbeOverrides? = null
 
@@ -83,6 +84,7 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
             alarmPermissionOverride = probes?.alarms,
             overlayPermissionOverride = probes?.overlay,
             notificationConsentOverride = probes?.consent,
+            scheduleInterpretationAvailable = scheduleInterpretationAvailable,
         )
         if (finishOnboarding) {
             runBlocking {

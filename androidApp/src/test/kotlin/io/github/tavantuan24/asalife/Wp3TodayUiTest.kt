@@ -125,7 +125,7 @@ class Wp3TodayUiTest {
         runBlocking {
             app.ownedContainer.database.useWriterConnection {
                 it.execSQL("PRAGMA foreign_keys = OFF")
-                it.execSQL("ALTER TABLE alarms RENAME TO alarms_wp3_hidden")
+                it.execSQL("ALTER TABLE alarms RENAME COLUMN hour TO hour_wp3_hidden")
             }
         }
         composeRule.activityRule.scenario.recreate()

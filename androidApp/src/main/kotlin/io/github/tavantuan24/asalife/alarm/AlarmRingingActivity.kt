@@ -12,7 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.tavantuan24.asalife.AsaLifeApplication
-import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
@@ -42,7 +42,7 @@ class AlarmRingingActivity : ComponentActivity() {
         val alarmId = intent.getStringExtra(AlarmIntents.EXTRA_ALARM_ID)
         val scheduledAt = intent.getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L)
         setContent {
-            AsaTheme {
+            AsaV2Theme {
                 var state by remember { mutableStateOf(RingingUiState(null, "", "", 0, false, empty = true)) }
                 LaunchedEffect(alarmId, scheduledAt) {
                     state = load(alarmId, scheduledAt)

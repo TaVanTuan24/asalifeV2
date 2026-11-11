@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -172,7 +174,10 @@ class Wp3QuestsUiTest {
                     waitForTag("planner_schedule")
                     composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
                     composeRule.onNodeWithTag("planner_schedule").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
-                    composeRule.onNodeWithTag("asa_chip_check", useUnmergedTree = true).assertIsDisplayed()
+                    composeRule.onNode(
+                        hasTestTag("planner_schedule") and hasAnyDescendant(hasTestTag("asa_chip_check")),
+                        useUnmergedTree = true,
+                    ).assertIsDisplayed()
                     assertTextIntact("Lịch trình")
                 }
             }

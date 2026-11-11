@@ -46,4 +46,41 @@ class AlarmRepositoryTest {
         assertEquals(AlarmLimits.MAX_ALARMS, again.count())
         assertTrue(again.list().any { it.label == "replacement" })
     }
+
+    @Test
+    fun suppliedCreateId_retriesSameAlarmAcrossReopen() = runBlocking {
+        val (database, userId) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val first = repository.upsert(AlarmDraft(id = "stable-alarm", label = "Dậy", hour = 7, minute = 5))
+        val saved = assertIs<SaveAlarmResult.Saved>(first)
+        assertEquals("stable-alarm", saved.alarm.id)
+        val createdAt = saved.alarm.createdAt
+        val editedAt = saved.alarm.createdOrEditedAt
+        repeat(3) {
+            val again = assertIs<SaveAlarmResult.Saved>(
+                repository.upsert(AlarmDraft(id = "stable-alarm", label = "Dậy", hour = 7, minute = 5, enabled = true)),
+            )
+            assertEquals("stable-alarm", again.alarm.id)
+            assertEquals(createdAt, again.alarm.createdAt)
+            assertEquals(editedAt, again.alarm.createdOrEditedAt)
+        }
+        assertEquals(1, repository.count())
+        database.close()
+        val reopened = fixture.open()
+        val again = RoomAlarmRepository(reopened, fixture.time)
+        fixture.epochMillis += 60_000
+        val edited = assertIs<SaveAlarmResult.Saved>(
+            again.upsert(AlarmDraft(id = "stable-alarm", label = "Dậy muộn", hour = 8, minute = 5)),
+        )
+        assertEquals("stable-alarm", edited.alarm.id)
+        assertEquals(createdAt, edited.alarm.createdAt)
+        assertTrue(edited.alarm.createdOrEditedAt > editedAt)
+        assertEquals(userId, edited.alarm.userId)
+        assertEquals(1, again.count())
+        repeat(AlarmLimits.MAX_ALARMS - 1) { index ->
+            assertIs<SaveAlarmResult.Saved>(again.upsert(AlarmDraft(label = "extra$index", hour = index, minute = 1)))
+        }
+        assertEquals(SaveAlarmResult.LimitReached, again.upsert(AlarmDraft(id = "eleventh", label = "nope", hour = 11, minute = 0)))
+        assertEquals(AlarmLimits.MAX_ALARMS, again.count())
+    }
 }

@@ -87,7 +87,7 @@ class RoomAlarmRepository(
         } else {
             existing.createdOrEditedAt
         }
-        val id = existing?.id ?: Uuid.random().toString()
+        val id = existing?.id ?: draft.id?.takeIf { it.isNotBlank() } ?: Uuid.random().toString()
         if (existing == null) {
             database.alarmDao().insert(
                 AlarmEntity(

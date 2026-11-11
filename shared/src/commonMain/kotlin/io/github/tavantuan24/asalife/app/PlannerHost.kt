@@ -1,7 +1,7 @@
 package io.github.tavantuan24.asalife.app
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selectableGroup
+import androidx.compose.ui.semantics.semantics
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
@@ -31,13 +33,14 @@ fun PlannerHost(
     alarms: @Composable () -> Unit,
 ) {
     val holder = rememberSaveableStateHolder()
-    Column(modifier.fillMaxSize()) {
-        AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+    AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+        Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm),
+                    .padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm)
+                    .semantics { selectableGroup() },
                 horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
             ) {
@@ -54,10 +57,10 @@ fun PlannerHost(
                     modifier = Modifier.testTag("planner_alarms"),
                 )
             }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            holder.SaveableStateProvider(section.name) {
-                if (section == PlannerSection.Schedule) schedule() else alarms()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                holder.SaveableStateProvider(section.name) {
+                    if (section == PlannerSection.Schedule) schedule() else alarms()
+                }
             }
         }
     }

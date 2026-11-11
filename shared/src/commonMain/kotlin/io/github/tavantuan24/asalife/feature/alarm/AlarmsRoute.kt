@@ -1,16 +1,32 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.wp4_cancel
+import io.github.tavantuan24.asalife.resources.wp4_delete_alarm
+import io.github.tavantuan24.asalife.resources.wp4_delete_confirm_body
+import io.github.tavantuan24.asalife.resources.wp4_discard
+import io.github.tavantuan24.asalife.resources.wp4_discard_title
+import io.github.tavantuan24.asalife.resources.wp4_keep_editing
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AlarmsRoute(
@@ -22,12 +38,11 @@ fun AlarmsRoute(
     val reschedule = container.rescheduleAlarms
     if (alarms == null || reschedule == null) {
         AlarmsScreen(
-            state = AlarmsUiState(loading = false),
+            state = AlarmsUiState(loading = false, supported = false),
             onBack = onBack,
             onAdd = {},
             onToggle = { _, _ -> },
             onEdit = {},
-            onDelete = {},
             onOpenExactConsent = {},
             onOpenNotificationSettings = {},
             onOpenFullScreenConsent = {},
@@ -43,18 +58,23 @@ fun AlarmsRoute(
             permissions = container.alarmPermissions,
             time = container.timeEnvironment,
             scheduler = container.alarmScheduler,
+            timeChanges = container.timeChanges,
+            savedStateHandle = createSavedStateHandle(),
         )
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshPermissions()
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.onResume()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    CloseOnBack(enabled = state.page != AlarmPage.LIST) { viewModel.backToList() }
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    CloseOnBack(
+        enabled = state.page != AlarmPage.LIST && !imeVisible && !state.discardConfirmationOpen && !state.deleteConfirmationOpen,
+    ) { viewModel.requestBack() }
     when (state.page) {
         AlarmPage.LIST -> AlarmsScreen(
             state = state,
@@ -62,31 +82,74 @@ fun AlarmsRoute(
             onAdd = viewModel::startCreate,
             onToggle = viewModel::toggle,
             onEdit = viewModel::startEdit,
-            onDelete = viewModel::delete,
             onOpenExactConsent = viewModel::openExactConsent,
             onOpenNotificationSettings = viewModel::openNotificationSettings,
             onOpenFullScreenConsent = viewModel::openFullScreenConsent,
             onOpenBatterySettings = viewModel::openBatterySettings,
+            onRetry = viewModel::retry,
             modifier = modifier,
         )
         AlarmPage.EDIT -> AlarmEditScreen(
-            draft = state.draft,
+            state = state,
             onChange = viewModel::updateDraft,
+            onTimeInput = viewModel::updateTimeInput,
             onSave = viewModel::save,
-            onBack = viewModel::backToList,
+            onBack = viewModel::requestBack,
+            onDelete = viewModel::requestDelete,
             modifier = modifier,
         )
         AlarmPage.EXACT_CONSENT -> ExactAlarmConsentScreen(
             onAllow = viewModel::allowExact,
             onDecline = viewModel::declineExact,
-            onBack = viewModel::backToList,
+            onBack = viewModel::requestBack,
             modifier = modifier,
         )
         AlarmPage.FULL_SCREEN_CONSENT -> FullScreenIntentConsentScreen(
             onAllow = viewModel::allowFullScreen,
             onDecline = viewModel::declineFullScreen,
-            onBack = viewModel::backToList,
+            onBack = viewModel::requestBack,
             modifier = modifier,
+        )
+    }
+    if (state.discardConfirmationOpen) {
+        AlertDialog(
+            onDismissRequest = viewModel::keepEditing,
+            title = { Text(stringResource(Res.string.wp4_discard_title)) },
+            confirmButton = {
+                AsaTextButton(
+                    stringResource(Res.string.wp4_keep_editing),
+                    viewModel::keepEditing,
+                    Modifier.testTag("alarm_keep_editing"),
+                )
+            },
+            dismissButton = {
+                AsaTextButton(
+                    stringResource(Res.string.wp4_discard),
+                    viewModel::discardDraft,
+                    Modifier.testTag("alarm_discard"),
+                )
+            },
+        )
+    }
+    if (state.deleteConfirmationOpen) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDelete,
+            title = { Text(stringResource(Res.string.wp4_delete_alarm)) },
+            text = { Text(stringResource(Res.string.wp4_delete_confirm_body)) },
+            confirmButton = {
+                AsaTextButton(
+                    stringResource(Res.string.wp4_cancel),
+                    viewModel::cancelDelete,
+                    Modifier.testTag("cancel_delete_alarm"),
+                )
+            },
+            dismissButton = {
+                AsaTextButton(
+                    stringResource(Res.string.wp4_delete_alarm),
+                    viewModel::confirmDelete,
+                    Modifier.testTag("confirm_delete_alarm"),
+                )
+            },
         )
     }
 }

@@ -12,7 +12,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleView
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
@@ -41,7 +42,7 @@ class ScheduleGoldenTest {
     }
 
     @Test
-    fun emptyAndPopulatedWeek_lightAndDark() {
+    fun emptyDayAndPopulatedWeek_lightAndDark() {
         capture(empty(), "s9_schedule_empty")
         capture(sample(), "s9_schedule_week")
     }
@@ -55,10 +56,10 @@ class ScheduleGoldenTest {
     )
     fun emptyAndPopulatedWeek_largeText() {
         show(empty(), dark = false)
-        composeRule.onNodeWithTag("schedule_agenda").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
         capture(empty(), "s9_schedule_empty_large")
-        show(sample(), dark = false)
-        composeRule.onNodeWithTag("schedule_agenda").assertIsDisplayed()
+        show(sample().copy(view = ScheduleView.Week), dark = false)
+        composeRule.onNodeWithTag("schedule_week_list").assertIsDisplayed()
         capture(sample(), "s9_schedule_week_large")
     }
 
@@ -71,7 +72,7 @@ class ScheduleGoldenTest {
 
     private fun show(state: ScheduleUiState, dark: Boolean) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ScheduleScreen(
                         state = state,
@@ -98,17 +99,30 @@ class ScheduleGoldenTest {
 
     @Test
     fun aiSheet_lightAndDark() {
-        capture(empty().copy(sheetOpen = true, phrase = "làm việc T2–T6 8:30 đến 6h"), "s9_schedule_ai")
+        capture(
+            empty().copy(
+                sheetOpen = true,
+                interpretationAvailable = true,
+                phrase = "Học từ thứ Hai đến thứ Sáu, 08:30–11:30.",
+            ),
+            "s9_schedule_ai",
+        )
     }
 
     @Test
     @Config(sdk = [36], application = RenderHostApplication::class,
         qualifiers = "w393dp-h320dp-xxhdpi", fontScale = 1.6f)
     fun aiSheet_smallViewport_keepsActionsVisible_andInputScrollable() {
-        show(empty().copy(sheetOpen = true,
-            phrase = "làm việc từ 8h sáng đến 5h chiều từ thứ 2 đến thứ 6 ".repeat(8),
-            message = "offline"), dark = false)
-        composeRule.onNodeWithTag("schedule_interpret").assertIsDisplayed().performClick()
+        show(
+            empty().copy(
+                sheetOpen = true,
+                interpretationAvailable = true,
+                phrase = "làm việc từ 8h sáng đến 5h chiều từ thứ 2 đến thứ 6 ".repeat(8),
+                message = "offline",
+            ),
+            dark = false,
+        )
+        composeRule.onNodeWithTag("schedule_interpret").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_ai_cancel").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_phrase").performScrollTo().assertIsDisplayed()
     }
@@ -127,6 +141,7 @@ class ScheduleGoldenTest {
         )
         return ScheduleUiState(
             ready = true,
+            view = ScheduleView.Week,
             rules = listOf(
                 ScheduleInterval("work-am", "Công việc", ScheduleCategory.WORK, mask, 8 * 60 + 30, 12 * 60 + 45),
                 ScheduleInterval("lunch", "Ăn trưa", ScheduleCategory.MEAL, mask, 12 * 60 + 45, 14 * 60),

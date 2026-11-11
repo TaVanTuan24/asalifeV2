@@ -44,4 +44,8 @@ data class AppSettingsEntity(
     val profileIncomplete: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val nudgesEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "'Schedule'")
+    val plannerSection: String = "Schedule",
+    @ColumnInfo(defaultValue = "'Day'")
+    val scheduleView: String = "Day",
 )

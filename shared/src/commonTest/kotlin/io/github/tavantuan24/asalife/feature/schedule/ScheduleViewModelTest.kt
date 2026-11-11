@@ -6,6 +6,11 @@ import io.github.tavantuan24.asalife.domain.repository.MemoryScheduleRepository
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
+import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -26,10 +31,11 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, failingInterpreter())
+            val viewModel = model(store, failingInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("work Mon-Fri 8:30 to 6h, lunch 12:45 to 2h")
             viewModel.interpret()
+            viewModel.acceptPhraseConsent()
             advanceUntilIdle()
             assertNull(viewModel.state.value.preview)
             viewModel.cancelPreview()
@@ -45,10 +51,11 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, readyInterpreter())
+            val viewModel = model(store, readyInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("work Mon-Fri 8:30 to 6h")
             viewModel.interpret()
+            viewModel.acceptPhraseConsent()
             advanceUntilIdle()
             assertEquals(0, store.writes)
             val ends = viewModel.state.value.preview?.events?.map { it.endMinute }
@@ -56,6 +63,7 @@ class ScheduleViewModelTest {
             viewModel.cancelPreview()
             assertEquals(0, store.writes)
             viewModel.interpret()
+            viewModel.acceptPhraseConsent()
             advanceUntilIdle()
             viewModel.confirmPreview(replaceConflicts = false)
             advanceUntilIdle()
@@ -86,10 +94,11 @@ class ScheduleViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val store = MemoryScheduleRepository()
-            val viewModel = ScheduleViewModel({ "user" }, store, oversizedInterpreter())
+            val viewModel = model(store, oversizedInterpreter())
             advanceUntilIdle()
             viewModel.setPhrase("something vague")
             viewModel.interpret()
+            viewModel.acceptPhraseConsent()
             advanceUntilIdle()
             assertEquals("json", viewModel.state.value.message)
             assertEquals(0, store.writes)
@@ -113,12 +122,13 @@ class ScheduleViewModelTest {
             )
             store.save("user", existing)
             val before = store.writes
-            val viewModel = ScheduleViewModel({ "user" }, store, outsideInterpreter())
+            val viewModel = model(store, outsideInterpreter())
             advanceUntilIdle()
             assertEquals("Ca đêm", viewModel.state.value.rules.single().title)
             viewModel.openAi()
             viewModel.setPhrase("đêm muộn")
             viewModel.interpret()
+            viewModel.acceptPhraseConsent()
             advanceUntilIdle()
             viewModel.confirmPreview(replaceConflicts = true)
             advanceUntilIdle()
@@ -127,10 +137,11 @@ class ScheduleViewModelTest {
             assertEquals(listOf("Ca đêm"), store.list("user").map { it.title })
 
             val datedStore = MemoryScheduleRepository()
-            val datedModel = ScheduleViewModel({ "user" }, datedStore, datedInterpreter())
+            val datedModel = model(datedStore, datedInterpreter())
             advanceUntilIdle()
             datedModel.setPhrase("một ngày")
             datedModel.interpret()
+            datedModel.acceptPhraseConsent()
             advanceUntilIdle()
             datedModel.confirmPreview(replaceConflicts = false)
             advanceUntilIdle()
@@ -141,6 +152,24 @@ class ScheduleViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    private fun fixedTime() = TimeEnvironment(
+        clock = object : Clock {
+            override fun now(): Instant = Instant.parse("2026-11-11T00:00:00Z")
+        },
+        timeZoneProvider = TimeZoneProvider { TimeZone.of("Asia/Saigon") },
+    )
+
+    private fun model(
+        store: MemoryScheduleRepository,
+        interpreter: ScheduleInterpreter,
+    ) = ScheduleViewModel(
+        { "user" },
+        store,
+        interpreter,
+        fixedTime(),
+        interpretationAvailable = true,
+    )
 
     private fun failingInterpreter() = object : ScheduleInterpreter {
         override suspend fun interpret(text: String) = InterpretOutcome.Failed("offline")
