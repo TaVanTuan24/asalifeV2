@@ -8,9 +8,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaCornerHost
 import io.github.tavantuan24.asalife.app.CornerSection
@@ -57,6 +60,7 @@ import io.github.tavantuan24.asalife.fixtures.Wp3Viewport
 import io.github.tavantuan24.asalife.fixtures.Wp3Wide
 import io.github.tavantuan24.asalife.fixtures.captureWp3
 import kotlin.time.Instant
+import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.After
@@ -125,7 +129,40 @@ class Wp3GoldenTest {
             themes(viewport, 2f, "save_error", "action", "complete_wake", AppTab.SmallTasks) { QuestSample(error = "wake") }
             themes(viewport, 2f, "empty", "top", null, AppTab.SmallTasks) { QuestsScreen(QuestsUiState.Empty, { _, _, _ -> }, {}) }
             themes(viewport, 2f, "load_error", "action", null, AppTab.SmallTasks) { QuestsScreen(QuestsUiState.Error, { _, _, _ -> }, {}) }
-            themes(viewport, 2f, "day_changed", "top", null, AppTab.SmallTasks) { QuestSample(message = "Sang ngày mới rồi. Việc nhỏ đã được làm mới.") }
+            themes(viewport, 2f, "day_changed", "top", null, AppTab.SmallTasks, afterShow = {
+                composeRule.onNodeWithText("Thứ Tư, 11 tháng 11").assertIsDisplayed()
+            }) {
+                QuestSample(
+                    message = "Sang ngày mới rồi. Việc nhỏ đã được làm mới.",
+                    date = LocalDate(2026, 11, 11),
+                )
+            }
+        }
+    }
+
+    @Test fun hostedScheduleSheet_showsVisibleInputAndActions() {
+        themes(Wp3Compact, 1f, "planner_sheet", "action", null, AppTab.Planner, legacyTheme = true, afterShow = {
+            listOf("schedule_phrase", "schedule_ai_cancel", "schedule_interpret").forEach { tag ->
+                val bounds = composeRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+                val root = composeRule.onNodeWithTag("wp3_sample").getUnclippedBoundsInRoot()
+                assertTrue(bounds.right - bounds.left > 0.dp)
+                assertTrue(bounds.bottom - bounds.top > 0.dp)
+                assertTrue(bounds.left >= root.left - 1.dp)
+                assertTrue(bounds.top >= root.top - 1.dp)
+                assertTrue(bounds.right <= root.right + 1.dp)
+                assertTrue(bounds.bottom <= root.bottom + 1.dp)
+            }
+        }) {
+            PlannerHost(
+                section = PlannerSection.Schedule,
+                onSectionChange = {},
+                schedule = {
+                    ScheduleSample(
+                        ScheduleUiState(ready = true, sheetOpen = true, phrase = "làm việc T2–T6 8:30 đến 6h"),
+                    )
+                },
+                alarms = {},
+            )
         }
     }
 
@@ -271,21 +308,9 @@ private fun AlarmSample() {
 }
 
 @Composable
-private fun ScheduleSample() {
+private fun ScheduleSample(state: ScheduleUiState = defaultSchedule()) {
     ScheduleScreen(
-        state = ScheduleUiState(
-            rules = listOf(
-                ScheduleInterval(
-                    id = "study",
-                    title = "Học",
-                    category = ScheduleCategory.STUDY,
-                    weekdaysMask = ScheduleWeekday.TUESDAY.bit,
-                    startMinute = 8 * 60 + 30,
-                    endMinute = 11 * 60 + 30,
-                ),
-            ),
-            ready = true,
-        ),
+        state = state,
         onBack = {},
         onBeginAdd = {},
         onBeginEdit = {},
@@ -303,6 +328,20 @@ private fun ScheduleSample() {
         modifier = Modifier.fillMaxSize(),
     )
 }
+
+private fun defaultSchedule() = ScheduleUiState(
+    rules = listOf(
+        ScheduleInterval(
+            id = "study",
+            title = "Học",
+            category = ScheduleCategory.STUDY,
+            weekdaysMask = ScheduleWeekday.TUESDAY.bit,
+            startMinute = 8 * 60 + 30,
+            endMinute = 11 * 60 + 30,
+        ),
+    ),
+    ready = true,
+)
 
 @Composable
 private fun OwnedDecorSample() {
@@ -330,22 +369,34 @@ private fun OwnedDecorSample() {
         motionAllowed = false,
         modifier = Modifier.fillMaxSize(),
     )
-}
 
+}
 @Composable
-private fun QuestSample(done: Boolean = false, busy: String? = null, error: String? = null, message: String? = null) {
-    QuestsScreen(state = questContent(done, error, busy, message), onComplete = { _, _, _ -> }, onRetry = {}, modifier = Modifier.fillMaxSize())
+private fun QuestSample(
+    done: Boolean = false,
+    busy: String? = null,
+    error: String? = null,
+    message: String? = null,
+    date: LocalDate = sampleDate,
+) {
+    QuestsScreen(state = questContent(done, error, busy, message, date), onComplete = { _, _, _ -> }, onRetry = {}, modifier = Modifier.fillMaxSize())
 }
 
-private fun questContent(done: Boolean, error: String?, busy: String?, message: String? = null): QuestsUiState.Content {
+private fun questContent(
+    done: Boolean,
+    error: String?,
+    busy: String?,
+    message: String? = null,
+    date: LocalDate = sampleDate,
+): QuestsUiState.Content {
     fun quest(id: String, title: String, reward: Long) = DailyQuest(
         QuestDefinition(id, title, "DAILY", reward, 1, true),
-        QuestAttempt("wp3-" + id + "-1", id, sampleDate, 1, if (done) QuestStatus.CLAIMED else QuestStatus.AVAILABLE),
+        QuestAttempt("wp3-" + id + "-1", id, date, 1, if (done) QuestStatus.CLAIMED else QuestStatus.AVAILABLE),
         if (done) 1 else 0,
         if (done) reward else 0L,
     )
     return QuestsUiState.Content(
-        date = sampleDate,
+        date = date,
         zoneId = "Asia/Saigon",
         balance = if (done) 150L else 50L,
         dailyEarned = if (done) 100L else 0L,
