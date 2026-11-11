@@ -2,10 +2,12 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.CompleteProfileApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
@@ -33,17 +35,13 @@ class ScheduleNavigationTest {
     }
 
     @Test
-    fun overflow_opensTheFixedWeek_andTheBottomBarHasNoScheduleTab() {
-        waitForTag("home_menu")
-        composeRule.onAllNodesWithTag("tab_schedule").assertCountEquals(0)
+    fun homeShortcut_opensScheduleInsideTheLabelledPlannerTab() {
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_shop").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_house").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("open_schedule").assertCountEquals(0)
-        composeRule.onNodeWithTag("home_menu").performClick()
-        waitForTag("open_schedule")
-        composeRule.onNodeWithTag("open_schedule").performClick()
+        composeRule.onNodeWithTag("tab_corner").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
         waitForTag("schedule_grid")
         waitForTag("schedule_empty")
         composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
@@ -53,14 +51,37 @@ class ScheduleNavigationTest {
         composeRule.onAllNodesWithTag("schedule_hour_22").assertCountEquals(1)
         composeRule.onAllNodesWithTag("schedule_previous_week").assertCountEquals(0)
         composeRule.onAllNodesWithTag("schedule_next_week").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("tab_home").assertCountEquals(0)
+        composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
+        composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_ai").performClick()
         waitForTag("schedule_ai_sheet")
         composeRule.onNodeWithTag("schedule_ai_cancel").performClick()
-        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
+        composeRule.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        composeRule.onNodeWithTag("schedule_ai_sheet").assertIsNotDisplayed()
         composeRule.onNodeWithTag("schedule_back").performClick()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
+    }
+
+    @Test fun back_closesTheScheduleSheetAndStaysInPlanner() {
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
+        waitForTag("schedule_grid")
+        composeRule.onNodeWithTag("schedule_ai").performClick()
+        waitForTag("schedule_ai_sheet")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onNodeWithTag("tab_home").performClick()
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("tab_schedule").performClick()
+        waitForTag("schedule_grid")
+        composeRule.onAllNodesWithTag("schedule_ai_sheet").assertCountEquals(0)
     }
 
     @Test
@@ -71,10 +92,8 @@ class ScheduleNavigationTest {
         fontScale = 1.6f,
     )
     fun largeText_usesTheAgendaInsteadOfTheGrid() {
-        waitForTag("home_menu")
-        composeRule.onNodeWithTag("home_menu").performClick()
-        waitForTag("open_schedule")
-        composeRule.onNodeWithTag("open_schedule").performClick()
+        waitForTag("home_greeting")
+        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
         waitForTag("schedule_agenda")
         composeRule.onNodeWithTag("schedule_agenda").assertIsDisplayed()
         composeRule.onAllNodesWithTag("schedule_grid").assertCountEquals(0)

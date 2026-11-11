@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 
 @Composable
 fun AlarmsRoute(
@@ -53,6 +54,7 @@ fun AlarmsRoute(
         onDispose { lifecycle.removeObserver(observer) }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    CloseOnBack(enabled = state.page != AlarmPage.LIST) { viewModel.backToList() }
     when (state.page) {
         AlarmPage.LIST -> AlarmsScreen(
             state = state,

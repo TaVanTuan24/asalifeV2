@@ -192,3 +192,54 @@ class RecordingWelcomeApplication : FreshInstallApplication() {
     }
 }
 
+class RecordingHomeApplication : TestAsaLifeApplication() {
+    val calls: MutableList<String> = mutableListOf()
+    val network: MutableList<URI> = mutableListOf()
+    private var previousSelector: ProxySelector? = null
+    private var probeInstalled = false
+
+    override fun onCreate() {
+        installNetworkProbe()
+        super.onCreate()
+    }
+
+    fun restoreNetwork() {
+        if (!probeInstalled) return
+        ProxySelector.setDefault(previousSelector)
+        probeInstalled = false
+    }
+
+    override fun welcomeProbes(): WelcomeProbeOverrides {
+        return WelcomeProbeOverrides(
+            chat = RecordingChatGateway(calls),
+            deleteRemote = {
+                calls += "chat.delete"
+                false
+            },
+            schedule = RecordingScheduleInterpreter(calls),
+            speech = RecordingSpeechEngine(calls),
+            alarms = RecordingAlarmPermissions(AndroidAlarmPermissions(this), calls),
+            overlay = RecordingOverlayPermissions(AndroidOverlayPermissions(this), calls),
+            consent = RecordingNotificationConsent(AndroidNotificationConsent(this), calls),
+            scheduler = RecordingNudgeScheduler(calls),
+        )
+    }
+
+    private fun installNetworkProbe() {
+        if (probeInstalled) return
+        probeInstalled = true
+        val fallback = ProxySelector.getDefault()
+        previousSelector = fallback
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI?): List<Proxy> {
+                if (uri != null) network += uri
+                return fallback?.select(uri) ?: listOf(Proxy.NO_PROXY)
+            }
+
+            override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: java.io.IOException?) {
+                fallback?.connectFailed(uri, sa, ioe)
+            }
+        })
+    }
+}
+

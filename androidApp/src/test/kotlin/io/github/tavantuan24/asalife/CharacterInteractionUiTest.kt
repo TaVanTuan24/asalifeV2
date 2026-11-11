@@ -155,7 +155,7 @@ class CharacterInteractionUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Mình ở đây, cùng bạn nhé!").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").performClick()
-        waitForText("Nhiệm vụ hôm nay")
+        waitForText("Việc nhỏ hôm nay")
         if (composeRule.onAllNodes(hasTestTag("asa_motion"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
             val hidden = sampleAfter(600)
             assertEquals(hidden.first, hidden.second)

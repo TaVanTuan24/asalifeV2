@@ -7,6 +7,7 @@ import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.tavantuan24.asalife.app.wp3TabColors
 
 class AsaColorContrastTest {
     @Test
@@ -111,6 +112,61 @@ class AsaColorContrastTest {
             text(scheme.primary, scheme.surface, "welcome focused label")
             text(semantic.error.onContainer, semantic.error.container, "welcome inline error")
             nonText(semantic.error.onContainer, semantic.error.container, "welcome error glyph")
+        }
+    }
+
+    @Test
+    fun wp3NavigationAndUtilityPairs_lightAndDark_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            val tabs = wp3TabColors(scheme)
+            assertEquals(1f, tabs.bar.alpha)
+            assertEquals(1f, tabs.badge.alpha)
+            assertEquals(1f, tabs.indicator.alpha)
+            text(tabs.selectedLabel, tabs.bar, "selected tab label")
+            text(tabs.unselectedLabel, tabs.bar, "unselected tab label")
+            nonText(tabs.check, tabs.badge, "selected tab check")
+            nonText(tabs.border, tabs.badge, "selected tab border")
+            nonText(tabs.unselectedIcon, tabs.bar, "unselected tab icon")
+            text(scheme.onPrimaryContainer, scheme.primaryContainer, "selected chip")
+            text(scheme.onSurface, scheme.surface, "unselected chip")
+            nonText(scheme.outline, scheme.surface, "chip outline")
+            nonText(scheme.primary, scheme.primaryContainer, "chip selected border")
+            listOf(scheme.surface, semantic.surfaceRaised).forEach { base ->
+                text(scheme.onSurface, base, "utility body")
+                text(scheme.onSurfaceVariant, base, "utility support")
+                text(scheme.primary, base, "utility action")
+            }
+            listOf(pressed, focused).forEach { alpha ->
+                val chip = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.primaryContainer)
+                text(scheme.onPrimaryContainer, chip, "chip pressed a=$alpha")
+                nonText(scheme.primary, chip, "chip focus a=$alpha")
+                val utility = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.surface)
+                text(scheme.onSurface, utility, "utility pressed a=$alpha")
+                text(scheme.primary, utility, "utility action pressed a=$alpha")
+            }
+        }
+    }
+
+    @Test
+    fun wp3TaskErrorAndCompletionPairs_lightAndDark_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            text(scheme.onSurfaceVariant, scheme.surface, "task reward")
+            text(semantic.success.onContainer, semantic.success.container, "task done")
+            nonText(semantic.success.onContainer, semantic.success.container, "task done glyph")
+            text(semantic.error.onContainer, semantic.error.container, "task error")
+            nonText(semantic.error.onContainer, semantic.error.container, "task error glyph")
+            text(semantic.info.onContainer, semantic.info.container, "task guidance")
+            listOf(pressed, focused).forEach { alpha ->
+                val done = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), semantic.success.container)
+                text(semantic.success.onContainer, done, "done pressed a=$alpha")
+                val error = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), semantic.error.container)
+                text(semantic.error.onContainer, error, "error pressed a=$alpha")
+                nonText(semantic.error.onContainer, error, "error glyph pressed a=$alpha")
+            }
         }
     }
 

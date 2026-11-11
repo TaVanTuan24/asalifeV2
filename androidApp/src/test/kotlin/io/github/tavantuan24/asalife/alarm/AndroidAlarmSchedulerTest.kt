@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.platform.AlarmCapability
 import io.github.tavantuan24.asalife.platform.AlarmRule
 import io.github.tavantuan24.asalife.platform.ScheduleResult
@@ -39,6 +40,9 @@ class AndroidAlarmSchedulerTest {
         assertEquals(AlarmManager.RTC_WAKEUP, clock.type)
         assertNotNull(clock.alarmClockInfo)
         assertEquals(exact.triggerAtEpochMillis, clock.triggerAtMs)
+        val show = shadowOf(clock.alarmClockInfo!!.showIntent).savedIntent
+        assertEquals(BubbleRoutes.ALARMS, show.getStringExtra(BubbleRoutes.EXTRA))
+        assertEquals(rule.id, show.getStringExtra(AlarmIntents.EXTRA_ALARM_ID))
         access.allowed = false
         val inexact = assertIs<ScheduleResult.Success>(scheduler.schedule(rule))
         assertEquals(AlarmCapability.Inexact, inexact.capability)

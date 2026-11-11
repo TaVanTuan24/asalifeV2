@@ -38,9 +38,9 @@ class ShopNoEquipUiTest {
 
     @Test
     fun buyWearableAndDecor_shopHasNoEquip_inventoryStillEquips() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         grantCoins(200L)
-        composeRule.onNodeWithTag("tab_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 250 xu")
         composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
         waitForText("Số dư: 170 xu")

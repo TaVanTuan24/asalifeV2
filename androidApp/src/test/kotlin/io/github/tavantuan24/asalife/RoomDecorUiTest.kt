@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
@@ -45,7 +46,7 @@ class RoomDecorUiTest {
             EquippedDecoration(RoomSlot.TEDDY, "decor_teddy", "Gấu bông", AssetCatalog.TEDDY_DECOR),
         )
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 Surface(Modifier.fillMaxSize()) {
                     HomeScreen(
                         state = HomeUiState.Content(

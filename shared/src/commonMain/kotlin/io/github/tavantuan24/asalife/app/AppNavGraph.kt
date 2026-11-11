@@ -8,20 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -47,15 +40,17 @@ import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
-import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
 import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
+import io.github.tavantuan24.asalife.feature.home.HomeSummaryViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import androidx.lifecycle.createSavedStateHandle
+import io.github.tavantuan24.asalife.feature.shop.ShopCategory
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileForm
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
@@ -75,15 +70,11 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
-import io.github.tavantuan24.asalife.resources.tab_house_icon
-import io.github.tavantuan24.asalife.resources.tab_quests_icon
-import io.github.tavantuan24.asalife.resources.tab_shop_icon
 import io.github.tavantuan24.asalife.resources.tab_home
-import io.github.tavantuan24.asalife.resources.tab_house
 import io.github.tavantuan24.asalife.resources.tab_quests
-import io.github.tavantuan24.asalife.resources.tab_shop
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 
 @Composable
 fun AppNavGraph(
@@ -92,25 +83,32 @@ fun AppNavGraph(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val showBottomBar = destination.isTab()
+    val selectedTab = destination.toAppTab()
     val overlayRoute by container.overlayRoutes.collectAsStateWithLifecycle()
     val chatRequest by container.chatOpens.collectAsStateWithLifecycle()
-    LaunchedEffect(overlayRoute, chatRequest, backStackEntry?.id) {
+    var pendingAlias by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val rootLifecycle = backStackEntry?.lifecycle ?: LocalLifecycleOwner.current.lifecycle
+    val rootState by rootLifecycle.currentStateAsState()
+    Wp3Owners(container, navController, destination)
+    LaunchedEffect(overlayRoute, chatRequest, backStackEntry?.id, pendingAlias) {
         val homeReady = runCatching { navController.getBackStackEntry<Home>() }.isSuccess
         if (!homeReady) return@LaunchedEffect
+        pendingAlias?.let { alias ->
+            if (applyPendingAlias(navController, container, alias)) pendingAlias = null
+        }
         val route = container.overlayRoutes.value
         if (route != null) {
             val handled = when (route) {
                 BubbleRoutes.HOME -> {
-                    navController.popBackStack(Home, inclusive = false)
+                    navController.openTab(AppTab.Today)
                     true
                 }
                 BubbleRoutes.QUESTS -> {
-                    navController.navigate(Quests) { launchSingleTop = true }
+                    navController.openTab(AppTab.SmallTasks)
                     true
                 }
                 BubbleRoutes.ALARMS -> {
-                    navController.navigate(Alarms) { launchSingleTop = true }
+                    navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
                     true
                 }
                 else -> false
@@ -121,28 +119,21 @@ fun AppNavGraph(
         }
         if (container.chatOpens.value != null) {
             val onHome = navController.currentBackStackEntry?.destination?.hasRoute<Home>() == true
-            if (!onHome) navController.popBackStack(Home, inclusive = false)
+            if (!onHome) navController.openTab(AppTab.Today)
         }
     }
+    CloseOnBack(
+        enabled = selectedTab != null && selectedTab != AppTab.Today && rootState == Lifecycle.State.RESUMED,
+    ) { navController.openTab(AppTab.Today) }
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    tonalElevation = 0.dp,
-                ) {
-                    TabItem(this, navController, destination, Home, stringResource(Res.string.tab_home), "tab_home") { TabGlyph(TabGlyphKind.Home) }
-                    TabItem(this, navController, destination, Quests, stringResource(Res.string.tab_quests), "tab_quests") { TabGlyph(TabGlyphKind.Quests) }
-                    TabItem(this, navController, destination, Shop, stringResource(Res.string.tab_shop), "tab_shop") { TabGlyph(TabGlyphKind.Shop) }
-                    TabItem(this, navController, destination, House, stringResource(Res.string.tab_house), "tab_house") { TabGlyph(TabGlyphKind.House) }
+            if (selectedTab != null) {
+                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                    AsaBottomBar(selected = selectedTab, onSelect = { navController.openTab(it) })
                 }
             }
         },
     ) { innerPadding ->
-        // D12: Home draws edge-to-edge under the translucent tab bar. The NavHost
-        // itself stays full-size so switching tabs does not resize it mid-transition.
-        // Every other route applies the scaffold padding inside its own destination.
         NavHost(
             navController = navController,
             startDestination = Startup,
@@ -262,19 +253,29 @@ fun AppNavGraph(
                         viewModel.onPause()
                     }
                 }
+                val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = entry, key = "wp3.dailyQuests") {
+                    dailyQuestsViewModel(container)
+                }
+                val summaryViewModel = viewModel<HomeSummaryViewModel>(viewModelStoreOwner = entry, key = "wp3.homeSummary") {
+                    homeSummaryViewModel(container)
+                }
+                val questsState by questsViewModel.state.collectAsStateWithLifecycle()
+                val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
+                Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
+                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,
-                    onOpenAlarms = { navController.navigate(Alarms) },
+                    onOpenAlarms = { navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms) },
                     onOpenSettings = { navController.navigate(Settings) },
                     onOpenInventory = {
-                        navController.navigate(Inventory) { launchSingleTop = true }
+                        navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned)
                     },
-                    onOpenSchedule = { navController.navigate(Schedule) },
+                    onOpenSchedule = { navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Schedule) },
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
-                    bottomChrome = innerPadding.calculateBottomPadding() + 16.dp,
+                    bottomChrome = 0.dp,
                     modifier = Modifier.fillMaxSize(),
                     characterRenderMode = renderMode,
                     live2dAvailable = live2dAvailable,
@@ -308,159 +309,52 @@ fun AppNavGraph(
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
                         container.chatOpens.value = null
                     },
+                    questsState = questsState,
+                    onCompleteQuest = questsViewModel::onComplete,
+                    onRetryQuests = questsViewModel::retry,
+                    summaryState = summaryState,
+                    onRetryAlarmSummary = summaryViewModel::retryAlarms,
+                    onRetryScheduleSummary = summaryViewModel::retrySchedule,
+                    onOpenCorner = { navController.openTab(AppTab.Corner) },
                 )
-            }
-            composable<Quests> { entry ->
-                TabContent(innerPadding) {
-                val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    QuestsViewModel(
-                        profileRepository = container.profileRepository,
-                        questRepository = container.questRepository,
-                        completeQuest = container.completeQuest,
-                        observeWallet = container.observeWallet,
-                        localDayObserver = container.localDayObserver,
-                        timeChanges = container.timeChanges,
-                        character = container.character,
-                        sounds = container.soundPlayer,
-                    )
                 }
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                DisposableEffect(lifecycle, viewModel) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        when (event) {
-                            Lifecycle.Event.ON_RESUME -> viewModel.onResume()
-                            Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
-                            else -> Unit
-                        }
-                    }
-                    lifecycle.addObserver(observer)
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        viewModel.onResume()
-                    }
-                    onDispose {
-                        lifecycle.removeObserver(observer)
-                        viewModel.onPause()
-                    }
+                }
+            }
+            composable<Quests> {
+                val owner = navController.getBackStackEntry<Home>()
+                val viewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = owner, key = "wp3.dailyQuests") {
+                    dailyQuestsViewModel(container)
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                QuestsScreen(
-                    state = state,
-                    onComplete = viewModel::onComplete,
-                    onRetry = viewModel::retry,
-                )
+                Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
+                    AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                        QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry)
+                    }
                 }
+            }
+            composable<Planner> { entry ->
+                PlannerDestination(container, navController, entry, innerPadding)
+            }
+            composable<AsaCorner> { entry ->
+                CornerDestination(container, navController, entry, innerPadding)
             }
             composable<Shop> { entry ->
-                TabContent(innerPadding) {
-                val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    ShopViewModel(
-                        profileRepository = container.profileRepository,
-                        shopRepository = container.shopRepository,
-                        purchaseItem = container.purchaseItem,
-                        observeWallet = container.observeWallet,
-                        savedStateHandle = entry.savedStateHandle,
-                        character = container.character,
-                        sounds = container.soundPlayer,
-                    )
-                }
-                val state by viewModel.state.collectAsStateWithLifecycle()
-                ShopScreen(
-                    state = state,
-                    onBuy = viewModel::buy,
-                    onRetry = viewModel::retry,
-                    onOpenInventory = {
-                        navController.navigate(Inventory) { launchSingleTop = true }
-                    },
-                    onSelectCategory = viewModel::selectCategory,
-                )
-                }
+                LegacyAlias(navController, container, entry, "shop") { pendingAlias = it }
             }
             composable<Inventory> { entry ->
-                TabContent(innerPadding) {
-                val viewModel = viewModel(viewModelStoreOwner = entry) {
-                    InventoryViewModel(
-                        profileRepository = container.profileRepository,
-                        shopRepository = container.shopRepository,
-                        equipItem = container.equipItem,
-                        consumeItem = container.consumeItem,
-                        characterController = container.character,
-                        timeChanges = container.timeChanges,
-                        savedStateHandle = entry.savedStateHandle,
-                    )
-                }
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                val lifecycleState by lifecycle.currentStateAsState()
-                DisposableEffect(lifecycle, viewModel) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        when (event) {
-                            Lifecycle.Event.ON_RESUME -> viewModel.onResume()
-                            Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
-                            else -> Unit
-                        }
-                    }
-                    lifecycle.addObserver(observer)
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        viewModel.onResume()
-                    }
-                    onDispose {
-                        lifecycle.removeObserver(observer)
-                        viewModel.onPause()
-                    }
-                }
-                val state by viewModel.state.collectAsStateWithLifecycle()
-                val character by viewModel.character.collectAsStateWithLifecycle()
-                InventoryScreen(
-                    state = state,
-                    character = character,
-                    onConsume = viewModel::consume,
-                    onEquip = viewModel::equip,
-                    onRetry = viewModel::retry,
-                    onTapAsa = viewModel::onTapAsa,
-                    onSelectCategory = viewModel::selectCategory,
-                    onBack = { navController.popBackStack() },
-                    motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
-                )
-                }
+                LegacyAlias(navController, container, entry, "owned") { pendingAlias = it }
             }
-            composable<Schedule> {
-                TabContent(innerPadding) {
-                    val viewModel = viewModel {
-                        io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel(
-                            userId = { container.profileRepository.initialize().id },
-                            repository = container.scheduleRepository,
-                            interpreter = container.scheduleInterpreter,
-                        )
-                    }
-                    val state by viewModel.state.collectAsStateWithLifecycle()
-                    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onBeginAdd = viewModel::beginAdd,
-                        onBeginEdit = viewModel::beginEdit,
-                        onEdit = viewModel::edit,
-                        onDismissEditor = viewModel::dismissEditor,
-                        onSaveEditor = viewModel::saveEditor,
-                        onDelete = viewModel::delete,
-                        onOpenAi = viewModel::openAi,
-                        onCloseAi = viewModel::closeAi,
-                        onPhrase = viewModel::setPhrase,
-                        onInterpret = viewModel::interpret,
-                        onEditPreview = viewModel::editPreview,
-                        onCancelPreview = viewModel::cancelPreview,
-                        onConfirmPreview = viewModel::confirmPreview,
-                    )
-                }
+            composable<Schedule> { entry ->
+                LegacyAlias(navController, container, entry, "schedule") { pendingAlias = it }
             }
-            composable<House> {
-                TabContent(innerPadding) { HouseScreen() }
+            composable<House> { entry ->
+                LegacyAlias(navController, container, entry, "house") { pendingAlias = it }
             }
-            composable<Chat> {
-                TabContent(innerPadding) { ChatScreen() }
+            composable<Chat> { entry ->
+                LegacyAlias(navController, container, entry, "chat") { pendingAlias = it }
             }
-            composable<Alarms> {
-                TabContent(innerPadding) {
-                    AlarmsRoute(container = container, onBack = { navController.popBackStack() })
-                }
+            composable<Alarms> { entry ->
+                LegacyAlias(navController, container, entry, "alarms") { pendingAlias = it }
             }
             composable<Settings> { entry ->
                 TabContent(innerPadding) {
@@ -687,85 +581,331 @@ private fun returnFromOverlaySettings(
     floatingViewModel?.onResume()
 }
 
-private fun NavDestination?.isTab(): Boolean =
-    this?.hasRoute<Home>() == true ||
-        this?.hasRoute<Quests>() == true ||
-        this?.hasRoute<Shop>() == true ||
-        this?.hasRoute<House>() == true
+private fun NavDestination?.toAppTab(): AppTab? = when {
+    this?.hasRoute<Home>() == true -> AppTab.Today
+    this?.hasRoute<Quests>() == true -> AppTab.SmallTasks
+    this?.hasRoute<Planner>() == true -> AppTab.Planner
+    this?.hasRoute<AsaCorner>() == true -> AppTab.Corner
+    else -> null
+}
 
 @Composable
-private fun <T : Any> TabItem(
-    rowScope: RowScope,
+private fun Wp3Owners(
+    container: AppContainer,
     navController: NavHostController,
     destination: NavDestination?,
-    route: T,
-    label: String,
-    testTag: String,
-    icon: @Composable () -> Unit,
 ) {
-    val selected = when (route) {
-        is Home -> destination?.hasRoute<Home>() == true
-        is Quests -> destination?.hasRoute<Quests>() == true
-        is Shop -> destination?.hasRoute<Shop>() == true
-        is House -> destination?.hasRoute<House>() == true
-        else -> false
+    val homeEntry = runCatching { navController.getBackStackEntry<Home>() }.getOrNull() ?: return
+    val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = homeEntry, key = "wp3.dailyQuests") {
+        dailyQuestsViewModel(container)
     }
-    with(rowScope) {
-        NavigationBarItem(
-        modifier = Modifier.testTag(testTag),
-        selected = selected,
-        onClick = {
-            navController.navigate(route) {
-                popUpTo<Home> {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
+    val summaryViewModel = viewModel<HomeSummaryViewModel>(viewModelStoreOwner = homeEntry, key = "wp3.homeSummary") {
+        homeSummaryViewModel(container)
+    }
+    val questSurface = destination?.hasRoute<Home>() == true || destination?.hasRoute<Quests>() == true
+    val homeSurface = destination?.hasRoute<Home>() == true
+    val appLifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(appLifecycle, questsViewModel, questSurface) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (questSurface) questsViewModel.onResume() else questsViewModel.onPause()
+                Lifecycle.Event.ON_PAUSE -> questsViewModel.onPause()
+                else -> Unit
             }
-        },
-        icon = icon,
-        label = {
-            Text(
-                text = label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false,
-            )
-        },
-        alwaysShowLabel = true,
+        }
+        appLifecycle.addObserver(observer)
+        if (appLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (questSurface) questsViewModel.onResume() else questsViewModel.onPause()
+        }
+        onDispose { appLifecycle.removeObserver(observer) }
+    }
+    DisposableEffect(appLifecycle, summaryViewModel, homeSurface) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (homeSurface) summaryViewModel.onResume() else summaryViewModel.onPause()
+                Lifecycle.Event.ON_PAUSE -> summaryViewModel.onPause()
+                else -> Unit
+            }
+        }
+        appLifecycle.addObserver(observer)
+        if (appLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (homeSurface) summaryViewModel.onResume() else summaryViewModel.onPause()
+        }
+        onDispose { appLifecycle.removeObserver(observer) }
+    }
+}
+
+@Composable
+private fun LegacyAlias(
+    navController: NavHostController,
+    container: AppContainer,
+    entry: androidx.navigation.NavBackStackEntry,
+    code: String,
+    onPending: (String) -> Unit,
+) {
+    val hasHome = runCatching { navController.getBackStackEntry<Home>() }.isSuccess
+    LaunchedEffect(entry.id) {
+        if (!hasHome) {
+            onPending(code)
+            navController.navigate(Startup) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+            return@LaunchedEffect
+        }
+        stashLegacyStack(navController)
+        if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
+        applyPendingAlias(navController, container, code)
+    }
+}
+
+private const val LEGACY_OPERATION_PREFIX = "wp3.legacy."
+private const val LEGACY_OPERATION_TICK = "wp3.legacy.tick"
+
+private fun stashLegacyOperation(
+    navController: NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    code: String,
+) {
+    val keys = when (code) {
+        "shop" -> listOf(ShopViewModel.KEY_CATEGORY, ShopViewModel.KEY_ITEM, ShopViewModel.KEY_OP)
+        "owned" -> listOf(InventoryViewModel.KEY_CATEGORY, InventoryViewModel.KEY_ITEM, InventoryViewModel.KEY_OP)
+        else -> return
+    }
+    val home = runCatching { navController.getBackStackEntry<Home>() }.getOrNull() ?: return
+    keys.forEach { key ->
+        val value = entry.savedStateHandle.get<String>(key)?.takeIf { it.isNotBlank() } ?: return@forEach
+        home.savedStateHandle[LEGACY_OPERATION_PREFIX + key] = value
+    }
+    home.savedStateHandle[LEGACY_OPERATION_TICK] = (home.savedStateHandle.get<Int>(LEGACY_OPERATION_TICK) ?: 0) + 1
+}
+
+private fun stashLegacyStack(navController: NavHostController) {
+    navController.currentBackStack.value.forEach { stacked ->
+        val code = when {
+            stacked.destination.hasRoute<Shop>() -> "shop"
+            stacked.destination.hasRoute<Inventory>() -> "owned"
+            else -> null
+        } ?: return@forEach
+        stashLegacyOperation(navController, stacked, code)
+    }
+}
+
+private fun NavHostController.takeLegacyOperation(key: String): String? {
+    val home = runCatching { getBackStackEntry<Home>() }.getOrNull() ?: return null
+    val stored = home.savedStateHandle.get<String>(LEGACY_OPERATION_PREFIX + key) ?: return null
+    home.savedStateHandle.remove<String>(LEGACY_OPERATION_PREFIX + key)
+    return stored
+}
+
+private fun applyPendingAlias(navController: NavHostController, container: AppContainer, alias: String): Boolean {
+    when (alias) {
+        "schedule" -> navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Schedule)
+        "alarms" -> navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
+        "shop" -> navController.openTab(AppTab.Corner, cornerSection = CornerSection.Shop)
+        "owned" -> navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned)
+        "house" -> navController.openTab(
+            AppTab.Corner,
+            cornerSection = CornerSection.Owned,
+            inventoryCategory = ShopCategory.DECORATION,
+        )
+        "chat" -> {
+            if (container.chatOpens.value == null) {
+                container.chatOpens.value = ChatOpenRequest(
+                    token = container.timeEnvironment.clock.now().toEpochMilliseconds().let { if (it == 0L) 1L else it },
+                    draft = null,
+                )
+            }
+            navController.openTab(AppTab.Today)
+        }
+        else -> return false
+    }
+    return true
+}
+
+private fun dailyQuestsViewModel(container: AppContainer) = QuestsViewModel(
+    profileRepository = container.profileRepository,
+    questRepository = container.questRepository,
+    completeQuest = container.completeQuest,
+    observeWallet = container.observeWallet,
+    localDayObserver = container.localDayObserver,
+    timeChanges = container.timeChanges,
+    character = container.character,
+    sounds = container.soundPlayer,
+)
+
+private fun homeSummaryViewModel(container: AppContainer) = HomeSummaryViewModel(
+    profiles = container.profileRepository,
+    alarms = container.alarmRepository,
+    schedules = container.scheduleRepository,
+    time = container.timeEnvironment,
+    timeChanges = container.timeChanges,
+)
+
+@Composable
+private fun PlannerDestination(
+    container: AppContainer,
+    navController: NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    padding: PaddingValues,
+) {
+    val sectionName by entry.savedStateHandle.getStateFlow(PLANNER_SECTION_KEY, PlannerSection.Schedule.name)
+        .collectAsStateWithLifecycle()
+    val section = plannerSectionOrDefault(sectionName)
+    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+        PlannerHost(
+            section = section,
+            onSectionChange = { entry.savedStateHandle[PLANNER_SECTION_KEY] = it.name },
+            schedule = { ScheduleBody(container, navController, entry) },
+            alarms = { AlarmsRoute(container = container, onBack = { navController.openTab(AppTab.Today) }) },
         )
     }
 }
 
-private enum class TabGlyphKind { Home, Quests, Shop, House }
+@Composable
+private fun ScheduleBody(
+    container: AppContainer,
+    navController: NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+) {
+    val viewModel = viewModel<io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel>(
+        viewModelStoreOwner = entry,
+        key = "wp3.schedule",
+    ) {
+        io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel(
+            userId = { container.profileRepository.initialize().id },
+            repository = container.scheduleRepository,
+            interpreter = container.scheduleInterpreter,
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
+        state = state,
+        onBack = { navController.openTab(AppTab.Today) },
+        onBeginAdd = viewModel::beginAdd,
+        onBeginEdit = viewModel::beginEdit,
+        onEdit = viewModel::edit,
+        onDismissEditor = viewModel::dismissEditor,
+        onSaveEditor = viewModel::saveEditor,
+        onDelete = viewModel::delete,
+        onOpenAi = viewModel::openAi,
+        onCloseAi = viewModel::closeAi,
+        onPhrase = viewModel::setPhrase,
+        onInterpret = viewModel::interpret,
+        onEditPreview = viewModel::editPreview,
+        onCancelPreview = viewModel::cancelPreview,
+        onConfirmPreview = viewModel::confirmPreview,
+    )
+}
 
 @Composable
-private fun TabGlyph(kind: TabGlyphKind) {
-    if (kind == TabGlyphKind.House) {
-        val description = stringResource(Res.string.tab_house_icon)
-        HouseGlyph(
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(24.dp).semantics { contentDescription = description },
+private fun CornerDestination(
+    container: AppContainer,
+    navController: NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    padding: PaddingValues,
+) {
+    val sectionName by entry.savedStateHandle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
+        .collectAsStateWithLifecycle()
+    val request by entry.savedStateHandle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
+        .collectAsStateWithLifecycle()
+    val section = cornerSectionOrDefault(sectionName)
+    val inventoryViewModel = viewModel<InventoryViewModel>(viewModelStoreOwner = entry, key = "wp3.inventory") {
+        InventoryViewModel(
+            profileRepository = container.profileRepository,
+            shopRepository = container.shopRepository,
+            equipItem = container.equipItem,
+            consumeItem = container.consumeItem,
+            characterController = container.character,
+            timeChanges = container.timeChanges,
+            savedStateHandle = createSavedStateHandle(),
         )
-        return
     }
-    val name = when (kind) {
-        TabGlyphKind.Home -> "icon_tab_home_256"
-        TabGlyphKind.Quests -> "icon_tab_quests_256"
-        TabGlyphKind.Shop -> "icon_tab_shop_256"
-        TabGlyphKind.House -> "icon_tab_home_256"
+    val shopViewModel = viewModel<ShopViewModel>(viewModelStoreOwner = entry, key = "wp3.shop") {
+        ShopViewModel(
+            profileRepository = container.profileRepository,
+            shopRepository = container.shopRepository,
+            purchaseItem = container.purchaseItem,
+            observeWallet = container.observeWallet,
+            savedStateHandle = createSavedStateHandle(),
+            character = container.character,
+            sounds = container.soundPlayer,
+        )
     }
-    val description = stringResource(
-        when (kind) {
-            TabGlyphKind.Home -> Res.string.tab_home_icon
-            TabGlyphKind.Quests -> Res.string.tab_quests_icon
-            TabGlyphKind.Shop -> Res.string.tab_shop_icon
-            TabGlyphKind.House -> Res.string.tab_house_icon
-        },
+    LaunchedEffect(request) {
+        if (request.isNotBlank()) {
+            inventoryViewModel.selectCategory(request)
+            entry.savedStateHandle[CORNER_CATEGORY_REQUEST_KEY] = ""
+        }
+    }
+    val legacyTick by navController.getBackStackEntry<Home>().savedStateHandle
+        .getStateFlow(LEGACY_OPERATION_TICK, 0)
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(legacyTick) {
+        if (legacyTick == 0) return@LaunchedEffect
+        shopViewModel.adoptLegacy(
+            navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY),
+            navController.takeLegacyOperation(ShopViewModel.KEY_ITEM),
+            navController.takeLegacyOperation(ShopViewModel.KEY_OP),
+        )
+        inventoryViewModel.adoptLegacy(
+            navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY),
+            navController.takeLegacyOperation(InventoryViewModel.KEY_ITEM),
+            navController.takeLegacyOperation(InventoryViewModel.KEY_OP),
+        )
+    }
+    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+        AsaCornerHost(
+            section = section,
+            onSectionChange = { entry.savedStateHandle[CORNER_SECTION_KEY] = it.name },
+            owned = { OwnedBody(inventoryViewModel, navController) },
+            shop = { ShopBody(shopViewModel, navController) },
+        )
+    }
+}
+
+@Composable
+private fun OwnedBody(viewModel: InventoryViewModel, navController: NavHostController) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    DisposableEffect(lifecycle, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.onResume()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            viewModel.onPause()
+        }
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val character by viewModel.character.collectAsStateWithLifecycle()
+    InventoryScreen(
+        state = state,
+        character = character,
+        onConsume = viewModel::consume,
+        onEquip = viewModel::equip,
+        onRetry = viewModel::retry,
+        onTapAsa = viewModel::onTapAsa,
+        onSelectCategory = viewModel::selectCategory,
+        onBack = { navController.openTab(AppTab.Today) },
+        motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
     )
-    Image(
-        painter = painterResource(artDrawable(name)),
-        contentDescription = description,
-        modifier = Modifier.size(24.dp),
+}
+
+@Composable
+private fun ShopBody(viewModel: ShopViewModel, navController: NavHostController) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ShopScreen(
+        state = state,
+        onBuy = viewModel::buy,
+        onRetry = viewModel::retry,
+        onOpenInventory = { navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned) },
+        onSelectCategory = viewModel::selectCategory,
     )
 }

@@ -20,20 +20,28 @@ sealed interface QuestsUiState {
         val quests: List<DailyQuest>,
         val busyQuestId: String?,
         val message: String?,
+        val actionErrorQuestId: String? = null,
         val earnedToday: Long = dailyEarned,
         val maxToday: Long = dailyMaximum,
     ) : QuestsUiState
 }
 
 object QuestMessages {
-    const val ACTION_ERROR = "Chưa thể hoàn tất thao tác. Vui lòng thử lại."
+    const val ACTION_ERROR = "Chưa lưu được. Thử lại nhé."
+    const val DONE = "Đã xong hôm nay"
+    const val DAY_CHANGED = "Sang ngày mới rồi. Việc nhỏ đã được làm mới."
 
     fun forResult(result: CompleteQuestResult): String = when (result) {
-        is CompleteQuestResult.Awarded -> "Bạn nhận được ${result.amount} xu."
-        is CompleteQuestResult.AlreadyClaimed -> "Bạn đã nhận thưởng nhiệm vụ này hôm nay."
-        CompleteQuestResult.DailyLimitReached -> "Bạn đã nhận thưởng nhiệm vụ này hôm nay."
-        CompleteQuestResult.DayChanged -> "Ngày đã thay đổi. Danh sách nhiệm vụ đã được làm mới."
+        is CompleteQuestResult.Awarded -> "Xong rồi · +${result.amount} xu"
+        is CompleteQuestResult.AlreadyClaimed -> DONE
+        CompleteQuestResult.DailyLimitReached -> DONE
+        CompleteQuestResult.DayChanged -> DAY_CHANGED
         CompleteQuestResult.InvalidQuest -> ACTION_ERROR
         CompleteQuestResult.InvalidAttempt -> ACTION_ERROR
+    }
+
+    fun isCommandError(result: CompleteQuestResult): Boolean = when (result) {
+        CompleteQuestResult.InvalidQuest, CompleteQuestResult.InvalidAttempt -> true
+        else -> false
     }
 }

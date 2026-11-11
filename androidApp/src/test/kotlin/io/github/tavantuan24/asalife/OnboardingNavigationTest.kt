@@ -49,7 +49,7 @@ class OnboardingNavigationTest {
     @Test
     fun freshInstall_backFromCollapsedWelcome_exitsWithoutCompleting() {
         waitForTag("welcome_continue")
-        composeRule.onAllNodesWithTag("home_menu").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
@@ -65,13 +65,12 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun completedIncompleteProfile_visitsTabsAndSettingsWithoutRedirect() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_quests").performClick()
-        composeRule.onNodeWithTag("tab_shop").performClick()
-        composeRule.onNodeWithTag("tab_house").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.onNodeWithTag("home_menu").performClick()
         composeRule.onNodeWithTag("open_settings").performClick()
         waitForTag("settings_profile")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
@@ -83,7 +82,7 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = Room12UnfinishedApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun room12User_withUnfinishedOldWizard_opensHomeDirectly() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         val stored = runBlocking {
             ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().ownedContainer.database.profileDao().findProfile()
@@ -96,9 +95,9 @@ class OnboardingNavigationTest {
     fun welcomeCompletionAndRecreation_doNotDuplicateHomeOrRestoreWelcome() {
         waitForTag("welcome_continue")
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.activityRule.scenario.recreate()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         assertEquals(1, giftCount())
     }
@@ -106,7 +105,7 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun profileWizardCompatibilityRoute_opensOptionalEditorAndReturns() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.runOnUiThread {
             composeRule.activity.navController?.navigate(ProfileWizard)
         }
@@ -115,7 +114,7 @@ class OnboardingNavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         composeRule.onAllNodesWithTag("onboarding_save").assertCountEquals(0)
     }
 
@@ -134,15 +133,16 @@ class OnboardingNavigationTest {
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
         assertEquals(null, app.appContainer.overlayRoutes.value)
-        assertDestination<Alarms>()
-        assertEquals(1, routeCount<Alarms>())
+        assertDestination<io.github.tavantuan24.asalife.app.Planner>()
+        assertEquals(1, routeCount<io.github.tavantuan24.asalife.app.Planner>())
+        assertEquals(0, routeCount<Alarms>())
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        assertEquals(1, routeCount<Alarms>())
+        assertEquals(1, routeCount<io.github.tavantuan24.asalife.app.Planner>())
         app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         waitForTag("chat_sheet")
         assertEquals(null, app.appContainer.chatOpens.value)
         assertDestination<Home>()

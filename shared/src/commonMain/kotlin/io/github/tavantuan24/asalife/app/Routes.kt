@@ -20,6 +20,12 @@ data object Schedule
 @Serializable
 data object House
 
+@Serializable
+data object Planner
+
+@Serializable
+data object AsaCorner
+
 /**
  * Kept so older call sites still compile. Sprint 5 does not put Chat on a tab;
  * the home chat button opens a local "coming soon" sheet and does not navigate here.

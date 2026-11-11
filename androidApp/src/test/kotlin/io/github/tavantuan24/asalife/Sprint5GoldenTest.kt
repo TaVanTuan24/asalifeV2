@@ -2,7 +2,10 @@ package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -12,13 +15,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import android.graphics.BitmapFactory
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
@@ -26,6 +32,10 @@ import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
+import io.github.tavantuan24.asalife.domain.model.InventoryItem
+import io.github.tavantuan24.asalife.domain.model.ItemType
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
@@ -38,6 +48,8 @@ import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.feature.house.HouseScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
+import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -46,12 +58,15 @@ import io.github.tavantuan24.asalife.feature.shop.ShopUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import java.util.Locale
 import kotlin.time.Instant
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -69,11 +84,17 @@ class Sprint5GoldenTest {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
     }
 
+    @After
+    fun restoreQualifiers() {
+        RuntimeEnvironment.setFontScale(1f)
+        RuntimeEnvironment.setQualifiers("w411dp-h1200dp-xxhdpi")
+    }
+
     @Test
     fun homeCollapsed_lightAndDark_matchGoldens() {
         showHome(dark = false)
-        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat_fab").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_collapsed_light.png")
         showHome(dark = true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_collapsed_dark.png")
@@ -88,12 +109,42 @@ class Sprint5GoldenTest {
     }
 
     @Test
-    fun homeMenuOpen_matchesGolden() {
-        showHome(dark = false)
-        composeRule.onNodeWithTag("home_menu").performClick()
-        composeRule.onNodeWithTag("open_schedule").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_inventory").assertIsDisplayed()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_menu_open.png")
+    fun homeLabelledUtilities_matchesGolden() {
+        captureReplacement("wp3_home_utilities_411x891_light_fs100.png") {
+            Column(Modifier.fillMaxSize()) {
+                HomeScreen(
+                    state = HomeUiState.Content(UserProfile("wp3-user", "Nguyễn Thảo Uyên", "UNSET", 0L, nameProvided = true), 50L),
+                    onRetry = {},
+                    onOpenAlarms = {},
+                    onOpenSettings = {},
+                    character = AsaPresentationState(
+                        AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
+                        null,
+                    ),
+                    motionAllowed = false,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    summaryState = io.github.tavantuan24.asalife.feature.home.HomeSummaryState(
+                        snapshot = io.github.tavantuan24.asalife.domain.time.TimeSnapshot(
+                            now,
+                            kotlinx.datetime.TimeZone.of("Asia/Saigon"),
+                            LocalDate(2026, 11, 10),
+                        ),
+                        alarm = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(
+                            io.github.tavantuan24.asalife.feature.home.NextHomeAlarm("wp3-wed", Instant.parse("2026-11-11T00:00:00Z")),
+                        ),
+                        schedule = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(
+                            io.github.tavantuan24.asalife.feature.home.UpcomingHomeSchedule("study", "Học", 8 * 60 + 30, 11 * 60 + 30, false),
+                        ),
+                    ),
+                )
+                io.github.tavantuan24.asalife.app.AsaBottomBar(
+                    selected = io.github.tavantuan24.asalife.app.AppTab.Today,
+                    onSelect = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Báo thức tiếp theo", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Học", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -107,7 +158,7 @@ class Sprint5GoldenTest {
                 ),
             ),
         )
-        composeRule.onNodeWithTag("chat_fab").performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_avatar_asa").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_chat_sheet.png")
@@ -116,7 +167,7 @@ class Sprint5GoldenTest {
     @Test
     fun questsCards_lightDarkAndLarge_matchGoldens() {
         showQuests(dark = false)
-        composeRule.onNodeWithText("Nhiệm vụ hôm nay").assertIsDisplayed()
+        composeRule.onNodeWithText("Việc nhỏ hôm nay").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_quests_cards_light.png")
         showQuests(dark = true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_quests_cards_dark.png")
@@ -155,24 +206,79 @@ class Sprint5GoldenTest {
     }
 
     @Test
-    fun housePlaceholder_matchesGolden() {
-        composeRule.activity.setContent {
+    fun houseCompatibilityRoute_showsOwnedDecorationsGolden() {
+        captureReplacement("wp3_house_alias_411x891_light_fs100.png") {
             AsaTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HouseScreen()
-                }
+                io.github.tavantuan24.asalife.app.AsaCornerHost(
+                    section = io.github.tavantuan24.asalife.app.CornerSection.Owned,
+                    onSectionChange = {},
+                    owned = {
+                        InventoryScreen(
+                            state = InventoryUiState.Content(
+                                balance = 50L,
+                                inventory = listOf(
+                                    InventoryItem("decor_vase", "Bình hoa anh đào", ItemType.DECORATION, "decor.vase.v1", 1L, true),
+                                ),
+                                equipment = CompanionEquipment(
+                                    decorations = listOf(
+                                        EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1"),
+                                    ),
+                                ),
+                                busyItemId = null,
+                                busyAction = null,
+                                message = null,
+                                pendingConsumption = false,
+                                selectedCategory = ShopCategory.DECORATION,
+                                eating = false,
+                            ),
+                            character = AsaPresentationState(
+                                AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
+                                null,
+                            ),
+                            onConsume = {},
+                            onEquip = {},
+                            onRetry = {},
+                            onTapAsa = {},
+                            onSelectCategory = {},
+                            onBack = {},
+                            motionAllowed = false,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
+                    shop = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đồ của mình").assertIsDisplayed()
+        composeRule.onNodeWithText("Bình hoa anh đào").assertIsDisplayed()
+    }
+
+    private fun captureReplacement(name: String, content: @Composable () -> Unit) {
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
+        RuntimeEnvironment.setFontScale(1f)
+        composeRule.activity.setContent {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = false) {
+                Surface(
+                    Modifier.size(411.dp, 891.dp).testTag("wp3_replacement"),
+                    color = MaterialTheme.colorScheme.background,
+                ) { content() }
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("đang phát triển", substring = true).assertIsDisplayed()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_house_placeholder.png")
+        val path = "src/test/screenshots/" + name
+        composeRule.onNodeWithTag("wp3_replacement").captureRoboImage(path)
+        val bitmap = BitmapFactory.decodeFile(java.io.File(path).absolutePath)
+        assertEquals(411, bitmap.width)
+        assertEquals(891, bitmap.height)
     }
 
     private fun showHome(dark: Boolean, chat: ChatPanelState = ChatPanelState()) {
+        val date = LocalDate.parse("2026-11-03")
+        val zone = kotlinx.datetime.TimeZone.UTC
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
                         HomeScreen(
                             state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                             onRetry = {},
@@ -193,11 +299,19 @@ class Sprint5GoldenTest {
                                 null,
                             ),
                             motionAllowed = false,
-                            bottomChrome = 96.dp,
-                            modifier = Modifier.fillMaxSize(),
+                            bottomChrome = 0.dp,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
                             chatState = chat,
+                            summaryState = io.github.tavantuan24.asalife.feature.home.HomeSummaryState(
+                                snapshot = io.github.tavantuan24.asalife.domain.time.TimeSnapshot(now, zone, date),
+                                alarm = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(null),
+                                schedule = io.github.tavantuan24.asalife.feature.home.HomeUtilityState.Ready(null),
+                            ),
                         )
-                        TranslucentTabs(Modifier.align(Alignment.BottomCenter))
+                        io.github.tavantuan24.asalife.app.AsaBottomBar(
+                            selected = io.github.tavantuan24.asalife.app.AppTab.Today,
+                            onSelect = {},
+                        )
                     }
                 }
             }
@@ -226,7 +340,7 @@ class Sprint5GoldenTest {
             0L,
         )
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     QuestsScreen(
                         QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null),
@@ -267,23 +381,5 @@ class Sprint5GoldenTest {
             }
         }
         composeRule.waitForIdle()
-    }
-}
-
-@Composable
-private fun TranslucentTabs(modifier: Modifier = Modifier) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-        tonalElevation = 0.dp,
-    ) {
-        listOf("Trang chủ" to true, "Nhiệm vụ" to false, "Cửa hàng" to false, "Nhà" to false).forEach { (label, selected) ->
-            NavigationBarItem(
-                selected = selected,
-                onClick = {},
-                icon = { Box(Modifier.size(24.dp)) },
-                label = { Text(label) },
-            )
-        }
     }
 }

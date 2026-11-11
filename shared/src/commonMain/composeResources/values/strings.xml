@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_home">Trang chủ</string>
-    <string name="tab_quests">Nhiệm vụ</string>
+    <string name="tab_home">Hôm nay</string>
+    <string name="tab_quests">Việc nhỏ</string>
     <string name="tab_shop">Cửa hàng</string>
     <string name="tab_chat">Trò chuyện</string>
     <string name="title_alarms">Báo thức</string>
@@ -346,4 +346,53 @@
     <string name="startup_loading">Đang mở AsaLife…</string>
     <string name="startup_read_error">Chưa đọc được dữ liệu trên máy. Bạn thử lại nhé.</string>
     <string name="startup_retry">Thử mở lại</string>
+    <string name="wp3_tab_schedule">Lịch</string>
+    <string name="wp3_tab_corner">Góc Asa</string>
+    <string name="wp3_planner_schedule">Lịch trình</string>
+    <string name="wp3_planner_alarms">Báo thức</string>
+    <string name="wp3_corner_owned">Đồ của mình</string>
+    <string name="wp3_corner_shop">Cửa hàng</string>
+    <string name="wp3_greeting">Chào bạn</string>
+    <string name="wp3_greeting_named">Chào %1$s</string>
+    <string name="wp3_chat">Nhắn Asa</string>
+    <string name="wp3_settings">Cài đặt</string>
+    <string name="wp3_suggestion">Một việc nhỏ cho hôm nay.</string>
+    <string name="wp3_complete">Mình làm xong rồi</string>
+    <string name="wp3_quests_title">Việc nhỏ hôm nay</string>
+    <string name="wp3_quests_progress">Bạn đã làm %1$s/%2$s việc</string>
+    <string name="wp3_quest_wake">Bắt đầu ngày mới</string>
+    <string name="wp3_quest_start_day">Bắt đầu buổi học hoặc làm</string>
+    <string name="wp3_quest_personal_goal">Xong một mục tiêu của bạn</string>
+    <string name="wp3_quest_wake_hint">Đánh dấu khi bạn đã thức dậy.</string>
+    <string name="wp3_quest_start_day_hint">Bắt đầu một chút cũng được.</string>
+    <string name="wp3_quest_personal_goal_hint">Một mục tiêu do bạn tự chọn.</string>
+    <string name="wp3_reward">+%1$s xu</string>
+    <string name="wp3_saving">Đang lưu…</string>
+    <string name="wp3_awarded">Xong rồi · +%1$s xu</string>
+    <string name="wp3_done">Đã xong hôm nay</string>
+    <string name="wp3_action_error">Chưa lưu được. Thử lại nhé.</string>
+    <string name="wp3_unavailable">Việc này hiện chưa thể đánh dấu.</string>
+    <string name="wp3_self_report">Bạn tự đánh dấu khi đã làm xong. AsaLife không theo dõi hoạt động của bạn.</string>
+    <string name="wp3_all_done">Hôm nay xong rồi. Bạn nghỉ một chút cũng được.</string>
+    <string name="wp3_open_corner">Xem Góc Asa</string>
+    <string name="wp3_day_changed">Sang ngày mới rồi. Việc nhỏ đã được làm mới.</string>
+    <string name="wp3_tasks_empty">Chưa đọc được danh sách việc nhỏ.</string>
+    <string name="wp3_tasks_load_error">Chưa đọc được việc nhỏ trên máy.</string>
+    <string name="wp3_alarm_loading">Đang đọc báo thức…</string>
+    <string name="wp3_schedule_loading">Đang đọc lịch…</string>
+    <string name="wp3_alarm_empty">Chưa có báo thức</string>
+    <string name="wp3_alarm_create">Đặt báo thức</string>
+    <string name="wp3_schedule_empty">Hôm nay chưa có lịch sắp tới</string>
+    <string name="wp3_schedule_create">Thêm lịch</string>
+    <string name="wp3_alarm_next">Báo thức tiếp theo · %1$s %2$s</string>
+    <string name="wp3_schedule_next">Sắp tới · %1$s — %2$s</string>
+    <string name="wp3_schedule_now">Đang diễn ra · %1$s — %2$s</string>
+    <string name="wp3_alarm_error">Chưa đọc được báo thức trên máy.</string>
+    <string name="wp3_schedule_error">Chưa đọc được lịch trên máy.</string>
+    <string name="wp3_alarm_unsupported">Thiết bị này chưa hỗ trợ báo thức.</string>
+    <string name="wp3_open_alarms">Xem báo thức</string>
+    <string name="wp3_open_schedule">Xem lịch</string>
+    <string name="wp3_tab_selected">Đang chọn</string>
+    <string name="wp3_tab_unselected">Chưa chọn</string>
 </resources>
+

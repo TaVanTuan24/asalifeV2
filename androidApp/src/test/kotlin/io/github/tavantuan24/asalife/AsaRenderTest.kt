@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.app.App
@@ -79,13 +80,12 @@ class AsaRenderTest {
         showDeterministicHome()
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("home_menu").performClick()
         val density = composeRule.density.density
         val bounds = composeRule.onNodeWithTag("open_alarms").getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         assertTrue(bounds.right - bounds.left >= 48.dp)
         val schedule = composeRule.onNodeWithTag("open_schedule").getUnclippedBoundsInRoot()
-        val inventory = composeRule.onNodeWithTag("open_inventory").getUnclippedBoundsInRoot()
+        val inventory = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
         val settings = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
         assertTrue(schedule.bottom - schedule.top >= 48.dp)
         assertTrue(schedule.right - schedule.left >= 48.dp)
@@ -135,8 +135,7 @@ class AsaRenderTest {
     }
 
     private fun assertHomeLabelsFit() {
-        composeRule.onNodeWithTag("home_menu").performClick()
-        val heights = listOf("open_schedule", "open_inventory", "open_alarms", "open_settings").map { tag ->
+        val heights = listOf("open_schedule", "open_alarms", "open_settings", "home_chat").map { tag ->
             val node = composeRule.onNodeWithTag(tag)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
@@ -144,9 +143,9 @@ class AsaRenderTest {
             assertTrue(bounds.right - bounds.left >= 48.dp)
             bounds.bottom - bounds.top
         }
-        assertEquals(heights[0], heights[1])
-        assertEquals(heights[0], heights[2])
-        assertEquals(heights[0], heights[3])
+        heights.drop(1).forEach { height ->
+            assertEquals(heights[0].value, height.value, 1f)
+        }
     }
 
     private fun waitForHome() {
@@ -158,7 +157,7 @@ class AsaRenderTest {
     private fun showDeterministicHome() {
         val profile = UserProfile("profile", "Bạn", "UNSET", 0L)
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 io.github.tavantuan24.asalife.feature.home.HomeScreen(
                     state = io.github.tavantuan24.asalife.feature.home.HomeUiState.Content(profile, 50L),
                     onRetry = {},

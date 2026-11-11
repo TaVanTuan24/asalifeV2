@@ -123,11 +123,11 @@ class ShopInventoryUiTest {
 
     @Test
     fun inventory_showsOwnedWornDecoratedFoodAndEmptyStates() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         openInventory()
         waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
         composeRule.onNodeWithTag("inventory_back").performClick()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -140,6 +140,7 @@ class ShopInventoryUiTest {
         equip("accessory", "accessory_beret")
         equip("decoration", "decor_vase")
         openInventory()
+        composeRule.onNodeWithTag("category_ALL").performScrollTo().performClick()
         waitForText("Đang mặc")
         waitForText("Đang trang trí")
         waitForText("Số lượng: 2")
@@ -149,7 +150,7 @@ class ShopInventoryUiTest {
     @Test
     fun unresolvedPurchase_disablesOtherButtonsUntilExplicitRetry() {
         clickTab("tab_quests")
-        waitForText("Thức dậy")
+        waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()
         waitForText("Hôm nay đã nhận 30/100 xu")
         sql("CREATE TRIGGER abort_purchase BEFORE INSERT ON wallet_transactions BEGIN SELECT RAISE(ABORT, 'purchase blocked'); END")
@@ -170,7 +171,7 @@ class ShopInventoryUiTest {
 
     @Test
     fun consumeRapidTaps_andPendingRetryUseOnePersistedOperation() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -327,10 +328,10 @@ class ShopInventoryUiTest {
 
     @Test
     fun inventoryCategorySelection_exposesSelectedStateAndCheckmark() {
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         openInventory()
         composeRule.onNodeWithTag("inventory_back").performClick()
-        waitForTag("home_menu")
+        waitForTag("home_greeting")
         give("food_bento", 1)
         give("accessory_beret", 1)
         give("decor_vase", 1)
@@ -471,7 +472,8 @@ class ShopInventoryUiTest {
 
 
     private fun openShop() {
-        clickTab("tab_shop")
+        clickTab("tab_corner")
+        composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Mũ beret")
     }
 
@@ -482,10 +484,7 @@ class ShopInventoryUiTest {
     }
 
     private fun openInventory() {
-        if (composeRule.onAllNodesWithTag("open_inventory").fetchSemanticsNodes().isEmpty()) {
-            composeRule.onNodeWithTag("home_menu").performClick()
-        }
-        composeRule.onNodeWithTag("open_inventory", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("tab_corner").performClick()
         waitForText("Kho đồ")
     }
 

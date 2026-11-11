@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
@@ -57,14 +58,14 @@ class HomeLive2DSlotUiTest {
     }
 
     @Test
-    fun live2dBranch_keepsMenuFabAndCharacterTag() {
+    fun live2dBranch_keepsLabelledActionsAndBoundedCharacter() {
         var taps = 0
         show(live2d = true, onTap = { taps += 1 })
-        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat_fab").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("chat_fab").performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         assertEquals(1, taps)
     }
@@ -75,7 +76,7 @@ class HomeLive2DSlotUiTest {
         var failed by mutableStateOf(false)
         val now = Instant.parse("2026-11-05T08:00:00Z")
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
@@ -123,7 +124,7 @@ class HomeLive2DSlotUiTest {
         var mounts by mutableIntStateOf(0)
         val now = Instant.parse("2026-11-05T08:00:00Z")
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
@@ -182,7 +183,7 @@ class HomeLive2DSlotUiTest {
         var mounts by mutableIntStateOf(0)
         val now = Instant.parse("2026-11-05T08:00:00Z")
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
@@ -233,13 +234,13 @@ class HomeLive2DSlotUiTest {
         show(live2d = false, onTap = {})
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
         composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
-        composeRule.onNodeWithTag("home_menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
     }
 
     private fun show(live2d: Boolean, onTap: () -> Unit) {
         val now = Instant.parse("2026-11-05T08:00:00Z")
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),

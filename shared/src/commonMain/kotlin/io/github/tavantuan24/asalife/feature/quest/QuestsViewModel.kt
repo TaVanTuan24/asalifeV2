@@ -44,6 +44,7 @@ class QuestsViewModel(
     private var actionBusy = false
     private var busyQuestId: String? = null
     private var message: String? = null
+    private var actionErrorQuestId: String? = null
     private var loaded = false
     private var lastDate: LocalDate? = null
     private var lastZone: String? = null
@@ -84,6 +85,8 @@ class QuestsViewModel(
         if (current.quests.none { it.definition.id == questId && it.attempt.id == attemptId }) return
         actionBusy = true
         busyQuestId = questId
+        message = null
+        actionErrorQuestId = null
         publish()
         val generation = dayGeneration
         viewModelScope.launch {
@@ -95,6 +98,7 @@ class QuestsViewModel(
                 }
                 if (generation != dayGeneration) return@launch
                 message = QuestMessages.forResult(result)
+                actionErrorQuestId = if (QuestMessages.isCommandError(result)) questId else null
                 if (result is CompleteQuestResult.DayChanged) {
                     loaded = false
                     lastQuests = emptyList()
@@ -112,6 +116,7 @@ class QuestsViewModel(
             } catch (_: Throwable) {
                 if (generation == dayGeneration) {
                     message = QuestMessages.ACTION_ERROR
+                    actionErrorQuestId = questId
                 }
             } finally {
                 actionBusy = false
@@ -155,7 +160,13 @@ class QuestsViewModel(
                         Triple(prepared, quests, balance)
                     }.collect { (snap, quests, balance) ->
                         if (generation != dayGeneration) return@collect
+                        val dayMoved = loaded && lastDate != null && lastDate != snap.localDate
+                        val zoneMoved = loaded && lastZone != null && lastZone != snap.zone.id
                         loaded = true
+                        if (dayMoved || zoneMoved) {
+                            if (message != QuestMessages.DAY_CHANGED) message = null
+                            actionErrorQuestId = null
+                        }
                         lastDate = snap.localDate
                         lastZone = snap.zone.id
                         lastQuests = quests
@@ -191,6 +202,7 @@ class QuestsViewModel(
             quests = lastQuests,
             busyQuestId = busyQuestId,
             message = message,
+            actionErrorQuestId = actionErrorQuestId,
             earnedToday = earnedToday,
             maxToday = maxToday,
         )

@@ -78,8 +78,7 @@ class AlarmFlowUiTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithTag("home_menu").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithTag("home_menu").performClick()
+            if (composeRule.onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty()) {
                 composeRule.onNodeWithTag("open_alarms").performClick()
                 return
             }
