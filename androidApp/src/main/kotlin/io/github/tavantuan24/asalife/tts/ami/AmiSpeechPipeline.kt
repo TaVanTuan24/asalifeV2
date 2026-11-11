@@ -89,6 +89,8 @@ class AmiSentencePlayer(
             }
         }
         val buffer = JitterBuffer(clock)
+        val upcoming = sentences.map { amiTextFrames(it) }
+        var sentenceOverheadMs = -1L
         var failure: AmiSentenceFailure? = null
         try {
             for ((index, sentence) in sentences.withIndex()) {
@@ -115,9 +117,18 @@ class AmiSentencePlayer(
                                 audio = applyGain(pcm, followGain)
                             }
                             postMs += (clock() - t0) / 1_000_000L
+                            val frames = stages.liveFrames
+                            val perFrame = if (frames > 0) stages.liveElapsedMs.toDouble() / frames else 0.0
+                            if (streamedSamples == 0 && frames > 0) {
+                                // Start-up cost of a sentence that produces no audio: text, prefill, codec latency.
+                                val firstSliceMs = (t0 - synthStarted) / 1_000_000L
+                                val overhead = (firstSliceMs - frames * perFrame).toLong().coerceAtLeast(0L)
+                                sentenceOverheadMs = maxOf(sentenceOverheadMs, overhead)
+                            }
                             streamedSamples += pcm.size
                             buffer.hold(audio)
-                            val need = amiLeadNeededMs(stages.liveFrames, stages.liveElapsedMs, stages.estimatedFrames)
+                            val need = amiLeadNeededMs(frames, stages.liveElapsedMs, stages.estimatedFrames) +
+                                amiReplyLeadMs(perFrame, upcoming.subList(index + 1, upcoming.size), sentenceOverheadMs)
                             if (buffer.queuedMs() + buffer.heldMs() >= need) buffer.release { queue.trySend(it) }
                         }, stages)
                     } else {
@@ -167,6 +178,40 @@ internal fun amiLeadNeededMs(framesDone: Int, elapsedMs: Long, estimatedFrames: 
     return LEAD_MARGIN_MS + (remaining * deficit).toLong()
 }
 
+/**
+ * Extra lead (ms) for the sentences still to come in this reply, so the
+ * waits a slower-than-realtime phone needs are paid once while the current
+ * sentence plays instead of as a 2-3 s silence before every sentence. Each
+ * upcoming sentence costs its start-up overhead plus its frames times the
+ * per-frame deficit; a phone faster than realtime earns that time back
+ * (negative deficit), so only the worst running total is needed. Capped so
+ * a long reply never makes the first sentence wait long.
+ */
+internal fun amiReplyLeadMs(
+    perFrameMs: Double,
+    upcomingFrames: List<Int>,
+    sentenceOverheadMs: Long,
+    capMs: Long = REPLY_LEAD_CAP_MS,
+): Long {
+    if (upcomingFrames.isEmpty() || perFrameMs <= 0.0) return 0L
+    val deficit = perFrameMs * 1.1 - FRAME_MS
+    val overhead = sentenceOverheadMs.coerceAtLeast(0L).toDouble()
+    var running = 0.0
+    var worst = 0.0
+    for (frames in upcomingFrames) {
+        running += overhead + frames * deficit
+        if (running > worst) worst = running
+    }
+    return min(capMs.toDouble(), worst).toLong()
+}
+
+/** Frames a sentence will take, from its text: ~3.6 per Vietnamese syllable (one word each) plus 2. */
+internal fun amiTextFrames(sentence: String): Int {
+    val words = sentence.split(Regex("\\s+")).count { word -> word.any { it.isLetterOrDigit() } }
+    return if (words == 0) 0 else kotlin.math.ceil(3.6 * words).toInt() + 2
+}
+
+internal const val REPLY_LEAD_CAP_MS = 2_500L
 private const val FRAME_MS = 80.0
 private const val LEAD_MARGIN_MS = 120L
 private const val MIN_REMAINING_FRAMES = 4

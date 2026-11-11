@@ -56,7 +56,9 @@ import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
+import io.github.tavantuan24.asalife.tts.ami.AMI_RELEASE_GRACE_MS
 import io.github.tavantuan24.asalife.tts.ami.AmiEngines
+import io.github.tavantuan24.asalife.tts.ami.AmiReleaseScheduler
 import io.github.tavantuan24.asalife.tts.ami.AmiVoiceController
 import io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayer
 import io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngine
@@ -230,12 +232,27 @@ class AndroidAppContainer(
         },
     )
 
+    private val amiReleaseHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val amiRelease = AmiReleaseScheduler(
+        graceMs = AMI_RELEASE_GRACE_MS,
+        post = { task, delay -> amiReleaseHandler.postDelayed(task, delay) },
+        cancel = { task -> amiReleaseHandler.removeCallbacks(task) },
+        release = { AmiEngines.closeIfIdle() },
+    )
+
+    /** App in the foreground: keep (or reload) the voice; a pending background release is cancelled. */
     fun preloadAmiSessions() {
+        amiRelease.onForeground()
         amiVoiceController?.preloadIfSelected()
     }
 
+    /** App went to the background: release the voice after a grace period, not at once. */
     fun releaseAmiSessions() {
-        AmiEngines.closeIfIdle()
+        amiRelease.onBackground()
+    }
+
+    fun onTrimMemory(level: Int) {
+        amiRelease.onTrimMemory(level)
     }
 
     override fun close() {

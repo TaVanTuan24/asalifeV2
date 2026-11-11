@@ -62,8 +62,25 @@ internal fun Live2DStageHost(
             var stage: Live2DTextureView? = null
             try {
                 val custom = stageFactory
+                val kept = if (custom == null) Live2DStageCache.take(viewContext, model.modelJsonAssetPath) else null
                 if (custom != null) {
                     custom(viewContext)
+                } else if (kept != null) {
+                    stage = kept
+                    kept.setOnTap { reportTap.value.invoke() }
+                    kept.failureListener = { reportFailure.value.invoke() }
+                    val attached = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_PAUSE -> kept.onPause()
+                            Lifecycle.Event.ON_RESUME -> kept.onResume()
+                            else -> Unit
+                        }
+                    }
+                    observer = attached
+                    kept.lifecycleObserver = attached
+                    lifecycle.addObserver(attached)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) kept.onResume() else kept.onPause()
+                    kept
                 } else {
                     val created = Live2DTextureView(viewContext)
                     stage = created
@@ -74,11 +91,12 @@ internal fun Live2DStageHost(
                         modelJsonPath = model.modelJsonAssetPath,
                         onFailed = {
                             mainThread.post {
-                                if (renderer?.isShuttingDown() != true) reportFailure.value.invoke()
+                                if (renderer?.isShuttingDown() != true) created.failureListener()
                             }
                         },
                     )
                     renderer = bound
+                    created.failureListener = { reportFailure.value.invoke() }
                     created.bind(bound) { reportTap.value.invoke() }
                     created.layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -97,6 +115,7 @@ internal fun Live2DStageHost(
                     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                         created.onPause()
                     }
+                    Live2DStageCache.adopt(created, viewContext, model.modelJsonAssetPath)
                     created
                 }
             } catch (error: CancellationException) {
@@ -120,9 +139,12 @@ internal fun Live2DStageHost(
         },
         onRelease = { view ->
             if (view is Live2DTextureView) {
-                view.beginShutdown()
                 view.lifecycleObserver?.let { lifecycle.removeObserver(it) }
-                view.shutdownAndWait()
+                view.lifecycleObserver = null
+                if (!Live2DStageCache.park(view)) {
+                    view.beginShutdown()
+                    view.shutdownAndWait()
+                }
             }
         },
     )
@@ -135,6 +157,11 @@ private fun releaseFailedStage(
 ) {
     observer?.let { runCatching { lifecycle.removeObserver(it) } }
     stage?.let { failing ->
+        if (Live2DStageCache.isHolding(failing)) {
+            runCatching { Live2DStageCache.release() }
+            return
+        }
+        failing.retained = false
         runCatching { failing.beginShutdown() }
         runCatching { failing.shutdownAndWait() }
     }

@@ -26,11 +26,22 @@ import kotlin.math.hypot
  * wait. If the drop times out, [onSurfaceTextureDestroyed] returns false and
  * the GL thread releases the [SurfaceTexture] only after the EGL window is
  * gone. Frames are capped at 30 fps and stop while motion is paused.
+ *
+ * A [retained] stage (kept by [Live2DStageCache] while the user is in
+ * Settings) survives detach: only its window is dropped, the EGL context and
+ * the loaded model stay, so coming back to Home draws at once instead of
+ * reloading the model for a few seconds.
  */
 class Live2DTextureView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
     private val renderThread = RenderThread()
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var tapListener: () -> Unit = {}
+
+    /** Called on the main thread when the model fails; rebound when a kept stage is reused. */
+    var failureListener: () -> Unit = {}
+
+    /** Kept across navigation: detaching drops the window but not the model. */
+    var retained = false
     private var downX = 0f
     private var downY = 0f
     private var trackingTap = false
@@ -47,9 +58,16 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         renderThread.setRenderer(renderer)
     }
 
+    fun setOnTap(onTap: () -> Unit) {
+        tapListener = onTap
+    }
+
     fun setMotionAllowed(allowed: Boolean) {
         renderThread.setMotionAllowed(allowed)
     }
+
+    /** True while the GL thread runs and the model has not failed. */
+    fun isReusable(): Boolean = !renderThread.isStopped() && !renderThread.rendererFailed()
 
     fun onPause() {
         renderThread.setPaused(true)
@@ -87,7 +105,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
 
     override fun onDetachedFromWindow() {
-        shutdownAndWait()
+        if (!retained) shutdownAndWait()
         super.onDetachedFromWindow()
     }
 
@@ -222,6 +240,11 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
         fun isStopped(): Boolean = coordinator.isStopped()
 
+        fun rendererFailed(): Boolean = synchronized(lock) { renderer?.isFailed() == true }
+
+        /** Renderer whose GL resources live in the current EGL context (render thread only). */
+        private var preparedFor: Live2DRenderer? = null
+
         override fun run() {
             val egl = EglSession()
             var windowBound = false
@@ -331,13 +354,21 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             var widthApplied = appliedWidth
             var heightApplied = appliedHeight
             var motionApplied = appliedMotion
-            if (!egl.hasContext()) egl.start()
+            if (!egl.hasContext()) {
+                egl.start()
+                preparedFor = null
+            }
             if (!boundWindow) {
                 egl.createWindow(texture)
                 boundWindow = true
                 widthApplied = -1
                 heightApplied = -1
+            }
+            // A new window on the same context (back from Settings) keeps the
+            // model, textures and shaders; only a new context rebuilds them.
+            if (preparedFor !== current) {
                 current.onSurfaceCreated()
+                preparedFor = current
             }
             if (motionApplied != motion) {
                 current.setMotionAllowed(motion)

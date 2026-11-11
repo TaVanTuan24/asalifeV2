@@ -16,6 +16,7 @@ import io.github.tavantuan24.asalife.di.AndroidTimeChanges
 import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.nudge.NudgeIntents
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.live2d.Live2DStageCache
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaStartup
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +85,15 @@ class MainActivity : ComponentActivity() {
         val overlay = app?.realContainerOrNull()?.overlayPermissions as? AndroidOverlayPermissions
         if (overlay?.host === this) overlay.host = null
         scope.cancel()
+        // The kept Home stage holds this Activity; a new Activity builds its own.
+        Live2DStageCache.releaseFor(this)
         super.onDestroy()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        (application as? AsaLifeApplication)?.realContainerOrNull()?.onTrimMemory(level)
+        if (io.github.tavantuan24.asalife.tts.ami.amiShouldReleaseOnTrim(level)) Live2DStageCache.trim()
     }
 
     override fun onStart() {
