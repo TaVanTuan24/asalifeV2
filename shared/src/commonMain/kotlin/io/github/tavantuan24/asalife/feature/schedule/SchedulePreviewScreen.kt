@@ -55,7 +55,10 @@ internal fun SchedulePreviewScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val blocked = preview.events.firstNotNullOfOrNull(::templateBlockReason) != null || error != null
+    var invalidFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptySet<String>()) }
+    val rawInvalid = invalidFields.isNotEmpty()
+    val validationError = error != null && error != "save_failed"
+    val blocked = preview.events.firstNotNullOfOrNull(::templateBlockReason) != null || validationError || rawInvalid
     val ambiguous = preview.events.withIndex().any { (index, event) ->
         event.ambiguous && index !in preview.confirmedAmbiguities
     }
@@ -96,7 +99,17 @@ internal fun SchedulePreviewScreen(
                 AsaStatusMessage(scheduleMessage(error), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("schedule_preview_blocked"))
             }
             preview.events.forEachIndexed { index, event ->
-                PreviewRow(index, event, preview.confirmedAmbiguities.contains(index), onEdit, onConfirmAmbiguity)
+                PreviewRow(
+                    index,
+                    event,
+                    preview.confirmedAmbiguities.contains(index),
+                    onEdit,
+                    onConfirmAmbiguity,
+                    onRawValidity = { field, valid ->
+                        val key = index.toString() + ":" + field
+                        invalidFields = if (valid) invalidFields - key else invalidFields + key
+                    },
+                )
             }
             if (preview.conflicts.isNotEmpty()) {
                 Text(stringResource(Res.string.wp4_replace_body), modifier = Modifier.testTag("schedule_conflict"))
@@ -115,6 +128,7 @@ private fun PreviewRow(
     confirmed: Boolean,
     onEdit: (Int, ScheduleInterval) -> Unit,
     onConfirmAmbiguity: (Int) -> Unit,
+    onRawValidity: (String, Boolean) -> Unit,
 ) {
     var startText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.startMinute)) }
     var endText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.endMinute)) }
@@ -125,21 +139,25 @@ private fun PreviewRow(
             value = startText,
             onValueChange = { text ->
                 startText = text
-                val start = parseMinute(text) ?: return@OutlinedTextField
+                val start = parseMinute(text)
+                onRawValidity("start", start != null)
+                if (start == null) return@OutlinedTextField
                 onEdit(index, event.copy(startMinute = start))
             },
             label = { Text(stringResource(Res.string.wp4_field_start)) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("schedule_preview_start_" + index),
         )
         OutlinedTextField(
             value = endText,
             onValueChange = { text ->
                 endText = text
-                val end = parseMinute(text) ?: return@OutlinedTextField
+                val end = parseMinute(text)
+                onRawValidity("end", end != null)
+                if (end == null) return@OutlinedTextField
                 onEdit(index, event.copy(endMinute = end))
             },
             label = { Text(stringResource(Res.string.wp4_field_end)) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("schedule_preview_end_" + index),
         )
         if (event.ambiguous && !confirmed) {
             Text(stringResource(Res.string.wp4_ambiguous), color = MaterialTheme.colorScheme.error)

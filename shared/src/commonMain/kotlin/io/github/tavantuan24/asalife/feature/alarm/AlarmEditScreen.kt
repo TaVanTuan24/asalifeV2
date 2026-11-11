@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.components.AsaWeekdayPicker
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
@@ -117,10 +119,10 @@ fun AlarmEditScreen(
                     modifier = Modifier.fillMaxWidth().testTag("alarm_label"),
                 )
                 state.message?.let { code ->
-                    Text(
-                        alarmEditMessage(code),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge,
+                    AsaStatusMessage(
+                        text = alarmEditMessage(code),
+                        tone = AsaMessageTone.Error,
+                        announce = true,
                         modifier = Modifier.testTag("alarm_save_error"),
                     )
                 }

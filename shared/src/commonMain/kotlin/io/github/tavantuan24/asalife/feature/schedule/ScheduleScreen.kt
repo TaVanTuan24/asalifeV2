@@ -85,6 +85,7 @@ fun ScheduleScreen(
             editor = state.editor,
             saving = state.saving,
             deleting = state.deleting,
+            operationError = state.message,
             onEdit = onEdit,
             onSave = onSaveEditor,
             onBack = onDismissEditor,

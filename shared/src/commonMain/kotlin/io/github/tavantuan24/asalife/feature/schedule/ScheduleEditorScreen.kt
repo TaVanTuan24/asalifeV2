@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
+import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.components.AsaWeekdayPicker
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
@@ -66,6 +68,7 @@ internal fun ScheduleEditorScreen(
     onBack: () -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    operationError: String? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -160,12 +163,13 @@ internal fun ScheduleEditorScreen(
                     )
                 }
             }
-            editor.error?.let { code ->
-                Text(
+            val failure = editor.error ?: operationError
+            failure?.let { code ->
+                AsaStatusMessage(
                     text = scheduleMessage(code),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.testTag("schedule_editor_error"),
+                    tone = AsaMessageTone.Error,
+                    announce = true,
+                    modifier = Modifier.testTag(if (editor.error != null) "schedule_editor_error" else "schedule_save_error"),
                 )
             }
             if (!editor.creating) {
