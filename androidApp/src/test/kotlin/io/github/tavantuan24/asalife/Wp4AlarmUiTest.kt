@@ -108,6 +108,7 @@ class Wp4AlarmUiTest {
     @Test
     fun editorConsentAndSystemReturn_keepDraftAndActualPermission() {
         composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
         composeRule.onNodeWithTag("add_alarm").performClick()
         composeRule.wp4IdleUntil("alarm_label")
         composeRule.onNodeWithTag("alarm_label").performTextReplacement("Nháp")
