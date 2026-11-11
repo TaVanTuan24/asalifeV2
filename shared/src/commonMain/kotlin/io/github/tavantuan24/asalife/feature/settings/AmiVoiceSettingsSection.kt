@@ -50,6 +50,8 @@ import io.github.tavantuan24.asalife.resources.ami_size
 import io.github.tavantuan24.asalife.resources.ami_source
 import io.github.tavantuan24.asalife.resources.ami_source_hint
 import io.github.tavantuan24.asalife.resources.ami_system
+import io.github.tavantuan24.asalife.resources.ami_test_pack
+import io.github.tavantuan24.asalife.resources.ami_test_pack_body
 import io.github.tavantuan24.asalife.resources.ami_verifying
 import io.github.tavantuan24.asalife.resources.ami_voice
 import io.github.tavantuan24.asalife.resources.ami_wifi_only
@@ -68,6 +70,7 @@ fun AmiVoiceSettingsSection(
     onSourceTemplate: (String) -> Unit,
     onBenchmark: () -> Unit = {},
     onPreload: () -> Unit = {},
+    onTestPack: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(state.packReady) {
@@ -117,6 +120,27 @@ fun AmiVoiceSettingsSection(
                 checked = state.wifiOnly,
                 onCheckedChange = onWifiOnly,
                 modifier = Modifier.testTag("settings_ami_wifi"),
+            )
+        }
+        if (state.showTestPack) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.ami_test_pack),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Switch(
+                    checked = state.testPackSelected,
+                    onCheckedChange = onTestPack,
+                    modifier = Modifier.testTag("settings_ami_test_pack"),
+                )
+            }
+            Text(
+                text = stringResource(Res.string.ami_test_pack_body),
+                style = MaterialTheme.typography.bodySmall,
             )
         }
         if (state.phase == AmiDownloadPhase.DOWNLOADING || state.phase == AmiDownloadPhase.VERIFYING || state.phase == AmiDownloadPhase.PAUSED) {

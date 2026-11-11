@@ -164,11 +164,14 @@ class SelectingSpeechEngineTest {
                 timing.prefillMs = 12
                 timing.arMs = 80
                 timing.steps = 8
-                onPcm(FloatArray(48) { 0.05f })
+                timing.estimatedFrames = 8
+                timing.liveFrames = 4
+                timing.liveElapsedMs = 200
+                onPcm(FloatArray(9_600) { index -> 0.2f * kotlin.math.sin(index * 0.08f) })
                 assertTrue(playing.await(3, TimeUnit.SECONDS))
                 order += "rest"
-                onPcm(FloatArray(48) { 0.04f })
-                FloatArray(96) { 0.05f }
+                onPcm(FloatArray(9_600) { index -> 0.2f * kotlin.math.sin(index * 0.08f) })
+                FloatArray(19_200) { 0.05f }
             },
         )
         runBlocking {
@@ -210,6 +213,39 @@ class SelectingSpeechEngineTest {
         assertEquals(2, chunks.size)
         assertTrue(chunks.none { piece -> piece.isNotEmpty() && piece.all { sample -> sample == 0f } })
         assertTrue(chunks.all { it.size == 4_800 })
+    }
+
+    @Test
+    fun slowGeneration_holdsSlicesUntilTheSentenceCanPlayWithoutGaps() {
+        val chunks = Collections.synchronizedList(mutableListOf<FloatArray>())
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) {
+                chunks += samples
+            }
+
+            override fun stop() = Unit
+        }
+        val slice = FloatArray(15_360) { index -> 0.2f * kotlin.math.sin(index * 0.08f) }
+        val engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { _, _ -> FloatArray(24) { 0.05f } },
+            streamSynthesize = { _, _, onPcm, timing ->
+                timing.estimatedFrames = 40
+                for (k in 1..3) {
+                    timing.liveFrames = 4 * k
+                    timing.liveElapsedMs = 200L * 4 * k
+                    onPcm(slice)
+                }
+                FloatArray(slice.size * 3)
+            },
+        )
+        val result = runBlocking { engine.speak("Một câu khá dài.") }
+        assertEquals(SpeechResult.Success, result)
+        assertEquals(1, chunks.size)
+        assertEquals(slice.size * 3, chunks.single().size)
     }
 
     private fun engine(system: RecordingSpeech, packReady: Boolean, ami: (String) -> FloatArray) =

@@ -28,7 +28,18 @@ interface AmiVoicePreferences {
     var voice: AmiVoiceChoice
     var wifiOnly: Boolean
     var sourceTemplate: String
+
+    /** Debug-only pack switch: [PACK_V1] or [PACK_INT8_TEST]. */
+    var packVariant: String
+        get() = PACK_V1
+        set(_) {}
 }
+
+const val PACK_V1 = "v1"
+const val PACK_INT8_TEST = "int8_test"
+
+/** A second, debug-only pack (int8 test) installed beside v1. */
+class AmiTestPack(val manifest: AmiPackManifest, val installer: PackInstaller)
 
 class SharedPrefsAmiVoicePreferences(context: Context) : AmiVoicePreferences {
     private val prefs = context.applicationContext.getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
@@ -51,7 +62,14 @@ class SharedPrefsAmiVoicePreferences(context: Context) : AmiVoicePreferences {
             prefs.edit().putString(KEY_SOURCE, value.trim()).apply()
         }
 
+    override var packVariant: String
+        get() = if (prefs.getString(KEY_VARIANT, PACK_V1) == PACK_INT8_TEST) PACK_INT8_TEST else PACK_V1
+        set(value) {
+            prefs.edit().putString(KEY_VARIANT, if (value == PACK_INT8_TEST) PACK_INT8_TEST else PACK_V1).apply()
+        }
+
     private companion object {
+        const val KEY_VARIANT = "pack_variant"
         const val KEY_VOICE = "voice"
         const val KEY_WIFI = "wifi_only"
         const val KEY_SOURCE = "source_template"
@@ -69,7 +87,16 @@ class AmiVoiceController(
     private val preloadRun: () -> Unit = {},
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val testPack: AmiTestPack? = null,
+    private val closeEngines: () -> Unit = { AmiEngines.close() },
 ) : AmiVoiceSettings {
+    private val usingTestPack: Boolean
+        get() = testPack != null && preferences.packVariant == PACK_INT8_TEST
+    private val activeManifest: AmiPackManifest
+        get() = if (usingTestPack) testPack!!.manifest else manifest
+    private val activeInstaller: PackInstaller
+        get() = if (usingTestPack) testPack!!.installer else installer
+
     private var benchmarkText: String? = null
     private val _state = MutableStateFlow(snapshot(phaseOverride = null, problem = null, bytesDone = 0L))
     override val state: StateFlow<AmiVoiceUiState> = _state.asStateFlow()
@@ -91,32 +118,32 @@ class AmiVoiceController(
             wifiOnly = preferences.wifiOnly,
             onWifi = onWifi(),
             freeBytes = freeBytes(),
-            packBytes = manifest.uploadBytes,
+            packBytes = (activeManifest.uploadBytes - activeInstaller.seedableBytes()).coerceAtLeast(0L),
         )
         if (gate != null) {
-            _state.value = snapshot(AmiDownloadPhase.FAILED, gate, installer.incomingBytes())
+            _state.value = snapshot(AmiDownloadPhase.FAILED, gate, activeInstaller.incomingBytes())
             return
         }
         control = DownloadControl()
         val active = control
         job = scope.launch {
-            _state.value = snapshot(AmiDownloadPhase.DOWNLOADING, null, installer.incomingBytes())
+            _state.value = snapshot(AmiDownloadPhase.DOWNLOADING, null, activeInstaller.incomingBytes())
             val result = withContext(dispatcher) {
-                installer.install(
+                activeInstaller.install(
                     control = active,
                     onProgress = { done, total ->
                         _state.value = snapshot(AmiDownloadPhase.DOWNLOADING, null, done).copy(bytesTotal = total)
                     },
                     onVerify = {
-                        _state.value = snapshot(AmiDownloadPhase.VERIFYING, null, manifest.uploadBytes)
+                        _state.value = snapshot(AmiDownloadPhase.VERIFYING, null, activeManifest.uploadBytes)
                     },
                 )
             }
             when (result) {
                 InstallResult.Installed -> publish()
-                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, installer.incomingBytes())
+                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, activeInstaller.incomingBytes())
                 InstallResult.Cancelled -> publish()
-                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, installer.incomingBytes())
+                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, activeInstaller.incomingBytes())
             }
         }
     }
@@ -134,7 +161,7 @@ class AmiVoiceController(
         val running = job
         scope.launch {
             running?.join()
-            withContext(dispatcher) { installer.deleteIncoming() }
+            withContext(dispatcher) { activeInstaller.deleteIncoming() }
             publish()
         }
     }
@@ -145,8 +172,8 @@ class AmiVoiceController(
         scope.launch {
             running?.join()
             withContext(dispatcher) {
-                AmiEngines.close()
-                installer.deleteAll()
+                closeEngines()
+                activeInstaller.deleteAll()
             }
             preferences.voice = AmiVoiceChoice.SYSTEM
             publish()
@@ -154,7 +181,7 @@ class AmiVoiceController(
     }
 
     override fun selectVoice(choice: AmiVoiceChoice) {
-        if (choice == AmiVoiceChoice.AMI && !installer.verifiedInstalled()) return
+        if (choice == AmiVoiceChoice.AMI && !activeInstaller.verifiedInstalled()) return
         preferences.voice = choice
         publish()
         if (choice == AmiVoiceChoice.AMI) preload()
@@ -163,6 +190,19 @@ class AmiVoiceController(
     override fun setSourceTemplate(template: String) {
         preferences.sourceTemplate = template
         publish()
+    }
+
+    override fun selectTestPack(enabled: Boolean) {
+        if (testPack == null || job?.isActive == true) return
+        val wanted = if (enabled) PACK_INT8_TEST else PACK_V1
+        if (preferences.packVariant == wanted) return
+        scope.launch {
+            withContext(dispatcher) { closeEngines() }
+            preferences.packVariant = wanted
+            benchmarkText = null
+            publish()
+            if (preferences.voice == AmiVoiceChoice.AMI) preload()
+        }
     }
 
     override fun benchmark() {
@@ -191,12 +231,12 @@ class AmiVoiceController(
     }
 
     private fun publish() {
-        val ready = installer.verifiedInstalled()
+        val ready = activeInstaller.verifiedInstalled()
         if (!ready && preferences.voice == AmiVoiceChoice.AMI) {
             preferences.voice = AmiVoiceChoice.SYSTEM
         }
-        val incoming = installer.incomingBytes()
-        val corrupt = installer.installedLooksCorrupt()
+        val incoming = activeInstaller.incomingBytes()
+        val corrupt = activeInstaller.installedLooksCorrupt()
         val phase = when {
             ready -> AmiDownloadPhase.READY
             incoming > 0L -> AmiDownloadPhase.PAUSED
@@ -207,25 +247,27 @@ class AmiVoiceController(
     }
 
     private fun snapshot(phaseOverride: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiVoiceUiState {
-        val ready = runCatching { installer.verifiedInstalled() }.getOrDefault(false)
+        val ready = runCatching { activeInstaller.verifiedInstalled() }.getOrDefault(false)
         val selected = preferences.voice
         val phase = phaseOverride ?: if (ready) AmiDownloadPhase.READY else AmiDownloadPhase.IDLE
         return AmiVoiceUiState(
-            packBytes = manifest.uploadBytes,
-            approxMegabytes = manifest.approxMegabytes,
+            packBytes = activeManifest.uploadBytes,
+            approxMegabytes = activeManifest.approxMegabytes,
             packReady = ready,
             voice = selected,
             effectiveVoice = effectiveAmiVoice(selected, ready),
             wifiOnly = preferences.wifiOnly,
             phase = phase,
             bytesDone = bytesDone,
-            bytesTotal = manifest.uploadBytes,
+            bytesTotal = activeManifest.uploadBytes,
             freeBytes = runCatching { freeBytes() }.getOrDefault(0L),
             problem = problem,
             showSourceField = showSourceField,
             sourceTemplate = preferences.sourceTemplate,
             showBenchmark = showSourceField && ready,
             benchmarkResult = benchmarkText,
+            showTestPack = testPack != null,
+            testPackSelected = usingTestPack,
         )
     }
 
@@ -246,6 +288,7 @@ class AmiVoiceController(
                     transport = HttpPackTransport(),
                     urlFor = { fileId -> manifest.urlFor(fileId, prefs.sourceTemplate) },
                 )
+                val testPack = if (showSourceField) loadTestPack(app, prefs, root) else null
                 AmiVoiceController(
                     manifest = manifest,
                     installer = installer,
@@ -266,7 +309,7 @@ class AmiVoiceController(
                                     },
                                 ).play(amiSentences("Chào bạn! Hôm nay thế nào?"))
                             }
-                            val line = report.summary()
+                            val line = (if (prefs.packVariant == PACK_INT8_TEST && testPack != null) "[int8] " else "") + report.summary()
                             Log.i(TAG, line)
                             line
                         } finally {
@@ -275,6 +318,7 @@ class AmiVoiceController(
                     },
                     preloadRun = { AmiEngines.preload(app) },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                    testPack = testPack,
                 )
             } catch (error: Exception) {
                 Log.e(TAG, "offline voice pack is unavailable", error)
@@ -282,6 +326,24 @@ class AmiVoiceController(
             }
         }
     }
+}
+
+/** Debug builds ship ami/pack_manifest_int8_test.json; release has no such asset. */
+private fun loadTestPack(app: Context, prefs: SharedPrefsAmiVoicePreferences, v1Root: File): AmiTestPack? {
+    val json = runCatching {
+        app.assets.open("ami/pack_manifest_int8_test.json").bufferedReader().use { it.readText() }
+    }.getOrNull() ?: return null
+    val manifest = AmiPackManifestParser.parse(json)
+    val root = File(app.filesDir, AMI_INT8_TEST_DIR)
+    root.mkdirs()
+    val installer = PackInstaller(
+        root = root,
+        manifest = manifest,
+        transport = HttpPackTransport(),
+        urlFor = { fileId -> manifest.urlFor(fileId, prefs.sourceTemplate) },
+        seedFrom = File(v1Root, "installed"),
+    )
+    return AmiTestPack(manifest, installer)
 }
 
 private fun Context.isOnWifi(): Boolean {

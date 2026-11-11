@@ -29,6 +29,7 @@ class PackInstaller(
     private val transport: PackTransport,
     private val urlFor: (String) -> String,
     private val chunkBytes: Int = 64 * 1024,
+    private val seedFrom: File? = null,
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
@@ -46,6 +47,16 @@ class PackInstaller(
     fun installedLooksCorrupt(): Boolean {
         if (verifiedInstalled()) return false
         return installed.isDirectory && installed.listFiles()?.isNotEmpty() == true
+    }
+
+    /** Bytes of this pack that an installed sibling pack already holds with the same name and size. */
+    fun seedableBytes(): Long {
+        val seed = seedFrom ?: return 0L
+        if (!File(seed, READY).isFile) return 0L
+        return manifest.installedFiles.filter { file ->
+            val source = File(seed, file.name)
+            source.isFile && source.length() == file.size
+        }.sumOf { it.size }
     }
 
     fun incomingBytes(): Long {
@@ -74,6 +85,7 @@ class PackInstaller(
             return InstallResult.Cancelled
         }
         incoming.mkdirs()
+        seedIncoming()
         var completed = 0L
         val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
         for (item in manifest.items) {
@@ -96,6 +108,30 @@ class PackInstaller(
             ItemStep.Cancelled -> InstallResult.Cancelled
             ItemStep.Paused -> InstallResult.Paused
             is ItemStep.Done -> publish()
+        }
+    }
+
+    /**
+     * Links (or copies) files a sibling install already has with the same name
+     * and size, so a test pack only downloads what changed. Every seeded file
+     * still goes through the normal sha256 checks.
+     */
+    private fun seedIncoming() {
+        val seed = seedFrom ?: return
+        if (!File(seed, READY).isFile) return
+        for (file in manifest.installedFiles) {
+            val source = File(seed, file.name)
+            val dest = File(incoming, file.name)
+            if (!source.isFile || source.length() != file.size || dest.exists()) continue
+            val linked = runCatching {
+                java.nio.file.Files.createLink(dest.toPath(), source.toPath())
+                true
+            }.getOrDefault(false)
+            if (!linked) {
+                runCatching { source.copyTo(dest, overwrite = true) }.onFailure { dest.delete() }
+            }
+            val parts = manifest.items.filterIsInstance<PackWorkItem.Part>().filter { it.ofName == file.name }
+            if (parts.isNotEmpty() && dest.length() == file.size) writePartCount(file.name, parts.size)
         }
     }
 

@@ -211,6 +211,90 @@ class AmiPackTest {
     }
 
     @Test
+    fun debugInt8Manifest_changesOnlyTheDecodeGraph() {
+        val v1 = AmiPackManifestParser.parse(File("src/main/assets/ami/pack_manifest.json").readText())
+        val int8 = AmiPackManifestParser.parse(File("src/debug/assets/ami/pack_manifest_int8_test.json").readText())
+        assertEquals("app_offline_pack_int8_test", int8.version)
+        assertEquals(v1.urlTemplate, int8.urlTemplate)
+        assertEquals(v1.installedFiles.map { it.name }, int8.installedFiles.map { it.name })
+        val changed = int8.installedFiles.filter { file -> v1.installedFiles.none { it == file } }
+        assertEquals(listOf("vieneu_decode_step.onnx"), changed.map { it.name })
+        assertEquals(117_179_199L, changed.single().size)
+        val decodeParts = int8.items.filterIsInstance<PackWorkItem.Part>().filter { it.ofName == "vieneu_decode_step.onnx" }
+        assertEquals(listOf(1, 2), decodeParts.map { it.index })
+        assertTrue(decodeParts.all { it.size < 100L * 1024L * 1024L })
+        val v1Ids = v1.items.map { it.fileId }.toSet()
+        val newItems = int8.items.filter { it.fileId !in v1Ids }
+        assertEquals(decodeParts.map { it.fileId }, newItems.map { it.fileId })
+        assertFalse(File("src/main/assets/ami/pack_manifest_int8_test.json").exists())
+    }
+
+    @Test
+    fun installer_seedsUnchangedFilesFromTheSiblingPack() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        val v1Root = tempRoot()
+        val v1 = PackInstaller(v1Root, manifest, MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)), urlFor = { id -> "https://pack.test/?id=$id" })
+        assertEquals(InstallResult.Installed, v1.install(DownloadControl(), onProgress = { _, _ -> }))
+        val empty = MapTransport(mutableMapOf())
+        val sibling = PackInstaller(tempRoot(), manifest, empty, urlFor = { id -> "https://pack.test/?id=$id" }, seedFrom = File(v1Root, "installed"))
+        assertEquals(manifest.installedFiles.sumOf { it.size }, sibling.seedableBytes())
+        assertEquals(InstallResult.Installed, sibling.install(DownloadControl(), onProgress = { _, _ -> }))
+        assertTrue(sibling.verifiedInstalled())
+        sibling.deleteAll()
+        assertTrue(v1.verifiedInstalled())
+        assertEquals(whole.toList(), File(v1Root, "installed/whole.bin").readBytes().toList())
+    }
+
+    @Test
+    fun controller_switchesToTheInt8TestPackAndBack() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val v1Root = tempRoot()
+            val v1 = PackInstaller(v1Root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
+            val testManifest = manifest.copy(version = "int8-test")
+            val test = AmiTestPack(
+                testManifest,
+                PackInstaller(tempRoot(), testManifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }, seedFrom = File(v1Root, "installed")),
+            )
+            val prefs = MemoryAmiPrefs()
+            var closed = 0
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = v1,
+                preferences = prefs,
+                onWifi = { true },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = true,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+                testPack = test,
+                closeEngines = { closed += 1 },
+            )
+            controller.startDownload()
+            assertTrue(controller.state.value.packReady)
+            assertTrue(controller.state.value.showTestPack)
+            assertFalse(controller.state.value.testPackSelected)
+            controller.selectTestPack(true)
+            assertEquals(PACK_INT8_TEST, prefs.packVariant)
+            assertTrue(controller.state.value.testPackSelected)
+            assertFalse(controller.state.value.packReady)
+            controller.startDownload()
+            assertTrue(controller.state.value.packReady)
+            controller.selectTestPack(false)
+            assertEquals(PACK_V1, prefs.packVariant)
+            assertTrue(controller.state.value.packReady)
+            assertEquals(2, closed)
+        }
+    }
+
+    @Test
     fun liveDrive_tokenizerMatchesManifest_andPartRangeReturnsOctetStream() {
         // Optional. verify.sh treats a JUnit skip as a failure, so CI (env unset) returns
         // without contacting Drive. Run with AMI_PACK_LIVE=1 to exercise the public folder.
@@ -298,4 +382,5 @@ private class MemoryAmiPrefs : AmiVoicePreferences {
     override var voice: AmiVoiceChoice = AmiVoiceChoice.SYSTEM
     override var wifiOnly: Boolean = true
     override var sourceTemplate: String = ""
+    override var packVariant: String = PACK_V1
 }

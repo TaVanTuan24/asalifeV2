@@ -8,7 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 data class AmiSentenceTiming(
     val text: String,
@@ -42,6 +41,11 @@ class AmiStageTiming {
     var codecMs: Long = 0L
     var postMs: Long = 0L
 
+    /** Live progress the engine updates before each streamed slice. */
+    @Volatile var liveFrames: Int = 0
+    @Volatile var liveElapsedMs: Long = 0L
+    @Volatile var estimatedFrames: Int = 0
+
     fun breakdown(): String {
         val per = if (steps > 0) arMs / steps else 0L
         return "Prefill $prefillMs · AR $arMs (${steps} bước, $per ms/bước) · Codec $codecMs · C4 $postMs"
@@ -51,35 +55,39 @@ class AmiStageTiming {
 class AmiSentenceFailure(val index: Int, cause: Exception) : Exception(cause.message, cause)
 
 /**
- * Synthesizes one sentence ahead of playback. Each finished sentence is
- * loudness-matched to the fixed C4 target. When the engine streams partial
- * PCM, the first slice uses a cheaper C4 pass so playback can start sooner;
- * later slices reuse that slice's gain so the level does not pump.
+ * Synthesizes sentences and streams them to the player through a jitter
+ * buffer. A slice is only released once the audio already queued plus the
+ * held slices cover the time the rest of the sentence still needs to be
+ * generated, so a phone slower than realtime waits a little before a
+ * sentence instead of stuttering inside it. The first slice uses a cheaper
+ * C4 pass; later slices reuse its gain so the level does not pump.
  */
 class AmiSentencePlayer(
     private val synthesize: (String, () -> Boolean) -> FloatArray,
     private val player: PcmPlayer,
     private val cancelled: AtomicBoolean,
     private val streamSynthesize: ((String, () -> Boolean, (FloatArray) -> Unit, AmiStageTiming) -> FloatArray)? = null,
+    private val clock: () -> Long = System::nanoTime,
 ) {
     suspend fun play(sentences: List<String>): AmiSpeakReport = coroutineScope {
-        val queue = Channel<FloatArray>(capacity = 8)
+        val queue = Channel<FloatArray>(capacity = Channel.UNLIMITED)
         val timings = ArrayList<AmiSentenceTiming>()
         val firstAudio = AtomicLong(-1L)
-        val started = System.nanoTime()
+        val started = clock()
         val playback = launch(Dispatchers.IO) {
             for (audio in queue) {
                 if (cancelled.get()) continue
-                firstAudio.compareAndSet(-1L, (System.nanoTime() - started) / 1_000_000L)
+                firstAudio.compareAndSet(-1L, (clock() - started) / 1_000_000L)
                 player.write(audio, C4FinalProcessor.SAMPLE_RATE)
             }
         }
+        val buffer = JitterBuffer(clock)
         var failure: AmiSentenceFailure? = null
         try {
             for ((index, sentence) in sentences.withIndex()) {
                 if (cancelled.get()) break
                 try {
-                    val synthStarted = System.nanoTime()
+                    val synthStarted = clock()
                     val stages = AmiStageTiming()
                     var postMs = 0L
                     var streamedSamples = 0
@@ -90,24 +98,20 @@ class AmiSentencePlayer(
                     val raw = if (streamer != null) {
                         streamer(sentence, { cancelled.get() }, { pcm ->
                             if (cancelled.get() || pcm.isEmpty()) return@streamer
-                            val t0 = System.nanoTime()
+                            val t0 = clock()
                             val audio: FloatArray
                             if (firstSlice) {
                                 firstSlice = false
-                                audio = amiPlaybackChunk(
-                                    pcm,
-                                    fadeIn = fadeInFirst,
-                                    fadeOut = false,
-                                    pad = false,
-                                    fast = true,
-                                )
+                                audio = amiPlaybackChunk(pcm, fadeIn = fadeInFirst, fadeOut = false, pad = false, fast = true)
                                 followGain = matchedGain(pcm, audio)
                             } else {
                                 audio = applyGain(pcm, followGain)
                             }
-                            postMs += (System.nanoTime() - t0) / 1_000_000L
+                            postMs += (clock() - t0) / 1_000_000L
                             streamedSamples += pcm.size
-                            if (audio.isNotEmpty()) runBlocking { queue.send(audio) }
+                            buffer.hold(audio)
+                            val need = amiLeadNeededMs(stages.liveFrames, stages.liveElapsedMs, stages.estimatedFrames)
+                            if (buffer.queuedMs() + buffer.heldMs() >= need) buffer.release { queue.trySend(it) }
                         }, stages)
                     } else {
                         synthesize(sentence) { cancelled.get() }
@@ -115,14 +119,15 @@ class AmiSentencePlayer(
                     if (cancelled.get()) break
                     if (streamedSamples == 0) {
                         if (raw.isEmpty()) break
-                        val t0 = System.nanoTime()
+                        val t0 = clock()
                         val audio = amiPlaybackChunk(raw, fadeIn = fadeInFirst, fadeOut = false, pad = false)
-                        postMs += (System.nanoTime() - t0) / 1_000_000L
-                        if (audio.isNotEmpty()) queue.send(audio)
+                        postMs += (clock() - t0) / 1_000_000L
+                        buffer.hold(audio)
                         streamedSamples = raw.size
                     }
+                    buffer.release { queue.trySend(it) }
                     stages.postMs = postMs
-                    val synthMillis = (System.nanoTime() - synthStarted) / 1_000_000L
+                    val synthMillis = (clock() - synthStarted) / 1_000_000L
                     val audioMillis = streamedSamples * 1000L / C4FinalProcessor.SAMPLE_RATE
                     timings += AmiSentenceTiming(sentence, synthMillis, audioMillis, stages.breakdown())
                 } catch (cancelledError: CancellationException) {
@@ -138,6 +143,57 @@ class AmiSentencePlayer(
         playback.join()
         failure?.let { throw it }
         AmiSpeakReport(firstAudio.get(), timings.toList())
+    }
+}
+
+/**
+ * Audio lead (ms) that must already be queued before releasing more of a
+ * sentence: the remaining frames times how much slower than realtime each
+ * frame is being produced, plus a fixed margin. Zero deficit means the
+ * phone keeps up and only the margin is needed.
+ */
+internal fun amiLeadNeededMs(framesDone: Int, elapsedMs: Long, estimatedFrames: Int): Long {
+    if (framesDone <= 0) return LEAD_MARGIN_MS
+    val perFrame = elapsedMs.toDouble() / framesDone
+    val deficit = (perFrame * 1.1 - FRAME_MS).coerceAtLeast(0.0)
+    val remaining = (estimatedFrames - framesDone).coerceAtLeast(MIN_REMAINING_FRAMES)
+    return LEAD_MARGIN_MS + (remaining * deficit).toLong()
+}
+
+private const val FRAME_MS = 80.0
+private const val LEAD_MARGIN_MS = 120L
+private const val MIN_REMAINING_FRAMES = 4
+
+/** Holds processed slices and tracks how much released audio is still queued. */
+internal class JitterBuffer(private val clock: () -> Long) {
+    private val held = ArrayList<FloatArray>()
+    private var heldSamples = 0
+    private var scheduledEnd = 0L
+
+    fun hold(audio: FloatArray) {
+        if (audio.isEmpty()) return
+        held += audio
+        heldSamples += audio.size
+    }
+
+    fun heldMs(): Long = heldSamples * 1000L / C4FinalProcessor.SAMPLE_RATE
+
+    fun queuedMs(): Long = ((scheduledEnd - clock()) / 1_000_000L).coerceAtLeast(0L)
+
+    fun release(send: (FloatArray) -> Unit) {
+        if (held.isEmpty()) return
+        val now = clock()
+        val start = if (scheduledEnd > now) scheduledEnd else now
+        scheduledEnd = start + heldSamples * 1_000_000_000L / C4FinalProcessor.SAMPLE_RATE
+        val merged = FloatArray(heldSamples)
+        var at = 0
+        for (piece in held) {
+            piece.copyInto(merged, at)
+            at += piece.size
+        }
+        held.clear()
+        heldSamples = 0
+        send(merged)
     }
 }
 

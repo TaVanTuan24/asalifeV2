@@ -126,4 +126,55 @@ class AmiTextTest {
 
     private fun resource(name: String): String =
         javaClass.classLoader.getResourceAsStream(name)!!.bufferedReader().readText()
+
+    @Test
+    fun leadNeeded_growsWhenThePhoneIsSlowerThanRealtime() {
+        assertEquals(120L, amiLeadNeededMs(4, 240, 10))
+        val slow = amiLeadNeededMs(4, 400, 40)
+        assertTrue(slow > 400L, "slow=$slow")
+        assertEquals(120L, amiLeadNeededMs(0, 0, 10))
+        assertTrue(amiLeadNeededMs(40, 4_000, 40) >= 120L)
+    }
+
+    @Test
+    fun jitterBuffer_tracksQueuedAudio() {
+        var now = 0L
+        val buffer = JitterBuffer { now }
+        buffer.hold(FloatArray(48_000))
+        assertEquals(1_000L, buffer.heldMs())
+        val sent = ArrayList<FloatArray>()
+        buffer.release { sent += it }
+        assertEquals(0L, buffer.heldMs())
+        assertEquals(1_000L, buffer.queuedMs())
+        now = 400_000_000L
+        assertEquals(600L, buffer.queuedMs())
+        buffer.hold(FloatArray(24_000))
+        buffer.release { sent += it }
+        assertEquals(1_100L, buffer.queuedMs())
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun estimatedFrames_tracksSyllables() {
+        assertTrue(estimatedFrames("tɕaːw2 ɓaːn6!") in 8..14)
+        assertTrue(estimatedFrames("hom1 naj1 tʰe5 naːw2?") in 13..20)
+    }
+
+    @Test
+    fun codecStreamSpec_readsTheStateLinks() {
+        val json = """
+            {"streaming_decode": {"batch_size": 1,
+              "transformer_offsets": [{"input_name": "t0", "output_name": "t0o", "shape": [1], "dtype": "int32"}],
+              "attention_caches": [{"offset_input_name": "o0", "offset_output_name": "o0o", "offset_shape": [1],
+                "cached_keys_input_name": "k0", "cached_keys_output_name": "k0o",
+                "cached_values_input_name": "v0", "cached_values_output_name": "v0o",
+                "cached_positions_input_name": "p0", "cached_positions_output_name": "p0o",
+                "cache_shape": [1, 4, 500, 64], "positions_shape": [1, 500]}]}}
+        """.trimIndent()
+        val spec = CodecStreamSpec.read(json)
+        assertEquals(listOf("t0", "o0", "k0", "v0", "p0"), spec.inputs.map { it.name })
+        assertEquals(-1, spec.inputs.single { it.name == "p0" }.fill)
+        assertTrue(spec.inputs.single { it.name == "k0" }.isFloat)
+        assertEquals("k0o", spec.links.toMap()["k0"])
+    }
 }

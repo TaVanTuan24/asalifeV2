@@ -41,6 +41,8 @@ data class AmiVoiceUiState(
     val sourceTemplate: String,
     val showBenchmark: Boolean = false,
     val benchmarkResult: String? = null,
+    val showTestPack: Boolean = false,
+    val testPackSelected: Boolean = false,
 )
 
 interface AmiVoiceSettings {
@@ -54,6 +56,7 @@ interface AmiVoiceSettings {
     fun selectVoice(choice: AmiVoiceChoice)
     fun setSourceTemplate(template: String)
     fun benchmark() {}
+    fun selectTestPack(enabled: Boolean) {}
     fun preload() {}
 }
 

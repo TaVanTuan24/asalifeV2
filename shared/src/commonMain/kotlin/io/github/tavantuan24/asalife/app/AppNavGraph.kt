@@ -549,6 +549,7 @@ fun AppNavGraph(
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
                         onAmiPreload = { amiSettings?.preload() },
+                        onAmiTestPack = { amiSettings?.selectTestPack(it) },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -601,6 +602,7 @@ fun AppNavGraph(
                         onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
                         onAmiBenchmark = { amiSettings?.benchmark() },
                         onAmiPreload = { amiSettings?.preload() },
+                        onAmiTestPack = { amiSettings?.selectTestPack(it) },
                     )
                 }
                 }
