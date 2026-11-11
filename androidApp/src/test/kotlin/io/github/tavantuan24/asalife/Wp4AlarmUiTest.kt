@@ -1,10 +1,12 @@
 package io.github.tavantuan24.asalife
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -15,25 +17,23 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
-import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.feature.alarm.AlarmEditScreen
+import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.feature.alarm.AlarmRingingScreen
-import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
-import io.github.tavantuan24.asalife.feature.alarm.ExactAlarmConsentScreen
-import io.github.tavantuan24.asalife.feature.alarm.FullScreenIntentConsentScreen
 import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
-import io.github.tavantuan24.asalife.fixtures.wp4AlarmInvalid
-import io.github.tavantuan24.asalife.fixtures.wp4AlarmNumeric
-import io.github.tavantuan24.asalife.fixtures.wp4AlarmsEmpty
-import io.github.tavantuan24.asalife.fixtures.wp4AlarmsLimited
-import io.github.tavantuan24.asalife.fixtures.wp4AlarmsReady
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,76 +42,175 @@ class Wp4AlarmUiTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @After
+    fun tearDown() {
+        RuntimeEnvironment.setFontScale(1f)
+        runCatching { composeRule.activityRule.scenario.close() }
+        ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().deleteDatabaseDir()
+    }
+
     @Test
     fun dialAndNumericInput_editTheSame24HourDraft() {
-        showEditor(wp4AlarmNumeric())
+        composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
         composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
         composeRule.onNodeWithTag("alarm_hour_input").assertIsDisplayed()
         composeRule.onNodeWithTag("alarm_minute_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("alarm_hour_input").performTextReplacement("24")
+        composeRule.onNodeWithTag("alarm_minute_input").performTextReplacement("6")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("alarm_save_error")
+        composeRule.wp4Live("alarm_save_error")
+        assertEquals(0, composeRule.wp4Alarms().size)
         composeRule.onNodeWithTag("alarm_time_dial_mode").performClick()
         composeRule.onNodeWithTag("alarm_time_dial").assertIsDisplayed()
-        showEditor(wp4AlarmInvalid())
         composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
-        composeRule.onNodeWithText("Nhập giờ theo dạng 08:30.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("alarm_hour_input").performTextReplacement("07")
+        composeRule.onNodeWithTag("alarm_minute_input").performTextReplacement("00")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("consent_decline")
+        assertEquals(0, composeRule.wp4Alarms().size)
     }
 
     @Test
     fun createDeclineExact_saveEditAndConfirmedDelete_preserveOneRow() {
-        showList(wp4AlarmsReady())
-        composeRule.onAllNodesWithTag("delete_school").assertCountEquals(0)
-        composeRule.onNodeWithTag("alarm_school").assertIsDisplayed()
-        composeRule.onNodeWithTag("toggle_school").assertIsOn()
-        showEditor(wp4AlarmNumeric().copy(creating = false, deleteConfirmationOpen = false))
-        composeRule.onNodeWithTag("delete_alarm").performScrollTo().assertIsDisplayed()
+        composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithTag("alarm_label").performTextReplacement("Dậy đi học")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("consent_decline")
+        composeRule.onNodeWithTag("consent_decline").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithText("Dậy đi học").assertIsDisplayed()
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("add_alarm")
+        val stored = composeRule.wp4Alarms().single()
+        assertEquals("Dậy đi học", stored.label)
+        composeRule.onNodeWithTag("alarm_" + stored.id).performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithTag("alarm_label").performTextReplacement("Đã sửa")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("add_alarm")
+        val edited = composeRule.wp4Alarms().single()
+        assertEquals(stored.id, edited.id)
+        assertEquals("Đã sửa", edited.label)
+        composeRule.onNodeWithTag("alarm_" + edited.id).performClick()
+        composeRule.onNodeWithTag("delete_alarm").performClick()
+        composeRule.onNodeWithTag("confirm_delete_alarm").performClick()
+        composeRule.wp4IdleUntil("alarm_empty")
+        assertEquals(0, composeRule.wp4Alarms().size)
     }
 
     @Test
     fun editorConsentAndSystemReturn_keepDraftAndActualPermission() {
-        showConsent()
-        composeRule.onNodeWithTag("consent_allow").assertIsDisplayed()
-        composeRule.onNodeWithTag("consent_decline").assertIsDisplayed()
-        composeRule.onNodeWithTag("consent_back").assertIsDisplayed()
-        composeRule.onNodeWithText("Dùng gần đúng").assertIsDisplayed()
+        composeRule.wp4OpenAlarms()
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("alarm_label")
+        composeRule.onNodeWithTag("alarm_label").performTextReplacement("Nháp")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("consent_allow")
+        composeRule.onNodeWithTag("consent_back").performClick()
+        composeRule.wp4IdleUntil("alarm_label")
+        composeRule.onNodeWithText("Nháp").assertIsDisplayed()
+        assertEquals(0, composeRule.wp4Alarms().size)
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("consent_decline")
+        composeRule.onNodeWithTag("consent_decline").performClick()
+        composeRule.wp4IdleUntil("alarm_label")
+        assertEquals(0, composeRule.wp4Alarms().size)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.wp4IdleUntil("alarm_label")
+        composeRule.onNodeWithText("Nháp").assertIsDisplayed()
+        assertEquals(0, composeRule.wp4Alarms().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("consent_allow").fetchSemanticsNodes().size)
     }
 
     @Test
     fun capabilityCard_hasFourTruthfulRowsAndSecondaryActions() {
-        showList(wp4AlarmsLimited())
-        composeRule.onNodeWithText("Báo thức hiện có thể trễ.").assertIsDisplayed()
+        composeRule.wp4OpenAlarms()
+        assertEquals(0, composeRule.onAllNodesWithTag("consent_allow").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("alarm_status_toggle").performClick()
         composeRule.waitForIdle()
-        assertTrue(composeRule.onAllNodesWithTag("open_exact_consent").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithTag("alarm_notifications_action").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithTag("open_fullscreen_consent").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithTag("alarm_battery_action").fetchSemanticsNodes().isNotEmpty())
+        listOf("open_exact_consent", "alarm_notifications_action", "open_fullscreen_consent", "alarm_battery_action").forEach {
+            composeRule.onNodeWithTag(it).assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("open_exact_consent").performClick()
+        composeRule.wp4IdleUntil("consent_decline")
+        composeRule.onNodeWithTag("consent_back").performClick()
+        composeRule.wp4IdleUntil("add_alarm")
+        assertEquals(0, composeRule.wp4Alarms().size)
     }
 
     @Test
     fun rowSwitch_doesNotOpenEditor_andStateIsNotColorOnly() {
-        showList(wp4AlarmsReady())
-        composeRule.onNodeWithTag("toggle_school").assertIsOn()
-        composeRule.onNodeWithTag("toggle_rest").assertIsOff()
+        composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("consent_decline")
+        composeRule.onNodeWithTag("consent_decline").performClick()
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("add_alarm")
+        val id = composeRule.wp4Alarms().single().id
+        composeRule.onNodeWithTag("toggle_" + id).assertIsOn()
         composeRule.onNodeWithText("Bật").assertIsDisplayed()
+        composeRule.wp4Complete("toggle_" + id)
+        composeRule.wp4Complete("add_alarm")
+        val toggle = composeRule.onNodeWithTag("toggle_" + id).getUnclippedBoundsInRoot()
+        val add = composeRule.onNodeWithTag("add_alarm").getUnclippedBoundsInRoot()
+        assertFalse(toggle.bottom > add.top && add.bottom > toggle.top && toggle.right > add.left && add.right > toggle.left)
+        composeRule.onNodeWithTag("toggle_" + id).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("toggle_" + id).assertIsOff()
         composeRule.onNodeWithText("Tắt").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("delete_school").assertCountEquals(0)
+        assertEquals(0, composeRule.onAllNodesWithTag("save_alarm").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("delete_" + id).fetchSemanticsNodes().size)
+        assertEquals(false, composeRule.wp4Alarms().single().enabled)
     }
 
     @Test
     fun alarmErrorsAndLimit_keepDraftAndStoredData() {
-        showEditor(wp4AlarmInvalid())
-        composeRule.onNodeWithTag("alarm_save_error").performScrollTo().assertIsDisplayed()
-        showList(wp4AlarmsEmpty().copy(message = "limit"))
+        composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
+        composeRule.onNodeWithTag("alarm_label").performTextReplacement("Giữ")
+        composeRule.onNodeWithTag("alarm_hour_input").performTextReplacement("24")
+        composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.wp4IdleUntil("alarm_save_error")
+        composeRule.wp4Live("alarm_save_error")
+        composeRule.onNodeWithText("Giữ").assertIsDisplayed()
+        assertEquals(0, composeRule.wp4Alarms().size)
+        composeRule.onNodeWithTag("time_back").performClick()
+        composeRule.wp4IdleUntil("alarm_discard")
+        composeRule.onNodeWithTag("alarm_discard").performClick()
+        composeRule.wp4IdleUntil("add_alarm")
+        composeRule.wp4SeedAlarms(10)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.wp4OpenAlarms()
+        assertEquals(10, composeRule.wp4Alarms().size)
         composeRule.onNodeWithText("Bạn đã có 10 báo thức. Sửa hoặc xóa một báo thức để thêm giờ mới.").assertIsDisplayed()
+        composeRule.onNodeWithTag("add_alarm").assertIsNotEnabled()
+        assertEquals(0, composeRule.onAllNodesWithTag("save_alarm").fetchSemanticsNodes().size)
+        assertEquals(10, composeRule.wp4Alarms().size)
     }
 
     @Test
     fun ringingCompactAt200_hasVisibleStopSnoozeAndFullClock() {
-        showRing(RingingUiState("wp4-ring", "00:00", "Dậy đi học", 1, true, false))
-        composeRule.onNodeWithTag("ringing_clock").assertIsDisplayed()
-        composeRule.onNodeWithTag("dismiss_alarm").assertIsDisplayed()
-        composeRule.onNodeWithTag("snooze_alarm").assertIsDisplayed()
-        val stop = composeRule.onNodeWithTag("dismiss_alarm").getUnclippedBoundsInRoot()
-        assertTrue(stop.bottom - stop.top >= 48.dp)
+        listOf("w360dp-h640dp-mdpi" to "dismiss_alarm", "w411dp-h891dp-mdpi" to "dismiss_alarm", "w640dp-h360dp-land-mdpi" to "dismiss_alarm").forEach { (qualifiers, _) ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(2f)
+            showRing(RingingUiState("wp4-ring", "00:00", "Dậy đi học", 1, true, false))
+            composeRule.onNodeWithTag("ringing_clock").assertIsDisplayed()
+            composeRule.wp4Complete("dismiss_alarm", minHeight = 48.dp)
+            composeRule.wp4Complete("snooze_alarm", minHeight = 48.dp)
+        }
     }
 
     @Test
@@ -121,63 +220,58 @@ class Wp4AlarmUiTest {
         composeRule.onAllNodesWithText("Khám riêng tư").assertCountEquals(0)
         showRing(RingingUiState(null, "", "", 0, false, true))
         composeRule.onNodeWithTag("ringing_ended").assertIsDisplayed()
-        composeRule.onNodeWithTag("ringing_close").assertIsDisplayed()
+        composeRule.wp4Complete("ringing_close")
         composeRule.onAllNodesWithTag("dismiss_alarm").assertCountEquals(0)
         composeRule.onAllNodesWithTag("snooze_alarm").assertCountEquals(0)
     }
 
     @Test
     fun alarmAndConsentAtFontScales_have48DpTargetsAndUncutActions() {
-        showConsent()
-        val allow = composeRule.onNodeWithTag("consent_allow").getUnclippedBoundsInRoot()
-        val decline = composeRule.onNodeWithTag("consent_decline").getUnclippedBoundsInRoot()
-        assertTrue(allow.bottom - allow.top >= 48.dp)
-        assertTrue(decline.bottom - decline.top >= 48.dp)
-        showFull()
-        composeRule.onNodeWithTag("fullscreen_allow").assertIsDisplayed()
-        composeRule.onNodeWithTag("fullscreen_decline").assertIsDisplayed()
+        listOf(360, 411).forEach { width ->
+            listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
+                RuntimeEnvironment.setQualifiers("w" + width + "dp-h800dp-mdpi")
+                RuntimeEnvironment.setFontScale(scale)
+                composeRule.activityRule.scenario.recreate()
+                composeRule.wp4OpenAlarms()
+                composeRule.onNodeWithTag("alarm_status_toggle").performClick()
+                composeRule.onNodeWithTag("open_exact_consent").performClick()
+                composeRule.wp4IdleUntil("consent_allow")
+                composeRule.wp4Complete("consent_allow")
+                composeRule.wp4Complete("consent_decline")
+                composeRule.wp4Complete("consent_back", minWidth = 48.dp)
+            }
+        }
     }
 
     @Test
     fun plannerShortcutsAndColdRestore_keepCorrectSectionAndSingleEntry() {
-        showList(wp4AlarmsReady())
-        composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
-        composeRule.onNodeWithText("Báo thức tiếp theo").assertIsDisplayed()
-    }
-
-    private fun showList(state: io.github.tavantuan24.asalife.feature.alarm.AlarmsUiState) {
-        composeRule.activity.setContent {
-            AsaV2Theme {
-                AlarmsScreen(state, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
-            }
+        runBlocking {
+            val database = composeRule.wp4App().ownedContainer.database
+            val id = database.profileDao().findProfile()!!.id
+            database.settingsDao().setPlannerSection(id, "Alarms")
+            database.settingsDao().setScheduleView(id, "Week")
         }
-        composeRule.waitForIdle()
-    }
-
-    private fun showEditor(state: io.github.tavantuan24.asalife.feature.alarm.AlarmsUiState) {
-        composeRule.activity.setContent {
-            AsaV2Theme { AlarmEditScreen(state, {}, {}, {}, {}, {}, Modifier.fillMaxSize()) }
-        }
-        composeRule.waitForIdle()
-    }
-
-    private fun showConsent() {
-        composeRule.activity.setContent {
-            AsaV2Theme { ExactAlarmConsentScreen({}, {}, {}, Modifier.fillMaxSize()) }
-        }
-        composeRule.waitForIdle()
-    }
-
-    private fun showFull() {
-        composeRule.activity.setContent {
-            AsaV2Theme { FullScreenIntentConsentScreen({}, {}, {}, Modifier.fillMaxSize()) }
-        }
-        composeRule.waitForIdle()
+        composeRule.wp4OpenPlannerFromTab()
+        composeRule.wp4IdleUntil("planner_alarms")
+        composeRule.onNodeWithTag("planner_alarms").assertIsSelected()
+        composeRule.wp4IdleUntil("add_alarm")
+        composeRule.onNodeWithTag("tab_home").performClick()
+        composeRule.wp4OpenSchedule()
+        composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
+        composeRule.onNodeWithTag("schedule_view_week").assertIsSelected()
+        assertEquals(1, composeRule.wp4Routes<Planner>())
+        composeRule.activityRule.scenario.recreate()
+        composeRule.wp4IdleUntil("schedule_root")
+        composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
+        composeRule.onNodeWithTag("schedule_view_week").assertIsSelected()
+        assertEquals(1, composeRule.wp4Routes<Planner>())
     }
 
     private fun showRing(state: RingingUiState) {
         composeRule.activity.setContent {
-            AsaV2Theme { AlarmRingingScreen(state, {}, {}, {}, Modifier.fillMaxSize()) }
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
+                AlarmRingingScreen(state, {}, {}, {}, Modifier.fillMaxSize())
+            }
         }
         composeRule.waitForIdle()
     }
