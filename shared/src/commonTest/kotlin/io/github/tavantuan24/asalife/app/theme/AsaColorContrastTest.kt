@@ -7,6 +7,7 @@ import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.tavantuan24.asalife.app.wp3TabColors
 
 class AsaColorContrastTest {
     @Test
@@ -119,12 +120,15 @@ class AsaColorContrastTest {
         val pressed = installedRippleAlpha("getPressedAlpha")
         val focused = installedRippleAlpha("getFocusedAlpha")
         listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
-            assertEquals(1f, scheme.surface.alpha)
-            assertEquals(1f, scheme.background.alpha)
-            text(scheme.onSurface, scheme.surface, "selected tab label")
-            text(scheme.onSurfaceVariant, scheme.surface, "unselected tab label")
-            nonText(scheme.primary, scheme.primaryContainer, "selected tab check")
-            nonText(scheme.primary, scheme.surface, "selected tab border")
+            val tabs = wp3TabColors(scheme)
+            assertEquals(1f, tabs.bar.alpha)
+            assertEquals(1f, tabs.badge.alpha)
+            assertEquals(1f, tabs.indicator.alpha)
+            text(tabs.selectedLabel, tabs.bar, "selected tab label")
+            text(tabs.unselectedLabel, tabs.bar, "unselected tab label")
+            nonText(tabs.check, tabs.badge, "selected tab check")
+            nonText(tabs.border, tabs.badge, "selected tab border")
+            nonText(tabs.unselectedIcon, tabs.bar, "unselected tab icon")
             text(scheme.onPrimaryContainer, scheme.primaryContainer, "selected chip")
             text(scheme.onSurface, scheme.surface, "unselected chip")
             nonText(scheme.outline, scheme.surface, "chip outline")
