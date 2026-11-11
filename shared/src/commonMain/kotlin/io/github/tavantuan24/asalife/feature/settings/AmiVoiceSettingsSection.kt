@@ -229,11 +229,19 @@ fun AmiVoiceSettingsSection(
                 modifier = Modifier.fillMaxWidth().testTag("settings_ami_benchmark"),
             )
             state.benchmarkResult?.let { result ->
+                val parts = result.split(" — ", limit = 2)
                 Text(
-                    text = result,
-                    modifier = Modifier.testTag("settings_ami_benchmark_result"),
+                    text = parts[0],
+                    modifier = Modifier.fillMaxWidth().testTag("settings_ami_benchmark_result"),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (parts.size > 1) {
+                    Text(
+                        text = parts[1],
+                        modifier = Modifier.fillMaxWidth().testTag("settings_ami_benchmark_stages"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
         if (state.showSourceField) {

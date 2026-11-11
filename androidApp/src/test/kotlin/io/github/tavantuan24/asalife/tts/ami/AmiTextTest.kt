@@ -94,6 +94,16 @@ class AmiTextTest {
         assertTrue("Câu đầu 900 ms" in text)
         assertTrue("Prefill 40" in text)
         assertTrue("8 bước" in text)
+        assertTrue(" — " in text)
+    }
+
+    @Test
+    fun breakdownAlwaysListsTheStages() {
+        val empty = AmiStageTiming().breakdown()
+        assertTrue("Prefill 0" in empty)
+        assertTrue("AR 0 (0 bước, 0 ms/bước)" in empty)
+        assertTrue("Codec 0" in empty)
+        assertTrue("C4 0" in empty)
     }
 
     @Test

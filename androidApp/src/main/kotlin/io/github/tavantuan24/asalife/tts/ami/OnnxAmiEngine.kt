@@ -7,6 +7,8 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.util.Log
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -68,44 +70,42 @@ class OnnxAmiEngine private constructor(
         val history = Array(cfg.nVq) { ChannelWindow(64) }
         val frames = ArrayList<IntArray>()
         val limit = min(300, maxFrames(phonemes))
-        var emitted = 0
-        var codecMs = 0L
+        val decoder = if (onPcm != null) StreamingCodec(onPcm, cancelled) else null
         val arStarted = System.nanoTime()
-        for (step in 0 until limit) {
-            if (cancelled()) return FloatArray(0)
-            val frame = acousticFrame(hidden, history, random)
-            frames += frame.codes
-            if (onPcm != null && (frames.size == FIRST_STREAM_FRAMES || (frames.size > FIRST_STREAM_FRAMES && !frame.eos))) {
-                val t0 = System.nanoTime()
-                val pcm = decodeCodec(frames)
-                codecMs += elapsedMs(t0)
-                if (pcm.size > emitted) {
-                    onPcm(pcm.copyOfRange(emitted, pcm.size))
-                    emitted = pcm.size
+        try {
+            for (step in 0 until limit) {
+                if (cancelled()) return FloatArray(0)
+                val frame = acousticFrame(hidden, history, random)
+                frames += frame.codes
+                if (decoder != null && frames.size >= FIRST_STREAM_FRAMES) {
+                    decoder.submit(frames)
                 }
+                if (frame.eos) break
+                val slot = IntArray(cfg.nVq + 1) { cfg.audioPad }
+                slot[0] = cfg.speechStart
+                for (channel in frame.codes.indices) slot[channel + 1] = frame.codes[channel]
+                val stepEmbed = embed(arrayOf(slot), anchor)
+                val next = decode(stepEmbed, prompt.promptLength + step, pastK, pastV)
+                hidden = next.hidden
+                pastK = next.keys
+                pastV = next.values
             }
-            if (frame.eos) break
-            val slot = IntArray(cfg.nVq + 1) { cfg.audioPad }
-            slot[0] = cfg.speechStart
-            for (channel in frame.codes.indices) slot[channel + 1] = frame.codes[channel]
-            val stepEmbed = embed(arrayOf(slot), anchor)
-            val next = decode(stepEmbed, prompt.promptLength + step, pastK, pastV)
-            hidden = next.hidden
-            pastK = next.keys
-            pastV = next.values
+            timing?.arMs = elapsedMs(arStarted)
+            timing?.steps = frames.size
+            if (frames.isEmpty()) throw IllegalStateException("no audio frames")
+            Log.i(TAG, "ami frames=${frames.size} provider=$provider threads=$threads stream=${decoder != null}")
+            if (decoder != null) {
+                val (full, ms) = decoder.finish(frames)
+                timing?.codecMs = ms
+                return if (full.isNotEmpty()) full else decodeCodec(frames)
+            }
+            mark = System.nanoTime()
+            val full = decodeCodec(frames)
+            timing?.codecMs = elapsedMs(mark)
+            return full
+        } finally {
+            decoder?.close()
         }
-        timing?.arMs = (elapsedMs(arStarted) - codecMs).coerceAtLeast(0L)
-        timing?.steps = frames.size
-        if (frames.isEmpty()) throw IllegalStateException("no audio frames")
-        Log.i(TAG, "ami frames=${frames.size} provider=$provider threads=$threads")
-        mark = System.nanoTime()
-        val full = decodeCodec(frames)
-        codecMs += elapsedMs(mark)
-        timing?.codecMs = codecMs
-        if (onPcm != null && emitted > 0 && full.size > emitted) {
-            onPcm(full.copyOfRange(emitted, full.size))
-        }
-        return full
     }
 
     fun warmup() {
@@ -432,6 +432,76 @@ class OnnxAmiEngine private constructor(
     private class AcousticFrame(val codes: IntArray, val eos: Boolean)
     private class TensorCopy(val shape: LongArray, val data: FloatArray)
 
+    /**
+     * Runs [decodeCodec] on one worker so the AR loop can keep producing
+     * frames. Prefix-consistent decode_full lets each submitted snapshot
+     * emit only the newly decoded tail.
+     */
+    private inner class StreamingCodec(
+        private val onPcm: (FloatArray) -> Unit,
+        private val cancelled: () -> Boolean,
+    ) {
+        private val executor = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "ami-codec").apply { isDaemon = true }
+        }
+        private val lock = Any()
+        private var lastEmitted = 0
+        private var lastPcm = FloatArray(0)
+        private var codecNs = 0L
+        private var error: Exception? = null
+
+        fun submit(frames: List<IntArray>) {
+            val snapshot = ArrayList(frames)
+            synchronized(lock) { error?.let { throw it } }
+            executor.execute {
+                try {
+                    emit(snapshot)
+                } catch (thrown: Exception) {
+                    synchronized(lock) { if (error == null) error = thrown }
+                }
+            }
+        }
+
+        fun finish(frames: List<IntArray>): Pair<FloatArray, Long> {
+            if (frames.size < FIRST_STREAM_FRAMES) {
+                val t0 = System.nanoTime()
+                val pcm = decodeCodec(frames)
+                synchronized(lock) {
+                    codecNs += System.nanoTime() - t0
+                    lastPcm = pcm
+                }
+            }
+            executor.shutdown()
+            if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                executor.shutdownNow()
+            }
+            synchronized(lock) {
+                error?.let { throw it }
+                return lastPcm to codecNs / 1_000_000L
+            }
+        }
+
+        fun close() {
+            executor.shutdownNow()
+        }
+
+        private fun emit(frames: List<IntArray>) {
+            if (cancelled()) return
+            val t0 = System.nanoTime()
+            val pcm = decodeCodec(frames)
+            val dt = System.nanoTime() - t0
+            val start: Int
+            synchronized(lock) {
+                codecNs += dt
+                start = lastEmitted
+                if (pcm.size <= lastEmitted) return
+                lastEmitted = pcm.size
+                lastPcm = pcm
+            }
+            if (!cancelled()) onPcm(pcm.copyOfRange(start, pcm.size))
+        }
+    }
+
     companion object {
         private const val TAG = "AmiOnnx"
         internal const val FIRST_STREAM_FRAMES = 4
@@ -479,29 +549,35 @@ class OnnxAmiEngine private constructor(
             )
         }
 
-        private fun openSessions(
-            env: OrtEnvironment,
-            packDir: File,
-            threads: Int,
-            requested: String,
-        ): OpenedSessions {
+        private fun sessionOptions(threads: Int, requested: String): Pair<OrtSession.SessionOptions, String> {
             val options = OrtSession.SessionOptions()
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             options.addConfigEntry("session.intra_op.allow_spinning", "0")
             val provider = applyProvider(options, requested, threads)
-            val names = listOf(
+            return options to provider
+        }
+
+        private fun openSessions(
+            env: OrtEnvironment,
+            packDir: File,
+            threads: Int,
+            requested: String,
+        ): OpenedSessions {
+            val (backboneOptions, provider) = sessionOptions(threads, requested)
+            val (codecOptions, _) = sessionOptions(1, requested)
+            val backboneNames = listOf(
                 "vieneu_prefill.onnx",
                 "vieneu_decode_step.onnx",
                 "vieneu_acoustic_cached.onnx",
-                "moss_audio_tokenizer_decode_full.onnx",
             )
-            val sessions = ArrayList<OrtSession>(names.size)
+            val sessions = ArrayList<OrtSession>(4)
             try {
-                for (name in names) {
-                    sessions += env.createSession(File(packDir, name).absolutePath, options)
+                for (name in backboneNames) {
+                    sessions += env.createSession(File(packDir, name).absolutePath, backboneOptions)
                 }
+                sessions += env.createSession(File(packDir, "moss_audio_tokenizer_decode_full.onnx").absolutePath, codecOptions)
             } catch (error: Exception) {
                 sessions.forEach { runCatching { it.close() } }
                 throw error

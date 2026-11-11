@@ -180,6 +180,38 @@ class SelectingSpeechEngineTest {
         assertTrue(order.indexOf("play") < order.indexOf("rest"))
     }
 
+    @Test
+    fun streamedSentences_doNotInsertSilenceBetweenThem() {
+        val chunks = Collections.synchronizedList(mutableListOf<FloatArray>())
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) {
+                chunks += samples
+            }
+
+            override fun stop() = Unit
+        }
+        val engine = SelectingSpeechEngine(
+            system = RecordingSpeech(),
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { _, _ -> FloatArray(24) { 0.05f } },
+            streamSynthesize = { _, _, onPcm, timing ->
+                timing.prefillMs = 8
+                timing.arMs = 40
+                timing.steps = 4
+                val pcm = FloatArray(4_800) { index -> 0.2f * kotlin.math.sin(index * 0.08f) }
+                onPcm(pcm)
+                pcm
+            },
+        )
+        val result = runBlocking { engine.speak("Một. Hai.") }
+        assertEquals(SpeechResult.Success, result)
+        assertEquals(2, chunks.size)
+        assertTrue(chunks.none { piece -> piece.isNotEmpty() && piece.all { sample -> sample == 0f } })
+        assertTrue(chunks.all { it.size == 4_800 })
+    }
+
     private fun engine(system: RecordingSpeech, packReady: Boolean, ami: (String) -> FloatArray) =
         SelectingSpeechEngine(
             system = system,

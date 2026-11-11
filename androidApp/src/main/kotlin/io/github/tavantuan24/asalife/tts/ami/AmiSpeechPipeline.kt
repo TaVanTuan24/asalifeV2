@@ -29,7 +29,7 @@ data class AmiSpeakReport(
         val rtfs = sentences.joinToString(" · ") { formatRtf(it.rtf) }
         val head = "Câu đầu $timeToFirstAudioMillis ms. RTF $rtfs"
         val stages = sentences.first().stages
-        return if (stages.isBlank()) head else "$head\n$stages"
+        return if (stages.isBlank()) head else "$head — $stages"
     }
 }
 
@@ -44,13 +44,7 @@ class AmiStageTiming {
 
     fun breakdown(): String {
         val per = if (steps > 0) arMs / steps else 0L
-        val parts = ArrayList<String>()
-        if (tokenizeMs > 0L) parts += "Token $tokenizeMs"
-        if (prefillMs > 0L) parts += "Prefill $prefillMs"
-        if (arMs > 0L) parts += "AR $arMs (${steps} bước, $per ms/bước)"
-        if (codecMs > 0L) parts += "Codec $codecMs"
-        if (postMs > 0L) parts += "C4 $postMs"
-        return parts.joinToString(" · ")
+        return "Prefill $prefillMs · AR $arMs (${steps} bước, $per ms/bước) · Codec $codecMs · C4 $postMs"
     }
 }
 
@@ -69,7 +63,7 @@ class AmiSentencePlayer(
     private val streamSynthesize: ((String, () -> Boolean, (FloatArray) -> Unit, AmiStageTiming) -> FloatArray)? = null,
 ) {
     suspend fun play(sentences: List<String>): AmiSpeakReport = coroutineScope {
-        val queue = Channel<FloatArray>(capacity = 2)
+        val queue = Channel<FloatArray>(capacity = 8)
         val timings = ArrayList<AmiSentenceTiming>()
         val firstAudio = AtomicLong(-1L)
         val started = System.nanoTime()
@@ -91,6 +85,7 @@ class AmiSentencePlayer(
                     var streamedSamples = 0
                     var followGain = 1f
                     var firstSlice = true
+                    val fadeInFirst = index == 0
                     val streamer = streamSynthesize
                     val raw = if (streamer != null) {
                         streamer(sentence, { cancelled.get() }, { pcm ->
@@ -99,10 +94,16 @@ class AmiSentencePlayer(
                             val audio: FloatArray
                             if (firstSlice) {
                                 firstSlice = false
-                                audio = amiPlaybackChunk(pcm, fadeOut = false, pad = false, fast = true)
+                                audio = amiPlaybackChunk(
+                                    pcm,
+                                    fadeIn = fadeInFirst,
+                                    fadeOut = false,
+                                    pad = false,
+                                    fast = true,
+                                )
                                 followGain = matchedGain(pcm, audio)
                             } else {
-                                audio = fadeAndPad(applyGain(pcm, followGain), C4FinalProcessor.SAMPLE_RATE, fadeIn = false, fadeOut = false, pad = false)
+                                audio = applyGain(pcm, followGain)
                             }
                             postMs += (System.nanoTime() - t0) / 1_000_000L
                             streamedSamples += pcm.size
@@ -115,17 +116,14 @@ class AmiSentencePlayer(
                     if (streamedSamples == 0) {
                         if (raw.isEmpty()) break
                         val t0 = System.nanoTime()
-                        val audio = amiPlaybackChunk(raw)
+                        val audio = amiPlaybackChunk(raw, fadeIn = fadeInFirst, fadeOut = false, pad = false)
                         postMs += (System.nanoTime() - t0) / 1_000_000L
                         if (audio.isNotEmpty()) queue.send(audio)
                         streamedSamples = raw.size
-                    } else {
-                        val pad = FloatArray((C4FinalProcessor.SAMPLE_RATE * 0.030).toInt())
-                        runBlocking { queue.send(pad) }
                     }
                     stages.postMs = postMs
                     val synthMillis = (System.nanoTime() - synthStarted) / 1_000_000L
-                    val audioMillis = streamedSamples * 1000L / C4FinalProcessor.SAMPLE_RATE + 30L
+                    val audioMillis = streamedSamples * 1000L / C4FinalProcessor.SAMPLE_RATE
                     timings += AmiSentenceTiming(sentence, synthMillis, audioMillis, stages.breakdown())
                 } catch (cancelledError: CancellationException) {
                     throw cancelledError
