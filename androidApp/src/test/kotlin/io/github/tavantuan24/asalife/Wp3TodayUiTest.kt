@@ -21,10 +21,38 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.tavantuan24.asalife.app.AppTab
+import io.github.tavantuan24.asalife.app.AsaBottomBar
+import io.github.tavantuan24.asalife.app.AsaCornerHost
+import io.github.tavantuan24.asalife.app.CornerSection
+import io.github.tavantuan24.asalife.app.PlannerHost
+import io.github.tavantuan24.asalife.app.PlannerSection
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.QuestAttempt
+import io.github.tavantuan24.asalife.domain.model.QuestDefinition
+import io.github.tavantuan24.asalife.domain.model.QuestStatus
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
+import io.github.tavantuan24.asalife.feature.home.HomeScreen
+import io.github.tavantuan24.asalife.feature.home.HomeSummaryState
+import io.github.tavantuan24.asalife.feature.home.HomeUiState
+import io.github.tavantuan24.asalife.feature.home.HomeUtilityState
+import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import android.provider.Settings
+import androidx.activity.compose.setContent
 import io.github.tavantuan24.asalife.art.AsaMotionFrame
 import io.github.tavantuan24.asalife.feature.home.AsaMotionGateKey
 import io.github.tavantuan24.asalife.feature.home.encodedSample
@@ -186,13 +214,6 @@ class Wp3TodayUiTest {
     }
 
     @Test fun touchTargets_are48DpAndDoNotOverlap() {
-        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-        runBlocking {
-            app.ownedContainer.database.useWriterConnection {
-                it.execSQL("PRAGMA foreign_keys = OFF")
-                it.execSQL("ALTER TABLE alarms RENAME TO alarms_wp3_touch")
-            }
-        }
         try {
             listOf(
                 "w360dp-h640dp-mdpi",
@@ -203,24 +224,24 @@ class Wp3TodayUiTest {
                 listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
                     RuntimeEnvironment.setQualifiers(qualifiers)
                     RuntimeEnvironment.setFontScale(scale)
-                    composeRule.activityRule.scenario.recreate()
-                    composeRule.waitForIdle()
-                    composeRule.onNodeWithTag("tab_home").performClick()
-                    waitForHome()
-                    waitForTag("retry_alarms", seconds = 40)
-                    waitForTag("complete_wake", seconds = 40)
+                    val night = qualifiers.contains("night")
+                    val width = if (qualifiers.contains("w360dp")) 360 else 411
+                    val height = if (qualifiers.contains("h640dp")) 640 else 891
+                    showTouchHost(width, height, night) { TouchHome() }
                     val tabs = listOf("tab_home", "tab_quests", "tab_schedule", "tab_corner")
                     val homeActions = listOf("complete_wake", "home_chat", "open_alarms", "open_schedule", "retry_alarms")
                     assertSeparate(homeActions)
                     assertSeparate(tabs)
                     homeActions.forEach { assertClearsBar(it) }
-                    composeRule.onNodeWithTag("tab_schedule").performClick()
-                    waitForTag("planner_schedule")
+                    showTouchHost(width, height, night) {
+                        PlannerHost(PlannerSection.Schedule, {}, schedule = {}, alarms = {})
+                    }
                     assertSeparate(listOf("planner_schedule", "planner_alarms"))
                     assertSeparate(tabs)
                     assertSeparate(listOf("planner_schedule", "planner_alarms") + tabs)
-                    composeRule.onNodeWithTag("tab_corner").performClick()
-                    waitForTag("corner_owned")
+                    showTouchHost(width, height, night) {
+                        AsaCornerHost(CornerSection.Owned, {}, owned = {}, shop = {})
+                    }
                     assertSeparate(listOf("corner_owned", "corner_shop"))
                     assertSeparate(tabs)
                     assertSeparate(listOf("corner_owned", "corner_shop") + tabs)
@@ -291,6 +312,50 @@ class Wp3TodayUiTest {
 
     private fun waitForHome() {
         waitForTag("home_greeting")
+    }
+
+    private fun showTouchHost(width: Int, height: Int, night: Boolean, content: @Composable () -> Unit) {
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = night) {
+                Column(Modifier.size(width.dp, height.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    AsaBottomBar(selected = AppTab.Today, onSelect = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Composable
+    private fun TouchHome() {
+        val date = LocalDate(2026, 11, 11)
+        val quest = DailyQuest(
+            QuestDefinition("wake", "Thức dậy", "DAILY", 30, 1, true),
+            QuestAttempt("wake-1", "wake", date, 1, QuestStatus.AVAILABLE),
+            0,
+            0L,
+        )
+        HomeScreen(
+            state = HomeUiState.Content(UserProfile("touch", "Bạn", "UNSET", 0L), 50L),
+            onRetry = {},
+            onOpenAlarms = {},
+            onOpenSettings = {},
+            questsState = QuestsUiState.Content(
+                date = date,
+                zoneId = "Asia/Saigon",
+                balance = 50L,
+                dailyEarned = 0L,
+                dailyMaximum = 100L,
+                quests = listOf(quest),
+                busyQuestId = null,
+                message = null,
+            ),
+            summaryState = HomeSummaryState(
+                snapshot = TimeSnapshot(Instant.parse("2026-11-11T00:00:00Z"), TimeZone.of("Asia/Saigon"), date),
+                alarm = HomeUtilityState.Error,
+                schedule = HomeUtilityState.Ready(null),
+            ),
+        )
     }
 
     private fun waitForTag(tag: String, seconds: Long = 15) {
