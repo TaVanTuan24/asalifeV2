@@ -101,6 +101,46 @@ Emulator pass, 2026-11-12 16:24–16:40 UTC+7, Android Studio AVD Pixel_7a (sdk_
 
 Until the phone results are recorded, call WP6 host-ready and emulator-checked only.
 
+## Pending device checks (WP7)
+
+Real-phone checks stay carried to WP8. Record the model, API level, date, result, and any limitation:
+
+- Overlay on a near-stock phone and on an OEM with strict background limits (Xiaomi, Oppo, Samsung): grant, show over another app, drag, Ẩn, Hiện lại from the notification, Tắt, and a reboot with Asa nổi on (it must not start by itself).
+- Drag feel and edge anchoring with a finger; rotation with the panel open; display cutouts.
+- Live2D on a real GPU: start, tap, leave Home, open chat, rotate; GL failure falling back to the sprite.
+- Character size on Home after device QA (P1 in the plan, not tuned on the emulator).
+- TalkBack: the bubble reads “Asa nổi. Chạm để mở lối tắt.” with a click action, and the panel rows read their detail lines.
+
+Emulator pass, 2026-11-12 18:09–18:31 UTC+7, Android Studio AVD Pixel_7a (sdk_gphone64_x86_64), Android 17 / API 37, 1080×2400 @ 420 dpi, WP7 debug build installed over the WP6 emulator profile (dark theme). Setup and permission flow:
+
+- Cài đặt Asa nổi: the preview and size chips work while off; picking Lớn updates the preview label. Pass.
+- Turning it on opens the new consent; Mở cài đặt quyền opens the system list (Android 11+ ignores the package and shows the list, which the consent copy explains). After granting AsaLife and returning, the switch reads on with “Đã bật. Asa hiện khi bạn rời AsaLife.” Pass.
+- Asa nổi appears over the launcher at size Lớn. Pass.
+
+Panel, Ẩn and Tắt:
+
+- A plain tap opens the panel. Pass after the fix below.
+- The panel did not move between 1 s and 6 s after opening: the screenshots are identical. Pass after the fix below.
+- The close button closes the panel without opening the app. Pass.
+- A tap beside the bubble reached the launcher and opened Phone. Pass.
+- Ẩn Asa hides the bubble and the notification switches to the hidden text. Opening AsaLife and leaving again brings Asa back. Pass.
+- Tắt Asa nổi stops the service and removes the notification. Reopening the app does not restart it, and Cài đặt shows off with the size kept. Pass.
+
+Revocation:
+
+- Turning it on again with permission already granted starts directly. Revoking `SYSTEM_ALERT_WINDOW` through `appops` (as the system toggle would) and reopening the app shows off plus the revoked line, and the service stops. Pass.
+
+Found and fixed during this pass:
+- A plain tap never opened the panel, because the tap handler sat inside a drag detector that only fires past touch slop. Earlier host tests called `onBubbleTap()` directly.
+- The greeting disappeared after 3 s while the panel was open, so the rows jumped and a tap aimed at the close button opened AsaLife.
+- The consent preview ignored the size already chosen.
+
+Open P2: when Asa returns with a greeting still pending, the wide greeting bubble briefly pushes Asa left of the edge until it fades. This behaviour predates WP7.
+
+Not covered on the emulator: an OEM battery-restricted device, reboot with Asa nổi on, rotation with the panel open, a real GPU, and an interactive TalkBack walk.
+
+Until the phone results are recorded, call WP7 host-ready and emulator-checked only.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
