@@ -104,7 +104,7 @@ class FloatingAsaGoldenTest {
 
     private fun showSettings(dark: Boolean) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
                         soundEnabled = true,

@@ -30,13 +30,28 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntil(tag: String) {
-    val deadline = System.nanoTime() + 20_000_000_000L
+    if (!wp4Appears(tag, 20_000L)) error("Timed out waiting for " + tag)
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Appears(tag: String, timeoutMs: Long): Boolean {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000L
     while (System.nanoTime() < deadline) {
         ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
         waitForIdle()
-        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return true
     }
-    error("Timed out waiting for " + tag)
+    return false
+}
+
+/** A tap right after recreate() can land before home settles under load; tap again if nothing opened. */
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenFromHome(entry: String, target: String) {
+    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
+    wp4IdleUntil("home_greeting")
+    repeat(3) {
+        if (onAllNodesWithTag(entry).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag(entry).performScrollTo().performClick()
+        if (wp4Appears(target, 7_000L)) return
+    }
+    error("Timed out waiting for " + target)
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4UserId(): String = runBlocking {
@@ -100,19 +115,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     error(tag + " stayed on")
 }
 
-internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() {
-    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
-    wp4IdleUntil("home_greeting")
-    onNodeWithTag("open_alarms").performScrollTo().performClick()
-    wp4IdleUntil("add_alarm")
-}
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() = wp4OpenFromHome("open_alarms", "add_alarm")
 
-internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenSchedule() {
-    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
-    wp4IdleUntil("home_greeting")
-    onNodeWithTag("open_schedule").performScrollTo().performClick()
-    wp4IdleUntil("schedule_root")
-}
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenSchedule() = wp4OpenFromHome("open_schedule", "schedule_root")
 
 internal inline fun <reified T : Any> AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Routes(): Int {
     val nav = activity.navController ?: return 0

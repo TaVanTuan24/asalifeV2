@@ -75,7 +75,7 @@ class OverlayConsentUiTest {
 
     private fun showSettings(state: FloatingAsaUiState) {
         composeRule.activity.setContent {
-            AsaTheme {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
                         soundEnabled = true,

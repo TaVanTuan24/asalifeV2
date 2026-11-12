@@ -1,0 +1,105 @@
+package io.github.tavantuan24.asalife.feature.settings
+
+import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
+import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
+import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
+import io.github.tavantuan24.asalife.platform.MemorySoundGate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    private class Repo(var failWrites: Boolean = false) : SettingsRepository {
+        val theme = MutableStateFlow<String?>("SYSTEM")
+        val nudges = MutableStateFlow<Boolean?>(false)
+        override fun observeSound(userId: String): Flow<Boolean?> = MutableStateFlow(true)
+        override suspend fun setSoundEnabled(userId: String, enabled: Boolean) = Unit
+        override fun observeCharacterRenderMode(userId: String): Flow<String?> = MutableStateFlow("LIVE2D")
+        override suspend fun setCharacterRenderMode(userId: String, mode: String) = Unit
+        override fun observeThemeChoice(userId: String): Flow<String?> = theme
+        override suspend fun setThemeChoice(userId: String, choice: String) {
+            if (failWrites) error("disk")
+            theme.value = choice
+        }
+        override fun observeNudgesEnabled(userId: String): Flow<Boolean?> = nudges
+        override suspend fun nudgesEnabled(userId: String): Boolean = nudges.value == true
+    }
+
+    private val profiles = object : ProfileRepository {
+        override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
+        override fun observeHome() = emptyFlow<HomeSnapshot?>()
+    }
+
+    @Test
+    fun themeChoice_roundTripsAndDefaultsToSystem() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = Repo()
+            val viewModel = SettingsViewModel(profiles, repo, MemorySoundGate())
+            advanceUntilIdle()
+            assertEquals(AsaThemeChoice.SYSTEM, viewModel.themeChoice.value)
+            viewModel.setThemeChoice(AsaThemeChoice.DARK)
+            advanceUntilIdle()
+            assertEquals("DARK", repo.theme.value)
+            assertEquals(AsaThemeChoice.DARK, viewModel.themeChoice.value)
+            repo.failWrites = true
+            viewModel.setThemeChoice(AsaThemeChoice.LIGHT)
+            advanceUntilIdle()
+            // A failed save puts the choice back and reports it.
+            assertEquals(AsaThemeChoice.DARK, viewModel.themeChoice.value)
+            assertTrue(viewModel.saveFailed.value)
+            assertEquals(AsaThemeChoice.SYSTEM, AsaThemeChoice.fromStored(null))
+            assertEquals(AsaThemeChoice.SYSTEM, AsaThemeChoice.fromStored("PURPLE"))
+            assertEquals(AsaThemeChoice.LIGHT, AsaThemeChoice.fromStored("LIGHT"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun nudges_defaultOffForNewInstall() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = Repo()
+            val viewModel = SettingsViewModel(profiles, repo, MemorySoundGate(), nudges = null)
+            advanceUntilIdle()
+            assertEquals(null, viewModel.nudgesEnabled.value)
+            val controller = NudgeSettingsController(
+                profiles = profiles,
+                settings = repo,
+                nudges = object : io.github.tavantuan24.asalife.domain.repository.NudgeRepository {
+                    override suspend fun memory(userId: String) = io.github.tavantuan24.asalife.domain.nudge.NudgeMemory()
+                    override suspend fun save(userId: String, memory: io.github.tavantuan24.asalife.domain.nudge.NudgeMemory) = Unit
+                },
+                scheduler = io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler,
+                consent = io.github.tavantuan24.asalife.platform.UnavailableNotificationConsent,
+                random = object : io.github.tavantuan24.asalife.domain.nudge.NudgeRandom {
+                    override fun nextLong(origin: Long, bound: Long) = origin
+                    override fun nextInt(bound: Int) = 0
+                },
+                now = { 10_000L },
+            )
+            val withNudges = SettingsViewModel(profiles, repo, MemorySoundGate(), controller)
+            advanceUntilIdle()
+            assertEquals(false, withNudges.nudgesEnabled.value)
+            assertFalse(repo.nudgesEnabled("user"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+}
