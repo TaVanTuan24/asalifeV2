@@ -58,7 +58,7 @@ class Wp4AlarmGoldenTest {
         bothSizesThemes { viewport, dark, scale ->
             editor(viewport, dark, scale, "alarm_numeric", wp4AlarmNumeric(), "save_alarm", click = "alarm_time_numeric_mode")
             if (scale < 2f) {
-                editor(viewport, dark, scale, "alarm_dial", wp4AlarmNumeric(), "alarm_time_dial", click = "alarm_time_dial_mode")
+                editor(viewport, dark, scale, "alarm_dial", wp4AlarmNumeric(), "alarm_time_dial", click = "alarm_time_dial_mode", semanticClick = true)
             }
         }
         bothSizesThemes(scale200Only = true) { viewport, dark, scale ->
@@ -148,13 +148,19 @@ class Wp4AlarmGoldenTest {
         scroll: String,
         click: String? = null,
         ime: Boolean = false,
+        semanticClick: Boolean = false,
     ) {
         composeRule.captureWp4(
             viewport, dark, scale, specimen, "top", scroll, ime = ime,
             beforeCapture = click?.let { tag ->
                 {
                     runCatching { composeRule.onNodeWithTag(tag).performScrollTo() }
-                    composeRule.onNodeWithTag(tag).performClick()
+                    // A touch leaves a wall-clock RippleDrawable fading under the capture; a semantic click does not.
+                    if (semanticClick) {
+                        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+                    } else {
+                        composeRule.onNodeWithTag(tag).performClick()
+                    }
                 }
             },
         ) {

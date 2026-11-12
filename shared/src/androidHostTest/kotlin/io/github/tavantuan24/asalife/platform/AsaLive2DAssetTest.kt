@@ -12,7 +12,8 @@ class AsaLive2DAssetTest {
         val asaDir = repoFile("androidApp/src/main/assets/live2d/asa")
         val modelJson = File(asaDir, "Asa.model3.json")
         assertTrue(modelJson.isFile)
-        assertTrue(!File(asaDir, "asa.model3.json").exists())
+        // Compare listed names: a case-insensitive file system would match Asa.model3.json itself.
+        assertTrue("asa.model3.json" !in asaDir.list().orEmpty())
 
         val model = Live2DModelJson.parse(Live2DModelRegistry.ASA_MODEL_JSON, modelJson.readText())
         assertEquals("live2d/asa/asa.moc3", model.mocPath)
