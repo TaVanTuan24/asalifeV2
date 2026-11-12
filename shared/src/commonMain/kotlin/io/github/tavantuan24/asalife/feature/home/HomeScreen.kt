@@ -56,6 +56,7 @@ import io.github.tavantuan24.asalife.feature.quest.QuestRow
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestMessages
 import io.github.tavantuan24.asalife.feature.quest.suggestedQuest
+import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.resolveHomeCharacter
 import io.github.tavantuan24.asalife.resources.Res
@@ -247,11 +248,14 @@ private fun HomeContent(
     val reducedMotion = rememberReducedMotion()
     var regionVisible by remember { mutableStateOf(true) }
     val stageMotion = motionAllowed && !reducedMotion && regionVisible && !chatOpen
+    val equipment = state.wornEquipment()
     val renderModeNow = rememberUpdatedState(characterRenderMode)
     val live2dAvailableNow = rememberUpdatedState(live2dAvailable)
+    val equipmentNow = rememberUpdatedState(equipment)
     var failedThisVisit by remember(characterRenderMode, live2dAvailable) { mutableStateOf(false) }
+    // Equipment that Live2D cannot show picks the sprite without touching the saved preference.
     val showLive2d = character != null && !live2dFailed && !failedThisVisit &&
-        resolveHomeCharacter(characterRenderMode, live2dAvailable) == CharacterRenderMode.LIVE2D
+        resolveHomeCharacter(characterRenderMode, live2dAvailable, equipment) == CharacterRenderMode.LIVE2D
     BoxWithConstraints(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("home_root"),
     ) {
@@ -269,11 +273,11 @@ private fun HomeContent(
             if (compact) {
                 TaskBlock(questsState, onCompleteQuest, onRetryQuests, onOpenCorner)
                 UtilityBlock(summaryState, onOpenAlarms, onOpenSchedule, onRetryAlarmSummary, onRetryScheduleSummary)
-                CharacterBlock(state, character, hero, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, renderModeNow.value, live2dAvailableNow.value, { failedThisVisit = true }, { regionVisible = it })
+                CharacterBlock(state, character, hero, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it })
                 DialogueLine(character)
                 ChatButton { chatOpen = true }
             } else {
-                CharacterBlock(state, character, hero, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, renderModeNow.value, live2dAvailableNow.value, { failedThisVisit = true }, { regionVisible = it })
+                CharacterBlock(state, character, hero, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it })
                 DialogueLine(character)
                 ChatButton { chatOpen = true }
                 TaskBlock(questsState, onCompleteQuest, onRetryQuests, onOpenCorner)
@@ -333,8 +337,7 @@ private fun CharacterBlock(
     onTap: () -> Unit,
     onLive2dFailed: () -> Unit,
     live2dContent: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit,
-    renderMode: CharacterRenderMode,
-    live2dAvailable: Boolean,
+    effectiveMode: () -> CharacterRenderMode,
     markFailed: () -> Unit,
     onVisible: (Boolean) -> Unit,
 ) {
@@ -377,7 +380,8 @@ private fun CharacterBlock(
                                 },
                         ) {
                             live2dContent(motionAllowed, onTap) {
-                                if (resolveHomeCharacter(renderMode, live2dAvailable) == CharacterRenderMode.LIVE2D) {
+                                // A late GL failure only counts while Live2D is still the effective mode.
+                                if (effectiveMode() == CharacterRenderMode.LIVE2D) {
                                     markFailed()
                                     onLive2dFailed()
                                 }
@@ -648,3 +652,15 @@ private fun characterDescription(state: HomeUiState.Content, expression: AsaExpr
         else -> asaDescription(expression)
     }
 }
+
+private fun HomeUiState.Content.wornEquipment(): CompanionEquipment = CompanionEquipment(
+    outfitId = equippedOutfitId,
+    outfitName = equippedOutfitName,
+    outfitAssetKey = equippedOutfitAssetKey,
+    accessoryId = equippedAccessoryId,
+    accessoryName = equippedAccessoryName,
+    accessoryAssetKey = equippedAccessoryAssetKey,
+    eyewearId = equippedEyewearId,
+    eyewearName = equippedEyewearName,
+    eyewearAssetKey = equippedEyewearAssetKey,
+)
