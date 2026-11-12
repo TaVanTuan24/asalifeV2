@@ -166,7 +166,7 @@ class Wp4AlarmUiTest {
         val add = composeRule.onNodeWithTag("add_alarm").getUnclippedBoundsInRoot()
         assertFalse(toggle.bottom > add.top && add.bottom > toggle.top && toggle.right > add.left && add.right > toggle.left)
         composeRule.onNodeWithTag("toggle_" + id).performClick()
-        composeRule.waitForIdle()
+        composeRule.wp4IdleUntilOff("toggle_" + id)
         composeRule.onNodeWithTag("toggle_" + id).assertIsOff()
         composeRule.onNodeWithText("Tắt").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("save_alarm").fetchSemanticsNodes().size)

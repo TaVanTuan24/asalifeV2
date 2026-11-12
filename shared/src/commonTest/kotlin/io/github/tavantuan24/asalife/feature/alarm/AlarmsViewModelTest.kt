@@ -148,6 +148,34 @@ class AlarmsViewModelTest {
             viewModel.toggle(id, false)
             advanceUntilIdle()
             assertEquals(true, harness.repo.rows.value.single().enabled)
+            assertEquals(true, viewModel.state.value.alarms.single().enabled)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun toggle_publishesSavedSwitchWithoutWaitingForObservation() = runTest {
+        val harness = harness()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            viewModel.startCreate()
+            viewModel.declinePath()
+            viewModel.save()
+            advanceUntilIdle()
+            val id = harness.repo.rows.value.single().id
+            harness.repo.deferToggleEmit = true
+            harness.repo.failReschedule = true
+            viewModel.toggle(id, false)
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.alarms.single().enabled)
+            assertEquals("schedule_failed", viewModel.state.value.message)
+            assertEquals(emptySet(), viewModel.state.value.busyAlarmIds)
+            assertEquals(true, harness.repo.rows.value.single().enabled)
+            viewModel.onResume()
+            assertEquals(false, viewModel.state.value.alarms.single().enabled)
         } finally {
             Dispatchers.resetMain()
         }
@@ -450,6 +478,7 @@ private class FakeAlarmRepository : AlarmRepository {
     var unsupported = false
     var failObserveOnce = false
     var hold: CompletableDeferred<Unit>? = null
+    var deferToggleEmit = false
     override fun observe(): Flow<List<Alarm>> = when {
         unsupported -> kotlinx.coroutines.flow.flow { throw UnsupportedOperationException("unsupported") }
         failObserveOnce -> kotlinx.coroutines.flow.flow {
@@ -477,6 +506,7 @@ private class FakeAlarmRepository : AlarmRepository {
         if (failToggle) error("toggle")
         val current = rows.value.firstOrNull { it.id == id } ?: return null
         val updated = current.copy(enabled = enabled)
+        if (deferToggleEmit) return updated
         rows.value = rows.value.map { if (it.id == id) updated else it }
         return updated
     }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class AlarmsViewModel(
@@ -363,6 +364,9 @@ class AlarmsViewModel(
                     _state.value = _state.value.copy(message = "save_failed")
                     publish(loaded)
                 } else {
+                    loaded = loaded.map { row -> if (row.id == updated.id) updated else row }
+                    if (loaded.none { it.id == updated.id }) loaded = loaded + updated
+                    publish(loaded)
                     try {
                         reschedule.invoke()
                     } catch (cancelled: CancellationException) {
@@ -377,7 +381,7 @@ class AlarmsViewModel(
                 _state.value = _state.value.copy(message = "save_failed")
                 publish(loaded)
             } finally {
-                _state.value = _state.value.copy(busyAlarmIds = _state.value.busyAlarmIds - id)
+                _state.update { it.copy(busyAlarmIds = it.busyAlarmIds - id) }
             }
         }
     }

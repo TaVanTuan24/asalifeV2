@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -83,6 +84,20 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
         if (nodes.any { SemanticsProperties.Disabled !in it.config }) return
     }
     error(tag + " was not enabled")
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntilOff(tag: String) {
+    val deadline = System.nanoTime() + 20_000_000_000L
+    while (System.nanoTime() < deadline) {
+        ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        waitForIdle()
+        val off = onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+            SemanticsProperties.ToggleableState in node.config &&
+                node.config[SemanticsProperties.ToggleableState] == ToggleableState.Off
+        }
+        if (off) return
+    }
+    error(tag + " stayed on")
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() {
