@@ -184,9 +184,6 @@
     <string name="weekday_sun">CN</string>
     <string name="overlay_toggle">Bật Asa nổi</string>
     <string name="overlay_consent_title">Asa nổi</string>
-    <string name="overlay_consent_body">Asa có thể hiện thành một nhân vật nhỏ trên các ứng dụng khác khi bạn bật. Asa không đọc màn hình, không xem nội dung ứng dụng khác, và không hiện trên màn khóa. Bạn tắt được bất kỳ lúc nào từ Asa hoặc trong Cài đặt.</string>
-    <string name="overlay_consent_allow">Mở cài đặt</string>
-    <string name="overlay_consent_later">Để sau</string>
     <string name="overlay_banner_missing">Chưa có quyền hiển thị trên ứng dụng khác — mọi tính năng khác vẫn dùng bình thường.</string>
     <string name="overlay_banner_revoked">Quyền hiển thị trên ứng dụng khác đã bị thu hồi. Mọi tính năng khác vẫn dùng bình thường.</string>
     <string name="overlay_banner_notifications">Không có thông báo thường trực — dùng nút Tắt trên Asa hoặc trong Cài đặt.</string>
@@ -194,11 +191,6 @@
     <string name="overlay_size_s">Nhỏ</string>
     <string name="overlay_size_m">Vừa</string>
     <string name="overlay_size_l">Lớn</string>
-    <string name="overlay_action_open">Mở app</string>
-    <string name="overlay_action_quests">Nhiệm vụ</string>
-    <string name="overlay_action_alarms">Báo thức</string>
-    <string name="overlay_action_hide">Ẩn</string>
-    <string name="overlay_action_stop">Tắt</string>
     <string name="overlay_bubble_description">Asa nổi. Chạm để mở lối tắt.</string>
     <string name="overlay_notification_title">Asa đang nổi</string>
     <string name="overlay_notification_shown">Asa đang hiện trên các ứng dụng khác.</string>
@@ -638,5 +630,26 @@
     <string name="wp6_version">Phiên bản %1$s</string>
     <string name="wp6_font_license">Phông chữ Be Vietnam Pro · Giấy phép SIL Open Font License 1.1.</string>
     <string name="wp6_saved_failed">Chưa lưu được. Mục đã trở về trạng thái trước.</string>
+    <string name="wp7_consent_title">Cho Asa xuất hiện trên ứng dụng khác?</string>
+    <string name="wp7_consent_body">Asa sẽ hiện thành một nhân vật nhỏ khi bạn bật. AsaLife không đọc nội dung màn hình của ứng dụng khác.</string>
+    <string name="wp7_consent_controls">Bạn có thể ẩn hoặc tắt ngay từ Asa nổi.</string>
+    <string name="wp7_consent_next">Bước tiếp theo mở cài đặt của máy. Hãy bật “Hiển thị trên ứng dụng khác” cho AsaLife rồi quay lại.</string>
+    <string name="wp7_consent_allow">Mở cài đặt quyền</string>
+    <string name="wp7_consent_later">Để sau</string>
+    <string name="wp7_preview_label">Xem trước</string>
+    <string name="wp7_preview_description">Xem trước: Asa nổi cỡ %1$s trên một ứng dụng khác</string>
+    <string name="wp7_status_waiting">Đang chờ bạn cấp quyền trong cài đặt của máy.</string>
+    <string name="wp7_status_on">Đã bật. Asa hiện khi bạn rời AsaLife.</string>
+    <string name="wp7_help">Chạm Asa để mở lối tắt. Ẩn: Asa hiện lại khi bạn mở rồi rời AsaLife. Tắt: tắt hẳn cho đến khi bạn bật lại ở đây.</string>
+    <string name="wp7_size_label">Kích thước</string>
+    <string name="wp7_panel_title">Lối tắt</string>
+    <string name="wp7_panel_close">Đóng lối tắt</string>
+    <string name="wp7_action_open">Mở AsaLife</string>
+    <string name="wp7_action_quests">Việc nhỏ</string>
+    <string name="wp7_action_alarms">Báo thức</string>
+    <string name="wp7_action_hide">Ẩn Asa</string>
+    <string name="wp7_action_hide_detail">Hiện lại khi bạn mở rồi rời AsaLife, hoặc chạm “Hiện lại” trong thông báo.</string>
+    <string name="wp7_action_stop">Tắt Asa nổi</string>
+    <string name="wp7_action_stop_detail">Tắt hẳn. Bật lại trong Cài đặt của AsaLife.</string>
+    <string name="wp7_bubble_open">Mở lối tắt</string>
 </resources>
-

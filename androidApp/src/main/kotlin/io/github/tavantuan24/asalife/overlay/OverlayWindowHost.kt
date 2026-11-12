@@ -20,7 +20,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.tavantuan24.asalife.R
-import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleFreePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleInsets
@@ -278,7 +278,8 @@ class OverlayWindowHost(
 
     @Composable
     private fun overlayContent() {
-        AsaTheme {
+        // Follows the system light/dark setting; the in-app theme choice is not read outside the app.
+        AsaV2Theme {
             FloatingAsaBubble(
                 size = ui.size,
                 edge = ui.edge,
@@ -290,6 +291,7 @@ class OverlayWindowHost(
                 onDragEnd = ::finishDrag,
                 onAction = onAction,
                 onGreetingFinished = { ui.line = null },
+                onClosePanel = { ui.panelOpen = false },
             )
         }
     }

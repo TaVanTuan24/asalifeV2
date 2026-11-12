@@ -538,14 +538,18 @@ fun AppNavGraph(
                     }
                     onDispose { consentLifecycle.lifecycle.removeObserver(observer) }
                 }
-                OverlayConsentScreen(
-                    onAllow = { container.overlayPermissions.openOverlaySettings() },
-                    onLater = {
-                        floatingViewModel?.onConsentLater()
-                        navController.popBackStack()
-                    },
-                    onBack = { navController.popBackStack() },
-                )
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
+                    val chosenSize = floatingViewModel?.state?.collectAsStateWithLifecycle()?.value?.size
+                    OverlayConsentScreen(
+                        size = chosenSize ?: io.github.tavantuan24.asalife.domain.overlay.BubbleSize.M,
+                        onAllow = { container.overlayPermissions.openOverlaySettings() },
+                        onLater = {
+                            floatingViewModel?.onConsentLater()
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 }
             }
         }
