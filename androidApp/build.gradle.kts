@@ -269,7 +269,7 @@ androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         val sha = gitShortSha()
         variant.outputs.forEach { output ->
-            output.versionCode.set(10)
+            output.versionCode.set(11)
             output.versionName.set("0.1.0-$sha")
         }
     }

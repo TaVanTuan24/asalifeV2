@@ -60,6 +60,7 @@ class OnnxAmiEngine private constructor(
         onPcm: ((FloatArray) -> Unit)? = null,
         timing: AmiStageTiming? = null,
     ): FloatArray {
+        check(!closed) { "ami engine is closed" }
         if (cancelled()) return FloatArray(0)
         decodeNs = 0L
         acousticNs = 0L
@@ -148,6 +149,7 @@ class OnnxAmiEngine private constructor(
     }
 
     fun warmup() {
+        if (closed) return
         runCatching {
             val token = FloatArray(cfg.hidden * 2)
             weights.text[cfg.speechStart].copyInto(token, cfg.hidden)
@@ -168,7 +170,11 @@ class OnnxAmiEngine private constructor(
         }.onFailure { error -> Log.w(TAG, "ami warmup failed", error) }
     }
 
+    @Volatile private var closed = false
+
     fun close() {
+        if (closed) return
+        closed = true
         prefill.close()
         decode.close()
         acoustic.close()
@@ -873,11 +879,13 @@ fun amiInstalledDir(context: Context): File {
 }
 
 object AmiEngines {
-    private val lock = Any()
-    private var engine: OnnxAmiEngine? = null
-    private var loadedFrom: String? = null
-    private var inUse = 0
-    private var closeRequested = false
+    /** Every run, warmup, close and pack swap goes through this gate (see [ExclusiveEngine]). */
+    private val gate = ExclusiveEngine<String, OnnxAmiEngine>(
+        open = { path -> openEngine(File(path)) },
+        closeEngine = { it.close() },
+    )
+
+    @Volatile private var appContext: Context? = null
 
     fun synthesize(
         context: Context,
@@ -887,93 +895,38 @@ object AmiEngines {
         timing: AmiStageTiming? = null,
         random: Random? = null,
     ): FloatArray {
-        val current = synchronized(lock) {
-            inUse += 1
-            closeRequested = false
-            load(context)
-        }
-        return try {
-            current.synthesize(text, cancelled, random = random ?: Random.Default, onPcm = onPcm, timing = timing)
-        } finally {
-            synchronized(lock) {
-                inUse -= 1
-                if (closeRequested && inUse == 0) closeLocked()
-            }
+        appContext = context.applicationContext
+        return gate.run(amiInstalledDir(context).absolutePath) { engine ->
+            engine.synthesize(text, cancelled, random = random ?: Random.Default, onPcm = onPcm, timing = timing)
         }
     }
 
+    /**
+     * Opens and warms the selected pack. Waits while a reply is being spoken
+     * (never runs beside it), skips when already warm, and never throws: a
+     * failed warmup just means the first reply warms up instead.
+     */
     fun preload(context: Context) {
         val dir = amiInstalledDir(context)
         if (!File(dir, "READY").isFile) return
-        var held = false
-        val engine = try {
-            synchronized(lock) {
-                if (closeRequested) return
-                inUse += 1
-                held = true
-                load(context)
-            }
-        } catch (error: Exception) {
-            if (held) {
-                synchronized(lock) {
-                    inUse -= 1
-                    if (closeRequested && inUse == 0) closeLocked()
-                }
-            }
-            throw error
-        }
-        try {
+        appContext = context.applicationContext
+        gate.runUnlessClosing(dir.absolutePath) { engine ->
             if (!engine.isWarm) engine.warmup()
-        } finally {
-            synchronized(lock) {
-                inUse -= 1
-                if (closeRequested && inUse == 0) closeLocked()
-            }
         }
     }
 
     /** True when sessions for the currently selected pack are already open. */
-    fun isLoaded(context: Context): Boolean = synchronized(lock) {
-        engine != null && loadedFrom == amiInstalledDir(context).absolutePath
-    }
+    fun isLoaded(context: Context): Boolean = gate.isOpen(amiInstalledDir(context).absolutePath)
 
-    fun closeIfIdle() {
-        synchronized(lock) {
-            if (inUse > 0) {
-                closeRequested = true
-                return
-            }
-            closeLocked()
-        }
-    }
+    fun closeIfIdle() = gate.closeIfIdle()
 
-    fun close() {
-        synchronized(lock) {
-            closeRequested = false
-            closeLocked()
-        }
-    }
+    fun close() = gate.close()
 
-    private fun load(context: Context): OnnxAmiEngine {
-        val dir = amiInstalledDir(context)
-        val path = dir.absolutePath
-        val current = engine
-        if (current != null && loadedFrom == path) return current
-        current?.close()
-        val stored = context.applicationContext
-            .getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
-            .getString("ort_provider", null)
+    private fun openEngine(dir: File): OnnxAmiEngine {
+        val context = appContext ?: throw IllegalStateException("no context")
+        val stored = context.getSharedPreferences("ami_voice", Context.MODE_PRIVATE).getString("ort_provider", null)
         val provider = if (stored == "cpu" || stored == "nnapi" || stored == "xnnpack") stored else "xnnpack"
-        return OnnxAmiEngine.load(context.applicationContext, dir, provider).also {
-            engine = it
-            loadedFrom = path
-        }
-    }
-
-    private fun closeLocked() {
-        engine?.close()
-        engine = null
-        loadedFrom = null
+        return OnnxAmiEngine.load(context, dir, provider)
     }
 }
 
