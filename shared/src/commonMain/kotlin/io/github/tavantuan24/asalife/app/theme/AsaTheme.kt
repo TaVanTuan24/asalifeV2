@@ -22,7 +22,7 @@ internal val LocalAsaSemanticColors = staticCompositionLocalOf<AsaSemanticColors
 
 @Composable
 fun AsaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = asaDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
@@ -35,7 +35,7 @@ fun AsaTheme(
 
 @Composable
 fun AsaV2Theme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = asaDarkTheme(),
     useSystemFont: Boolean = false,
     content: @Composable () -> Unit,
 ) {

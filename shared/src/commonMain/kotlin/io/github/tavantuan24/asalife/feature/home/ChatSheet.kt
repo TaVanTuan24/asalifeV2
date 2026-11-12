@@ -32,6 +32,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,10 +68,33 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
+import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.wp6_starters
+import io.github.tavantuan24.asalife.resources.wp6_consent_accept
+import io.github.tavantuan24.asalife.resources.wp6_consent_accept_send
+import io.github.tavantuan24.asalife.resources.wp6_consent_storage
+import io.github.tavantuan24.asalife.resources.wp6_consent_profile
+import io.github.tavantuan24.asalife.resources.wp6_consent_scope
+import io.github.tavantuan24.asalife.resources.wp6_consent_summary
+import io.github.tavantuan24.asalife.resources.wp6_consent_title
+import io.github.tavantuan24.asalife.resources.wp6_send_failed
+import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
+import io.github.tavantuan24.asalife.resources.wp6_tts_missing
+import io.github.tavantuan24.asalife.resources.wp6_online_fallback
+import io.github.tavantuan24.asalife.resources.wp6_waiting
+import io.github.tavantuan24.asalife.resources.wp6_starter_today
+import io.github.tavantuan24.asalife.resources.wp6_starter_cheer
+import io.github.tavantuan24.asalife.resources.wp6_starter_hello
+import io.github.tavantuan24.asalife.resources.wp6_greeting
+import io.github.tavantuan24.asalife.resources.wp6_go_offline
+import io.github.tavantuan24.asalife.resources.wp6_go_online
+import io.github.tavantuan24.asalife.resources.wp6_mode_offline
+import io.github.tavantuan24.asalife.resources.wp6_mode_online
+import io.github.tavantuan24.asalife.resources.wp6_chat_title
 import io.github.tavantuan24.asalife.resources.chat_asa
 import io.github.tavantuan24.asalife.resources.chat_close
 import io.github.tavantuan24.asalife.resources.chat_drag_compact
@@ -114,10 +141,18 @@ fun ChatSheet(
     onDismissPrivacy: () -> Unit,
     onSpeak: (String) -> Unit,
     onStopSpeech: () -> Unit,
+    onRequestOnline: () -> Unit = {},
+    onUseOffline: () -> Unit = {},
 ) {
     val dismiss = rememberUpdatedState(onDismiss)
     val scope = rememberCoroutineScope()
-    var savedFraction by rememberSaveable { mutableFloatStateOf(ChatSheetCompactFraction) }
+    // Large text or a short window would leave no room for the composer in the compact height.
+    val density = LocalDensity.current
+    val windowHeightDp = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+    val startExpanded = density.fontScale >= 1.6f || (windowHeightDp > 0.dp && windowHeightDp < 700.dp)
+    var savedFraction by rememberSaveable {
+        mutableFloatStateOf(if (startExpanded) ChatSheetExpandedFraction else ChatSheetCompactFraction)
+    }
     val motion = remember {
         ChatSheetMotion(savedFraction.coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction))
     }
@@ -211,6 +246,10 @@ fun ChatSheet(
                         val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
                         SheetHeader(
                             expanded = expanded,
+                            mode = state.mode,
+                            onlineAvailable = state.onlineAvailable,
+                            onRequestOnline = onRequestOnline,
+                            onUseOffline = onUseOffline,
                             onDismiss = onDismiss,
                             onDrag = motion::consume,
                             onDragStopped = { velocity ->
@@ -228,9 +267,10 @@ fun ChatSheet(
                             if (state.lines.isEmpty()) {
                                 item(key = "empty") {
                                     Text(
-                                        text = stringResource(Res.string.chat_empty_transcript),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = stringResource(Res.string.wp6_greeting),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testTag("chat_greeting"),
                                     )
                                 }
                             }
@@ -245,7 +285,7 @@ fun ChatSheet(
                             if (state.sending) {
                                 item(key = "typing") {
                                     Text(
-                                        stringResource(Res.string.chat_typing),
+                                        stringResource(Res.string.wp6_waiting),
                                         modifier = Modifier.testTag("chat_typing"),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -270,6 +310,11 @@ fun ChatSheet(
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }
+                            if (state.lines.isEmpty()) {
+                                // Starters sit by the composer so a compact sheet still shows them;
+                                // they only fill the field, nothing is sent until Gửi.
+                                ChatStarters(onPick = onDraftChange)
+                            }
                             Composer(
                                 draft = state.draft,
                                 sending = state.sending,
@@ -285,19 +330,40 @@ fun ChatSheet(
             }
         }
         if (state.privacyPrompt) {
+            // Shown only after choosing online chat; offline sends never reach this dialog.
             AlertDialog(
                 onDismissRequest = onDismissPrivacy,
                 modifier = Modifier.testTag("chat_privacy_sheet"),
-                title = { Text(stringResource(Res.string.chat_privacy_title)) },
-                text = { Text(stringResource(Res.string.chat_privacy_body)) },
+                title = { Text(stringResource(Res.string.wp6_consent_title)) },
+                text = {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(Res.string.wp6_consent_summary))
+                        Text(stringResource(Res.string.wp6_consent_scope), modifier = Modifier.testTag("chat_consent_scope"))
+                        Text(stringResource(Res.string.wp6_consent_profile))
+                        Text(stringResource(Res.string.wp6_consent_storage))
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = onAcceptPrivacy, modifier = Modifier.testTag("chat_privacy_accept")) {
-                        Text(stringResource(Res.string.chat_privacy_accept))
+                    TextButton(
+                        onClick = onAcceptPrivacy,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("chat_privacy_accept"),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (state.pendingSend) Res.string.wp6_consent_accept_send else Res.string.wp6_consent_accept,
+                            ),
+                        )
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismissPrivacy, modifier = Modifier.testTag("chat_privacy_later")) {
-                        Text(stringResource(Res.string.chat_privacy_later))
+                    TextButton(
+                        onClick = onDismissPrivacy,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("chat_privacy_later"),
+                    ) {
+                        Text(stringResource(Res.string.wp6_go_offline))
                     }
                 },
             )
@@ -308,10 +374,10 @@ fun ChatSheet(
 @Composable
 private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
     when (notice) {
-        ChatNotice.OFFLINE -> Res.string.chat_notice_offline
-        ChatNotice.TTS_UNAVAILABLE -> Res.string.chat_notice_tts
-        ChatNotice.DELETE_FAILED -> Res.string.chat_notice_delete
-        ChatNotice.SEND_FAILED -> Res.string.chat_notice_send
+        ChatNotice.OFFLINE -> Res.string.wp6_online_fallback
+        ChatNotice.TTS_UNAVAILABLE -> Res.string.wp6_tts_missing
+        ChatNotice.DELETE_FAILED -> Res.string.wp6_delete_remote_failed
+        ChatNotice.SEND_FAILED -> Res.string.wp6_send_failed
     },
 )
 
@@ -319,6 +385,10 @@ private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
 @Composable
 private fun SheetHeader(
     expanded: Boolean,
+    mode: ChatMode,
+    onlineAvailable: Boolean,
+    onRequestOnline: () -> Unit,
+    onUseOffline: () -> Unit,
     onDismiss: () -> Unit,
     onDrag: (Float) -> Float,
     onDragStopped: (Float) -> Unit,
@@ -350,11 +420,19 @@ private fun SheetHeader(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 4.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.tab_chat),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f).testTag("chat_sheet_title"),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.wp6_chat_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.testTag("chat_sheet_title").semantics { heading() },
+                )
+                Text(
+                    text = stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_mode_online else Res.string.wp6_mode_offline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("chat_mode"),
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -364,6 +442,40 @@ private fun SheetHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 CloseGlyph(MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        // The online switch exists only in builds with a server.
+        if (onlineAvailable) {
+            TextButton(
+                onClick = if (mode == ChatMode.ONLINE) onUseOffline else onRequestOnline,
+                modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp).testTag("chat_mode_switch"),
+            ) {
+                Text(stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_go_offline else Res.string.wp6_go_online))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatStarters(onPick: (String) -> Unit) {
+    val starters = listOf(
+        stringResource(Res.string.wp6_starter_hello),
+        stringResource(Res.string.wp6_starter_cheer),
+        stringResource(Res.string.wp6_starter_today),
+    )
+    val label = stringResource(Res.string.wp6_starters)
+    Column(Modifier.fillMaxWidth().testTag("chat_starters").semantics { contentDescription = label }) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        ) {
+            starters.forEachIndexed { index, text ->
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { onPick(text) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("chat_starter_$index"),
+                ) {
+                    Text(text)
+                }
             }
         }
     }
@@ -486,7 +598,6 @@ private fun Composer(
         OutlinedTextField(
             value = draft,
             onValueChange = onDraftChange,
-            enabled = !sending,
             placeholder = { Text(stringResource(Res.string.chat_input_label)) },
             modifier = Modifier
                 .weight(1f)

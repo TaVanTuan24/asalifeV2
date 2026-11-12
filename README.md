@@ -60,6 +60,18 @@ Measured on the same Windows host against the pre-WP5 tree (`78581ea`): the unsi
 
 The WP5 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are carried to WP8. Emulator results are recorded there; they do not replace a phone.
 
+## Chat, Cài đặt và dữ liệu (WP6)
+
+Chat opens offline: the header says Ngoại tuyến · câu trả lời có sẵn trên máy, replies come from the on-device script, and nothing is sent or asked. A first visit shows a greeting and three starters beside the composer; a starter only fills the field. The field stays editable while Asa answers, Gửi waits for the current turn, retry never adds a second copy of the message, and closing the sheet keeps the draft and stops speech. On large text or a short screen the sheet opens tall so the composer is always visible.
+
+Online chat exists only in a build with `CHAT_BACKEND_URL`; release builds have none and show no online controls. Turning it on (chat header or Cài đặt) shows a consent that lists exactly what each request carries: the message, the name Asa uses, coins, the worn outfit, today's task summary, device time and the install ID. Gender, age, occupation and the profile work note are added only with “Kèm thông tin thêm từ hồ sơ”. Room 15 stores the online choice, a consent version and the share flag; the old `chatPrivacyAccepted` flag is not treated as consent, so existing users start offline. Deleting history reports exactly what happened: on the phone, on the phone and the server, or on the phone only when the server delete failed.
+
+Cài đặt is grouped as Về bạn · Giao diện · Asa · Âm thanh · Lời nhắn · Asa nổi · Dữ liệu và trò chuyện · Giới thiệu, with no placeholder line and no free-text field. Giao diện offers Theo máy / Sáng / Tối through the existing `themeChoice` column and applies it app-wide. Lời nhắn stays off for new installs. A failed save puts a switch back and says so.
+
+New screenshots use the wp6_ prefix. Four older images changed on purpose: the two Asa nổi settings images, the character toggle image and the Home chat sheet.
+
+`bash scripts/verify.sh` reported 470 shared tests and 332 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 470 and 332.
+
 ## Open and build
 
 Requirements on this machine:

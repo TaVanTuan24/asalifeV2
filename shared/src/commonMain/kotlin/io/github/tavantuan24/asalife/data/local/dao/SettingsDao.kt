@@ -43,6 +43,27 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET chatPrivacyAccepted = :accepted WHERE userId = :userId")
     suspend fun setChatPrivacyAccepted(userId: String, accepted: Boolean)
 
+    @Query("SELECT chatOnline FROM app_settings WHERE userId = :userId")
+    suspend fun chatOnline(userId: String): Boolean?
+
+    @Query("SELECT chatConsentVersion FROM app_settings WHERE userId = :userId")
+    suspend fun chatConsentVersion(userId: String): Int?
+
+    @Query("SELECT chatShareProfile FROM app_settings WHERE userId = :userId")
+    suspend fun chatShareProfile(userId: String): Boolean?
+
+    @Query(
+        "UPDATE app_settings SET chatOnline = :online, chatConsentVersion = :consentVersion, " +
+            "chatShareProfile = :shareProfile WHERE userId = :userId",
+    )
+    suspend fun setChatPreferences(userId: String, online: Boolean, consentVersion: Int, shareProfile: Boolean)
+
+    @Query("SELECT themeChoice FROM app_settings WHERE userId = :userId")
+    fun observeThemeChoice(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET themeChoice = :choice WHERE userId = :userId")
+    suspend fun setThemeChoice(userId: String, choice: String)
+
     @Query("SELECT ttsAutoRead FROM app_settings WHERE userId = :userId")
     suspend fun ttsAutoRead(userId: String): Boolean?
 

@@ -1,8 +1,10 @@
 package io.github.tavantuan24.asalife
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
@@ -50,7 +52,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val controller = rememberNavController()
             SideEffect { navController = controller }
-            App(container = container, navController = controller)
+            App(container = container, navController = controller) { dark ->
+                // System bar icons follow the in-app theme choice, not only the device setting.
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
         }
     }
 

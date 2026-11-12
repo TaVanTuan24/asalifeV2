@@ -96,7 +96,7 @@ class Migration4To5Test {
         val database = fixture.open()
         val refunds = database.walletDao().history("rich").filter { it.type == "REFUND" }
         assertEquals(listOf(Long.MAX_VALUE), refunds.map { it.amountSigned })
-        assertEquals(14L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(15L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
         database.close()
         val again = fixture.open()
         assertEquals(-1L, again.walletDao().balance("rich"))

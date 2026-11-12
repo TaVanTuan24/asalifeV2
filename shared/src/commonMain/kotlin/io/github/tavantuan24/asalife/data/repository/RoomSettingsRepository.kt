@@ -61,4 +61,11 @@ class RoomSettingsRepository(
             error("preference write failed")
         }
     }
+
+    override fun observeThemeChoice(userId: String): Flow<String?> =
+        database.settingsDao().observeThemeChoice(userId)
+
+    override suspend fun setThemeChoice(userId: String, choice: String) {
+        database.settingsDao().setThemeChoice(userId, choice)
+    }
 }

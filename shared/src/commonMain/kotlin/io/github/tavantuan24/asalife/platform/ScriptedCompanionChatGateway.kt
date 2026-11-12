@@ -33,7 +33,7 @@ fun scriptedReply(userText: String, context: CompanionContext): String {
         normalized.contains("nhiệm vụ") || normalized.contains("quest") ->
             "Mình không đánh dấu nhiệm vụ và không xác minh giúp bạn."
         else ->
-            "Mình nghe rồi, $name. Máy chủ chưa trả lời nên đây là lời thoại có sẵn."
+            "Mình nghe rồi, $name. Đây là câu trả lời có sẵn trên máy."
     }
     return "$lead $coins$outfit $today"
 }

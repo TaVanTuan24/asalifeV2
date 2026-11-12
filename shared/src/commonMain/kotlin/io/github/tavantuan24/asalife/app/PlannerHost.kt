@@ -33,7 +33,7 @@ fun PlannerHost(
     alarms: @Composable () -> Unit,
 ) {
     val holder = rememberSaveableStateHolder()
-    AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+    AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             FlowRow(
                 modifier = Modifier

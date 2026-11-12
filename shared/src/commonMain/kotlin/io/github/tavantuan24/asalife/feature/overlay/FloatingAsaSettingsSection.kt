@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.resources.Res
@@ -33,20 +34,19 @@ fun FloatingAsaSettingsSection(
     onSize: (BubbleSize) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            // One switch for the whole row: the label is tappable and read with the state.
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(value = state.enabled, role = Role.Switch, onValueChange = onToggle)
+                .testTag("settings_floating_asa"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(Res.string.overlay_toggle),
                 modifier = Modifier.weight(1f),
             )
-            Switch(
-                checked = state.enabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.testTag("settings_floating_asa"),
-            )
+            Switch(checked = state.enabled, onCheckedChange = null)
         }
         if (state.enabled) {
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {

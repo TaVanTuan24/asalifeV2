@@ -76,6 +76,31 @@ Emulator pass, 2026-11-12, Android Studio AVD Pixel_7a (sdk_gphone64_x86_64), An
 
 Until the phone results are recorded, call WP5 host-ready and emulator-checked only.
 
+## Pending device checks (WP6)
+
+Real-phone checks stay carried to WP8. Record the model, API level, date, result, and any limitation:
+
+- Chat with the Vietnamese keyboard: composer above the IME at compact and tall heights, typing while Asa answers.
+- No network: offline chat still answers; in a build with a server, the online fallback notice and retry.
+- TTS without a Vietnamese voice: the notice appears and nothing hangs; closing the sheet while reading stops speech.
+- Theme Theo máy / Sáng / Tối across Home, Việc nhỏ, Lịch, Góc Asa, Cài đặt and the chat sheet.
+- Lời nhắn: off on a fresh install; turning it on asks for notification permission at that moment; denial is explained.
+- TalkBack through Cài đặt groups and the online consent.
+
+Emulator pass, 2026-11-12 16:24–16:40 UTC+7, Android Studio AVD Pixel_7a (sdk_gphone64_x86_64), Android 17 / API 37, 1080×2400 @ 420 dpi, WP6 debug build on a fresh install (uninstalled first). The debug build has a backend URL, so the online switch is visible; no server was running.
+
+- Fresh install: welcome, then Hôm nay. Chat opens as "Ngoại tuyến · câu trả lời có sẵn trên máy" with the greeting and three starters above the composer. Pass.
+- A starter fills the composer and does not send. Sending in offline mode shows no consent and gets the local reply. Pass.
+- "Bật trò chuyện trực tuyến" opens the consent with the full list of what is sent; "Dùng ngoại tuyến" keeps offline mode. Pass.
+- Cài đặt groups in order: Về bạn, Giao diện, Asa, Âm thanh, Lời nhắn, Asa nổi, Dữ liệu và trò chuyện, Giới thiệu (version 0.1.0, Live2D and font notices). No API key or server field. Pass.
+- Tối applies at once and survives an app reinstall-over and relaunch. Pass after the system-bar fix below.
+- Lời nhắn and Asa nổi are off on a fresh install. Turning Lời nhắn on asks for notification permission at that moment; "Don't allow" leaves it off with an explanation. Pass.
+- Xóa lịch sử trò chuyện with no online consent: the dialog does not mention the server; after Xóa the notice reads "Đã xóa lịch sử trên máy." and the chat is empty. Pass.
+- Found and fixed during this pass: the local reply said the server had not answered even in offline mode; status-bar icons stayed dark on the dark theme; the Asa nổi switch row was indented; the label of a Cài đặt switch was not tappable and not read with the switch.
+- Not covered on the emulator: an online send and remote delete (no server), the Vietnamese keyboard, TTS without a Vietnamese voice, and an interactive TalkBack walk.
+
+Until the phone results are recorded, call WP6 host-ready and emulator-checked only.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:

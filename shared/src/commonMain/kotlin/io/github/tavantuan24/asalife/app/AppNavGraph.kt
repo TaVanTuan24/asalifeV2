@@ -47,6 +47,7 @@ import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.home.HomeSummaryViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
+import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import androidx.lifecycle.createSavedStateHandle
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -136,7 +137,7 @@ fun AppNavGraph(
     Scaffold(
         bottomBar = {
             if (selectedTab != null) {
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     AsaBottomBar(selected = selectedTab, onSelect = { navController.openTab(it) })
                 }
             }
@@ -161,7 +162,7 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 }
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     StartupScreen(
                         destination = startDestination,
                         onRetry = viewModel::retry,
@@ -187,7 +188,7 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 }
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     WelcomeScreen(
                         state = state,
                         onExpandName = viewModel::expandName,
@@ -270,7 +271,7 @@ fun AppNavGraph(
                 val questsState by questsViewModel.state.collectAsStateWithLifecycle()
                 val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,
@@ -306,6 +307,8 @@ fun AppNavGraph(
                     onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
+                    onChatRequestOnline = chatViewModel::requestOnline,
+                    onChatUseOffline = chatViewModel::useOffline,
                     profileIncomplete = profileIncomplete,
                     onCompleteProfile = {
                         navController.navigate(ProfileEditor) {
@@ -335,7 +338,7 @@ fun AppNavGraph(
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
-                    AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                    AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                         QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry)
                     }
                 }
@@ -415,6 +418,24 @@ fun AppNavGraph(
                     container.characterRenderer.isAvailable()
                 }
                 val live2dModelName = container.characterRenderer.preferredModel()?.displayName
+                val chatSettings = chatState?.let { state ->
+                    SettingsChatState(
+                        autoRead = state.autoRead,
+                        onlineAvailable = state.onlineAvailable,
+                        mode = state.mode,
+                        shareProfile = state.shareProfile,
+                        consentGiven = state.consentGiven,
+                        deleteOutcome = state.deleteOutcome,
+                        consentPrompt = state.privacyPrompt,
+                    )
+                }
+                val chatSettingsCallbacks = SettingsChatCallbacks(
+                    onAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
+                    onDelete = { chatViewModel?.deleteHistory() },
+                    onOnline = { on -> if (on) chatViewModel?.requestOnline() else chatViewModel?.useOffline() },
+                    onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
+                )
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 if (repository == null) {
                     SettingsScreen(
                         soundEnabled = true,
@@ -426,11 +447,14 @@ fun AppNavGraph(
                         characterRenderMode = io.github.tavantuan24.asalife.platform.CharacterRenderMode.SPRITE,
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
-                        chatAutoRead = chatState?.autoRead,
-                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
-                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
-                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
-                        chatHistoryCleared = chatViewModel?.historyCleared,
+                        chat = chatSettings,
+                        onChatAutoRead = chatSettingsCallbacks.onAutoRead,
+                        onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onChatOnline = chatSettingsCallbacks.onOnline,
+                        onChatShareProfile = chatSettingsCallbacks.onShareProfile,
+                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
+                        appVersion = container.appVersion,
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -443,9 +467,11 @@ fun AppNavGraph(
                     }
                     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
                     val characterMode by viewModel.renderMode.collectAsStateWithLifecycle()
-                    val profileIncomplete by viewModel.profileIncomplete.collectAsStateWithLifecycle()
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
+                    val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
+                    val displayName by viewModel.displayName.collectAsStateWithLifecycle()
+                    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
                     SettingsScreen(
                         soundEnabled = soundEnabled,
                         onSoundChange = viewModel::setSound,
@@ -457,13 +483,15 @@ fun AppNavGraph(
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
-                        chatAutoRead = chatState?.autoRead,
-                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
-                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
-                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
-                        chatHistoryCleared = chatViewModel?.historyCleared,
+                        chat = chatSettings,
+                        onChatAutoRead = chatSettingsCallbacks.onAutoRead,
+                        onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onChatOnline = chatSettingsCallbacks.onOnline,
+                        onChatShareProfile = chatSettingsCallbacks.onShareProfile,
+                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         showProfile = true,
-                        profileIncomplete = profileIncomplete,
+                        displayName = displayName,
                         onOpenProfile = {
                             navController.navigate(ProfileEditor) {
                                 launchSingleTop = true
@@ -472,7 +500,12 @@ fun AppNavGraph(
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
+                        themeChoice = themeChoice,
+                        onThemeChoice = viewModel::setThemeChoice,
+                        saveFailed = saveFailed,
+                        appVersion = container.appVersion,
                     )
+                }
                 }
                 }
             }
@@ -980,7 +1013,7 @@ private fun CornerDestination(
         detailItemId = savedDetail,
     )
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-        AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+        AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
             AsaCornerHost(
                 selection = selection,
                 shopState = shopState,
@@ -1010,3 +1043,10 @@ private fun CornerDestination(
         }
     }
 }
+
+private class SettingsChatCallbacks(
+    val onAutoRead: (Boolean) -> Unit,
+    val onDelete: () -> Unit,
+    val onOnline: (Boolean) -> Unit,
+    val onShareProfile: (Boolean) -> Unit,
+)

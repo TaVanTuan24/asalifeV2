@@ -177,6 +177,8 @@ class Wp3NavigationUiTest {
     fun bubbleAndNotificationEntries_waitForWelcomeAndConsumeOnce() {
         val app = ApplicationProvider.getApplicationContext<FreshInstallApplication>()
         composeRule.runOnUiThread { app.appContainer.overlayRoutes.value = BubbleRoutes.ALARMS }
+        // Startup reads Room asynchronously; wait for the welcome screen instead of racing it.
+        waitForTag("welcome_continue")
         composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
         composeRule.onNodeWithTag("welcome_continue").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_continue").performClick()

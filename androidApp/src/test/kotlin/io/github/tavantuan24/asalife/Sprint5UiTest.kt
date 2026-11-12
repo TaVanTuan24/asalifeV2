@@ -39,6 +39,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -63,7 +66,7 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("home_chat").performClick()
-        composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_sheet_title").assertIsDisplayed().assertTextEquals("Asa")
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_input").assertIsEnabled()
         assertTrue(composeRule.onAllNodesWithText("Tự đọc").fetchSemanticsNodes().isEmpty())
@@ -104,7 +107,8 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("chat_speak").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Đọc").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Bạn").fetchSemanticsNodes().isEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Asa").fetchSemanticsNodes().isEmpty())
+        // The only visible "Asa" is the sheet title; avatars carry no name label.
+        assertEquals(1, composeRule.onAllNodesWithText("Asa").fetchSemanticsNodes().size)
         dragSheetBy(composeRule.onNodeWithTag("chat_transcript"), -1100f)
         composeRule.waitForIdle()
         val expanded = sheetFraction()
@@ -119,9 +123,9 @@ class Sprint5UiTest {
     fun settings_holdsAutoReadAndClearHistory() {
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
-        composeRule.onNodeWithText("Xóa lịch sử").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOff().performClick()
+        composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Xóa lịch sử trò chuyện").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_auto_read").performScrollTo().assertIsOff().performClick()
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
@@ -136,32 +140,38 @@ class Sprint5UiTest {
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
-        composeRule.onNodeWithText("Tự đọc").assertIsDisplayed()
+        composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").assertIsDisplayed()
     }
 
     @Test
     fun settings_clearHistory_confirmsThenShowsSnackbar() {
-        val cleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        var outcome by androidx.compose.runtime.mutableStateOf<io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome?>(null)
         composeRule.activity.setContent {
-            AsaTheme {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                 SettingsScreen(
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
-                    chatAutoRead = false,
-                    onChatDeleteHistory = { cleared.tryEmit(Unit) },
-                    chatHistoryCleared = cleared,
+                    chat = io.github.tavantuan24.asalife.feature.settings.SettingsChatState(
+                        autoRead = false,
+                        onlineAvailable = false,
+                        mode = io.github.tavantuan24.asalife.feature.chat.ChatMode.OFFLINE,
+                        shareProfile = false,
+                        consentGiven = false,
+                        deleteOutcome = outcome,
+                    ),
+                    onChatDeleteHistory = { outcome = io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome.LOCAL_ONLY },
                 )
             }
         }
-        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
-        assertTrue(composeRule.onAllNodesWithText("Đã xóa lịch sử trò chuyện.").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("settings_chat_delete_history").performClick()
+        assertTrue(composeRule.onAllNodesWithText("Đã xóa lịch sử trên máy.").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Đã xóa lịch sử trò chuyện.").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã xóa lịch sử trên máy.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -225,7 +235,7 @@ class Sprint5UiTest {
                 }
             }
         }
-        composeRule.onNodeWithText("Trò chuyện").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_sheet_title").assertIsDisplayed().assertTextEquals("Asa")
         composeRule.onNodeWithTag("chat_input").assertIsEnabled()
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         assertEquals(0, calls)

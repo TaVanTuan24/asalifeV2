@@ -138,6 +138,8 @@ class AndroidAppContainer(
         installId = { chatHistoryStore.installId() },
     )
     val companionChatGateway: CompanionChatGateway = chatGatewayOverride ?: backendChat
+    /** A test gateway or a configured backend; release builds have neither. */
+    val chatOnlineAvailable: Boolean = chatGatewayOverride != null || BuildConfig.CHAT_BACKEND_URL.isNotBlank()
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
@@ -214,8 +216,11 @@ class AndroidAppContainer(
                 gateway = companionChatGateway,
                 speech = speechEngine,
                 deleteRemote = deleteRemoteOverride ?: backendChat::deleteHistory,
+                onlineAvailable = chatOnlineAvailable,
             )
         },
+        chatOnlineAvailable = chatOnlineAvailable,
+        appVersion = BuildConfig.VERSION_NAME,
     )
 
     override fun close() {

@@ -6,6 +6,7 @@ import androidx.room.useWriterConnection
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.entity.ChatMessageEntity
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
+import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
 import io.github.tavantuan24.asalife.platform.ChatMessage
 
 class RoomChatHistoryStore(
@@ -59,6 +60,25 @@ class RoomChatHistoryStore(
                 }
             }
         }
+    }
+
+    override suspend fun chatPreferences(): ChatPreferences {
+        val user = userId()
+        val dao = database.settingsDao()
+        return ChatPreferences(
+            online = dao.chatOnline(user) == true,
+            consentVersion = dao.chatConsentVersion(user) ?: 0,
+            shareProfile = dao.chatShareProfile(user) == true,
+        )
+    }
+
+    override suspend fun setChatPreferences(preferences: ChatPreferences) {
+        database.settingsDao().setChatPreferences(
+            userId(),
+            preferences.online,
+            preferences.consentVersion,
+            preferences.shareProfile,
+        )
     }
 
     override suspend fun autoRead(): Boolean =

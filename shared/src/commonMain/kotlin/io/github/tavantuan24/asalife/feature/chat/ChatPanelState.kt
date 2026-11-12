@@ -12,7 +12,17 @@ data class ChatPanelState(
     val speakingId: String? = null,
     val notice: ChatNotice? = null,
     val canRetry: Boolean = false,
+    /** Offline uses the on-device replies only; online exists only with a configured backend. */
+    val mode: ChatMode = ChatMode.OFFLINE,
+    val onlineAvailable: Boolean = false,
+    val shareProfile: Boolean = false,
+    val consentGiven: Boolean = false,
+    val deleteOutcome: ChatDeleteOutcome? = null,
 )
+
+enum class ChatMode { OFFLINE, ONLINE }
+
+enum class ChatDeleteOutcome { LOCAL_ONLY, LOCAL_AND_REMOTE, REMOTE_FAILED }
 
 enum class ChatNotice {
     OFFLINE,

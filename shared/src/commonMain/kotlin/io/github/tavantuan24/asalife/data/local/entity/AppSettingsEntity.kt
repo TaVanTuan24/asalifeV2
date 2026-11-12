@@ -48,4 +48,10 @@ data class AppSettingsEntity(
     val plannerSection: String = "Schedule",
     @ColumnInfo(defaultValue = "'Day'")
     val scheduleView: String = "Day",
+    @ColumnInfo(defaultValue = "0")
+    val chatOnline: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val chatConsentVersion: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val chatShareProfile: Boolean = false,
 )
