@@ -38,7 +38,7 @@ Báo thức shows the next ring, a numeric or dial time entry, and a capability 
 
 New screenshots use the wp4_ prefix. Record or verify them with the same Roborazzi commands as WP1.
 
-`bash scripts/verify.sh` reported 429 shared tests and 289 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 429 and 289.
+`bash scripts/verify.sh` reported 436 shared tests and 289 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 436 and 289.
 
 The unsigned release APK grew from the WP3 artifact at 26,835,200 bytes to 26,902,744 bytes (+67,544). The debug APK grew from 32,703,780 bytes to 32,862,146 bytes (+158,366). Font files are unchanged.
 
