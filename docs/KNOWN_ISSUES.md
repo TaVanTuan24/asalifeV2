@@ -46,3 +46,43 @@ Record the model, API level, date, result, and any limitation for each check:
 - TalkBack, 200% font, IME, portrait, and short landscape. Complete a manual schedule edit, decline alarm consent, and stop a ring without an unreachable essential action.
 
 Until those results are recorded, call WP4 host-ready only. Do not treat the device gate as complete.
+
+## Pending device checks (WP5)
+
+On 2026-11-12 the owner waived real-device gates for WP5–WP7 and asked for emulator testing instead. Real-phone results stay carried to WP8. Emulator runs are labelled as such and do not certify GL rendering, OEM behaviour, or TalkBack on a phone.
+
+Record the model, API level, date, result, and any limitation for each check:
+
+- The three item loops (outfit or accessory, food, decoration): earn, buy from the details sheet, use, return to Hôm nay, reopen.
+- Rapid repeated taps on Mua and Mời Asa ăn.
+- Process recreation with an unresolved purchase and an unresolved food use.
+- Airplane mode (all writes are local; confirm nothing waits on the network).
+- System font 200%.
+- TalkBack: focus order, reading of price and shortfall, closing the details sheet, focus returning to Xem món.
+- Animator duration scale 0 / reduced motion.
+- Home switches to the sprite when Live2D is on and an unsupported wearable is equipped, and back to Live2D when it is removed.
+- Native renderer startup and fallback, observed separately from fake host content.
+
+Emulator pass, 2026-11-12, Android Studio AVD Pixel_7a (sdk_gphone64_x86_64), Android 17 / API 37, 1080×2400 @ 420 dpi, WP5 debug build installed over the existing emulator profile:
+
+- Upgrade install kept the existing data (owned and equipped Bộ đồ ngủ, today's quests already claimed). Pass.
+- Góc Asa list, Cửa hàng, and the Mũ beret details: price, `Bạn có 0 xu, còn thiếu 80 xu.`, disabled Mua, the 2D explanation, and Xem việc nhỏ opening Việc nhỏ. Pass.
+- System Back closes the details sheet before leaving Góc Asa. Pass.
+- Process death (`am kill` in the background) and relaunch restored the open details sheet for the same item. Pass.
+- System font 200%: the preview starts collapsed, the details header stacks, and Mua / Xem việc nhỏ stay reachable. Pass.
+- Landscape: the preview starts collapsed and the list scrolls. Pass.
+- Animator duration scale 0: the Corner preview renders and nothing crashed. Pass.
+- Not covered on the emulator: the three buy-and-use loops (the existing profile had 0 xu and today's rewards were already claimed; a fresh secondary-user profile was abandoned after the emulator hung and had to be restarted), rapid taps on a real purchase, airplane mode, an interactive TalkBack walk (labels were checked in the accessibility tree only), and Live2D switching. These loops are covered by the real-file Room host tests in `Wp5CornerFlowTest`, which is not device evidence.
+
+Until the phone results are recorded, call WP5 host-ready and emulator-checked only.
+
+## Windows host notes
+
+Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
+
+- Set `core.autocrlf=false` for this clone. With `true`, Git rewrites text files to CRLF and the bundled `OFL.txt` no longer matches its pinned hash.
+- `shared/src/androidHostTest/assets` is a Git symlink to `../../schemas`. Without symlink support it is checked out as a text file and `:shared:mergeAndroidHostTestAssets` fails. Replace it locally with a directory junction (`mklink /J`) and mark it `git update-index --skip-worktree`.
+- Robolectric on Windows cannot rename onto an existing file, so a second `AtomicFile` write was silently lost and two Direct Boot tests failed. `ShadowReplacingAtomicFile` (test sources) keeps Android's atomic replace on every host.
+- Two `wp4_alarm_dial_*_fs100_action` goldens were re-recorded on Windows. The capture now uses a semantic click, because a touch left a wall-clock ripple fading under the frame and made the image flaky.
+- `scripts/verify.sh` needs `python3` on PATH and `JAVA_HOME` pointing at a JDK 21.
+
