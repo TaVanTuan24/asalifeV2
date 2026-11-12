@@ -99,6 +99,7 @@ class ScheduleViewModel(
     private var observeJob: Job? = null
     private var interpretJob: Job? = null
     private var generation: Int = 0
+    private var editorEpoch: Int = 0
     private var capturedPhrase: String? = null
     private val _state = MutableStateFlow(initialState(interpretationAvailable))
     val state: StateFlow<ScheduleUiState> = _state.asStateFlow()
@@ -180,6 +181,7 @@ class ScheduleViewModel(
     }
 
     fun beginAdd() {
+        if (editorBusy()) return
         invalidateNetwork()
         val editor = ScheduleEditor(id = ChatIds.new(), creating = true)
         persistEditor(editor)
@@ -197,6 +199,7 @@ class ScheduleViewModel(
     }
 
     fun beginEdit(id: String) {
+        if (editorBusy()) return
         val rule = _state.value.rules.firstOrNull { it.id == id } ?: return
         val editor = ScheduleEditor(
             id = rule.id,
@@ -215,61 +218,90 @@ class ScheduleViewModel(
     }
 
     fun edit(editor: ScheduleEditor) {
+        if (editorBusy()) return
         val next = editor.copy(error = null)
         persistEditor(next)
         _state.update { it.copy(editor = next, message = null) }
     }
 
     fun dismissEditor() {
+        if (editorBusy()) return
         clearEditor()
         _state.update { it.copy(editor = null) }
     }
 
     fun saveEditor() {
         val editor = _state.value.editor ?: return
-        if (_state.value.saving || _state.value.deleting) return
+        if (editorBusy()) return
         val failure = editorFailure(editor)
         if (failure != null) {
             _state.update { it.copy(editor = editor.copy(error = failure), message = null) }
             return
         }
+        val epoch = ++editorEpoch
+        val submitted = editor
         _state.update { it.copy(saving = true, editor = editor.copy(error = null), message = null) }
+        fun settle(block: (ScheduleUiState) -> ScheduleUiState) {
+            if (editorCurrent(epoch, submitted)) {
+                _state.update(block)
+            } else if (epoch == editorEpoch) {
+                _state.update { it.copy(saving = false) }
+            }
+        }
         viewModelScope.launch {
             val id = currentUser()
             if (id == null) {
-                _state.update { it.copy(saving = false, editor = editor, message = "save_failed") }
+                settle { it.copy(saving = false, editor = submitted, message = "save_failed") }
                 return@launch
             }
             val interval = try {
-                intervalForSave(id, editor)
+                intervalForSave(id, submitted)
             } catch (cancelled: CancellationException) {
-                _state.update { it.copy(saving = false) }
+                if (epoch == editorEpoch) _state.update { it.copy(saving = false) }
                 throw cancelled
             }
             if (interval == null) {
-                _state.update { it.copy(saving = false, editor = editor.copy(error = "missing")) }
+                settle { it.copy(saving = false, editor = submitted.copy(error = "missing")) }
                 return@launch
             }
             try {
                 when (val result = repository.save(id, interval)) {
                     ScheduleWriteResult.Saved -> {
-                        clearEditor()
-                        _state.update { it.copy(saving = false, editor = null, message = null) }
+                        if (editorCurrent(epoch, submitted)) {
+                            clearEditor()
+                            _state.update { it.copy(saving = false, editor = null, message = null) }
+                        } else if (epoch == editorEpoch) {
+                            _state.update { it.copy(saving = false) }
+                        }
                     }
-                    is ScheduleWriteResult.Rejected -> _state.update {
-                        it.copy(saving = false, editor = editor.copy(error = result.reason))
+                    is ScheduleWriteResult.Rejected -> settle {
+                        it.copy(saving = false, editor = submitted.copy(error = result.reason))
                     }
-                    is ScheduleWriteResult.Failed -> _state.update {
-                        it.copy(saving = false, editor = editor, message = "save_failed")
+                    is ScheduleWriteResult.Failed -> settle {
+                        it.copy(saving = false, editor = submitted, message = "save_failed")
                     }
                 }
             } catch (cancelled: CancellationException) {
-                _state.update { it.copy(saving = false) }
+                if (epoch == editorEpoch) _state.update { it.copy(saving = false) }
                 throw cancelled
             } catch (_: Throwable) {
-                _state.update { it.copy(saving = false, editor = editor, message = "save_failed") }
+                settle { it.copy(saving = false, editor = submitted, message = "save_failed") }
             }
         }
+    }
+
+    private fun editorBusy(): Boolean = _state.value.saving || _state.value.deleting
+
+    private fun editorCurrent(epoch: Int, submitted: ScheduleEditor): Boolean {
+        if (epoch != editorEpoch) return false
+        val current = _state.value.editor ?: return false
+        return current.id == submitted.id &&
+            current.title == submitted.title &&
+            current.start == submitted.start &&
+            current.end == submitted.end &&
+            current.weekdaysMask == submitted.weekdaysMask &&
+            current.category == submitted.category &&
+            current.legacyDate == submitted.legacyDate
     }
 
     fun delete(id: String) {
@@ -285,10 +317,17 @@ class ScheduleViewModel(
             try {
                 when (repository.delete(user, id)) {
                     ScheduleWriteResult.Saved -> {
-                        clearEditor()
-                        _state.update { it.copy(deleting = false, editor = null, message = null) }
+                        if (_state.value.editor == null || _state.value.editor?.id == id) {
+                            clearEditor()
+                            _state.update { it.copy(deleting = false, editor = null, message = null) }
+                        } else {
+                            _state.update { it.copy(deleting = false) }
+                        }
                     }
-                    else -> _state.update { it.copy(deleting = false, editor = editor, message = "save_failed") }
+                    else -> _state.update {
+                        val same = it.editor?.id == editor?.id
+                        it.copy(deleting = false, editor = if (same) editor else it.editor, message = "save_failed")
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 _state.update { it.copy(deleting = false) }

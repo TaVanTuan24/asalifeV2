@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -121,6 +122,67 @@ class Wp4ScheduleViewModelTest {
             advanceUntilIdle()
             assertTrue(store.cancelled)
             assertEquals(0, store.writes)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun heldEditorSave_doesNotClearOrRestoreAReplacement() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val saved = CompletableDeferred<Unit>()
+            val store = HoldingScheduleRepository(saved)
+            val handle = SavedStateHandle()
+            val viewModel = model(store, handle = handle)
+            advanceUntilIdle()
+            viewModel.beginAdd()
+            viewModel.edit(viewModel.state.value.editor!!.copy(title = "Học A", start = "08:15", end = "09:15"))
+            val id = viewModel.state.value.editor!!.id
+            viewModel.saveEditor()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.saving)
+            viewModel.dismissEditor()
+            viewModel.beginAdd()
+            viewModel.edit(viewModel.state.value.editor!!.copy(title = "B", start = "07:00", end = "08:00"))
+            assertEquals(id, viewModel.state.value.editor?.id)
+            assertEquals("Học A", viewModel.state.value.editor?.title)
+            assertEquals("08:15", viewModel.state.value.editor?.start)
+            assertEquals(true, handle.get<Boolean>("wp4.schedule.editor"))
+            saved.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(null, viewModel.state.value.editor)
+            assertEquals(false, handle.get<Boolean>("wp4.schedule.editor"))
+            assertEquals("Học A", store.last?.title)
+            assertEquals(8 * 60 + 15, store.last?.startMinute)
+            viewModel.beginAdd()
+            val replacement = viewModel.state.value.editor!!.id
+            assertNotEquals(id, replacement)
+            assertEquals(true, handle.get<Boolean>("wp4.schedule.editor"))
+
+            val failedGate = CompletableDeferred<Unit>()
+            val failedStore = HoldingScheduleRepository(failedGate)
+            failedStore.fail = true
+            val failedHandle = SavedStateHandle()
+            val failed = model(failedStore, handle = failedHandle)
+            advanceUntilIdle()
+            failed.beginAdd()
+            failed.edit(failed.state.value.editor!!.copy(title = "Học A", start = "08:15", end = "09:15"))
+            val failedId = failed.state.value.editor!!.id
+            failed.saveEditor()
+            advanceUntilIdle()
+            failed.dismissEditor()
+            failed.beginAdd()
+            failed.edit(failed.state.value.editor!!.copy(title = "B", start = "07:00", end = "08:00"))
+            failedGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(failedId, failed.state.value.editor?.id)
+            assertEquals("Học A", failed.state.value.editor?.title)
+            assertEquals("08:15", failed.state.value.editor?.start)
+            assertEquals("save_failed", failed.state.value.message)
+            assertEquals(true, failedHandle.get<Boolean>("wp4.schedule.editor"))
+            assertEquals(0, failedStore.writes)
+            assertEquals(null, failedStore.last)
         } finally {
             Dispatchers.resetMain()
         }
@@ -513,6 +575,8 @@ private class FlakyScheduleRepository(initial: ScheduleInterval) : ScheduleRepos
 private class HoldingScheduleRepository(private val gate: CompletableDeferred<Unit>) : ScheduleRepository {
     var writes = 0
     var cancelled = false
+    var fail = false
+    var last: ScheduleInterval? = null
     private val rows = MutableStateFlow<List<ScheduleInterval>>(emptyList())
     override fun observe(userId: String): Flow<List<ScheduleInterval>> = rows
     override suspend fun list(userId: String) = rows.value
@@ -523,7 +587,9 @@ private class HoldingScheduleRepository(private val gate: CompletableDeferred<Un
             cancelled = true
             throw error
         }
+        if (fail) return ScheduleWriteResult.Failed("save_failed")
         writes += 1
+        last = interval
         rows.value = rows.value + interval
         return ScheduleWriteResult.Saved
     }
