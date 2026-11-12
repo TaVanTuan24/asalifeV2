@@ -1,6 +1,43 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Sprint 3 adds real alarms. Overlay and chat AI are not implemented.
+Vietnamese life-companion app (Kotlin Multiplatform, Android first). The current product is the UI/UX V2 overhaul (WP1–WP8):
+- **Tabs:** Hôm nay · Việc nhỏ · Lịch · Góc Asa.
+- **Onboarding:** an optional-name welcome.
+- **Daily tasks:** self-confirmed, with a ledger-derived xu wallet.
+- **Góc Asa:** atomic purchases, equipment and room decoration.
+- **Alarms and a weekly schedule.**
+- **Offline-first chat:** online only in builds with a backend and after a versioned consent.
+- **Asa nổi:** an optional overlay through `SYSTEM_ALERT_WINDOW` only.
+- **Live2D:** on Home, with a sprite fallback.
+
+The WP8 acceptance section comes first, then WP1–WP7 in order. The Sprint sections further down are history: their test counts and schema numbers describe that moment, not today. Acceptance status lives in [`docs/ACCEPTANCE_UIUX_V2.md`](docs/ACCEPTANCE_UIUX_V2.md), and device evidence lives in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md).
+
+## Nghiệm thu tích hợp (WP8)
+
+WP8 closes the open P2/P3 items from earlier gates and records what can be proven on this machine.
+
+**App fixes:**
+- A profile that fails to load now offers Thử lại instead of locking the form.
+- Leaving Lịch no longer drops the pending section choice.
+- Alarm consent survives process death.
+- A half-typed time in the schedule preview keeps Lưu blocked after recreation.
+- Finished tasks use the success colours and are announced once.
+- Góc Asa returns to the same list position after a real process death. This was verified on the emulator with `am kill`.
+- Chat replies say xu.
+- Asa nổi stays on her edge when the greeting is wide.
+
+**Tooling fixes:**
+- `verify.sh` falls back to the local JDK when `JAVA_HOME` is empty.
+- The contrast test no longer uses JVM reflection.
+
+**Evidence:**
+- **Upgrade:** a Room 12 build from `dce2952` (before WP1) was upgraded on the emulator to the current build. Xu, items, the alarm, the schedule and the profile were kept, with one gift and no welcome.
+- **APK size:** measured against `dce2952`.
+- **Emulator runs:** first-run time, permission combinations, reboot, 200% text, airplane mode and rotation.
+
+Phone-only checks and the 8-person study stay **PENDING**. See [`docs/ACCEPTANCE_UIUX_V2.md`](docs/ACCEPTANCE_UIUX_V2.md).
+
+`bash scripts/verify.sh` reported 475 shared tests and 352 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 475 and 352.
 
 ## Design system (WP1)
 
@@ -163,7 +200,7 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 4. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`. Its timestamp comes from the injected `TimeEnvironment`. A retired consumable refunds `min(remaining quantity, max(0, purchasedCount - consumedCount))` of the oldest purchases, so a gifted unit is never refunded (buy 1, eat it, receive 1 as a gift → 0). A durable refunds the first purchase once, and only when that purchase exists. The refund id is a new UUID; the idempotency key stays `refund:catalog_v4:<userId>:<itemId>`.
+Room database `AsaLifeDatabase`, schema version 15 (migrations 1→15 are exported under `shared/schemas/`; WP2 added 13, WP4 14, WP6 15). The paragraphs below describe the original v1–v4 design, which still holds. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`. Its timestamp comes from the injected `TimeEnvironment`. A retired consumable refunds `min(remaining quantity, max(0, purchasedCount - consumedCount))` of the oldest purchases, so a gifted unit is never refunded (buy 1, eat it, receive 1 as a gift → 0). A durable refunds the first purchase once, and only when that purchase exists. The refund id is a new UUID; the idempotency key stays `refund:catalog_v4:<userId>:<itemId>`.
 
 Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`, `decoration_slots`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
@@ -293,4 +330,3 @@ No device or emulator was used for this pass. Gate 7 on a phone (real reply, off
 ## Next
 
 Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. Outfit on the Live2D rig is still later. Streaming chat, auth, and certificate pinning are later.
-

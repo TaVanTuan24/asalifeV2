@@ -141,6 +141,93 @@ Not covered on the emulator: an OEM battery-restricted device, reboot with Asa n
 
 Until the phone results are recorded, call WP7 host-ready and emulator-checked only.
 
+## Integration evidence (WP8)
+
+Collected 2026-11-12, 22:00–23:30 UTC+7, on this Windows machine. Emulator runs used Android Studio AVD Pixel_7a (sdk_gphone64_x86_64), Android 17 / API 37, 1080×2400 @ 420 dpi, with the WP8 debug build unless stated otherwise. This is emulator evidence only; it does not replace a phone.
+
+### APK size (WP1 P2)
+
+| Build | `dce2952` (before WP1) | WP7 `main` `523ad20` | Change |
+| --- | --- | --- | --- |
+| Release, unsigned | 26,943,070 B | 27,357,968 B | +0.40 MiB |
+| Debug | 32,273,541 B | 33,283,640 B | +0.96 MiB |
+
+Release grows by less than the 0.5 MiB threshold. The compressed entries account for the growth:
+- dex (new Compose screens): +0.23 MiB release, +0.39 MiB debug;
+- assets (three Be Vietnam Pro weights, about 400 KiB uncompressed): +0.16 / +0.18 MiB.
+
+The debug build carries unminified code, which is why it grows more.
+
+### Upgrade from Room 12
+
+1. A debug build of `dce2952` was installed on a clean emulator.
+2. In that build:
+   - finished the old 4-step wizard (Lan, 20);
+   - completed two tasks (+30, +20);
+   - bought Mũ beret (−80);
+   - added an alarm at 08:00 on T2 and T4;
+   - added a weekly schedule entry "Hoc Toan", T3 08:30–12:00.
+3. The database was pulled through `run-as`.
+4. The current build (WP7 debug, schema 15) was installed over it with `adb install -r`, and the database was pulled again.
+
+Results:
+- `user_version` 12 → 15.
+- Balance 20 xu, from the same four ledger rows (GIFT 50, REWARD 30, PURCHASE −80, REWARD 20). Still exactly one gift.
+- `accessory_beret` owned and shown as worn.
+- The same alarm row and next trigger (Thứ Hai 08:00).
+- The same schedule row.
+- Profile kept.
+- `onboardingComplete` stays 1. The app opens straight to "Chào Lan", with no welcome and no profile prompt.
+- New chat columns default to offline (`chatOnline` 0, `chatConsentVersion` 0).
+
+Pass.
+
+### Emulator checklist
+
+- **First run:** fresh install, cold start 2.6 s (`am start -W`). Welcome to Home was 12 s, including about 2 s of tool polling per step and excluding reading time. Pass against the 60 s target. The user study still measures understanding.
+- **Process death:**
+  - Góc Asa › Cửa hàng scrolled, then `am kill` in the background, then relaunch. Before WP8 the section came back but the list reset to the top. Fixed in WP8 (`AsaCornerHost`); the list now returns to the same rows. Pass.
+  - "Don't keep activities" kept the position before and after the fix.
+- **Alarm, exact denied and notifications denied (fresh install defaults):**
+  - At fire time Android refused the background foreground-service start (`Background started FGS: Disallowed`).
+  - The fallback notification was then dropped because notifications were off, so the alarm made no sound and showed nothing.
+  - The app had warned "Báo thức hiện có thể trễ.", and its status lists notifications off.
+  - **Open finding, needs an owner decision:** with both permissions denied the alarm cannot alert at all, so "có thể trễ" understates the risk.
+- **Alarm, exact denied, notifications allowed:**
+  - The FGS start was refused, and the fallback notification appeared at 23:12 on the `alarm_fallback` channel (category alarm, insistent) with "Tắt báo thức" and "Báo lại 5 phút".
+  - "Tắt báo thức" removed it. Pass.
+- **Alarm, exact and full-screen intent allowed:**
+  - Scheduled with `setAlarmClock` (window 0). At 23:16:00 the ring service started (`FGS: Allowed`).
+  - The notification carried the full-screen intent. The emulator has no secure lock screen, so Android showed it as a heads-up instead of launching the ring screen.
+  - The owner stopped the ring from the emulator. Pass for ring and stop. The lock-screen ring screen stays **PENDING**: a PIN was not set on the emulator, because that is a security setting.
+- **Doze:** `dumpsys deviceidle force-idle` stopped at INACTIVE on this image, so deep Doze was not reached. **PENDING** (phone).
+- **Reboot:** an exact alarm for 23:51 was re-registered after `adb reboot` (`alarm.FIRE`, and listed as the next alarm clock). Pass. Direct Boot before the first unlock needs a secure lock screen and stays **PENDING**.
+- **200% text and animator scale 0:**
+  - Home shows the suggested task, alarm and schedule cards. "Nhắn Asa" sits below the room and is reached by scrolling.
+  - Chat at 200% sends and shows the reply.
+  - Pass.
+- **Airplane mode:** the offline chat reply arrived ("… đang trả lời ngoại tuyến. Bạn đang có 50 xu …"). Pass.
+- **Landscape:** the chat sheet keeps the conversation, the composer and Gửi. Pass.
+- **Overlay:** covered by the WP7 emulator pass above.
+
+### Still PENDING on a phone (owner)
+
+The real-phone checklist in handoff §8 is not done. Record the model, API level, date, result and limits for each item:
+- lock screen in the 4 exact × full-screen combinations;
+- deep Doze;
+- Direct Boot before the first unlock;
+- the snooze ×3 and 10-minute timeout loop on a device;
+- OEM background limits for alarms and Asa nổi;
+- real GPU Live2D (start, tap, leave Home, rotate);
+- Vietnamese IME;
+- TTS without a Vietnamese voice;
+- an interactive TalkBack walk of the main tasks;
+- the three item loops on a phone.
+
+The 8-person study (§7.15) has a protocol in [`ACCEPTANCE_UIUX_V2.md`](ACCEPTANCE_UIUX_V2.md) and no results.
+
+Final UI/UX V2 acceptance is **PENDING** until those results exist.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
