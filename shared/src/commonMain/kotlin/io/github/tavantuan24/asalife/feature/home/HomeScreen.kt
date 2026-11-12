@@ -138,6 +138,8 @@ fun HomeScreen(
     onChatDismissPrivacy: () -> Unit = {},
     onChatSpeak: (String) -> Unit = {},
     onChatStopSpeech: () -> Unit = {},
+    onChatRequestOnline: () -> Unit = {},
+    onChatUseOffline: () -> Unit = {},
     profileIncomplete: Boolean = false,
     onCompleteProfile: () -> Unit = {},
     chatLaunchToken: Long = 0L,
@@ -184,6 +186,8 @@ fun HomeScreen(
             onChatDismissPrivacy = onChatDismissPrivacy,
             onChatSpeak = onChatSpeak,
             onChatStopSpeech = onChatStopSpeech,
+            onChatRequestOnline = onChatRequestOnline,
+            onChatUseOffline = onChatUseOffline,
             chatLaunchToken = chatLaunchToken,
             onChatLaunch = onChatLaunch,
             questsState = questsState,
@@ -229,6 +233,8 @@ private fun HomeContent(
     onChatDismissPrivacy: () -> Unit,
     onChatSpeak: (String) -> Unit,
     onChatStopSpeech: () -> Unit,
+    onChatRequestOnline: () -> Unit,
+    onChatUseOffline: () -> Unit,
     chatLaunchToken: Long,
     onChatLaunch: () -> Unit,
     questsState: QuestsUiState,
@@ -286,7 +292,7 @@ private fun HomeContent(
         }
     }
     if (chatOpen) {
-        AsaTheme(darkTheme = isSystemInDarkTheme()) {
+        AsaTheme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
             ChatSheet(
                 state = chatState,
                 onDismiss = {
@@ -300,6 +306,8 @@ private fun HomeContent(
                 onDismissPrivacy = onChatDismissPrivacy,
                 onSpeak = onChatSpeak,
                 onStopSpeech = onChatStopSpeech,
+                onRequestOnline = onChatRequestOnline,
+                onUseOffline = onChatUseOffline,
             )
         }
     }

@@ -101,6 +101,9 @@ class AppContainer(
     val scheduleRepository: ScheduleRepository = MemoryScheduleRepository(),
     val scheduleInterpreter: ScheduleInterpreter = UnavailableScheduleInterpreter(),
     val scheduleInterpretationAvailable: Boolean = false,
+    /** True only for builds with a configured chat backend; release builds stay offline. */
+    val chatOnlineAvailable: Boolean = false,
+    val appVersion: String = "",
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()
