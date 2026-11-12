@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
@@ -43,23 +44,23 @@ class OverlayConsentUiTest {
         var allows = 0
         var laters = 0
         showConsent(onAllow = { allows += 1 }, onLater = { laters += 1 })
-        composeRule.onNodeWithText("Asa không đọc màn hình", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("không đọc nội dung màn hình", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("overlay_consent_allow").performClick()
         composeRule.onNodeWithTag("overlay_consent_later").performClick()
         assertEquals(1, allows)
         assertEquals(1, laters)
         showSettings(FloatingAsaUiState(enabled = false, missingPermission = true))
-        composeRule.onNodeWithTag("settings_floating_asa").assertIsOff()
-        composeRule.onNodeWithTag("floating_asa_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_floating_asa").performScrollTo().assertIsOff()
+        composeRule.onNodeWithTag("floating_asa_banner").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("mọi tính năng khác vẫn dùng bình thường", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun notificationDenied_showsTheBanner_andLeavesTheBubbleEnabled() {
         showSettings(FloatingAsaUiState(enabled = true, notificationsBlocked = true, size = BubbleSize.M))
-        composeRule.onNodeWithTag("settings_floating_asa").assertIsOn()
-        composeRule.onNodeWithText("Không có thông báo thường trực", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("bubble_size_m").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_floating_asa").performScrollTo().assertIsOn()
+        composeRule.onNodeWithText("Không có thông báo thường trực", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("bubble_size_m").performScrollTo().assertIsDisplayed()
     }
 
     private fun showConsent(onAllow: () -> Unit, onLater: () -> Unit) {
