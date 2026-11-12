@@ -9,6 +9,8 @@ import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,5 +116,30 @@ class FloatingAsaServiceTest {
         host.destroy()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue((shadowOf(windowManager) as ShadowWindowManagerImpl).getViews().isEmpty())
+    }
+
+    @Test
+    fun tapTogglesPanel_greetingOnlyOnOpen() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.floatingAsaHub.reset()
+        app.floatingAsaHub.reduce(FloatingAsaEvent.UserEnable)
+        app.floatingAsaHub.reduce(FloatingAsaEvent.ConsentGranted)
+        val controller = Robolectric.buildService(FloatingAsaService::class.java, Intent(app, FloatingAsaService::class.java))
+            .create()
+        controller.startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        val service = controller.get()
+        service.onBubbleTap()
+        assertTrue(service.host.ui.panelOpen)
+        assertNotNull(service.host.ui.line, "opening greets")
+        service.host.ui.line = null
+        service.onBubbleTap()
+        assertFalse(service.host.ui.panelOpen, "a second tap closes the shortcuts")
+        assertNull(service.host.ui.line, "closing does not greet")
+        service.onBubbleTap()
+        assertTrue(service.host.ui.panelOpen)
+        assertNotNull(service.host.ui.line)
+        controller.destroy()
     }
 }

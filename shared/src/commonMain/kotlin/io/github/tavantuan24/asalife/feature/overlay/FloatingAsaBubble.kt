@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife.feature.overlay
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -25,7 +28,7 @@ import io.github.tavantuan24.asalife.feature.home.DialogueBubble
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.overlay_bubble_description
-import kotlin.math.hypot
+import io.github.tavantuan24.asalife.resources.wp7_bubble_open
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -44,6 +47,7 @@ fun FloatingAsaBubble(
     onAction: (BubbleQuickAction) -> Unit,
     onGreetingFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onClosePanel: () -> Unit = {},
 ) {
     var elapsed by remember { mutableLongStateOf(0L) }
     LaunchedEffect(motionAllowed) {
@@ -55,7 +59,8 @@ fun FloatingAsaBubble(
             delay(125)
         }
     }
-    if (line != null) {
+    // The greeting stays while the shortcuts are open: dropping it would shift the panel under the finger.
+    if (line != null && !panelOpen) {
         LaunchedEffect(line) {
             delay(3_000)
             onGreetingFinished()
@@ -65,9 +70,10 @@ fun FloatingAsaBubble(
         if (line != null) {
             DialogueBubble(line)
         }
+        // The bubble is measured first so a wide panel on a narrow screen never shrinks Asa.
         Row {
             if (panelOpen && edge == BubbleEdge.RIGHT) {
-                QuickActionsPanel(onAction)
+                QuickActionsPanel(onAction, Modifier.weight(1f, fill = false), onClose = onClosePanel)
             }
             BubbleBody(
                 size = size,
@@ -78,7 +84,7 @@ fun FloatingAsaBubble(
                 onDragEnd = onDragEnd,
             )
             if (panelOpen && edge == BubbleEdge.LEFT) {
-                QuickActionsPanel(onAction)
+                QuickActionsPanel(onAction, Modifier.weight(1f, fill = false), onClose = onClosePanel)
             }
         }
     }
@@ -94,24 +100,28 @@ private fun BubbleBody(
     onDragEnd: () -> Unit,
 ) {
     val description = stringResource(Res.string.overlay_bubble_description)
-    val dragged = remember { floatArrayOf(0f) }
+    val openLabel = stringResource(Res.string.wp7_bubble_open)
     Box(
         modifier = Modifier
             .size(size.dp.dp)
             .testTag("floating_asa_character")
-            .pointerInput(onTap, onDrag, onDragEnd) {
+            // A drag only starts past touch slop, so taps need their own handler (and TalkBack gets a click action).
+            .pointerInput(onDrag, onDragEnd) {
                 detectDragGestures(
-                    onDragStart = { dragged[0] = 0f },
-                    onDragEnd = {
-                        if (dragged[0] < viewConfiguration.touchSlop) onTap() else onDragEnd()
-                    },
-                    onDragCancel = { dragged[0] = 0f },
-                    onDrag = { _, drag ->
-                        dragged[0] += hypot(drag.x, drag.y)
+                    onDragEnd = onDragEnd,
+                    onDrag = { change, drag ->
+                        change.consume()
                         onDrag(drag.x, drag.y)
                     },
                 )
-            },
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClickLabel = openLabel,
+                onClick = onTap,
+            ),
     ) {
         AsaCharacter(
             expression = AsaExpression.IDLE,

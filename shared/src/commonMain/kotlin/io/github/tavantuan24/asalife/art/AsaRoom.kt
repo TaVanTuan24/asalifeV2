@@ -2,10 +2,12 @@ package io.github.tavantuan24.asalife.art
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,9 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -102,8 +107,14 @@ fun AsaRoom(
                 }
             }
         }
+        // Dark themes dim the room but not Asa, so the screen is gentler before sleep.
+        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ROOM_DARK_SCRIM)).testTag("room_dark_scrim"))
+        }
         Box(Modifier.fillMaxSize()) {
             content()
         }
     }
 }
+
+private const val ROOM_DARK_SCRIM = 0.32f

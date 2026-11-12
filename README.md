@@ -72,6 +72,39 @@ New screenshots use the wp6_ prefix. Four older images changed on purpose: the t
 
 `bash scripts/verify.sh` reported 470 shared tests and 332 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 470 and 332.
 
+## Asa nổi và renderer (WP7)
+
+Asa nổi still needs only `SYSTEM_ALERT_WINDOW`. There is no Accessibility Service.
+- **Consent.** The screen asks “Cho Asa xuất hiện trên ứng dụng khác?”. It shows a preview at the chosen size, says AsaLife does not read other apps' screens, and explains how to hide or turn it off. It offers one primary choice, Mở cài đặt quyền, and one outlined choice, Để sau.
+- **Settings.** Cài đặt shows the same preview with the Nhỏ / Vừa / Lớn sizes, which work before any permission is granted. The switch reads on only after the session has really started. A single line says whether Asa nổi is waiting for permission, on, revoked or failed, and a help line explains tap, Ẩn and Tắt.
+
+The bubble panel is grouped:
+- Header: Lối tắt and a close button.
+- Navigation: Mở AsaLife, Việc nhỏ, Báo thức.
+- Display controls: Ẩn Asa (“Hiện lại khi bạn mở rồi rời AsaLife, hoặc chạm “Hiện lại” trong thông báo.”) and Tắt Asa nổi (“Tắt hẳn. Bật lại trong Cài đặt của AsaLife.”). Both lines match the existing state machine.
+
+Panel behaviour:
+- A plain tap on Asa now opens the panel. Before, only a drag-and-release reached the tap handler.
+- Tapping Asa again closes the panel.
+- The greeting stays while the panel is open, so the rows never move under the finger.
+- On a narrow screen the panel narrows; Asa keeps her size.
+
+In dark themes the room is dimmed behind Asa. Asa herself is not dimmed.
+
+Kept unchanged and still covered by the existing tests:
+- window flags (outside touches pass through);
+- safe-area clamping on rotation and cutouts;
+- no start from any boot receiver;
+- Live2D pausing when leaving Home;
+- the sprite fallback on GL failure;
+- reduced motion.
+
+New screenshots use the wp7_ prefix. Older images that changed on purpose:
+- Ten s4 overlay images: consent, panel, sizes and floating settings.
+- 47 dark-theme images that show the room. A script checked that no pixel in them got brighter.
+
+`bash scripts/verify.sh` reported 470 shared tests and 346 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 470 and 346.
+
 ## Open and build
 
 Requirements on this machine:
