@@ -2486,6 +2486,544 @@
     "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448). Walk: kính ẩn."
    },
    "accessory_anchors_per_frame_offset_y": 64
+  },
+  "chibi_pajama_sleepy": {
+   "file": "master/anim/chibi_pajama_sleepy_6f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleepy_6f_384.webp",
+   "frames": 6,
+   "frame_size": 384,
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 341,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     341
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "accessory_overlays": {
+    "glasses": "master/accessories/overlay_glasses_pajama_sleepy_6f_384.png"
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    }
+   ],
+   "beret_variant": "chibi_pajama_sleepy_beret"
+  },
+  "chibi_pajama_sleepy_beret": {
+   "file": "master/anim/chibi_pajama_sleepy_beret_6f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleepy_beret_6f_384.webp",
+   "frames": 6,
+   "frame_size": [
+    384,
+    448
+   ],
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 405,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     405
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "headroom_top_px": 64,
+   "center_x": 190.5,
+   "base_animation": "chibi_pajama_sleepy",
+   "glasses_overlay": {
+    "file": "master/accessories/overlay_glasses_pajama_sleepy_6f_384.png",
+    "offset_y_px": 64,
+    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   },
+   "accessory_anchors_per_frame_offset_y": 64
+  },
+  "chibi_pajama_sleeping": {
+   "file": "master/anim/chibi_pajama_sleeping_6f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleeping_6f_384.webp",
+   "frames": 6,
+   "frame_size": 384,
+   "fps_suggest": 6,
+   "loop": true,
+   "feet_baseline_y": 341,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     341
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "accessory_overlays": {
+    "glasses": "master/accessories/overlay_glasses_pajama_sleeping_6f_384.png"
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    }
+   ],
+   "beret_variant": "chibi_pajama_sleeping_beret"
+  },
+  "chibi_pajama_sleeping_beret": {
+   "file": "master/anim/chibi_pajama_sleeping_beret_6f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleeping_beret_6f_384.webp",
+   "frames": 6,
+   "frame_size": [
+    384,
+    448
+   ],
+   "fps_suggest": 6,
+   "loop": true,
+   "feet_baseline_y": 405,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     405
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "headroom_top_px": 64,
+   "center_x": 190.5,
+   "base_animation": "chibi_pajama_sleeping",
+   "glasses_overlay": {
+    "file": "master/accessories/overlay_glasses_pajama_sleeping_6f_384.png",
+    "offset_y_px": 64,
+    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   },
+   "accessory_anchors_per_frame_offset_y": 64
+  },
+  "chibi_office_typing": {
+   "file": "master/anim/chibi_office_typing_8f_384.png",
+   "webp": "webp/anim/chibi_office_typing_8f_384.webp",
+   "frames": 8,
+   "frame_size": 384,
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 341,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     341
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "accessory_overlays": {
+    "glasses": "master/accessories/overlay_glasses_office_typing_8f_384.png"
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    }
+   ],
+   "beret_variant": "chibi_office_typing_beret"
+  },
+  "chibi_office_typing_beret": {
+   "file": "master/anim/chibi_office_typing_beret_8f_384.png",
+   "webp": "webp/anim/chibi_office_typing_beret_8f_384.webp",
+   "frames": 8,
+   "frame_size": [
+    384,
+    448
+   ],
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 405,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     405
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "headroom_top_px": 64,
+   "center_x": 190.5,
+   "base_animation": "chibi_office_typing",
+   "glasses_overlay": {
+    "file": "master/accessories/overlay_glasses_office_typing_8f_384.png",
+    "offset_y_px": 64,
+    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   },
+   "accessory_anchors_per_frame_offset_y": 64
+  },
+  "chibi_office_eating": {
+   "file": "master/anim/chibi_office_eating_6f_384.png",
+   "webp": "webp/anim/chibi_office_eating_6f_384.webp",
+   "frames": 6,
+   "frame_size": 384,
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 341,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     341
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "accessory_overlays": {
+    "glasses": "master/accessories/overlay_glasses_office_eating_6f_384.png"
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    }
+   ],
+   "beret_variant": "chibi_office_eating_beret"
+  },
+  "chibi_office_eating_beret": {
+   "file": "master/anim/chibi_office_eating_beret_6f_384.png",
+   "webp": "webp/anim/chibi_office_eating_beret_6f_384.webp",
+   "frames": 6,
+   "frame_size": [
+    384,
+    448
+   ],
+   "fps_suggest": 8,
+   "loop": true,
+   "feet_baseline_y": 405,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     405
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "headroom_top_px": 64,
+   "center_x": 190.5,
+   "base_animation": "chibi_office_eating",
+   "glasses_overlay": {
+    "file": "master/accessories/overlay_glasses_office_eating_6f_384.png",
+    "offset_y_px": 64,
+    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   },
+   "accessory_anchors_per_frame_offset_y": 64
+  },
+  "chibi_office_nap": {
+   "file": "master/anim/chibi_office_nap_6f_384.png",
+   "webp": "webp/anim/chibi_office_nap_6f_384.webp",
+   "frames": 6,
+   "frame_size": 384,
+   "fps_suggest": 6,
+   "loop": true,
+   "feet_baseline_y": 341,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     341
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "accessory_overlays": {
+    "glasses": "master/accessories/overlay_glasses_office_nap_6f_384.png"
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    },
+    {
+     "eye_center": [
+      189.0,
+      110.0
+     ],
+     "scale": 1.0,
+     "match_score": 1.0,
+     "glasses_visible": true
+    }
+   ],
+   "beret_variant": "chibi_office_nap_beret"
+  },
+  "chibi_office_nap_beret": {
+   "file": "master/anim/chibi_office_nap_beret_6f_384.png",
+   "webp": "webp/anim/chibi_office_nap_beret_6f_384.webp",
+   "frames": 6,
+   "frame_size": [
+    384,
+    448
+   ],
+   "fps_suggest": 6,
+   "loop": true,
+   "feet_baseline_y": 405,
+   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
+   "qa": {
+    "feet_y": [
+     405
+    ],
+    "head_cx_range_px": 0.0
+   },
+   "headroom_top_px": 64,
+   "center_x": 190.5,
+   "base_animation": "chibi_office_nap",
+   "glasses_overlay": {
+    "file": "master/accessories/overlay_glasses_office_nap_6f_384.png",
+    "offset_y_px": 64,
+    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   },
+   "accessory_anchors_per_frame_offset_y": 64
   }
  },
  "accessories": {

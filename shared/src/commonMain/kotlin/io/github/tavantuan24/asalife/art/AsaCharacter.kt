@@ -39,18 +39,49 @@ fun AsaCharacter(
     elapsedReader: () -> Long = { elapsedMillis },
     motionAllowed: Boolean = motionFrame != AsaMotionFrame.Still,
     phase: AsaReactionPhase = if (eatingAssetKey != null) AsaReactionPhase.EATING else AsaReactionPhase.REST,
+    scheduleOutfit: AsaOutfitId? = null,
+    scheduleState: AsaStripState? = null,
+    scheduleBeret: Boolean = false,
+    scheduleGlasses: Boolean = false,
 ) {
+    fun layoutAt(elapsed: Long): CharacterLayout {
+        val forcedOutfit = scheduleOutfit
+        val forcedState = scheduleState
+        return if (forcedOutfit != null && forcedState != null) {
+            AsaSpritePlayback.scheduleLayout(
+                outfit = forcedOutfit,
+                state = forcedState,
+                beret = scheduleBeret,
+                glasses = scheduleGlasses,
+                elapsedMs = elapsed,
+                motionAllowed = motionAllowed,
+            )
+        } else {
+            AsaSpritePlayback.layout(
+                outfitAssetKey = outfitAssetKey,
+                headwearAssetKey = accessoryAssetKey,
+                eyewearAssetKey = eyewearAssetKey,
+                expression = expression,
+                phase = phase,
+                elapsedMs = elapsed,
+                motionAllowed = motionAllowed,
+            )
+        }
+    }
     var ready by remember { mutableIntStateOf(0) }
-    val steady = remember(outfitAssetKey, accessoryAssetKey, eyewearAssetKey, expression, phase, motionAllowed) {
-        AsaSpritePlayback.layout(
-            outfitAssetKey = outfitAssetKey,
-            headwearAssetKey = accessoryAssetKey,
-            eyewearAssetKey = eyewearAssetKey,
-            expression = expression,
-            phase = phase,
-            elapsedMs = 0L,
-            motionAllowed = motionAllowed,
-        )
+    val steady = remember(
+        outfitAssetKey,
+        accessoryAssetKey,
+        eyewearAssetKey,
+        expression,
+        phase,
+        motionAllowed,
+        scheduleOutfit,
+        scheduleState,
+        scheduleBeret,
+        scheduleGlasses,
+    ) {
+        layoutAt(0L)
     }
     val body = rememberSprite(steady.strip.resourceName) { ready++ }
     val overlayName = steady.overlay?.resourceName
@@ -72,15 +103,7 @@ fun AsaCharacter(
     Canvas(modifier.then(semanticsModifier)) {
         if (ready < 0) return@Canvas
         val elapsed = if (motionAllowed) elapsedReader() else 0L
-        val layout = AsaSpritePlayback.layout(
-            outfitAssetKey = outfitAssetKey,
-            headwearAssetKey = accessoryAssetKey,
-            eyewearAssetKey = eyewearAssetKey,
-            expression = expression,
-            phase = phase,
-            elapsedMs = elapsed,
-            motionAllowed = motionAllowed,
-        )
+        val layout = layoutAt(elapsed)
         val freshBody = SpriteImageCache.peek(layout.strip.resourceName)
         val drawLayout: CharacterLayout
         val drawnBody: ImageBitmap

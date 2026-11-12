@@ -23,10 +23,16 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_office_blink_beret_4f_384" -> Res.drawable.chibi_office_blink_beret_4f_384
     "chibi_office_celebrate_6f_384" -> Res.drawable.chibi_office_celebrate_6f_384
     "chibi_office_celebrate_beret_6f_384" -> Res.drawable.chibi_office_celebrate_beret_6f_384
+    "chibi_office_eating_6f_384" -> Res.drawable.chibi_office_eating_6f_384
+    "chibi_office_eating_beret_6f_384" -> Res.drawable.chibi_office_eating_beret_6f_384
     "chibi_office_idle_6f_384" -> Res.drawable.chibi_office_idle_6f_384
     "chibi_office_idle_beret_6f_384" -> Res.drawable.chibi_office_idle_beret_6f_384
+    "chibi_office_nap_6f_384" -> Res.drawable.chibi_office_nap_6f_384
+    "chibi_office_nap_beret_6f_384" -> Res.drawable.chibi_office_nap_beret_6f_384
     "chibi_office_talking_6f_384" -> Res.drawable.chibi_office_talking_6f_384
     "chibi_office_talking_beret_6f_384" -> Res.drawable.chibi_office_talking_beret_6f_384
+    "chibi_office_typing_8f_384" -> Res.drawable.chibi_office_typing_8f_384
+    "chibi_office_typing_beret_8f_384" -> Res.drawable.chibi_office_typing_beret_8f_384
     "chibi_office_walk_8f_384" -> Res.drawable.chibi_office_walk_8f_384
     "chibi_office_walk_beret_8f_384" -> Res.drawable.chibi_office_walk_beret_8f_384
     "chibi_office_wave_6f_384" -> Res.drawable.chibi_office_wave_6f_384
@@ -37,6 +43,10 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_pajama_celebrate_beret_6f_384" -> Res.drawable.chibi_pajama_celebrate_beret_6f_384
     "chibi_pajama_idle_6f_384" -> Res.drawable.chibi_pajama_idle_6f_384
     "chibi_pajama_idle_beret_6f_384" -> Res.drawable.chibi_pajama_idle_beret_6f_384
+    "chibi_pajama_sleeping_6f_384" -> Res.drawable.chibi_pajama_sleeping_6f_384
+    "chibi_pajama_sleeping_beret_6f_384" -> Res.drawable.chibi_pajama_sleeping_beret_6f_384
+    "chibi_pajama_sleepy_6f_384" -> Res.drawable.chibi_pajama_sleepy_6f_384
+    "chibi_pajama_sleepy_beret_6f_384" -> Res.drawable.chibi_pajama_sleepy_beret_6f_384
     "chibi_pajama_talking_6f_384" -> Res.drawable.chibi_pajama_talking_6f_384
     "chibi_pajama_talking_beret_6f_384" -> Res.drawable.chibi_pajama_talking_beret_6f_384
     "chibi_pajama_walk_8f_384" -> Res.drawable.chibi_pajama_walk_8f_384
@@ -71,13 +81,18 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "overlay_glasses_default_wave_6f_384" -> Res.drawable.overlay_glasses_default_wave_6f_384
     "overlay_glasses_office_blink_4f_384" -> Res.drawable.overlay_glasses_office_blink_4f_384
     "overlay_glasses_office_celebrate_6f_384" -> Res.drawable.overlay_glasses_office_celebrate_6f_384
+    "overlay_glasses_office_eating_6f_384" -> Res.drawable.overlay_glasses_office_eating_6f_384
     "overlay_glasses_office_idle_6f_384" -> Res.drawable.overlay_glasses_office_idle_6f_384
+    "overlay_glasses_office_nap_6f_384" -> Res.drawable.overlay_glasses_office_nap_6f_384
     "overlay_glasses_office_talking_6f_384" -> Res.drawable.overlay_glasses_office_talking_6f_384
+    "overlay_glasses_office_typing_8f_384" -> Res.drawable.overlay_glasses_office_typing_8f_384
     "overlay_glasses_office_walk_8f_384" -> Res.drawable.overlay_glasses_office_walk_8f_384
     "overlay_glasses_office_wave_6f_384" -> Res.drawable.overlay_glasses_office_wave_6f_384
     "overlay_glasses_pajama_blink_4f_384" -> Res.drawable.overlay_glasses_pajama_blink_4f_384
     "overlay_glasses_pajama_celebrate_6f_384" -> Res.drawable.overlay_glasses_pajama_celebrate_6f_384
     "overlay_glasses_pajama_idle_6f_384" -> Res.drawable.overlay_glasses_pajama_idle_6f_384
+    "overlay_glasses_pajama_sleeping_6f_384" -> Res.drawable.overlay_glasses_pajama_sleeping_6f_384
+    "overlay_glasses_pajama_sleepy_6f_384" -> Res.drawable.overlay_glasses_pajama_sleepy_6f_384
     "overlay_glasses_pajama_talking_6f_384" -> Res.drawable.overlay_glasses_pajama_talking_6f_384
     "overlay_glasses_pajama_walk_8f_384" -> Res.drawable.overlay_glasses_pajama_walk_8f_384
     "overlay_glasses_pajama_wave_6f_384" -> Res.drawable.overlay_glasses_pajama_wave_6f_384

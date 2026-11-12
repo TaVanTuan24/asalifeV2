@@ -5,7 +5,7 @@ package io.github.tavantuan24.asalife.art
 
 enum class AsaOutfitId { DEFAULT, PAJAMA, OFFICE }
 
-enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK }
+enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP }
 
 data class SpriteStrip(
     val id: String,
@@ -67,6 +67,16 @@ object AsaSpriteRegistry {
         SpriteStrip("chibi_office_wave_beret", "chibi_office_wave_beret_6f_384", 6, 384, 448, 8, false, 405, true, listOf(true, true, true, true, true, true)),
         SpriteStrip("chibi_office_celebrate_beret", "chibi_office_celebrate_beret_6f_384", 6, 384, 448, 8, false, 405, true, listOf(true, true, true, true, true, true)),
         SpriteStrip("chibi_office_walk_beret", "chibi_office_walk_beret_8f_384", 8, 384, 448, 8, true, 405, true, listOf(false, false, false, false, false, false, false, false)),
+        SpriteStrip("chibi_pajama_sleepy", "chibi_pajama_sleepy_6f_384", 6, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_pajama_sleepy_beret", "chibi_pajama_sleepy_beret_6f_384", 6, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_pajama_sleeping", "chibi_pajama_sleeping_6f_384", 6, 384, 384, 6, true, 341, false, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_pajama_sleeping_beret", "chibi_pajama_sleeping_beret_6f_384", 6, 384, 448, 6, true, 405, true, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_typing", "chibi_office_typing_8f_384", 8, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_typing_beret", "chibi_office_typing_beret_8f_384", 8, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_eating", "chibi_office_eating_6f_384", 6, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_eating_beret", "chibi_office_eating_beret_6f_384", 6, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_nap", "chibi_office_nap_6f_384", 6, 384, 384, 6, true, 341, false, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_office_nap_beret", "chibi_office_nap_beret_6f_384", 6, 384, 448, 6, true, 405, true, listOf(true, true, true, true, true, true)),
     )
 
     private val byId = strips.associateBy { it.id }

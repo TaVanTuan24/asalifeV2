@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
+import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.art.floatingBubbleOutfitAssetKey
+import io.github.tavantuan24.asalife.art.toOutfitId
+import io.github.tavantuan24.asalife.art.toStripState
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
 import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
@@ -43,6 +48,7 @@ fun FloatingAsaBubble(
     onDragEnd: () -> Unit,
     onAction: (BubbleQuickAction) -> Unit,
     onGreetingFinished: () -> Unit,
+    appearance: FloatingAsaAppearance? = null,
     modifier: Modifier = Modifier,
 ) {
     var elapsed by remember { mutableLongStateOf(0L) }
@@ -73,6 +79,7 @@ fun FloatingAsaBubble(
                 size = size,
                 motionAllowed = motionAllowed,
                 elapsed = elapsed,
+                appearance = appearance,
                 onTap = onTap,
                 onDrag = onDrag,
                 onDragEnd = onDragEnd,
@@ -89,6 +96,7 @@ private fun BubbleBody(
     size: BubbleSize,
     motionAllowed: Boolean,
     elapsed: Long,
+    appearance: FloatingAsaAppearance?,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
@@ -116,11 +124,22 @@ private fun BubbleBody(
         AsaCharacter(
             expression = AsaExpression.IDLE,
             modifier = Modifier.size(size.dp.dp),
+            outfitAssetKey = if (appearance != null) {
+                floatingBubbleOutfitAssetKey(shopOutfitAssetKey = null, appearance)
+            } else {
+                AssetCatalog.DEFAULT_OUTFIT
+            },
+            accessoryAssetKey = if (appearance?.wearBeret == true) AssetCatalog.BERET_ACCESSORY else null,
+            eyewearAssetKey = if (appearance?.wearGlasses == true) AssetCatalog.GLASSES_ACCESSORY else null,
             contentDescription = description,
             motionAllowed = motionAllowed,
             phase = AsaReactionPhase.REST,
             elapsedMillis = elapsed,
             elapsedReader = { elapsed },
+            scheduleOutfit = appearance?.outfit?.toOutfitId(),
+            scheduleState = appearance?.motion?.toStripState(),
+            scheduleBeret = appearance?.wearBeret == true,
+            scheduleGlasses = appearance?.wearGlasses == true,
         )
     }
 }

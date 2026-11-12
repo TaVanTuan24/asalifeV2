@@ -31,16 +31,16 @@ object AsaSpritePlayback {
     }
 
     /**
-     * Strip mapping. The pack has idle, blink, talking, wave, celebrate, and walk.
-     * There is no happy, sleepy, or eating strip.
+     * Home and shop reactions. The schedule bubble does not use this mapping;
+     * it plays [scheduleLayout] (sleepy, sleep, typing, eating, nap).
      * - idle rest: idle, with blink interleaved
-     * - sleepy: blink, held on the closed-eye frame
+     * - sleepy expression: blink, held on the closed-eye frame
      * - happy and tap: wave
      * - talking: talking
      * - celebrating and purchase: celebrate
-     * - eating: the talking strip, but only the chew visemes (closed and O).
+     * - eating reaction: the talking strip, but only the chew visemes (closed and O).
      *   Talking's still pose is the E smile, so eating must not hold that frame.
-     *   Hearts play on top. The pack has no separate eating strip.
+     *   Hearts play on top.
      * A frozen frame uses a pose that is visibly that strip (open mouth, raised arm, jump),
      * not the neutral first frame. Eating holds the round O mouth.
      */
@@ -96,13 +96,45 @@ object AsaSpritePlayback {
         )
     }
 
+    /**
+     * Floating-bubble schedule pose. One looping strip, glasses when [glasses] is set
+     * and the frame keeps them visible. Beret uses the baked beret strip.
+     */
+    fun scheduleLayout(
+        outfit: AsaOutfitId,
+        state: AsaStripState,
+        beret: Boolean,
+        glasses: Boolean,
+        elapsedMs: Long,
+        motionAllowed: Boolean,
+    ): CharacterLayout {
+        val strip = AsaSpriteRegistry.strip(outfit, state, beret)
+        val index = if (motionAllowed) {
+            frameIndex(elapsedMs.coerceAtLeast(0L), strip.frames, strip.fps, strip.loop)
+        } else {
+            stillFrame(state, strip.frames)
+        }.coerceIn(0, strip.frames - 1)
+        val visible = glasses && strip.glassesVisible.getOrElse(index) { false }
+        val overlay = if (visible) AsaSpriteRegistry.glassesOverlay(outfit, state) else null
+        return CharacterLayout(
+            strip = strip,
+            overlay = overlay,
+            overlayOffsetY = if (beret) AsaSpriteRegistry.BERET_GLASSES_OFFSET_Y else 0,
+            frameHeight = strip.frameHeight,
+            frameIndex = index,
+            glassesVisible = visible,
+        )
+    }
+
     fun stillFrame(state: AsaStripState, frames: Int): Int {
         val preferred = when (state) {
             AsaStripState.TALKING -> 2
             AsaStripState.WAVE -> 2
             AsaStripState.CELEBRATE -> 2
             AsaStripState.BLINK -> 2
-            AsaStripState.IDLE, AsaStripState.WALK -> 0
+            AsaStripState.SLEEPY -> 2
+            AsaStripState.EATING -> 2
+            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP -> 0
         }
         return preferred.coerceIn(0, (frames - 1).coerceAtLeast(0))
     }

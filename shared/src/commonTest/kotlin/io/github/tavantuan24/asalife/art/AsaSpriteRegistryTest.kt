@@ -7,13 +7,13 @@ import kotlin.test.assertTrue
 
 class AsaSpriteRegistryTest {
     @Test
-    fun thirtySixStrips_matchFrameCountsAndBeretGeometry() {
-        assertEquals(36, AsaSpriteRegistry.strips.size)
-        assertEquals(36, AsaSpriteRegistry.strips.map { it.id }.toSet().size)
+    fun strips_matchFrameCountsAndBeretGeometry() {
+        assertEquals(46, AsaSpriteRegistry.strips.size)
+        assertEquals(46, AsaSpriteRegistry.strips.map { it.id }.toSet().size)
         val plain = AsaSpriteRegistry.strips.filter { !it.beret }
         val beret = AsaSpriteRegistry.strips.filter { it.beret }
-        assertEquals(18, plain.size)
-        assertEquals(18, beret.size)
+        assertEquals(23, plain.size)
+        assertEquals(23, beret.size)
         plain.forEach { strip ->
             assertEquals(384, strip.frameWidth)
             assertEquals(384, strip.frameHeight)

@@ -44,6 +44,7 @@ class FloatingAsaService : Service() {
     private lateinit var host: OverlayWindowHost
     private lateinit var foreground: FloatingAsaForegroundController
     private var observeJob: Job? = null
+    private var appearanceJob: Job? = null
     @Volatile
     private var userId: String? = null
     private var screenReceiver: BroadcastReceiver? = null
@@ -148,6 +149,7 @@ class FloatingAsaService : Service() {
         val container = app.ownedContainer
         val profile = container.profileRepository.initialize()
         userId = profile.id
+        startScheduleAppearance(profile.id)
         val prefs = container.overlayPreferences.read(profile.id)
         host.ui.size = prefs.size
         host.freePosition = BubbleFreePosition(prefs.xFraction, prefs.yFraction)
@@ -163,6 +165,26 @@ class FloatingAsaService : Service() {
                 host.ui.edge = if (updated.xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
             }
             if (sizeChanged || moved || host.isAttached()) host.relayout()
+        }
+    }
+
+    private fun startScheduleAppearance(profileId: String) {
+        val app = application as? AsaLifeApplication ?: return
+        val container = app.ownedContainer
+        appearanceJob?.cancel()
+        appearanceJob = scope.launch(Dispatchers.Default) {
+            runCatching {
+                FloatingAsaScheduleMonitor(
+                    schedule = container.container.scheduleRepository,
+                    equipment = container.companionRepository,
+                    alarms = container.alarmRepository,
+                    time = container.timeEnvironment,
+                    onAppearance = { host.ui.appearance = it },
+                ).run(profileId)
+            }.onFailure { error ->
+                if (error is kotlin.coroutines.cancellation.CancellationException) throw error
+                android.util.Log.i(FloatingAsaHub.TAG, "schedule appearance stopped: ${error.javaClass.simpleName}")
+            }
         }
     }
 

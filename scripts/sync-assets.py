@@ -238,8 +238,8 @@ def write_registry() -> None:
                 "flags": flags,
             }
         )
-    if len(strips) != 36:
-        raise SystemExit(f"expected 36 strips, found {len(strips)}")
+    if len(strips) != 46:
+        raise SystemExit(f"expected 46 strips, found {len(strips)}")
     body = []
     body.append("package io.github.tavantuan24.asalife.art")
     body.append("")
@@ -248,7 +248,7 @@ def write_registry() -> None:
     body.append("")
     body.append("enum class AsaOutfitId { DEFAULT, PAJAMA, OFFICE }")
     body.append("")
-    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK }")
+    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP }")
     body.append("")
     body.append("data class SpriteStrip(")
     body.append("    val id: String,")
