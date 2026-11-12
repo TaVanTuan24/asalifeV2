@@ -183,6 +183,56 @@ class AlarmsViewModelTest {
     }
 
     @Test
+    fun heldSave_doesNotReplaceALaterDraftOrRetryOverIt() = runTest {
+        val harness = harness()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            harness.permissions.snapshot = AlarmPermissionSnapshot(exactGranted = true)
+            val gate = CompletableDeferred<Unit>()
+            harness.repo.hold = gate
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            viewModel.startCreate()
+            viewModel.updateTimeInput(AlarmTimeInput("08", "15"))
+            viewModel.updateDraft(viewModel.state.value.draft.copy(label = "A"))
+            val id = viewModel.state.value.draft.id
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.saving)
+            viewModel.requestBack()
+            viewModel.discardDraft()
+            viewModel.startCreate()
+            viewModel.updateTimeInput(AlarmTimeInput("07", "00"))
+            viewModel.updateDraft(viewModel.state.value.draft.copy(label = "B"))
+            assertEquals(id, viewModel.state.value.draft.id)
+            assertEquals("A", viewModel.state.value.draft.label)
+            assertEquals("08", viewModel.state.value.timeInput.hourText)
+            assertEquals("15", viewModel.state.value.timeInput.minuteText)
+            assertEquals(false, viewModel.state.value.discardConfirmationOpen)
+            assertEquals(AlarmPage.EDIT, viewModel.state.value.page)
+            harness.repo.failReschedule = true
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("schedule_failed", viewModel.state.value.message)
+            assertEquals(id, viewModel.state.value.draft.id)
+            assertEquals(8, viewModel.state.value.draft.hour)
+            assertEquals(15, viewModel.state.value.draft.minute)
+            assertEquals("08", viewModel.state.value.timeInput.hourText)
+            assertEquals(8, harness.repo.rows.value.single().hour)
+            assertEquals(15, harness.repo.rows.value.single().minute)
+            harness.repo.failReschedule = false
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(listOf(id), harness.repo.rows.value.map { it.id })
+            assertEquals(8, harness.repo.rows.value.single().hour)
+            assertEquals(15, harness.repo.rows.value.single().minute)
+            assertEquals(2, harness.repo.upserts)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun restoredEditorAndConsent_doNotLaunchOrWrite() = runTest {
         val harness = harness()
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -308,6 +358,29 @@ class AlarmsViewModelTest {
             assertEquals(false, viewModel.state.value.loadError)
             harness.repo.rows.value = listOf(sample(1))
             advanceUntilIdle()
+            assertEquals(listOf("a1"), viewModel.state.value.alarms.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun resumeAfterObservationFailure_keepsRetryUntilTheNextRead() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val harness = harness()
+            harness.repo.rows.value = listOf(sample(1))
+            harness.repo.failObserveOnce = true
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.loadError)
+            assertEquals(listOf("a1"), viewModel.state.value.alarms.map { it.id })
+            viewModel.onResume()
+            assertEquals(true, viewModel.state.value.loadError)
+            assertEquals(listOf("a1"), viewModel.state.value.alarms.map { it.id })
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.loadError)
             assertEquals(listOf("a1"), viewModel.state.value.alarms.map { it.id })
         } finally {
             Dispatchers.resetMain()

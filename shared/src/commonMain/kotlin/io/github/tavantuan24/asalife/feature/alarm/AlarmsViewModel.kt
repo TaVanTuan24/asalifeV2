@@ -39,6 +39,7 @@ class AlarmsViewModel(
     private var loaded: List<Alarm> = emptyList()
     private var sawRows = false
     private var observeJob: kotlinx.coroutines.Job? = null
+    private var writeEpoch = 0
 
     init {
         startObserving()
@@ -79,6 +80,7 @@ class AlarmsViewModel(
                     loaded = rows
                     sawRows = true
                     publish(rows)
+                    _state.value = _state.value.copy(loadError = false)
                     reconcile()
                 }
             } catch (cancelled: CancellationException) {
@@ -96,6 +98,7 @@ class AlarmsViewModel(
 
     @OptIn(ExperimentalUuidApi::class)
     fun startCreate() {
+        if (busy()) return
         if (!_state.value.supported) return
         if (_state.value.atLimit) {
             _state.value = _state.value.copy(message = "limit")
@@ -123,6 +126,7 @@ class AlarmsViewModel(
     }
 
     fun startEdit(id: String) {
+        if (busy()) return
         val alarm = loaded.firstOrNull { it.id == id } ?: return
         val input = AlarmTimeInput(alarm.hour.toString().padStart(2, '0'), alarm.minute.toString().padStart(2, '0'))
         val draft = AlarmDraft(alarm.id, alarm.label, alarm.hour, alarm.minute, alarm.weekdays, alarm.enabled)
@@ -143,6 +147,7 @@ class AlarmsViewModel(
     }
 
     fun updateDraft(draft: AlarmDraft) {
+        if (busy()) return
         val current = _state.value
         val next = draft.copy(id = current.draft.id, hour = current.draft.hour, minute = current.draft.minute, enabled = current.draft.enabled)
         _state.value = current.copy(draft = next, draftNextTrigger = nextText(next, current.timeInput), message = null)
@@ -150,6 +155,7 @@ class AlarmsViewModel(
     }
 
     fun updateTimeInput(value: AlarmTimeInput) {
+        if (busy()) return
         val hour = parseAlarmHour(value.hourText)
         val minute = parseAlarmMinute(value.minuteText)
         val draft = if (hour != null && minute != null) _state.value.draft.copy(hour = hour, minute = minute) else _state.value.draft
@@ -163,6 +169,7 @@ class AlarmsViewModel(
     }
 
     fun requestBack() {
+        if (busy()) return
         val current = _state.value
         when (current.page) {
             AlarmPage.EXACT_CONSENT -> _state.value = current.copy(
@@ -179,6 +186,7 @@ class AlarmsViewModel(
     }
 
     fun discardDraft() {
+        if (busy()) return
         _state.value = _state.value.copy(discardConfirmationOpen = false)
         leaveEditor()
     }
@@ -189,14 +197,19 @@ class AlarmsViewModel(
 
     fun returnFromConsent() = requestBack()
 
-    fun backToList() = leaveEditor()
+    fun backToList() {
+        if (busy()) return
+        leaveEditor()
+    }
 
     fun openExactConsent() {
+        if (busy()) return
         _state.value = _state.value.copy(page = AlarmPage.EXACT_CONSENT, consentOrigin = AlarmConsentOrigin.List)
         persist()
     }
 
     fun openFullScreenConsent() {
+        if (busy()) return
         _state.value = _state.value.copy(page = AlarmPage.FULL_SCREEN_CONSENT, consentOrigin = AlarmConsentOrigin.List)
         persist()
     }
@@ -253,6 +266,8 @@ class AlarmsViewModel(
             persist()
             return
         }
+        val epoch = ++writeEpoch
+        val submittedInput = current.timeInput
         _state.value = current.copy(saving = true, draft = draft, message = null)
         persist()
         viewModelScope.launch {
@@ -260,35 +275,82 @@ class AlarmsViewModel(
                 if (!current.creating) {
                     val existing = draft.id?.let { alarms.find(it) }
                     if (existing == null) {
-                        _state.value = _state.value.copy(saving = false, page = AlarmPage.LIST, message = "deleted", creating = true)
+                        settle(epoch, submittedInput, draft) {
+                            it.copy(saving = false, page = AlarmPage.LIST, message = "deleted", creating = true)
+                        }
                         return@launch
                     }
                 }
                 when (val result = alarms.upsert(draft)) {
                     is SaveAlarmResult.Saved -> {
                         val saved = result.alarm
+                        if (!owns(epoch, submittedInput, draft)) {
+                            if (epoch == writeEpoch) _state.value = _state.value.copy(saving = false)
+                            persist()
+                            return@launch
+                        }
                         _state.value = _state.value.copy(draft = draft.copy(id = saved.id), creating = false)
                         persist()
                         try {
                             reschedule.invoke()
-                            _state.value = _state.value.copy(saving = false, page = AlarmPage.LIST, message = null, inexactAcknowledged = false)
+                            settle(epoch, submittedInput, draft) {
+                                it.copy(saving = false, page = AlarmPage.LIST, message = null, inexactAcknowledged = false)
+                            }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Throwable) {
-                            _state.value = _state.value.copy(saving = false, page = AlarmPage.EDIT, creating = false, message = "schedule_failed", draft = draft.copy(id = saved.id))
+                            settle(epoch, submittedInput, draft) {
+                                it.copy(
+                                    saving = false,
+                                    page = AlarmPage.EDIT,
+                                    creating = false,
+                                    message = "schedule_failed",
+                                    draft = draft.copy(id = saved.id),
+                                )
+                            }
                         }
                     }
-                    SaveAlarmResult.LimitReached -> _state.value = _state.value.copy(saving = false, message = "limit", draft = draft)
-                    SaveAlarmResult.Invalid, SaveAlarmResult.MissingProfile -> _state.value = _state.value.copy(saving = false, message = "invalid", draft = draft)
+                    SaveAlarmResult.LimitReached -> settle(epoch, submittedInput, draft) {
+                        it.copy(saving = false, message = "limit", draft = draft)
+                    }
+                    SaveAlarmResult.Invalid, SaveAlarmResult.MissingProfile -> settle(epoch, submittedInput, draft) {
+                        it.copy(saving = false, message = "invalid", draft = draft)
+                    }
                 }
             } catch (cancelled: CancellationException) {
-                _state.value = _state.value.copy(saving = false)
+                if (epoch == writeEpoch) _state.value = _state.value.copy(saving = false)
                 throw cancelled
             } catch (_: Throwable) {
-                _state.value = _state.value.copy(saving = false, message = "save_failed", draft = draft)
+                settle(epoch, submittedInput, draft) {
+                    it.copy(saving = false, message = "save_failed", draft = draft)
+                }
             }
-            persist()
         }
+    }
+
+    private fun busy(): Boolean = _state.value.saving || _state.value.deleting
+
+    private fun owns(epoch: Int, input: AlarmTimeInput, draft: AlarmDraft): Boolean {
+        if (epoch != writeEpoch) return false
+        val state = _state.value
+        return state.timeInput.hourText == input.hourText &&
+            state.timeInput.minuteText == input.minuteText &&
+            state.draft.label == draft.label &&
+            state.draft.weekdays == draft.weekdays
+    }
+
+    private fun settle(
+        epoch: Int,
+        input: AlarmTimeInput,
+        draft: AlarmDraft,
+        block: (AlarmsUiState) -> AlarmsUiState,
+    ) {
+        if (owns(epoch, input, draft)) {
+            _state.value = block(_state.value)
+        } else if (epoch == writeEpoch) {
+            _state.value = _state.value.copy(saving = false)
+        }
+        persist()
     }
 
     fun toggle(id: String, enabled: Boolean) {
@@ -323,6 +385,7 @@ class AlarmsViewModel(
     fun delete(id: String) = requestDelete()
 
     fun requestDelete() {
+        if (busy()) return
         val current = _state.value
         if (current.creating || current.draft.id == null || loaded.none { it.id == current.draft.id }) return
         _state.value = current.copy(deleteConfirmationOpen = true)
@@ -334,7 +397,7 @@ class AlarmsViewModel(
 
     fun confirmDelete() {
         val id = _state.value.draft.id ?: return
-        if (_state.value.deleting) return
+        if (busy()) return
         _state.value = _state.value.copy(deleting = true)
         viewModelScope.launch {
             try {
@@ -386,7 +449,6 @@ class AlarmsViewModel(
         val current = _state.value
         _state.value = current.copy(
             loading = false,
-            loadError = false,
             atLimit = rows.size >= 10,
             permissions = permission,
             nextAlarmId = nextId,
