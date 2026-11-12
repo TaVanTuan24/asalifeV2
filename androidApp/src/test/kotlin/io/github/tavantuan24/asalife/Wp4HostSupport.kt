@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.isRoot
@@ -140,6 +141,10 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     assertTrue(bounds.left >= rootBounds.left - slack, tag + " left clipped " + bounds)
     assertTrue(bounds.right <= rootBounds.right + slack, tag + " right clipped " + bounds)
     assertTrue(bounds.bottom <= rootBounds.bottom + slack, tag + " bottom clipped " + bounds)
+    // Inside the root is not enough: a scroll viewport or the content frame may still cut the control.
+    val visible = onNodeWithTag(tag).getBoundsInRoot()
+    assertTrue(visible.bottom - visible.top + slack >= bounds.bottom - bounds.top, tag + " cut by a parent: " + visible + " of " + bounds)
+    assertTrue(visible.right - visible.left + slack >= bounds.right - bounds.left, tag + " cut by a parent: " + visible + " of " + bounds)
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Live(tag: String) {

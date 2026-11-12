@@ -66,7 +66,7 @@ class BackendChatGatewayTest {
         val result = gateway.reply(messages, context) as ChatResult.OfflineFallback
         assertEquals(1, calls)
         assertEquals("local-1", result.message.id)
-        assertTrue(result.message.content.contains("12 Asa Coin"))
+        assertTrue(result.message.content.contains("12 xu"))
         assertTrue(result.message.content.lowercase().contains("ngoại tuyến"))
         val skipped = BackendChatGateway(
             clientProvider = { error("client should stay closed") },

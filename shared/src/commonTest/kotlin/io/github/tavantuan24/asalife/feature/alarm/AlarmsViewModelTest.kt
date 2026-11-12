@@ -289,6 +289,47 @@ class AlarmsViewModelTest {
     }
 
     @Test
+    fun processRestore_keepsSystemReturn_andRoutesBackToList() = runTest {
+        val harness = harness()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val handle = SavedStateHandle()
+            val first = harness.model(handle)
+            advanceUntilIdle()
+            first.openExactConsent()
+            first.allowExact()
+            // The process dies while the user is in system settings; a new view model reads the same handle.
+            val restored = harness.model(handle)
+            advanceUntilIdle()
+            assertTrue(restored.state.value.awaitingSystemReturn)
+            harness.permissions.snapshot = harness.permissions.snapshot.copy(exactGranted = true)
+            restored.onResume()
+            assertEquals(AlarmPage.LIST, restored.state.value.page)
+            assertEquals(false, restored.state.value.awaitingSystemReturn)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun declinedFullScreenConsent_staysDeclinedAfterRestore() = runTest {
+        val harness = harness()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val handle = SavedStateHandle()
+            val first = harness.model(handle)
+            advanceUntilIdle()
+            first.openFullScreenConsent()
+            first.declineFullScreen()
+            val restored = harness.model(handle)
+            advanceUntilIdle()
+            assertEquals(AlarmPage.LIST, restored.state.value.page)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun draftAndListNextTrigger_refreshOnTimeZoneChangeAndResume() = runTest {
         val harness = harness()
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))

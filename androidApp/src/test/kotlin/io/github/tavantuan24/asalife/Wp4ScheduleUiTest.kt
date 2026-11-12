@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -220,6 +221,27 @@ class Wp4ScheduleUiTest {
         composeRule.wp4IdleUntil("schedule_add")
         assertTrue(composeRule.wp4Rules().any { it.id == "study-am" })
         assertTrue(composeRule.wp4Rules().size >= 2)
+    }
+
+    @Test
+    @Config(sdk = [36], application = Wp4InterpretApplication::class, qualifiers = "w411dp-h891dp-mdpi")
+    fun previewInvalidTime_staysBlockedAfterRecreate() {
+        composeRule.wp4OpenSchedule()
+        composeRule.onNodeWithTag("schedule_add").performClick()
+        composeRule.onNodeWithTag("schedule_phrase_method").performClick()
+        composeRule.onNodeWithTag("schedule_phrase").performTextReplacement("Học thứ Tư 09:00-10:00")
+        composeRule.onNodeWithTag("schedule_interpret").performClick()
+        composeRule.onNodeWithTag("schedule_phrase_allow").performClick()
+        composeRule.wp4IdleUntil("schedule_preview_start_0")
+        composeRule.onNodeWithTag("schedule_confirm_add").assertIsEnabled()
+        composeRule.onNodeWithTag("schedule_preview_start_0").performTextReplacement("9:")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("schedule_confirm_add").assertIsNotEnabled()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.wp4IdleUntil("schedule_preview_start_0")
+        // The half-typed time comes back, so Lưu must stay off instead of sending the old valid time.
+        composeRule.onNodeWithTag("schedule_preview_start_0").assertTextContains("9:")
+        composeRule.onNodeWithTag("schedule_confirm_add").assertIsNotEnabled()
     }
 
     @Test
