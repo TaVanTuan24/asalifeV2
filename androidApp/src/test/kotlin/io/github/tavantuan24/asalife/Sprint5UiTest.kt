@@ -173,7 +173,7 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Kho đồ")
+        waitForText("Đồ của mình")
     }
 
     @Test
@@ -185,13 +185,13 @@ class Sprint5UiTest {
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("quest_today_coins").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Bạn chưa sở hữu vật phẩm nào")
+        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         composeRule.onNodeWithTag("coin_balance").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_inventory").performClick()
-        waitForText("Bạn chưa sở hữu vật phẩm nào")
+        composeRule.onNodeWithTag("corner_owned").performClick()
+        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
     }
 

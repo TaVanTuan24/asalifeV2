@@ -76,14 +76,14 @@ class Sprint1RenderTest {
     fun shop_lightAndDarkLargeFont_matchGoldens() {
         showShop(false)
         composeRule.onAllNodesWithText("Mũ beret")[0].assertIsDisplayed()
-        composeRule.onAllNodesWithText("Đang mặc")[0].assertIsDisplayed()
-        val bounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
+        composeRule.onAllNodesWithText("Đang đeo")[0].assertIsDisplayed()
+        val bounds = composeRule.onNodeWithTag("view_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_light.png")
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showShop(true)
-        composeRule.onNodeWithText("Kho đồ").assertIsDisplayed()
+        composeRule.onNodeWithText("Góc Asa").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_dark_large_font.png")
     }
 
@@ -123,7 +123,7 @@ class Sprint1RenderTest {
         val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, 1L)
         val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 ThemedSurface {
                     ShopScreen(
                         ShopUiState.Content(

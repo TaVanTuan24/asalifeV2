@@ -179,8 +179,8 @@ class Wp3GoldenTest {
             themes(viewport, 2f, "planner_alarms", "top", null, AppTab.Planner, legacyTheme = false) {
                 PlannerHost(PlannerSection.Alarms, {}, schedule = { ScheduleSample() }, alarms = { AlarmSample() })
             }
-            themes(viewport, 2f, "corner_decor", "top", null, AppTab.Corner, legacyTheme = true) {
-                AsaCornerHost(CornerSection.Owned, {}, owned = { OwnedDecorSample() }, shop = { OwnedDecorSample() })
+            themes(viewport, 2f, "corner_decor", "top", null, AppTab.Corner) {
+                io.github.tavantuan24.asalife.fixtures.OwnedDecorCorner()
             }
         }
     }
@@ -347,34 +347,6 @@ private fun defaultSchedule() = ScheduleUiState(
     ready = true,
 )
 
-@Composable
-private fun OwnedDecorSample() {
-    InventoryScreen(
-        state = InventoryUiState.Content(
-            balance = 50L,
-            inventory = listOf(InventoryItem("decor_vase", "Bình hoa anh đào", ItemType.DECORATION, "decor.vase.v1", 1L, true)),
-            equipment = CompanionEquipment(
-                decorations = listOf(EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")),
-            ),
-            busyItemId = null,
-            busyAction = null,
-            message = null,
-            pendingConsumption = false,
-            selectedCategory = ShopCategory.DECORATION,
-            eating = false,
-        ),
-        character = stillCharacter(),
-        onConsume = {},
-        onEquip = {},
-        onRetry = {},
-        onTapAsa = {},
-        onSelectCategory = {},
-        onBack = {},
-        motionAllowed = false,
-        modifier = Modifier.fillMaxSize(),
-    )
-
-}
 @Composable
 private fun QuestSample(
     done: Boolean = false,

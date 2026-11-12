@@ -327,9 +327,146 @@ class ShopViewModelTest {
         }
     }
 
+    @Test
+    fun detailOpen_doesNotAllocateOrPurchase_untilExplicitConfirm() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(snapshot(balance = 100L, owned = false))
+            val handle = SavedStateHandle()
+            val calls = mutableListOf<String>()
+            val viewModel = viewModel(shop, handle) { itemId, operationId ->
+                calls += operationId
+                PurchaseResult.Purchased("tx", itemId)
+            }
+            runCurrent()
+            // Browsing, filtering and clearing feedback are the only things a detail visit does.
+            viewModel.selectCategory(ShopCategory.WEARABLES.name)
+            viewModel.clearResolvedPurchaseFeedback()
+            runCurrent()
+            assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
+            assertEquals(ShopPurchaseState.Idle, viewModel.purchaseState.value)
+            assertTrue(calls.isEmpty())
+            viewModel.buy("accessory_beret")
+            runCurrent()
+            assertEquals(1, calls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun typedPurchaseState_waitsForCommitAndKeepsResolvedItemIdentity() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(snapshot(balance = 100L, owned = false))
+            val hold = CompletableDeferred<PurchaseResult>()
+            val viewModel = viewModel(shop, SavedStateHandle()) { _, _ -> hold.await() }
+            runCurrent()
+            viewModel.buy("accessory_beret")
+            assertEquals(ShopPurchaseState.Buying("accessory_beret"), viewModel.purchaseState.value)
+            viewModel.selectCategory(ShopCategory.FOOD.name)
+            runCurrent()
+            assertEquals(ShopPurchaseState.Buying("accessory_beret"), viewModel.purchaseState.value)
+            val committed = PurchaseResult.Purchased("tx-9", "accessory_beret")
+            hold.complete(committed)
+            runCurrent()
+            assertEquals(ShopPurchaseState.Resolved("accessory_beret", committed), viewModel.purchaseState.value)
+            viewModel.clearResolvedPurchaseFeedback()
+            assertEquals(ShopPurchaseState.Idle, viewModel.purchaseState.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun typedPendingState_survivesReadFailureAndReusesOriginalOperation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(snapshot(balance = 100L, owned = false))
+            val handle = SavedStateHandle(
+                mapOf(ShopViewModel.KEY_ITEM to "accessory_beret", ShopViewModel.KEY_OP to "op-original"),
+            )
+            var failReads = true
+            val calls = mutableListOf<String>()
+            val viewModel = viewModel(
+                shop,
+                handle,
+                observe = { flow { if (failReads) error("read failed") else shop.collect { emit(it) } } },
+            ) { itemId, operationId ->
+                calls += operationId
+                PurchaseResult.AlreadyPurchased("tx-1", itemId)
+            }
+            runCurrent()
+            assertEquals(ShopUiState.Error, viewModel.state.value)
+            assertEquals(ShopPurchaseState.Checking("accessory_beret"), viewModel.purchaseState.value)
+            viewModel.clearResolvedPurchaseFeedback()
+            assertEquals(ShopPurchaseState.Checking("accessory_beret"), viewModel.purchaseState.value)
+            assertTrue(calls.isEmpty())
+            viewModel.retry()
+            runCurrent()
+            assertEquals(ShopPurchaseState.Checking("accessory_beret"), viewModel.purchaseState.value)
+            assertEquals("op-original", handle.get<String>(ShopViewModel.KEY_OP))
+            assertTrue(calls.isEmpty())
+            failReads = false
+            viewModel.retry()
+            runCurrent()
+            assertEquals(listOf("op-original"), calls)
+            assertTrue(viewModel.purchaseState.value is ShopPurchaseState.Resolved)
+            assertEquals(null, handle.get<String>(ShopViewModel.KEY_OP))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun alreadyPurchasedAndAlreadyOwned_doNotReplaySuccessEffects() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(snapshot(balance = 100L, owned = false))
+            val played = mutableListOf<io.github.tavantuan24.asalife.platform.SoundEffect>()
+            val sounds = object : io.github.tavantuan24.asalife.platform.SoundPlayer {
+                override fun play(effect: io.github.tavantuan24.asalife.platform.SoundEffect) {
+                    played += effect
+                }
+            }
+            val results = ArrayDeque(
+                listOf(
+                    PurchaseResult.AlreadyPurchased("tx-1", "accessory_beret"),
+                    PurchaseResult.AlreadyOwned,
+                    PurchaseResult.Purchased("tx-2", "food_bento"),
+                    PurchaseResult.Purchased("tx-3", "food_bento"),
+                ),
+            )
+            val operations = mutableListOf<String>()
+            val viewModel = viewModel(shop, SavedStateHandle(), sounds = sounds) { _, operationId ->
+                operations += operationId
+                results.removeFirst()
+            }
+            runCurrent()
+            viewModel.buy("accessory_beret")
+            runCurrent()
+            assertTrue(viewModel.purchaseState.value is ShopPurchaseState.Resolved)
+            viewModel.buy("accessory_beret")
+            runCurrent()
+            assertEquals(ShopPurchaseState.Resolved("accessory_beret", PurchaseResult.AlreadyOwned), viewModel.purchaseState.value)
+            assertTrue(played.isEmpty())
+            viewModel.buy("food_bento")
+            runCurrent()
+            viewModel.buy("food_bento")
+            runCurrent()
+            assertEquals(2, played.size)
+            // Every deliberate purchase gets its own operation id.
+            assertEquals(4, operations.toSet().size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun viewModel(
         shop: MutableStateFlow<ShopSnapshot>,
         handle: SavedStateHandle,
+        sounds: io.github.tavantuan24.asalife.platform.SoundPlayer = io.github.tavantuan24.asalife.platform.NoOpSoundPlayer,
+        observe: () -> kotlinx.coroutines.flow.Flow<ShopSnapshot> = { shop },
         buy: suspend (itemId: String, operationId: String) -> PurchaseResult,
     ): ShopViewModel {
         val profiles = object : ProfileRepository {
@@ -337,7 +474,7 @@ class ShopViewModelTest {
             override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
         }
         val shops = object : ShopRepository {
-            override fun observeShop(userId: String) = shop
+            override fun observeShop(userId: String) = observe()
             override suspend fun purchase(userId: String, itemId: String, operationId: String): PurchaseResult {
                 return buy(itemId, operationId)
             }
@@ -367,6 +504,7 @@ class ShopViewModelTest {
                     TimeZoneProvider { TimeZone.UTC },
                 ),
             ),
+            sounds,
         )
     }
 

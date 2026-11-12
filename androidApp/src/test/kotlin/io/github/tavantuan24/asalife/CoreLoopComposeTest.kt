@@ -23,6 +23,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import io.github.tavantuan24.asalife.fixtures.wp5Buy
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
+import io.github.tavantuan24.asalife.fixtures.wp5Balance
+import io.github.tavantuan24.asalife.fixtures.wp5OpenOwnedFromDetails
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -63,22 +67,21 @@ class CoreLoopComposeTest {
         waitForText("Hôm nay đã nhận 30/100 xu")
         waitForText("Đã xong hôm nay")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 80 xu")
-        waitForText("Mũ beret")
-        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Số dư: 0 xu")
-        waitForText("Đã sở hữu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.wp5Balance("Số dư: 80 xu")
+        composeRule.wp5Buy("accessory_beret")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5OpenOwnedFromDetails()
+        composeRule.wp5Balance("Số dư: 0 xu")
         waitForTag("equip_accessory_beret")
-        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Đang mặc")
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        composeRule.wp5ScrollTo("equip_accessory_beret")
+        composeRule.onNodeWithTag("equip_accessory_beret").assertIsEnabled().performClick()
+        waitForText("Đang đeo")
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForDescription("Mũ beret")
         scenario.recreate()
         waitForDescription("Mũ beret")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 0 xu")
+        composeRule.wp5Balance("Số dư: 0 xu")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val before = runBlocking { snapshot(app) }
         scenario.close()
@@ -86,7 +89,7 @@ class CoreLoopComposeTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForDescription("Mũ beret")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 0 xu")
+        composeRule.wp5Balance("Số dư: 0 xu")
         val after = runBlocking { snapshot(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.rewardIds, after.rewardIds)
@@ -118,15 +121,15 @@ class CoreLoopComposeTest {
         waitForText("Hôm nay đã nhận 100/100 xu")
         waitForText("Đã xong hôm nay")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 150 xu")
-        waitForText("Bộ đồ ngủ")
-        composeRule.onNodeWithTag("buy_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Số dư: 0 xu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.wp5Balance("Số dư: 150 xu")
+        composeRule.wp5Buy("outfit_pajama")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5OpenOwnedFromDetails()
+        composeRule.wp5Balance("Số dư: 0 xu")
         waitForTag("equip_outfit_pajama")
-        composeRule.onNodeWithTag("equip_outfit_pajama").performScrollTo().assertIsEnabled().performClick()
+        composeRule.wp5ScrollTo("equip_outfit_pajama")
+        composeRule.onNodeWithTag("equip_outfit_pajama").assertIsEnabled().performClick()
         waitForText("Đang mặc")
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForDescription("Bộ đồ ngủ")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
@@ -135,7 +138,7 @@ class CoreLoopComposeTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForDescription("Bộ đồ ngủ")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 0 xu")
+        composeRule.wp5Balance("Số dư: 0 xu")
         val after = runBlocking { snapshot(app) }
         assertEquals(0L, after.balance)
         assertEquals(1L, after.sakuraQuantity)

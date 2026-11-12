@@ -15,6 +15,11 @@ internal const val PLANNER_PERSIST_KEY = "wp4.planner.persist"
 internal const val CORNER_SECTION_KEY = "wp3.corner.section"
 internal const val CORNER_CATEGORY_REQUEST_KEY = "wp3.corner.categoryRequest"
 
+// WP5 presentation choices; enums are stored by name, "unset" as a null value.
+internal const val CORNER_CATEGORY_KEY = "wp5.corner.category"
+internal const val CORNER_PREVIEW_KEY = "wp5.corner.previewExpanded"
+internal const val CORNER_DETAIL_KEY = "wp5.corner.detailItem"
+
 internal fun plannerSectionOrDefault(raw: String?): PlannerSection =
     raw?.let { runCatching { PlannerSection.valueOf(it) }.getOrNull() } ?: PlannerSection.Schedule
 

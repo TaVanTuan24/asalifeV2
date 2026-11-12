@@ -44,6 +44,22 @@ The unsigned release APK grew from the WP3 artifact at 26,835,200 bytes to 26,90
 
 The WP4 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are **PENDING / NO-GO**. No model or API was observed. A host pass does not close that gate.
 
+## Góc Asa (WP5)
+
+Góc Asa is one scrolling list: heading and balance, a collapsible preview of the saved look, Đồ của mình / Cửa hàng, then one shared category filter (Tất cả · Trang phục · Đồ ăn · Trang trí; Trang phục includes headwear and eyewear). The preview starts collapsed at large text or on a short screen, and the choice is kept. Each section and category keeps its own scroll position across tab switches and recreation.
+
+Nothing is bought from a card. Xem món opens the item details with the price, the current balance, the balance after buying or the exact shortfall, and Mua · N xu. A shortfall disables Mua and offers Xem việc nhỏ. A purchase shows Đang mua… until the repository answers; an unconfirmed one keeps its original operation ID behind an explicit Thử lại, and while either a purchase or a food use is unresolved, the other section cannot buy, equip, or eat. Đã thêm vào đồ của mình links to the owned row only once the inventory shows it. Nothing is used automatically.
+
+Owned rows use Mặc, Đeo, Mời Asa ăn, and Đặt trong phòng, and show Đang mặc, Đang đeo, the quantity, or the room spot (bàn, giường, kệ). Live2D can only draw the base outfit with no accessories, so every shop outfit and accessory explains, before it is applied, that it is shown in 2D. Home then picks the sprite for that equipment without changing the saved renderer choice; base equipment returns to Live2D. Prices, rewards, item IDs, the ledger, and Room 14 are unchanged.
+
+New screenshots use the wp5_ prefix. Seventeen older shop, inventory, and Corner goldens were re-recorded for the V2 theme and the single list.
+
+`bash scripts/verify.sh` reported 459 shared tests and 318 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 459 and 318.
+
+Measured on the same Windows host against the pre-WP5 tree (`78581ea`): the unsigned release APK grew from 27,256,856 to 27,306,892 bytes (+50,036), and the debug APK from 32,737,531 to 32,801,203 bytes (+63,672). The release APK still holds exactly three Be Vietnam Pro TTFs and one OFL; no art or font bytes were added.
+
+The WP5 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are carried to WP8. Emulator results are recorded there; they do not replace a phone.
+
 ## Open and build
 
 Requirements on this machine:

@@ -41,6 +41,8 @@ import kotlin.time.Instant
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
+import kotlin.test.assertEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -88,17 +90,21 @@ class Sprint2RenderTest {
     fun shopAllTen_lightAndDark_matchGoldens() {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-hdpi")
         showShop(false)
+        // All twelve current items, reached through the lazy list rather than a computed grid height.
+        assertEquals(12, ShopSeeds.all.size)
         ShopSeeds.all.forEach { seed ->
-            composeRule.onNodeWithTag("item_" + seed.id).performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithTag("art_" + seed.id).assertIsDisplayed()
+            composeRule.wp5ScrollTo("item_" + seed.id)
+            composeRule.onNodeWithTag("item_" + seed.id).assertIsDisplayed()
+            composeRule.onNodeWithTag("art_" + seed.id, useUnmergedTree = true).assertIsDisplayed()
         }
-        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.wp5ScrollTo("corner_title")
+        composeRule.onNodeWithTag("corner_title").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_light.png")
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-night-hdpi")
         showShop(true)
-        composeRule.onNodeWithTag("shop_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("corner_title").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Xu Asa").assertIsDisplayed()
         composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_shop_all_ten_dark.png")
@@ -107,8 +113,11 @@ class Sprint2RenderTest {
     @Test
     fun inventory_lightAndDark_matchGoldens() {
         showInventory(false, eating = false)
-        composeRule.onNodeWithText("Cơm hộp").assertIsDisplayed()
+        composeRule.onNodeWithText("Bộ đồ ngủ").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_inventory_light.png")
+        // Lower rows are virtualized; prove the food row is reachable after the capture.
+        composeRule.wp5ScrollTo("owned_food_bento")
+        composeRule.onNodeWithText("Cơm hộp").assertIsDisplayed()
         showInventory(true, eating = false)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_inventory_dark.png")
     }
@@ -179,7 +188,7 @@ class Sprint2RenderTest {
             ShopItem(seed.id, seed.type, seed.name, seed.price, seed.assetKey, seed.isConsumable, true, 0L)
         }
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ShopScreen(
                         state = ShopUiState.Content(500L, items, emptyList(), CompanionEquipment(), null, null, null, false, ShopCategory.ALL),
@@ -207,7 +216,7 @@ class Sprint2RenderTest {
         val line = if (eating) DialogueLineId.EAT_1 else null
         val food = if (eating) "food.bento.v1" else null
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     InventoryScreen(
                         state = InventoryUiState.Content(20L, owned, equipment, null, null, null, false, ShopCategory.ALL, eating),

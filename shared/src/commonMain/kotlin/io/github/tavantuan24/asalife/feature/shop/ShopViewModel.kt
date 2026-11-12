@@ -34,6 +34,12 @@ class ShopViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShopUiState>(ShopUiState.Loading)
     val state: StateFlow<ShopUiState> = _state.asStateFlow()
+    private val _purchaseState = MutableStateFlow<ShopPurchaseState>(ShopPurchaseState.Idle)
+    val purchaseState: StateFlow<ShopPurchaseState> = _purchaseState.asStateFlow()
+    private val _lastConfirmedShop = MutableStateFlow<ShopSnapshot?>(null)
+
+    /** Display-only fallback while a read fails; never makes anything buyable. */
+    val lastConfirmedShop: StateFlow<ShopSnapshot?> = _lastConfirmedShop.asStateFlow()
 
     private var loadJob: Job? = null
     private var loadGeneration = 0
@@ -48,17 +54,28 @@ class ShopViewModel(
     private var reconcileRequested = false
 
     init {
+        pendingOperation()?.let { _purchaseState.value = ShopPurchaseState.Checking(it.first) }
         load()
+    }
+
+    /** Only a finished result is cleared; an unresolved purchase keeps its lock. */
+    fun clearResolvedPurchaseFeedback() {
+        if (_purchaseState.value is ShopPurchaseState.Resolved) _purchaseState.value = ShopPurchaseState.Idle
     }
 
     fun retry() {
         if (_state.value is ShopUiState.Loading || purchaseBusy) return
-        reconcileRequested = pendingOperation() != null
+        val pending = pendingOperation()
+        reconcileRequested = pending != null
+        if (pending != null) _purchaseState.value = ShopPurchaseState.Checking(pending.first, reconciling = true)
         loaded = false
         lastShop = null
         message = null
         load()
     }
+
+    /** The older per-screen category, used once to seed the shared Corner filter. */
+    fun savedCategory(): String? = savedStateHandle.get<String>(KEY_CATEGORY)
 
     fun selectCategory(code: String) {
         val category = runCatching { ShopCategory.valueOf(code) }.getOrNull() ?: return
@@ -75,6 +92,7 @@ class ShopViewModel(
         if (!item.isNullOrBlank() && !operation.isNullOrBlank() && pendingOperation() == null) {
             savedStateHandle[KEY_ITEM] = item
             savedStateHandle[KEY_OP] = operation
+            _purchaseState.value = ShopPurchaseState.Checking(item)
             changed = true
         }
         if (changed) publish()
@@ -85,6 +103,7 @@ class ShopViewModel(
         if (pendingOperation() != null) return
         val id = userId ?: return
         val operationId = newOperation(itemId)
+        _purchaseState.value = ShopPurchaseState.Buying(itemId)
         startPurchase(id, itemId, operationId)
     }
 
@@ -109,6 +128,7 @@ class ShopViewModel(
                         loaded = true
                         lastShop = shop
                         lastWallet = balance
+                        _lastConfirmedShop.value = shop
                         publish()
                         if (shouldReconcile && !reconciled) {
                             reconciled = true
@@ -124,6 +144,7 @@ class ShopViewModel(
                 if (generation != loadGeneration) return@launch
                 loaded = false
                 lastShop = null
+                pendingOperation()?.let { _purchaseState.value = ShopPurchaseState.Checking(it.first) }
                 _state.value = ShopUiState.Error
             }
         }
@@ -169,6 +190,7 @@ class ShopViewModel(
                 message = ShopMessages.forPurchase(result, itemName(itemId))
                 if (result.isDefinite()) {
                     clearPending()
+                    _purchaseState.value = ShopPurchaseState.Resolved(itemId, result)
                 }
                 if (result is PurchaseResult.Purchased) {
                     sounds.play(SoundEffect.PURCHASE)
@@ -178,6 +200,7 @@ class ShopViewModel(
                 throw cancelled
             } catch (_: Throwable) {
                 message = ShopMessages.ACTION_ERROR
+                _purchaseState.value = ShopPurchaseState.Checking(itemId)
             } finally {
                 purchaseBusy = false
                 busyItemId = null

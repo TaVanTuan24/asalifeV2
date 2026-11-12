@@ -1,5 +1,8 @@
 package io.github.tavantuan24.asalife.platform
 
+import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+
 /**
  * How Home draws Asa. [LIVE2D] still falls back to [SPRITE] when the platform
  * factory cannot load Cubism Core or a model.
@@ -38,10 +41,27 @@ interface CharacterRendererFactory {
     fun preferredModel(): Live2DModelInfo? = modelInfo()
 }
 
+/**
+ * [Live2DHomeRequest] carries no clothing, so Live2D can only show the base outfit
+ * with no accessories. Anything else, including unknown metadata, needs the sprite.
+ */
+fun equipmentRequiresSprite(equipment: CompanionEquipment): Boolean {
+    val outfit = !equipment.outfitId.isNullOrBlank() || !equipment.outfitName.isNullOrBlank() ||
+        (!equipment.outfitAssetKey.isNullOrBlank() && equipment.outfitAssetKey != AssetCatalog.DEFAULT_OUTFIT)
+    val accessory = listOf(
+        equipment.accessoryId, equipment.accessoryName, equipment.accessoryAssetKey,
+        equipment.eyewearId, equipment.eyewearName, equipment.eyewearAssetKey,
+    ).any { !it.isNullOrBlank() }
+    return outfit || accessory
+}
+
 fun resolveHomeCharacter(
     stored: CharacterRenderMode,
     rendererAvailable: Boolean,
-): CharacterRenderMode = if (stored == CharacterRenderMode.LIVE2D && rendererAvailable) {
+    equipment: CompanionEquipment = CompanionEquipment(),
+): CharacterRenderMode = if (
+    stored == CharacterRenderMode.LIVE2D && rendererAvailable && !equipmentRequiresSprite(equipment)
+) {
     CharacterRenderMode.LIVE2D
 } else {
     CharacterRenderMode.SPRITE

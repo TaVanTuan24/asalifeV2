@@ -54,6 +54,11 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import io.github.tavantuan24.asalife.fixtures.wp5Buy
+import io.github.tavantuan24.asalife.fixtures.wp5CloseDetails
+import io.github.tavantuan24.asalife.fixtures.wp5OpenDetails
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
+import io.github.tavantuan24.asalife.fixtures.wp5Balance
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -78,8 +83,10 @@ class ShopInventoryUiTest {
         Triple("food_bento", "30 xu", "Cơm hộp"),
         Triple("food_latte", "45 xu", "Latte"),
         Triple("food_cake", "60 xu", "Bánh dâu"),
-        Triple("decor_vase", "100 xu", "Bình hoa anh đào"),
         Triple("decor_desk_lamp", "150 xu", "Đèn bàn"),
+        Triple("decor_vase", "100 xu", "Bình hoa anh đào"),
+        Triple("decor_notebook", "80 xu", "Sổ anh đào"),
+        Triple("decor_pillow", "120 xu", "Gối anh đào"),
         Triple("decor_teddy", "200 xu", "Gấu bông"),
     )
 
@@ -101,48 +108,54 @@ class ShopInventoryUiTest {
     fun tenItemCatalog_categoriesShowCorrectImagesPricesAndStatuses() {
         openShop()
         catalog.forEach { (id, price, name) ->
-            composeRule.onNodeWithTag("item_" + id).performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithTag("art_" + id).assertIsDisplayed()
-            composeRule.onNodeWithText(name).assertIsDisplayed()
-            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(price))).assertIsDisplayed()
-            val status = if (id.startsWith("food_")) "Số lượng: 0" else "Chưa mua"
+            composeRule.wp5ScrollTo("item_" + id)
+            composeRule.onNodeWithTag("item_" + id).assertIsDisplayed()
+            composeRule.onNodeWithTag("art_" + id, useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(name))).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText("Giá: " + price))).assertIsDisplayed()
+            val status = if (id.startsWith("food_")) "Số lượng: 0" else "Chưa có"
             composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(status))).assertIsDisplayed()
         }
-        composeRule.onNodeWithTag("category_FOOD").performClick()
-        composeRule.onNodeWithTag("item_food_bento").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("item_food_latte").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("item_food_cake").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("category_WEARABLES").performClick()
-        composeRule.onNodeWithTag("item_accessory_beret").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("category_DECORATION").performClick()
-        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("category_ALL").performClick()
-        composeRule.onNodeWithTag("item_outfit_pajama").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo().assertIsDisplayed()
+        val category = { tag: String ->
+            composeRule.wp5ScrollTo(tag)
+            composeRule.onNodeWithTag(tag).performClick()
+            composeRule.waitForIdle()
+        }
+        category("category_FOOD")
+        listOf("food_bento", "food_latte", "food_cake").forEach { composeRule.wp5ScrollTo("item_" + it) }
+        category("category_WEARABLES")
+        composeRule.wp5ScrollTo("item_accessory_beret")
+        composeRule.wp5ScrollTo("item_accessory_glasses")
+        category("category_DECORATION")
+        composeRule.wp5ScrollTo("item_decor_teddy")
+        category("category_ALL")
+        composeRule.wp5ScrollTo("item_outfit_pajama")
+        composeRule.wp5ScrollTo("item_decor_teddy")
     }
 
     @Test
     fun inventory_showsOwnedWornDecoratedFoodAndEmptyStates() {
         waitForTag("home_greeting")
         openInventory()
-        waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
-        composeRule.onNodeWithTag("inventory_back").performClick()
+        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
+        composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("home_greeting")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
         composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
-        waitForText("Bạn chưa có vật phẩm trong danh mục này.")
-        composeRule.onNodeWithTag("inventory_back").performClick()
+        waitForText("Bạn chưa có trang phục. Ghé cửa hàng xem nhé.")
+        composeRule.onNodeWithTag("tab_home").performClick()
         give("accessory_beret", 1)
         give("decor_vase", 1)
         equip("accessory", "accessory_beret")
         equip("decoration", "decor_vase")
         openInventory()
-        composeRule.onNodeWithTag("category_ALL").performScrollTo().performClick()
-        waitForText("Đang mặc")
-        waitForText("Đang trang trí")
+        composeRule.wp5ScrollTo("category_ALL")
+        composeRule.onNodeWithTag("category_ALL").performClick()
+        waitForText("Đang đeo")
+        waitForText("Đang đặt ở bàn · Bình hoa")
         waitForText("Số lượng: 2")
         showFixture()
     }
@@ -155,17 +168,23 @@ class ShopInventoryUiTest {
         waitForText("Hôm nay đã nhận 30/100 xu")
         sql("CREATE TRIGGER abort_purchase BEFORE INSERT ON wallet_transactions BEGIN SELECT RAISE(ABORT, 'purchase blocked'); END")
         openShop()
-        waitForText("Số dư: 80 xu")
-        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
-        waitForText("Giao dịch trước chưa được xác nhận. Chọn Thử lại để kiểm tra trước khi mua tiếp.")
-        composeRule.onNodeWithTag("buy_food_bento").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsNotEnabled()
+        composeRule.wp5Balance("Số dư: 80 xu")
+        composeRule.wp5Buy("accessory_beret")
+        waitForText("Giao dịch chưa được xác nhận. Chọn Thử lại để kiểm tra.")
+        // The same item now offers only the retry of its original operation.
+        assertTrue(composeRule.onAllNodesWithTag("buy_accessory_beret").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("wp5_detail_retry").assertIsEnabled()
+        composeRule.wp5CloseDetails()
+        composeRule.wp5OpenDetails("food_bento")
+        composeRule.onNodeWithTag("buy_food_bento").assertIsNotEnabled()
+        composeRule.wp5CloseDetails()
         val purchases = countPurchases()
         assertEquals(0, purchases)
         sql("DROP TRIGGER abort_purchase")
-        composeRule.onNodeWithTag("shop_pending_retry").performScrollTo().performClick()
-        waitForText("Số dư: 0 xu")
-        waitForText("Đã sở hữu")
+        composeRule.wp5ScrollTo("shop_pending_retry")
+        composeRule.onNodeWithTag("shop_pending_retry").performClick()
+        composeRule.wp5Balance("Số dư: 0 xu")
+        waitForText("Đã có")
         assertEquals(1, countPurchases())
     }
 
@@ -208,7 +227,7 @@ class ShopInventoryUiTest {
 
     @Test
     @Config(qualifiers = "w320dp-h480dp")
-    fun eatingFeedback_staysVisibleWhenInventoryScrolls() {
+    fun eatingFeedback_remainsReachableWhenPreviewScrollsOrCollapses() {
         val now = Instant.parse("2026-11-03T12:00:00Z")
         val owned = (0 until 8).map { index ->
             InventoryItem(
@@ -222,7 +241,7 @@ class ShopInventoryUiTest {
         }
         scenario.onActivity { activity ->
             activity.setContent {
-                AsaTheme {
+                io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         InventoryScreen(
                             state = InventoryUiState.Content(
@@ -231,23 +250,16 @@ class ShopInventoryUiTest {
                                 equipment = CompanionEquipment(),
                                 busyAction = null,
                                 busyItemId = null,
-                                message = null,
+                                message = io.github.tavantuan24.asalife.feature.inventory.InventoryNotice(
+                                    io.github.tavantuan24.asalife.feature.inventory.InventoryNoticeKind.CONSUMED,
+                                    "Cơm hộp",
+                                ),
                                 pendingConsumption = false,
                                 selectedCategory = ShopCategory.ALL,
                                 eating = true,
                             ),
                             character = AsaPresentationState(
-                                AsaAnimationState(
-                                    AsaExpression.HAPPY,
-                                    AsaReactionPhase.EATING,
-                                    now,
-                                    now,
-                                    now,
-                                    now,
-                                    now,
-                                    "food.bento.v1",
-                                    now,
-                                ),
+                                AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.bento.v1", now),
                                 DialogueLineId.EAT_1,
                             ),
                             onConsume = {},
@@ -258,16 +270,29 @@ class ShopInventoryUiTest {
                             onBack = {},
                             motionAllowed = false,
                             modifier = Modifier.fillMaxSize(),
+                            mutationsBlocked = true,
                         )
                     }
                 }
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("owned_food_7").performScrollTo()
-        composeRule.onNodeWithTag("asa_eating", useUnmergedTree = true).assertIsDisplayed()
+        // Short screen: the preview starts collapsed, but the reaction and result stay as text.
         composeRule.onNodeWithText("Ngon quá, cảm ơn bạn nhé!").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã mời Asa ăn Cơm hộp.").performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("corner_preview").fetchSemanticsNodes().isEmpty())
+        composeRule.wp5ScrollTo("owned_food_7")
         composeRule.onNodeWithTag("owned_food_7").assertIsDisplayed()
+        composeRule.onNodeWithTag("consume_food_7").assertIsNotEnabled()
+        composeRule.wp5ScrollTo("corner_preview_toggle")
+        composeRule.onNodeWithTag("corner_preview_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.wp5ScrollTo("corner_preview")
+        composeRule.onNodeWithTag("asa_eating", useUnmergedTree = true).assertExists()
+        composeRule.wp5ScrollTo("owned_food_7")
+        composeRule.onNodeWithTag("consume_food_7").assertExists()
+        composeRule.wp5ScrollTo("wp5_result")
+        composeRule.onNodeWithText("Đã mời Asa ăn Cơm hộp.").assertExists()
     }
 
     private fun showFixture() {
@@ -276,7 +301,7 @@ class ShopInventoryUiTest {
         val tea = InventoryItem("food_cake", "Bánh dâu", "FOOD", "food.cake.v1", 1, false)
         scenario.onActivity { activity ->
             activity.setContent {
-                AsaTheme {
+                io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         InventoryScreen(
                             state = InventoryUiState.Content(20L, listOf(cookie, tea), CompanionEquipment(), null, null, null, false, ShopCategory.ALL, true),
@@ -292,7 +317,7 @@ class ShopInventoryUiTest {
         composeRule.onNodeWithContentDescription("Asa đang thưởng thức Bánh dâu.", substring = true).assertIsDisplayed()
         scenario.onActivity { activity ->
             activity.setContent {
-                AsaTheme {
+                io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                     InventoryScreen(
                         state = InventoryUiState.Empty(CompanionEquipment(), null, false, true),
                         character = AsaPresentationState(AsaAnimationState(AsaExpression.HAPPY, AsaReactionPhase.EATING, now, now, now, now, now, "food.bento.v1", now), null),
@@ -307,7 +332,7 @@ class ShopInventoryUiTest {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         scenario.onActivity { activity ->
             activity.setContent {
-                AsaTheme {
+                io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                     InventoryScreen(
                         state = InventoryUiState.Error(false),
                         character = AsaPresentationState(AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now), null),
@@ -330,7 +355,7 @@ class ShopInventoryUiTest {
     fun inventoryCategorySelection_exposesSelectedStateAndCheckmark() {
         waitForTag("home_greeting")
         openInventory()
-        composeRule.onNodeWithTag("inventory_back").performClick()
+        composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("home_greeting")
         give("food_bento", 1)
         give("accessory_beret", 1)
@@ -384,7 +409,7 @@ class ShopInventoryUiTest {
                 val selects = mutableStateOf(0)
                 scenario.onActivity { activity ->
                     activity.setContent {
-                        AsaTheme(darkTheme = dark) {
+                        io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                                 InventoryScreen(
                                     state = InventoryUiState.Content(
@@ -442,8 +467,9 @@ class ShopInventoryUiTest {
                 composeRule.waitForIdle()
                 assertEquals(ShopCategory.FOOD, category.value)
                 assertTrue(selects.value >= 1)
-                composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText("Bộ đồ ngủ").assertDoesNotExist()
+                composeRule.wp5ScrollTo("owned_food_bento")
+                composeRule.onNodeWithTag("owned_food_bento").assertIsDisplayed()
+                composeRule.onNodeWithTag("owned_outfit_pajama").assertDoesNotExist()
                 composeRule.onNodeWithTag("consume_food_bento").assertIsNotEnabled()
             }
         } finally {
@@ -474,7 +500,7 @@ class ShopInventoryUiTest {
     private fun openShop() {
         clickTab("tab_corner")
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Mũ beret")
+        waitForTag("shop_list")
     }
 
     private fun clickTab(tag: String) {
@@ -485,7 +511,7 @@ class ShopInventoryUiTest {
 
     private fun openInventory() {
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Kho đồ")
+        waitForText("Đồ của mình")
     }
 
     private fun give(itemId: String, quantity: Long) {
