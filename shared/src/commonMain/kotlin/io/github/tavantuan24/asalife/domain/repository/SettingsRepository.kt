@@ -33,4 +33,8 @@ interface SettingsRepository {
     fun observeScheduleView(userId: String): Flow<String?> = flowOf(null)
 
     suspend fun setScheduleView(userId: String, view: String) = Unit
+
+    fun observeThemeChoice(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun setThemeChoice(userId: String, choice: String) = Unit
 }
