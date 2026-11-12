@@ -118,4 +118,31 @@ class AmiPipelineThreadTest {
         scheduler.onTrimMemory(80)
         assertEquals(3, released)
     }
+
+    private fun run(first: Long, arMs: Long, rtfMs: Long = 900L) = AmiSpeakReport(
+        timeToFirstAudioMillis = first,
+        sentences = listOf(
+            AmiSentenceTiming("Chào bạn!", synthMillis = rtfMs, audioMillis = 1000L, stages = "AR $arMs", arMs = arMs, steps = 8),
+            AmiSentenceTiming("Hôm nay thế nào?", synthMillis = rtfMs, audioMillis = 1000L, arMs = arMs, steps = 8),
+        ),
+    )
+
+    @Test
+    fun benchmarkSummary_reportsMediansAndRanges() {
+        val text = amiBenchmarkSummary("[Asa tự nhiên] ", listOf(run(500, 640), run(520, 600), run(480, 680), run(510, 620), run(495, 660)), null)
+        assertTrue(text.startsWith("[Asa tự nhiên] Trung vị 5 lần đo: Câu đầu 500 ms (480–520)"), text)
+        assertTrue("AR 80 ms/bước (75–85)" in text, text)
+        assertTrue("RTF 0.90 · 0.90" in text || "RTF 0,90 · 0,90" in text, text)
+        assertTrue("Lần giữa: AR 640" in text, text)
+        assertFalse("⚠" in text, text)
+    }
+
+    @Test
+    fun benchmarkSummary_warnsWhenRunsDisagree_andShowsColdLoadApart() {
+        val text = amiBenchmarkSummary("", listOf(run(500, 640), run(1200, 1100), run(510, 650)), loadMs = 3200)
+        assertTrue("Câu đầu 510 ms (500–1200)" in text, text)
+        assertTrue("⚠" in text, text)
+        assertTrue("Nạp mô hình 3200 ms (không tính)" in text, text)
+        assertEquals("Không đo được", amiBenchmarkSummary("", emptyList(), null))
+    }
 }

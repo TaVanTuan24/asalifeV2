@@ -14,7 +14,12 @@ data class AmiSentenceTiming(
     val synthMillis: Long,
     val audioMillis: Long,
     val stages: String = "",
+    val arMs: Long = 0L,
+    val steps: Int = 0,
 ) {
+    val arPerStepMs: Long
+        get() = if (steps > 0) arMs / steps else 0L
+
     val rtf: Double
         get() = if (audioMillis > 0L) synthMillis.toDouble() / audioMillis.toDouble() else 0.0
 }
@@ -174,7 +179,7 @@ class AmiSentencePlayer(
                     stages.postMs = postMs
                     val synthMillis = (clock() - synthStarted) / 1_000_000L
                     val audioMillis = streamedSamples * 1000L / C4FinalProcessor.SAMPLE_RATE
-                    timings += AmiSentenceTiming(sentence, synthMillis, audioMillis, stages.breakdown())
+                    timings += AmiSentenceTiming(sentence, synthMillis, audioMillis, stages.breakdown(), stages.arMs, stages.steps)
                 } catch (cancelledError: CancellationException) {
                     throw cancelledError
                 } catch (error: Exception) {
@@ -304,4 +309,35 @@ internal fun formatRtf(value: Double): String {
     val whole = scaled / 100
     val frac = (scaled % 100).toString().padStart(2, '0')
     return "$whole.$frac"
+}
+
+/**
+ * Benchmark text from several timed runs of the same text with the same
+ * seed: medians of time to first audio, AR ms/step and per-sentence RTF,
+ * each with its min-max, a warning when runs disagree by more than 25%,
+ * then the stage line of the median run. A cold model load is shown apart.
+ */
+internal fun amiBenchmarkSummary(tag: String, runs: List<AmiSpeakReport>, loadMs: Long?): String {
+    val good = runs.filter { it.sentences.isNotEmpty() && it.timeToFirstAudioMillis >= 0L }
+    if (good.isEmpty()) return tag + "Không đo được"
+    fun median(values: List<Long>): Long = values.sorted()[values.size / 2]
+    fun spread(values: List<Long>): String = "${values.minOrNull()}–${values.maxOrNull()}"
+    val first = good.map { it.timeToFirstAudioMillis }
+    val ar = good.map { it.sentences.first().arPerStepMs }
+    val count = good.minOf { it.sentences.size }
+    val rtfs = (0 until count).joinToString(" · ") { index ->
+        val values = good.map { it.sentences[index].rtf }.sorted()
+        formatRtf(values[values.size / 2])
+    }
+    val load = if (loadMs != null) " Nạp mô hình $loadMs ms (không tính)." else ""
+    val noisy = listOf(first, ar).any { values ->
+        val mid = median(values)
+        mid > 0 && (values.maxOrNull()!! - values.minOrNull()!!) > mid / 4
+    }
+    val warning = if (noisy) " ⚠ Các lần đo lệch nhau >25% (máy nóng hoặc đang bận), nên đo lại." else ""
+    val medianRun = good.sortedBy { it.sentences.first().arPerStepMs }[good.size / 2]
+    val stages = medianRun.sentences.first().stages
+    return tag + "Trung vị ${good.size} lần đo: Câu đầu ${median(first)} ms (${spread(first)}) · " +
+        "AR ${median(ar)} ms/bước (${spread(ar)}) · RTF $rtfs (<1 là kịp đọc liền).$load$warning" +
+        if (stages.isBlank()) "" else " — Lần giữa: $stages"
 }

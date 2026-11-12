@@ -406,31 +406,35 @@ class AmiVoiceController(
                     freeBytes = { StatFs(root.absolutePath).availableBytes },
                     showSourceField = showSourceField,
                     benchmarkRun = {
-                        // Load and warm the sessions first so the numbers describe speaking,
-                        // not the one-off model load that happens after the app was in the background.
+                        // Load and warm first; the load is shown apart and never counted.
                         val loadStarted = System.nanoTime()
                         val cold = !AmiEngines.isLoaded(app)
                         AmiEngines.preload(app)
                         val loadMs = (System.nanoTime() - loadStarted) / 1_000_000L
-                        val player = AndroidPcmPlayer()
-                        try {
-                            val report = kotlinx.coroutines.runBlocking {
-                                AmiSentencePlayer(
-                                    synthesize = { text, cancelled -> AmiEngines.synthesize(app, text, cancelled) },
-                                    player = player,
-                                    cancelled = java.util.concurrent.atomic.AtomicBoolean(false),
-                                    streamSynthesize = { text, cancelled, onPcm, timing ->
-                                        AmiEngines.synthesize(app, text, cancelled, onPcm, timing)
-                                    },
-                                ).play(amiSentences("Chào bạn! Hôm nay thế nào?"))
-                            }
-                            val tag = if (amiInstalledDir(app).parentFile?.name == AMI_FAST_DIR) "[Asa nhanh] " else "[Asa tự nhiên] "
-                            val line = tag + report.summary(loadMs = if (cold) loadMs else null)
-                            Log.i(TAG, line)
-                            line
-                        } finally {
-                            player.stop()
+                        val sentences = amiSentences(AMI_BENCHMARK_TEXT)
+                        fun run(): AmiSpeakReport = kotlinx.coroutines.runBlocking {
+                            // Same text, same seed: every run makes the same frames, so runs compare.
+                            val random = kotlin.random.Random(AMI_BENCHMARK_SEED)
+                            AmiSentencePlayer(
+                                synthesize = { text, cancelled -> AmiEngines.synthesize(app, text, cancelled) },
+                                player = RealtimeSilentPlayer(),
+                                cancelled = java.util.concurrent.atomic.AtomicBoolean(false),
+                                streamSynthesize = { text, cancelled, onPcm, timing ->
+                                    AmiEngines.synthesize(app, text, cancelled, onPcm, timing, random)
+                                },
+                            ).play(sentences)
                         }
+                        run() // untimed: warms the whole pipeline (C4, codec stream, JIT)
+                        val runs = ArrayList<AmiSpeakReport>(AMI_BENCHMARK_RUNS)
+                        repeat(AMI_BENCHMARK_RUNS) {
+                            // Short rest so one run's heat and GC do not spill into the next.
+                            Thread.sleep(AMI_BENCHMARK_REST_MS)
+                            runs += run()
+                        }
+                        val tag = if (amiInstalledDir(app).parentFile?.name == AMI_FAST_DIR) "[Asa nhanh] " else "[Asa tự nhiên] "
+                        val line = amiBenchmarkSummary(tag, runs, loadMs = if (cold) loadMs else null)
+                        Log.i(TAG, line)
+                        line
                     },
                     preloadRun = { AmiEngines.preload(app) },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
@@ -481,4 +485,22 @@ private fun Context.isOnWifi(): Boolean {
     val capabilities = manager.getNetworkCapabilities(network) ?: return false
     return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+}
+
+internal const val AMI_BENCHMARK_TEXT = "Chào bạn! Hôm nay thế nào?"
+internal const val AMI_BENCHMARK_SEED = 20_26L
+internal const val AMI_BENCHMARK_RUNS = 5
+internal const val AMI_BENCHMARK_REST_MS = 800L
+
+/**
+ * Benchmark output: takes as long as the audio would play, like a real
+ * AudioTrack, but makes no sound, so five runs neither repeat the phrase
+ * aloud nor depend on the speaker path.
+ */
+private class RealtimeSilentPlayer : PcmPlayer {
+    override fun write(samples: FloatArray, sampleRate: Int) {
+        Thread.sleep(samples.size * 1000L / sampleRate)
+    }
+
+    override fun stop() = Unit
 }

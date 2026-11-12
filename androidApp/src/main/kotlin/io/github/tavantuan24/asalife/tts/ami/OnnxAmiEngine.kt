@@ -885,6 +885,7 @@ object AmiEngines {
         cancelled: () -> Boolean,
         onPcm: ((FloatArray) -> Unit)? = null,
         timing: AmiStageTiming? = null,
+        random: Random? = null,
     ): FloatArray {
         val current = synchronized(lock) {
             inUse += 1
@@ -892,7 +893,7 @@ object AmiEngines {
             load(context)
         }
         return try {
-            current.synthesize(text, cancelled, onPcm = onPcm, timing = timing)
+            current.synthesize(text, cancelled, random = random ?: Random.Default, onPcm = onPcm, timing = timing)
         } finally {
             synchronized(lock) {
                 inUse -= 1
