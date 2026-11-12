@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.inventory
 
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.feature.corner.includesItemType
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -43,14 +44,7 @@ sealed interface InventoryUiState {
         val selectedCategory: ShopCategory,
         val eating: Boolean,
     ) : InventoryUiState {
-        fun visibleItems(): List<InventoryItem> = inventory.filter { item ->
-            when (selectedCategory) {
-                ShopCategory.ALL -> true
-                ShopCategory.WEARABLES -> item.type == ItemType.OUTFIT || item.type == ItemType.ACCESSORY
-                ShopCategory.FOOD -> item.type == ItemType.FOOD
-                ShopCategory.DECORATION -> item.type == ItemType.DECORATION
-            }
-        }
+        fun visibleItems(): List<InventoryItem> = inventory.filter { item -> selectedCategory.includesItemType(item.type) }
 
         fun canConsume(item: InventoryItem): Boolean {
             if (busyAction != null || pendingConsumption || eating) return false

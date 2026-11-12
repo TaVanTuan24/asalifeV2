@@ -183,6 +183,134 @@ class InventoryViewModelTest {
         }
     }
 
+    @Test
+    fun mutationBlock_survivesObservationReloadAndUncertainConsumption() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(cookieShop(2L))
+            var failReads = true
+            val handle = SavedStateHandle(
+                mapOf(InventoryViewModel.KEY_ITEM to "food_bento", InventoryViewModel.KEY_OP to "use-1"),
+            )
+            val operations = mutableListOf<String>()
+            val shops = object : ShopRepository {
+                override fun observeShop(userId: String) = flow {
+                    if (failReads) error("read failed")
+                    shop.collect { emit(it) }
+                }
+                override suspend fun purchase(userId: String, itemId: String, operationId: String) = error("unused")
+                override suspend fun consume(userId: String, itemId: String, operationId: String): ConsumeResult {
+                    operations += operationId
+                    return ConsumeResult.AlreadyConsumed(operationId, itemId)
+                }
+            }
+            val viewModel = direct(shops, handle)
+            assertTrue(viewModel.mutationsBlocked.value)
+            runCurrent()
+            assertTrue(viewModel.state.value is InventoryUiState.Error)
+            assertTrue(viewModel.mutationsBlocked.value)
+            viewModel.retry()
+            assertTrue(viewModel.mutationsBlocked.value)
+            runCurrent()
+            assertTrue(viewModel.mutationsBlocked.value)
+            assertTrue(operations.isEmpty())
+            failReads = false
+            viewModel.retry()
+            runCurrent()
+            assertEquals(listOf("use-1"), operations)
+            assertFalse(viewModel.mutationsBlocked.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun equipFailure_keepsObservedEquipmentAndDoesNotChangeRendererPreference() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val beret = InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, false)
+            val shop = MutableStateFlow(ShopSnapshot(0L, emptyList(), listOf(beret), CompanionEquipment()))
+            val hold = CompletableDeferred<EquipResult>()
+            val shops = object : ShopRepository {
+                override fun observeShop(userId: String) = shop
+                override suspend fun purchase(userId: String, itemId: String, operationId: String) = error("unused")
+                override suspend fun consume(userId: String, itemId: String, operationId: String) = error("unused")
+            }
+            val viewModel = direct(shops, SavedStateHandle(), equip = { hold.await() })
+            runCurrent()
+            viewModel.equip("accessory_beret")
+            runCurrent()
+            var content = viewModel.state.value as InventoryUiState.Content
+            assertEquals(InventoryViewModel.ACTION_EQUIP, content.busyAction)
+            assertEquals(CompanionEquipment(), content.equipment)
+            assertTrue(viewModel.mutationsBlocked.value)
+            hold.completeExceptionally(IllegalStateException("disk"))
+            runCurrent()
+            content = viewModel.state.value as InventoryUiState.Content
+            assertEquals(InventoryNoticeKind.ACTION_ERROR, content.message?.kind)
+            assertEquals(CompanionEquipment(), content.equipment)
+            assertFalse(content.inventory.single().equipped)
+            assertFalse(viewModel.mutationsBlocked.value)
+            // InventoryViewModel takes no settings dependency, so the saved renderer cannot change here.
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun recreatedConsumption_preservesQuantityReceiptAndSingleReaction() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val shop = MutableStateFlow(cookieShop(2L))
+            val receipts = mutableSetOf<String>()
+            val handle = SavedStateHandle()
+            val consume: suspend (String, String) -> ConsumeResult = { itemId, operationId ->
+                if (receipts.add(operationId)) {
+                    shop.value = cookieShop(shop.value.inventory.single().quantity - 1L)
+                    ConsumeResult.Consumed(operationId, itemId)
+                } else {
+                    ConsumeResult.AlreadyConsumed(operationId, itemId)
+                }
+            }
+            val controller = AsaInteractionController(time)
+            val eatingStarts = mutableListOf<String?>()
+            val first = model(shop, handle, controller = controller, consume = consume)
+            runCurrent()
+            first.onResume()
+            runCurrent()
+            first.consume("food_bento")
+            runCurrent()
+            if (controller.state.value.animation.phase == io.github.tavantuan24.asalife.art.AsaReactionPhase.EATING) {
+                eatingStarts += controller.state.value.animation.eatingAssetKey
+            }
+            val operation = receipts.single()
+            assertEquals(1L, shop.value.inventory.single().quantity)
+            first.onPause()
+            first.viewModelScope.cancel()
+            runCurrent()
+            // A restored entry that still carries the original receipt replays nothing.
+            handle[InventoryViewModel.KEY_ITEM] = "food_bento"
+            handle[InventoryViewModel.KEY_OP] = operation
+            val restored = model(shop, handle, consume = consume)
+            runCurrent()
+            restored.onResume()
+            restored.retry()
+            runCurrent()
+            val content = restored.state.value as InventoryUiState.Content
+            assertEquals(InventoryNoticeKind.CONSUMED, content.message?.kind)
+            assertEquals(1L, content.inventory.single().quantity)
+            assertEquals(setOf(operation), receipts)
+            assertEquals(listOf<String?>("food.bento.v1"), eatingStarts)
+            assertFalse(content.eating)
+            assertTrue(restored.character.value.animation.phase != io.github.tavantuan24.asalife.art.AsaReactionPhase.EATING)
+            restored.onPause()
+            restored.viewModelScope.cancel()
+            runCurrent()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun cookie(quantity: Long) = InventoryItem("food_bento", "Cơm hộp", ItemType.FOOD, "food.bento.v1", quantity, false)
 
     private fun cookieShop(quantity: Long) = ShopSnapshot(
@@ -197,6 +325,7 @@ class InventoryViewModelTest {
     private fun model(
         shop: MutableStateFlow<ShopSnapshot>,
         handle: SavedStateHandle,
+        controller: AsaInteractionController = AsaInteractionController(time),
         consume: suspend (String, String) -> ConsumeResult,
     ): InventoryViewModel {
         val shops = object : ShopRepository {
@@ -204,24 +333,29 @@ class InventoryViewModelTest {
             override suspend fun purchase(userId: String, itemId: String, operationId: String) = error("unused")
             override suspend fun consume(userId: String, itemId: String, operationId: String) = consume(itemId, operationId)
         }
-        return direct(shops, handle)
+        return direct(shops, handle, controller = controller)
     }
 
-    private fun direct(shops: ShopRepository, handle: SavedStateHandle): InventoryViewModel {
+    private fun direct(
+        shops: ShopRepository,
+        handle: SavedStateHandle,
+        equip: suspend (String) -> EquipResult = { EquipResult.Equipped },
+        controller: AsaInteractionController = AsaInteractionController(time),
+    ): InventoryViewModel {
         val profiles = object : ProfileRepository {
             override suspend fun initialize() = UserProfile("user", "Bạn", "UNSET", 1L)
             override fun observeHome() = emptyFlow<io.github.tavantuan24.asalife.domain.model.HomeSnapshot?>()
         }
         val companion = object : CompanionRepository {
             override fun observeEquipment(userId: String) = emptyFlow<CompanionEquipment>()
-            override suspend fun equip(userId: String, itemId: String) = EquipResult.Equipped
+            override suspend fun equip(userId: String, itemId: String) = equip(itemId)
         }
         return InventoryViewModel(
             profiles,
             shops,
             EquipItemUseCase(companion),
             ConsumeItemUseCase(shops),
-            AsaInteractionController(time),
+            controller,
             emptyFlow(),
             handle,
         )

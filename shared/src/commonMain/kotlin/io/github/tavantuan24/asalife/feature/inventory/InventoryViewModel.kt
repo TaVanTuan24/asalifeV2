@@ -38,6 +38,14 @@ class InventoryViewModel(
     private val _state = MutableStateFlow<InventoryUiState>(InventoryUiState.Loading)
     val state: StateFlow<InventoryUiState> = _state.asStateFlow()
     val character: StateFlow<AsaPresentationState> = characterController.state
+    private val _mutationsBlocked = MutableStateFlow(false)
+
+    /** True while a use is busy, unconfirmed or still animating, including during reloads. */
+    val mutationsBlocked: StateFlow<Boolean> = _mutationsBlocked.asStateFlow()
+    private val _lastConfirmedShop = MutableStateFlow<ShopSnapshot?>(null)
+
+    /** Display-only fallback while a read fails. */
+    val lastConfirmedShop: StateFlow<ShopSnapshot?> = _lastConfirmedShop.asStateFlow()
 
     private var loadJob: Job? = null
     private var visibleJob: Job? = null
@@ -79,6 +87,9 @@ class InventoryViewModel(
         characterController.onTap()
     }
 
+    /** The older per-screen category, used once to seed the shared Corner filter. */
+    fun savedCategory(): String? = savedStateHandle.get<String>(KEY_CATEGORY)
+
     fun selectCategory(code: String) {
         val category = runCatching { ShopCategory.valueOf(code) }.getOrNull() ?: return
         savedStateHandle[KEY_CATEGORY] = category.name
@@ -96,6 +107,7 @@ class InventoryViewModel(
             savedStateHandle[KEY_OP] = operation
             changed = true
         }
+        syncBlocked()
         if (changed) publish()
     }
 
@@ -134,6 +146,7 @@ class InventoryViewModel(
                 equipBusy = false
                 busyItemId = null
                 busyAction = null
+                syncBlocked()
                 if (generation == loadGeneration && loaded) publish()
             }
         }
@@ -144,6 +157,7 @@ class InventoryViewModel(
         val shouldReconcile = reconcileRequested
         reconcileRequested = false
         loadJob?.cancel()
+        syncBlocked()
         _state.value = InventoryUiState.Loading
         loadJob = viewModelScope.launch {
             try {
@@ -155,6 +169,7 @@ class InventoryViewModel(
                     if (generation != loadGeneration) return@collect
                     loaded = true
                     lastShop = shop
+                    _lastConfirmedShop.value = shop
                     publish()
                     if (shouldReconcile && !reconciled) {
                         reconciled = true
@@ -170,12 +185,18 @@ class InventoryViewModel(
                 if (generation != loadGeneration) return@launch
                 loaded = false
                 lastShop = null
+                syncBlocked()
                 _state.value = InventoryUiState.Error(pendingOperation() != null)
             }
         }
     }
 
+    private fun syncBlocked() {
+        _mutationsBlocked.value = consumeBusy || equipBusy || eating || pendingOperation() != null
+    }
+
     private fun publish() {
+        syncBlocked()
         if (!loaded) return
         val shop = lastShop ?: return
         val pending = pendingOperation() != null
@@ -228,6 +249,7 @@ class InventoryViewModel(
                 consumeBusy = false
                 busyItemId = null
                 busyAction = null
+                syncBlocked()
                 if (generation == loadGeneration && loaded) publish()
             }
         }

@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.shop
 
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.feature.corner.includesItemType
 import io.github.tavantuan24.asalife.domain.model.EquipResult
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
@@ -46,16 +47,23 @@ sealed interface ShopUiState {
             return !item.equipped
         }
 
-        fun visibleItems(): List<ShopItem> = items.filter { item ->
-            when (selectedCategory) {
-                ShopCategory.ALL -> true
-                ShopCategory.WEARABLES -> item.type == ItemType.OUTFIT || item.type == ItemType.ACCESSORY
-                ShopCategory.FOOD -> item.type == ItemType.FOOD
-                ShopCategory.DECORATION -> item.type == ItemType.DECORATION
-            }
-        }
+        fun visibleItems(): List<ShopItem> = items.filter { item -> selectedCategory.includesItemType(item.type) }
     }
 }
+
+/**
+ * Authoritative purchase feedback. [Checking] covers both an unresolved saved
+ * operation ([reconciling] false, waits for an explicit retry) and the retry itself.
+ */
+sealed interface ShopPurchaseState {
+    data object Idle : ShopPurchaseState
+    data class Buying(val itemId: String) : ShopPurchaseState
+    data class Checking(val itemId: String, val reconciling: Boolean = false) : ShopPurchaseState
+    data class Resolved(val itemId: String, val result: PurchaseResult) : ShopPurchaseState
+}
+
+val ShopPurchaseState.isUnresolved: Boolean
+    get() = this is ShopPurchaseState.Buying || this is ShopPurchaseState.Checking
 
 object ShopMessages {
     const val ACTION_ERROR = "Chưa thể hoàn tất thao tác. Vui lòng thử lại."
