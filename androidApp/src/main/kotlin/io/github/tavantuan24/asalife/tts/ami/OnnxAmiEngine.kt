@@ -45,30 +45,11 @@ class OnnxAmiEngine private constructor(
     private val anchor: FloatArray,
     private val threads: Int,
     private val provider: String,
-    private val heads: OrtSession? = null,
 ) {
-    /** Audio head tables as ORT inputs, one [1024, hidden] view per channel over a direct buffer. */
-    private val headTables: Array<OnnxTensor>? = heads?.let {
-        runCatching {
-            val vocab = weights.audioVocab.toLong()
-            Array(cfg.nVq) { channel ->
-                val view = weights.audioFlat.duplicate()
-                view.position(channel * weights.audioVocab * cfg.hidden)
-                val slice = view.slice()
-                slice.limit(weights.audioVocab * cfg.hidden)
-                OnnxTensor.createTensor(env, slice, longArrayOf(vocab, cfg.hidden.toLong()))
-            }
-        }.onFailure { error -> Log.w(TAG, "ami head tables unavailable, using kotlin heads", error) }.getOrNull()
-    }
-    private val textTable: OnnxTensor? = heads?.let {
-        runCatching {
-            val rows = weights.text.size
-            val buffer = ByteBuffer.allocateDirect(rows * cfg.hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            for (row in weights.text) buffer.put(row)
-            buffer.rewind()
-            OnnxTensor.createTensor(env, buffer, longArrayOf(rows.toLong(), cfg.hidden.toLong()))
-        }.getOrNull()
-    }
+    /** Time inside the backbone step, the 16 acoustic calls and the Kotlin heads + sampling, per sentence. */
+    private var decodeNs = 0L
+    private var acousticNs = 0L
+    private var headsNs = 0L
     private var warmed = false
     val isWarm: Boolean get() = warmed
 
@@ -80,6 +61,9 @@ class OnnxAmiEngine private constructor(
         timing: AmiStageTiming? = null,
     ): FloatArray {
         if (cancelled()) return FloatArray(0)
+        decodeNs = 0L
+        acousticNs = 0L
+        headsNs = 0L
         var mark = System.nanoTime()
         val phonemes = this.text.phonemize(text)
         if (phonemes.isBlank()) throw IllegalStateException("empty phonemes")
@@ -145,6 +129,9 @@ class OnnxAmiEngine private constructor(
             timing?.codecMs = codecMs
             timing?.arMs = (elapsedMs(arStarted) - codecMs).coerceAtLeast(0L)
             timing?.steps = frames.size
+            timing?.decodeMs = decodeNs / 1_000_000L
+            timing?.acousticMs = acousticNs / 1_000_000L
+            timing?.headsMs = headsNs / 1_000_000L
             Log.i(TAG, "ami frames=${frames.size} provider=$provider threads=$threads codec_ms=$codecMs")
             val total = pieces.sumOf { it.size }
             val full = FloatArray(total)
@@ -186,9 +173,6 @@ class OnnxAmiEngine private constructor(
         decode.close()
         acoustic.close()
         codec.close()
-        headTables?.forEach { runCatching { it.close() } }
-        textTable?.let { runCatching { it.close() } }
-        heads?.let { runCatching { it.close() } }
         codecInitial?.values?.forEach { it.close() }
         codecInitial = null
     }
@@ -254,11 +238,13 @@ class OnnxAmiEngine private constructor(
             feeds["past_k_$index"] = kv.keys[index]
             feeds["past_v_$index"] = kv.values[index]
         }
+        val started = System.nanoTime()
         val result = try {
             decode.run(feeds)
         } finally {
             input.close()
             positions.close()
+            decodeNs += System.nanoTime() - started
         }
         return try {
             CacheStep(vector(result[0] as OnnxTensor), KvState.of(result, cfg.layers), 0)
@@ -294,7 +280,7 @@ class OnnxAmiEngine private constructor(
                 out = next
                 codes[channel] = sampleChannel(out.slice(0), channel, history, random)
             }
-            val eos = argmax(textLogits(slot0)) == cfg.speechEnd
+            val eos = argmax(matmul(slot0, weights.text)) == cfg.speechEnd
             return AcousticFrame(codes, eos)
         } finally {
             out.close()
@@ -305,11 +291,13 @@ class OnnxAmiEngine private constructor(
         val steps = positions.size
         val input = tensor(token, longArrayOf(1, steps.toLong(), cfg.hidden.toLong()), "ac_emb")
         val ids = longTensor(positions, longArrayOf(1, steps.toLong()), "ac_pos")
+        val started = System.nanoTime()
         val result = try {
             acoustic.run(mapOf("token_emb" to input, "position_ids" to ids, "past_k_0" to pastK, "past_v_0" to pastV))
         } finally {
             input.close()
             ids.close()
+            acousticNs += System.nanoTime() - started
         }
         return try {
             val raw = (result[0] as OnnxTensor).floats()
@@ -322,70 +310,38 @@ class OnnxAmiEngine private constructor(
         }
     }
 
-    /** Logits of one audio channel: ORT Gemm when available (NEON, multithreaded), else the Kotlin loop. */
-    private fun headLogits(vec: FloatArray, channel: Int): FloatArray {
-        val session = heads
-        val tables = headTables
-        if (session != null && tables != null) {
-            val input = tensor(vec, longArrayOf(1, cfg.hidden.toLong()), "head_vec")
-            try {
-                session.run(mapOf("vec" to input, "table" to tables[channel])).use { result ->
-                    (result[0] as OnnxTensor).floats().get(logitsScratch, 0, weights.audioVocab)
-                }
-                return logitsScratch
-            } finally {
-                input.close()
-            }
-        }
+    private fun sampleChannel(vec: FloatArray, channel: Int, history: Array<ChannelWindow>, random: Random): Int {
+        val started = System.nanoTime()
         val vocab = weights.audioVocab
         val hidden = cfg.hidden
         val logits = logitsScratch
         val table = weights.audioFlat
         var off = channel * vocab * hidden
         for (id in 0 until vocab) {
-            var a0 = 0f
-            var a1 = 0f
-            var a2 = 0f
-            var a3 = 0f
+            var sum = 0f
             var h = 0
-            while (h < hidden - 3) {
-                a0 += vec[h] * table.get(off + h)
-                a1 += vec[h + 1] * table.get(off + h + 1)
-                a2 += vec[h + 2] * table.get(off + h + 2)
-                a3 += vec[h + 3] * table.get(off + h + 3)
-                h += 4
+            val limit = hidden - 7
+            while (h < limit) {
+                sum += vec[h] * table[off + h] +
+                    vec[h + 1] * table[off + h + 1] +
+                    vec[h + 2] * table[off + h + 2] +
+                    vec[h + 3] * table[off + h + 3] +
+                    vec[h + 4] * table[off + h + 4] +
+                    vec[h + 5] * table[off + h + 5] +
+                    vec[h + 6] * table[off + h + 6] +
+                    vec[h + 7] * table[off + h + 7]
+                h += 8
             }
             while (h < hidden) {
-                a0 += vec[h] * table.get(off + h)
+                sum += vec[h] * table[off + h]
                 h += 1
             }
-            logits[id] = (a0 + a1) + (a2 + a3)
+            logits[id] = sum
             off += hidden
         }
-        return logits
-    }
-
-    private fun textLogits(vec: FloatArray): FloatArray {
-        val session = heads
-        val table = textTable
-        if (session != null && table != null) {
-            val input = tensor(vec, longArrayOf(1, cfg.hidden.toLong()), "head_vec")
-            try {
-                session.run(mapOf("vec" to input, "table" to table)).use { result ->
-                    val out = (result[0] as OnnxTensor).floats()
-                    return FloatArray(out.remaining()).also { out.get(it) }
-                }
-            } finally {
-                input.close()
-            }
-        }
-        return matmul(vec, weights.text)
-    }
-
-    private fun sampleChannel(vec: FloatArray, channel: Int, history: Array<ChannelWindow>, random: Random): Int {
-        val logits = headLogits(vec, channel)
         val code = sample(logits, history[channel].codes(), random)
         history[channel].add(code)
+        headsNs += System.nanoTime() - started
         return code
     }
 
@@ -625,26 +581,17 @@ class OnnxAmiEngine private constructor(
             context: Context,
             packDir: File,
             providerName: String = "xnnpack",
-            spinning: Boolean = false,
         ): OnnxAmiEngine {
             val env = OrtEnvironment.getEnvironment()
             val threads = deviceThreads()
             val requested = providerName.ifBlank { "xnnpack" }
             val opened = try {
-                openSessions(env, packDir, threads, requested, spinning)
+                openSessions(env, packDir, threads, requested)
             } catch (error: Exception) {
                 if (requested == "cpu") throw error
                 Log.w(TAG, "ort provider $requested failed, using cpu", error)
-                openSessions(env, packDir, threads, "cpu", spinning)
+                openSessions(env, packDir, threads, "cpu")
             }
-            val heads = runCatching {
-                val model = context.assets.open("ami/heads_gemm.onnx").use { it.readBytes() }
-                val options = OrtSession.SessionOptions()
-                options.setIntraOpNumThreads(threads)
-                options.setInterOpNumThreads(1)
-                options.addConfigEntry("session.intra_op.allow_spinning", if (spinning) "1" else "0")
-                env.createSession(model, options)
-            }.onFailure { error -> Log.w(TAG, "ami head gemm unavailable", error) }.getOrNull()
             val cfg = ModelConfig.read(File(packDir, "config.json").readText())
             val weights = Weights.read(Npy.readNpz(File(packDir, "vieneu_v3_heads.npz").readBytes()), cfg)
             val centroid = context.assets.open("ami/c4_centroid.f32").readBytes()
@@ -652,7 +599,7 @@ class OnnxAmiEngine private constructor(
             ByteBuffer.wrap(centroid).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(speaker)
             val text = VietnameseSpeechText.load(context.assets.open("ami/vi_lexicon.tsv").bufferedReader().readText())
             val tokenizer = PhonemeTokenizer.parse(File(packDir, "tokenizer.json").readText())
-            Log.i(TAG, "loaded ami onnx provider=${opened.provider} spin=$spinning threads=$threads heads=${heads != null}")
+            Log.i(TAG, "loaded ami onnx provider=${opened.provider} threads=$threads")
             return OnnxAmiEngine(
                 env = env,
                 prefill = opened.sessions[0],
@@ -666,106 +613,18 @@ class OnnxAmiEngine private constructor(
                 cfg = cfg,
                 anchor = weights.anchor(speaker),
                 threads = threads,
-                provider = if (spinning) "${opened.provider}+spin" else opened.provider,
-                heads = heads,
+                provider = opened.provider,
             )
         }
 
-        /**
-         * Milliseconds for one generation frame (one decode step plus the 16
-         * acoustic calls) with the given ORT setup, on dummy inputs. Used once
-         * per pack and device to pick between XNNPACK (spinning off, as ORT
-         * recommends for it) and the plain CPU provider with spinning off or
-         * on. Which is fastest depends on the phone, so the phone decides.
-         */
-        fun measureFrameMs(packDir: File, provider: String, spinning: Boolean, frames: Int = 16): Double {
-            val env = OrtEnvironment.getEnvironment()
-            val threads = deviceThreads()
-            val (options, _) = sessionOptions(threads, provider, spinning)
-            val decode = env.createSession(File(packDir, "vieneu_decode_step.onnx").absolutePath, options)
-            try {
-                val acoustic = env.createSession(File(packDir, "vieneu_acoustic_cached.onnx").absolutePath, options)
-                try {
-                    return timeFrames(env, decode, acoustic, frames)
-                } finally {
-                    acoustic.close()
-                }
-            } finally {
-                decode.close()
-            }
-        }
-
-        private fun timeFrames(env: OrtEnvironment, decode: OrtSession, acoustic: OrtSession, frames: Int): Double {
-            fun shapeOf(session: OrtSession, name: String): LongArray =
-                (session.inputInfo.getValue(name).info as ai.onnxruntime.TensorInfo).shape
-            fun floats(shape: LongArray): OnnxTensor {
-                val count = shape.fold(1L) { acc, dim -> acc * dim }.toInt()
-                val buffer = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-                return OnnxTensor.createTensor(env, buffer, shape)
-            }
-            fun longs(values: LongArray, shape: LongArray): OnnxTensor = OnnxTensor.createTensor(
-                env,
-                ByteBuffer.allocateDirect(values.size * 8).order(ByteOrder.nativeOrder()).asLongBuffer().put(values).also { it.rewind() },
-                shape,
-            )
-            val embShape = shapeOf(decode, "inputs_embeds")
-            val hidden = embShape.last()
-            val layers = decode.inputNames.count { it.startsWith("past_k_") }
-            val kvShape = shapeOf(decode, "past_k_0").also { it[2] = 0 }
-            val localShape = shapeOf(acoustic, "past_k_0").also { it[2] = 0 }
-            val emptyKv = floats(kvShape)
-            val emptyLocal = floats(localShape)
-            var kv: OrtSession.Result? = null
-            val times = ArrayList<Double>(frames)
-            try {
-                for (frame in 0 until frames + 3) {
-                    val started = System.nanoTime()
-                    var local: OrtSession.Result? = null
-                    for (channel in 0 until 16) {
-                        val steps = if (channel == 0) 2L else 1L
-                        val token = floats(longArrayOf(1, steps, hidden))
-                        val ids = longs(if (channel == 0) longArrayOf(0, 1) else longArrayOf(channel + 1L), longArrayOf(1, steps))
-                        val pastK = local?.get(1) as OnnxTensor? ?: emptyLocal
-                        val pastV = local?.get(2) as OnnxTensor? ?: emptyLocal
-                        val next = acoustic.run(mapOf("token_emb" to token, "position_ids" to ids, "past_k_0" to pastK, "past_v_0" to pastV))
-                        token.close()
-                        ids.close()
-                        local?.close()
-                        local = next
-                    }
-                    local?.close()
-                    val emb = floats(longArrayOf(1, 1, hidden))
-                    val pos = longs(longArrayOf(frame.toLong()), longArrayOf(1, 1))
-                    val feeds = HashMap<String, OnnxTensor>()
-                    feeds["inputs_embeds"] = emb
-                    feeds["position_ids"] = pos
-                    for (index in 0 until layers) {
-                        feeds["past_k_$index"] = kv?.get(1 + index) as OnnxTensor? ?: emptyKv
-                        feeds["past_v_$index"] = kv?.get(1 + layers + index) as OnnxTensor? ?: emptyKv
-                    }
-                    val next = decode.run(feeds)
-                    emb.close()
-                    pos.close()
-                    kv?.close()
-                    kv = next
-                    if (frame >= 3) times += (System.nanoTime() - started) / 1e6
-                }
-            } finally {
-                kv?.close()
-                emptyKv.close()
-                emptyLocal.close()
-            }
-            return times.sorted()[times.size / 2]
-        }
-
-        private fun sessionOptions(threads: Int, requested: String, spinning: Boolean): Pair<OrtSession.SessionOptions, String> {
+        private fun sessionOptions(threads: Int, requested: String): Pair<OrtSession.SessionOptions, String> {
             val options = OrtSession.SessionOptions()
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            // Spinning keeps the pool threads awake between the ~17 small ORT calls
-            // of every frame instead of parking and waking them each time.
-            options.addConfigEntry("session.intra_op.allow_spinning", if (spinning) "1" else "0")
+            // Spinning stays off: on the phone, spinning pools took the big cores
+            // from the Kotlin sampling and C4 work between calls (5361d23 regression).
+            options.addConfigEntry("session.intra_op.allow_spinning", "0")
             val provider = applyProvider(options, requested, threads)
             return options to provider
         }
@@ -775,9 +634,8 @@ class OnnxAmiEngine private constructor(
             packDir: File,
             threads: Int,
             requested: String,
-            spinning: Boolean,
         ): OpenedSessions {
-            val (backboneOptions, provider) = sessionOptions(threads, requested, spinning)
+            val (backboneOptions, provider) = sessionOptions(threads, requested)
             val backboneNames = listOf(
                 "vieneu_prefill.onnx",
                 "vieneu_decode_step.onnx",
@@ -888,8 +746,7 @@ private class ModelConfig(
 private class Weights(
     val text: Array<FloatArray>,
     val audio: Array<Array<FloatArray>>,
-    /** Direct (off-heap) copy of audio_emb, shared with ORT for the head Gemm. */
-    val audioFlat: FloatBuffer,
+    val audioFlat: FloatArray,
     val audioVocab: Int,
     val xvecW: Array<FloatArray>,
     val xvecB: FloatArray,
@@ -935,10 +792,7 @@ private class Weights(
             return Weights(
                 text = matrix("text_emb", npz.getValue("text_emb").shape[0], cfg.hidden),
                 audio = audio,
-                audioFlat = ByteBuffer.allocateDirect(audioFlat.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also {
-                    it.put(audioFlat)
-                    it.rewind()
-                },
+                audioFlat = audioFlat,
                 audioVocab = 1024,
                 xvecW = matrix("xvec_w", cfg.hidden, 192),
                 xvecB = npz.getValue("xvec_b").floats,
@@ -1077,14 +931,6 @@ object AmiEngines {
         }
     }
 
-    /** Benchmark note: which ORT setup the tuning picked and the per-frame times it measured. */
-    fun profileNote(context: Context): String {
-        val prefs = context.applicationContext.getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
-        val key = amiProfileKey(amiInstalledDir(context))
-        val chosen = prefs.getString(key, null) ?: return ""
-        return " · ORT $chosen (${prefs.getString("${key}_ms", "")} ms/khung)"
-    }
-
     /** True when sessions for the currently selected pack are already open. */
     fun isLoaded(context: Context): Boolean = synchronized(lock) {
         engine != null && loadedFrom == amiInstalledDir(context).absolutePath
@@ -1113,42 +959,14 @@ object AmiEngines {
         val current = engine
         if (current != null && loadedFrom == path) return current
         current?.close()
-        val prefs = context.applicationContext.getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
-        val stored = prefs.getString("ort_provider", null)
-        val (provider, spinning) = if (stored == "cpu" || stored == "nnapi" || stored == "xnnpack") {
-            stored to prefs.getBoolean("ort_spin", false)
-        } else {
-            tunedProfile(prefs, dir)
-        }
-        return OnnxAmiEngine.load(context.applicationContext, dir, provider, spinning).also {
+        val stored = context.applicationContext
+            .getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
+            .getString("ort_provider", null)
+        val provider = if (stored == "cpu" || stored == "nnapi" || stored == "xnnpack") stored else "xnnpack"
+        return OnnxAmiEngine.load(context.applicationContext, dir, provider).also {
             engine = it
             loadedFrom = path
         }
-    }
-
-    /**
-     * Picks, once per pack and device, the fastest of XNNPACK, CPU and
-     * CPU with spinning, by timing 16 dummy frames of each (about a second
-     * or two per setup, once). Same fp32 model in every case; only
-     * rounding-level differences, so the voice keeps its character.
-     */
-    private fun tunedProfile(prefs: android.content.SharedPreferences, dir: File): Pair<String, Boolean> {
-        val key = amiProfileKey(dir)
-        prefs.getString(key, null)?.let { saved -> return amiProfileFrom(saved) }
-        val measured = LinkedHashMap<String, Double?>()
-        for (profile in AMI_PROFILES) {
-            val (provider, spinning) = amiProfileFrom(profile)
-            measured[profile] = runCatching { OnnxAmiEngine.measureFrameMs(dir, provider, spinning) }
-                .onFailure { Log.w("AmiOnnx", "tune $profile failed", it) }.getOrNull()
-        }
-        val chosen = amiChooseProfile(measured)
-        val note = measured.entries.joinToString(" ") { (name, ms) -> "$name=${ms?.let { "%.1f".format(it) } ?: "-"}" }
-        Log.i("AmiOnnx", "ort tune ${dir.parentFile?.name}: $note -> $chosen")
-        prefs.edit()
-            .putString(key, chosen)
-            .putString("${key}_ms", note)
-            .apply()
-        return amiProfileFrom(chosen)
     }
 
     private fun closeLocked() {
@@ -1156,33 +974,6 @@ object AmiEngines {
         engine = null
         loadedFrom = null
     }
-}
-
-internal const val AMI_PROFILE_XNNPACK = "xnnpack"
-internal const val AMI_PROFILE_CPU = "cpu"
-internal const val AMI_PROFILE_CPU_SPIN = "cpu_spin"
-internal val AMI_PROFILES = listOf(AMI_PROFILE_XNNPACK, AMI_PROFILE_CPU, AMI_PROFILE_CPU_SPIN)
-
-internal fun amiProfileKey(dir: File): String = "ort_profile_v1_${dir.parentFile?.name ?: dir.name}"
-
-/**
- * The fastest measured setup, but another setup must beat XNNPACK (the
- * setup used so far) by 5% to replace it; a failed measurement never wins.
- */
-internal fun amiChooseProfile(measuredMs: Map<String, Double?>): String {
-    val base = measuredMs[AMI_PROFILE_XNNPACK]
-    val best = measuredMs.entries
-        .filter { it.value != null }
-        .minByOrNull { it.value!! } ?: return AMI_PROFILE_XNNPACK
-    if (base == null || best.key == AMI_PROFILE_XNNPACK) return best.key
-    return if (best.value!! < base * 0.95) best.key else AMI_PROFILE_XNNPACK
-}
-
-/** Provider name and whether intra-op threads spin, for a saved profile. */
-internal fun amiProfileFrom(saved: String): Pair<String, Boolean> = when (saved) {
-    AMI_PROFILE_CPU_SPIN -> "cpu" to true
-    AMI_PROFILE_CPU -> "cpu" to false
-    else -> "xnnpack" to false
 }
 
 /** Typical length: about 3.3 frames per syllable, padded so gating stays safe. */

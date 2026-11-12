@@ -76,6 +76,20 @@ class Live2DStageCacheTest {
         }
     }
 
+    @Test
+    fun snapshotIsOnlyHandedOverForTheKeptStage() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = Live2DTextureView(activity)
+        view.bind(IdleRenderer()) {}
+        Live2DStageCache.adopt(view, activity, "asa/model.json")
+        // No GL surface under Robolectric: nothing to keep, nothing handed over.
+        Live2DStageCache.keepSnapshot(view, activity, "asa/model.json")
+        assertNull(Live2DStageCache.takeSnapshot(activity, "asa/model.json"))
+        assertNull(view.snapshot())
+        Live2DStageCache.dropSnapshot()
+        assertNull(Live2DStageCache.takeSnapshot(activity, "other/model.json"))
+    }
+
     private fun waitStopped(view: Live2DTextureView): Boolean {
         val deadline = System.nanoTime() + 2_000_000_000L
         while (!view.isRenderThreadStopped() && System.nanoTime() < deadline) Thread.sleep(10)

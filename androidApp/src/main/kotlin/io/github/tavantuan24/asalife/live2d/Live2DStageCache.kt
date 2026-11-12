@@ -15,6 +15,32 @@ object Live2DStageCache {
     private var stage: Live2DTextureView? = null
     private var owner: Context? = null
     private var modelPath: String? = null
+    private var snapshot: android.graphics.Bitmap? = null
+    private var snapshotOwner: Context? = null
+    private var snapshotPath: String? = null
+
+    /** Keeps [view]'s current frame (taken while it is still on screen) for the return to Home. */
+    fun keepSnapshot(view: Live2DTextureView, context: Context, path: String) {
+        if (stage !== view) return
+        val frame = view.snapshot() ?: return
+        snapshot = frame
+        snapshotOwner = context
+        snapshotPath = path
+    }
+
+    /** The kept frame for this Activity and model, handed over once. */
+    fun takeSnapshot(context: Context, path: String): android.graphics.Bitmap? {
+        val frame = snapshot ?: return null
+        val matches = snapshotOwner === context && snapshotPath == path && stage != null && stage?.isAttachedToWindow == false
+        dropSnapshot()
+        return if (matches) frame else null
+    }
+
+    fun dropSnapshot() {
+        snapshot = null
+        snapshotOwner = null
+        snapshotPath = null
+    }
 
     /** Registers a new stage as the one to keep. Releases any older kept stage. */
     fun adopt(view: Live2DTextureView, context: Context, path: String) {
@@ -72,6 +98,7 @@ object Live2DStageCache {
     internal fun isHolding(view: Live2DTextureView): Boolean = stage === view
 
     private fun clear() {
+        dropSnapshot()
         stage = null
         owner = null
         modelPath = null

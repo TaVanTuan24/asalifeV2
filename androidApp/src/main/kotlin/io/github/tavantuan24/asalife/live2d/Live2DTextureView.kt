@@ -42,6 +42,15 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
     /** Kept across navigation: detaching drops the window but not the model. */
     var retained = false
+
+    /** Called once on the main thread when a GL frame reaches the screen after [onFrameShown] is set. */
+    var onFrameShown: (() -> Unit)? = null
+
+    /** Last frame on screen as a bitmap, or null when there is no surface yet. */
+    fun snapshot(): android.graphics.Bitmap? {
+        if (!isAvailable || width <= 0 || height <= 0) return null
+        return runCatching { getBitmap(width, height) }.getOrNull()
+    }
     private var downX = 0f
     private var downY = 0f
     private var trackingTap = false
@@ -102,7 +111,11 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         return renderThread.retainSurface(surface)
     }
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        val shown = onFrameShown ?: return
+        onFrameShown = null
+        shown()
+    }
 
     override fun onDetachedFromWindow() {
         if (!retained) shutdownAndWait()
@@ -159,6 +172,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         private var paused = false
         private var pendingTap = false
         private var needsDraw = false
+
+        /** A new window shows one frame even while paused, so it is never left empty. */
+        private var presentPending = false
         private val coordinator = Live2DReleaseCoordinator()
 
         fun setRenderer(renderer: Live2DRenderer) {
@@ -199,6 +215,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 this.width = width
                 this.height = height
                 needsDraw = true
+                presentPending = true
                 lock.notifyAll()
             }
         }
@@ -316,8 +333,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                     }
                     val ready = renderer != null &&
                         surfaceTexture != null &&
-                        !paused &&
-                        (motionAllowed || needsDraw)
+                        (presentPending || (!paused && (motionAllowed || needsDraw)))
                     if (ready) return Action.DRAW
                     lock.wait()
                 }
@@ -347,6 +363,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 frameHeight = height
                 tap = pendingTap
                 pendingTap = false
+                presentPending = false
                 motion = motionAllowed
                 needsDraw = motionAllowed
             }
