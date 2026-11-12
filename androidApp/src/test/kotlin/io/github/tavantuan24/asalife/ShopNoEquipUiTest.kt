@@ -15,6 +15,10 @@ import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import io.github.tavantuan24.asalife.fixtures.wp5Buy
+import io.github.tavantuan24.asalife.fixtures.wp5CloseDetails
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
+import io.github.tavantuan24.asalife.fixtures.wp5Balance
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -41,22 +45,30 @@ class ShopNoEquipUiTest {
         waitForTag("home_greeting")
         grantCoins(200L)
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 250 xu")
-        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Số dư: 170 xu")
-        composeRule.onNodeWithTag("buy_decor_vase").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Số dư: 70 xu")
+        composeRule.wp5Balance("Số dư: 250 xu")
+        composeRule.wp5Buy("accessory_beret")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5CloseDetails()
+        composeRule.wp5Balance("Số dư: 170 xu")
+        composeRule.wp5Buy("decor_vase")
+        waitForText("Đã thêm vào đồ của mình.")
+        // Shop offers a link to the owned row, never an equip command.
+        assertTrue(composeRule.onAllNodesWithTag("wp5_open_owned").fetchSemanticsNodes().isNotEmpty())
+        composeRule.wp5CloseDetails()
+        composeRule.wp5Balance("Số dư: 70 xu")
         assertTrue(composeRule.onAllNodesWithTag("equip_accessory_beret").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithTag("equip_decor_vase").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithTag("owned_accessory_beret").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithTag("owned_decor_vase").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Trang bị").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.onNodeWithTag("corner_owned").performClick()
         waitForTag("equip_accessory_beret")
-        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Đang mặc")
-        composeRule.onNodeWithTag("equip_decor_vase").performScrollTo().assertIsEnabled().performClick()
-        waitForText("Đang trang trí")
+        composeRule.wp5ScrollTo("equip_accessory_beret")
+        composeRule.onNodeWithTag("equip_accessory_beret").assertIsEnabled().performClick()
+        waitForText("Đang đeo")
+        composeRule.wp5ScrollTo("equip_decor_vase")
+        composeRule.onNodeWithTag("equip_decor_vase").assertIsEnabled().performClick()
+        waitForText("Đang đặt ở bàn · Bình hoa")
     }
 
     private fun grantCoins(amount: Long) {

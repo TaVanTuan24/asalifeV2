@@ -240,7 +240,7 @@ class Wp3TodayUiTest {
                     assertSeparate(tabs)
                     assertSeparate(listOf("planner_schedule", "planner_alarms") + tabs)
                     showTouchHost(width, height, night) {
-                        AsaCornerHost(CornerSection.Owned, {}, owned = {}, shop = {})
+                        io.github.tavantuan24.asalife.fixtures.CornerSample()
                     }
                     assertSeparate(listOf("corner_owned", "corner_shop"))
                     assertSeparate(tabs)

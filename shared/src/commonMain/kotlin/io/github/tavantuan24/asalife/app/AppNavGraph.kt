@@ -41,7 +41,6 @@ import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
-import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
@@ -69,8 +68,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import kotlin.coroutines.cancellation.CancellationException
-import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
+import io.github.tavantuan24.asalife.feature.shop.isUnresolved
+import io.github.tavantuan24.asalife.feature.corner.CornerSelection
+import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.onboarding_body
@@ -876,10 +877,14 @@ private fun CornerDestination(
     entry: androidx.navigation.NavBackStackEntry,
     padding: PaddingValues,
 ) {
-    val sectionName by entry.savedStateHandle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
+    val handle = entry.savedStateHandle
+    val sectionName by handle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
         .collectAsStateWithLifecycle()
-    val request by entry.savedStateHandle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
+    val request by handle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
         .collectAsStateWithLifecycle()
+    val savedCategory by handle.getStateFlow<String?>(CORNER_CATEGORY_KEY, null).collectAsStateWithLifecycle()
+    val savedPreview by handle.getStateFlow<Boolean?>(CORNER_PREVIEW_KEY, null).collectAsStateWithLifecycle()
+    val savedDetail by handle.getStateFlow<String?>(CORNER_DETAIL_KEY, null).collectAsStateWithLifecycle()
     val section = cornerSectionOrDefault(sectionName)
     val inventoryViewModel = viewModel<InventoryViewModel>(viewModelStoreOwner = entry, key = "wp3.inventory") {
         InventoryViewModel(
@@ -903,10 +908,19 @@ private fun CornerDestination(
             sounds = container.soundPlayer,
         )
     }
+    fun legacyCategory(): String? =
+        if (section == CornerSection.Shop) shopViewModel.savedCategory() else inventoryViewModel.savedCategory()
+    fun applyCategory(category: ShopCategory) {
+        handle[CORNER_CATEGORY_KEY] = category.name
+        shopViewModel.selectCategory(category.name)
+        inventoryViewModel.selectCategory(category.name)
+    }
+    // One-shot route request, then the saved WP5 choice, then an older per-screen choice.
     LaunchedEffect(request) {
+        applyCategory(restoreCornerCategory(request, handle[CORNER_CATEGORY_KEY], legacyCategory()))
         if (request.isNotBlank()) {
-            inventoryViewModel.selectCategory(request)
-            entry.savedStateHandle[CORNER_CATEGORY_REQUEST_KEY] = ""
+            handle[CORNER_CATEGORY_REQUEST_KEY] = ""
+            handle[CORNER_DETAIL_KEY] = null
         }
     }
     val legacyTick by navController.getBackStackEntry<Home>().savedStateHandle
@@ -914,69 +928,85 @@ private fun CornerDestination(
         .collectAsStateWithLifecycle()
     LaunchedEffect(legacyTick) {
         if (legacyTick == 0) return@LaunchedEffect
+        val shopCategory = navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY)
+        val ownedCategory = navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY)
         shopViewModel.adoptLegacy(
-            navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY),
+            shopCategory,
             navController.takeLegacyOperation(ShopViewModel.KEY_ITEM),
             navController.takeLegacyOperation(ShopViewModel.KEY_OP),
         )
         inventoryViewModel.adoptLegacy(
-            navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY),
+            ownedCategory,
             navController.takeLegacyOperation(InventoryViewModel.KEY_ITEM),
             navController.takeLegacyOperation(InventoryViewModel.KEY_OP),
         )
+        // An older route that carried a category acts like a one-shot request for the section it opened.
+        val routed = if (section == CornerSection.Owned) ownedCategory ?: shopCategory else shopCategory ?: ownedCategory
+        if (routed != null) {
+            applyCategory(restoreCornerCategory(routed, handle[CORNER_CATEGORY_KEY], null))
+        } else if (handle.get<String>(CORNER_CATEGORY_KEY) == null) {
+            applyCategory(restoreCornerCategory(null, null, legacyCategory()))
+        }
     }
-    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-        AsaCornerHost(
-            section = section,
-            onSectionChange = { entry.savedStateHandle[CORNER_SECTION_KEY] = it.name },
-            owned = { OwnedBody(inventoryViewModel, navController) },
-            shop = { ShopBody(shopViewModel, navController) },
-        )
-    }
-}
-
-@Composable
-private fun OwnedBody(viewModel: InventoryViewModel, navController: NavHostController) {
+    // Reaction deadlines follow the destination's real visibility, not the preview's.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
-    DisposableEffect(lifecycle, viewModel) {
+    DisposableEffect(lifecycle, inventoryViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
-                Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                Lifecycle.Event.ON_RESUME -> inventoryViewModel.onResume()
+                Lifecycle.Event.ON_PAUSE -> inventoryViewModel.onPause()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.onResume()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) inventoryViewModel.onResume()
         onDispose {
             lifecycle.removeObserver(observer)
-            viewModel.onPause()
+            inventoryViewModel.onPause()
         }
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val character by viewModel.character.collectAsStateWithLifecycle()
-    InventoryScreen(
-        state = state,
-        character = character,
-        onConsume = viewModel::consume,
-        onEquip = viewModel::equip,
-        onRetry = viewModel::retry,
-        onTapAsa = viewModel::onTapAsa,
-        onSelectCategory = viewModel::selectCategory,
-        onBack = { navController.openTab(AppTab.Today) },
-        motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
+    val shopState by shopViewModel.state.collectAsStateWithLifecycle()
+    val inventoryState by inventoryViewModel.state.collectAsStateWithLifecycle()
+    val purchaseState by shopViewModel.purchaseState.collectAsStateWithLifecycle()
+    val inventoryBlocked by inventoryViewModel.mutationsBlocked.collectAsStateWithLifecycle()
+    val character by inventoryViewModel.character.collectAsStateWithLifecycle()
+    val retainedShop by shopViewModel.lastConfirmedShop.collectAsStateWithLifecycle()
+    val retainedInventory by inventoryViewModel.lastConfirmedShop.collectAsStateWithLifecycle()
+    val selection = CornerSelection(
+        section = section,
+        category = restoreCornerCategory(null, savedCategory, legacyCategory()),
+        previewExpanded = savedPreview,
+        detailItemId = savedDetail,
     )
-}
-
-@Composable
-private fun ShopBody(viewModel: ShopViewModel, navController: NavHostController) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    ShopScreen(
-        state = state,
-        onBuy = viewModel::buy,
-        onRetry = viewModel::retry,
-        onOpenInventory = { navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned) },
-        onSelectCategory = viewModel::selectCategory,
-    )
+    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+        AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+            AsaCornerHost(
+                selection = selection,
+                shopState = shopState,
+                inventoryState = inventoryState,
+                purchaseState = purchaseState,
+                inventoryMutationsBlocked = inventoryBlocked,
+                character = character,
+                onSelectionChange = { next ->
+                    if (next.section != selection.section) handle[CORNER_SECTION_KEY] = next.section.name
+                    if (next.category != selection.category) applyCategory(next.category)
+                    if (next.previewExpanded != selection.previewExpanded) handle[CORNER_PREVIEW_KEY] = next.previewExpanded
+                    if (next.detailItemId != selection.detailItemId) handle[CORNER_DETAIL_KEY] = next.detailItemId
+                },
+                // Each command re-reads the other section's lock at the moment of the tap.
+                onBuy = { id -> if (!inventoryViewModel.mutationsBlocked.value) shopViewModel.buy(id) },
+                onEquip = { id -> if (!shopViewModel.purchaseState.value.isUnresolved) inventoryViewModel.equip(id) },
+                onConsume = { id -> if (!shopViewModel.purchaseState.value.isUnresolved) inventoryViewModel.consume(id) },
+                onRetryShop = shopViewModel::retry,
+                onRetryInventory = inventoryViewModel::retry,
+                onTapAsa = inventoryViewModel::onTapAsa,
+                onOpenSmallTasks = { navController.openTab(AppTab.SmallTasks) },
+                motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
+                retainedShop = retainedShop,
+                retainedInventory = retainedInventory,
+                onClearPurchaseFeedback = shopViewModel::clearResolvedPurchaseFeedback,
+            )
+        }
+    }
 }
