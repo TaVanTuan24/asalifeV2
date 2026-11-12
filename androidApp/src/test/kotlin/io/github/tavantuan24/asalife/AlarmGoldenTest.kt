@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -33,7 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val INEXACT_COPY = "Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo."
+private const val INEXACT_COPY = "Báo thức hiện có thể trễ."
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -79,7 +80,7 @@ class AlarmGoldenTest {
     @Test
     fun alarmList_empty_lightAndDark_matchGoldens() {
         showList(dark = false, rows = emptyList())
-        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_light.png")
         showList(dark = true, rows = emptyList())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_dark.png")
@@ -110,7 +111,9 @@ class AlarmGoldenTest {
     fun ringing_largeFont_lightAndDark_matchGoldens() {
         showRinging(false)
         composeRule.onNodeWithTag("snooze_alarm").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Asa đang vui vẻ.").assertIsDisplayed()
+        composeRule.onNodeWithTag("ringing_clock").assertIsDisplayed()
+        composeRule.onNodeWithTag("dismiss_alarm").assertIsDisplayed()
+        composeRule.onNodeWithTag("snooze_alarm").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_ringing_large_light.png")
         showRinging(true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_ringing_large_dark.png")
@@ -123,7 +126,7 @@ class AlarmGoldenTest {
         ),
     ) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AlarmsScreen(
                         state = AlarmsUiState(
@@ -135,7 +138,6 @@ class AlarmGoldenTest {
                         onAdd = {},
                         onToggle = { _, _ -> },
                         onEdit = {},
-                        onDelete = {},
                         onOpenExactConsent = {},
                         onOpenNotificationSettings = {},
                         onOpenFullScreenConsent = {},
@@ -149,7 +151,7 @@ class AlarmGoldenTest {
 
     private fun showConsent(dark: Boolean) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ExactAlarmConsentScreen(onAllow = {}, onDecline = {}, onBack = {})
                 }
@@ -160,7 +162,7 @@ class AlarmGoldenTest {
 
     private fun showRinging(dark: Boolean) {
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AlarmRingingScreen(
                         state = RingingUiState("session", "07:00", "Dậy đi học", 1, true, false),

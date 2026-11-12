@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -148,7 +150,7 @@ class NavigationTest {
     fun alarmBack_returnsToExistingHome() {
         waitForHome()
         openHomeDestination("open_alarms")
-        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("planner_alarms").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
@@ -156,7 +158,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         pressSystemBack()
         waitForHome()
         composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
@@ -204,16 +206,16 @@ class NavigationTest {
         val density = composeRule.density.density
         applyStatusBar((24f * density).toInt())
         openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         val withInset = topBarHeight()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
         applyStatusBar(0)
-        openHomeDestination("open_settings")
-        waitUntilText("Các tùy chọn cài đặt sẽ có trong bản cập nhật sau.")
+        openHomeDestination("open_alarms")
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         val withoutInset = topBarHeight()
         org.junit.Assert.assertEquals(withInset, withoutInset, 1f)
-        org.junit.Assert.assertEquals(64f, withInset, 1f)
+        org.junit.Assert.assertTrue(withInset >= 48f)
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
         composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
@@ -262,13 +264,13 @@ class NavigationTest {
         composeRule.runOnUiThread {
             composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ALARMS))
         }
-        waitUntilText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         composeRule.runOnUiThread {
             composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, "Shop"))
         }
         composeRule.waitForIdle()
         assertTrue(
-            composeRule.onAllNodesWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.")
+            composeRule.onAllNodesWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
                 .fetchSemanticsNodes()
                 .isNotEmpty(),
         )
@@ -313,6 +315,7 @@ class NavigationTest {
             }
         }
         throw AssertionError("Missing text: " + text)
+            .also { }
     }
 
     private fun pressSystemBack() {

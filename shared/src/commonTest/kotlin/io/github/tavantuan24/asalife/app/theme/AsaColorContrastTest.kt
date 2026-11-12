@@ -8,6 +8,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import io.github.tavantuan24.asalife.app.wp3TabColors
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
+import io.github.tavantuan24.asalife.feature.schedule.scheduleCategoryColors
 
 class AsaColorContrastTest {
     @Test
@@ -167,6 +169,52 @@ class AsaColorContrastTest {
                 text(semantic.error.onContainer, error, "error pressed a=$alpha")
                 nonText(semantic.error.onContainer, error, "error glyph pressed a=$alpha")
             }
+        }
+    }
+
+    @Test
+    fun wp4CategoryPairs_lightAndDark_meetTextContrast() {
+        ScheduleCategory.entries.forEach { category ->
+            val light = scheduleCategoryColors(category, false)
+            val dark = scheduleCategoryColors(category, true)
+            text(light.content, light.container, "category $category light")
+            text(dark.content, dark.container, "category $category dark")
+        }
+    }
+
+    @Test
+    fun wp4ControlsStatusAndTimeInput_meetContrast() {
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            text(scheme.onSurface, scheme.surface, "time input")
+            text(scheme.onSurfaceVariant, scheme.surface, "time support")
+            text(scheme.primary, scheme.surface, "time action")
+            nonText(scheme.outline, scheme.surface, "time outline")
+            listOf(semantic.success, semantic.warning, semantic.error, semantic.info).forEach { tone ->
+                text(tone.onContainer, tone.container, "status")
+                nonText(tone.onContainer, tone.container, "status glyph")
+            }
+            text(scheme.onPrimary, scheme.primary, "save button")
+        }
+    }
+
+    @Test
+    fun wp4PressedFocusedAndSelectedPairs_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            listOf(pressed, focused).forEach { alpha ->
+                val chip = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.primaryContainer)
+                text(scheme.onPrimaryContainer, chip, "selected chip a=$alpha")
+                nonText(scheme.primary, chip, "selected border a=$alpha")
+                val field = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.surface)
+                text(scheme.onSurface, field, "field a=$alpha")
+                nonText(scheme.primary, field, "focus a=$alpha")
+                val warning = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), semantic.warning.container)
+                text(semantic.warning.onContainer, warning, "warning a=$alpha")
+            }
+            // Disabled controls use a 38% foreground and are not claimed as active-control contrast.
+            val disabled = composite(scheme.onSurface.copy(alpha = 0.38f), scheme.surface)
+            assertTrue(contrastRatio(disabled, scheme.surface) < 4.5)
         }
     }
 

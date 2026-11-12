@@ -84,6 +84,7 @@ class AndroidAppContainer(
     alarmPermissionOverride: AlarmPermissionMonitor? = null,
     overlayPermissionOverride: OverlayPermissionMonitor? = null,
     notificationConsentOverride: NotificationConsent? = null,
+    scheduleInterpretationAvailable: Boolean = false,
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
@@ -201,6 +202,7 @@ class AndroidAppContainer(
             baseUrl = BuildConfig.CHAT_BACKEND_URL,
             installId = { chatHistoryStore.installId() },
         ),
+        scheduleInterpretationAvailable = scheduleInterpretationAvailable,
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,

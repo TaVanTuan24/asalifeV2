@@ -69,7 +69,7 @@ class Migration11To12Test {
         assertEquals(true, migrated.settingsDao().nudgesEnabled("lan"))
         assertEquals(5, migrated.nudgeStateDao().find("lan")?.weekCount)
         assertEquals(0, migrated.scheduleDao().countAll())
-        assertEquals(13L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(14L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -93,7 +93,7 @@ class Migration11To12Test {
         assertEquals(true, profile?.nameProvided)
         assertEquals("chào", migrated.chatDao().all().single().content)
         assertEquals(0, migrated.scheduleDao().countAll())
-        assertEquals(13L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(14L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 

@@ -1,0 +1,167 @@
+package io.github.tavantuan24.asalife
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import io.github.tavantuan24.asalife.data.local.entity.AlarmEntity
+import io.github.tavantuan24.asalife.data.local.entity.ScheduleRuleEntity
+import io.github.tavantuan24.asalife.domain.alarm.AlarmLimits
+import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.robolectric.shadows.ShadowLooper
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4App() =
+    ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntil(tag: String) {
+    val deadline = System.nanoTime() + 20_000_000_000L
+    while (System.nanoTime() < deadline) {
+        ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        waitForIdle()
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+    }
+    error("Timed out waiting for " + tag)
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4UserId(): String = runBlocking {
+    wp4App().ownedContainer.database.profileDao().findProfile()!!.id
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Alarms(): List<AlarmEntity> = runBlocking {
+    wp4App().ownedContainer.database.alarmDao().list(wp4UserId())
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Rules(): List<ScheduleRuleEntity> = runBlocking {
+    wp4App().ownedContainer.database.scheduleDao().list(wp4UserId())
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenPlannerFromTab() {
+    wp4IdleUntil("home_greeting")
+    onNodeWithTag("tab_schedule").performClick()
+    waitForIdle()
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4GoHome() {
+    repeat(6) {
+        waitForIdle()
+        if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty()) return
+        when {
+            onAllNodesWithTag("alarm_discard").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("alarm_discard").performClick()
+            onAllNodesWithTag("schedule_discard").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("schedule_discard").performClick()
+            onAllNodesWithTag("schedule_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("schedule_back").performClick()
+            onAllNodesWithTag("time_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("time_back").performClick()
+            onAllNodesWithTag("consent_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("consent_back").performClick()
+            onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("tab_home").performClick()
+            else -> activity.onBackPressedDispatcher.onBackPressed()
+        }
+        waitForIdle()
+    }
+    wp4IdleUntil("home_greeting")
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4WaitEnabled(tag: String) {
+    val deadline = System.nanoTime() + 20_000_000_000L
+    while (System.nanoTime() < deadline) {
+        ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        waitForIdle()
+        val nodes = onAllNodesWithTag(tag).fetchSemanticsNodes()
+        if (nodes.any { SemanticsProperties.Disabled !in it.config }) return
+    }
+    error(tag + " was not enabled")
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntilOff(tag: String) {
+    val deadline = System.nanoTime() + 20_000_000_000L
+    while (System.nanoTime() < deadline) {
+        ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        waitForIdle()
+        val off = onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+            SemanticsProperties.ToggleableState in node.config &&
+                node.config[SemanticsProperties.ToggleableState] == ToggleableState.Off
+        }
+        if (off) return
+    }
+    error(tag + " stayed on")
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() {
+    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
+    wp4IdleUntil("home_greeting")
+    onNodeWithTag("open_alarms").performScrollTo().performClick()
+    wp4IdleUntil("add_alarm")
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenSchedule() {
+    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
+    wp4IdleUntil("home_greeting")
+    onNodeWithTag("open_schedule").performScrollTo().performClick()
+    wp4IdleUntil("schedule_root")
+}
+
+internal inline fun <reified T : Any> AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Routes(): Int {
+    val nav = activity.navController ?: return 0
+    return nav.currentBackStack.value.count { it.destination.hasRoute<T>() }
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Complete(
+    tag: String,
+    minHeight: Dp = 48.dp,
+    minWidth: Dp = 48.dp,
+) {
+    runCatching { onNodeWithTag(tag).performScrollTo() }
+    waitForIdle()
+    val bounds = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    val rootBounds = onAllNodes(isRoot())[0].getUnclippedBoundsInRoot()
+    val slack = 1.dp
+    assertTrue(bounds.bottom - bounds.top + slack >= minHeight, tag + " height " + bounds)
+    assertTrue(bounds.right - bounds.left + slack >= minWidth, tag + " width " + bounds)
+    assertTrue(bounds.top >= rootBounds.top - slack, tag + " top clipped " + bounds)
+    assertTrue(bounds.left >= rootBounds.left - slack, tag + " left clipped " + bounds)
+    assertTrue(bounds.right <= rootBounds.right + slack, tag + " right clipped " + bounds)
+    assertTrue(bounds.bottom <= rootBounds.bottom + slack, tag + " bottom clipped " + bounds)
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Live(tag: String) {
+    runCatching { onNodeWithTag(tag).performScrollTo() }
+    onNodeWithTag(tag).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4SeedAlarms(count: Int) {
+    runBlocking {
+        val database = wp4App().ownedContainer.database
+        val userId = database.profileDao().findProfile()!!.id
+        repeat(count) { index ->
+            database.alarmDao().insert(
+                AlarmEntity(
+                    id = "seed-" + index,
+                    userId = userId,
+                    label = "Giờ " + index,
+                    hour = 6,
+                    minute = index.coerceAtMost(59),
+                    weekdays = 0,
+                    enabled = true,
+                    speechAssetKey = AlarmLimits.DEFAULT_SPEECH_KEY,
+                    createdAt = 1_700_000_000_000L + index,
+                    createdOrEditedAt = 1_700_000_000_000L + index,
+                    scheduledTriggerAt = null,
+                ),
+            )
+        }
+    }
+}

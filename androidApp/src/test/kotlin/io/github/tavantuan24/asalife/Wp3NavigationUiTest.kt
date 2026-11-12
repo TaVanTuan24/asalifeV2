@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -290,14 +292,17 @@ class Wp3NavigationUiTest {
     }
 
     @Test fun alarmEditorAndConsentBack_returnToTheListBeforeHome() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
+        composeRule.activityRule.scenario.recreate()
         waitForHome()
         composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
         waitForTag("add_alarm")
-        composeRule.onNodeWithTag("add_alarm").performScrollTo().performClick()
+        composeRule.onNodeWithTag("add_alarm").performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("save_alarm")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("add_alarm").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
         composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
         if (composeRule.onAllNodesWithTag("open_exact_consent").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()

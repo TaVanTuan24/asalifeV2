@@ -11,6 +11,7 @@ enum class PlannerSection { Schedule, Alarms }
 enum class CornerSection { Owned, Shop }
 
 internal const val PLANNER_SECTION_KEY = "wp3.planner.section"
+internal const val PLANNER_PERSIST_KEY = "wp4.planner.persist"
 internal const val CORNER_SECTION_KEY = "wp3.corner.section"
 internal const val CORNER_CATEGORY_REQUEST_KEY = "wp3.corner.categoryRequest"
 
@@ -48,6 +49,7 @@ internal fun NavHostController.openTab(
     }
     if (plannerSection != null) {
         getBackStackEntry<Planner>().savedStateHandle[PLANNER_SECTION_KEY] = plannerSection.name
+        getBackStackEntry<Planner>().savedStateHandle[PLANNER_PERSIST_KEY] = true
     }
     if (cornerSection != null) {
         getBackStackEntry<AsaCorner>().savedStateHandle[CORNER_SECTION_KEY] = cornerSection.name

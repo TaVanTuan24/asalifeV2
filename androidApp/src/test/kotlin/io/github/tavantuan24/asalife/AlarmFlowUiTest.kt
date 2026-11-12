@@ -42,35 +42,45 @@ class AlarmFlowUiTest {
     @Test
     fun createAndDelete_updatesTheList() {
         openAlarmsFromHome()
-        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
-        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
         composeRule.onNodeWithTag("add_alarm").performClick()
         composeRule.onNodeWithTag("save_alarm").performClick()
+        composeRule.onNodeWithTag("consent_decline").performClick()
+        composeRule.onNodeWithTag("save_alarm").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Xóa").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("alarm_empty").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("add_alarm").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Xóa").performScrollTo().performClick()
+        composeRule.onNodeWithText("07:00").performScrollTo().performClick()
+        composeRule.onNodeWithTag("delete_alarm").performScrollTo().performClick()
+        composeRule.onNodeWithTag("confirm_delete_alarm").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test
     fun exactConsent_allowsDeclineAndBack_andNeverClaimsAnExactSchedule() {
         openAlarmsFromHome()
-        composeRule.onNodeWithTag("open_exact_consent").performClick()
+        composeRule.onNodeWithTag("alarm_status_toggle").performScrollTo().performClick()
+        composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
         composeRule.onNodeWithTag("consent_allow").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_decline").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_back").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_back").performClick()
-        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
+        assertEquals(true, composeRule.onAllNodesWithTag("add_alarm").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(true, composeRule.onAllNodesWithTag("alarm_status").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("alarm_status_toggle").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("open_exact_consent").performClick()
         composeRule.onNodeWithTag("consent_decline").performClick()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("open_exact_consent").performClick()
+        composeRule.onNodeWithTag("alarm_status_toggle").performScrollTo().performClick()
+        composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
         composeRule.onNodeWithTag("consent_allow").performClick()
-        composeRule.onNodeWithText("Báo thức gần đúng có thể trễ, và có thể chỉ hiện thông báo.").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
+        assertEquals(true, composeRule.onAllNodesWithTag("consent_decline").fetchSemanticsNodes().isNotEmpty())
     }
 
     private fun openAlarmsFromHome() {

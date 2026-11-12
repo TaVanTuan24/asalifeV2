@@ -141,7 +141,7 @@ class Wp3GoldenTest {
     }
 
     @Test fun hostedScheduleSheet_showsVisibleInputAndActions() {
-        themes(Wp3Compact, 1f, "planner_sheet", "action", null, AppTab.Planner, legacyTheme = true, afterShow = {
+        themes(Wp3Compact, 1f, "planner_sheet", "action", null, AppTab.Planner, legacyTheme = false, afterShow = {
             listOf("schedule_phrase", "schedule_ai_cancel", "schedule_interpret").forEach { tag ->
                 val bounds = composeRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
                 val root = composeRule.onNodeWithTag("wp3_sample").getUnclippedBoundsInRoot()
@@ -158,7 +158,12 @@ class Wp3GoldenTest {
                 onSectionChange = {},
                 schedule = {
                     ScheduleSample(
-                        ScheduleUiState(ready = true, sheetOpen = true, phrase = "làm việc T2–T6 8:30 đến 6h"),
+                        ScheduleUiState(
+                            ready = true,
+                            sheetOpen = true,
+                            interpretationAvailable = true,
+                            phrase = "Học từ thứ Hai đến thứ Sáu, 08:30–11:30.",
+                        ),
                     )
                 },
                 alarms = {},
@@ -171,7 +176,7 @@ class Wp3GoldenTest {
             AppTab.entries.forEach { tab ->
                 themes(viewport, 2f, "bar_" + tab.name.lowercase(), "bottom", null, tab) { HomeSample() }
             }
-            themes(viewport, 2f, "planner_alarms", "top", null, AppTab.Planner, legacyTheme = true) {
+            themes(viewport, 2f, "planner_alarms", "top", null, AppTab.Planner, legacyTheme = false) {
                 PlannerHost(PlannerSection.Alarms, {}, schedule = { ScheduleSample() }, alarms = { AlarmSample() })
             }
             themes(viewport, 2f, "corner_decor", "top", null, AppTab.Corner, legacyTheme = true) {
@@ -298,7 +303,6 @@ private fun AlarmSample() {
         onAdd = {},
         onToggle = { _, _ -> },
         onEdit = {},
-        onDelete = {},
         onOpenExactConsent = {},
         onOpenNotificationSettings = {},
         onOpenFullScreenConsent = {},

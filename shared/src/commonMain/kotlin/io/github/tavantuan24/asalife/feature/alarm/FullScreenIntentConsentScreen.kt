@@ -2,24 +2,25 @@ package io.github.tavantuan24.asalife.feature.alarm
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.alarms_fullscreen_allow
-import io.github.tavantuan24.asalife.resources.alarms_fullscreen_body
-import io.github.tavantuan24.asalife.resources.alarms_fullscreen_decline
-import io.github.tavantuan24.asalife.resources.alarms_fullscreen_off
-import io.github.tavantuan24.asalife.resources.alarms_fullscreen_title
-import io.github.tavantuan24.asalife.resources.back
+import io.github.tavantuan24.asalife.resources.wp4_fullscreen_body
+import io.github.tavantuan24.asalife.resources.wp4_fullscreen_title
+import io.github.tavantuan24.asalife.resources.wp4_later
+import io.github.tavantuan24.asalife.resources.wp4_open_settings
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -29,32 +30,28 @@ fun FullScreenIntentConsentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AlarmScaffold(title = stringResource(Res.string.alarms_fullscreen_title), onBack = onBack, modifier = modifier) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.alarms_fullscreen_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(stringResource(Res.string.alarms_fullscreen_off), style = MaterialTheme.typography.bodyMedium)
-            Button(
+    TimeScreenScaffold(
+        title = stringResource(Res.string.wp4_fullscreen_title),
+        onBack = onBack,
+        modifier = modifier,
+        actions = {
+            AsaPrimaryButton(
+                label = stringResource(Res.string.wp4_open_settings),
                 onClick = onAllow,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fullscreen_allow"),
-            ) {
-                Text(stringResource(Res.string.alarms_fullscreen_allow))
-            }
-            Button(
+                modifier = Modifier.fillMaxWidth().testTag("fullscreen_allow"),
+            )
+            AsaSecondaryButton(
+                label = stringResource(Res.string.wp4_later),
                 onClick = onDecline,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fullscreen_decline"),
-            ) {
-                Text(stringResource(Res.string.alarms_fullscreen_decline))
-            }
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(Res.string.back))
-            }
+                modifier = Modifier.fillMaxWidth().testTag("fullscreen_decline"),
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(AsaSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.md),
+        ) {
+            Text(stringResource(Res.string.wp4_fullscreen_body), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

@@ -28,6 +28,22 @@ The unsigned release APK grew from the saved WP2 artifact at 26,801,728 bytes to
 
 The device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are still pending hardware and are carried to WP8. No device model or API was observed.
 
+## Calendar and alarms (WP4)
+
+Lịch opens on Ngày, a vertical list for the selected weekday. Tuần is the same rules grouped under each day, not a grid. The last choice of Ngày or Tuần, and of Lịch or Báo thức, is stored on the settings row and restored on the next visit. Room 14 adds `plannerSection` and `scheduleView` with defaults Schedule and Day. Existing alarms, rules, rewards, and privacy flags stay in place.
+
+There is one Thêm lịch action. Tự thêm lịch opens the manual editor. Viết một câu stays unavailable in production, explains that the server is required, and still leaves manual entry. When a test build turns interpretation on, the phrase is not sent until the consent sheet is accepted, and nothing is saved until the preview is confirmed. A conflict replaces the whole listed rule only after a second confirmation.
+
+Báo thức shows the next ring, a numeric or dial time entry, and a capability card instead of a startup permission tour. Deleting an alarm asks in the editor. Exact-alarm consent returns to the editor; opening Settings does not save by itself. The ringing screen keeps the clock and Tắt báo thức / Báo lại on screen at 200% text, including a short landscape phone, and drops the artwork when the screen is short or the font is large. The overlay alarm scaffold is unchanged. Phrase interpretation stays off.
+
+New screenshots use the wp4_ prefix. Record or verify them with the same Roborazzi commands as WP1.
+
+`bash scripts/verify.sh` reported 437 shared tests and 289 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 437 and 289.
+
+The unsigned release APK grew from the WP3 artifact at 26,835,200 bytes to 26,902,744 bytes (+67,544). The debug APK grew from 32,703,780 bytes to 32,862,146 bytes (+158,366). Font files are unchanged.
+
+The WP4 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are **PENDING / NO-GO**. No model or API was observed. A host pass does not close that gate.
+
 ## Open and build
 
 Requirements on this machine:
@@ -47,7 +63,7 @@ Debug APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 
 There is no emulator or device in this environment. Installation, launcher appearance, system Back, and screen-reader checks are pending hardware.
 
-WP2 and WP3 device lists are in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) and are carried to WP8. No model or API was observed.
+WP2, WP3, and WP4 device lists are in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) and are carried to WP8. No model or API was observed.
 
 ## Modules
 

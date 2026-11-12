@@ -169,7 +169,7 @@ class Sprint5UiTest {
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chưa có báo thức. Hãy thêm giờ bạn muốn Asa gọi.").assertIsDisplayed()
+        waitForText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("tab_corner").performClick()

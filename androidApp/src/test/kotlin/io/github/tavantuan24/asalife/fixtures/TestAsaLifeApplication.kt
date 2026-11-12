@@ -48,6 +48,9 @@ import kotlinx.datetime.TimeZone
 
 open class TestAsaLifeApplication : AsaLifeApplication() {
     protected open val finishOnboarding: Boolean = true
+    protected open val scheduleInterpretationAvailable: Boolean = false
+
+    protected open fun scheduleInterpreterOverride(): io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter? = null
 
     protected open fun welcomeProbes(): WelcomeProbeOverrides? = null
 
@@ -78,11 +81,12 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
             scheduler = probes?.scheduler ?: NoOpNudgeScheduler,
             chatGatewayOverride = probes?.chat,
             deleteRemoteOverride = probes?.deleteRemote,
-            scheduleInterpreterOverride = probes?.schedule,
+            scheduleInterpreterOverride = probes?.schedule ?: scheduleInterpreterOverride(),
             speechEngineOverride = probes?.speech,
             alarmPermissionOverride = probes?.alarms,
             overlayPermissionOverride = probes?.overlay,
             notificationConsentOverride = probes?.consent,
+            scheduleInterpretationAvailable = scheduleInterpretationAvailable,
         )
         if (finishOnboarding) {
             runBlocking {
