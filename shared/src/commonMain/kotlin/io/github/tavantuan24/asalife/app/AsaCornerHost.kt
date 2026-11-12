@@ -18,6 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -105,6 +108,8 @@ fun AsaCornerHost(
     retainedInventory: ShopSnapshot? = null,
     onClearPurchaseFeedback: () -> Unit = {},
     showSections: Boolean = true,
+    savedScroll: (String) -> CornerScroll? = { null },
+    onScrolled: (String, CornerScroll) -> Unit = { _, _ -> },
 ) {
     val reducedMotion = rememberReducedMotion()
     val holder = rememberSaveableStateHolder()
@@ -138,6 +143,30 @@ fun AsaCornerHost(
 
         holder.SaveableStateProvider(listKey) {
             val listState = rememberLazyListState()
+            // After process death the restored position arrives before the rows do: the first layout with only
+            // the header clamps it to the top. Remember the target (restored state, else the entry's
+            // SavedStateHandle) and apply it once the list really has that row; a user who scrolls first wins.
+            val target = remember(listKey) {
+                if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+                    CornerScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                } else {
+                    savedScroll(listKey)
+                }
+            }
+            var restored by remember(listKey) { mutableStateOf(target == null) }
+            LaunchedEffect(listKey) {
+                if (restored || target == null) return@LaunchedEffect
+                val ready = withTimeoutOrNull(RESTORE_WAIT_MS) {
+                    snapshotFlow { listState.isScrollInProgress || listState.layoutInfo.totalItemsCount > target.index }.first { it }
+                }
+                val atTarget = listState.firstVisibleItemIndex == target.index && listState.firstVisibleItemScrollOffset == target.offset
+                if (ready != null && !listState.isScrollInProgress && !atTarget) listState.scrollToItem(target.index, target.offset)
+                restored = true
+            }
+            LaunchedEffect(listState, listKey) {
+                snapshotFlow { Triple(restored, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+                    .collect { (done, index, offset) -> if (done) onScrolled(listKey, CornerScroll(index, offset)) }
+            }
             LaunchedEffect(scrollToOwned, inventoryState, selection.section) {
                 val target = scrollToOwned ?: return@LaunchedEffect
                 val content = inventoryState as? InventoryUiState.Content ?: return@LaunchedEffect
@@ -413,3 +442,8 @@ private fun EmptyOwned(category: ShopCategory, onOpenShop: (ShopCategory) -> Uni
     AsaStatusMessage(stringResource(message), AsaMessageTone.Info, Modifier.testTag("owned_empty_message"))
     AsaSecondaryButton(stringResource(action), { onOpenShop(category) }, Modifier.fillMaxWidth().testTag("owned_empty_open_shop"))
 }
+
+private const val RESTORE_WAIT_MS = 5_000L
+
+/** First visible row and its offset, stored per section and category list. */
+data class CornerScroll(val index: Int, val offset: Int)

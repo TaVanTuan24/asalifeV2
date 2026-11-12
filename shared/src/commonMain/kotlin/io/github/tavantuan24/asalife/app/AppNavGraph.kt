@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
@@ -15,6 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,7 +37,6 @@ import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
-import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
@@ -66,15 +68,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
-import kotlin.coroutines.cancellation.CancellationException
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.feature.shop.isUnresolved
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.retry
+import io.github.tavantuan24.asalife.resources.wp8_profile_load_failed
 import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
@@ -583,19 +585,41 @@ private fun ProfileEditorDestination(
         onBack = onBack,
         modifier = Modifier.fillMaxSize(),
         extra = {
-            ProfileForm(
-                draft = viewModel.draft,
-                errors = viewModel.errors,
-                onDraftChange = viewModel::onDraftChange,
-                onSave = viewModel::save,
-                showFallbackAffordance = !viewModel.nameProvided,
-                confirmFallbackName = viewModel.confirmFallbackName,
-                onConfirmFallbackName = viewModel::onConfirmFallbackName,
-                saving = saving,
-                saveFailed = saveFailed,
-                enabled = viewModel.baselineReady,
-                modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
-            )
+            androidx.compose.foundation.layout.Column {
+                if (viewModel.loadFailed) {
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            stringResource(Res.string.wp8_profile_load_failed),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .testTag("profile_load_error")
+                                .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                        )
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = viewModel::retryLoad,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("profile_load_retry"),
+                        ) {
+                            androidx.compose.material3.Text(stringResource(Res.string.retry))
+                        }
+                    }
+                }
+                ProfileForm(
+                    draft = viewModel.draft,
+                    errors = viewModel.errors,
+                    onDraftChange = viewModel::onDraftChange,
+                    onSave = viewModel::save,
+                    showFallbackAffordance = !viewModel.nameProvided,
+                    confirmFallbackName = viewModel.confirmFallbackName,
+                    onConfirmFallbackName = viewModel::onConfirmFallbackName,
+                    saving = saving,
+                    saveFailed = saveFailed,
+                    enabled = viewModel.baselineReady,
+                    modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
+                )
+            }
         },
     )
 }
@@ -817,16 +841,8 @@ private fun PlannerDestination(
         val settings = container.settingsRepository ?: return@LaunchedEffect
         val userId = runCatching { container.profileRepository.initialize().id }.getOrNull() ?: return@LaunchedEffect
         scope.launch {
-            writes.withLock {
-                try {
-                    settings.setPlannerSection(userId, rememberedPlannerSection(stored))
-                    preferenceWarning = false
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Throwable) {
-                    preferenceWarning = true
-                }
-            }
+            val saved = persistPlannerSection(writes) { settings.setPlannerSection(userId, rememberedPlannerSection(stored)) }
+            preferenceWarning = !saved
         }
     }
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
@@ -1043,6 +1059,14 @@ private fun CornerDestination(
                 retainedShop = retainedShop,
                 retainedInventory = retainedInventory,
                 onClearPurchaseFeedback = shopViewModel::clearResolvedPurchaseFeedback,
+                savedScroll = { key ->
+                    handle.get<String>(CORNER_SCROLL_KEY_PREFIX + key)?.split(',')?.let { parts ->
+                        val index = parts.getOrNull(0)?.toIntOrNull()
+                        val offset = parts.getOrNull(1)?.toIntOrNull()
+                        if (index != null && offset != null) CornerScroll(index, offset) else null
+                    }
+                },
+                onScrolled = { key, scroll -> handle[CORNER_SCROLL_KEY_PREFIX + key] = "${scroll.index},${scroll.offset}" },
             )
         }
     }

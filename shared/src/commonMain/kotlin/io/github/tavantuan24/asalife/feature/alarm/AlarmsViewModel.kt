@@ -218,6 +218,7 @@ class AlarmsViewModel(
     fun allowExact() {
         permissions.openExactAlarmSettings()
         _state.value = _state.value.copy(awaitingSystemReturn = true)
+        persist()
     }
 
     fun declineExact() {
@@ -233,10 +234,12 @@ class AlarmsViewModel(
     fun allowFullScreen() {
         permissions.openFullScreenIntentSettings()
         _state.value = _state.value.copy(awaitingSystemReturn = true, consentOrigin = AlarmConsentOrigin.List)
+        persist()
     }
 
     fun declineFullScreen() {
         _state.value = _state.value.copy(page = AlarmPage.LIST, permissions = permissions.current())
+        persist()
     }
 
     fun openNotificationSettings() {
@@ -507,6 +510,8 @@ class AlarmsViewModel(
             timeInput = input,
             consentOrigin = origin,
             inexactAcknowledged = savedStateHandle.get<Boolean>(KEY_INEXACT) ?: false,
+            // Survives process death while the user is in system settings, so onResume still routes the return.
+            awaitingSystemReturn = savedStateHandle.get<Boolean>(KEY_AWAITING) ?: false,
             baselineHour = savedStateHandle.get<String>(KEY_BASE_HOUR) ?: input.hourText,
             baselineMinute = savedStateHandle.get<String>(KEY_BASE_MINUTE) ?: input.minuteText,
             baselineLabel = savedStateHandle.get<String>(KEY_BASE_LABEL) ?: draft.label,
@@ -527,6 +532,7 @@ class AlarmsViewModel(
         savedStateHandle[KEY_CREATING] = state.creating
         savedStateHandle[KEY_ORIGIN] = state.consentOrigin.name
         savedStateHandle[KEY_INEXACT] = state.inexactAcknowledged
+        savedStateHandle[KEY_AWAITING] = state.awaitingSystemReturn
         savedStateHandle[KEY_BASE_HOUR] = state.baselineHour
         savedStateHandle[KEY_BASE_MINUTE] = state.baselineMinute
         savedStateHandle[KEY_BASE_LABEL] = state.baselineLabel
@@ -544,6 +550,7 @@ class AlarmsViewModel(
         const val KEY_CREATING = "wp4.alarm.creating"
         const val KEY_ORIGIN = "wp4.alarm.origin"
         const val KEY_INEXACT = "wp4.alarm.inexact"
+        const val KEY_AWAITING = "wp4.alarm.awaitingReturn"
         const val KEY_BASE_HOUR = "wp4.alarm.baseHour"
         const val KEY_BASE_MINUTE = "wp4.alarm.baseMinute"
         const val KEY_BASE_LABEL = "wp4.alarm.baseLabel"
