@@ -15,9 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -70,7 +73,7 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.cap
             AsaV2Theme(darkTheme = dark, useSystemFont = useSystemFont) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.size(viewport.widthDp.dp, viewport.heightDp.dp).testTag("wp4_sample")) {
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (showBar) 24.dp else 0.dp)) {
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (showBar) 24.dp else 0.dp).testTag("wp4_content")) {
                             content()
                         }
                         if (showBar) {
@@ -88,51 +91,78 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.cap
     waitForIdle()
     beforeCapture?.invoke()
     waitForIdle()
-    var resolvedAnchor = anchor
-    if (scrollTo != null) {
-        if (anchor == "top" && !wp4FullyInside(scrollTo)) resolvedAnchor = "action"
+    if (scrollTo == null) {
+        onNodeWithTag("wp4_sample").assertIsDisplayed()
+        storeWp4(viewport, dark, fontScale, specimen, anchor)
+    } else if (wp4FullyInside(scrollTo)) {
+        storeWp4(viewport, dark, fontScale, specimen, anchor)
+    } else {
+        if (anchor == "top") storeWp4(viewport, dark, fontScale, specimen, "top")
         revealWp4(scrollTo)
         waitForIdle()
-    } else {
-        onNodeWithTag("wp4_sample").assertIsDisplayed()
+        storeWp4(viewport, dark, fontScale, specimen, if (anchor == "top") "action" else anchor)
     }
+    RuntimeEnvironment.setFontScale(1f)
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.storeWp4(
+    viewport: Wp3Viewport,
+    dark: Boolean,
+    fontScale: Float,
+    specimen: String,
+    anchor: String,
+) {
     val theme = if (dark) "dark" else "light"
     val scale = if (fontScale >= 1.5f) "200" else "100"
-    val name = "wp4_" + specimen + "_" + viewport.widthDp + "x" + viewport.heightDp + "_" + theme + "_fs" + scale + "_" + resolvedAnchor + ".png"
+    val name = "wp4_" + specimen + "_" + viewport.widthDp + "x" + viewport.heightDp + "_" + theme + "_fs" + scale + "_" + anchor + ".png"
     val path = "src/test/screenshots/" + name
     onNodeWithTag("wp4_sample").captureRoboImage(path)
     val bitmap = BitmapFactory.decodeFile(File(path).absolutePath)
     assertEquals(viewport.widthDp, bitmap.width)
     assertEquals(viewport.heightDp, bitmap.height)
-    RuntimeEnvironment.setFontScale(1f)
 }
 
 fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.revealWp4(tag: String) {
     val matcher = hasTestTag(tag)
-    if (!wp4FullyInside(tag)) {
+    repeat(4) {
+        if (wp4FullyInside(tag)) return
         runCatching { onNode(matcher).performScrollTo() }
         waitForIdle()
+        if (wp4FullyInside(tag)) return
+        if (onAllNodes(hasTestTag("alarm_list")).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { onNodeWithTag("alarm_list").performScrollToNode(matcher) }
+            waitForIdle()
+        }
+        if (wp4FullyInside(tag)) return
+        if (onAllNodes(hasTestTag("schedule_root")).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { onNodeWithTag("schedule_root").performScrollToNode(matcher) }
+            waitForIdle()
+        }
+        if (wp4FullyInside(tag)) return
+        if (onAllNodes(hasTestTag("time_screen_scroll")).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching {
+                onNodeWithTag("time_screen_scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 240f) }
+            }
+            waitForIdle()
+        }
     }
-    if (!wp4FullyInside(tag) && onAllNodes(hasTestTag("alarm_list")).fetchSemanticsNodes().isNotEmpty()) {
-        runCatching { onNodeWithTag("alarm_list").performScrollToNode(matcher) }
-        waitForIdle()
-    }
-    if (!wp4FullyInside(tag)) {
-        runCatching { onNodeWithTag("schedule_root").performScrollToNode(matcher) }
-        waitForIdle()
-    }
-    assertTrue(wp4FullyInside(tag), tag + " is clipped inside wp4_sample")
+    assertTrue(wp4FullyInside(tag), tag + " is clipped inside wp4_content")
 }
 
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4FullyInside(tag: String): Boolean {
-    val node = runCatching { onNode(hasTestTag(tag)).getUnclippedBoundsInRoot() }.getOrNull() ?: return false
-    val root = onNodeWithTag("wp4_sample").getUnclippedBoundsInRoot()
+    val node = runCatching { onNode(hasTestTag(tag)) }.getOrNull() ?: return false
+    val clipped = runCatching { node.getBoundsInRoot() }.getOrNull() ?: return false
+    val full = runCatching { node.getUnclippedBoundsInRoot() }.getOrNull() ?: return false
+    val viewport = runCatching { onNodeWithTag("wp4_content").getBoundsInRoot() }.getOrNull() ?: return false
     val slack = 1.dp
-    return node.right > node.left && node.bottom > node.top &&
-        node.left >= root.left - slack &&
-        node.top >= root.top - slack &&
-        node.right <= root.right + slack &&
-        node.bottom <= root.bottom + slack
+    val widthGap = kotlin.math.abs((full.right - full.left).value - (clipped.right - clipped.left).value)
+    val heightGap = kotlin.math.abs((full.bottom - full.top).value - (clipped.bottom - clipped.top).value)
+    return widthGap <= slack.value && heightGap <= slack.value &&
+        clipped.right > clipped.left && clipped.bottom > clipped.top &&
+        clipped.left >= viewport.left - slack &&
+        clipped.top >= viewport.top - slack &&
+        clipped.right <= viewport.right + slack &&
+        clipped.bottom <= viewport.bottom + slack
 }
 
 private val mask31 = 31

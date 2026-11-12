@@ -40,6 +40,9 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.back
 import org.jetbrains.compose.resources.stringResource
 
+// A vertical time dial is about 400dp and must fit above the pinned actions.
+private val dialBody = 400.dp
+
 @Composable
 internal fun TimeScreenScaffold(
     title: String,
@@ -60,18 +63,21 @@ internal fun TimeScreenScaffold(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val remaining = (maxHeight - action).coerceAtLeast(0.dp)
-        val constrained = headerPx > 0 && actionPx > 0 && remaining < header + Wp4Layout.phraseMinHeight
+        val body = (maxHeight - header - action).coerceAtLeast(0.dp)
+        val tight = body < Wp4Layout.phraseMinHeight
+        val constrained = headerPx > 0 && actionPx > 0 && body < dialBody
         if (constrained) {
             val scroll = rememberScrollState()
-            LaunchedEffect(headerPx) {
-                if (headerPx > 0) scroll.scrollTo(headerPx)
+            LaunchedEffect(headerPx, tight) {
+                if (tight && headerPx > 0) scroll.scrollTo(headerPx)
             }
             Column(Modifier.fillMaxSize()) {
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(scroll),
+                        .verticalScroll(scroll)
+                        .testTag("time_screen_scroll"),
                 ) {
                     TimeScreenHeader(title, onBack, backTag, onHeight = { headerPx = it })
                     Box(Modifier.fillMaxWidth().height(remaining)) {
