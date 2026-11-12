@@ -1,0 +1,11 @@
+import com.live2d.sdk.cubism.core.*;import java.nio.file.*;import java.util.*;import org.json.simple.*;
+public class HairLookCoreCheck extends PerformanceCoreCheck{
+ public static void main(String[]args)throws Exception{Path r=Path.of(args[0]);try(var moc=CubismMoc.instantiate(Files.readAllBytes(r.resolve("export/asa.moc3")));var m=moc.instantiateModel()){
+ var p=m.getParameters();var ids=Arrays.asList(p.getIds());var mids=Arrays.asList(m.getDrawables().getIds());var v=p.getValues();var def=p.getDefaultValues();System.arraycopy(def,0,v,0,v.length);m.update();var base=copy(m.getDrawables().getVertexPositions());float ppu=m.getCanvasInfo().getPixelsPerUnit();var report=new LinkedHashMap<String,Object>();double roots=0;
+ for(String channel:List.of("ParamHairSide","ParamHairTip")){var peaks=new LinkedHashMap<String,Double>();for(String mesh:List.of("ArtMesh1","ArtMesh17")){int mi=mids.indexOf(mesh);float maxY=-999;for(int i=1;i<base[mi].length;i+=2)maxY=Math.max(maxY,base[mi][i]);double peak=0;
+ for(float val:new float[]{-1,-.6f,.3f,1}){System.arraycopy(def,0,v,0,v.length);v[ids.indexOf(channel)]=val;m.update();var q=m.getDrawables().getVertexPositions()[mi];for(int i=0;i<q.length;i+=2){double delta=Math.hypot(q[i]-base[mi][i],q[i+1]-base[mi][i+1])*ppu;peak=Math.max(peak,delta);if(base[mi][i+1]>maxY-20/ppu)roots=Math.max(roots,delta);}}
+ check(peak>3,"Hair axis ineffective");peaks.put(mesh,peak);}report.put(channel,peaks);}
+ double neck=0;int face=mids.indexOf("ArtMesh11");float minY=999;for(int i=1;i<base[face].length;i+=2)minY=Math.min(minY,base[face][i]);
+ for(float yaw:new float[]{-10,10}){System.arraycopy(def,0,v,0,v.length);v[ids.indexOf("ParamAngleX")]=yaw;m.update();var q=m.getDrawables().getVertexPositions()[face];for(int i=0;i<q.length;i+=2)if(base[face][i+1]<minY+2/ppu)neck=Math.max(neck,Math.hypot(q[i]-base[face][i],q[i+1]-base[face][i+1])*ppu);}
+ check(roots<.05,"Hair root drifts "+roots);report.put("strictNeckProbeLimitPixels",.05);report.put("strictNeckProbePassed",neck<.05);check(neck<.5,"Neck exceeds subpixel visual tolerance "+neck);report.put("hairRootDriftPixels",roots);report.put("yawNeckDriftPixels",neck);report.put("result","PASS");Files.writeString(r.resolve("qa/hair_look_validation.json"),JSONValue.toJSONString(report));System.out.println(JSONValue.toJSONString(report));}}
+}

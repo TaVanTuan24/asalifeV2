@@ -1,0 +1,12 @@
+OLD 18_hair_front parent=Rotation2 vis=true drawOrder=500 formOrders=[500] render=? index=2 verts=116 tris=168 base=Bounds[x0=-176.4375, y0=-238.91191, x1=171.6136, y1=172.86691] eval=Bounds[x0=247.49013, y0=-5.045578, x1=595.97815, y1=408.9013] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+REMAP Remap[place=TextureAtlasPlacement[textureId=f021e5dc-7450-4cd5-9493-2d083e970615, pageIndex=0, x=8, y=8, width=864, height=1152, rotated=false], atlasW=2048, atlasH=2048, imageW=864, imageH=1152]
+FRONT keyforms copied=26 of v8 27
+WARP Hair Front Sway Warp forms=8
+WARP Hair Front Tip Warp forms=8
+ORDER 18_hair_front -> 503 forms=[503]
+ORDER 01_hair_back -> 497 forms=[497]
+ORDER 19_blossom_clip -> 504 forms=[504]
+ORDER 17_ribbon -> 504 forms=[504]
+ATLAS reapply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty]
+NEW 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 formOrders=[503] render=? index=22 verts=399 tris=672 base=Bounds[x0=0.021974938, y0=0.021291314, x1=0.9780251, y1=0.9787087] eval=Bounds[x0=248.07068, y0=-5.045576, x1=596.3996, y1=356.87396] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+OK
