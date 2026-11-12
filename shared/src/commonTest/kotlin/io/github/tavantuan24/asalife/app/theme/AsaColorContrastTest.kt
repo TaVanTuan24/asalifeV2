@@ -283,10 +283,14 @@ class AsaColorContrastTest {
         assertTrue(ratio >= 3.0, "$name contrast $ratio")
     }
 
+    // Public Material 3 API, so this stays common code (no JVM reflection).
     private fun installedRippleAlpha(getter: String): Float {
-        val ripple = androidx.compose.material3.RippleDefaults::class.java.getMethod("getRippleAlpha")
-            .invoke(androidx.compose.material3.RippleDefaults)
-        return ripple.javaClass.getMethod(getter).invoke(ripple) as Float
+        val ripple = androidx.compose.material3.RippleDefaults.RippleAlpha
+        return when (getter) {
+            "getPressedAlpha" -> ripple.pressedAlpha
+            "getFocusedAlpha" -> ripple.focusedAlpha
+            else -> error("unknown ripple alpha $getter")
+        }
     }
 }
 

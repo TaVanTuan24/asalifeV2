@@ -38,6 +38,9 @@ class ProfileFormViewModel(
         private set
     var baselineReady: Boolean = false
         private set
+    /** Both the read and the fallback observe failed; the screen offers Thử lại instead of locked controls. */
+    var loadFailed: Boolean = false
+        private set
     private val _revision = MutableStateFlow(0)
     val revision = _revision
     private val _saving = MutableStateFlow(false)
@@ -49,10 +52,25 @@ class ProfileFormViewModel(
     val finished: SharedFlow<Unit> = _finished.asSharedFlow()
 
     init {
+        load()
+    }
+
+    fun retryLoad() {
+        if (baselineReady || !loadFailed) return
+        load()
+    }
+
+    private fun load() {
+        loadFailed = false
+        _revision.value += 1
         viewModelScope.launch {
             val profile = runCatching { profiles.initialize() }.getOrNull()
                 ?: runCatching { profiles.observeProfile().first { it != null } }.getOrNull()
-                ?: return@launch
+            if (profile == null) {
+                loadFailed = true
+                _revision.value += 1
+                return@launch
+            }
             baseline = profile
             nameProvided = profile.nameProvided
             savedState[KEY_PROVIDED] = profile.nameProvided

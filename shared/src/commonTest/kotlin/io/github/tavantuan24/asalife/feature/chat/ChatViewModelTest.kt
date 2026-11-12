@@ -68,7 +68,7 @@ class ChatViewModelTest {
             assertEquals(ChatNotice.OFFLINE, viewModel.state.value.notice)
             val reply = viewModel.state.value.lines.last()
             assertEquals("assistant", reply.role)
-            assertTrue(reply.content.contains("15 Asa Coin"))
+            assertTrue(reply.content.contains("15 xu"))
             assertTrue(reply.content.contains("không đánh dấu nhiệm vụ"))
         } finally {
             Dispatchers.resetMain()

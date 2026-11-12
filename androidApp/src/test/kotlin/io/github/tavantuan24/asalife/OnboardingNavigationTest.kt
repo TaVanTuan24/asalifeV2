@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -159,6 +160,26 @@ class OnboardingNavigationTest {
         composeRule.waitForIdle()
         assertDestination<Quests>()
         assertEquals(1, routeCount<Quests>())
+    }
+
+    @Test
+    fun chatRequestDuringWelcome_waitsForHome_thenOpensOnceWithDraft() {
+        waitForTag("welcome_continue")
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        // A nudge notification is tapped before the user has finished the welcome screen.
+        app.appContainer.chatOpens.value = ChatOpenRequest(token = 11L, draft = "Uống nước nhé")
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("welcome_root").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("chat_sheet").assertCountEquals(0)
+        assertEquals("kept until Home can show it", 11L, app.appContainer.chatOpens.value?.token)
+        composeRule.clickWhenReady("welcome_continue")
+        waitForTag("home_greeting")
+        waitForTag("chat_sheet")
+        composeRule.onNodeWithTag("chat_input").assertTextContains("Uống nước nhé")
+        assertEquals(null, app.appContainer.chatOpens.value)
+        assertEquals(1, routeCount<Home>())
+        assertEquals(1, giftCount())
     }
 
     private fun onboardingComplete(): Boolean = runBlocking {

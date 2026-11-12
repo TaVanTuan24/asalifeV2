@@ -21,7 +21,7 @@ class ScriptedCompanionChatGateway(
 
 fun scriptedReply(userText: String, context: CompanionContext): String {
     val name = context.displayName.trim().ifEmpty { "bạn" }
-    val coins = "Bạn đang có ${context.coinBalance} Asa Coin."
+    val coins = "Bạn đang có ${context.coinBalance} xu."
     val outfit = context.equippedAssetKey?.trim()?.takeIf { it.isNotEmpty() }?.let { " Trang phục hiện tại: $it." }.orEmpty()
     val today = context.todaySummary.trim().ifEmpty { "Hôm nay chưa có tóm tắt nhiệm vụ." }
     val normalized = userText.lowercase()

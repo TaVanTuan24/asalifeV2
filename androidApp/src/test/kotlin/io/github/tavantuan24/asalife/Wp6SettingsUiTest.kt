@@ -126,7 +126,11 @@ class Wp6SettingsUiTest {
         composeRule.wp5WaitForTag("settings_theme_DARK")
         composeRule.onNodeWithTag("settings_theme_SYSTEM").assertIsSelected()
         composeRule.onNodeWithTag("settings_theme_DARK").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        // The choice round-trips through Room on an IO thread that waitForIdle does not track.
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("settings_theme_DARK") and androidx.compose.ui.test.isSelected())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("settings_theme_DARK").assertIsSelected()
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         val stored = runBlocking {

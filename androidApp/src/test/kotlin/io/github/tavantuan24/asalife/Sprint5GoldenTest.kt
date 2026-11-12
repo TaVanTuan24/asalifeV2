@@ -47,7 +47,6 @@ import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.platform.ChatMessage
-import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen

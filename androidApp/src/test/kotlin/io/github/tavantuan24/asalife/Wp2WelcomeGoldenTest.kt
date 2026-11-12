@@ -121,12 +121,13 @@ class Wp2WelcomeGoldenTest {
     ) {
         listOf(false, true).forEach { dark ->
             composeRule.showWp2(viewport, dark, scale, useSystemFont = systemFont, legacy = legacy, content = content)
-            if (ime) dispatchIme(240)
+            if (ime) dispatchIme(IME_DP)
             val scrollTag = anchor ?: if (bottom) "welcome_bottom" else if (specimen == "loading") "startup_loading" else if (specimen == "startup_error") "startup_error" else "welcome_top"
             val node = composeRule.onNodeWithTag(scrollTag)
             if (specimen == "loading" || specimen == "startup_error") node.assertIsDisplayed() else node.performScrollTo().assertIsDisplayed()
             assertInside(scrollTag)
             alsoInside.forEach { tag -> assertInside(tag) }
+            if (ime) (listOf(scrollTag) + alsoInside).forEach { tag -> assertAboveIme(tag) }
             capture(fileName(specimen, viewport, dark, scale), viewport)
         }
     }
@@ -145,6 +146,13 @@ class Wp2WelcomeGoldenTest {
         val root = composeRule.onNodeWithTag("wp2_capture_root").getUnclippedBoundsInRoot()
         assertTrue(node.top >= root.top - 1.dp && node.bottom <= root.bottom + 1.dp, tag)
         assertTrue(node.left >= root.left - 1.dp && node.right <= root.right + 1.dp, tag)
+    }
+
+    /** The whole control must sit above the keyboard, not merely inside the window. */
+    private fun assertAboveIme(tag: String) {
+        val node = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        val root = composeRule.onNodeWithTag("wp2_capture_root").getUnclippedBoundsInRoot()
+        assertTrue(node.bottom <= root.bottom - IME_DP.dp + 1.dp, tag + " under the keyboard: " + node)
     }
 
     private fun capture(name: String, viewport: Wp2Viewport) {
@@ -166,3 +174,5 @@ class Wp2WelcomeGoldenTest {
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
     }
 }
+
+private const val IME_DP = 240

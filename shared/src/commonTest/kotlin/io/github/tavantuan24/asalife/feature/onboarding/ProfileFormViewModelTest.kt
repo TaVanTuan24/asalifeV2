@@ -55,6 +55,26 @@ class ProfileFormViewModelTest {
     }
 
     @Test
+    fun loadFailure_offersRetry_andRetryUnlocksTheForm() = runTest {
+        withMain {
+            val repo = EditorProfiles(profile(displayName = "Lan", nameProvided = true))
+            repo.loadFail = IllegalStateException("database closed")
+            val vm = ProfileFormViewModel(repo, finishOnboarding = false, allowSkip = false)
+            advanceUntilIdle()
+            assertTrue(vm.loadFailed)
+            assertFalse(vm.baselineReady)
+            vm.onDraftChange(vm.draft.copy(displayName = "x"))
+            assertEquals("", vm.draft.displayName, "locked while nothing is loaded")
+            repo.loadFail = null
+            vm.retryLoad()
+            advanceUntilIdle()
+            assertFalse(vm.loadFailed)
+            assertTrue(vm.baselineReady)
+            assertEquals("Lan", vm.draft.displayName)
+        }
+    }
+
+    @Test
     fun changingAnotherField_doesNotConfirmFallbackName() = runTest {
         withMain {
             val repo = EditorProfiles(profile(displayName = "Bạn", nameProvided = false))
@@ -263,13 +283,18 @@ private class EditorProfiles(var profile: UserProfile) : ProfileRepository {
     var fail: Throwable? = null
     var saveGate: CompletableDeferred<Unit>? = null
     var initGate: CompletableDeferred<Unit>? = null
+    var loadFail: Throwable? = null
 
     override suspend fun initialize(): UserProfile {
         initGate?.await()
+        loadFail?.let { throw it }
         return profile
     }
 
-    override fun observeHome(): Flow<HomeSnapshot?> = flowOf(HomeSnapshot(profile, 0L))
+    override fun observeHome(): Flow<HomeSnapshot?> = kotlinx.coroutines.flow.flow {
+        loadFail?.let { throw it }
+        emit(HomeSnapshot(profile, 0L))
+    }
 
     override suspend fun saveProfilePatch(patch: ProfilePatch, finishOnboarding: Boolean): ProfileSaveResult {
         patches += patch to finishOnboarding

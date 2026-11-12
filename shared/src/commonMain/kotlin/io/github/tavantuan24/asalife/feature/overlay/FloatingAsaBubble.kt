@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -66,7 +67,11 @@ fun FloatingAsaBubble(
             onGreetingFinished()
         }
     }
-    Column(modifier.testTag("floating_asa_bubble")) {
+    // Hug the anchored edge: a wide greeting must not pull Asa away from it.
+    Column(
+        modifier.testTag("floating_asa_bubble"),
+        horizontalAlignment = if (edge == BubbleEdge.RIGHT) Alignment.End else Alignment.Start,
+    ) {
         if (line != null) {
             DialogueBubble(line)
         }

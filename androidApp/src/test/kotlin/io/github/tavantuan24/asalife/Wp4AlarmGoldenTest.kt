@@ -54,6 +54,21 @@ class Wp4AlarmGoldenTest {
     }
 
     @Test
+    fun plannerSectionBarOverAlarmList_360And411_lightDark_100And200() {
+        // The real Planner shows the Lịch trình / Báo thức switch above the list; capture it with the bar.
+        bothSizesThemes { viewport, dark, scale ->
+            composeRule.captureWp4(viewport, dark, scale, "planner_alarms", "top", "add_alarm") {
+                io.github.tavantuan24.asalife.app.PlannerHost(
+                    section = io.github.tavantuan24.asalife.app.PlannerSection.Alarms,
+                    onSectionChange = {},
+                    schedule = {},
+                    alarms = { AlarmsScreen(wp4AlarmsReady(), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize()) },
+                )
+            }
+        }
+    }
+
+    @Test
     fun editorDialNumericAndFailure_360And411_lightDark_100And200() {
         bothSizesThemes { viewport, dark, scale ->
             editor(viewport, dark, scale, "alarm_numeric", wp4AlarmNumeric(), "save_alarm", click = "alarm_time_numeric_mode")
@@ -105,13 +120,16 @@ class Wp4AlarmGoldenTest {
             ring(landscape, dark, 2f, "ringing_landscape", RingingUiState("wp4-ring", "23:59", "Dậy đi học", 1, true, false), "dismiss_alarm", showBar = false)
             editor(Wp3Compact, dark, 2f, "alarm_numeric_ime", wp4AlarmNumeric(), "save_alarm", ime = true, click = "alarm_time_numeric_mode")
             editor(Wp3Wide, dark, 2f, "alarm_numeric_ime", wp4AlarmNumeric(), "save_alarm", ime = true, click = "alarm_time_numeric_mode")
-            composeRule.captureWp4(Wp3Compact, dark, 2f, "schedule_editor_ime", "top", "schedule_save", ime = true, useSystemFont = false) {
-                io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
-                    state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
-                    onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
-                    onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
-                    modifier = Modifier.fillMaxSize(),
-                )
+            // 360 and 411: the schedule editor must keep Lưu above the keyboard on both widths.
+            listOf(Wp3Compact, Wp3Wide).forEach { viewport ->
+                composeRule.captureWp4(viewport, dark, 2f, "schedule_editor_ime", "top", "schedule_save", ime = true, useSystemFont = false) {
+                    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
+                        state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
+                        onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
+                        onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             composeRule.captureWp4(Wp3Compact, dark, 2f, "system_font_editor", "top", "schedule_save", useSystemFont = true) {
                 io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(

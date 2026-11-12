@@ -19,7 +19,7 @@ How to install Core, switch models, and export Asa is in `docs/live2d.md`.
 
 ## Be Vietnam Pro
 
-The design system bundles Be Vietnam Pro 400, 500, and 600. Copyright Be Vietnam Pro Project Authors. The license is the [SIL Open Font License 1.1](third_party/fonts/be-vietnam-pro/OFL.txt).
+The design system bundles Be Vietnam Pro 400, 500, and 600. Copyright Be Vietnam Pro Project Authors. The license is the [SIL Open Font License 1.1](../third_party/fonts/be-vietnam-pro/OFL.txt).
 
 | Copy | Location |
 | --- | --- |

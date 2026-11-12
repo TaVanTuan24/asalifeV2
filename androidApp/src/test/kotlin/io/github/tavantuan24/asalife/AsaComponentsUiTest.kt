@@ -48,6 +48,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -301,10 +303,15 @@ class AsaComponentsUiTest {
         checkAsaEmptyAction(null, null)
         checkAsaEmptyAction("x") {}
         val retries = mutableIntStateOf(0)
-        val draft = "keep"
+        val draft = mutableStateOf("")
         val showError = mutableStateOf(true)
         show {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = draft.value,
+                    onValueChange = { draft.value = it },
+                    modifier = Modifier.testTag("draft_field"),
+                )
                 AsaEmptyState(
                     title = "Chưa có nội dung",
                     body = "Mình bắt đầu từ một việc nhỏ nhé?",
@@ -320,9 +327,12 @@ class AsaComponentsUiTest {
         assertNoOverflow("Thêm việc đầu tiên")
         composeRule.onNodeWithText("Thử lại").performScrollTo().assertIsDisplayed()
         assertNoOverflow("Thử lại")
-        composeRule.onNodeWithText("Thử lại").performClick()
+        composeRule.onNodeWithTag("draft_field").performScrollTo().performTextInput("giữ nháp")
+        composeRule.onNodeWithText("Thử lại").performScrollTo().performClick()
         assertEquals(1, retries.intValue)
-        assertEquals("keep", draft)
+        // Retrying must not reset what the user typed.
+        assertEquals("giữ nháp", draft.value)
+        composeRule.onNodeWithTag("draft_field").assertTextContains("giữ nháp")
         composeRule.onNodeWithText(Wp1Failure).assertIsDisplayed()
         showError.value = false
         composeRule.waitForIdle()
@@ -356,8 +366,12 @@ class AsaComponentsUiTest {
         assertFalse(card.config.contains(SemanticsActions.OnClick))
         composeRule.onNodeWithText("Đóng").performClick()
         assertEquals(1, clicks)
-        val order = composeRule.onAllNodesWithText("Thẻ việc").fetchSemanticsNodes()
-        assertTrue(order.isNotEmpty())
+        // Reading order follows the visual order inside the card: title, body, then its action.
+        val tops = listOf("Thẻ việc", "Nội dung thẻ", "Đóng").map {
+            composeRule.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot().top.value
+        }
+        assertEquals(tops.sorted(), tops)
+        assertEquals(tops.size, tops.toSet().size, "each item sits on its own line")
         composeRule.onNodeWithText("Nội dung thẻ").assertIsDisplayed()
     }
 
