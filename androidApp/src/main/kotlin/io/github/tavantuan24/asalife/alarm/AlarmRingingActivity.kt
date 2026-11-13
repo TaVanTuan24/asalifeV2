@@ -50,10 +50,13 @@ class AlarmRingingActivity : ComponentActivity() {
                 AlarmRingingScreen(
                     state = state,
                     onDismiss = {
+                        // Cleared now, not when the service gets the command, so returning to the app does not reopen this screen.
+                        alarmId?.let(AlarmRingingNow::clear)
                         command(AlarmIntents.ACTION_DISMISS, alarmId, scheduledAt)
                         finish()
                     },
                     onSnooze = {
+                        alarmId?.let(AlarmRingingNow::clear)
                         command(AlarmIntents.ACTION_SNOOZE, alarmId, scheduledAt)
                         finish()
                     },

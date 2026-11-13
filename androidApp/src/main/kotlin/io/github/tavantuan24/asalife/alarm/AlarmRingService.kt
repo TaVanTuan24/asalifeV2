@@ -133,6 +133,7 @@ class AlarmRingService : Service() {
         scope.cancel()
         ringers.values.forEach { it.stop() }
         ringers.clear()
+        AlarmRingingNow.clearAll()
         releaseWakeLock()
         super.onDestroy()
     }
@@ -154,6 +155,7 @@ class AlarmRingService : Service() {
             return
         }
         acquireWakeLock()
+        AlarmRingingNow.set(alarmId, scheduledAt)
         play(alarmId)
         if (started.waitMillis > 0L) delay(started.waitMillis)
         stopRinger(alarmId)
@@ -190,6 +192,7 @@ class AlarmRingService : Service() {
     }
 
     private fun stopRinger(alarmId: String) {
+        AlarmRingingNow.clear(alarmId)
         generations[alarmId] = (generations[alarmId] ?: 0) + 1
         ringers.remove(alarmId)?.stop()
     }
