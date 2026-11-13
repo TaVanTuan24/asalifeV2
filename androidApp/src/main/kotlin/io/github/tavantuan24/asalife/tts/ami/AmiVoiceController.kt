@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
 import io.github.tavantuan24.asalife.feature.settings.canStartAmiDownload
 import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -141,9 +142,9 @@ class AmiVoiceController(
             }
             when (result) {
                 InstallResult.Installed -> publish()
-                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, activeInstaller.incomingBytes())
+                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, readableIncoming())
                 InstallResult.Cancelled -> publish()
-                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, activeInstaller.incomingBytes())
+                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, readableIncoming())
             }
         }
     }
@@ -338,12 +339,22 @@ class AmiVoiceController(
         if (fastPack != null && fastJob?.isActive != true && fastUi.phase != AmiDownloadPhase.FAILED) {
             fastUi = fastSnapshot(null, null, 0L)
         }
-        val ready = activeInstaller.verifiedInstalled()
+        val ready = try {
+            activeInstaller.verifiedInstalled()
+        } catch (_: IOException) {
+            _state.value = snapshot(AmiDownloadPhase.FAILED, AmiPackProblem.STORAGE, readableIncoming())
+            return
+        }
         if (!ready && preferences.voice == AmiVoiceChoice.AMI) {
             preferences.voice = AmiVoiceChoice.SYSTEM
         }
-        val incoming = activeInstaller.incomingBytes()
-        val corrupt = activeInstaller.installedLooksCorrupt()
+        val incoming = readableIncoming()
+        val corrupt = try {
+            activeInstaller.installedLooksCorrupt()
+        } catch (_: IOException) {
+            _state.value = snapshot(AmiDownloadPhase.FAILED, AmiPackProblem.STORAGE, incoming)
+            return
+        }
         val phase = when {
             ready -> AmiDownloadPhase.READY
             incoming > 0L -> AmiDownloadPhase.PAUSED
@@ -351,6 +362,12 @@ class AmiVoiceController(
             else -> AmiDownloadPhase.IDLE
         }
         _state.value = snapshot(phase, if (corrupt && !ready) AmiPackProblem.CORRUPT else null, incoming)
+    }
+
+    private fun readableIncoming(): Long = try {
+        activeInstaller.incomingBytes()
+    } catch (_: IOException) {
+        0L
     }
 
     private fun snapshot(phaseOverride: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiVoiceUiState {

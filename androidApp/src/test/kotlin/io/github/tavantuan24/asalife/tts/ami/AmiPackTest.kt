@@ -9,14 +9,17 @@ import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
 import com.sun.net.httpserver.HttpServer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
@@ -359,6 +362,116 @@ class AmiPackTest {
         }
     }
 
+    @Test
+    fun assemblyWriteFailure_reportsFailedAndPreservesInstall() {
+        assertStorageFailurePreservesThenRetries { it.name == "joined.bin" }
+    }
+
+    @Test
+    fun partMetadataWriteFailure_reportsFailedAndPreservesInstall() {
+        assertStorageFailurePreservesThenRetries { it.name == "backbone.parts" }
+    }
+
+    @Test
+    fun readyMarkerWriteFailure_reportsFailedAndPreservesInstall() {
+        assertStorageFailurePreservesThenRetries { it.name == "READY" }
+    }
+
+    @Test
+    fun controller_installIoFailure_reportsFailedForNormalAndFastPacks() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val fastWhole = "fast-ami!!".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val v1Root = tempRoot()
+            var failWrites = false
+            val probe: (File) -> Unit = {
+                if (failWrites) throw IOException("injected write failure")
+            }
+            val v1 = PackInstaller(
+                v1Root,
+                manifest,
+                MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                beforeLocalWrite = probe,
+            )
+            val fastManifest = manifestWithChangedWhole(manifest, fastWhole)
+            val fastRoot = tempRoot()
+            val fastInstaller = PackInstaller(
+                fastRoot,
+                fastManifest,
+                MapTransport(mutableMapOf("fast" to fastWhole)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = File(v1Root, "installed"),
+                beforeLocalWrite = probe,
+            )
+            var crashed: Throwable? = null
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = v1,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { true },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = CoroutineScope(
+                    SupervisorJob() + Dispatchers.Unconfined + CoroutineExceptionHandler { _, error ->
+                        crashed = error
+                    },
+                ),
+                dispatcher = Dispatchers.Unconfined,
+                fastPack = AmiFastPack(fastManifest, fastInstaller),
+                closeEngines = {},
+            )
+            controller.startDownload()
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            controller.startFastDownload()
+            val v1Bytes = installedFiles(v1Root)
+            val fastBytes = installedFiles(fastRoot)
+            assertTrue(controller.state.value.packReady)
+            assertTrue(controller.state.value.fast.ready)
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+
+            failWrites = true
+            controller.startDownload()
+            val failed = controller.state.value
+            assertEquals(AmiDownloadPhase.FAILED, failed.phase)
+            assertEquals(AmiPackProblem.STORAGE, failed.problem)
+            assertTrue(failed.packReady)
+            assertEquals(AmiVoiceChoice.AMI, failed.effectiveVoice)
+            assertEquals(v1Bytes, installedFiles(v1Root))
+            assertTrue(File(v1Root, "installed/READY").isFile)
+            assertFalse(File(v1Root, "installed.bak").exists())
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+
+            controller.startFastDownload()
+            val fastFailed = controller.state.value
+            assertEquals(AmiDownloadPhase.FAILED, fastFailed.fast.phase)
+            assertEquals(AmiPackProblem.STORAGE, fastFailed.fast.problem)
+            assertTrue(fastFailed.fast.ready)
+            assertTrue(fastFailed.packReady)
+            assertEquals(AmiVoiceChoice.AMI, fastFailed.effectiveVoice)
+            assertEquals(v1Bytes, installedFiles(v1Root))
+            assertEquals(fastBytes, installedFiles(fastRoot))
+            assertTrue(File(fastRoot, "installed/READY").isFile)
+            check(crashed == null) { crashed!!.stackTraceToString() }
+
+            failWrites = false
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertEquals(null, controller.state.value.problem)
+            controller.startFastDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.fast.phase)
+            assertEquals(null, controller.state.value.fast.problem)
+            assertEquals(v1Bytes, installedFiles(v1Root))
+            assertEquals(fastBytes, installedFiles(fastRoot))
+            assertTrue(v1.verifiedInstalled())
+            assertTrue(fastInstaller.verifiedInstalled())
+        }
+    }
+
     private fun tempRoot(): File = File.createTempFile("ami-pack", "").apply {
         delete()
         mkdirs()
@@ -411,6 +524,48 @@ class AmiPackTest {
                 InstalledPackFile("joined.bin", assembled.size.toLong(), PackHashes.sha256(assembled)),
             ),
         )
+    }
+
+    private fun assertStorageFailurePreservesThenRetries(failWhen: (File) -> Boolean) {
+        val root = tempRoot()
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        var fail = false
+        val installer = PackInstaller(
+            root,
+            manifest,
+            MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+            urlFor = { id -> "https://pack.test/?id=$id" },
+            beforeLocalWrite = { file ->
+                if (fail && failWhen(file)) throw IOException("injected write failure")
+            },
+        )
+        assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+        val before = installedFiles(root)
+        assertEquals(manifest.version, File(root, "installed/READY").readText())
+        fail = true
+        assertEquals(
+            InstallResult.Failed(AmiPackProblem.STORAGE),
+            installer.install(DownloadControl(), onProgress = { _, _ -> }),
+        )
+        assertEquals(before, installedFiles(root))
+        assertTrue(installer.verifiedInstalled())
+        assertTrue(File(root, "installed/READY").isFile)
+        assertEquals(manifest.version, File(root, "installed/READY").readText())
+        assertFalse(File(root, "installed.bak").exists())
+        fail = false
+        assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+        assertEquals(before, installedFiles(root))
+        assertTrue(installer.verifiedInstalled())
+    }
+
+    private fun installedFiles(root: File): List<Pair<String, List<Byte>>> {
+        val dir = File(root, "installed")
+        return dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }.map { file ->
+            file.relativeTo(dir).invariantSeparatorsPath to file.readBytes().toList()
+        }.toList()
     }
 }
 

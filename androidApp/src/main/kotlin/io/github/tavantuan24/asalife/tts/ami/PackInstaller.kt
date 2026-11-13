@@ -32,6 +32,8 @@ class PackInstaller(
     private val seedFrom: File? = null,
     /** Earlier manifest versions with byte-identical files, accepted as installed. */
     private val legacyVersions: Set<String> = emptySet(),
+    /** Test seam. chmod cannot fail a write when the suite runs as root. */
+    private val beforeLocalWrite: (File) -> Unit = {},
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
@@ -84,34 +86,47 @@ class PackInstaller(
         onProgress: (done: Long, total: Long) -> Unit,
         onVerify: () -> Unit = {},
     ): InstallResult {
-        if (control.cancel) {
-            deleteIncoming()
-            return InstallResult.Cancelled
-        }
-        incoming.mkdirs()
-        seedIncoming()
-        var completed = 0L
-        val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
-        for (item in manifest.items) {
-            when (val step = ensureItem(item, partsByTarget, control) { fileDone ->
-                onProgress(completed + fileDone, manifest.uploadBytes)
-            }) {
-                is ItemStep.Done -> completed += item.size
-                ItemStep.Paused -> return InstallResult.Paused
-                ItemStep.Cancelled -> {
-                    deleteIncoming()
-                    return InstallResult.Cancelled
-                }
-                is ItemStep.Failed -> return InstallResult.Failed(step.problem)
+        var swapped = false
+        try {
+            if (control.cancel) {
+                deleteIncoming()
+                return InstallResult.Cancelled
             }
-            onProgress(completed, manifest.uploadBytes)
-        }
-        onVerify()
-        return when (val assembled = finishAssemblies(partsByTarget)) {
-            is ItemStep.Failed -> InstallResult.Failed(assembled.problem)
-            ItemStep.Cancelled -> InstallResult.Cancelled
-            ItemStep.Paused -> InstallResult.Paused
-            is ItemStep.Done -> publish()
+            incoming.mkdirs()
+            seedIncoming()
+            var completed = 0L
+            val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
+            for (item in manifest.items) {
+                when (val step = ensureItem(item, partsByTarget, control) { fileDone ->
+                    onProgress(completed + fileDone, manifest.uploadBytes)
+                }) {
+                    is ItemStep.Done -> completed += item.size
+                    ItemStep.Paused -> return InstallResult.Paused
+                    ItemStep.Cancelled -> {
+                        deleteIncoming()
+                        return InstallResult.Cancelled
+                    }
+                    is ItemStep.Failed -> return InstallResult.Failed(step.problem)
+                }
+                onProgress(completed, manifest.uploadBytes)
+            }
+            onVerify()
+            return when (val assembled = finishAssemblies(partsByTarget)) {
+                is ItemStep.Failed -> InstallResult.Failed(assembled.problem)
+                ItemStep.Cancelled -> InstallResult.Cancelled
+                ItemStep.Paused -> InstallResult.Paused
+                is ItemStep.Done -> publish { swapped = true }
+            }
+        } catch (_: IOException) {
+            if (control.cancel) {
+                restoreBackupIfInstallMissing()
+                deleteIncoming()
+                return InstallResult.Cancelled
+            }
+            if (swapped && safeVerified() == true) return InstallResult.Installed
+            if (swapped) undoSwap() else restoreBackupIfInstallMissing()
+            removeIncomingReadyFile()
+            return InstallResult.Failed(AmiPackProblem.STORAGE)
         }
     }
 
@@ -139,21 +154,80 @@ class PackInstaller(
         }
     }
 
-    private fun publish(): InstallResult {
+    private fun publish(markSwapped: () -> Unit): InstallResult {
         val marker = File(incoming, READY)
+        beforeLocalWrite(marker)
         marker.writeText(manifest.version)
         val backup = File(root, "installed.bak")
-        backup.deleteRecursively()
+        restoreBackupIfInstallMissing()
+        if (backup.exists() && safeVerified() == false) undoSwap()
+        if (backup.exists() && safeVerified() != true) {
+            removeIncomingReadyFile()
+            return InstallResult.Failed(AmiPackProblem.STORAGE)
+        }
+        if (backup.exists() && !backup.deleteRecursively()) {
+            removeIncomingReadyFile()
+            return InstallResult.Failed(AmiPackProblem.STORAGE)
+        }
         if (installed.exists() && !installed.renameTo(backup)) {
-            return InstallResult.Failed(AmiPackProblem.NETWORK)
+            removeIncomingReadyFile()
+            return InstallResult.Failed(AmiPackProblem.STORAGE)
         }
         if (!incoming.renameTo(installed)) {
-            if (backup.exists()) backup.renameTo(installed)
-            return InstallResult.Failed(AmiPackProblem.NETWORK)
+            if (!installed.exists() && backup.exists()) backup.renameTo(installed)
+            removeIncomingReadyFile()
+            return InstallResult.Failed(AmiPackProblem.STORAGE)
+        }
+        markSwapped()
+        val ready = safeVerified()
+        if (ready != true) {
+            undoSwap()
+            removeIncomingReadyFile()
+            val stillBroken = ready == false && safeVerified() != true
+            return InstallResult.Failed(if (stillBroken) AmiPackProblem.CORRUPT else AmiPackProblem.STORAGE)
         }
         backup.deleteRecursively()
         partCountFile.delete()
-        return if (verifiedInstalled()) InstallResult.Installed else InstallResult.Failed(AmiPackProblem.CORRUPT)
+        return InstallResult.Installed
+    }
+
+    private fun safeVerified(): Boolean? = try {
+        verifiedInstalled()
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun restoreBackupIfInstallMissing() {
+        val backup = File(root, "installed.bak")
+        if (!installed.exists() && backup.exists()) backup.renameTo(installed)
+    }
+
+    /** installed is the unpublished tree and backup is the previous pack. */
+    private fun undoSwap() {
+        try {
+            val backup = File(root, "installed.bak")
+            if (!backup.exists()) return
+            if (!installed.exists()) {
+                backup.renameTo(installed)
+                return
+            }
+            val parked = File(root, "incoming.bad")
+            if (parked.exists() && !parked.deleteRecursively()) return
+            if (!installed.renameTo(parked)) return
+            if (!backup.renameTo(installed)) {
+                parked.renameTo(installed)
+                return
+            }
+            val parkedMarker = File(parked, READY)
+            if (parkedMarker.isFile) parkedMarker.delete()
+        } catch (_: IOException) {
+            // Leave the backup in place.
+        }
+    }
+
+    private fun removeIncomingReadyFile() {
+        val marker = File(incoming, READY)
+        if (marker.isFile) marker.delete()
     }
 
     private fun ensureItem(
@@ -291,6 +365,7 @@ class PackInstaller(
         }
         val partFile = File(incoming, item.name)
         assembled.parentFile?.mkdirs()
+        beforeLocalWrite(assembled)
         FileOutputStream(assembled, true).use { output ->
             partFile.inputStream().use { input -> input.copyTo(output) }
         }
@@ -328,6 +403,7 @@ class PackInstaller(
     }
 
     private fun writePartCount(target: String, count: Int) {
+        beforeLocalWrite(partCountFile)
         val lines = partCountFile.takeIf { it.isFile }?.readLines().orEmpty()
             .filter { it.substringBefore('=') != target }
         partCountFile.writeText((lines + "$target=$count").joinToString("\n"))

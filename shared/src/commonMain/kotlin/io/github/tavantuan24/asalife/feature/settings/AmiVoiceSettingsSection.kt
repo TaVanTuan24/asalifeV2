@@ -35,6 +35,7 @@ import io.github.tavantuan24.asalife.resources.ami_error_hash
 import io.github.tavantuan24.asalife.resources.ami_error_html
 import io.github.tavantuan24.asalife.resources.ami_error_network
 import io.github.tavantuan24.asalife.resources.ami_error_space
+import io.github.tavantuan24.asalife.resources.ami_error_storage
 import io.github.tavantuan24.asalife.resources.ami_error_wifi
 import io.github.tavantuan24.asalife.resources.ami_fast_delete
 import io.github.tavantuan24.asalife.resources.ami_fast_download
@@ -294,6 +295,19 @@ private fun AmiQualityChooser(
             tone = AsaMessageTone.Success,
             modifier = Modifier.testTag("settings_ami_fast_ready"),
         )
+        val problem = fast.problem
+        if (fast.phase == AmiDownloadPhase.FAILED && problem != null) {
+            AsaStatusMessage(
+                text = amiProblemText(problem, fast.approxMegabytes),
+                tone = AsaMessageTone.Error,
+                modifier = Modifier.testTag("settings_ami_fast_message"),
+            )
+            AsaSecondaryButton(
+                label = stringResource(Res.string.ami_fast_download),
+                onClick = onFastDownload,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
+            )
+        }
         AsaTextButton(
             label = stringResource(Res.string.ami_fast_delete),
             onClick = onFastDelete,
@@ -352,6 +366,7 @@ private fun amiProblemText(problem: AmiPackProblem, megabytes: Int): String = wh
     AmiPackProblem.SPACE -> stringResource(Res.string.ami_error_space, megabytes)
     AmiPackProblem.WIFI -> stringResource(Res.string.ami_error_wifi)
     AmiPackProblem.CORRUPT -> stringResource(Res.string.ami_error_corrupt)
+    AmiPackProblem.STORAGE -> stringResource(Res.string.ami_error_storage)
 }
 
 internal fun formatPackBytes(bytes: Long): String {

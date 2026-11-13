@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -15,6 +16,7 @@ import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.AppNavGraph
 import io.github.tavantuan24.asalife.app.Settings
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
 import io.github.tavantuan24.asalife.feature.settings.AmiFastPackUi
 import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
@@ -186,6 +188,31 @@ class AmiVoiceSettingsThemeTest {
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(ready).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun storageFailure_showsRetryableExplanation() {
+        val copy = "Chưa lưu được gói giọng. Kiểm tra dung lượng rồi thử lại."
+        val network = "Không tải được gói giọng. Kiểm tra mạng rồi thử lại."
+        val state = amiState(AmiDownloadPhase.FAILED, ready = true, problem = AmiPackProblem.STORAGE)
+        for (dark in listOf(false, true)) {
+            composeRule.activity.setContent {
+                AsaV2Theme(darkTheme = dark) {
+                    Surface(Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            soundEnabled = true,
+                            onSoundChange = {},
+                            onBack = {},
+                            ami = state,
+                        )
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(copy).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Tải xuống").performScrollTo().assertIsDisplayed()
+            check(composeRule.onAllNodesWithText(network).fetchSemanticsNodes().isEmpty())
+        }
     }
 
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
