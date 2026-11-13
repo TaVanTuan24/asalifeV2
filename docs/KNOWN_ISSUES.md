@@ -192,7 +192,14 @@ Pass.
   - At fire time Android refused the background foreground-service start (`Background started FGS: Disallowed`).
   - The fallback notification was then dropped because notifications were off, so the alarm made no sound and showed nothing.
   - The app had warned "Báo thức hiện có thể trễ.", and its status lists notifications off.
-  - **Open finding, needs an owner decision:** with both permissions denied the alarm cannot alert at all, so "có thể trễ" understates the risk.
+  - With both permissions denied the alarm cannot alert at all, so "có thể trễ" understated the risk. **Fixed after WP8 (owner chose "Sửa ở đây", 2026-11-13):**
+    - The Báo thức status now says in red that the alarm will not ring, with a "Bật thông báo" button right under the warning.
+    - The exact-alarm consent screen warns that "Dùng gần đúng" stays silent while notifications are off.
+    - On the emulator, with exact denied and notifications revoked, the warning and button appeared. The button opened AsaLife's notification settings, and after allowing notifications the status went back to "Báo thức hiện có thể trễ.". The consent warning appeared too.
+    - Android still cannot alert in this state, so the warning can only explain the problem; the app cannot work around it.
+    - **Exact allowed, notifications off** (stays "có thể trễ"): with AsaLife in the background (`uidState: RCVR`), the ring service started at 10:04 (`FGS: Allowed`, reason `ALARM_MANAGER_ALARM_CLOCK`) and alarm audio played. An earlier run at 09:51 with the app in front rang and stopped itself after the 10-minute timeout.
+    - **New open finding:** in that state the ring notification is hidden, and opening AsaLife shows no ringing screen, so the only way to stop the sound is the 10-minute timeout. Showing the ringing screen when the app is opened during a ring would fix it.
+    - Reviewing those goldens showed that the WP4 capture helper counted rows hidden behind the action bar drawn over a list as visible. The helper now treats the bar as covering. Eight older 411 dp, 200% images (`alarms_limited`, `capabilities_expanded` top, `legacy`, `week`, light and dark) had captured their target behind the bar and were re-recorded; only the scroll position changed. The four `capabilities_expanded` action images also show "Thông báo đang bật", because the limited fixture now has notifications on. All were checked by eye.
 - **Alarm, exact denied, notifications allowed:**
   - The FGS start was refused, and the fallback notification appeared at 23:12 on the `alarm_fallback` channel (category alarm, insistent) with "Tắt báo thức" and "Báo lại 5 phút".
   - "Tắt báo thức" removed it. Pass.

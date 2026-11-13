@@ -647,4 +647,7 @@
     <string name="wp7_action_stop_detail">Tắt hẳn. Bật lại trong Cài đặt của AsaLife.</string>
     <string name="wp7_bubble_open">Mở lối tắt</string>
     <string name="wp8_profile_load_failed">Chưa đọc được hồ sơ. Bấm Thử lại nhé.</string>
+    <string name="wp9_alarm_silent">Báo thức sẽ không kêu: thông báo và báo thức đúng giờ đều đang tắt. Bật thông báo để báo thức hiện ra.</string>
+    <string name="wp9_alarm_silent_action">Bật thông báo</string>
+    <string name="wp9_inexact_silent">Thông báo đang tắt. Nếu dùng gần đúng mà chưa bật thông báo, báo thức sẽ không kêu.</string>
 </resources>
