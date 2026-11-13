@@ -1,0 +1,506 @@
+package io.github.tavantuan24.asalife.tts.ami
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.StatFs
+import android.util.Log
+import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
+import io.github.tavantuan24.asalife.feature.settings.AmiFastPackUi
+import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceQuality
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
+import io.github.tavantuan24.asalife.feature.settings.canStartAmiDownload
+import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
+import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+interface AmiVoicePreferences {
+    var voice: AmiVoiceChoice
+    var wifiOnly: Boolean
+    var sourceTemplate: String
+
+    /** Which pack speaks once it is installed; the fast pack falls back to natural until then. */
+    var quality: AmiVoiceQuality
+        get() = AmiVoiceQuality.NATURAL
+        set(_) {}
+}
+
+/** The optional int8 "Ami nhanh" pack, installed beside v1 and seeded from it. */
+class AmiFastPack(val manifest: AmiPackManifest, val installer: PackInstaller)
+
+class SharedPrefsAmiVoicePreferences(context: Context) : AmiVoicePreferences {
+    private val prefs = context.applicationContext.getSharedPreferences("ami_voice", Context.MODE_PRIVATE)
+
+    override var voice: AmiVoiceChoice
+        get() = if (prefs.getString(KEY_VOICE, "system") == "ami") AmiVoiceChoice.AMI else AmiVoiceChoice.SYSTEM
+        set(value) {
+            prefs.edit().putString(KEY_VOICE, if (value == AmiVoiceChoice.AMI) "ami" else "system").apply()
+        }
+
+    override var wifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_WIFI, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WIFI, value).apply()
+        }
+
+    override var sourceTemplate: String
+        get() = prefs.getString(KEY_SOURCE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_SOURCE, value.trim()).apply()
+        }
+
+    override var quality: AmiVoiceQuality
+        get() = amiQualityFrom(prefs)
+        set(value) {
+            prefs.edit()
+                .putString(KEY_QUALITY, if (value == AmiVoiceQuality.FAST) QUALITY_FAST else QUALITY_NATURAL)
+                .remove(KEY_LEGACY_VARIANT)
+                .apply()
+        }
+
+    private companion object {
+        const val KEY_VOICE = "voice"
+        const val KEY_WIFI = "wifi_only"
+        const val KEY_SOURCE = "source_template"
+    }
+}
+
+class AmiVoiceController(
+    private val manifest: AmiPackManifest,
+    private val installer: PackInstaller,
+    private val preferences: AmiVoicePreferences,
+    private val onWifi: () -> Boolean,
+    private val freeBytes: () -> Long,
+    private val showSourceField: Boolean,
+    private val benchmarkRun: () -> String = { "Không đo được" },
+    private val preloadRun: () -> Unit = {},
+    private val scope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val fastPack: AmiFastPack? = null,
+    private val closeEngines: () -> Unit = { AmiEngines.close() },
+) : AmiVoiceSettings {
+    private val activeManifest: AmiPackManifest get() = manifest
+    private val activeInstaller: PackInstaller get() = installer
+
+    private var benchmarkText: String? = null
+    private var fastControl = DownloadControl()
+    private var fastJob: Job? = null
+    private var fastUi = AmiFastPackUi()
+    private val _state = MutableStateFlow(snapshot(phaseOverride = null, problem = null, bytesDone = 0L))
+    override val state: StateFlow<AmiVoiceUiState> = _state.asStateFlow()
+    private var control = DownloadControl()
+    private var job: Job? = null
+
+    init {
+        publish()
+    }
+
+    override fun setWifiOnly(enabled: Boolean) {
+        preferences.wifiOnly = enabled
+        publish()
+    }
+
+    override fun startDownload() {
+        if (job?.isActive == true) return
+        val gate = canStartAmiDownload(
+            wifiOnly = preferences.wifiOnly,
+            onWifi = onWifi(),
+            freeBytes = freeBytes(),
+            packBytes = (activeManifest.uploadBytes - activeInstaller.seedableBytes()).coerceAtLeast(0L),
+        )
+        if (gate != null) {
+            _state.value = snapshot(AmiDownloadPhase.FAILED, gate, activeInstaller.incomingBytes())
+            return
+        }
+        control = DownloadControl()
+        val active = control
+        job = scope.launch {
+            _state.value = snapshot(AmiDownloadPhase.DOWNLOADING, null, activeInstaller.incomingBytes())
+            val result = withContext(dispatcher) {
+                activeInstaller.install(
+                    control = active,
+                    onProgress = { done, total ->
+                        _state.value = snapshot(AmiDownloadPhase.DOWNLOADING, null, done).copy(bytesTotal = total)
+                    },
+                    onVerify = {
+                        _state.value = snapshot(AmiDownloadPhase.VERIFYING, null, activeManifest.uploadBytes)
+                    },
+                )
+            }
+            when (result) {
+                InstallResult.Installed -> publish()
+                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, activeInstaller.incomingBytes())
+                InstallResult.Cancelled -> publish()
+                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, activeInstaller.incomingBytes())
+            }
+        }
+    }
+
+    override fun pauseDownload() {
+        control.pause = true
+    }
+
+    override fun resumeDownload() {
+        startDownload()
+    }
+
+    override fun cancelDownload() {
+        control.cancel = true
+        val running = job
+        scope.launch {
+            running?.join()
+            withContext(dispatcher) { activeInstaller.deleteIncoming() }
+            publish()
+        }
+    }
+
+    override fun deletePack() {
+        control.cancel = true
+        val running = job
+        scope.launch {
+            running?.join()
+            fastControl.cancel = true
+            fastJob?.join()
+            withContext(dispatcher) {
+                closeEngines()
+                activeInstaller.deleteAll()
+                fastPack?.installer?.deleteAll()
+            }
+            preferences.voice = AmiVoiceChoice.SYSTEM
+            preferences.quality = AmiVoiceQuality.NATURAL
+            fastUi = AmiFastPackUi()
+            publish()
+        }
+    }
+
+    override fun selectVoice(choice: AmiVoiceChoice) {
+        if (choice == AmiVoiceChoice.AMI && !activeInstaller.verifiedInstalled()) return
+        preferences.voice = choice
+        publish()
+        if (choice == AmiVoiceChoice.AMI) preload()
+    }
+
+    override fun setSourceTemplate(template: String) {
+        preferences.sourceTemplate = template
+        publish()
+    }
+
+    override fun selectQuality(quality: AmiVoiceQuality) {
+        if (fastPack == null || preferences.quality == quality) return
+        val engineChanges = fastPack.installer.verifiedInstalled()
+        preferences.quality = quality
+        benchmarkText = null
+        publish()
+        if (!engineChanges) return
+        scope.launch {
+            withContext(dispatcher) { closeEngines() }
+            if (preferences.voice == AmiVoiceChoice.AMI) preload()
+        }
+    }
+
+    override fun startFastDownload() {
+        val pack = fastPack ?: return
+        if (fastJob?.isActive == true) return
+        val seeded = pack.installer.seedableBytes()
+        val delta = (pack.manifest.uploadBytes - seeded).coerceAtLeast(0L)
+        val gate = canStartAmiDownload(
+            wifiOnly = preferences.wifiOnly,
+            onWifi = onWifi(),
+            freeBytes = freeBytes(),
+            packBytes = delta,
+        )
+        if (gate != null) {
+            fastUi = fastSnapshot(AmiDownloadPhase.FAILED, gate, 0L)
+            publish()
+            return
+        }
+        fastControl = DownloadControl()
+        val active = fastControl
+        fastJob = scope.launch {
+            fastUi = fastSnapshot(AmiDownloadPhase.DOWNLOADING, null, 0L)
+            publish()
+            val result = withContext(dispatcher) {
+                pack.installer.install(
+                    control = active,
+                    onProgress = { done, _ ->
+                        publishFast(fastUi.copy(phase = AmiDownloadPhase.DOWNLOADING, bytesDone = (done - seeded).coerceIn(0L, delta)))
+                    },
+                    onVerify = {
+                        publishFast(fastUi.copy(phase = AmiDownloadPhase.VERIFYING, bytesDone = delta))
+                    },
+                )
+            }
+            fastUi = when (result) {
+                InstallResult.Installed, InstallResult.Cancelled, InstallResult.Paused -> fastSnapshot(null, null, 0L)
+                is InstallResult.Failed -> fastSnapshot(AmiDownloadPhase.FAILED, result.problem, 0L)
+            }
+            if (result == InstallResult.Installed && preferences.quality == AmiVoiceQuality.FAST) {
+                withContext(dispatcher) { closeEngines() }
+                if (preferences.voice == AmiVoiceChoice.AMI) preload()
+            }
+            publish()
+        }
+    }
+
+    override fun cancelFastDownload() {
+        val pack = fastPack ?: return
+        fastControl.cancel = true
+        val running = fastJob
+        scope.launch {
+            running?.join()
+            withContext(dispatcher) { pack.installer.deleteIncoming() }
+            fastUi = fastSnapshot(null, null, 0L)
+            publish()
+        }
+    }
+
+    override fun deleteFastPack() {
+        val pack = fastPack ?: return
+        fastControl.cancel = true
+        val running = fastJob
+        scope.launch {
+            running?.join()
+            withContext(dispatcher) {
+                closeEngines()
+                pack.installer.deleteAll()
+            }
+            preferences.quality = AmiVoiceQuality.NATURAL
+            fastUi = fastSnapshot(null, null, 0L)
+            publish()
+            if (preferences.voice == AmiVoiceChoice.AMI) preload()
+        }
+    }
+
+    private fun publishFast(ui: AmiFastPackUi) {
+        fastUi = ui
+        _state.value = _state.value.copy(fast = ui)
+    }
+
+    private fun fastSnapshot(phase: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiFastPackUi {
+        val pack = fastPack ?: return AmiFastPackUi()
+        val ready = runCatching { pack.installer.verifiedInstalled() }.getOrDefault(false)
+        val delta = (pack.manifest.uploadBytes - runCatching { pack.installer.seedableBytes() }.getOrDefault(0L))
+            .coerceAtLeast(0L)
+        return AmiFastPackUi(
+            ready = ready,
+            phase = phase ?: if (ready) AmiDownloadPhase.READY else AmiDownloadPhase.IDLE,
+            bytesDone = bytesDone,
+            bytesTotal = delta,
+            approxMegabytes = ((delta + MIB / 2) / MIB).toInt(),
+            problem = problem,
+        )
+    }
+
+    override fun benchmark() {
+        benchmarkText = "Đang đo…"
+        publish()
+        scope.launch(dispatcher) {
+            val text = runCatching { benchmarkRun() }.getOrElse { error ->
+                Log.w(TAG, "benchmark failed", error)
+                "Không đo được"
+            }
+            benchmarkText = text
+            publish()
+        }
+    }
+
+    override fun preload() {
+        scope.launch(dispatcher) {
+            runCatching { preloadRun() }
+                .onFailure { error -> Log.w(TAG, "ami session preload failed", error) }
+        }
+    }
+
+    /** Opens the sessions in the background when Ami is the chosen voice, so the first reply is not a cold load. */
+    fun preloadIfSelected() {
+        if (preferences.voice == AmiVoiceChoice.AMI && installer.verifiedInstalled()) preload()
+    }
+
+    fun close() {
+        control.cancel = true
+        fastControl.cancel = true
+        scope.coroutineContext[Job]?.cancel()
+    }
+
+    private fun publish() {
+        if (fastPack != null && fastJob?.isActive != true && fastUi.phase != AmiDownloadPhase.FAILED) {
+            fastUi = fastSnapshot(null, null, 0L)
+        }
+        val ready = activeInstaller.verifiedInstalled()
+        if (!ready && preferences.voice == AmiVoiceChoice.AMI) {
+            preferences.voice = AmiVoiceChoice.SYSTEM
+        }
+        val incoming = activeInstaller.incomingBytes()
+        val corrupt = activeInstaller.installedLooksCorrupt()
+        val phase = when {
+            ready -> AmiDownloadPhase.READY
+            incoming > 0L -> AmiDownloadPhase.PAUSED
+            corrupt -> AmiDownloadPhase.FAILED
+            else -> AmiDownloadPhase.IDLE
+        }
+        _state.value = snapshot(phase, if (corrupt && !ready) AmiPackProblem.CORRUPT else null, incoming)
+    }
+
+    private fun snapshot(phaseOverride: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiVoiceUiState {
+        val ready = runCatching { activeInstaller.verifiedInstalled() }.getOrDefault(false)
+        val selected = preferences.voice
+        val phase = phaseOverride ?: if (ready) AmiDownloadPhase.READY else AmiDownloadPhase.IDLE
+        return AmiVoiceUiState(
+            packBytes = activeManifest.uploadBytes,
+            approxMegabytes = activeManifest.approxMegabytes,
+            packReady = ready,
+            voice = selected,
+            effectiveVoice = effectiveAmiVoice(selected, ready),
+            wifiOnly = preferences.wifiOnly,
+            phase = phase,
+            bytesDone = bytesDone,
+            bytesTotal = activeManifest.uploadBytes,
+            freeBytes = runCatching { freeBytes() }.getOrDefault(0L),
+            problem = problem,
+            showSourceField = showSourceField,
+            sourceTemplate = preferences.sourceTemplate,
+            showBenchmark = showSourceField && ready,
+            benchmarkResult = benchmarkText,
+            showQuality = fastPack != null,
+            quality = if (fastPack != null) preferences.quality else AmiVoiceQuality.NATURAL,
+            fast = fastUi,
+        )
+    }
+
+    companion object {
+        private const val TAG = "AmiVoice"
+        private const val MIB = 1024L * 1024L
+
+        fun create(context: Context, showSourceField: Boolean): AmiVoiceController? {
+            return try {
+                val app = context.applicationContext
+                val json = app.assets.open("ami/pack_manifest.json").bufferedReader().use { it.readText() }
+                val manifest = AmiPackManifestParser.parse(json)
+                val prefs = SharedPrefsAmiVoicePreferences(app)
+                val root = File(app.filesDir, "ami-voice")
+                root.mkdirs()
+                val installer = PackInstaller(
+                    root = root,
+                    manifest = manifest,
+                    transport = HttpPackTransport(),
+                    urlFor = { fileId -> manifest.urlFor(fileId, prefs.sourceTemplate) },
+                )
+                val fastPack = loadFastPack(app, prefs, root)
+                AmiVoiceController(
+                    manifest = manifest,
+                    installer = installer,
+                    preferences = prefs,
+                    onWifi = { app.isOnWifi() },
+                    freeBytes = { StatFs(root.absolutePath).availableBytes },
+                    showSourceField = showSourceField,
+                    benchmarkRun = {
+                        // Load and warm first; the load is shown apart and never counted.
+                        val loadStarted = System.nanoTime()
+                        val cold = !AmiEngines.isLoaded(app)
+                        AmiEngines.preload(app)
+                        val loadMs = (System.nanoTime() - loadStarted) / 1_000_000L
+                        val sentences = amiSentences(AMI_BENCHMARK_TEXT)
+                        fun run(): AmiSpeakReport = kotlinx.coroutines.runBlocking {
+                            // Same text, same seed: every run makes the same frames, so runs compare.
+                            val random = kotlin.random.Random(AMI_BENCHMARK_SEED)
+                            AmiSentencePlayer(
+                                synthesize = { text, cancelled -> AmiEngines.synthesize(app, text, cancelled) },
+                                player = RealtimeSilentPlayer(),
+                                cancelled = java.util.concurrent.atomic.AtomicBoolean(false),
+                                streamSynthesize = { text, cancelled, onPcm, timing ->
+                                    AmiEngines.synthesize(app, text, cancelled, onPcm, timing, random)
+                                },
+                            ).play(sentences)
+                        }
+                        run() // untimed: warms the whole pipeline (C4, codec stream, JIT)
+                        val runs = ArrayList<AmiSpeakReport>(AMI_BENCHMARK_RUNS)
+                        repeat(AMI_BENCHMARK_RUNS) {
+                            // Short rest so one run's heat and GC do not spill into the next.
+                            Thread.sleep(AMI_BENCHMARK_REST_MS)
+                            runs += run()
+                        }
+                        val tag = if (amiInstalledDir(app).parentFile?.name == AMI_FAST_DIR) "[Asa nhanh] " else "[Asa tự nhiên] "
+                        val line = amiBenchmarkSummary(tag, runs, loadMs = if (cold) loadMs else null)
+                        Log.i(TAG, line)
+                        line
+                    },
+                    preloadRun = { AmiEngines.preload(app) },
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                    fastPack = fastPack,
+                )
+            } catch (error: Exception) {
+                Log.e(TAG, "offline voice pack is unavailable", error)
+                null
+            }
+        }
+    }
+}
+
+/** The fast pack manifest ships in every build; unchanged files keep their v1 Drive ids. */
+private fun loadFastPack(app: Context, prefs: SharedPrefsAmiVoicePreferences, v1Root: File): AmiFastPack? {
+    val json = runCatching {
+        app.assets.open("ami/pack_manifest_fast.json").bufferedReader().use { it.readText() }
+    }.getOrNull() ?: return null
+    val manifest = runCatching { AmiPackManifestParser.parse(json) }.getOrNull() ?: return null
+    val root = File(app.filesDir, AMI_FAST_DIR)
+    root.mkdirs()
+    val installer = PackInstaller(
+        root = root,
+        manifest = manifest,
+        transport = HttpPackTransport(),
+        urlFor = { fileId -> manifest.urlFor(fileId, prefs.sourceTemplate) },
+        seedFrom = File(v1Root, "installed"),
+        legacyVersions = AMI_FAST_LEGACY_VERSIONS,
+    )
+    return AmiFastPack(manifest, installer)
+}
+
+private const val KEY_QUALITY = "voice_quality"
+private const val KEY_LEGACY_VARIANT = "pack_variant"
+private const val QUALITY_FAST = "fast"
+private const val QUALITY_NATURAL = "natural"
+
+/** Reads the saved quality; debug builds that used the int8 test switch count as fast. */
+internal fun amiQualityFrom(prefs: android.content.SharedPreferences): AmiVoiceQuality {
+    val saved = prefs.getString(KEY_QUALITY, null)
+    if (saved != null) return if (saved == QUALITY_FAST) AmiVoiceQuality.FAST else AmiVoiceQuality.NATURAL
+    return if (prefs.getString(KEY_LEGACY_VARIANT, null) == "int8_test") AmiVoiceQuality.FAST else AmiVoiceQuality.NATURAL
+}
+
+private fun Context.isOnWifi(): Boolean {
+    val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+}
+
+internal const val AMI_BENCHMARK_TEXT = "Chào bạn! Hôm nay thế nào?"
+internal const val AMI_BENCHMARK_SEED = 20_26L
+internal const val AMI_BENCHMARK_RUNS = 5
+internal const val AMI_BENCHMARK_REST_MS = 800L
+
+/**
+ * Benchmark output: takes as long as the audio would play, like a real
+ * AudioTrack, but makes no sound, so five runs neither repeat the phrase
+ * aloud nor depend on the speaker path.
+ */
+private class RealtimeSilentPlayer : PcmPlayer {
+    override fun write(samples: FloatArray, sampleRate: Int) {
+        Thread.sleep(samples.size * 1000L / sampleRate)
+    }
+
+    override fun stop() = Unit
+}

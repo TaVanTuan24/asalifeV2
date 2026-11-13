@@ -90,6 +90,8 @@ class Wp4AlarmUiTest {
         composeRule.wp4IdleUntil("add_alarm")
         val stored = composeRule.wp4Alarms().single()
         assertEquals("Dậy đi học", stored.label)
+        // The list row arrives through Room's flow, which waitForIdle does not track.
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("alarm_" + stored.id).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("alarm_" + stored.id).performClick()
         composeRule.wp4IdleUntil("save_alarm")
         composeRule.onNodeWithTag("alarm_label").performTextReplacement("Đã sửa")

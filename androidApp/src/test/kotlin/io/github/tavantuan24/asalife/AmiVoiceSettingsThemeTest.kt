@@ -1,0 +1,240 @@
+package io.github.tavantuan24.asalife
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import io.github.tavantuan24.asalife.app.App
+import io.github.tavantuan24.asalife.app.AppNavGraph
+import io.github.tavantuan24.asalife.app.Settings
+import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
+import io.github.tavantuan24.asalife.feature.settings.AmiFastPackUi
+import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceQuality
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
+import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
+import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
+import io.github.tavantuan24.asalife.fixtures.presentationContainer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.domain.model.Gender
+import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
+import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The Giọng Asa block lives in the Âm thanh group of Cài đặt. It must render in
+ * every pack state, including when composed under the legacy [AsaTheme].
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h1400dp-xxhdpi")
+class AmiVoiceSettingsThemeTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun settingsAmiSection_rendersEveryPackStateUnderTheAppTheme() {
+        val cases = listOf(
+            amiState(AmiDownloadPhase.IDLE) to "Tải xuống",
+            amiState(AmiDownloadPhase.DOWNLOADING, bytesDone = 20_000_000L) to "Tạm dừng",
+            amiState(AmiDownloadPhase.PAUSED, bytesDone = 40_000_000L) to "Tiếp tục",
+            amiState(AmiDownloadPhase.VERIFYING, bytesDone = 520_663_442L) to "Đang kiểm tra gói…",
+            amiState(AmiDownloadPhase.READY, ready = true) to "Đã tải và xác minh",
+            amiState(AmiDownloadPhase.FAILED, problem = AmiPackProblem.HTML_INTERSTITIAL) to
+                "Google Drive trả về trang xác nhận thay vì file. Hãy kiểm tra quyền chia sẻ rồi thử lại.",
+            amiState(AmiDownloadPhase.FAILED, problem = AmiPackProblem.CORRUPT) to
+                "Gói trên máy không đủ file. Asa dùng giọng hệ thống. Hãy xóa và tải lại.",
+        )
+        for (dark in listOf(false, true)) {
+            for ((state, visible) in cases) {
+                composeRule.activity.setContent {
+                    AsaTheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize()) {
+                            SettingsScreen(
+                                soundEnabled = true,
+                                onSoundChange = {},
+                                onBack = {},
+                                ami = state,
+                            )
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Giọng Asa trên máy").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    fun qualityChooser_offersNaturalAndFastWithDeltaDownloadAndDelete() {
+        val ready = amiState(AmiDownloadPhase.READY, ready = true)
+        val delta = AmiFastPackUi(bytesTotal = 117_179_199L, approxMegabytes = 112)
+        val cases = listOf(
+            ready.copy(showQuality = true, fast = delta) to "Giàu cảm xúc hơn, đọc chậm hơn một chút. Dùng gói đã tải.",
+            ready.copy(showQuality = true, quality = AmiVoiceQuality.FAST, fast = delta) to "Tải bản nhanh",
+            ready.copy(
+                showQuality = true,
+                quality = AmiVoiceQuality.FAST,
+                fast = delta.copy(phase = AmiDownloadPhase.DOWNLOADING, bytesDone = 30_000_000L),
+            ) to "Trong lúc chưa tải xong, Asa vẫn đọc bằng bản tự nhiên.",
+            ready.copy(
+                showQuality = true,
+                quality = AmiVoiceQuality.FAST,
+                fast = delta.copy(ready = true, phase = AmiDownloadPhase.READY),
+            ) to "Xóa bản nhanh",
+        )
+        for (dark in listOf(false, true)) {
+            for ((state, visible) in cases) {
+                val picked = ArrayList<AmiVoiceQuality>()
+                composeRule.activity.setContent {
+                    AsaTheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize()) {
+                            SettingsScreen(
+                                soundEnabled = true,
+                                onSoundChange = {},
+                                onBack = {},
+                                ami = state,
+                                onAmiQuality = { picked += it },
+                            )
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Chất lượng giọng Asa").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithTag("settings_ami_quality_fast").performScrollTo().performClick()
+                check(picked == listOf(AmiVoiceQuality.FAST)) { "picked=$picked" }
+            }
+        }
+        // Without the fast manifest (or before the base pack is ready) the chooser stays hidden.
+        composeRule.activity.setContent {
+            AsaTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, ami = amiState(AmiDownloadPhase.IDLE).copy(showQuality = true))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        check(composeRule.onAllNodesWithTag("settings_ami_quality").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun appRoot_opensDownloadedAmiSettingsWithoutCrashing() {
+        val ready = "Đã tải và xác minh"
+        val driveError = "Google Drive trả về trang xác nhận thay vì file. Hãy kiểm tra quyền chia sẻ rồi thử lại."
+        val cases = listOf(
+            amiState(AmiDownloadPhase.READY, ready = true) to ready,
+            amiState(AmiDownloadPhase.FAILED, problem = AmiPackProblem.HTML_INTERSTITIAL) to driveError,
+        )
+        for (dark in listOf(false, true)) {
+            for ((state, visible) in cases) {
+                composeRule.activity.setContent {
+                    val navController = rememberNavController()
+                    AsaTheme(darkTheme = dark) {
+                        AppNavGraph(
+                            container = presentationContainer(completeProfile(), FixedAmiVoice(state)),
+                            navController = navController,
+                        )
+                        LaunchedEffect(navController) {
+                            val deadline = System.currentTimeMillis() + 10_000
+                            var route = ""
+                            while (System.currentTimeMillis() < deadline) {
+                                route = navController.currentBackStackEntry?.destination?.route.orEmpty()
+                                if (route.contains("Home") || route.contains("Onboarding")) break
+                                delay(50)
+                            }
+                            check(route.contains("Home") || route.contains("Onboarding")) {
+                                "startup never finished, route=$route"
+                            }
+                            navController.navigate(Settings) { launchSingleTop = true }
+                        }
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Giọng Asa trên máy").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+            }
+        }
+        composeRule.activity.setContent {
+            App(container = presentationContainer(completeProfile(), FixedAmiVoice(cases.first().first)))
+        }
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Home V2 opens Cài đặt straight from its header.
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(ready).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun completeProfile(): ProfileRepository = object : ProfileRepository {
+        private val profile = UserProfile(
+            id = "render",
+            displayName = "Bạn",
+            preferredMode = "UNSET",
+            createdAt = 0L,
+            gender = Gender.FEMALE,
+            ageYears = 21,
+            occupation = "sinh viên",
+            nameProvided = true,
+        )
+
+        override suspend fun initialize(): UserProfile = profile
+
+        override fun observeHome() = flowOf(HomeSnapshot(profile, 50L))
+    }
+
+    private fun amiState(
+        phase: AmiDownloadPhase,
+        ready: Boolean = false,
+        problem: AmiPackProblem? = null,
+        bytesDone: Long = 0L,
+    ) = AmiVoiceUiState(
+        packBytes = 520_663_442L,
+        approxMegabytes = 497,
+        packReady = ready,
+        voice = if (ready) AmiVoiceChoice.AMI else AmiVoiceChoice.SYSTEM,
+        effectiveVoice = if (ready) AmiVoiceChoice.AMI else AmiVoiceChoice.SYSTEM,
+        wifiOnly = true,
+        phase = phase,
+        bytesDone = bytesDone,
+        bytesTotal = 520_663_442L,
+        freeBytes = 2_000_000_000L,
+        problem = problem,
+        showSourceField = false,
+        sourceTemplate = "",
+    )
+}
+
+private class FixedAmiVoice(initial: AmiVoiceUiState) : AmiVoiceSettings {
+    override val state = MutableStateFlow(initial)
+    override fun setWifiOnly(enabled: Boolean) = Unit
+    override fun pauseDownload() = Unit
+    override fun resumeDownload() = Unit
+    override fun startDownload() = Unit
+    override fun cancelDownload() = Unit
+    override fun deletePack() = Unit
+    override fun selectVoice(choice: AmiVoiceChoice) = Unit
+    override fun setSourceTemplate(template: String) = Unit
+}

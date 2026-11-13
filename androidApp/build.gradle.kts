@@ -145,6 +145,8 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.coroutines.android)
     implementation(libs.ktor.client.core)
+    implementation(libs.serialization.json)
+    implementation(libs.onnxruntime.android)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
     implementation(libs.work.runtime)
@@ -259,6 +261,35 @@ fun resolveChatBackendUrl(): String {
 fun asJavaStringLiteral(value: String): String {
     val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
     return "\"$escaped\""
+}
+
+androidComponents {
+    // Debug-only. Release stays versionCode 1 / versionName 0.1.0.
+    // The debug keystore and application id are unchanged, so install-over keeps the pack.
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val sha = gitShortSha()
+        variant.outputs.forEach { output ->
+            output.versionCode.set(11)
+            output.versionName.set("0.1.0-$sha")
+        }
+    }
+}
+
+fun gitShortSha(): String {
+    return try {
+        val process = ProcessBuilder("git", "rev-parse", "--short=7", "HEAD")
+            .directory(rootProject.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText().trim()
+        if (process.waitFor() == 0 && output.matches(Regex("[0-9a-fA-F]{7,40}"))) {
+            output.take(7)
+        } else {
+            "unknown"
+        }
+    } catch (_: Exception) {
+        "unknown"
+    }
 }
 
 tasks.withType<Test>().configureEach {

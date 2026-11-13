@@ -297,6 +297,63 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun reply_isReadAloudWithoutTappingTheSpeaker() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setPrivacyAccepted(true)
+            history.setAutoRead(true)
+            val speech = RecordingSpeech()
+            val reply = ChatMessage("a1", "assistant", "Chào bạn! Hôm nay thế nào?", 2L)
+            // Offline is the default mode, so the reply comes from the built-in gateway.
+            val replies = CountingGateway(ChatResult.Success(reply))
+            val viewModel = model(history, replies, scripted = replies, speech = speech)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào Asa")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(listOf("Chào bạn! Hôm nay thế nào?"), speech.spoken)
+            // The speaker button still replays the same reply.
+            viewModel.speak("a1")
+            advanceUntilIdle()
+            assertEquals(2, speech.spoken.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun newMessageInterruptsSpeech_andAStopKeepsALateReplyQuiet() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setPrivacyAccepted(true)
+            history.setAutoRead(true)
+            val speech = RecordingSpeech()
+            val gate = CompletableDeferred<Unit>()
+            val gateway = object : CompanionChatGateway {
+                override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                    gate.await()
+                    return ChatResult.Success(ChatMessage("a2", "assistant", "trả lời muộn", 3L))
+                }
+            }
+            val viewModel = model(history, gateway, scripted = gateway, speech = speech)
+            advanceUntilIdle()
+            viewModel.onDraftChange("câu hỏi")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(1, speech.stops)
+            viewModel.stopSpeech()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("trả lời muộn", viewModel.state.value.lines.last().content)
+            assertTrue(speech.spoken.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun deleteHistory_clearsLocalAndSurfacesRemoteFailure() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
@@ -396,13 +453,14 @@ class ChatViewModelTest {
         scripted: CompanionChatGateway? = null,
         loaded: CompanionContext = context,
         onStop: () -> Unit = {},
+        speech: SpeechEngine? = null,
     ): ChatViewModel {
         var next = 0
         return ChatViewModel(
             history = history,
             contextLoader = ChatContextLoader { loaded },
             gateway = gateway,
-            speech = object : SpeechEngine {
+            speech = speech ?: object : SpeechEngine {
                 override suspend fun speak(text: String): SpeechResult = SpeechResult.Success
                 override fun stop() = onStop()
             },
@@ -426,5 +484,19 @@ private class CountingGateway(
     override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
         calls += 1
         return result
+    }
+}
+
+private class RecordingSpeech : SpeechEngine {
+    val spoken = ArrayList<String>()
+    var stops = 0
+
+    override suspend fun speak(text: String): SpeechResult {
+        spoken += text
+        return SpeechResult.Success
+    }
+
+    override fun stop() {
+        stops += 1
     }
 }

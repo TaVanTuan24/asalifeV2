@@ -26,3 +26,12 @@ The design system bundles Be Vietnam Pro 400, 500, and 600. Copyright Be Vietnam
 | Source license and provenance | `third_party/fonts/be-vietnam-pro/OFL.txt`, `third_party/fonts/be-vietnam-pro/SOURCE.md` |
 | Runtime license | `shared/src/commonMain/composeResources/files/licenses/be_vietnam_pro/OFL.txt` |
 | Runtime fonts | `shared/src/commonMain/composeResources/font/be_vietnam_pro_regular.ttf`, `be_vietnam_pro_medium.ttf`, `be_vietnam_pro_semibold.ttf` |
+
+## Offline Ami voice pack
+
+The optional on-device voice downloads official VieNeu-TTS-v3-Turbo ONNX weights
+and MOSS-Audio-Tokenizer-Nano-ONNX decode artifacts. Both are Apache-2.0.
+The pinned file list, checksums, and license notes live in
+`androidApp/src/main/assets/ami/pack_manifest.json`. The pack itself is not
+inside the APK. Settings explains the fallback to the system voice. See
+`docs/ami-offline-voice.md`.

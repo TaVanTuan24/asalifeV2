@@ -279,6 +279,21 @@ fun SettingsScreen(
     onThemeChoice: (AsaThemeChoice) -> Unit = {},
     saveFailed: Boolean = false,
     appVersion: String = "",
+    ami: AmiVoiceUiState? = null,
+    onAmiWifiOnly: (Boolean) -> Unit = {},
+    onAmiDownload: () -> Unit = {},
+    onAmiPause: () -> Unit = {},
+    onAmiResume: () -> Unit = {},
+    onAmiCancel: () -> Unit = {},
+    onAmiDelete: () -> Unit = {},
+    onAmiVoice: (AmiVoiceChoice) -> Unit = {},
+    onAmiSource: (String) -> Unit = {},
+    onAmiBenchmark: () -> Unit = {},
+    onAmiPreload: () -> Unit = {},
+    onAmiQuality: (AmiVoiceQuality) -> Unit = {},
+    onAmiFastDownload: () -> Unit = {},
+    onAmiFastCancel: () -> Unit = {},
+    onAmiFastDelete: () -> Unit = {},
 ) {
     val backLabel = stringResource(Res.string.back)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("settings_root")) {
@@ -371,6 +386,25 @@ fun SettingsScreen(
             Group(Res.string.wp6_group_sound, "settings_sound_heading") {
                 ToggleRow(Res.string.wp6_sound_effects, soundEnabled, "settings_sound", onSoundChange)
                 if (chat != null) ToggleRow(Res.string.wp6_auto_read, chat.autoRead, "settings_chat_auto_read", onChatAutoRead)
+                if (ami != null) {
+                    AmiVoiceSettingsSection(
+                        state = ami,
+                        onWifiOnly = onAmiWifiOnly,
+                        onDownload = onAmiDownload,
+                        onPause = onAmiPause,
+                        onResume = onAmiResume,
+                        onCancel = onAmiCancel,
+                        onDelete = onAmiDelete,
+                        onVoice = onAmiVoice,
+                        onSourceTemplate = onAmiSource,
+                        onBenchmark = onAmiBenchmark,
+                        onPreload = onAmiPreload,
+                        onQuality = onAmiQuality,
+                        onFastDownload = onAmiFastDownload,
+                        onFastCancel = onAmiFastCancel,
+                        onFastDelete = onAmiFastDelete,
+                    )
+                }
             }
             if (nudgesEnabled != null) {
                 Group(Res.string.wp6_group_nudges, "settings_nudges_heading") {
@@ -455,7 +489,7 @@ private fun Note(text: org.jetbrains.compose.resources.StringResource, modifier:
 
 /** A real switch: its state always comes from the caller's stored value. */
 @Composable
-private fun ToggleRow(
+internal fun ToggleRow(
     label: org.jetbrains.compose.resources.StringResource,
     checked: Boolean,
     tag: String,

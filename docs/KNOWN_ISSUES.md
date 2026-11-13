@@ -235,6 +235,15 @@ The 8-person study (§7.15) has a protocol in [`ACCEPTANCE_UIUX_V2.md`](ACCEPTAN
 
 Final UI/UX V2 acceptance is **PENDING** until those results exist.
 
+## Giọng Asa trên máy (PR #21 and #22, merged 2026-11-13)
+
+- **APK size:** release-unsigned grew from 26.1 MiB to 98.2 MiB, and debug from 31.8 MiB to 103.5 MiB. Almost all of it is `libonnxruntime.so`: 38.9 MiB for x86_64 and 32.6 MiB for arm64, stored uncompressed. An arm64-only build (ABI split) would add about 33 MiB instead of 72 MiB.
+- **Emulator:**
+  - Cài đặt › Âm thanh shows the Giọng Asa block under "Tự đọc tin nhắn từ Asa". Auto-read stays off, nothing downloads by itself, and there was no crash.
+  - "Nguồn gói (kiểm thử)" appears only in debug builds.
+- **Not tested here:** downloading the 497 MB pack from Google Drive, speech quality and speed, and memory use on a real phone. These come from the PR authors' phone runs and are not re-checked.
+- **Kept from V2:** auto-read is off for new users. The branch's change that turned it on for everyone was not merged.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
