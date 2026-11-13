@@ -39,6 +39,17 @@ android {
         buildConfigField("boolean", "LIVE2D_PREFER_ASA", preferAsa.toString())
     }
 
+    // One APK per ABI: libonnxruntime.so alone is ~33 MiB (arm64) / ~39 MiB (x86_64).
+    // The universal APK keeps both ABIs and is what checkApkContents* inspect.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -238,12 +249,12 @@ fun registerApkCheck(taskName: String, apkRelative: String, assembleTask: String
 
 registerApkCheck(
     "checkApkContents",
-    "outputs/apk/debug/androidApp-debug.apk",
+    "outputs/apk/debug/androidApp-universal-debug.apk",
     "assembleDebug",
 )
 registerApkCheck(
     "checkApkContentsRelease",
-    "outputs/apk/release/androidApp-release-unsigned.apk",
+    "outputs/apk/release/androidApp-universal-release-unsigned.apk",
     "assembleRelease",
 )
 
