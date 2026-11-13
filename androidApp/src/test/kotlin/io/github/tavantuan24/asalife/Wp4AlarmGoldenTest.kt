@@ -26,6 +26,7 @@ import io.github.tavantuan24.asalife.fixtures.wp4AlarmInvalid
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmNumeric
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsEmpty
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsLimited
+import io.github.tavantuan24.asalife.fixtures.wp9AlarmsSilent
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsReady
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,7 @@ class Wp4AlarmGoldenTest {
                 list(viewport, dark, scale, "alarms_limited", wp4AlarmsLimited(), "alarm_status_toggle")
                 list(viewport, dark, scale, "capabilities_expanded", wp4AlarmsLimited(), "open_fullscreen_consent", click = "alarm_status_toggle")
             }
+            list(viewport, dark, scale, "alarms_silent", wp9AlarmsSilent(), "alarm_silent_fix")
         }
     }
 
@@ -90,6 +92,11 @@ class Wp4AlarmGoldenTest {
         bothSizesThemes { viewport, dark, scale ->
             composeRule.captureWp4(viewport, dark, scale, "exact_consent", "top", "consent_decline") {
                 ExactAlarmConsentScreen({}, {}, {}, Modifier.fillMaxSize())
+            }
+            if (scale >= 2f) {
+                composeRule.captureWp4(viewport, dark, scale, "exact_consent_silent", "top", "consent_decline") {
+                    ExactAlarmConsentScreen({}, {}, {}, Modifier.fillMaxSize(), notificationsEnabled = false)
+                }
             }
             if (scale >= 2f) {
                 composeRule.captureWp4(viewport, dark, scale, "fullscreen_consent", "top", "fullscreen_decline") {

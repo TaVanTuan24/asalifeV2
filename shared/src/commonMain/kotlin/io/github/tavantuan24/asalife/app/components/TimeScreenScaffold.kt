@@ -152,6 +152,7 @@ private fun TimeScreenActions(
 ) {
     Column(
         modifier
+            .testTag("time_actions")
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()

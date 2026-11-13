@@ -103,6 +103,7 @@ fun AlarmsRoute(
             onDecline = viewModel::declineExact,
             onBack = viewModel::requestBack,
             modifier = modifier,
+            notificationsEnabled = state.permissions.notificationsEnabled,
         )
         AlarmPage.FULL_SCREEN_CONSENT -> FullScreenIntentConsentScreen(
             onAllow = viewModel::allowFullScreen,

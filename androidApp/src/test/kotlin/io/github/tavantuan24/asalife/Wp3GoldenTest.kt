@@ -298,6 +298,8 @@ private fun AlarmSample() {
         state = AlarmsUiState(
             loading = false,
             alarms = listOf(AlarmRowUi("wp3-wed", "Dậy", "07:00", "Mỗi ngày", true, "07:00 ngày mai")),
+            // Limited, not silent: this sample is about layout, not the both-denied warning.
+            permissions = io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot(notificationsEnabled = true),
         ),
         onBack = {},
         onAdd = {},
