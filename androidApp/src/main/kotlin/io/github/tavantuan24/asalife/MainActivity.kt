@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.alarm.AlarmRingingNow
 import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
@@ -113,6 +114,16 @@ class MainActivity : ComponentActivity() {
         }
         timeChanges?.register()
         app.realContainerOrNull()?.preloadAmiSessions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A ring whose notification is hidden (notifications off) can only be stopped from the ringing screen.
+        // Posted: starting another activity while this one is still resuming crashed the framework on API 37.
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            AlarmRingingNow.current()?.let { ring -> runCatching { startActivity(AlarmRingingNow.ringingScreen(this, ring)) } }
+        }
     }
 
     override fun onStop() {

@@ -71,9 +71,12 @@ class AlarmOnboardingPriorityTest {
             )?.phase
         }
         assertEquals(AlarmPhase.RINGING, ringing)
+        AlarmRingingNow.set(prepared.first, prepared.second)
         val started = mutableListOf<Intent>()
         scenario.onActivity { activity ->
             clickTag(activity, "dismiss_alarm")
+            // Tắt clears the open-ring marker at once, so going back to the app does not reopen this screen.
+            assertEquals(null, AlarmRingingNow.current())
             started += generateSequence { shadowOf(activity).nextStartedService }.toList()
         }
         shadowOf(Looper.getMainLooper()).idle()
