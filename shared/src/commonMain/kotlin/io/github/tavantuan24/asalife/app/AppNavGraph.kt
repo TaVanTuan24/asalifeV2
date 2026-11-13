@@ -47,6 +47,7 @@ import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.home.HomeSummaryViewModel
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
@@ -264,6 +265,17 @@ fun AppNavGraph(
                         viewModel.onPause()
                     }
                 }
+                // Auto-read stops when Asa's chat is no longer on screen.
+                DisposableEffect(lifecycle, chatViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) chatViewModel.stopSpeech()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        chatViewModel.stopSpeech()
+                    }
+                }
                 val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = entry, key = "wp3.dailyQuests") {
                     dailyQuestsViewModel(container)
                 }
@@ -420,6 +432,12 @@ fun AppNavGraph(
                     container.characterRenderer.isAvailable()
                 }
                 val live2dModelName = container.characterRenderer.preferredModel()?.displayName
+                val amiSettings = container.amiVoice
+                val amiState = if (amiSettings == null) {
+                    null
+                } else {
+                    amiSettings.state.collectAsStateWithLifecycle().value
+                }
                 val chatSettings = chatState?.let { state ->
                     SettingsChatState(
                         autoRead = state.autoRead,
@@ -457,6 +475,21 @@ fun AppNavGraph(
                         onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         appVersion = container.appVersion,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -506,6 +539,21 @@ fun AppNavGraph(
                         onThemeChoice = viewModel::setThemeChoice,
                         saveFailed = saveFailed,
                         appVersion = container.appVersion,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
                 }
                 }

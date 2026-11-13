@@ -5,7 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,15 +62,42 @@ internal fun Live2DStageHost(
         return
     }
     val mainThread = remember { Handler(Looper.getMainLooper()) }
+    // Back from Settings: the kept stage gets a new window and needs a frame or
+    // two before GL pixels show. Until then its last frame covers it, so Asa
+    // never blinks out. Cleared by the first GL frame on screen (or 1.5 s).
+    val cover = remember {
+        mutableStateOf(
+            if (stageFactory == null) Live2DStageCache.takeSnapshot(context, model.modelJsonAssetPath)?.asImageBitmap() else null,
+        )
+    }
+    if (cover.value != null) {
+        LaunchedEffect(Unit) {
+            delay(COVER_TIMEOUT_MS)
+            cover.value = null
+        }
+    }
+    Box(modifier) {
     AndroidView(
-        modifier = modifier.testTag("live2d_stage"),
+        modifier = Modifier.fillMaxSize().testTag("live2d_stage"),
         factory = { viewContext ->
             var observer: LifecycleEventObserver? = null
             var stage: Live2DTextureView? = null
             try {
                 val custom = stageFactory
+                val kept = if (custom == null) Live2DStageCache.take(viewContext, model.modelJsonAssetPath) else null
                 if (custom != null) {
                     custom(viewContext)
+                } else if (kept != null) {
+                    stage = kept
+                    if (cover.value != null) kept.onFrameShown = { cover.value = null }
+                    kept.setOnTap { reportTap.value.invoke() }
+                    kept.failureListener = { reportFailure.value.invoke() }
+                    val attached = stageObserver(kept, context, model.modelJsonAssetPath)
+                    observer = attached
+                    kept.lifecycleObserver = attached
+                    lifecycle.addObserver(attached)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) kept.onResume() else kept.onPause()
+                    kept
                 } else {
                     val created = Live2DTextureView(viewContext)
                     stage = created
@@ -74,29 +108,25 @@ internal fun Live2DStageHost(
                         modelJsonPath = model.modelJsonAssetPath,
                         onFailed = {
                             mainThread.post {
-                                if (renderer?.isShuttingDown() != true) reportFailure.value.invoke()
+                                if (renderer?.isShuttingDown() != true) created.failureListener()
                             }
                         },
                     )
                     renderer = bound
+                    created.failureListener = { reportFailure.value.invoke() }
                     created.bind(bound) { reportTap.value.invoke() }
                     created.layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-                    val attached = LifecycleEventObserver { _, event ->
-                        when (event) {
-                            Lifecycle.Event.ON_PAUSE -> created.onPause()
-                            Lifecycle.Event.ON_RESUME -> created.onResume()
-                            else -> Unit
-                        }
-                    }
+                    val attached = stageObserver(created, context, model.modelJsonAssetPath)
                     observer = attached
                     created.lifecycleObserver = attached
                     lifecycle.addObserver(attached)
                     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                         created.onPause()
                     }
+                    Live2DStageCache.adopt(created, viewContext, model.modelJsonAssetPath)
                     created
                 }
             } catch (error: CancellationException) {
@@ -120,13 +150,49 @@ internal fun Live2DStageHost(
         },
         onRelease = { view ->
             if (view is Live2DTextureView) {
-                view.beginShutdown()
                 view.lifecycleObserver?.let { lifecycle.removeObserver(it) }
-                view.shutdownAndWait()
+                view.lifecycleObserver = null
+                view.onFrameShown = null
+                if (!Live2DStageCache.park(view)) {
+                    view.beginShutdown()
+                    view.shutdownAndWait()
+                }
             }
         },
     )
+    cover.value?.let { frame ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .testTag("live2d_cover")
+                .drawBehind {
+                    drawImage(frame, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                },
+        )
+    }
+    }
 }
+
+/**
+ * Pauses and resumes the stage with Home. On pause (leaving Home, while the
+ * stage is still on screen) the current frame is kept for the cover above.
+ */
+private fun stageObserver(view: Live2DTextureView, context: Context, path: String) =
+    LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_PAUSE -> {
+                Live2DStageCache.keepSnapshot(view, context, path)
+                view.onPause()
+            }
+            Lifecycle.Event.ON_RESUME -> {
+                Live2DStageCache.dropSnapshot()
+                view.onResume()
+            }
+            else -> Unit
+        }
+    }
+
+private const val COVER_TIMEOUT_MS = 1_500L
 
 private fun releaseFailedStage(
     lifecycle: Lifecycle,
@@ -135,6 +201,11 @@ private fun releaseFailedStage(
 ) {
     observer?.let { runCatching { lifecycle.removeObserver(it) } }
     stage?.let { failing ->
+        if (Live2DStageCache.isHolding(failing)) {
+            runCatching { Live2DStageCache.release() }
+            return
+        }
+        failing.retained = false
         runCatching { failing.beginShutdown() }
         runCatching { failing.shutdownAndWait() }
     }
