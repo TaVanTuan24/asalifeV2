@@ -237,7 +237,14 @@ Final UI/UX V2 acceptance is **PENDING** until those results exist.
 
 ## Giọng Asa trên máy (PR #21 and #22, merged 2026-11-13)
 
-- **APK size:** release-unsigned grew from 26.1 MiB to 98.2 MiB, and debug from 31.8 MiB to 103.5 MiB. Almost all of it is `libonnxruntime.so`: 38.9 MiB for x86_64 and 32.6 MiB for arm64, stored uncompressed. An arm64-only build (ABI split) would add about 33 MiB instead of 72 MiB.
+- **APK size:** release-unsigned grew from 26.1 MiB to 98.2 MiB, and debug from 31.8 MiB to 103.5 MiB. Almost all of it is `libonnxruntime.so`: 38.9 MiB for x86_64 and 32.6 MiB for arm64, stored uncompressed.
+- **ABI split (2026-11-13):** the build now makes one APK per ABI plus a universal APK (`splits.abi`, compression unchanged). Install the arm64 APK on a phone and the x86_64 APK on the emulator. `checkApkContents*` and `verify.sh` look at the universal APK, which still holds both ABIs.
+
+  | APK | release-unsigned | debug |
+  |---|---|---|
+  | arm64-v8a | 57.8 MiB | 63.2 MiB |
+  | x86_64 | 64.0 MiB | 69.4 MiB |
+  | universal | 98.2 MiB | 103.5 MiB |
 - **Emulator:**
   - Cài đặt › Âm thanh shows the Giọng Asa block under "Tự đọc tin nhắn từ Asa". Auto-read stays off, nothing downloads by itself, and there was no crash.
   - "Nguồn gói (kiểm thử)" appears only in debug builds.
