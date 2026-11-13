@@ -1,0 +1,8 @@
+SKIRT lift delta(normalised)=0.0028393269,-0.15915884 before=Bounds[x0=277.0799, y0=523.33704, x1=559.3501, y1=738.4325] after=Bounds[x0=277.17947, y0=418.35468, x1=559.32007, y1=633.4901]
+AFFINE 28_thigh_extension canvas->Lower Body Warp residual=0.004152406276437032
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=25
+OVERLAY 28_thigh_extension parent=Warp4 vis=true drawOrder=499 formOrders=[499] render=? index=24 verts=60 tris=90 base=Bounds[x0=0.20790362, y0=0.08869514, x1=0.8138536, y1=0.23043483] eval=Bounds[x0=328.3581, y0=558.7893, x1=512.5872, y1=653.32806] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[] crop=328,560 182x92
+AFFINE 27_skirt_front_panel canvas->Breath residual=1.884864366154897E-7
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=26
+OVERLAY 27_skirt_front_panel parent=Warp3 vis=true drawOrder=501 formOrders=[501] render=? index=25 verts=55 tris=80 base=Bounds[x0=0.45149422, y0=0.64198583, x1=0.5564312, y1=0.97509336] eval=Bounds[x0=398.99997, y0=422.99994, x1=445.0, y1=578.00006] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[] crop=399,423 46x155
+OK

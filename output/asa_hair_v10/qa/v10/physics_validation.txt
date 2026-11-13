@@ -1,0 +1,8 @@
+idle_01  10.0s final peak L=0.21 R=0.19 tipL=0.25 tipR=0.22 | physics-only peak L=0.09 tipL=0.09 | max 2nd diff 0.012
+idle_02  10.0s final peak L=0.29 R=0.27 tipL=0.32 tipR=0.29 | physics-only peak L=0.13 tipL=0.09 | max 2nd diff 0.015
+look_L    4.5s final peak L=0.71 R=0.70 tipL=0.63 tipR=0.62 | physics-only peak L=0.45 tipL=0.27 | max 2nd diff 0.020
+look_R    4.5s final peak L=0.71 R=0.70 tipL=0.63 tipR=0.62 | physics-only peak L=0.45 tipL=0.27 | max 2nd diff 0.020
+wave      5.8s final peak L=0.27 R=0.25 tipL=0.35 tipR=0.33 | physics-only peak L=0.10 tipL=0.11 | max 2nd diff 0.014
+blink     0.4s final peak L=0.00 R=0.00 tipL=0.00 tipR=0.00 | physics-only peak L=0.00 tipL=0.00 | max 2nd diff 0.000
+step AngleX 0->12: tipL physics peak 1.000, last-second swing 0.0000, final -0.000
+RESULT: PASS (0 errors)

@@ -1,0 +1,4 @@
+AFFINE 26_shoulder_fill canvas->Breath residual=1.884864366154897E-7
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=24
+OVERLAY 26_shoulder_fill parent=Warp3 vis=true drawOrder=501 formOrders=[501] render=? index=23 verts=68 tris=92 base=Bounds[x0=0.22438104, y0=0.14460668, x1=0.78963786, y1=0.31115022] eval=Bounds[x0=297.0, y0=192.0, x1=561.00006, y1=265.00003] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[] crop=297,192 264x73
+OK
