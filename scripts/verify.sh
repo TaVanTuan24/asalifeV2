@@ -51,8 +51,8 @@ preserve_build_evidence() {
   if [[ -d androidApp/build/reports ]]; then
     cp -a androidApp/build/reports/. "$dest/androidApp-reports/" || true
   fi
-  if [[ -f androidApp/build/outputs/apk/debug/androidApp-debug.apk ]]; then
-    cp -a androidApp/build/outputs/apk/debug/androidApp-debug.apk "$dest/apk/"
+  if [[ -f androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk ]]; then
+    cp -a androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk "$dest/apk/"
   fi
 }
 
@@ -122,7 +122,7 @@ echo "LIVE2D CORE: PRESENT"
 echo "Running build, server tests, Android lint, and debug assemble"
 ./gradlew --no-daemon build :server:test :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
 preserve_build_evidence
-if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-debug.apk ]]; then
+if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk ]]; then
   echo "Debug APK was not produced" >&2
   exit 1
 fi
