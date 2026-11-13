@@ -6,7 +6,7 @@ import android.content.Intent
 /**
  * The ring this process is playing right now. With notifications off the ring
  * notification is hidden, so opening the app is the only way to reach the
- * ringing screen; [MainActivity] reads this on start and opens it.
+ * ringing screen; [MainActivity] reads this on resume and opens it.
  */
 internal object AlarmRingingNow {
     data class Ring(val alarmId: String, val scheduledAt: Long)
