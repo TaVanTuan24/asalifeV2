@@ -837,6 +837,8 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|postSwapMarkerReadFailure_
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|localOutputFailure_reportsStorageNotNetwork
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|checksumReadFailure_reportsStorageNotNetwork
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|transportFailure_reportsNetwork
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|controller_persistentMarkerRead_skipsPreloadAndKeepsStorageFailure
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|controller_failedReplacement_keepsRetryUntilRetryCancelOrDelete
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|streamedSlices_arePostProcessedOffTheGenerationThread_inOrder
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|postFailure_failsTheSentenceInsteadOfHanging
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|breakdown_splitsArIntoBackboneAcousticAndHeads
