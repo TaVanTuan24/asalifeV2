@@ -34,14 +34,18 @@ class PackInstaller(
     private val legacyVersions: Set<String> = emptySet(),
     /** Test seam. chmod cannot fail a write when the suite runs as root. */
     private val beforeLocalWrite: (File) -> Unit = {},
+    /** Test seam for a marker or checksum read. chmod cannot fail a read as root. */
+    private val beforeLocalRead: (File) -> Unit = {},
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
+    private val parkedIncoming = File(root, "incoming.bad")
     private val partCountFile = File(root, "backbone.parts")
 
     fun verifiedInstalled(): Boolean {
         val marker = File(installed, READY)
         if (!marker.isFile) return false
+        beforeLocalRead(marker)
         val version = marker.readText()
         if (version != manifest.version && version !in legacyVersions) return false
         return manifest.installedFiles.all { file ->
@@ -72,6 +76,7 @@ class PackInstaller(
 
     fun deleteIncoming() {
         incoming.deleteRecursively()
+        parkedIncoming.deleteRecursively()
         partCountFile.delete()
     }
 
@@ -218,11 +223,21 @@ class PackInstaller(
                 parked.renameTo(installed)
                 return
             }
-            val parkedMarker = File(parked, READY)
-            if (parkedMarker.isFile) parkedMarker.delete()
+            releaseParked(parked)
         } catch (_: IOException) {
             // Leave the backup in place.
         }
+    }
+
+    /** Old pack is restored. Keep the new tree as incoming without READY, or delete it. */
+    private fun releaseParked(parked: File) {
+        if (!parked.exists()) return
+        val marker = File(parked, READY)
+        if (marker.exists() && !marker.delete()) {
+            parked.deleteRecursively()
+            return
+        }
+        if (incoming.exists() || !parked.renameTo(incoming)) parked.deleteRecursively()
     }
 
     private fun removeIncomingReadyFile() {
@@ -274,7 +289,7 @@ class PackInstaller(
             try {
                 if (dest.isFile && dest.length() > item.size) dest.delete()
                 if (dest.isFile && dest.length() == item.size) {
-                    if (PackHashes.sha256(dest) == item.sha256) {
+                    if (hashDownloaded(dest) == item.sha256) {
                         onFileProgress(item.size)
                         return ItemStep.Done(item.size)
                     }
@@ -292,7 +307,7 @@ class PackInstaller(
                     copyBody(response, dest, append = base > 0L, base = base, expected = item.size, control, onFileProgress)
                 }
                 if (dest.length() != item.size) throw IOException("short ${dest.length()} != ${item.size}")
-                if (PackHashes.sha256(dest) != item.sha256) {
+                if (hashDownloaded(dest) != item.sha256) {
                     dest.delete()
                     lastProblem = AmiPackProblem.HASH
                     continue
@@ -302,6 +317,8 @@ class PackInstaller(
                 return if (paused.cancel) ItemStep.Cancelled else ItemStep.Paused
             } catch (html: HtmlBody) {
                 lastProblem = AmiPackProblem.HTML_INTERSTITIAL
+            } catch (_: StorageFault) {
+                return ItemStep.Failed(AmiPackProblem.STORAGE)
             } catch (_: IOException) {
                 lastProblem = AmiPackProblem.NETWORK
             }
@@ -318,7 +335,7 @@ class PackInstaller(
         control: DownloadControl,
         onFileProgress: (Long) -> Unit,
     ) {
-        FileOutputStream(dest, append).use { output ->
+        openLocalOutput(dest, append).use { output ->
             val buffer = ByteArray(chunkBytes)
             val sniff = ByteArrayOutputStream()
             var pendingSniff = true
@@ -334,12 +351,12 @@ class PackInstaller(
                     if (reached) {
                         val prefix = sniff.toByteArray()
                         if (looksLikeHtml(prefix, response.mime)) throw HtmlBody()
-                        output.write(prefix)
+                        writeLocal(output, prefix)
                         written += prefix.size
                         pendingSniff = false
                     }
                 } else {
-                    output.write(buffer, 0, read)
+                    writeLocal(output, buffer, read)
                     written += read
                 }
                 if (written > expected) throw IOException("oversize")
@@ -348,10 +365,31 @@ class PackInstaller(
             if (pendingSniff && sniff.size() > 0) {
                 val prefix = sniff.toByteArray()
                 if (looksLikeHtml(prefix, response.mime)) throw HtmlBody()
-                output.write(prefix)
+                writeLocal(output, prefix)
                 written += prefix.size
                 onFileProgress(written)
             }
+        }
+    }
+
+    private fun hashDownloaded(file: File): String = try {
+        beforeLocalRead(file)
+        PackHashes.sha256(file)
+    } catch (error: IOException) {
+        throw StorageFault(error)
+    }
+
+    private fun openLocalOutput(dest: File, append: Boolean): FileOutputStream = try {
+        FileOutputStream(dest, append)
+    } catch (error: IOException) {
+        throw StorageFault(error)
+    }
+
+    private fun writeLocal(output: FileOutputStream, bytes: ByteArray, length: Int = bytes.size) {
+        try {
+            output.write(bytes, 0, length)
+        } catch (error: IOException) {
+            throw StorageFault(error)
         }
     }
 
@@ -418,6 +456,7 @@ class PackInstaller(
 
     private class ControlStop(val cancel: Boolean) : RuntimeException()
     private class HtmlBody : RuntimeException()
+    private class StorageFault(cause: IOException) : IOException(cause.message, cause)
 
     companion object {
         const val READY = "READY"

@@ -289,6 +289,23 @@ private fun AmiQualityChooser(
         style = MaterialTheme.typography.bodySmall,
     )
     if (state.quality != AmiVoiceQuality.FAST) return
+    val busy = fast.phase == AmiDownloadPhase.DOWNLOADING || fast.phase == AmiDownloadPhase.VERIFYING
+    if (busy) {
+        val fraction = if (fast.bytesTotal <= 0L) 0f else (fast.bytesDone.toFloat() / fast.bytesTotal.toFloat()).coerceIn(0f, 1f)
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().padding(vertical = AsaSpacing.xs).testTag("settings_ami_fast_progress"),
+        )
+        Text(
+            text = if (fast.phase == AmiDownloadPhase.VERIFYING) {
+                stringResource(Res.string.ami_verifying)
+            } else {
+                stringResource(Res.string.ami_progress, formatPackBytes(fast.bytesDone), formatPackBytes(fast.bytesTotal))
+            },
+            modifier = Modifier.testTag("settings_ami_fast_progress_label"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     if (fast.ready) {
         AsaStatusMessage(
             text = stringResource(Res.string.ami_quality_fast_ready),
@@ -313,24 +330,14 @@ private fun AmiQualityChooser(
             onClick = onFastDelete,
             modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_delete"),
         )
+        if (busy) {
+            AsaTextButton(
+                label = stringResource(Res.string.ami_cancel),
+                onClick = onFastCancel,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_cancel"),
+            )
+        }
         return
-    }
-    val busy = fast.phase == AmiDownloadPhase.DOWNLOADING || fast.phase == AmiDownloadPhase.VERIFYING
-    if (busy) {
-        val fraction = if (fast.bytesTotal <= 0L) 0f else (fast.bytesDone.toFloat() / fast.bytesTotal.toFloat()).coerceIn(0f, 1f)
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier.fillMaxWidth().padding(vertical = AsaSpacing.xs).testTag("settings_ami_fast_progress"),
-        )
-        Text(
-            text = if (fast.phase == AmiDownloadPhase.VERIFYING) {
-                stringResource(Res.string.ami_verifying)
-            } else {
-                stringResource(Res.string.ami_progress, formatPackBytes(fast.bytesDone), formatPackBytes(fast.bytesTotal))
-            },
-            modifier = Modifier.testTag("settings_ami_fast_progress_label"),
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
     fast.problem?.let { problem ->
         AsaStatusMessage(

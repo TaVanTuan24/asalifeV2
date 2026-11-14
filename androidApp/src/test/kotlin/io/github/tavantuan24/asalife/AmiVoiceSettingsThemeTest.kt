@@ -215,6 +215,61 @@ class AmiVoiceSettingsThemeTest {
         }
     }
 
+    @Test
+    fun retainedFastRetry_showsProgressAndCancel() {
+        val copy = "Chưa lưu được gói giọng. Kiểm tra dung lượng rồi thử lại."
+        val retained = AmiFastPackUi(
+            ready = true,
+            phase = AmiDownloadPhase.FAILED,
+            bytesTotal = 117_179_199L,
+            approxMegabytes = 112,
+            problem = AmiPackProblem.STORAGE,
+        )
+        val base = amiState(AmiDownloadPhase.READY, ready = true).copy(
+            showQuality = true,
+            quality = AmiVoiceQuality.FAST,
+            fast = retained,
+        )
+        var downloads = 0
+        var cancels = 0
+        fun show(fast: AmiFastPackUi) {
+            composeRule.activity.setContent {
+                AsaV2Theme {
+                    Surface(Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            soundEnabled = true,
+                            onSoundChange = {},
+                            onBack = {},
+                            ami = base.copy(fast = fast),
+                            onAmiFastDownload = { downloads += 1 },
+                            onAmiFastCancel = { cancels += 1 },
+                        )
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+        }
+        show(retained)
+        composeRule.onNodeWithText("Đang dùng Asa nhanh").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(copy).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo().performClick()
+        check(downloads == 1)
+        check(composeRule.onAllNodesWithTag("settings_ami_fast_cancel").fetchSemanticsNodes().isEmpty())
+
+        show(retained.copy(phase = AmiDownloadPhase.DOWNLOADING, problem = null, bytesDone = 30_000_000L))
+        composeRule.onNodeWithText("Đang dùng Asa nhanh").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_progress").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_progress_label").performScrollTo().assertIsDisplayed()
+        check(composeRule.onAllNodesWithTag("settings_ami_fast_download").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_ami_fast_cancel").performScrollTo().performClick()
+        check(cancels == 1)
+
+        show(retained.copy(phase = AmiDownloadPhase.VERIFYING, problem = null, bytesDone = 117_179_199L))
+        composeRule.onNodeWithText("Đang kiểm tra gói…").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_cancel").performScrollTo().assertIsDisplayed()
+        check(composeRule.onAllNodesWithTag("settings_ami_fast_download").fetchSemanticsNodes().isEmpty())
+    }
+
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
         private val profile = UserProfile(
             id = "render",
