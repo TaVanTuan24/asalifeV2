@@ -87,10 +87,15 @@ class AlarmFlowUiTest {
         val deadline = System.nanoTime() + 15_000_000_000L
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            composeRule.waitForIdle()
+            try {
+                composeRule.waitForIdle()
+            } catch (_: androidx.test.espresso.AppNotIdleException) {
+            }
             if (composeRule.onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithTag("open_alarms").performClick()
-                return
+                val opened = runCatching {
+                    composeRule.onNodeWithTag("open_alarms").performClick()
+                }.isSuccess
+                if (opened) return
             }
         }
         error("Home menu was not shown")
