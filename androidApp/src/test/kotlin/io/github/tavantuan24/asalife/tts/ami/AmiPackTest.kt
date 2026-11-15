@@ -11,8 +11,6 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
-import java.nio.file.Files
-import java.nio.file.Path
 import com.sun.net.httpserver.HttpServer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -535,8 +533,9 @@ class AmiPackTest {
         assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
         val before = installedFiles(root)
         val calls = transport.requested.size
-        File(root, "incoming").mkdirs()
-        Files.createSymbolicLink(File(root, "incoming/whole.bin").toPath(), Path.of("/dev/full"))
+        // A directory where whole.bin must be a file fails the output open on every host.
+        // A symlink to /dev/full needs symlink privileges and does not exist on Windows.
+        assertTrue(File(root, "incoming/whole.bin").mkdirs())
         assertEquals(
             InstallResult.Failed(AmiPackProblem.STORAGE),
             installer.install(DownloadControl(), onProgress = { _, _ -> }),
