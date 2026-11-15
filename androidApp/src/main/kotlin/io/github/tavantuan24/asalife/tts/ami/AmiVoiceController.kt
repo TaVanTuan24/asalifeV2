@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.feature.settings.AmiVoiceUiState
 import io.github.tavantuan24.asalife.feature.settings.canStartAmiDownload
 import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +103,8 @@ class AmiVoiceController(
     override val state: StateFlow<AmiVoiceUiState> = _state.asStateFlow()
     private var control = DownloadControl()
     private var job: Job? = null
+    /** Normal-pack failure kept until retry, cancel, or delete. Settings must not replace it with READY. */
+    private var retainedProblem: AmiPackProblem? = null
 
     init {
         publish()
@@ -121,9 +124,10 @@ class AmiVoiceController(
             packBytes = (activeManifest.uploadBytes - activeInstaller.seedableBytes()).coerceAtLeast(0L),
         )
         if (gate != null) {
-            _state.value = snapshot(AmiDownloadPhase.FAILED, gate, activeInstaller.incomingBytes())
+            retainFailure(gate, activeInstaller.incomingBytes())
             return
         }
+        retainedProblem = null
         control = DownloadControl()
         val active = control
         job = scope.launch {
@@ -141,9 +145,9 @@ class AmiVoiceController(
             }
             when (result) {
                 InstallResult.Installed -> publish()
-                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, activeInstaller.incomingBytes())
+                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, readableIncoming())
                 InstallResult.Cancelled -> publish()
-                is InstallResult.Failed -> _state.value = snapshot(AmiDownloadPhase.FAILED, result.problem, activeInstaller.incomingBytes())
+                is InstallResult.Failed -> retainFailure(result.problem, readableIncoming())
             }
         }
     }
@@ -162,6 +166,7 @@ class AmiVoiceController(
         scope.launch {
             running?.join()
             withContext(dispatcher) { activeInstaller.deleteIncoming() }
+            retainedProblem = null
             publish()
         }
     }
@@ -181,12 +186,21 @@ class AmiVoiceController(
             preferences.voice = AmiVoiceChoice.SYSTEM
             preferences.quality = AmiVoiceQuality.NATURAL
             fastUi = AmiFastPackUi()
+            retainedProblem = null
             publish()
         }
     }
 
     override fun selectVoice(choice: AmiVoiceChoice) {
-        if (choice == AmiVoiceChoice.AMI && !activeInstaller.verifiedInstalled()) return
+        if (choice == AmiVoiceChoice.AMI) {
+            val ready = try {
+                activeInstaller.verifiedInstalled()
+            } catch (_: IOException) {
+                keepStorageFailure()
+                return
+            }
+            if (!ready) return
+        }
         preferences.voice = choice
         publish()
         if (choice == AmiVoiceChoice.AMI) preload()
@@ -325,7 +339,13 @@ class AmiVoiceController(
 
     /** Opens the sessions in the background when Ami is the chosen voice, so the first reply is not a cold load. */
     fun preloadIfSelected() {
-        if (preferences.voice == AmiVoiceChoice.AMI && installer.verifiedInstalled()) preload()
+        val ready = try {
+            installer.verifiedInstalled()
+        } catch (_: IOException) {
+            keepStorageFailure()
+            return
+        }
+        if (preferences.voice == AmiVoiceChoice.AMI && ready) preload()
     }
 
     fun close() {
@@ -338,12 +358,33 @@ class AmiVoiceController(
         if (fastPack != null && fastJob?.isActive != true && fastUi.phase != AmiDownloadPhase.FAILED) {
             fastUi = fastSnapshot(null, null, 0L)
         }
-        val ready = activeInstaller.verifiedInstalled()
+        retainedProblem?.let { retained ->
+            val incoming = readableIncoming()
+            val problem = try {
+                activeInstaller.verifiedInstalled()
+                retained
+            } catch (_: IOException) {
+                AmiPackProblem.STORAGE.also { retainedProblem = it }
+            }
+            _state.value = snapshot(AmiDownloadPhase.FAILED, problem, incoming)
+            return
+        }
+        val ready = try {
+            activeInstaller.verifiedInstalled()
+        } catch (_: IOException) {
+            retainFailure(AmiPackProblem.STORAGE, readableIncoming())
+            return
+        }
         if (!ready && preferences.voice == AmiVoiceChoice.AMI) {
             preferences.voice = AmiVoiceChoice.SYSTEM
         }
-        val incoming = activeInstaller.incomingBytes()
-        val corrupt = activeInstaller.installedLooksCorrupt()
+        val incoming = readableIncoming()
+        val corrupt = try {
+            activeInstaller.installedLooksCorrupt()
+        } catch (_: IOException) {
+            retainFailure(AmiPackProblem.STORAGE, incoming)
+            return
+        }
         val phase = when {
             ready -> AmiDownloadPhase.READY
             incoming > 0L -> AmiDownloadPhase.PAUSED
@@ -351,6 +392,23 @@ class AmiVoiceController(
             else -> AmiDownloadPhase.IDLE
         }
         _state.value = snapshot(phase, if (corrupt && !ready) AmiPackProblem.CORRUPT else null, incoming)
+    }
+
+    private fun retainFailure(problem: AmiPackProblem, bytesDone: Long) {
+        retainedProblem = problem
+        _state.value = snapshot(AmiDownloadPhase.FAILED, problem, bytesDone)
+    }
+
+    private fun keepStorageFailure() {
+        if (_state.value.phase != AmiDownloadPhase.FAILED || _state.value.problem != AmiPackProblem.STORAGE) {
+            retainFailure(AmiPackProblem.STORAGE, readableIncoming())
+        }
+    }
+
+    private fun readableIncoming(): Long = try {
+        activeInstaller.incomingBytes()
+    } catch (_: IOException) {
+        0L
     }
 
     private fun snapshot(phaseOverride: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiVoiceUiState {
