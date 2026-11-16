@@ -48,6 +48,22 @@
    "attributionNote": "Tool only. Blender's GPL does not apply to rendered output (blender.org/about/license).",
    "evidence": "sha256 23432b06...0c11 matched blender-4.5.16.sha256",
    "used": "tool"
+  },
+  {
+   "id": "asalife-own-pixel-ai",
+   "name": "AsaHome pixel-art furniture and starter-room styles",
+   "author": "AsaLife project",
+   "url": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02b-pixel-art/tools/asahome-pipeline",
+   "license": "CC0-1.0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "attributionNote": "AI-generated, owned by project. Prompts, tool and date recorded per asset. Project owner may relicense.",
+   "evidence": "Generated 2026-11-16 with GenerateImage; converted by tools/asahome-pipeline/pixelize.py. Floor and wall tiles are procedural pixel art (build_pixel_styles.py), no third-party input.",
+   "used": true,
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "modifications": "Chroma-keyed, downscaled with area filter, quantised to a shared ~50-colour palette, hard-edged alpha, 1 px outline, integer-scaled ×2."
   }
  ],
  "evaluated": [
@@ -83,18 +99,6 @@
   }
  ],
  "assets": [
-  {
-   "assetId": "bed_single_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bedSingle.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_*.webp)"
-  },
   {
    "assetId": "bed_single_mint",
    "kind": "furniture",
@@ -204,18 +208,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.armchair_relax_sky (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "chair_desk_lavender",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/chairDesk.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.chair_desk_lavender (atlases/asahome_furniture_*.webp)"
-  },
-  {
    "assetId": "chair_cushion_pink",
    "kind": "furniture",
    "sourceId": "kenney-furniture-kit",
@@ -250,18 +242,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.bench_cushion_butter (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "desk_wood",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/desk.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "table_round_wood",
@@ -322,18 +302,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.side_table_drawers (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "bookshelf_open",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bookcaseOpen.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bookshelf_open (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "bookshelf_wide",
@@ -480,18 +448,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.lamp_wall (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "plant_potted",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/pottedPlant.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.plant_potted (atlases/asahome_furniture_*.webp)"
-  },
-  {
    "assetId": "plant_small_a",
    "kind": "furniture",
    "sourceId": "kenney-furniture-kit",
@@ -514,18 +470,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.plant_small_b (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "rug_round_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/rugRound.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.rug_round_pink (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "rug_rect_mint",
@@ -696,18 +640,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.mirror_wall (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "floor_wood_cream",
-   "kind": "style",
-   "sourceId": "asalife-own-procedural",
-   "originalAsset": "build_styles.py:floor_wood_cream",
-   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "author": "AsaLife project (generated by tools/asahome-pipeline scripts)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.floor_wood_cream (atlases/asahome_styles_*.webp)"
-  },
-  {
    "assetId": "floor_wood_honey",
    "kind": "style",
    "sourceId": "asalife-own-procedural",
@@ -780,18 +712,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.wall_plain_cream (atlases/asahome_styles_*.webp)"
   },
   {
-   "assetId": "wall_dots_pink",
-   "kind": "style",
-   "sourceId": "asalife-own-procedural",
-   "originalAsset": "build_styles.py:wall_dots_pink",
-   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "author": "AsaLife project (generated by tools/asahome-pipeline scripts)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.wall_dots_pink (atlases/asahome_styles_*.webp)"
-  },
-  {
    "assetId": "wall_stripe_mint",
    "kind": "style",
    "sourceId": "asalife-own-procedural",
@@ -838,6 +758,165 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.wall_brick_peach (atlases/asahome_styles_*.webp)"
+  },
+  {
+   "assetId": "bed_single_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art twin bed, Eastward/Habbo style, exact 2:1 dimetric camera, honey-oak frame, two white pillows, one dusty-pink throw pillow, textured dusty-pink knitted blanket folded back to show white sheets, four short square legs. Warm sunlight from the RIGHT of the frame, soft contact shadow left. Solid magenta #FF00FF background, single object, fully visible, no room. Four unique rotations (r0 foot down-right, r1 foot down-left, r2 headboard in the foreground lower-right, r3 headboard in the foreground lower-left).",
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "notes": ""
+  },
+  {
+   "assetId": "rug_round_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.rug_round_pink (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art round fluffy area rug, Eastward/Habbo style, exact 2:1 dimetric camera, concentric dusty-pink / blush / pale-rose rings, soft tufted texture, slightly darker rim, 2:1 ellipse. Warm sunlight from the RIGHT. Solid magenta #FF00FF background. One frame, aliased to all four rotations.",
+   "rotations": [
+    0
+   ],
+   "notes": ""
+  },
+  {
+   "assetId": "desk_wood",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art empty wooden study desk, Eastward/Habbo style, exact 2:1 dimetric camera, medium-dark oak, four legs, one shallow drawer with a small dark handle, empty top (no laptop, lamp, or plant). Warm sunlight from the RIGHT. Solid magenta #FF00FF background. r1 and r3 are good unique views; r0 and r2 (90-degree narrow-end views) could not be obtained from the generator and are stand-ins with the wrong long-axis.",
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "notes": "r0 and r2 are stand-ins: the generator kept drawing a 2×1 silhouette"
+  },
+  {
+   "assetId": "chair_desk_lavender",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.chair_desk_lavender (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art wooden study chair, Eastward/Habbo style, exact 2:1 dimetric camera, medium-dark oak, ladder back with two slats, flat seat, four tapered legs, stretchers, empty. Warm sunlight from the RIGHT. Solid magenta #FF00FF background. r0 (seat faces down-right) and r1 (seat faces down-left) are good; r2 and r3 (back of the chair in the foreground) could not be obtained and are stand-ins that still show the r0 angle.",
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "notes": "r2 and r3 are stand-ins: the generator would not draw the back of the chair"
+  },
+  {
+   "assetId": "bookshelf_open",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bookshelf_open (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art tall wooden bookcase, Eastward/Habbo style, exact 2:1 dimetric camera, medium-dark walnut-oak, five shelves, colourful book spines, two small storage boxes, a small green plant in a grey-blue pot and a short stack of books on top. Warm sunlight from the RIGHT. Solid magenta #FF00FF background. r0 open shelves down-right; r1 open shelves down-left; r2 and r3 solid back panel toward the camera.",
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "notes": ""
+  },
+  {
+   "assetId": "plant_potted",
+   "kind": "furniture",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "AI-generated, owned by project",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.plant_potted (atlases/asahome_furniture_pixel_*.webp)",
+   "tool": "GenerateImage",
+   "date": "2026-11-16",
+   "prompt": "Detailed isometric pixel-art potted houseplant, Eastward/Habbo style, exact 2:1 dimetric camera, leafy green pointed leaves in a terracotta pot with a saucer. Warm sunlight from the RIGHT, four unique leaf arrangements, light direction held constant. Solid magenta #FF00FF background.",
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "notes": ""
+  },
+  {
+   "assetId": "floor_wood_cream",
+   "kind": "style",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "procedural pixel art (build_pixel_styles.py)",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.floor_wood_cream (atlases/asahome_styles_a.webp)",
+   "tool": "build_pixel_styles.py",
+   "date": "2026-11-16",
+   "prompt": "Procedural warm oak planks, 3 per tile, staggered joints, no AI."
+  },
+  {
+   "assetId": "wall_dots_pink",
+   "kind": "style",
+   "sourceId": "asalife-own-pixel-ai",
+   "originalAsset": "procedural pixel art (build_pixel_styles.py)",
+   "originalUrl": null,
+   "author": "AsaLife project",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.wall_dots_pink (atlases/asahome_styles_a.webp)",
+   "tool": "build_pixel_styles.py",
+   "date": "2026-11-16",
+   "prompt": "Procedural cream plaster + pink wainscot, chair rail and baseboard, no AI."
   }
  ]
 }

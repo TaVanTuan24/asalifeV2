@@ -50,3 +50,19 @@ python3 tools/asahome-pipeline/test_pipeline.py
 ## APK
 Atlases are `.webp` (no PNG anywhere under `asahome/assets`, enforced by the validator), names avoid `_1024`, `master/`,
 `previews/`, `.wav`, so `scripts/check-apk-contents.py` rules hold whether they ship inside the Godot `.pck` or as Android assets.
+
+## Pixel-art pilot (Agent 02b, branch `agent/02b-pixel-art`)
+
+The starter room can use a detailed isometric pixel look (user-chosen style C)
+instead of the Kenney/procedural flat render. See `PIXEL_ART.md`.
+
+```bash
+# rebuild floor + wall tiles, then convert the 6 starter items, pack, validate
+python3 tools/asahome-pipeline/build_pixel_styles.py --out /workspace/asahome-pixel/styles
+python3 tools/asahome-pipeline/pack_pixel_pilot.py
+python3 tools/asahome-pipeline/validate_manifest.py --assets asahome/assets
+```
+
+Logical pixel is 2×2 engine px (tile 64×32 logical, atlas 128×64). Asa sprites
+are not touched. Do not merge this branch without the user's art approval.
+

@@ -1,0 +1,247 @@
+{
+  "name": "asahome-pixel-pilot-v1",
+  "description": "Shared 44-colour palette for AsaHome detailed isometric pixel art. Sampled and curated from the user-approved style-C mockup (Eastward/Habbo-like cozy bedroom, warm sunlight, pink wainscot, honey wood floor).",
+  "scale": {
+    "logical_pixel_px": 1,
+    "logical_tile": [
+      64,
+      32
+    ],
+    "atlas_scale": 2,
+    "engine_tile": [
+      128,
+      64
+    ],
+    "note": "Work at logical 64\u00d732 tiles (half of the 128\u00d764 engine tile). Pack into atlases integer-scaled \u00d72 nearest-neighbour so one logical pixel = 2\u00d72 screen px. Chosen for phone readability at 1080\u00d72400 while staying clearly pixel-art. Engine contract stays 128\u00d764; anchors are stored in atlas pixels."
+  },
+  "transparent": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "chroma_key": [
+    255,
+    0,
+    255
+  ],
+  "outline": [
+    42,
+    26,
+    16
+  ],
+  "colors": [
+    {
+      "hex": "#1A1008",
+      "role": "deep outline / crack"
+    },
+    {
+      "hex": "#2A1A10",
+      "role": "outline"
+    },
+    {
+      "hex": "#3B2418",
+      "role": "dark wood / outline mid"
+    },
+    {
+      "hex": "#4A3020",
+      "role": "walnut shadow"
+    },
+    {
+      "hex": "#5C3C28",
+      "role": "bookshelf body shadow"
+    },
+    {
+      "hex": "#6B3C19",
+      "role": "desk oak shadow"
+    },
+    {
+      "hex": "#7A4A24",
+      "role": "oak mid-dark"
+    },
+    {
+      "hex": "#8B5A30",
+      "role": "oak mid"
+    },
+    {
+      "hex": "#9C6A3C",
+      "role": "floor mid"
+    },
+    {
+      "hex": "#A87547",
+      "role": "floor lit mid"
+    },
+    {
+      "hex": "#B88650",
+      "role": "floor warm"
+    },
+    {
+      "hex": "#C49860",
+      "role": "floor highlight mid"
+    },
+    {
+      "hex": "#D4AA70",
+      "role": "lit plank"
+    },
+    {
+      "hex": "#E0BC88",
+      "role": "sunlit plank"
+    },
+    {
+      "hex": "#E8CFA0",
+      "role": "plank highlight"
+    },
+    {
+      "hex": "#F0DDB8",
+      "role": "plank hot highlight"
+    },
+    {
+      "hex": "#A88454",
+      "role": "bed/chair wood mid"
+    },
+    {
+      "hex": "#C4A06E",
+      "role": "bed wood light"
+    },
+    {
+      "hex": "#D4B888",
+      "role": "bed wood highlight"
+    },
+    {
+      "hex": "#E8D4A8",
+      "role": "pine highlight"
+    },
+    {
+      "hex": "#FBF3E6",
+      "role": "wall cream light"
+    },
+    {
+      "hex": "#F6E8D4",
+      "role": "wall cream"
+    },
+    {
+      "hex": "#EDE0CC",
+      "role": "wall cream mid"
+    },
+    {
+      "hex": "#E0D0B8",
+      "role": "wall cream shadow"
+    },
+    {
+      "hex": "#D4C4A8",
+      "role": "wall corner"
+    },
+    {
+      "hex": "#C8B498",
+      "role": "wall deep shadow"
+    },
+    {
+      "hex": "#FFFCF8",
+      "role": "sheet / rail white"
+    },
+    {
+      "hex": "#F5EDE4",
+      "role": "sheet shadow"
+    },
+    {
+      "hex": "#E8E0D6",
+      "role": "cloth mid"
+    },
+    {
+      "hex": "#FFEEEA",
+      "role": "pink highlight"
+    },
+    {
+      "hex": "#F8D8D4",
+      "role": "pink light"
+    },
+    {
+      "hex": "#F0C4C0",
+      "role": "pink mid-light"
+    },
+    {
+      "hex": "#EAA295",
+      "role": "blanket / wainscot mid"
+    },
+    {
+      "hex": "#E09088",
+      "role": "pink mid"
+    },
+    {
+      "hex": "#D07870",
+      "role": "pink shadow"
+    },
+    {
+      "hex": "#C06860",
+      "role": "pink deep"
+    },
+    {
+      "hex": "#1E3018",
+      "role": "leaf dark"
+    },
+    {
+      "hex": "#2A4A20",
+      "role": "leaf mid-dark"
+    },
+    {
+      "hex": "#3A6B30",
+      "role": "leaf mid"
+    },
+    {
+      "hex": "#4A8C40",
+      "role": "leaf lit"
+    },
+    {
+      "hex": "#6AA858",
+      "role": "leaf highlight"
+    },
+    {
+      "hex": "#8B4A28",
+      "role": "terracotta mid"
+    },
+    {
+      "hex": "#C47848",
+      "role": "terracotta lit"
+    },
+    {
+      "hex": "#3A5A8C",
+      "role": "book blue"
+    },
+    {
+      "hex": "#C45C4C",
+      "role": "book red"
+    },
+    {
+      "hex": "#E8C84A",
+      "role": "book yellow"
+    },
+    {
+      "hex": "#4A7A4A",
+      "role": "book green"
+    },
+    {
+      "hex": "#6A4A8C",
+      "role": "book purple"
+    },
+    {
+      "hex": "#3A2820",
+      "role": "soil / dark pot rim"
+    },
+    {
+      "hex": "#7A8A94",
+      "role": "grey-blue pot mid"
+    },
+    {
+      "hex": "#A8B0B8",
+      "role": "grey-blue pot light"
+    },
+    {
+      "hex": "#5A6570",
+      "role": "grey-blue pot shadow"
+    },
+    {
+      "hex": "#2A2018",
+      "role": "deep wood crack (alias outline)"
+    }
+  ]
+}
