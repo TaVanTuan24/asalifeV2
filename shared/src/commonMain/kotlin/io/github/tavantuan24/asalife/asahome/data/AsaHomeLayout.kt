@@ -60,6 +60,8 @@ data class LayoutResult(
     val rejection: LayoutRejection? = null,
     val upserts: List<PlacementRecord> = emptyList(),
     val removals: List<String> = emptyList(),
+    /** Non-blocking findings for accepted changes, e.g. [HomeGrid.WARNING_BLOCKS_PATH] (ADR-007). */
+    val warnings: List<String> = emptyList(),
 )
 
 /**
@@ -70,6 +72,9 @@ data class LayoutResult(
  */
 fun interface LayoutRuleChecker {
     fun check(context: LayoutCheckContext): LayoutRejection?
+
+    /** Warnings for a change that [check] accepted (never blocks the write). */
+    fun warnings(context: LayoutCheckContext): List<String> = emptyList()
 }
 
 data class LayoutCheckContext(

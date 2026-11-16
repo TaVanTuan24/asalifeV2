@@ -100,6 +100,9 @@ interface FurnitureRepository {
      */
     suspend fun applyLayout(userId: String, change: LayoutChange, checker: LayoutRuleChecker): LayoutResult
 
+    /** Contract §6 entry point for bridge `request.place|move|remove`: [applyLayout] with the authoritative [HomeGrid]. */
+    suspend fun applyLayoutRequest(userId: String, change: LayoutChange): LayoutResult = applyLayout(userId, change, HomeGrid)
+
     /**
      * Corruption guard for `HomeLayoutLoader`: removes the given placements (their copies go back
      * to inventory; inventory quantities are not touched) and bumps the revision once.

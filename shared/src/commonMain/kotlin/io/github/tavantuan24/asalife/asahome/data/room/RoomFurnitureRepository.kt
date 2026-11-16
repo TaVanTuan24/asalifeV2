@@ -144,12 +144,13 @@ class RoomFurnitureRepository(
             placedAt = now,
             updatedAt = now,
         )
-        runChecker(userId, room.first, candidate, item, checker)?.let { return reject(change, revision, it) }
+        val (rejection, warnings) = runChecker(userId, room.first, candidate, item, checker)
+        rejection?.let { return reject(change, revision, it) }
         caller.ensureActive()
         furnitureDao.insertPlacement(candidate.toEntity())
         check(stateDao.bumpRevision(userId, revision, now) == 1) { "Layout revision changed inside the transaction" }
         caller.ensureActive()
-        return LayoutResult(change.operationId, accepted = true, revision = revision + 1, upserts = listOf(candidate))
+        return LayoutResult(change.operationId, accepted = true, revision = revision + 1, upserts = listOf(candidate), warnings = warnings)
     }
 
     private suspend fun move(
@@ -175,12 +176,13 @@ class RoomFurnitureRepository(
             ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_ROOM)
         if (!item.allowsRotation(change.rotation)) return reject(change, revision, LayoutRejectReason.ROTATION_UNSUPPORTED)
         val candidate = existing.copy(gridX = change.x, gridY = change.y, rotation = change.rotation, updatedAt = now)
-        runChecker(userId, room.first, candidate, item, checker)?.let { return reject(change, revision, it) }
+        val (rejection, warnings) = runChecker(userId, room.first, candidate, item, checker)
+        rejection?.let { return reject(change, revision, it) }
         caller.ensureActive()
         check(furnitureDao.movePlacement(userId, existing.id, change.x, change.y, change.rotation, now) == 1)
         check(stateDao.bumpRevision(userId, revision, now) == 1) { "Layout revision changed inside the transaction" }
         caller.ensureActive()
-        return LayoutResult(change.operationId, accepted = true, revision = revision + 1, upserts = listOf(candidate))
+        return LayoutResult(change.operationId, accepted = true, revision = revision + 1, upserts = listOf(candidate), warnings = warnings)
     }
 
     private suspend fun remove(
@@ -285,13 +287,15 @@ class RoomFurnitureRepository(
         candidate: PlacementRecord,
         item: FurnitureRecord,
         checker: LayoutRuleChecker,
-    ): LayoutRejection? {
+    ): Pair<LayoutRejection?, List<String>> {
         val others = furnitureDao.placementsInRoom(userId, room.houseId, room.roomId)
             .map { it.toRecord() }
             .filter { it.id != candidate.id }
         val ids = (others.map { it.furnitureId } + item.id).toSet()
         val defs = catalog.furniture().filter { it.id in ids }.associate { it.id to it.toRecord() }
-        return checker.check(LayoutCheckContext(room, candidate, item, others, defs))
+        val context = LayoutCheckContext(room, candidate, item, others, defs)
+        val rejection = checker.check(context)
+        return rejection to (if (rejection == null) checker.warnings(context) else emptyList())
     }
 
     private fun toInventory(rows: List<FurnitureInventoryEntity>, placedIds: List<String>): List<FurnitureInventoryRecord> {
