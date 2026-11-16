@@ -11,7 +11,7 @@ import io.github.tavantuan24.asalife.asahome.data.room.RoomAsaHomeIntegrityCheck
 import io.github.tavantuan24.asalife.asahome.data.room.RoomFurnitureRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomePurchaseRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomeRepository
-import io.github.tavantuan24.asalife.asahome.placement.PlacementLayoutChecker
+import io.github.tavantuan24.asalife.asahome.projects.ExpandedRoomLayoutChecker
 import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
@@ -116,9 +116,9 @@ class AsaHomeEconomyRoomIntegrationTest {
         val selected = assertIs<SelectHouseResult.Selected>(selectHouse(userId, "cozy_studio", "studio_balcony"))
         assertEquals("studio_balcony", selected.state.activeRoomId)
 
-        // Layout write path with the economy placement rules as the geometry checker.
+        // Layout write path: authoritative HomeGrid, wrapped so completed expansions count.
         val state = loader.load(userId)
-        val checker = PlacementLayoutChecker(catalog, state.completedProjectIds)
+        val checker = ExpandedRoomLayoutChecker(catalog, state.completedProjectIds)
         val placed = furniture.applyLayout(
             userId,
             LayoutChange.Place(op(), selected.state.layoutRevision, "chair_wood_pastel", "studio_balcony", 2, 1, 0),

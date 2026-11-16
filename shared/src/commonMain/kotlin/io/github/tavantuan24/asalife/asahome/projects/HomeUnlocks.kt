@@ -4,12 +4,19 @@ import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
 import io.github.tavantuan24.asalife.asahome.catalog.RoomDef
 import io.github.tavantuan24.asalife.asahome.catalog.StyleDef
 import io.github.tavantuan24.asalife.asahome.catalog.StyleSurface
-import io.github.tavantuan24.asalife.asahome.placement.RoomGrid
 
 /**
  * Everything renovation projects change, derived purely from the catalog and the set of completed
  * project ids (schema `asahome_projects.status = COMPLETED`). No extra tables or writes.
  */
+/** Effective room size after expansion projects (blocked/door tiles never move). */
+data class RoomGrid(
+    val width: Int,
+    val height: Int,
+    val blocked: Set<io.github.tavantuan24.asalife.asahome.catalog.GridPos> = emptySet(),
+    val doors: Set<io.github.tavantuan24.asalife.asahome.catalog.GridPos> = emptySet(),
+)
+
 class HomeUnlocks(private val catalog: HomeCatalog, completedProjectIds: Set<String>) {
     private val completed: List<ProjectDef> = completedProjectIds.mapNotNull { catalog.project(it) }
 

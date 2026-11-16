@@ -8,7 +8,7 @@ import io.github.tavantuan24.asalife.asahome.data.GridCell
 import io.github.tavantuan24.asalife.asahome.data.LayoutCheckContext
 import io.github.tavantuan24.asalife.asahome.data.LayoutRejectReason
 import io.github.tavantuan24.asalife.asahome.data.PlacementRecord
-import io.github.tavantuan24.asalife.asahome.placement.PlacementLayoutChecker
+import io.github.tavantuan24.asalife.asahome.projects.ExpandedRoomLayoutChecker
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -53,8 +53,8 @@ class PersistenceAdaptersTest {
     )
 
     @Test
-    fun layoutChecker_mapsRulesToContractReasons_andUsesExpandedRooms() {
-        val base = PlacementLayoutChecker(catalog, emptySet())
+    fun expandedChecker_delegatesToHomeGrid_withTheExpandedRoomSize() {
+        val base = ExpandedRoomLayoutChecker(catalog, emptySet())
         assertNull(base.check(context(placement("a", "chair_wood_pastel", 2, 2))))
         assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, base.check(context(placement("a", "chair_wood_pastel", 7, 7)))?.reason)
         assertEquals(
@@ -63,7 +63,7 @@ class PersistenceAdaptersTest {
         )
         assertEquals(LayoutRejectReason.ROTATION_UNSUPPORTED, base.check(context(placement("a", "rug_round_pink", 1, 1, rot = 2)))?.reason)
         // After "expand_room:starter_main" (6x6 -> 8x8) the same tile is valid although the persisted row is still 6x6.
-        val expanded = PlacementLayoutChecker(catalog, setOf("expand_room:starter_main"))
+        val expanded = ExpandedRoomLayoutChecker(catalog, setOf("expand_room:starter_main"))
         assertNull(expanded.check(context(placement("a", "chair_wood_pastel", 7, 7))))
     }
 }
