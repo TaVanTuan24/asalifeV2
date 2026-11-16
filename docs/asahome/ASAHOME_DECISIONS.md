@@ -86,6 +86,15 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - Not added: `RoomDef.windows`. Windows are WALL-layer furniture (ADR-010/014), not room geometry.
 - Implementation: host `AsaHomeHostSession` (shared/commonMain `asahome.bridge`), engine `editor_session.gd` / `asa_controller.gd`. Tests: `AsaHomeHostSessionTest` (shared androidHostTest).
 
+## ADR-016 Starter furniture grant + read-only balance in the room — ACCEPTED (Orchestrator 2026-11-16, device feedback t258)
+- Context: on the POCO F5 the Starter Room opened empty ("Mình test thử chỉ thấy hình này"). No catalog item is free or flagged as starter (all prices are placeholders, Q3), and the engine had no balance or navigation of its own.
+- Decision (starter items): `StarterFurnishing` grants once, free, through `FurnitureRepository.grantFree(userId, "asahome_starter_furniture_v1", …)`: `bed_single_pink`, `rug_round_pink`, `table_coffee_wood`, `sofa_pink`, `bookshelf_open`, `lamp_round_floor`, `plant_potted` (1 each). There is **no wallet row and no `asahome_purchases` row**; idempotency is the grant's `asahome_meta` key `grant:<userId>:asahome_starter_furniture_v1`. If the Starter Room is active and empty at grant time, the items are placed through `applyLayoutRequest` with `ExpansionRoomGeometry` (same validation, revision bump and persistence as a player edit; layout checked to give no `blocks_path` warning). Otherwise they stay in inventory. Runs from `AsaHomeFeature.ensureReady()` after the seeder, for new users and for existing users (seeded before this ADR) on the next open. A failure never blocks AsaHome.
+- Limitation: if the process dies between the grant and the placements, the items stay in inventory (the grant is not repeated).
+- Decision (balance): `host.hello.coins?` and `scene.load.coins?` (optional, read-only display value, API_CONTRACT §4 already allowed it in `host.hello`). The engine shows it in the in-room HUD; it still cannot spend or grant anything (ADR-001/002 unchanged). The engine sends `request.resync {reason:"resumed"}` after returning from a pause (e.g. the AsaLife shop) to refresh balance, inventory and layout.
+- In-room HUD navigation uses the existing `event.ui` actions: `EXIT` ("‹ Về", the engine then quits its activity/process), `OPEN_SHOP` ("Cửa hàng"), `OPEN_INVENTORY` ("Kho đồ").
+- Economy: the user may still change the starter set or turn it into a purchase (Q3); changing it needs a new grant id.
+- Tests: `StarterFurnishingTest` (shared androidHostTest), `AsaHomeHostSessionTest`, engine `test_room_hud.gd`.
+
 ## Open questions for the user (via Orchestrator)
 
 - Q1 Renderer/APK size: **answered t257 — Godot, +73 MB accepted.**
