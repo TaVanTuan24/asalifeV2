@@ -30,6 +30,16 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 - Release: `assembleRelease` succeeded (unsigned arm64 140.5 MB).
 - `scripts/required-tests.txt`: +18 AsaHome tests; shared floor 478 → 581.
 
+## Device feedback round 1 (vc15 on POCO F5, t258: empty room at ~40% width)
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| F1-01 | Camera: fit room with 8% margin, centred, slightly low in portrait; re-fit on viewport resize until the player pans/zooms; pinch/pan clamped (+margin) | DONE (engine tests) / device NOT TESTED | `test_camera_fit.gd`; box capture `room_default.png` at 1080x2400 shows the room at 84% width. Root cause on device not confirmed (box rendering already filled the width); debug builds log `ASAHOME camera fit view=… zoom=…` to logcat |
+| F1-02 | Starter furniture (ADR-016): 7 free items, placed through `applyLayoutRequest`, idempotent, no wallet row | DONE | `StarterFurnishingTest` 4/4 |
+| F1-03 | In-room HUD: "‹ Về", "Cửa hàng", "Kho đồ", "Số dư: N xu", FPS label (debug) ; resync after resume | DONE (engine tests) / device NOT TESTED | `test_room_hud.gd` |
+| F1-04 | Asa walk speed 2.2 → 1.2 tiles/s (user decision) | DONE | `asa_character.gd`, sprite spec §1.2/§2.2 |
+| F1-05 | Asa preview sprites behind a debug toggle | NOT DONE (skipped; art direction changing, separate pilot) | |
+
 ## Not done / open
 
 | ID | Item | State |
