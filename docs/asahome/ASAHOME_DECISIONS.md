@@ -42,6 +42,25 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - Context: flavors would rename every task (`assembleDebug` → `assembleXxxDebug`) and break `scripts/verify.sh` and existing tooling.
 - Decision: `-Pasahome.godot=true` includes `:asahome-godot`, adds the dependency and switches one source dir (`src/asahomeGodot` vs `src/asahomeOff`). Default builds compile a no-op `AsaHomePocEntry`.
 
+## ADR-009 FLOOR layering: walkable items may sit under furniture — ACCEPTED (Orchestrator 2026-11-16; amends ASAHOME_DATA_SCHEMA I3 and API_CONTRACT §6.6)
+- Context: I3 read literally ("no two placements on the same layer overlap") forbids a rug under a bed.
+- Decision: on the FLOOR layer, a `walkable = true` item (rugs, floor mats) may overlap a non-walkable FLOOR item. Two walkable FLOOR items still may not overlap; non-walkable vs non-walkable is unchanged. WALL and SURFACE layers: any same-layer overlap is still a collision. Reachability treats walkable cells as free.
+- Implementation: `HomeGrid.collides(layer, a, b)`; the integrity checker re-validates with `HomeGrid` by default. Tests: `HomeGridTest.sameLayerOverlap_followsAdr009_*`, `AsaHomeLayoutPersistenceTest.geometryRejectionFromHomeGrid_*`.
+
+## ADR-010 WALL items sit on a back-wall edge — ACCEPTED (Orchestrator 2026-11-16; amends API_CONTRACT §4 reasons and §6.6)
+- Decision: with the contract origin (top corner of the room diamond), a WALL item at rotation 0 runs along the +x back wall and every rotated-footprint cell must have `y == 0`; at rotation 1 it runs along the +y back wall and every cell must have `x == 0`. Rotations 2/3 would face away from the room and are invalid for WALL items. Otherwise the request is rejected with the new reason `invalid_placement`, `detail = "not_on_wall"`. Blocked/door tiles and same-layer overlap still apply to WALL items.
+- Contract impact: `invalid_placement` is added to the `request.result.reason` set (additive; an engine that does not know it must treat it as a generic rejection and keep its scene unchanged). Wall content (Agent 02/06) should allow rotations 0 and 1 (`allowedRotationsMask = 0b0011`) so items can go on either wall; the GDScript mirror (Agent 04) must implement the same rule.
+- Implementation: `HomeGrid.isOnBackWall`, `LayoutRejectReason.INVALID_PLACEMENT`. Tests: `HomeGridTest.wallItems_mustSitOnABackWallEdge_*`.
+
+## ADR-011 Interaction-spot rotation convention — ACCEPTED, NORMATIVE (Orchestrator 2026-11-16)
+- Decision: `interactionSpots` offsets `{dx, dy}` are relative to the placement `pos` (top tile of the rotated footprint) at rotation 0. Each clockwise quarter turn maps an offset inside a `w×h` footprint to `(h - 1 - dy, dx)` and swaps `w`/`h`; four turns are the identity. `facing` rotates N → E → S → W per quarter turn. Example: bed 2×1, spot `(0,1,"N")` → rot 1 `(-1,0,"E")`, rot 2 `(1,-1,"S")`.
+- Binding for: Kotlin `HomeGrid.rotateOffset/rotateFacing/interactionCells` (reference), Godot Asa movement (Agent 05) and editor (Agent 04), contract fixtures (Agent 08).
+
+## ADR-012 Persistence MVP rules — ACCEPTED (Orchestrator 2026-11-16)
+- Room ids are globally unique across all houses (catalog content rule, Agent 02/06), because projects are unique per `(userId, projectDefId)` and room unlocks use `projectDefId = "unlock_room:<roomId>"`.
+- Layout-request replay (contract §6.1) is cached in memory per process (bounded, 256 entries). After a restart, a replay of an already accepted operation gets `stale_revision`, the engine resyncs, and nothing is written twice. A persistent operation log would need a schema change and is out of MVP.
+- A placement that has SURFACE items on it cannot be moved (`invalid_operation`, `detail = "has_surface_items"`); clear it first. Removing it returns its SURFACE items to inventory in the same transaction.
+
 ## Open questions for the user (via Orchestrator)
 
 - Q1 Renderer/APK size: **answered t257 — Godot, +73 MB accepted.**

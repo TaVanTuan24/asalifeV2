@@ -167,13 +167,14 @@ data class HomePurchaseRequest(
 /** Invariant audit (ASAHOME_DATA_SCHEMA §3), used by tests and Agent 08. */
 interface AsaHomeIntegrityChecker {
     /**
-     * Checks I1, I2, I4, I5 (when [starterHouseId] is given), I7 and referential sanity. I3 is checked
-     * per placement through [layoutChecker] when provided (the same geometry code as the write path).
+     * Checks I1, I2, I4, I5 (when [starterHouseId] is given), I7 and referential sanity. I3 (with the
+     * ADR-009 layering and ADR-010 wall rules) is re-checked per placement through [layoutChecker],
+     * by default the authoritative [HomeGrid]; pass `null` to skip geometry.
      */
     suspend fun check(
         userId: String,
         starterHouseId: String? = null,
-        layoutChecker: LayoutRuleChecker? = null,
+        layoutChecker: LayoutRuleChecker? = HomeGrid,
     ): List<IntegrityViolation>
 }
 

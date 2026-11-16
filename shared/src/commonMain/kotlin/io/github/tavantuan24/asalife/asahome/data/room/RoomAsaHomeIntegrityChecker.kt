@@ -79,7 +79,7 @@ class RoomAsaHomeIntegrityChecker(
             }
         }
 
-        // I3 (geometry delegated to the domain checker, same code as the write path)
+        // I3 + ADR-009/010 (same checker as the write path; HomeGrid by default)
         if (layoutChecker != null) {
             placements.groupBy { it.houseId to it.roomId }.forEach { (key, rows) ->
                 val room = catalog.room(key.first, key.second)?.toRecord() ?: return@forEach
