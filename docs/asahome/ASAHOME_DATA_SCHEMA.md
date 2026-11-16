@@ -1,6 +1,6 @@
 # AsaHome data schema (Room v16)
 
-Status: **DRAFT — pending Main Orchestrator approval.** Owner: Agent 01; implementer: Agent 03 (home domain) with Agent 07 (economy).
+Status: **FROZEN v1 — approved by Main Orchestrator 2026-11-16.** Owner: Agent 01. Implementers: Agent 07 (persistence: entities, DAOs, migration 15→16, repositories, seeder, `HomeGrid` validation) and Agent 06 (economy: purchase use cases, prices, projects). Changes after freeze need an ADR and Orchestrator approval.
 
 ## 1. What exists today (Room v15, `AsaLifeDatabase`, exportSchema = true, `shared/schemas/...AsaLifeDatabase/15.json`)
 
@@ -162,7 +162,7 @@ A purchase is one `inImmediate` transaction:
 
 Existing `PurchaseResult` is reused for results. The Asa Corner coin display keeps working because it reads the same ledger.
 
-## 3. Invariants (unit-tested by Agent 03/07, re-verified by Agent 08)
+## 3. Invariants (unit-tested by Agents 06/07, re-verified by Agent 08)
 
 - I1 balance never negative after any AsaHome write; total spent = `-SUM(amountSigned)` of `ASAHOME_*` rows = `SUM(unitPrice*quantity)` of `asahome_purchases`.
 - I2 per user and furniture: `COUNT(placements) <= inventory.quantity`.
