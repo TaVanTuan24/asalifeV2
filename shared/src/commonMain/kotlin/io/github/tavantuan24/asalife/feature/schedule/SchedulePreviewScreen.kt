@@ -132,6 +132,11 @@ private fun PreviewRow(
 ) {
     var startText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.startMinute)) }
     var endText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.endMinute)) }
+    // The raw text survives recreation but the parent's validity set does not, so report it again from the text.
+    androidx.compose.runtime.LaunchedEffect(startText, endText) {
+        onRawValidity("start", parseMinute(startText) != null)
+        onRawValidity("end", parseMinute(endText) != null)
+    }
     Column(Modifier.fillMaxWidth().testTag("schedule_preview_" + index), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
         Text(event.title, style = MaterialTheme.typography.titleMedium)
         Text(ruleSummary(event), style = MaterialTheme.typography.bodyMedium)
@@ -139,9 +144,7 @@ private fun PreviewRow(
             value = startText,
             onValueChange = { text ->
                 startText = text
-                val start = parseMinute(text)
-                onRawValidity("start", start != null)
-                if (start == null) return@OutlinedTextField
+                val start = parseMinute(text) ?: return@OutlinedTextField
                 onEdit(index, event.copy(startMinute = start))
             },
             label = { Text(stringResource(Res.string.wp4_field_start)) },
@@ -151,9 +154,7 @@ private fun PreviewRow(
             value = endText,
             onValueChange = { text ->
                 endText = text
-                val end = parseMinute(text)
-                onRawValidity("end", end != null)
-                if (end == null) return@OutlinedTextField
+                val end = parseMinute(text) ?: return@OutlinedTextField
                 onEdit(index, event.copy(endMinute = end))
             },
             label = { Text(stringResource(Res.string.wp4_field_end)) },

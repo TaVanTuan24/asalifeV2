@@ -31,7 +31,6 @@ import java.security.MessageDigest
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -166,17 +165,32 @@ class AsaThemeUiTest {
         composeRule.activity.setContent { AsaTheme { Text("Asa") } }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Asa").assertIsDisplayed()
-        val outside = runCatching {
+        composeRule.activity.setContent {
+            AsaTheme {
+                Text(AsaDesign.colors.divider.toString())
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(Color(0xFFDED7E6).toString()).assertIsDisplayed()
+    }
+
+    @Test
+    fun asaDesignColors_resolveUnderLegacyAsaTheme() {
+        listOf(false, true).forEach { dark ->
+            var divider: Color? = null
+            var primary: Color? = null
             composeRule.activity.setContent {
-                AsaTheme {
-                    Text(AsaDesign.colors.divider.toString())
+                AsaTheme(darkTheme = dark) {
+                    divider = AsaDesign.colors.divider
+                    primary = MaterialTheme.colorScheme.primary
+                    Text("legacy")
                 }
             }
             composeRule.waitForIdle()
-        }.exceptionOrNull()
-        assertNotNull(outside)
-        val messages = generateSequence(outside) { it.cause }.mapNotNull { it.message }.joinToString(" ")
-        assertTrue(messages.contains("AsaV2Theme"), messages)
+            composeRule.onNodeWithText("legacy").assertIsDisplayed()
+            assertEquals(if (dark) Color(0xFF483F52) else Color(0xFFDED7E6), divider)
+            assertEquals(if (dark) Color(0xFFD4C4FF) else Color(0xFF6F5AA8), primary)
+        }
     }
 
     @Composable

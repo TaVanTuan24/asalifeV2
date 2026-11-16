@@ -179,11 +179,7 @@ class AlarmNotifier(private val context: Context) {
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     private fun ringingActivity(alarmId: String, scheduledAt: Long): PendingIntent {
-        val intent = Intent(context, AlarmRingingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(AlarmIntents.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, scheduledAt)
-        }
+        val intent = AlarmRingingNow.ringingScreen(context, AlarmRingingNow.Ring(alarmId, scheduledAt))
         return PendingIntent.getActivity(
             context,
             AlarmIds.requestCode("ui:$alarmId"),

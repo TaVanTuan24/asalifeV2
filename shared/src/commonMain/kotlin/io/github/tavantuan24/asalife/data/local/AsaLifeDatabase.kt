@@ -54,7 +54,7 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         NudgeStateEntity::class,
         ScheduleRuleEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)

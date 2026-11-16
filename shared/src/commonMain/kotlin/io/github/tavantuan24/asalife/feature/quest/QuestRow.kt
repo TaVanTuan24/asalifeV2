@@ -1,9 +1,11 @@
 package io.github.tavantuan24.asalife.feature.quest
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,6 +18,8 @@ import io.github.tavantuan24.asalife.app.components.AsaCard
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.theme.AsaDesign
+import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.feature.home.CheckGlyph
@@ -60,13 +64,22 @@ internal fun QuestRow(
             }
         }
         when {
+            // The success pair is the one AsaColorContrastTest checks for "task done".
             completed -> Row(
-                modifier = Modifier.fillMaxWidth().testTag("quest_done_" + quest.definition.id),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AsaDesign.colors.success.container, AsaShapes.chip)
+                    .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xs)
+                    .testTag("quest_done_" + quest.definition.id),
                 horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CheckGlyph(MaterialTheme.colorScheme.primary, Modifier.size(18.dp).testTag("quest_check_" + quest.definition.id))
-                Text(text = stringResource(Res.string.wp3_done), style = MaterialTheme.typography.bodyLarge)
+                CheckGlyph(AsaDesign.colors.success.onContainer, Modifier.size(18.dp).testTag("quest_check_" + quest.definition.id))
+                Text(
+                    text = stringResource(Res.string.wp3_done),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AsaDesign.colors.success.onContainer,
+                )
             }
             blocked -> Text(
                 text = stringResource(Res.string.wp3_unavailable),

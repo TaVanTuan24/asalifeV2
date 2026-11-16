@@ -47,6 +47,7 @@ import io.github.tavantuan24.asalife.platform.NudgeScheduler
 import io.github.tavantuan24.asalife.platform.NotificationConsent
 import io.github.tavantuan24.asalife.platform.UnavailableNotificationConsent
 import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,6 +102,10 @@ class AppContainer(
     val scheduleRepository: ScheduleRepository = MemoryScheduleRepository(),
     val scheduleInterpreter: ScheduleInterpreter = UnavailableScheduleInterpreter(),
     val scheduleInterpretationAvailable: Boolean = false,
+    /** True only for builds with a configured chat backend; release builds stay offline. */
+    val chatOnlineAvailable: Boolean = false,
+    val appVersion: String = "",
+    val amiVoice: AmiVoiceSettings? = null,
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

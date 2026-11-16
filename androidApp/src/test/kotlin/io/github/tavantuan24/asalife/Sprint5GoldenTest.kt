@@ -47,7 +47,6 @@ import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.platform.ChatMessage
-import io.github.tavantuan24.asalife.feature.house.HouseScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
@@ -64,6 +63,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -194,7 +194,8 @@ class Sprint5GoldenTest {
     @Config(sdk = [36], qualifiers = "w411dp-h1600dp-xxhdpi", fontScale = 2.0f)
     fun shopGridLarge_matchesGolden() {
         showShop(dark = false, category = ShopCategory.ALL)
-        composeRule.onNodeWithTag("buy_accessory_beret").assertIsDisplayed()
+        composeRule.wp5ScrollTo("view_accessory_beret")
+        composeRule.onNodeWithTag("view_accessory_beret").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_shop_grid_large.png")
     }
 
@@ -208,46 +209,7 @@ class Sprint5GoldenTest {
     @Test
     fun houseCompatibilityRoute_showsOwnedDecorationsGolden() {
         captureReplacement("wp3_house_alias_411x891_light_fs100.png") {
-            AsaTheme {
-                io.github.tavantuan24.asalife.app.AsaCornerHost(
-                    section = io.github.tavantuan24.asalife.app.CornerSection.Owned,
-                    onSectionChange = {},
-                    owned = {
-                        InventoryScreen(
-                            state = InventoryUiState.Content(
-                                balance = 50L,
-                                inventory = listOf(
-                                    InventoryItem("decor_vase", "Bình hoa anh đào", ItemType.DECORATION, "decor.vase.v1", 1L, true),
-                                ),
-                                equipment = CompanionEquipment(
-                                    decorations = listOf(
-                                        EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1"),
-                                    ),
-                                ),
-                                busyItemId = null,
-                                busyAction = null,
-                                message = null,
-                                pendingConsumption = false,
-                                selectedCategory = ShopCategory.DECORATION,
-                                eating = false,
-                            ),
-                            character = AsaPresentationState(
-                                AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
-                                null,
-                            ),
-                            onConsume = {},
-                            onEquip = {},
-                            onRetry = {},
-                            onTapAsa = {},
-                            onSelectCategory = {},
-                            onBack = {},
-                            motionAllowed = false,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    },
-                    shop = {},
-                )
-            }
+            io.github.tavantuan24.asalife.fixtures.OwnedDecorCorner()
         }
         composeRule.onNodeWithText("Đồ của mình").assertIsDisplayed()
         composeRule.onNodeWithText("Bình hoa anh đào").assertIsDisplayed()
@@ -360,7 +322,7 @@ class Sprint5GoldenTest {
             ShopItem(seed.id, seed.type, seed.name, seed.price, seed.assetKey, seed.isConsumable, true, owned)
         }
         composeRule.activity.setContent {
-            AsaTheme(darkTheme = dark) {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ShopScreen(
                         state = ShopUiState.Content(

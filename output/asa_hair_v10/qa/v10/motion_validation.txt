@@ -1,0 +1,13 @@
+blink      0.42s loop=False yaw= 0.00 nod= 0.40 tilt= 0.00 bodyX=0.00 bodyZ=0.00 ws=0.00 knee=0.00 wristL=0.00 hairBackL=0.00 tipL=0.00 tipLag=0.00s
+greeting   4.80s loop=False yaw= 4.70 nod=10.25 tilt= 6.00 bodyX=1.50 bodyZ=3.47 ws=0.56 knee=0.20 wristL=0.40 hairBackL=0.52 tipL=0.69 tipLag=0.27s
+happy      3.40s loop=False yaw= 2.50 nod= 2.45 tilt= 6.80 bodyX=0.80 bodyZ=1.58 ws=0.36 knee=0.50 wristL=0.17 hairBackL=0.42 tipL=0.60 tipLag=0.27s
+idle_01    9.00s loop=True  yaw= 8.43 nod= 2.86 tilt= 3.44 bodyX=2.91 bodyZ=1.39 ws=0.42 knee=0.15 wristL=0.02 hairBackL=0.27 tipL=0.37 tipLag=0.17s
+idle_02   10.50s loop=True  yaw=11.67 nod= 3.24 tilt= 8.38 bodyX=3.73 bodyZ=1.19 ws=0.60 knee=0.21 wristL=0.09 hairBackL=0.37 tipL=0.47 tipLag=0.23s
+look_L     4.50s loop=False yaw=11.98 nod= 1.45 tilt= 1.20 bodyX=6.21 bodyZ=0.22 ws=0.22 knee=0.08 wristL=0.00 hairBackL=0.84 tipL=0.87 tipLag=0.27s
+look_R     4.50s loop=False yaw=11.98 nod= 1.45 tilt= 1.20 bodyX=6.21 bodyZ=0.22 ws=0.22 knee=0.08 wristL=0.00 hairBackL=0.84 tipL=0.87 tipLag=0.27s
+nod        1.80s loop=False yaw= 0.00 nod=11.99 tilt= 1.20 bodyX=0.00 bodyZ=0.21 ws=0.00 knee=0.00 wristL=0.00 hairBackL=0.09 tipL=0.14 tipLag=0.27s
+shy        4.10s loop=False yaw= 4.00 nod=10.50 tilt= 7.20 bodyX=1.28 bodyZ=2.58 ws=0.50 knee=0.17 wristL=0.06 hairBackL=0.53 tipL=0.67 tipLag=0.30s
+tap        2.40s loop=False yaw= 3.00 nod= 2.79 tilt= 6.20 bodyX=0.96 bodyZ=1.41 ws=0.28 knee=0.10 wristL=0.20 hairBackL=0.34 tipL=0.52 tipLag=0.27s
+wave       5.80s loop=False yaw= 4.52 nod= 1.70 tilt= 6.00 bodyX=1.45 bodyZ=3.48 ws=0.56 knee=0.20 wristL=0.40 hairBackL=0.37 tipL=0.50 tipLag=0.27s
+transitions checked: 121 ordered pairs, 42 parameters each
+RESULT: PASS (0 errors)

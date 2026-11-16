@@ -53,7 +53,14 @@ import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.tts.AndroidSpeechEngine
+import io.github.tavantuan24.asalife.tts.ami.AMI_RELEASE_GRACE_MS
+import io.github.tavantuan24.asalife.tts.ami.AmiEngines
+import io.github.tavantuan24.asalife.tts.ami.AmiReleaseScheduler
+import io.github.tavantuan24.asalife.tts.ami.AmiVoiceController
+import io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayer
+import io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngine
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
 import io.github.tavantuan24.asalife.platform.NotificationConsent
@@ -124,7 +131,22 @@ class AndroidAppContainer(
         permissions = overlayPermissions,
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
-    val speechEngine: SpeechEngine = speechEngineOverride ?: speechEngineImpl
+    val speechSelector: SelectingSpeechEngine = SelectingSpeechEngine(
+        system = speechEngineImpl,
+        player = AndroidPcmPlayer(),
+        voice = { amiVoiceController?.state?.value?.voice ?: AmiVoiceChoice.SYSTEM },
+        packReady = { amiVoiceController?.state?.value?.packReady == true },
+        synthesize = { text, cancelled -> AmiEngines.synthesize(context.applicationContext, text, cancelled) },
+        streamSynthesize = { text, cancelled, onPcm, timing ->
+            AmiEngines.synthesize(context.applicationContext, text, cancelled, onPcm, timing)
+        },
+        shutdownSystem = { speechEngineImpl.shutdown() },
+    )
+    val speechEngine: SpeechEngine = speechEngineOverride ?: speechSelector
+    val amiVoiceController: AmiVoiceController? = AmiVoiceController.create(
+        context.applicationContext,
+        showSourceField = BuildConfig.DEBUG,
+    )
     private val chatClients = AndroidChatClients()
     val chatHistoryStore = RoomChatHistoryStore(
         database = database,
@@ -138,6 +160,8 @@ class AndroidAppContainer(
         installId = { chatHistoryStore.installId() },
     )
     val companionChatGateway: CompanionChatGateway = chatGatewayOverride ?: backendChat
+    /** A test gateway or a configured backend; release builds have neither. */
+    val chatOnlineAvailable: Boolean = chatGatewayOverride != null || BuildConfig.CHAT_BACKEND_URL.isNotBlank()
     val soundGate = MemorySoundGate()
     val soundPlayer = AndroidSoundPlayer(context, soundGate)
     val settingsRepository = RoomSettingsRepository(database)
@@ -203,6 +227,7 @@ class AndroidAppContainer(
             installId = { chatHistoryStore.installId() },
         ),
         scheduleInterpretationAvailable = scheduleInterpretationAvailable,
+        amiVoice = amiVoiceController,
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,
@@ -214,12 +239,40 @@ class AndroidAppContainer(
                 gateway = companionChatGateway,
                 speech = speechEngine,
                 deleteRemote = deleteRemoteOverride ?: backendChat::deleteHistory,
+                onlineAvailable = chatOnlineAvailable,
             )
         },
+        chatOnlineAvailable = chatOnlineAvailable,
+        appVersion = BuildConfig.VERSION_NAME,
     )
 
+    private val amiReleaseHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val amiRelease = AmiReleaseScheduler(
+        graceMs = AMI_RELEASE_GRACE_MS,
+        post = { task, delay -> amiReleaseHandler.postDelayed(task, delay) },
+        cancel = { task -> amiReleaseHandler.removeCallbacks(task) },
+        release = { AmiEngines.closeIfIdle() },
+    )
+
+    /** App in the foreground: keep (or reload) the voice; a pending background release is cancelled. */
+    fun preloadAmiSessions() {
+        amiRelease.onForeground()
+        amiVoiceController?.preloadIfSelected()
+    }
+
+    /** App went to the background: release the voice after a grace period, not at once. */
+    fun releaseAmiSessions() {
+        amiRelease.onBackground()
+    }
+
+    fun onTrimMemory(level: Int) {
+        amiRelease.onTrimMemory(level)
+    }
+
     override fun close() {
-        speechEngineImpl.shutdown()
+        amiVoiceController?.close()
+        AmiEngines.close()
+        speechSelector.shutdown()
         chatClients.close()
         soundPlayer.release()
         database.close()

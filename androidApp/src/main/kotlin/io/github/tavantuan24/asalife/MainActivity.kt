@@ -1,14 +1,18 @@
 package io.github.tavantuan24.asalife
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import io.github.tavantuan24.asalife.alarm.AlarmRingingNow
 import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.ChatOpenRequest
@@ -16,6 +20,7 @@ import io.github.tavantuan24.asalife.di.AndroidTimeChanges
 import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.nudge.NudgeIntents
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.live2d.Live2DStageCache
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaStartup
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +35,9 @@ class MainActivity : ComponentActivity() {
 
     private var timeChanges: AndroidTimeChanges? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var offeredRing: AlarmRingingNow.Ring? = null
+    private var watchingRing = false
+    private val ringListener: (AlarmRingingNow.Ring?) -> Unit = { ring -> offerRingingScreen(ring) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +58,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val controller = rememberNavController()
             SideEffect { navController = controller }
-            App(container = container, navController = controller)
+            App(container = container, navController = controller) { dark ->
+                // System bar icons follow the in-app theme choice, not only the device setting.
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
         }
     }
 
@@ -84,7 +96,15 @@ class MainActivity : ComponentActivity() {
         val overlay = app?.realContainerOrNull()?.overlayPermissions as? AndroidOverlayPermissions
         if (overlay?.host === this) overlay.host = null
         scope.cancel()
+        // The kept Home stage holds this Activity; a new Activity builds its own.
+        Live2DStageCache.releaseFor(this)
         super.onDestroy()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        (application as? AsaLifeApplication)?.realContainerOrNull()?.onTrimMemory(level)
+        if (io.github.tavantuan24.asalife.tts.ami.amiShouldReleaseOnTrim(level)) Live2DStageCache.trim()
     }
 
     override fun onStart() {
@@ -97,10 +117,56 @@ class MainActivity : ComponentActivity() {
             }
         }
         timeChanges?.register()
+        app.realContainerOrNull()?.preloadAmiSessions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!watchingRing) {
+            offeredRing = null
+            AlarmRingingNow.addCurrentListener(ringListener)
+            watchingRing = true
+        }
+        // Already ringing when the app becomes visible, and any ring that starts after this.
+        offerRingingScreen(AlarmRingingNow.current())
+    }
+
+    override fun onPause() {
+        if (watchingRing) {
+            AlarmRingingNow.removeCurrentListener(ringListener)
+            watchingRing = false
+        }
+        offeredRing = null
+        super.onPause()
+    }
+
+    /**
+     * Notifications off hide the ring notification, so this screen is the only
+     * stop control. The open is posted: starting an activity from inside
+     * onResume crashed the framework on API 37. A direct listener avoids
+     * collecting on the main dispatcher, which kept Compose frames running.
+     */
+    private fun offerRingingScreen(ring: AlarmRingingNow.Ring?) {
+        if (ring == null) {
+            offeredRing = null
+            return
+        }
+        if (ring == offeredRing) return
+        offeredRing = ring
+        val target = ring
+        // State is still STARTED inside onResume; the lifecycle reaches RESUMED after this returns.
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@post
+            val latest = AlarmRingingNow.current()
+            if (latest != target) return@post
+            runCatching { startActivity(AlarmRingingNow.ringingScreen(this, latest)) }
+        }
     }
 
     override fun onStop() {
         timeChanges?.unregister()
+        (application as? AsaLifeApplication)?.realContainerOrNull()?.releaseAmiSessions()
         super.onStop()
     }
 }

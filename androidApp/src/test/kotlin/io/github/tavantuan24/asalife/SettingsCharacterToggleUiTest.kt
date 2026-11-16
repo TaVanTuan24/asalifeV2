@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollTo
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -44,7 +45,7 @@ class SettingsCharacterToggleUiTest {
         val modes = mutableListOf<CharacterRenderMode>()
         var mode by mutableStateOf(CharacterRenderMode.LIVE2D)
         composeRule.activity.setContent {
-            AsaTheme {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
                         soundEnabled = true,
@@ -72,15 +73,15 @@ class SettingsCharacterToggleUiTest {
     @Test
     fun licenseNotice_isShownWithTheToggle() {
         show(CharacterRenderMode.LIVE2D, onMode = {})
-        composeRule.onNodeWithTag("settings_live2d_license").assertIsDisplayed()
-        composeRule.onNodeWithText("© Live2D Inc.", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_character_model").assertIsDisplayed()
-        composeRule.onNodeWithText("Live2D không tải được", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_live2d_license").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("© Live2D Inc.", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_character_model").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("chưa chạy được Live2D", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     private fun show(mode: CharacterRenderMode, onMode: (CharacterRenderMode) -> Unit) {
         composeRule.activity.setContent {
-            AsaTheme {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
                         soundEnabled = true,

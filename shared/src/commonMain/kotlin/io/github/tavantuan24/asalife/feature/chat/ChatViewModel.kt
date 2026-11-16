@@ -3,7 +3,9 @@ package io.github.tavantuan24.asalife.feature.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
+import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.platform.ChatResult
@@ -37,20 +39,37 @@ class ChatViewModel(
     private val scripted: CompanionChatGateway = ScriptedCompanionChatGateway(),
     private val ids: () -> String = { ChatIds.new() },
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val onlineAvailable: Boolean = false,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ChatPanelState())
+    private val _state = MutableStateFlow(ChatPanelState(onlineAvailable = onlineAvailable))
     val state: StateFlow<ChatPanelState> = _state.asStateFlow()
     private val _historyCleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val historyCleared: SharedFlow<Unit> = _historyCleared.asSharedFlow()
     private var turn: Job? = null
+    private var preferences = ChatPreferences()
+
+    /** Cleared by an explicit stop (stop button, closing chat, leaving Home) so a late reply stays quiet. */
+    private var autoSpeakArmed = false
 
     init {
         viewModelScope.launch {
             val lines = runCatching { history.lines() }.getOrDefault(emptyList())
             val auto = runCatching { history.autoRead() }.getOrDefault(false)
-            _state.update { it.copy(lines = lines, autoRead = auto) }
+            preferences = runCatching { history.chatPreferences() }.getOrDefault(ChatPreferences())
+            _state.update {
+                it.copy(
+                    lines = lines,
+                    autoRead = auto,
+                    mode = currentMode(),
+                    shareProfile = preferences.shareProfile,
+                    consentGiven = preferences.consented,
+                )
+            }
         }
     }
+
+    private fun currentMode(): ChatMode =
+        if (onlineAvailable && preferences.online && preferences.consented) ChatMode.ONLINE else ChatMode.OFFLINE
 
     fun onDraftChange(value: String) {
         _state.update { it.copy(draft = value.take(MAX_DRAFT)) }
@@ -71,34 +90,60 @@ class ChatViewModel(
     fun send() {
         val text = _state.value.draft.trim()
         if (text.isEmpty() || _state.value.sending) return
-        turn = viewModelScope.launch {
-            if (!history.privacyAccepted()) {
-                _state.update { it.copy(privacyPrompt = true, pendingSend = true) }
-                return@launch
-            }
-            deliver(text)
+        turn = viewModelScope.launch { deliver(text) }
+    }
+
+    /** The only path to online chat; the consent appears here, never on a plain send. */
+    fun requestOnline() {
+        if (!onlineAvailable || _state.value.mode == ChatMode.ONLINE) return
+        if (preferences.consented) {
+            savePreferences(preferences.copy(online = true))
+        } else {
+            _state.update { it.copy(privacyPrompt = true, pendingSend = it.draft.isNotBlank()) }
         }
     }
 
+    /** Accepting the online consent (kept under its old name for existing callers). */
     fun acceptPrivacy() {
-        turn = viewModelScope.launch {
-            history.setPrivacyAccepted(true)
-            val text = _state.value.draft.trim()
-            val pending = _state.value.pendingSend
-            _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
-            if (pending && text.isNotEmpty() && !_state.value.sending) {
-                deliver(text)
-            }
+        if (!onlineAvailable) {
+            dismissPrivacy()
+            return
         }
+        val pending = _state.value.pendingSend
+        savePreferences(preferences.copy(online = true, consentVersion = CHAT_CONSENT_VERSION))
+        _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
+        val text = _state.value.draft.trim()
+        if (pending && text.isNotEmpty() && !_state.value.sending) send()
     }
 
+    /** “Dùng ngoại tuyến”: nothing is stored and chat stays on the phone. */
     fun dismissPrivacy() {
         _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
+    }
+
+    fun useOffline() {
+        if (_state.value.mode == ChatMode.OFFLINE && !preferences.online) return
+        savePreferences(preferences.copy(online = false))
+    }
+
+    fun setShareProfile(enabled: Boolean) {
+        savePreferences(preferences.copy(shareProfile = enabled))
+    }
+
+    fun consumeDeleteOutcome() {
+        _state.update { it.copy(deleteOutcome = null) }
+    }
+
+    private fun savePreferences(next: ChatPreferences) {
+        preferences = next
+        _state.update { it.copy(mode = currentMode(), shareProfile = next.shareProfile, consentGiven = next.consented) }
+        viewModelScope.launch { runCatching { history.setChatPreferences(next) } }
     }
 
     fun retry() {
         val snapshot = _state.value
         if (!snapshot.canRetry || snapshot.sending) return
+        autoSpeakArmed = true
         turn = viewModelScope.launch {
             _state.update { it.copy(sending = true, canRetry = false, notice = null) }
             finish(snapshot.lines)
@@ -124,6 +169,7 @@ class ChatViewModel(
     }
 
     fun stopSpeech() {
+        autoSpeakArmed = false
         speech.stop()
         _state.update { it.copy(speakingId = null) }
     }
@@ -134,15 +180,27 @@ class ChatViewModel(
         viewModelScope.launch {
             running?.cancel()
             running?.join()
-            val installId = runCatching { history.installId() }.getOrDefault("")
             history.clear()
             speech.stop()
             _state.update {
                 it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false)
             }
-            val remoteOk = if (installId.isBlank()) true else deleteRemote(installId)
-            _state.update { it.copy(notice = if (remoteOk) null else ChatNotice.DELETE_FAILED) }
-            if (remoteOk) _historyCleared.tryEmit(Unit)
+            // Only a build with a server, used after consent, can hold server-side history.
+            val outcome = if (!onlineAvailable || preferences.consentVersion <= 0) {
+                ChatDeleteOutcome.LOCAL_ONLY
+            } else {
+                val installId = runCatching { history.installId() }.getOrDefault("")
+                val remoteOk = installId.isNotBlank() &&
+                    runCatching { deleteRemote(installId) }.getOrDefault(false)
+                if (remoteOk) ChatDeleteOutcome.LOCAL_AND_REMOTE else ChatDeleteOutcome.REMOTE_FAILED
+            }
+            _state.update {
+                it.copy(
+                    notice = if (outcome == ChatDeleteOutcome.REMOTE_FAILED) ChatNotice.DELETE_FAILED else null,
+                    deleteOutcome = outcome,
+                )
+            }
+            if (outcome != ChatDeleteOutcome.REMOTE_FAILED) _historyCleared.tryEmit(Unit)
         }
     }
 
@@ -153,15 +211,19 @@ class ChatViewModel(
     private suspend fun deliver(text: String) {
         val user = ChatMessage(ids(), "user", text, clock())
         val soFar = _state.value.lines + user
+        // A new message interrupts whatever Asa is still reading.
+        speech.stop()
+        autoSpeakArmed = true
         _state.update {
-            it.copy(draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
+            it.copy(speakingId = null, draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
         }
         history.append(user)
         finish(soFar)
     }
 
     private suspend fun finish(soFar: List<ChatMessage>) {
-        val result = reply(soFar, loadContext())
+        val online = _state.value.mode == ChatMode.ONLINE
+        val result = if (online) reply(soFar, loadContext()) else offlineReply(soFar, loadContext())
         when (result) {
             is ChatResult.Success -> appendAssistant(result.message, offline = false)
             is ChatResult.OfflineFallback -> appendAssistant(result.message, offline = true)
@@ -184,7 +246,7 @@ class ChatViewModel(
                 canRetry = false,
             )
         }
-        if (auto) speakLine(message)
+        if (auto && autoSpeakArmed) speakLine(message)
     }
 
     private suspend fun speakLine(message: ChatMessage) {
@@ -199,7 +261,20 @@ class ChatViewModel(
         }
     }
 
-    private suspend fun loadContext(): CompanionContext =
+    /** Offline mode never touches the network gateway. */
+    private suspend fun offlineReply(messages: List<ChatMessage>, context: CompanionContext): ChatResult = try {
+        when (val local = scripted.reply(messages, context)) {
+            is ChatResult.OfflineFallback -> ChatResult.Success(local.message)
+            else -> local
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        ChatResult.Failure(error.message ?: "chat_failed")
+    }
+
+    /** Optional profile fields leave the phone only when the user asked for it. */
+    private suspend fun loadContext(): CompanionContext = scoped(
         try {
             contextLoader.load()
         } catch (cancelled: CancellationException) {
@@ -211,6 +286,14 @@ class ChatViewModel(
                 equippedAssetKey = null,
                 todaySummary = "Chưa có tóm tắt nhiệm vụ.",
             )
+        },
+    )
+
+    private fun scoped(context: CompanionContext): CompanionContext =
+        if (preferences.shareProfile) {
+            context
+        } else {
+            context.copy(gender = null, ageYears = null, occupation = null, workSchedule = null)
         }
 
     private suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {

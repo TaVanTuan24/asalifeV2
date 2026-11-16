@@ -1,0 +1,10 @@
+import com.live2d.sdk.cubism.core.*;import java.nio.file.*;import java.util.*;import org.json.simple.*;
+public class SecondaryCoreCheck extends PerformanceCoreCheck{
+ public static void main(String[]args)throws Exception{Path root=Path.of(args[0]);var refs=(Map)read(root.resolve("export/Asa.model3.json")).get("FileReferences");try(var moc=CubismMoc.instantiate(Files.readAllBytes(root.resolve("export/"+refs.get("Moc"))));var m=moc.instantiateModel()){
+ var ids=Arrays.asList(m.getParameters().getIds());var mids=Arrays.asList(m.getDrawables().getIds());var defs=m.getParameters().getDefaultValues();var vals=m.getParameters().getValues();float ppu=m.getCanvasInfo().getPixelsPerUnit();var report=new LinkedHashMap<String,Object>();
+ String[][] pairs={{"ParamHairFront","ArtMesh1"},{"ParamHairBack","ArtMesh17"},{"ParamRibbon","ArtMesh0"},{"ParamSkirt","ArtMesh15"},{"ParamBreath","ArtMesh14"},{"ParamFlower","ArtMesh"}};
+ for(Object entries:((Map)refs.get("Motions")).values())for(Object en:(List)entries){String file=(String)((Map)en).get("File");var motion=read(root.resolve("export/"+file));double dur=n(((Map)motion.get("Meta")).get("Duration"));var peaks=new LinkedHashMap<String,Double>();for(var pair:pairs)peaks.put(pair[0],0.0);
+ for(int k=1;k<60;k++){double t=dur*k/60;for(var pair:pairs){System.arraycopy(defs,0,vals,0,vals.length);apply(m,motion,t);int ix=ids.indexOf(pair[0]),mi=mids.indexOf(pair[1]);var a=m.getDrawables().getVertexPositions()[mi].clone();vals[ix]=0;m.update();var b=m.getDrawables().getVertexPositions()[mi];double delta=0;for(int i=0;i<a.length;i+=2)delta=Math.max(delta,Math.hypot(a[i]-b[i],a[i+1]-b[i+1])*ppu);peaks.put(pair[0],Math.max(peaks.get(pair[0]),delta));}}
+ for(var e:peaks.entrySet())check(e.getValue()>.0001,"Inert secondary channel "+file+" "+e);report.put(file,peaks);}
+ report.put("result","PASS");Files.writeString(root.resolve("qa/secondary_geometry_validation.json"),JSONValue.toJSONString(report));System.out.println(JSONValue.toJSONString(report));}}
+}

@@ -24,7 +24,7 @@ class ScriptedCompanionChatGatewayTest {
         val message = (result as ChatResult.Success).message
         assertEquals("script-1", message.id)
         assertEquals("assistant", message.role)
-        assertTrue(message.content.contains("80 Asa Coin"))
+        assertTrue(message.content.contains("80 xu"))
         assertTrue(message.content.contains("không đánh dấu nhiệm vụ"))
         assertTrue(message.content.contains("pajama"))
         val lower = message.content.lowercase()

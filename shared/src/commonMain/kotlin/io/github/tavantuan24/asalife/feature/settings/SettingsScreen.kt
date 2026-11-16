@@ -1,35 +1,56 @@
 package io.github.tavantuan24.asalife.feature.settings
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
+import io.github.tavantuan24.asalife.app.components.AsaMessageTone
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.theme.AsaShapes
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
-import io.github.tavantuan24.asalife.feature.detail.DetailScreen
+import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
+import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
 import io.github.tavantuan24.asalife.feature.nudge.NudgeToggle
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
@@ -37,36 +58,63 @@ import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.chat_auto_read
-import io.github.tavantuan24.asalife.resources.chat_privacy_body
-import io.github.tavantuan24.asalife.resources.chat_delete_cancel
-import io.github.tavantuan24.asalife.resources.chat_delete_confirm
-import io.github.tavantuan24.asalife.resources.chat_delete_confirm_body
-import io.github.tavantuan24.asalife.resources.chat_delete_confirm_title
-import io.github.tavantuan24.asalife.resources.chat_delete_done
-import io.github.tavantuan24.asalife.resources.chat_delete_history
-import io.github.tavantuan24.asalife.resources.chat_notice_delete
-import io.github.tavantuan24.asalife.resources.nudges_body
-import io.github.tavantuan24.asalife.resources.nudges_denied
-import io.github.tavantuan24.asalife.resources.nudges_title
-import io.github.tavantuan24.asalife.resources.profile_section
-import io.github.tavantuan24.asalife.resources.profile_settings_complete
-import io.github.tavantuan24.asalife.resources.profile_settings_edit
-import io.github.tavantuan24.asalife.resources.settings_empty
-import io.github.tavantuan24.asalife.resources.settings_icon_description
-import io.github.tavantuan24.asalife.resources.settings_character_live2d
+import io.github.tavantuan24.asalife.resources.back
 import io.github.tavantuan24.asalife.resources.settings_character_model
-import io.github.tavantuan24.asalife.resources.settings_character_render
-import io.github.tavantuan24.asalife.resources.settings_character_sprite
-import io.github.tavantuan24.asalife.resources.settings_character_unavailable
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_body
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_title
-import io.github.tavantuan24.asalife.resources.settings_sound
-import io.github.tavantuan24.asalife.resources.settings_sound_off
-import io.github.tavantuan24.asalife.resources.settings_sound_on
-import io.github.tavantuan24.asalife.resources.tab_chat
-import io.github.tavantuan24.asalife.resources.title_settings
-import kotlinx.coroutines.flow.Flow
+import io.github.tavantuan24.asalife.resources.wp6_auto_read
+import io.github.tavantuan24.asalife.resources.wp6_chat_mode_body
+import io.github.tavantuan24.asalife.resources.wp6_chat_mode_label
+import io.github.tavantuan24.asalife.resources.wp6_chat_offline_only
+import io.github.tavantuan24.asalife.resources.wp6_consent_scope
+import io.github.tavantuan24.asalife.resources.wp6_consent_title
+import io.github.tavantuan24.asalife.resources.wp6_consent_summary
+import io.github.tavantuan24.asalife.resources.wp6_consent_profile
+import io.github.tavantuan24.asalife.resources.wp6_consent_storage
+import io.github.tavantuan24.asalife.resources.wp6_consent_accept
+import io.github.tavantuan24.asalife.resources.wp6_go_offline
+import io.github.tavantuan24.asalife.resources.wp6_delete_body
+import io.github.tavantuan24.asalife.resources.wp6_delete_body_remote
+import io.github.tavantuan24.asalife.resources.wp6_delete_both
+import io.github.tavantuan24.asalife.resources.wp6_delete_cancel
+import io.github.tavantuan24.asalife.resources.wp6_delete_confirm
+import io.github.tavantuan24.asalife.resources.wp6_delete_history
+import io.github.tavantuan24.asalife.resources.wp6_delete_local
+import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
+import io.github.tavantuan24.asalife.resources.wp6_delete_title
+import io.github.tavantuan24.asalife.resources.wp6_floating_label
+import io.github.tavantuan24.asalife.resources.wp6_font_license
+import io.github.tavantuan24.asalife.resources.wp6_group_about
+import io.github.tavantuan24.asalife.resources.wp6_group_asa
+import io.github.tavantuan24.asalife.resources.wp6_group_data
+import io.github.tavantuan24.asalife.resources.wp6_group_floating
+import io.github.tavantuan24.asalife.resources.wp6_group_look
+import io.github.tavantuan24.asalife.resources.wp6_group_nudges
+import io.github.tavantuan24.asalife.resources.wp6_group_sound
+import io.github.tavantuan24.asalife.resources.wp6_group_you
+import io.github.tavantuan24.asalife.resources.wp6_live2d_body
+import io.github.tavantuan24.asalife.resources.wp6_live2d_label
+import io.github.tavantuan24.asalife.resources.wp6_live2d_unavailable
+import io.github.tavantuan24.asalife.resources.wp6_name_label
+import io.github.tavantuan24.asalife.resources.wp6_name_unset
+import io.github.tavantuan24.asalife.resources.wp6_nudges_denied
+import io.github.tavantuan24.asalife.resources.wp6_nudges_example
+import io.github.tavantuan24.asalife.resources.wp6_nudges_intro
+import io.github.tavantuan24.asalife.resources.wp6_nudges_label
+import io.github.tavantuan24.asalife.resources.wp6_nudges_timing
+import io.github.tavantuan24.asalife.resources.wp6_profile_local
+import io.github.tavantuan24.asalife.resources.wp6_profile_more
+import io.github.tavantuan24.asalife.resources.wp6_saved_failed
+import io.github.tavantuan24.asalife.resources.wp6_sent_scope_title
+import io.github.tavantuan24.asalife.resources.wp6_settings_title
+import io.github.tavantuan24.asalife.resources.wp6_share_profile
+import io.github.tavantuan24.asalife.resources.wp6_share_profile_body
+import io.github.tavantuan24.asalife.resources.wp6_sound_effects
+import io.github.tavantuan24.asalife.resources.wp6_theme_dark
+import io.github.tavantuan24.asalife.resources.wp6_theme_label
+import io.github.tavantuan24.asalife.resources.wp6_theme_light
+import io.github.tavantuan24.asalife.resources.wp6_theme_system
+import io.github.tavantuan24.asalife.resources.wp6_version
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,12 +137,21 @@ class SettingsViewModel(
     val nudgesEnabled: StateFlow<Boolean?> = _nudgesEnabled.asStateFlow()
     private val _nudgeDenied = MutableStateFlow(false)
     val nudgeDenied: StateFlow<Boolean> = _nudgeDenied.asStateFlow()
+    private val _themeChoice = MutableStateFlow(AsaThemeChoice.SYSTEM)
+    val themeChoice: StateFlow<AsaThemeChoice> = _themeChoice.asStateFlow()
+    private val _displayName = MutableStateFlow<String?>(null)
+    val displayName: StateFlow<String?> = _displayName.asStateFlow()
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** A failed write puts the control back to the stored value and says so. */
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
     private var userId: String? = null
 
     init {
         viewModelScope.launch {
             val profile = runCatching { profiles.initialize() }.getOrNull() ?: return@launch
             userId = profile.id
+            _displayName.value = profile.displayName.takeIf { profile.nameProvided && it.isNotBlank() }
             launch {
                 settings.observeSound(profile.id).collect { enabled ->
                     val value = enabled ?: true
@@ -110,6 +167,17 @@ class SettingsViewModel(
             launch {
                 settings.observeProfileIncomplete(profile.id).collect { incomplete ->
                     _profileIncomplete.value = incomplete == true
+                }
+            }
+            launch {
+                settings.observeThemeChoice(profile.id).collect { stored ->
+                    _themeChoice.value = AsaThemeChoice.fromStored(stored)
+                }
+            }
+            launch {
+                profiles.observeHome().collect { home ->
+                    val p = home?.profile ?: return@collect
+                    _displayName.value = p.displayName.takeIf { p.nameProvided && it.isNotBlank() }
                 }
             }
             if (nudges != null) {
@@ -134,23 +202,53 @@ class SettingsViewModel(
     }
 
     fun setSound(enabled: Boolean) {
+        val previous = _soundEnabled.value
         _soundEnabled.value = enabled
         soundGate.setAppSfx(enabled)
         val id = userId ?: return
-        viewModelScope.launch {
-            settings.setSoundEnabled(id, enabled)
+        save({ settings.setSoundEnabled(id, enabled) }) {
+            _soundEnabled.value = previous
+            soundGate.setAppSfx(previous)
         }
     }
 
     fun setCharacterRenderMode(mode: CharacterRenderMode) {
+        val previous = _renderMode.value
         _renderMode.value = mode
         val id = userId ?: return
+        save({ settings.setCharacterRenderMode(id, mode.name) }) { _renderMode.value = previous }
+    }
+
+    fun setThemeChoice(choice: AsaThemeChoice) {
+        val previous = _themeChoice.value
+        _themeChoice.value = choice
+        val id = userId ?: return
+        save({ settings.setThemeChoice(id, choice.name) }) { _themeChoice.value = previous }
+    }
+
+    private fun save(write: suspend () -> Unit, revert: () -> Unit) {
+        _saveFailed.value = false
         viewModelScope.launch {
-            settings.setCharacterRenderMode(id, mode.name)
+            if (runCatching { write() }.isFailure) {
+                revert()
+                _saveFailed.value = true
+            }
         }
     }
 }
 
+/** Chat controls for Cài đặt; null hides the group when there is no chat model. */
+data class SettingsChatState(
+    val autoRead: Boolean,
+    val onlineAvailable: Boolean,
+    val mode: ChatMode,
+    val shareProfile: Boolean,
+    val consentGiven: Boolean,
+    val deleteOutcome: ChatDeleteOutcome?,
+    val consentPrompt: Boolean = false,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     soundEnabled: Boolean,
@@ -164,267 +262,347 @@ fun SettingsScreen(
     live2dModelName: String? = null,
     live2dAvailable: Boolean = false,
     onCharacterRenderMode: (CharacterRenderMode) -> Unit = {},
-    chatAutoRead: Boolean? = null,
+    chat: SettingsChatState? = null,
     onChatAutoRead: (Boolean) -> Unit = {},
     onChatDeleteHistory: () -> Unit = {},
-    chatDeleteFailed: Boolean = false,
-    chatHistoryCleared: Flow<Unit>? = null,
+    onChatOnline: (Boolean) -> Unit = {},
+    onChatShareProfile: (Boolean) -> Unit = {},
+    onChatAcceptConsent: () -> Unit = {},
+    onChatDeclineConsent: () -> Unit = {},
     showProfile: Boolean = false,
-    profileIncomplete: Boolean = false,
+    displayName: String? = null,
     onOpenProfile: () -> Unit = {},
     nudgesEnabled: Boolean? = null,
     onNudgesChange: (Boolean) -> Unit = {},
     nudgePermissionDenied: Boolean = false,
+    themeChoice: AsaThemeChoice? = null,
+    onThemeChoice: (AsaThemeChoice) -> Unit = {},
+    saveFailed: Boolean = false,
+    appVersion: String = "",
+    ami: AmiVoiceUiState? = null,
+    onAmiWifiOnly: (Boolean) -> Unit = {},
+    onAmiDownload: () -> Unit = {},
+    onAmiPause: () -> Unit = {},
+    onAmiResume: () -> Unit = {},
+    onAmiCancel: () -> Unit = {},
+    onAmiDelete: () -> Unit = {},
+    onAmiVoice: (AmiVoiceChoice) -> Unit = {},
+    onAmiSource: (String) -> Unit = {},
+    onAmiBenchmark: () -> Unit = {},
+    onAmiPreload: () -> Unit = {},
+    onAmiQuality: (AmiVoiceQuality) -> Unit = {},
+    onAmiFastDownload: () -> Unit = {},
+    onAmiFastCancel: () -> Unit = {},
+    onAmiFastDelete: () -> Unit = {},
 ) {
-    val snackbarHost = remember { SnackbarHostState() }
-    val clearedMessage = stringResource(Res.string.chat_delete_done)
-    LaunchedEffect(chatHistoryCleared, clearedMessage) {
-        chatHistoryCleared?.collect {
-            snackbarHost.showSnackbar(clearedMessage)
+    val backLabel = stringResource(Res.string.back)
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("settings_root")) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = AsaSpacing.xxs, vertical = AsaSpacing.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp).testTag("settings_back").semantics { contentDescription = backLabel },
+            ) {
+                val color = MaterialTheme.colorScheme.onBackground
+                Canvas(Modifier.size(24.dp)) {
+                    drawLine(color, Offset(size.width * 0.72f, size.height * 0.2f), Offset(size.width * 0.28f, size.height * 0.5f), 4f, StrokeCap.Round)
+                    drawLine(color, Offset(size.width * 0.28f, size.height * 0.5f), Offset(size.width * 0.72f, size.height * 0.8f), 4f, StrokeCap.Round)
+                }
+            }
+            Text(
+                text = stringResource(Res.string.wp6_settings_title),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() }.testTag("settings_title"),
+            )
         }
-    }
-    Box(modifier) {
-        DetailScreen(
-            title = stringResource(Res.string.title_settings),
-            body = stringResource(Res.string.settings_empty),
-            onBack = onBack,
-            modifier = Modifier.fillMaxSize(),
-            titleIcon = "icon_settings_256",
-            titleIconDescription = stringResource(Res.string.settings_icon_description),
-            extra = {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AsaSpacing.md)
+                .padding(bottom = AsaSpacing.lg)
+                .testTag("settings_scroll"),
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.md),
+        ) {
+            if (saveFailed) {
+                AsaStatusMessage(stringResource(Res.string.wp6_saved_failed), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("settings_save_failed"))
+            }
             if (showProfile) {
-                Text(
-                    text = stringResource(Res.string.profile_section),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("settings_profile_heading"),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                TextButton(
-                    onClick = onOpenProfile,
-                    modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_profile"),
-                ) {
-                    Text(
-                        stringResource(
-                            if (profileIncomplete) {
-                                Res.string.profile_settings_complete
-                            } else {
-                                Res.string.profile_settings_edit
-                            },
-                        ),
+                Group(Res.string.wp6_group_you, "settings_profile_heading") {
+                    Text(stringResource(Res.string.wp6_name_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(displayName ?: stringResource(Res.string.wp6_name_unset), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    AsaSecondaryButton(
+                        label = stringResource(Res.string.wp6_profile_more),
+                        onClick = onOpenProfile,
+                        modifier = Modifier.fillMaxWidth().testTag("settings_profile"),
+                    )
+                    Note(Res.string.wp6_profile_local)
+                }
+            }
+            if (themeChoice != null) {
+                Group(Res.string.wp6_group_look, "settings_look_heading") {
+                    Text(stringResource(Res.string.wp6_theme_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    FlowRow(
+                        Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                    ) {
+                        listOf(
+                            AsaThemeChoice.SYSTEM to Res.string.wp6_theme_system,
+                            AsaThemeChoice.LIGHT to Res.string.wp6_theme_light,
+                            AsaThemeChoice.DARK to Res.string.wp6_theme_dark,
+                        ).forEach { (choice, label) ->
+                            AsaChoiceChip(
+                                label = stringResource(label),
+                                selected = themeChoice == choice,
+                                onClick = { onThemeChoice(choice) },
+                                modifier = Modifier.testTag("settings_theme_" + choice.name),
+                            )
+                        }
+                    }
+                }
+            }
+            if (characterRenderMode != null) {
+                Group(Res.string.wp6_group_asa, "settings_asa_heading") {
+                    val live2d = characterRenderMode == CharacterRenderMode.LIVE2D
+                    ToggleRow(Res.string.wp6_live2d_label, live2d, "settings_character_render") { checked ->
+                        onCharacterRenderMode(if (checked) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE)
+                    }
+                    Note(Res.string.wp6_live2d_body)
+                    if (live2dModelName != null) {
+                        Text(
+                            stringResource(Res.string.settings_character_model, live2dModelName),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("settings_character_model"),
+                        )
+                    }
+                    if (live2d && !live2dAvailable) Note(Res.string.wp6_live2d_unavailable)
+                }
+            }
+            Group(Res.string.wp6_group_sound, "settings_sound_heading") {
+                ToggleRow(Res.string.wp6_sound_effects, soundEnabled, "settings_sound", onSoundChange)
+                if (chat != null) ToggleRow(Res.string.wp6_auto_read, chat.autoRead, "settings_chat_auto_read", onChatAutoRead)
+                if (ami != null) {
+                    AmiVoiceSettingsSection(
+                        state = ami,
+                        onWifiOnly = onAmiWifiOnly,
+                        onDownload = onAmiDownload,
+                        onPause = onAmiPause,
+                        onResume = onAmiResume,
+                        onCancel = onAmiCancel,
+                        onDelete = onAmiDelete,
+                        onVoice = onAmiVoice,
+                        onSourceTemplate = onAmiSource,
+                        onBenchmark = onAmiBenchmark,
+                        onPreload = onAmiPreload,
+                        onQuality = onAmiQuality,
+                        onFastDownload = onAmiFastDownload,
+                        onFastCancel = onAmiFastCancel,
+                        onFastDelete = onAmiFastDelete,
                     )
                 }
             }
             if (nudgesEnabled != null) {
-                Text(
-                    text = stringResource(Res.string.nudges_title),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = stringResource(Res.string.nudges_body),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.nudges_title),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = nudgesEnabled,
-                        onCheckedChange = onNudgesChange,
-                        modifier = Modifier.testTag("settings_nudges"),
-                    )
+                Group(Res.string.wp6_group_nudges, "settings_nudges_heading") {
+                    Note(Res.string.wp6_nudges_intro)
+                    Note(Res.string.wp6_nudges_example)
+                    ToggleRow(Res.string.wp6_nudges_label, nudgesEnabled, "settings_nudges", onNudgesChange)
+                    Note(Res.string.wp6_nudges_timing)
+                    if (nudgePermissionDenied) {
+                        AsaStatusMessage(
+                            stringResource(Res.string.wp6_nudges_denied),
+                            AsaMessageTone.Warning,
+                            modifier = Modifier.testTag("settings_nudge_denied"),
+                        )
+                    }
                 }
-                if (nudgePermissionDenied) {
-                    Text(
-                        text = stringResource(Res.string.nudges_denied),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_nudge_denied"),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(Res.string.settings_sound),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(if (soundEnabled) Res.string.settings_sound_on else Res.string.settings_sound_off),
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-                Switch(
-                    checked = soundEnabled,
-                    onCheckedChange = onSoundChange,
-                    modifier = Modifier.testTag("settings_sound"),
-                )
-            }
-            if (chatAutoRead != null) {
-                ChatSettingsSection(
-                    autoRead = chatAutoRead,
-                    onAutoRead = onChatAutoRead,
-                    onDeleteHistory = onChatDeleteHistory,
-                    deleteFailed = chatDeleteFailed,
-                )
             }
             if (floating != null) {
-                FloatingAsaSettingsSection(
-                    state = floating,
-                    onToggle = onFloatingChange,
-                    onSize = onBubbleSize,
-                )
+                Group(Res.string.wp6_group_floating, "settings_floating_heading") {
+                    Note(Res.string.wp6_floating_label)
+                    FloatingAsaSettingsSection(state = floating, onToggle = onFloatingChange, onSize = onBubbleSize)
+                }
             }
-            if (characterRenderMode != null) {
-                CharacterRenderSection(
-                    mode = characterRenderMode,
-                    modelName = live2dModelName,
-                    live2dAvailable = live2dAvailable,
-                    onMode = onCharacterRenderMode,
-                )
+            if (chat != null) {
+                Group(Res.string.wp6_group_data, "settings_chat_heading") {
+                    ChatDataSection(chat, onChatOnline, onChatShareProfile, onChatDeleteHistory, onChatAcceptConsent, onChatDeclineConsent)
+                }
             }
-        },
-        )
-        SnackbarHost(
-            hostState = snackbarHost,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun ChatSettingsSection(
-    autoRead: Boolean,
-    onAutoRead: (Boolean) -> Unit,
-    onDeleteHistory: () -> Unit,
-    deleteFailed: Boolean,
-) {
-    var confirm by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.tab_chat),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("settings_chat_heading"),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(Res.string.chat_privacy_body),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_chat_privacy"),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.chat_auto_read),
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = autoRead,
-                onCheckedChange = onAutoRead,
-                modifier = Modifier.testTag("settings_chat_auto_read"),
-            )
-        }
-        TextButton(
-            onClick = { confirm = true },
-            modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("settings_chat_delete_history"),
-        ) {
-            Text(stringResource(Res.string.chat_delete_history))
-        }
-        if (confirm) {
-            AlertDialog(
-                onDismissRequest = { confirm = false },
-                modifier = Modifier.testTag("settings_chat_delete_dialog"),
-                title = { Text(stringResource(Res.string.chat_delete_confirm_title)) },
-                text = { Text(stringResource(Res.string.chat_delete_confirm_body)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            confirm = false
-                            onDeleteHistory()
-                        },
-                        modifier = Modifier.testTag("settings_chat_delete_confirm"),
-                    ) {
-                        Text(stringResource(Res.string.chat_delete_confirm))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = { confirm = false },
-                        modifier = Modifier.testTag("settings_chat_delete_cancel"),
-                    ) {
-                        Text(stringResource(Res.string.chat_delete_cancel))
-                    }
-                },
-            )
-        }
-        if (deleteFailed) {
-            Text(
-                text = stringResource(Res.string.chat_notice_delete),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings_chat_notice"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Group(Res.string.wp6_group_about, "settings_about_heading") {
+                if (appVersion.isNotBlank()) {
+                    Text(
+                        stringResource(Res.string.wp6_version, appVersion),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("settings_version"),
+                    )
+                }
+                Text(
+                    stringResource(Res.string.settings_live2d_license_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("settings_live2d_license"),
+                )
+                Note(Res.string.settings_live2d_license_body)
+                Note(Res.string.wp6_font_license)
+            }
         }
     }
 }
 
 @Composable
-private fun CharacterRenderSection(
-    mode: CharacterRenderMode,
-    modelName: String?,
-    live2dAvailable: Boolean,
-    onMode: (CharacterRenderMode) -> Unit,
+private fun Group(
+    title: org.jetbrains.compose.resources.StringResource,
+    tag: String,
+    content: @Composable () -> Unit,
 ) {
-    val live2d = mode == CharacterRenderMode.LIVE2D
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, AsaShapes.card)
+            .padding(AsaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+    ) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }.testTag(tag),
+        )
+        content()
+    }
+}
+
+@Composable
+private fun Note(text: org.jetbrains.compose.resources.StringResource, modifier: Modifier = Modifier) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/** A real switch: its state always comes from the caller's stored value. */
+@Composable
+internal fun ToggleRow(
+    label: org.jetbrains.compose.resources.StringResource,
+    checked: Boolean,
+    tag: String,
+    onChange: (Boolean) -> Unit,
+) {
+    // The whole row is one switch so the label is tappable and TalkBack reads it with the state.
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(Res.string.settings_character_render),
-            modifier = Modifier.weight(1f),
+            stringResource(label),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).padding(end = AsaSpacing.sm),
         )
-        Text(
-            text = stringResource(
-                if (live2d) Res.string.settings_character_live2d else Res.string.settings_character_sprite,
-            ),
-            modifier = Modifier.padding(end = 12.dp),
-        )
-        Switch(
-            checked = live2d,
-            onCheckedChange = { checked ->
-                onMode(if (checked) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE)
-            },
-            modifier = Modifier.testTag("settings_character_render"),
-        )
+        Switch(checked = checked, onCheckedChange = null)
     }
-    if (modelName != null) {
-        Text(
-            text = stringResource(Res.string.settings_character_model, modelName),
-            modifier = Modifier.padding(horizontal = 16.dp).testTag("settings_character_model"),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    if (live2d && !live2dAvailable) {
-        Text(
-            text = stringResource(Res.string.settings_character_unavailable),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    Text(
-        text = stringResource(Res.string.settings_live2d_license_title),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("settings_live2d_license"),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text(
-        text = stringResource(Res.string.settings_live2d_license_body),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.bodyMedium,
-    )
 }
+
+@Composable
+private fun ChatDataSection(
+    chat: SettingsChatState,
+    onOnline: (Boolean) -> Unit,
+    onShareProfile: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onAcceptConsent: () -> Unit,
+    onDeclineConsent: () -> Unit,
+) {
+    var confirm by remember { mutableStateOf(false) }
+    if (chat.consentPrompt) {
+        // Turning online on from Cài đặt shows the same consent as the chat header.
+        AlertDialog(
+            onDismissRequest = onDeclineConsent,
+            modifier = Modifier.testTag("settings_chat_consent"),
+            title = { Text(stringResource(Res.string.wp6_consent_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.wp6_consent_summary))
+                    Text(stringResource(Res.string.wp6_consent_scope))
+                    Text(stringResource(Res.string.wp6_consent_profile))
+                    Text(stringResource(Res.string.wp6_consent_storage))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onAcceptConsent, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_consent_accept")) {
+                    Text(stringResource(Res.string.wp6_consent_accept))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDeclineConsent, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_consent_decline")) {
+                    Text(stringResource(Res.string.wp6_go_offline))
+                }
+            },
+        )
+    }
+    if (chat.onlineAvailable) {
+        ToggleRow(Res.string.wp6_chat_mode_label, chat.mode == ChatMode.ONLINE, "settings_chat_online", onOnline)
+        Note(Res.string.wp6_chat_mode_body)
+        ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
+        Note(Res.string.wp6_share_profile_body)
+        Text(
+            stringResource(Res.string.wp6_sent_scope_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Note(Res.string.wp6_consent_scope, Modifier.testTag("settings_chat_privacy"))
+    } else {
+        Note(Res.string.wp6_chat_offline_only, Modifier.testTag("settings_chat_privacy"))
+    }
+    AsaSecondaryButton(
+        label = stringResource(Res.string.wp6_delete_history),
+        onClick = { confirm = true },
+        modifier = Modifier.fillMaxWidth().testTag("settings_chat_delete_history"),
+    )
+    chat.deleteOutcome?.let { outcome ->
+        val (text, tone) = when (outcome) {
+            ChatDeleteOutcome.LOCAL_ONLY -> Res.string.wp6_delete_local to AsaMessageTone.Success
+            ChatDeleteOutcome.LOCAL_AND_REMOTE -> Res.string.wp6_delete_both to AsaMessageTone.Success
+            ChatDeleteOutcome.REMOTE_FAILED -> Res.string.wp6_delete_remote_failed to AsaMessageTone.Warning
+        }
+        AsaStatusMessage(stringResource(text), tone, announce = true, modifier = Modifier.testTag("settings_chat_notice"))
+    }
+    if (confirm) {
+        val remote = chat.onlineAvailable && chat.consentGiven
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            modifier = Modifier.testTag("settings_chat_delete_dialog"),
+            title = { Text(stringResource(Res.string.wp6_delete_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.wp6_delete_body))
+                    if (remote) Text(stringResource(Res.string.wp6_delete_body_remote))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onDelete()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_delete_confirm"),
+                ) { Text(stringResource(Res.string.wp6_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_delete_cancel"),
+                ) { Text(stringResource(Res.string.wp6_delete_cancel)) }
+            },
+        )
+    }
+}
+

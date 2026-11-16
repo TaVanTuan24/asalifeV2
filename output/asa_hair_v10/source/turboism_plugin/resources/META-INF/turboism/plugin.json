@@ -1,0 +1,29 @@
+{
+  "format": "turboism.plugin.meta",
+  "schemaVersion": 3,
+  "id": "local.asa.v10",
+  "name": "Asa v10 Hair Back",
+  "version": "1.0.0",
+  "description": "Splits the v8 front hair into bangs and two back locks with independent sway rigs.",
+  "entrypoints": ["local.asa.v10.AsaV10Plugin"],
+  "turboismApi": "[0.67.4,0.68.0)",
+  "authors": [{"name": "AsaLife local workspace"}],
+  "license": "MIT",
+  "website": "https://github.com/turboism/Turboism",
+  "resources": [],
+  "dependencies": [],
+  "i18n": {"baseName": "META-INF/turboism/i18n/messages", "locales": ["en"]},
+  "lifecycle": {"hotReload": true},
+  "permissions": [
+    {"id": "turboism.action.register", "scope": "application", "reason": "Register the v10 hair actions."},
+    {"id": "turboism.ui.menu.contribute", "scope": "application", "reason": "Expose the v10 hair actions in the Asa v10 menu."},
+    {"id": "turboism.cubism.model.read", "scope": "application", "reason": "Read the source hair geometry and keyforms."},
+    {"id": "turboism.cubism.model.write", "scope": "application", "reason": "Write the hair split, deformers, and parameter bindings."},
+    {"id": "turboism.cubism.project.read", "scope": "application", "reason": "Verify the active Cubism model."},
+    {"id": "turboism.file.write", "scope": "application", "reason": "Write QA images and native export bytes to plugin state."}
+  ],
+  "capabilities": [],
+  "environment": {"requiresCubism": true, "ui": "swing"},
+  "tags": ["asa", "live2d", "hair"],
+  "category": "modeling"
+}

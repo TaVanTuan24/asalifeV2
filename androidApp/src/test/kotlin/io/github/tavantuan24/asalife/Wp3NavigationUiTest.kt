@@ -45,6 +45,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.performScrollToNode
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -97,7 +99,8 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
         val row = composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top
         assertTrue(offset > 0f)
@@ -105,7 +108,8 @@ class Wp3NavigationUiTest {
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        // The section chips scroll with the list; the Shop list tag proves the restored section.
+        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size)
         assertEquals(offset, scrollOffset("shop_list"), 1f)
         assertEquals(row.value, composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top.value, 1f)
     }
@@ -143,7 +147,7 @@ class Wp3NavigationUiTest {
         assertEquals(1, routeCount<AsaCorner>())
         composeRule.activity.navController!!.navigate(io.github.tavantuan24.asalife.app.House)
         composeRule.waitForIdle()
-        waitForText("Kho đồ")
+        waitForText("Đồ của mình")
         assertEquals(0, routeCount<House>())
         assertEquals(1, routeCount<AsaCorner>())
     }
@@ -173,6 +177,8 @@ class Wp3NavigationUiTest {
     fun bubbleAndNotificationEntries_waitForWelcomeAndConsumeOnce() {
         val app = ApplicationProvider.getApplicationContext<FreshInstallApplication>()
         composeRule.runOnUiThread { app.appContainer.overlayRoutes.value = BubbleRoutes.ALARMS }
+        // Startup reads Room asynchronously; wait for the welcome screen instead of racing it.
+        waitForTag("welcome_continue")
         composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
         composeRule.onNodeWithTag("welcome_continue").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_continue").performClick()
@@ -185,13 +191,15 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
         assertTrue(offset > 0f)
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        // The section chips scroll with the list; the Shop list tag proves the restored section.
+        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size)
         assertEquals(offset, scrollOffset("shop_list"), 1f)
         assertEquals(1, routeCount<AsaCorner>())
     }
@@ -207,7 +215,8 @@ class Wp3NavigationUiTest {
             entry.savedStateHandle[ShopViewModel.KEY_OP] = "op-shop-restored"
         }
         waitForTag("shop_pending_retry")
-        composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
+        composeRule.wp5ScrollTo("item_food_bento")
+        composeRule.onNodeWithTag("item_food_bento").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Mũ beret").fetchSemanticsNodes().size)
         assertEquals(1, routeCount<AsaCorner>())
         assertEquals(0, routeCount<Shop>())
@@ -261,7 +270,9 @@ class Wp3NavigationUiTest {
         assertEquals(0, routeCount<Inventory>())
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_pending_retry")
-        composeRule.onNodeWithText("Cơm hộp").performScrollTo().assertIsDisplayed()
+        // WP5 shares one category across both sections, so the shop keeps Trang trí.
+        composeRule.wp5ScrollTo("item_decor_teddy")
+        composeRule.onNodeWithTag("item_decor_teddy").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Mũ beret").fetchSemanticsNodes().size)
     }
 
@@ -270,14 +281,16 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("item_decor_teddy").performScrollTo()
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         composeRule.runOnUiThread { app.appContainer.overlayRoutes.value = BubbleRoutes.HOME }
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        // The section chips scroll with the list; the Shop list tag proves the restored section.
+        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size)
         assertEquals(offset, scrollOffset("shop_list"), 1f)
         composeRule.runOnUiThread {
             app.appContainer.chatOpens.value = ChatOpenRequest(token = 11L, draft = "nháp góc")
@@ -287,7 +300,8 @@ class Wp3NavigationUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tab_corner").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("corner_shop").assertIsSelected()
+        // The section chips scroll with the list; the Shop list tag proves the restored section.
+        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size)
         assertEquals(offset, scrollOffset("shop_list"), 1f)
     }
 

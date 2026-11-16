@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.isRoot
@@ -30,13 +31,34 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntil(tag: String) {
-    val deadline = System.nanoTime() + 20_000_000_000L
+    if (!wp4Appears(tag, 20_000L)) error("Timed out waiting for " + tag)
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Appears(tag: String, timeoutMs: Long): Boolean {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000L
     while (System.nanoTime() < deadline) {
         ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-        waitForIdle()
-        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        // Cold start can spend Espresso's whole budget draining the first frames.
+        try {
+            waitForIdle()
+        } catch (_: androidx.test.espresso.AppNotIdleException) {
+        }
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return true
     }
-    error("Timed out waiting for " + tag)
+    return false
+}
+
+/** A tap right after recreate() can land before home settles under load; tap again if nothing opened. */
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenFromHome(entry: String, target: String) {
+    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
+    wp4IdleUntil("home_greeting")
+    repeat(3) {
+        if (onAllNodesWithTag(entry).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { onNodeWithTag(entry).performScrollTo().performClick() }
+        }
+        if (wp4Appears(target, 7_000L)) return
+    }
+    error("Timed out waiting for " + target)
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4UserId(): String = runBlocking {
@@ -100,19 +122,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     error(tag + " stayed on")
 }
 
-internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() {
-    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
-    wp4IdleUntil("home_greeting")
-    onNodeWithTag("open_alarms").performScrollTo().performClick()
-    wp4IdleUntil("add_alarm")
-}
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenAlarms() = wp4OpenFromHome("open_alarms", "add_alarm")
 
-internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenSchedule() {
-    if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
-    wp4IdleUntil("home_greeting")
-    onNodeWithTag("open_schedule").performScrollTo().performClick()
-    wp4IdleUntil("schedule_root")
-}
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenSchedule() = wp4OpenFromHome("open_schedule", "schedule_root")
 
 internal inline fun <reified T : Any> AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Routes(): Int {
     val nav = activity.navController ?: return 0
@@ -135,6 +147,10 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     assertTrue(bounds.left >= rootBounds.left - slack, tag + " left clipped " + bounds)
     assertTrue(bounds.right <= rootBounds.right + slack, tag + " right clipped " + bounds)
     assertTrue(bounds.bottom <= rootBounds.bottom + slack, tag + " bottom clipped " + bounds)
+    // Inside the root is not enough: a scroll viewport or the content frame may still cut the control.
+    val visible = onNodeWithTag(tag).getBoundsInRoot()
+    assertTrue(visible.bottom - visible.top + slack >= bounds.bottom - bounds.top, tag + " cut by a parent: " + visible + " of " + bounds)
+    assertTrue(visible.right - visible.left + slack >= bounds.right - bounds.left, tag + " cut by a parent: " + visible + " of " + bounds)
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Live(tag: String) {

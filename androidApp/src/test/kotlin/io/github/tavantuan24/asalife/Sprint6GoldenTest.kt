@@ -101,7 +101,7 @@ class Sprint6GoldenTest {
     @Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun settingsCharacterToggle_matchesGolden() {
         composeRule.activity.setContent {
-            AsaTheme {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
                         soundEnabled = true,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.RowScope
@@ -15,6 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,20 +37,20 @@ import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
-import io.github.tavantuan24.asalife.feature.chat.ChatScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
-import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.home.HomeSummaryViewModel
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
+import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import androidx.lifecycle.createSavedStateHandle
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
@@ -66,13 +69,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
-import kotlin.coroutines.cancellation.CancellationException
-import io.github.tavantuan24.asalife.feature.shop.ShopScreen
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
+import io.github.tavantuan24.asalife.feature.shop.isUnresolved
+import io.github.tavantuan24.asalife.feature.corner.CornerSelection
+import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.retry
+import io.github.tavantuan24.asalife.resources.wp8_profile_load_failed
 import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.tab_home_icon
@@ -135,7 +140,7 @@ fun AppNavGraph(
     Scaffold(
         bottomBar = {
             if (selectedTab != null) {
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     AsaBottomBar(selected = selectedTab, onSelect = { navController.openTab(it) })
                 }
             }
@@ -160,7 +165,7 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 }
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     StartupScreen(
                         destination = startDestination,
                         onRetry = viewModel::retry,
@@ -186,7 +191,7 @@ fun AppNavGraph(
                         launchSingleTop = true
                     }
                 }
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     WelcomeScreen(
                         state = state,
                         onExpandName = viewModel::expandName,
@@ -260,6 +265,17 @@ fun AppNavGraph(
                         viewModel.onPause()
                     }
                 }
+                // Auto-read stops when Asa's chat is no longer on screen.
+                DisposableEffect(lifecycle, chatViewModel) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) chatViewModel.stopSpeech()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycle.removeObserver(observer)
+                        chatViewModel.stopSpeech()
+                    }
+                }
                 val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = entry, key = "wp3.dailyQuests") {
                     dailyQuestsViewModel(container)
                 }
@@ -269,7 +285,7 @@ fun AppNavGraph(
                 val questsState by questsViewModel.state.collectAsStateWithLifecycle()
                 val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
-                AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,
@@ -305,6 +321,8 @@ fun AppNavGraph(
                     onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
+                    onChatRequestOnline = chatViewModel::requestOnline,
+                    onChatUseOffline = chatViewModel::useOffline,
                     profileIncomplete = profileIncomplete,
                     onCompleteProfile = {
                         navController.navigate(ProfileEditor) {
@@ -334,7 +352,7 @@ fun AppNavGraph(
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
-                    AsaV2Theme(darkTheme = isSystemInDarkTheme()) {
+                    AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                         QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry)
                     }
                 }
@@ -414,6 +432,30 @@ fun AppNavGraph(
                     container.characterRenderer.isAvailable()
                 }
                 val live2dModelName = container.characterRenderer.preferredModel()?.displayName
+                val amiSettings = container.amiVoice
+                val amiState = if (amiSettings == null) {
+                    null
+                } else {
+                    amiSettings.state.collectAsStateWithLifecycle().value
+                }
+                val chatSettings = chatState?.let { state ->
+                    SettingsChatState(
+                        autoRead = state.autoRead,
+                        onlineAvailable = state.onlineAvailable,
+                        mode = state.mode,
+                        shareProfile = state.shareProfile,
+                        consentGiven = state.consentGiven,
+                        deleteOutcome = state.deleteOutcome,
+                        consentPrompt = state.privacyPrompt,
+                    )
+                }
+                val chatSettingsCallbacks = SettingsChatCallbacks(
+                    onAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
+                    onDelete = { chatViewModel?.deleteHistory() },
+                    onOnline = { on -> if (on) chatViewModel?.requestOnline() else chatViewModel?.useOffline() },
+                    onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
+                )
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 if (repository == null) {
                     SettingsScreen(
                         soundEnabled = true,
@@ -425,11 +467,29 @@ fun AppNavGraph(
                         characterRenderMode = io.github.tavantuan24.asalife.platform.CharacterRenderMode.SPRITE,
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
-                        chatAutoRead = chatState?.autoRead,
-                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
-                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
-                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
-                        chatHistoryCleared = chatViewModel?.historyCleared,
+                        chat = chatSettings,
+                        onChatAutoRead = chatSettingsCallbacks.onAutoRead,
+                        onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onChatOnline = chatSettingsCallbacks.onOnline,
+                        onChatShareProfile = chatSettingsCallbacks.onShareProfile,
+                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
+                        appVersion = container.appVersion,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
                 } else {
                     val viewModel = viewModel(viewModelStoreOwner = entry) {
@@ -442,9 +502,11 @@ fun AppNavGraph(
                     }
                     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
                     val characterMode by viewModel.renderMode.collectAsStateWithLifecycle()
-                    val profileIncomplete by viewModel.profileIncomplete.collectAsStateWithLifecycle()
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
+                    val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
+                    val displayName by viewModel.displayName.collectAsStateWithLifecycle()
+                    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
                     SettingsScreen(
                         soundEnabled = soundEnabled,
                         onSoundChange = viewModel::setSound,
@@ -456,13 +518,15 @@ fun AppNavGraph(
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
-                        chatAutoRead = chatState?.autoRead,
-                        onChatAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
-                        onChatDeleteHistory = { chatViewModel?.deleteHistory() },
-                        chatDeleteFailed = chatState?.notice == ChatNotice.DELETE_FAILED,
-                        chatHistoryCleared = chatViewModel?.historyCleared,
+                        chat = chatSettings,
+                        onChatAutoRead = chatSettingsCallbacks.onAutoRead,
+                        onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onChatOnline = chatSettingsCallbacks.onOnline,
+                        onChatShareProfile = chatSettingsCallbacks.onShareProfile,
+                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         showProfile = true,
-                        profileIncomplete = profileIncomplete,
+                        displayName = displayName,
                         onOpenProfile = {
                             navController.navigate(ProfileEditor) {
                                 launchSingleTop = true
@@ -471,7 +535,27 @@ fun AppNavGraph(
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
+                        themeChoice = themeChoice,
+                        onThemeChoice = viewModel::setThemeChoice,
+                        saveFailed = saveFailed,
+                        appVersion = container.appVersion,
+                        ami = amiState,
+                        onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
+                        onAmiDownload = { amiSettings?.startDownload() },
+                        onAmiPause = { amiSettings?.pauseDownload() },
+                        onAmiResume = { amiSettings?.resumeDownload() },
+                        onAmiCancel = { amiSettings?.cancelDownload() },
+                        onAmiDelete = { amiSettings?.deletePack() },
+                        onAmiVoice = { choice: AmiVoiceChoice -> amiSettings?.selectVoice(choice) },
+                        onAmiSource = { template -> amiSettings?.setSourceTemplate(template) },
+                        onAmiBenchmark = { amiSettings?.benchmark() },
+                        onAmiPreload = { amiSettings?.preload() },
+                        onAmiQuality = { amiSettings?.selectQuality(it) },
+                        onAmiFastDownload = { amiSettings?.startFastDownload() },
+                        onAmiFastCancel = { amiSettings?.cancelFastDownload() },
+                        onAmiFastDelete = { amiSettings?.deleteFastPack() },
                     )
+                }
                 }
                 }
             }
@@ -504,14 +588,18 @@ fun AppNavGraph(
                     }
                     onDispose { consentLifecycle.lifecycle.removeObserver(observer) }
                 }
-                OverlayConsentScreen(
-                    onAllow = { container.overlayPermissions.openOverlaySettings() },
-                    onLater = {
-                        floatingViewModel?.onConsentLater()
-                        navController.popBackStack()
-                    },
-                    onBack = { navController.popBackStack() },
-                )
+                AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
+                    val chosenSize = floatingViewModel?.state?.collectAsStateWithLifecycle()?.value?.size
+                    OverlayConsentScreen(
+                        size = chosenSize ?: io.github.tavantuan24.asalife.domain.overlay.BubbleSize.M,
+                        onAllow = { container.overlayPermissions.openOverlaySettings() },
+                        onLater = {
+                            floatingViewModel?.onConsentLater()
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 }
             }
         }
@@ -545,19 +633,41 @@ private fun ProfileEditorDestination(
         onBack = onBack,
         modifier = Modifier.fillMaxSize(),
         extra = {
-            ProfileForm(
-                draft = viewModel.draft,
-                errors = viewModel.errors,
-                onDraftChange = viewModel::onDraftChange,
-                onSave = viewModel::save,
-                showFallbackAffordance = !viewModel.nameProvided,
-                confirmFallbackName = viewModel.confirmFallbackName,
-                onConfirmFallbackName = viewModel::onConfirmFallbackName,
-                saving = saving,
-                saveFailed = saveFailed,
-                enabled = viewModel.baselineReady,
-                modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
-            )
+            androidx.compose.foundation.layout.Column {
+                if (viewModel.loadFailed) {
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            stringResource(Res.string.wp8_profile_load_failed),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .testTag("profile_load_error")
+                                .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                        )
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = viewModel::retryLoad,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("profile_load_retry"),
+                        ) {
+                            androidx.compose.material3.Text(stringResource(Res.string.retry))
+                        }
+                    }
+                }
+                ProfileForm(
+                    draft = viewModel.draft,
+                    errors = viewModel.errors,
+                    onDraftChange = viewModel::onDraftChange,
+                    onSave = viewModel::save,
+                    showFallbackAffordance = !viewModel.nameProvided,
+                    confirmFallbackName = viewModel.confirmFallbackName,
+                    onConfirmFallbackName = viewModel::onConfirmFallbackName,
+                    saving = saving,
+                    saveFailed = saveFailed,
+                    enabled = viewModel.baselineReady,
+                    modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
+                )
+            }
         },
     )
 }
@@ -779,16 +889,8 @@ private fun PlannerDestination(
         val settings = container.settingsRepository ?: return@LaunchedEffect
         val userId = runCatching { container.profileRepository.initialize().id }.getOrNull() ?: return@LaunchedEffect
         scope.launch {
-            writes.withLock {
-                try {
-                    settings.setPlannerSection(userId, rememberedPlannerSection(stored))
-                    preferenceWarning = false
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Throwable) {
-                    preferenceWarning = true
-                }
-            }
+            val saved = persistPlannerSection(writes) { settings.setPlannerSection(userId, rememberedPlannerSection(stored)) }
+            preferenceWarning = !saved
         }
     }
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
@@ -876,10 +978,14 @@ private fun CornerDestination(
     entry: androidx.navigation.NavBackStackEntry,
     padding: PaddingValues,
 ) {
-    val sectionName by entry.savedStateHandle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
+    val handle = entry.savedStateHandle
+    val sectionName by handle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
         .collectAsStateWithLifecycle()
-    val request by entry.savedStateHandle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
+    val request by handle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
         .collectAsStateWithLifecycle()
+    val savedCategory by handle.getStateFlow<String?>(CORNER_CATEGORY_KEY, null).collectAsStateWithLifecycle()
+    val savedPreview by handle.getStateFlow<Boolean?>(CORNER_PREVIEW_KEY, null).collectAsStateWithLifecycle()
+    val savedDetail by handle.getStateFlow<String?>(CORNER_DETAIL_KEY, null).collectAsStateWithLifecycle()
     val section = cornerSectionOrDefault(sectionName)
     val inventoryViewModel = viewModel<InventoryViewModel>(viewModelStoreOwner = entry, key = "wp3.inventory") {
         InventoryViewModel(
@@ -903,10 +1009,19 @@ private fun CornerDestination(
             sounds = container.soundPlayer,
         )
     }
+    fun legacyCategory(): String? =
+        if (section == CornerSection.Shop) shopViewModel.savedCategory() else inventoryViewModel.savedCategory()
+    fun applyCategory(category: ShopCategory) {
+        handle[CORNER_CATEGORY_KEY] = category.name
+        shopViewModel.selectCategory(category.name)
+        inventoryViewModel.selectCategory(category.name)
+    }
+    // One-shot route request, then the saved WP5 choice, then an older per-screen choice.
     LaunchedEffect(request) {
+        applyCategory(restoreCornerCategory(request, handle[CORNER_CATEGORY_KEY], legacyCategory()))
         if (request.isNotBlank()) {
-            inventoryViewModel.selectCategory(request)
-            entry.savedStateHandle[CORNER_CATEGORY_REQUEST_KEY] = ""
+            handle[CORNER_CATEGORY_REQUEST_KEY] = ""
+            handle[CORNER_DETAIL_KEY] = null
         }
     }
     val legacyTick by navController.getBackStackEntry<Home>().savedStateHandle
@@ -914,69 +1029,100 @@ private fun CornerDestination(
         .collectAsStateWithLifecycle()
     LaunchedEffect(legacyTick) {
         if (legacyTick == 0) return@LaunchedEffect
+        val shopCategory = navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY)
+        val ownedCategory = navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY)
         shopViewModel.adoptLegacy(
-            navController.takeLegacyOperation(ShopViewModel.KEY_CATEGORY),
+            shopCategory,
             navController.takeLegacyOperation(ShopViewModel.KEY_ITEM),
             navController.takeLegacyOperation(ShopViewModel.KEY_OP),
         )
         inventoryViewModel.adoptLegacy(
-            navController.takeLegacyOperation(InventoryViewModel.KEY_CATEGORY),
+            ownedCategory,
             navController.takeLegacyOperation(InventoryViewModel.KEY_ITEM),
             navController.takeLegacyOperation(InventoryViewModel.KEY_OP),
         )
+        // An older route that carried a category acts like a one-shot request for the section it opened.
+        val routed = if (section == CornerSection.Owned) ownedCategory ?: shopCategory else shopCategory ?: ownedCategory
+        if (routed != null) {
+            applyCategory(restoreCornerCategory(routed, handle[CORNER_CATEGORY_KEY], null))
+        } else if (handle.get<String>(CORNER_CATEGORY_KEY) == null) {
+            applyCategory(restoreCornerCategory(null, null, legacyCategory()))
+        }
     }
-    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-        AsaCornerHost(
-            section = section,
-            onSectionChange = { entry.savedStateHandle[CORNER_SECTION_KEY] = it.name },
-            owned = { OwnedBody(inventoryViewModel, navController) },
-            shop = { ShopBody(shopViewModel, navController) },
-        )
-    }
-}
-
-@Composable
-private fun OwnedBody(viewModel: InventoryViewModel, navController: NavHostController) {
+    // Reaction deadlines follow the destination's real visibility, not the preview's.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
-    DisposableEffect(lifecycle, viewModel) {
+    DisposableEffect(lifecycle, inventoryViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
-                Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
+                Lifecycle.Event.ON_RESUME -> inventoryViewModel.onResume()
+                Lifecycle.Event.ON_PAUSE -> inventoryViewModel.onPause()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.onResume()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) inventoryViewModel.onResume()
         onDispose {
             lifecycle.removeObserver(observer)
-            viewModel.onPause()
+            inventoryViewModel.onPause()
         }
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val character by viewModel.character.collectAsStateWithLifecycle()
-    InventoryScreen(
-        state = state,
-        character = character,
-        onConsume = viewModel::consume,
-        onEquip = viewModel::equip,
-        onRetry = viewModel::retry,
-        onTapAsa = viewModel::onTapAsa,
-        onSelectCategory = viewModel::selectCategory,
-        onBack = { navController.openTab(AppTab.Today) },
-        motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
+    val shopState by shopViewModel.state.collectAsStateWithLifecycle()
+    val inventoryState by inventoryViewModel.state.collectAsStateWithLifecycle()
+    val purchaseState by shopViewModel.purchaseState.collectAsStateWithLifecycle()
+    val inventoryBlocked by inventoryViewModel.mutationsBlocked.collectAsStateWithLifecycle()
+    val character by inventoryViewModel.character.collectAsStateWithLifecycle()
+    val retainedShop by shopViewModel.lastConfirmedShop.collectAsStateWithLifecycle()
+    val retainedInventory by inventoryViewModel.lastConfirmedShop.collectAsStateWithLifecycle()
+    val selection = CornerSelection(
+        section = section,
+        category = restoreCornerCategory(null, savedCategory, legacyCategory()),
+        previewExpanded = savedPreview,
+        detailItemId = savedDetail,
     )
+    Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+        AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
+            AsaCornerHost(
+                selection = selection,
+                shopState = shopState,
+                inventoryState = inventoryState,
+                purchaseState = purchaseState,
+                inventoryMutationsBlocked = inventoryBlocked,
+                character = character,
+                onSelectionChange = { next ->
+                    if (next.section != selection.section) handle[CORNER_SECTION_KEY] = next.section.name
+                    if (next.category != selection.category) applyCategory(next.category)
+                    if (next.previewExpanded != selection.previewExpanded) handle[CORNER_PREVIEW_KEY] = next.previewExpanded
+                    if (next.detailItemId != selection.detailItemId) handle[CORNER_DETAIL_KEY] = next.detailItemId
+                },
+                // Each command re-reads the other section's lock at the moment of the tap.
+                onBuy = { id -> if (!inventoryViewModel.mutationsBlocked.value) shopViewModel.buy(id) },
+                onEquip = { id -> if (!shopViewModel.purchaseState.value.isUnresolved) inventoryViewModel.equip(id) },
+                onConsume = { id -> if (!shopViewModel.purchaseState.value.isUnresolved) inventoryViewModel.consume(id) },
+                onRetryShop = shopViewModel::retry,
+                onRetryInventory = inventoryViewModel::retry,
+                onTapAsa = inventoryViewModel::onTapAsa,
+                onOpenSmallTasks = { navController.openTab(AppTab.SmallTasks) },
+                motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
+                retainedShop = retainedShop,
+                retainedInventory = retainedInventory,
+                onClearPurchaseFeedback = shopViewModel::clearResolvedPurchaseFeedback,
+                savedScroll = { key ->
+                    handle.get<String>(CORNER_SCROLL_KEY_PREFIX + key)?.split(',')?.let { parts ->
+                        val index = parts.getOrNull(0)?.toIntOrNull()
+                        val offset = parts.getOrNull(1)?.toIntOrNull()
+                        if (index != null && offset != null) CornerScroll(index, offset) else null
+                    }
+                },
+                onScrolled = { key, scroll -> handle[CORNER_SCROLL_KEY_PREFIX + key] = "${scroll.index},${scroll.offset}" },
+            )
+        }
+    }
 }
 
-@Composable
-private fun ShopBody(viewModel: ShopViewModel, navController: NavHostController) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    ShopScreen(
-        state = state,
-        onBuy = viewModel::buy,
-        onRetry = viewModel::retry,
-        onOpenInventory = { navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned) },
-        onSelectCategory = viewModel::selectCategory,
-    )
-}
+private class SettingsChatCallbacks(
+    val onAutoRead: (Boolean) -> Unit,
+    val onDelete: () -> Unit,
+    val onOnline: (Boolean) -> Unit,
+    val onShareProfile: (Boolean) -> Unit,
+)

@@ -1,6 +1,43 @@
 # AsaLife
 
-Vietnamese life-companion app. Sprint 2.5 replaces the Canvas placeholders with asset pack v3: sprite strips, beret and glasses, a five-slot room, item art, launcher icons, and bundled OGG. The Sprint 1 and Sprint 2 loop still stands: three self-confirmed quests, a ledger-derived wallet, atomic shop purchases, equipment that survives reopen, and food consumption. Sprint 3 adds real alarms. Overlay and chat AI are not implemented.
+Vietnamese life-companion app (Kotlin Multiplatform, Android first). The current product is the UI/UX V2 overhaul (WP1–WP8):
+- **Tabs:** Hôm nay · Việc nhỏ · Lịch · Góc Asa.
+- **Onboarding:** an optional-name welcome.
+- **Daily tasks:** self-confirmed, with a ledger-derived xu wallet.
+- **Góc Asa:** atomic purchases, equipment and room decoration.
+- **Alarms and a weekly schedule.**
+- **Offline-first chat:** online only in builds with a backend and after a versioned consent.
+- **Asa nổi:** an optional overlay through `SYSTEM_ALERT_WINDOW` only.
+- **Live2D:** on Home, with a sprite fallback.
+
+The WP8 acceptance section comes first, then WP1–WP7 in order. The Sprint sections further down are history: their test counts and schema numbers describe that moment, not today. Acceptance status lives in [`docs/ACCEPTANCE_UIUX_V2.md`](docs/ACCEPTANCE_UIUX_V2.md), and device evidence lives in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md).
+
+## Nghiệm thu tích hợp (WP8)
+
+WP8 closes the open P2/P3 items from earlier gates and records what can be proven on this machine.
+
+**App fixes:**
+- A profile that fails to load now offers Thử lại instead of locking the form.
+- Leaving Lịch no longer drops the pending section choice.
+- Alarm consent survives process death.
+- A half-typed time in the schedule preview keeps Lưu blocked after recreation.
+- Finished tasks use the success colours and are announced once.
+- Góc Asa returns to the same list position after a real process death. This was verified on the emulator with `am kill`.
+- Chat replies say xu.
+- Asa nổi stays on her edge when the greeting is wide.
+
+**Tooling fixes:**
+- `verify.sh` falls back to the local JDK when `JAVA_HOME` is empty.
+- The contrast test no longer uses JVM reflection.
+
+**Evidence:**
+- **Upgrade:** a Room 12 build from `dce2952` (before WP1) was upgraded on the emulator to the current build. Xu, items, the alarm, the schedule and the profile were kept, with one gift and no welcome.
+- **APK size:** measured against `dce2952`.
+- **Emulator runs:** first-run time, permission combinations, reboot, 200% text, airplane mode and rotation.
+
+Phone-only checks and the 8-person study stay **PENDING**. See [`docs/ACCEPTANCE_UIUX_V2.md`](docs/ACCEPTANCE_UIUX_V2.md).
+
+`bash scripts/verify.sh` reported 475 shared tests and 352 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 475 and 352.
 
 ## Design system (WP1)
 
@@ -43,6 +80,67 @@ New screenshots use the wp4_ prefix. Record or verify them with the same Roboraz
 The unsigned release APK grew from the WP3 artifact at 26,835,200 bytes to 26,902,744 bytes (+67,544). The debug APK grew from 32,703,780 bytes to 32,862,146 bytes (+158,366). Font files are unchanged.
 
 The WP4 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are **PENDING / NO-GO**. No model or API was observed. A host pass does not close that gate.
+
+## Góc Asa (WP5)
+
+Góc Asa is one scrolling list: heading and balance, a collapsible preview of the saved look, Đồ của mình / Cửa hàng, then one shared category filter (Tất cả · Trang phục · Đồ ăn · Trang trí; Trang phục includes headwear and eyewear). The preview starts collapsed at large text or on a short screen, and the choice is kept. Each section and category keeps its own scroll position across tab switches and recreation.
+
+Nothing is bought from a card. Xem món opens the item details with the price, the current balance, the balance after buying or the exact shortfall, and Mua · N xu. A shortfall disables Mua and offers Xem việc nhỏ. A purchase shows Đang mua… until the repository answers; an unconfirmed one keeps its original operation ID behind an explicit Thử lại, and while either a purchase or a food use is unresolved, the other section cannot buy, equip, or eat. Đã thêm vào đồ của mình links to the owned row only once the inventory shows it. Nothing is used automatically.
+
+Owned rows use Mặc, Đeo, Mời Asa ăn, and Đặt trong phòng, and show Đang mặc, Đang đeo, the quantity, or the room spot (bàn, giường, kệ). Live2D can only draw the base outfit with no accessories, so every shop outfit and accessory explains, before it is applied, that it is shown in 2D. Home then picks the sprite for that equipment without changing the saved renderer choice; base equipment returns to Live2D. Prices, rewards, item IDs, the ledger, and Room 14 are unchanged.
+
+New screenshots use the wp5_ prefix. Seventeen older shop, inventory, and Corner goldens were re-recorded for the V2 theme and the single list.
+
+`bash scripts/verify.sh` reported 459 shared tests and 318 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 459 and 318.
+
+Measured on the same Windows host against the pre-WP5 tree (`78581ea`): the unsigned release APK grew from 27,256,856 to 27,306,892 bytes (+50,036), and the debug APK from 32,737,531 to 32,801,203 bytes (+63,672). The release APK still holds exactly three Be Vietnam Pro TTFs and one OFL; no art or font bytes were added.
+
+The WP5 device checks in [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) are carried to WP8. Emulator results are recorded there; they do not replace a phone.
+
+## Chat, Cài đặt và dữ liệu (WP6)
+
+Chat opens offline: the header says Ngoại tuyến · câu trả lời có sẵn trên máy, replies come from the on-device script, and nothing is sent or asked. A first visit shows a greeting and three starters beside the composer; a starter only fills the field. The field stays editable while Asa answers, Gửi waits for the current turn, retry never adds a second copy of the message, and closing the sheet keeps the draft and stops speech. On large text or a short screen the sheet opens tall so the composer is always visible.
+
+Online chat exists only in a build with `CHAT_BACKEND_URL`; release builds have none and show no online controls. Turning it on (chat header or Cài đặt) shows a consent that lists exactly what each request carries: the message, the name Asa uses, coins, the worn outfit, today's task summary, device time and the install ID. Gender, age, occupation and the profile work note are added only with “Kèm thông tin thêm từ hồ sơ”. Room 15 stores the online choice, a consent version and the share flag; the old `chatPrivacyAccepted` flag is not treated as consent, so existing users start offline. Deleting history reports exactly what happened: on the phone, on the phone and the server, or on the phone only when the server delete failed.
+
+Cài đặt is grouped as Về bạn · Giao diện · Asa · Âm thanh · Lời nhắn · Asa nổi · Dữ liệu và trò chuyện · Giới thiệu, with no placeholder line and no free-text field. Giao diện offers Theo máy / Sáng / Tối through the existing `themeChoice` column and applies it app-wide. Lời nhắn stays off for new installs. A failed save puts a switch back and says so.
+
+New screenshots use the wp6_ prefix. Four older images changed on purpose: the two Asa nổi settings images, the character toggle image and the Home chat sheet.
+
+`bash scripts/verify.sh` reported 470 shared tests and 332 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 470 and 332.
+
+## Asa nổi và renderer (WP7)
+
+Asa nổi still needs only `SYSTEM_ALERT_WINDOW`. There is no Accessibility Service.
+- **Consent.** The screen asks “Cho Asa xuất hiện trên ứng dụng khác?”. It shows a preview at the chosen size, says AsaLife does not read other apps' screens, and explains how to hide or turn it off. It offers one primary choice, Mở cài đặt quyền, and one outlined choice, Để sau.
+- **Settings.** Cài đặt shows the same preview with the Nhỏ / Vừa / Lớn sizes, which work before any permission is granted. The switch reads on only after the session has really started. A single line says whether Asa nổi is waiting for permission, on, revoked or failed, and a help line explains tap, Ẩn and Tắt.
+
+The bubble panel is grouped:
+- Header: Lối tắt and a close button.
+- Navigation: Mở AsaLife, Việc nhỏ, Báo thức.
+- Display controls: Ẩn Asa (“Hiện lại khi bạn mở rồi rời AsaLife, hoặc chạm “Hiện lại” trong thông báo.”) and Tắt Asa nổi (“Tắt hẳn. Bật lại trong Cài đặt của AsaLife.”). Both lines match the existing state machine.
+
+Panel behaviour:
+- A plain tap on Asa now opens the panel. Before, only a drag-and-release reached the tap handler.
+- Tapping Asa again closes the panel.
+- The greeting stays while the panel is open, so the rows never move under the finger.
+- On a narrow screen the panel narrows; Asa keeps her size.
+
+In dark themes the room is dimmed behind Asa. Asa herself is not dimmed.
+
+Kept unchanged and still covered by the existing tests:
+- window flags (outside touches pass through);
+- safe-area clamping on rotation and cutouts;
+- no start from any boot receiver;
+- Live2D pausing when leaving Home;
+- the sprite fallback on GL failure;
+- reduced motion.
+
+New screenshots use the wp7_ prefix. Older images that changed on purpose:
+- Ten s4 overlay images: consent, panel, sizes and floating settings.
+- 47 dark-theme images that show the room. A script checked that no pixel in them got brighter.
+
+`bash scripts/verify.sh` reported 470 shared tests and 346 androidApp tests in UTC, Asia/Saigon, and America/Los_Angeles, with zero failures, errors, or skips. Floors are 470 and 346.
 
 ## Open and build
 
@@ -102,7 +200,7 @@ On Linux, `kotlin.native.enableKlibsCrossCompilation=false` and Apple compile/li
 
 ## Data
 
-Room database `AsaLifeDatabase`, schema version 4. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`. Its timestamp comes from the injected `TimeEnvironment`. A retired consumable refunds `min(remaining quantity, max(0, purchasedCount - consumedCount))` of the oldest purchases, so a gifted unit is never refunded (buy 1, eat it, receive 1 as a gift → 0). A durable refunds the first purchase once, and only when that purchase exists. The refund id is a new UUID; the idempotency key stays `refund:catalog_v4:<userId>:<itemId>`.
+Room database `AsaLifeDatabase`, schema version 15 (migrations 1→15 are exported under `shared/schemas/`; WP2 added 13, WP4 14, WP6 15). The paragraphs below describe the original v1–v4 design, which still holds. Version 1 remains at `shared/schemas/io.github.tavantuan24.asalife.data.local.AsaLifeDatabase/1.json` and is migrated by `Migration1To2` without rewriting profile or gift rows. Versions 2 and 3 stay exported beside it. `Migration3To4` adds `equippedEyewearId`, `shop_items.roomSlot`, and `decoration_slots`. Its timestamp comes from the injected `TimeEnvironment`. A retired consumable refunds `min(remaining quantity, max(0, purchasedCount - consumedCount))` of the oldest purchases, so a gifted unit is never refunded (buy 1, eat it, receive 1 as a gift → 0). A durable refunds the first purchase once, and only when that purchase exists. The refund id is a new UUID; the idempotency key stays `refund:catalog_v4:<userId>:<itemId>`.
 
 Tables: `user_profiles`, `wallet_transactions`, `app_settings`, `companion_states`, `quest_definitions`, `quest_progress`, `shop_items`, `inventory_entries`, `item_consumptions`, `decoration_slots`. There is no balance column. The coin total is `SUM(amountSigned)`.
 
@@ -232,4 +330,3 @@ No device or emulator was used for this pass. Gate 7 on a phone (real reply, off
 ## Next
 
 Do not use `USE_EXACT_ALARM` or an accessibility service. Overlay is only the consented `SYSTEM_ALERT_WINDOW` path above. Outfit on the Live2D rig is still later. Streaming chat, auth, and certificate pinning are later.
-

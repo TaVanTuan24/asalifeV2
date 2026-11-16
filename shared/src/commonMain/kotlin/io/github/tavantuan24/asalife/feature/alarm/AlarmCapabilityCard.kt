@@ -35,6 +35,8 @@ import io.github.tavantuan24.asalife.resources.wp4_exact_off
 import io.github.tavantuan24.asalife.resources.wp4_exact_on
 import io.github.tavantuan24.asalife.resources.wp4_fullscreen_action
 import io.github.tavantuan24.asalife.resources.wp4_notifications_action
+import io.github.tavantuan24.asalife.resources.wp9_alarm_silent
+import io.github.tavantuan24.asalife.resources.wp9_alarm_silent_action
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.alarmCapabilityItems(
@@ -46,13 +48,30 @@ internal fun LazyListScope.alarmCapabilityItems(
     onFullScreen: () -> Unit,
     onBattery: () -> Unit,
 ) {
-    val limited = !permissions.exactGranted || !permissions.notificationsEnabled || !permissions.fullScreenIntentAllowed
+    val level = alarmCapability(permissions)
     item {
         Column(Modifier.fillMaxWidth().testTag("alarm_status"), verticalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
             AsaStatusMessage(
-                text = if (limited) stringResource(Res.string.wp4_alarm_limited) else stringResource(Res.string.wp4_capability_ok),
-                tone = if (limited) AsaMessageTone.Warning else AsaMessageTone.Success,
+                text = stringResource(
+                    when (level) {
+                        AlarmCapability.SILENT -> Res.string.wp9_alarm_silent
+                        AlarmCapability.LIMITED -> Res.string.wp4_alarm_limited
+                        AlarmCapability.OK -> Res.string.wp4_capability_ok
+                    },
+                ),
+                tone = when (level) {
+                    AlarmCapability.SILENT -> AsaMessageTone.Error
+                    AlarmCapability.LIMITED -> AsaMessageTone.Warning
+                    AlarmCapability.OK -> AsaMessageTone.Success
+                },
             )
+            if (level == AlarmCapability.SILENT) {
+                AsaSecondaryButton(
+                    label = stringResource(Res.string.wp9_alarm_silent_action),
+                    onClick = onNotifications,
+                    modifier = Modifier.fillMaxWidth().testTag("alarm_silent_fix"),
+                )
+            }
             AsaTextButton(
                 label = stringResource(Res.string.wp4_alarm_status),
                 onClick = onToggle,
@@ -109,4 +128,13 @@ private fun CapabilityAction(status: String, action: String, tag: String, onClic
 @Composable
 private fun StatusRow(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge)
+}
+
+internal enum class AlarmCapability { OK, LIMITED, SILENT }
+
+/** SILENT: an inexact alarm cannot start the ring service, and its fallback notification is dropped. */
+internal fun alarmCapability(p: AlarmPermissionSnapshot): AlarmCapability = when {
+    !p.exactGranted && !p.notificationsEnabled -> AlarmCapability.SILENT
+    !p.exactGranted || !p.notificationsEnabled || !p.fullScreenIntentAllowed -> AlarmCapability.LIMITED
+    else -> AlarmCapability.OK
 }

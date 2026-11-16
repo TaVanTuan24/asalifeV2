@@ -17,25 +17,28 @@ object AsaDesign {
 }
 
 internal val LocalAsaSemanticColors = staticCompositionLocalOf<AsaSemanticColors> {
-    error("AsaDesign.colors is only available inside AsaV2Theme")
+    error("AsaDesign.colors is only available inside AsaTheme or AsaV2Theme")
 }
 
 @Composable
 fun AsaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = asaDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) LegacyDarkColors else LegacyLightColors,
-        typography = LegacyTypography,
-        shapes = LegacyShapes,
-        content = content,
-    )
+    val semantic = if (darkTheme) DarkSemanticColors else LightSemanticColors
+    CompositionLocalProvider(LocalAsaSemanticColors provides semantic) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) LegacyDarkColors else LegacyLightColors,
+            typography = LegacyTypography,
+            shapes = LegacyShapes,
+            content = content,
+        )
+    }
 }
 
 @Composable
 fun AsaV2Theme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = asaDarkTheme(),
     useSystemFont: Boolean = false,
     content: @Composable () -> Unit,
 ) {

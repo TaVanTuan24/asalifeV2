@@ -1,0 +1,50 @@
+MESH 19_blossom_clip parent=Rotation2 vis=true drawOrder=504 formOrders=[504] render=? index=0 verts=24 tris=33 base=Bounds[x0=30.652008, y0=-185.00977, x1=66.65204, y1=-137.00974] eval=Bounds[x0=459.4645, y0=49.52768, x1=496.33612, y1=98.18729] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamFlower[-1.0, 0.0, 1.0]]
+MESH 17_ribbon parent=Rotation2 vis=true drawOrder=504 formOrders=[504] render=? index=1 verts=30 tris=41 base=Bounds[x0=63.580532, y0=-147.08116, x1=110.402, y1=-83.97399] eval=Bounds[x0=491.23407, y0=88.13826, x1=539.02576, y1=151.95628] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamRibbon[-1.0, 0.0, 1.0]]
+MESH 16_mouth_smile parent=Warp19 vis=true drawOrder=500 formOrders=[500] render=? index=2 verts=18 tris=20 base=Bounds[x0=0.2054201, y0=0.21638498, x1=0.79744005, y1=0.52391976] eval=Bounds[x0=419.12964, y0=161.88615, x1=439.8628, y1=171.22343] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamMouthForm[-1.0, 0.0, 1.0]]
+MESH 15_mouth_inner parent=Warp19 vis=true drawOrder=500 formOrders=[500] render=? index=3 verts=23 tris=30 base=Bounds[x0=0.17109977, y0=0.209551, x1=0.82890034, y1=0.7904495] eval=Bounds[x0=417.6933, y0=161.66527, x1=440.9814, y1=178.99658] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamMouthOpenY[0.0, 0.5, 1.0], ParamMouthForm[-1.0, 0.0, 1.0]]
+MESH 14_brows parent=Warp7 vis=true drawOrder=500 formOrders=[500] render=? index=4 verts=39 tris=44 base=Bounds[x0=0.0987772, y0=0.14017765, x1=0.89358044, y1=0.38516372] eval=Bounds[x0=379.12604, y0=98.96685, x1=483.01947, y1=116.84805] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamBrowLY[-1.0, 0.0, 1.0], ParamBrowRY[-1.0, 0.0, 1.0], ParamBrowLAngle[-1.0, 0.0, 1.0], ParamBrowRAngle[-1.0, 0.0, 1.0]]
+MESH 13_eye_L_lashes parent=Warp7 vis=true drawOrder=500 formOrders=[500] render=? index=5 verts=25 tris=34 base=Bounds[x0=0.51910573, y0=0.36985174, x1=0.9012227, y1=0.8598224] eval=Bounds[x0=433.46478, y0=115.07344, x1=483.5376, y1=147.94595] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeLOpen[0.0, 0.5, 1.0, 1.25], ParamEyeLSmile[0.0, 1.0]]
+MESH 12_eye_R_lashes parent=Warp8 vis=true drawOrder=500 formOrders=[500] render=? index=6 verts=25 tris=34 base=Bounds[x0=0.13609907, y0=0.16914798, x1=0.86390114, y1=0.8308519] eval=Bounds[x0=375.5194, y0=113.77509, x1=425.75977, y1=146.73137] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeROpen[0.0, 0.5, 1.0, 1.25], ParamEyeRSmile[0.0, 1.0]]
+MESH 11_eye_L_iris parent=Warp9 vis=true drawOrder=500 formOrders=[500] render=? index=7 verts=28 tris=36 base=Bounds[x0=0.07413809, y0=0.06475361, x1=0.92586243, y1=0.9352468] eval=Bounds[x0=447.312, y0=119.05899, x1=469.6297, y1=144.65292] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeLOpen[0.0, 0.5, 1.0, 1.25], ParamEyeLSmile[0.0, 1.0]]
+MESH 10_eye_R_iris parent=Warp10 vis=true drawOrder=500 formOrders=[500] render=? index=8 verts=28 tris=36 base=Bounds[x0=0.07413896, y0=0.064753726, x1=0.92586154, y1=0.93524647] eval=Bounds[x0=391.3243, y0=117.886284, x1=413.642, y1=143.48021] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeROpen[0.0, 0.5, 1.0, 1.25], ParamEyeRSmile[0.0, 1.0]]
+MESH 09_eye_L_white parent=Warp7 vis=true drawOrder=500 formOrders=[500] render=? index=9 verts=16 tris=18 base=Bounds[x0=0.51146334, y0=0.38245994, x1=0.8816522, y1=0.8358577] eval=Bounds[x0=432.46503, y0=116.64899, x1=481.15137, y1=146.09346] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeLOpen[0.0, 0.5, 1.0, 1.25], ParamEyeLSmile[0.0, 1.0]]
+MESH 08_eye_R_white parent=Warp8 vis=true drawOrder=500 formOrders=[500] render=? index=10 verts=24 tris=31 base=Bounds[x0=0.16521128, y0=0.2105045, x1=0.8347891, y1=0.78949517] eval=Bounds[x0=377.60272, y0=115.942184, x1=423.8858, y1=144.35487] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamEyeROpen[0.0, 0.5, 1.0, 1.25], ParamEyeRSmile[0.0, 1.0]]
+MESH 07_face_neck parent=Warp6 vis=true drawOrder=500 formOrders=[500] render=? index=11 verts=128 tris=198 base=Bounds[x0=0.065438524, y0=0.059910428, x1=0.93456143, y1=0.9400895] eval=Bounds[x0=352.61963, y0=22.430182, x1=503.65857, y1=234.25505] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[]
+MESH 05_arm_L parent=RotationDeformerOriginalArmVisibilityV5 vis=true drawOrder=500 formOrders=[500] render=? index=12 verts=196 tris=277 base=Bounds[x0=-44.532166, y0=-34.30179, x1=103.908325, y1=308.7161] eval=Bounds[x0=488.21045, y0=221.19765, x1=644.2315, y1=576.9404] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamElbowL[0.0, 0.16666667, 0.33333334, 0.5, 0.6666667, 0.8333333, 1.0], ParamWristL[-1.0, 0.0, 1.0], ParamPalmL[0.0, 0.49, 0.5, 1.0]]
+MESH 04_arm_R parent=Rotation4 vis=true drawOrder=500 formOrders=[500] render=? index=13 verts=195 tris=274 base=Bounds[x0=-103.908325, y0=-34.301758, x1=44.532135, y1=308.71613] eval=Bounds[x0=208.4151, y0=219.932, x1=357.3452, y1=564.6809] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamElbowR[0.0, 0.16666667, 0.33333334, 0.5, 0.6666667, 0.8333333, 1.0], ParamWristR[-1.0, 0.0, 1.0]]
+MESH 06_torso_cardigan parent=Warp3 vis=true drawOrder=500 formOrders=[500] render=? index=14 verts=262 tris=439 base=Bounds[x0=0.21180563, y0=0.18746036, x1=0.7888749, y1=0.9629631] eval=Bounds[x0=283.64737, y0=207.67664, x1=555.73254, y1=575.0661] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[]
+MESH 03_skirt parent=WarpDeformerSkirtLift vis=true drawOrder=500 formOrders=[500] render=? index=15 verts=175 tris=284 base=Bounds[x0=0.03703704, y0=0.037037037, x1=0.9629629, y1=0.3583055] eval=Bounds[x0=277.17947, y0=418.35468, x1=559.32007, y1=633.4901] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamSkirt[-1.0, 0.0, 1.0]]
+MESH 02_legs_socks_shoes parent=Warp4 vis=true drawOrder=500 formOrders=[500] render=? index=16 verts=284 tris=452 base=Bounds[x0=0.19461551, y0=0.18856676, x1=0.8065121, y1=0.9629631] eval=Bounds[x0=323.99957, y0=623.0776, x1=510.3513, y1=1137.0321] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamPosture[0.0, 1.0], ParamAsaBalance[0.0, 1.0], ParamFreeKnee[-1.0, 0.0, 1.0]]
+MESH 01_hair_back parent=Rotation2 vis=true drawOrder=497 formOrders=[497] render=? index=17 verts=309 tris=516 base=Bounds[x0=-153.3583, y0=-230.01994, x1=159.43364, y1=170.9953] eval=Bounds[x0=270.76645, y0=3.4033966, x1=584.6235, y1=405.21243] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairBack[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+MESH 20_cheek_blush parent=RotationDeformerCheekPlacement vis=true drawOrder=501 formOrders=[501] render=? index=18 verts=4 tris=2 base=Bounds[x0=0.0, y0=0.0, x1=128.0, y1=32.0] eval=Bounds[x0=388.92987, y0=146.01944, x1=469.33115, y1=167.69035] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamCheek[0.0, 1.0]]
+MESH 21_palm_L_front parent=RotationDeformerPalmLPlacement vis=true drawOrder=501 formOrders=[500, 501] render=? index=19 verts=4 tris=2 base=Bounds[x0=0.0, y0=0.0, x1=114.0, y1=180.0] eval=Bounds[x0=546.03754, y0=493.01443, x1=631.7505, y1=602.98065] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamPalmL[0.0, 0.49, 0.5, 1.0]]
+MESH 22_cuff_L_join parent=RotationDeformerCuffLPlacement vis=false drawOrder=500 formOrders=[500] render=? index=20 verts=35 tris=48 base=Bounds[x0=0.0, y0=220.0, x1=142.0, y1=279.0] eval=Bounds[x0=467.8279, y0=439.26105, x1=615.36914, y1=505.58365] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamPalmL[0.0, 0.49, 0.5, 1.0]]
+MESH 23_sleeve_L_open parent=RotationDeformerOpenPalmSleeveVisibilityV5 vis=true drawOrder=500 formOrders=[500] render=? index=21 verts=2039 tris=691 base=Bounds[x0=0.0, y0=0.0, x1=142.0, y1=337.0] eval=Bounds[x0=465.1187, y0=224.96935, x1=642.6837, y1=575.33405] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamElbowL[0.0, 0.041666668, 0.083333336, 0.125, 0.16666667, 0.20833333, 0.25, 0.29166666, 0.33333334, 0.375, 0.41666666, 0.45833334, 0.5, 0.5416667, 0.5833333, 0.625, 0.6666667, 0.7083333, 0.75, 0.7916667, 0.8333333, 0.875, 0.9166667, 0.9583333, 1.0]]
+MESH 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 formOrders=[503] render=? index=22 verts=399 tris=672 base=Bounds[x0=0.021974938, y0=0.021291314, x1=0.9780251, y1=0.9787087] eval=Bounds[x0=248.07068, y0=-5.045576, x1=596.3996, y1=356.87396] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+MESH 26_shoulder_fill parent=Warp3 vis=true drawOrder=501 formOrders=[501] render=? index=23 verts=68 tris=92 base=Bounds[x0=0.22438104, y0=0.14460668, x1=0.78963786, y1=0.31115022] eval=Bounds[x0=297.0, y0=192.0, x1=561.00006, y1=265.00003] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[]
+MESH 28_thigh_extension parent=Warp4 vis=true drawOrder=499 formOrders=[499] render=? index=24 verts=60 tris=90 base=Bounds[x0=0.20790362, y0=0.08869514, x1=0.8138536, y1=0.23043483] eval=Bounds[x0=328.3581, y0=558.7893, x1=512.5872, y1=653.32806] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[]
+MESH 27_skirt_front_panel parent=Warp3 vis=true drawOrder=501 formOrders=[501] render=? index=25 verts=55 tris=80 base=Bounds[x0=0.45149422, y0=0.64198583, x1=0.5564312, y1=0.97509336] eval=Bounds[x0=398.99997, y0=422.99994, x1=445.0, y1=578.00006] type=Canvas tex=TEXTURE_ATLAS_REGION img=- axes=[]
+SWING sign=1.0 aboveShouldersMax=0.000 anyMax=21.77
+SWING sign=-1.0 aboveShouldersMax=0.000 anyMax=21.77
+POSE AngleXm3000 ok
+POSE AngleXp3000 ok
+POSE AngleYm3000 ok
+POSE AngleYp3000 ok
+POSE AngleZm3000 ok
+POSE AngleZp3000 ok
+POSE BodyAngleXm1000 ok
+POSE BodyAngleXp1000 ok
+POSE BodyAngleZm1000 ok
+POSE BodyAngleZp1000 ok
+POSE HairFrontm100 ok
+POSE HairFrontp100 ok
+POSE HairSidem100 ok
+POSE HairSidep100 ok
+POSE HairTipm100 ok
+POSE HairTipp100 ok
+POSE HairBackLp100 ok
+POSE HairBackRm100 ok
+POSE HairBackTipLp100 ok
+POSE ArmLp75 ok
+FOOT drift under hair params=0.0000
+OK

@@ -20,6 +20,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -139,6 +143,16 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.rev
             waitForIdle()
         }
         if (wp4FullyInside(tag)) return
+        // performScrollTo counts the list's content padding as visible, so a node can stop behind the action bar.
+        val hidden = wp4HiddenBehindActions(tag)
+        if (hidden > 0f) {
+            val scroller = onAllNodes(hasScrollAction() and hasAnyDescendant(matcher))
+            if (scroller.fetchSemanticsNodes().isNotEmpty()) {
+                runCatching { scroller.onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, hidden + 8f) } }
+                waitForIdle()
+            }
+        }
+        if (wp4FullyInside(tag)) return
         if (onAllNodes(hasTestTag("time_screen_scroll")).fetchSemanticsNodes().isNotEmpty()) {
             runCatching {
                 onNodeWithTag("time_screen_scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 240f) }
@@ -157,12 +171,22 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     val slack = 1.dp
     val widthGap = kotlin.math.abs((full.right - full.left).value - (clipped.right - clipped.left).value)
     val heightGap = kotlin.math.abs((full.bottom - full.top).value - (clipped.bottom - clipped.top).value)
-    return widthGap <= slack.value && heightGap <= slack.value &&
+    return wp4HiddenBehindActions(tag) <= slack.value &&
+        widthGap <= slack.value && heightGap <= slack.value &&
         clipped.right > clipped.left && clipped.bottom > clipped.top &&
         clipped.left >= viewport.left - slack &&
         clipped.top >= viewport.top - slack &&
         clipped.right <= viewport.right + slack &&
         clipped.bottom <= viewport.bottom + slack
+}
+
+/** Pixels (dp) of [tag] covered by the TimeScreenScaffold action bar drawn over the list; 0 when clear. */
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4HiddenBehindActions(tag: String): Float {
+    if (onAllNodes(hasTestTag("time_actions")).fetchSemanticsNodes().isEmpty()) return 0f
+    val node = runCatching { onNode(hasTestTag(tag)).getBoundsInRoot() }.getOrNull() ?: return 0f
+    val bar = runCatching { onNodeWithTag("time_actions").getBoundsInRoot() }.getOrNull() ?: return 0f
+    if (tag == "time_actions" || onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("time_actions"))).fetchSemanticsNodes().isNotEmpty()) return 0f
+    return (node.bottom - bar.top).value.coerceAtLeast(0f)
 }
 
 private val mask31 = 31
@@ -245,7 +269,10 @@ fun wp4AlarmsReady() = AlarmsUiState(
 
 fun wp4AlarmsEmpty() = AlarmsUiState(loading = false, permissions = AlarmPermissionSnapshot(exactGranted = true, notificationsEnabled = true, fullScreenIntentAllowed = true, batteryUnrestricted = true))
 
-fun wp4AlarmsLimited() = wp4AlarmsReady().copy(permissions = AlarmPermissionSnapshot())
+fun wp4AlarmsLimited() = wp4AlarmsReady().copy(permissions = AlarmPermissionSnapshot(notificationsEnabled = true))
+
+/** Exact alarm and notifications both denied: the alarm cannot alert at all. */
+fun wp9AlarmsSilent() = wp4AlarmsReady().copy(permissions = AlarmPermissionSnapshot())
 
 fun wp4AlarmNumeric() = AlarmsUiState(loading = false, page = AlarmPage.EDIT, creating = true, timeInput = AlarmTimeInput("07", "00"), draftNextTrigger = "Thứ Tư 07:00, 11/11")
 

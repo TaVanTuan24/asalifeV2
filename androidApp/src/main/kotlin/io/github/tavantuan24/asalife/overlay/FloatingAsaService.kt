@@ -41,7 +41,8 @@ class FloatingAsaService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val greeting = FloatingAsaGreeting()
     private lateinit var notifier: OverlayNotifier
-    private lateinit var host: OverlayWindowHost
+    internal lateinit var host: OverlayWindowHost
+        private set
     private lateinit var foreground: FloatingAsaForegroundController
     private var observeJob: Job? = null
     private var appearanceJob: Job? = null
@@ -197,8 +198,10 @@ class FloatingAsaService : Service() {
     }
 
     internal fun onBubbleTap() {
-        host.ui.line = greeting.onTap()
-        host.ui.panelOpen = true
+        // A second tap closes the shortcuts; Asa only greets when they open.
+        val opening = !host.ui.panelOpen
+        host.ui.panelOpen = opening
+        if (opening) host.ui.line = greeting.onTap()
     }
 
     internal fun onQuickAction(action: BubbleQuickAction) {

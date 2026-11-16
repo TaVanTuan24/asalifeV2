@@ -49,7 +49,8 @@ fun DialogueBubble(line: DialogueLineId, modifier: Modifier = Modifier) {
         modifier = modifier
             .widthIn(max = 280.dp)
             .testTag("asa_bubble")
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            // A finished task is already announced by its result message; announcing Asa's line too reads it twice.
+            .semantics { if (!line.isQuestLine) liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
@@ -61,3 +62,6 @@ fun DialogueBubble(line: DialogueLineId, modifier: Modifier = Modifier) {
         )
     }
 }
+
+private val DialogueLineId.isQuestLine: Boolean
+    get() = this == DialogueLineId.QUEST_1 || this == DialogueLineId.QUEST_2

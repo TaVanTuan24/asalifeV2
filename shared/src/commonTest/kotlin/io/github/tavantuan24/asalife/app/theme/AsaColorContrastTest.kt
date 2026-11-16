@@ -218,6 +218,61 @@ class AsaColorContrastTest {
         }
     }
 
+    @Test
+    fun wp5ItemDetailAndOwnershipPairs_lightAndDark_meetContrast() {
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
+            text(scheme.onSurface, scheme.surface, "item name on card")
+            text(scheme.onSurfaceVariant, scheme.surface, "type and price support")
+            text(scheme.onBackground, scheme.background, "heading and balance")
+            text(scheme.onSurfaceVariant, scheme.background, "preview caption")
+            text(scheme.onSurface, semantic.surfaceRaised, "detail text near artwork well")
+            text(semantic.success.foreground, scheme.surface, "owned/worn label")
+            nonText(semantic.success.foreground, scheme.surface, "owned check")
+            text(scheme.onPrimaryContainer, scheme.primaryContainer, "selected section/category")
+            nonText(scheme.primary, scheme.surface, "selected chip border on surface")
+            nonText(scheme.outline, scheme.surface, "unselected chip border")
+            text(scheme.onSurface, scheme.surface, "unselected chip label")
+        }
+    }
+
+    @Test
+    fun wp5ShortagePendingAndResultPairs_lightAndDark_meetContrast() {
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (_, semantic) ->
+            listOf(
+                "shortage" to semantic.warning,
+                "pending/renderer note" to semantic.info,
+                "save or read failure" to semantic.error,
+                "purchase or use confirmed" to semantic.success,
+            ).forEach { (name, tone) ->
+                text(tone.onContainer, tone.container, name)
+                nonText(tone.onContainer, tone.container, "$name glyph")
+            }
+        }
+    }
+
+    @Test
+    fun wp5PressedFocusedAndSelectedPairs_lightAndDark_meetContrast() {
+        val pressed = installedRippleAlpha("getPressedAlpha")
+        val focused = installedRippleAlpha("getFocusedAlpha")
+        listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, _) ->
+            listOf(pressed, focused).forEach { alpha ->
+                val buy = composite(AsaFeedback.primaryRippleColor.copy(alpha = alpha), scheme.primary)
+                text(scheme.onPrimary, buy, "buy/use button a=$alpha")
+                nonText(scheme.onPrimary, buy, "primary focus ring a=$alpha")
+                val secondary = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.surface)
+                text(scheme.primary, secondary, "view/secondary action a=$alpha")
+                text(scheme.onSurface, secondary, "card under press a=$alpha")
+                val chip = composite(AsaFeedback.neutralRippleColor.copy(alpha = alpha), scheme.primaryContainer)
+                text(scheme.onPrimaryContainer, chip, "selected chip a=$alpha")
+                nonText(scheme.primary, chip, "selected chip check/border a=$alpha")
+            }
+            // Disabled buy keeps disabled semantics; its shortage is explained in readable text outside it.
+            val disabledFill = composite(scheme.onSurface.copy(alpha = 0.12f), scheme.surface)
+            val disabledText = composite(scheme.onSurface.copy(alpha = 0.38f), disabledFill)
+            assertTrue(contrastRatio(disabledText, disabledFill) < 4.5)
+        }
+    }
+
     private fun text(foreground: Color, background: Color, name: String) {
         val ratio = contrastRatio(foreground, background)
         assertTrue(ratio >= 4.5, "$name contrast $ratio")
@@ -228,10 +283,14 @@ class AsaColorContrastTest {
         assertTrue(ratio >= 3.0, "$name contrast $ratio")
     }
 
+    // Public Material 3 API, so this stays common code (no JVM reflection).
     private fun installedRippleAlpha(getter: String): Float {
-        val ripple = androidx.compose.material3.RippleDefaults::class.java.getMethod("getRippleAlpha")
-            .invoke(androidx.compose.material3.RippleDefaults)
-        return ripple.javaClass.getMethod(getter).invoke(ripple) as Float
+        val ripple = androidx.compose.material3.RippleDefaults.RippleAlpha
+        return when (getter) {
+            "getPressedAlpha" -> ripple.pressedAlpha
+            "getFocusedAlpha" -> ripple.focusedAlpha
+            else -> error("unknown ripple alpha $getter")
+        }
     }
 }
 

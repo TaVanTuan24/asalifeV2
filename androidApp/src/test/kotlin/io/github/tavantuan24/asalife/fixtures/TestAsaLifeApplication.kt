@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.fixtures
 
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.ConsumeResult
@@ -188,7 +189,10 @@ class RenderHostApplication : AsaLifeApplication() {
     )
 }
 
-fun presentationContainer(profileRepository: ProfileRepository): AppContainer {
+fun presentationContainer(
+    profileRepository: ProfileRepository,
+    amiVoice: AmiVoiceSettings? = null,
+): AppContainer {
     val wallet = object : WalletRepository {
         override fun observeBalance(userId: String): Flow<Long> = flowOf(0L)
         override fun observeHistory(userId: String): Flow<List<WalletTransaction>> = emptyFlow()
@@ -237,5 +241,6 @@ fun presentationContainer(profileRepository: ProfileRepository): AppContainer {
         overlayController = UnsupportedOverlayController(reason),
         speechEngine = UnsupportedSpeechEngine(reason),
         companionChatGateway = UnsupportedCompanionChatGateway(reason),
+        amiVoice = amiVoice,
     )
 }

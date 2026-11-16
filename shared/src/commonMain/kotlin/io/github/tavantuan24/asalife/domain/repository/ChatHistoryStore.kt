@@ -19,7 +19,24 @@ interface ChatHistoryStore {
     suspend fun autoRead(): Boolean
 
     suspend fun setAutoRead(enabled: Boolean)
+
+    /** Online opt-in; stores without persistence stay offline. */
+    suspend fun chatPreferences(): ChatPreferences = ChatPreferences()
+
+    suspend fun setChatPreferences(preferences: ChatPreferences) = Unit
 }
+
+/** Offline unless the user chose online after accepting [CHAT_CONSENT_VERSION]. */
+data class ChatPreferences(
+    val online: Boolean = false,
+    val consentVersion: Int = 0,
+    val shareProfile: Boolean = false,
+) {
+    val consented: Boolean get() = consentVersion >= CHAT_CONSENT_VERSION
+}
+
+/** Bump when the data sent online changes; older consent then no longer counts. */
+const val CHAT_CONSENT_VERSION = 1
 
 class MemoryChatHistoryStore(
     private val newId: () -> String = { ChatIds.new() },
@@ -54,5 +71,13 @@ class MemoryChatHistoryStore(
 
     override suspend fun setAutoRead(enabled: Boolean) {
         auto = enabled
+    }
+
+    private var chat = ChatPreferences()
+
+    override suspend fun chatPreferences(): ChatPreferences = chat
+
+    override suspend fun setChatPreferences(preferences: ChatPreferences) {
+        chat = preferences
     }
 }

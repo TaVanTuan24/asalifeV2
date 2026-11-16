@@ -26,6 +26,7 @@ import io.github.tavantuan24.asalife.fixtures.wp4AlarmInvalid
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmNumeric
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsEmpty
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsLimited
+import io.github.tavantuan24.asalife.fixtures.wp9AlarmsSilent
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsReady
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,22 @@ class Wp4AlarmGoldenTest {
                 list(viewport, dark, scale, "alarms_limited", wp4AlarmsLimited(), "alarm_status_toggle")
                 list(viewport, dark, scale, "capabilities_expanded", wp4AlarmsLimited(), "open_fullscreen_consent", click = "alarm_status_toggle")
             }
+            list(viewport, dark, scale, "alarms_silent", wp9AlarmsSilent(), "alarm_silent_fix")
+        }
+    }
+
+    @Test
+    fun plannerSectionBarOverAlarmList_360And411_lightDark_100And200() {
+        // The real Planner shows the Lịch trình / Báo thức switch above the list; capture it with the bar.
+        bothSizesThemes { viewport, dark, scale ->
+            composeRule.captureWp4(viewport, dark, scale, "planner_alarms", "top", "add_alarm") {
+                io.github.tavantuan24.asalife.app.PlannerHost(
+                    section = io.github.tavantuan24.asalife.app.PlannerSection.Alarms,
+                    onSectionChange = {},
+                    schedule = {},
+                    alarms = { AlarmsScreen(wp4AlarmsReady(), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize()) },
+                )
+            }
         }
     }
 
@@ -58,7 +75,7 @@ class Wp4AlarmGoldenTest {
         bothSizesThemes { viewport, dark, scale ->
             editor(viewport, dark, scale, "alarm_numeric", wp4AlarmNumeric(), "save_alarm", click = "alarm_time_numeric_mode")
             if (scale < 2f) {
-                editor(viewport, dark, scale, "alarm_dial", wp4AlarmNumeric(), "alarm_time_dial", click = "alarm_time_dial_mode")
+                editor(viewport, dark, scale, "alarm_dial", wp4AlarmNumeric(), "alarm_time_dial", click = "alarm_time_dial_mode", semanticClick = true)
             }
         }
         bothSizesThemes(scale200Only = true) { viewport, dark, scale ->
@@ -75,6 +92,11 @@ class Wp4AlarmGoldenTest {
         bothSizesThemes { viewport, dark, scale ->
             composeRule.captureWp4(viewport, dark, scale, "exact_consent", "top", "consent_decline") {
                 ExactAlarmConsentScreen({}, {}, {}, Modifier.fillMaxSize())
+            }
+            if (scale >= 2f) {
+                composeRule.captureWp4(viewport, dark, scale, "exact_consent_silent", "top", "consent_decline") {
+                    ExactAlarmConsentScreen({}, {}, {}, Modifier.fillMaxSize(), notificationsEnabled = false)
+                }
             }
             if (scale >= 2f) {
                 composeRule.captureWp4(viewport, dark, scale, "fullscreen_consent", "top", "fullscreen_decline") {
@@ -105,13 +127,16 @@ class Wp4AlarmGoldenTest {
             ring(landscape, dark, 2f, "ringing_landscape", RingingUiState("wp4-ring", "23:59", "Dậy đi học", 1, true, false), "dismiss_alarm", showBar = false)
             editor(Wp3Compact, dark, 2f, "alarm_numeric_ime", wp4AlarmNumeric(), "save_alarm", ime = true, click = "alarm_time_numeric_mode")
             editor(Wp3Wide, dark, 2f, "alarm_numeric_ime", wp4AlarmNumeric(), "save_alarm", ime = true, click = "alarm_time_numeric_mode")
-            composeRule.captureWp4(Wp3Compact, dark, 2f, "schedule_editor_ime", "top", "schedule_save", ime = true, useSystemFont = false) {
-                io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
-                    state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
-                    onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
-                    onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
-                    modifier = Modifier.fillMaxSize(),
-                )
+            // 360 and 411: the schedule editor must keep Lưu above the keyboard on both widths.
+            listOf(Wp3Compact, Wp3Wide).forEach { viewport ->
+                composeRule.captureWp4(viewport, dark, 2f, "schedule_editor_ime", "top", "schedule_save", ime = true, useSystemFont = false) {
+                    io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
+                        state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
+                        onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
+                        onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             composeRule.captureWp4(Wp3Compact, dark, 2f, "system_font_editor", "top", "schedule_save", useSystemFont = true) {
                 io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
@@ -148,13 +173,19 @@ class Wp4AlarmGoldenTest {
         scroll: String,
         click: String? = null,
         ime: Boolean = false,
+        semanticClick: Boolean = false,
     ) {
         composeRule.captureWp4(
             viewport, dark, scale, specimen, "top", scroll, ime = ime,
             beforeCapture = click?.let { tag ->
                 {
                     runCatching { composeRule.onNodeWithTag(tag).performScrollTo() }
-                    composeRule.onNodeWithTag(tag).performClick()
+                    // A touch leaves a wall-clock RippleDrawable fading under the capture; a semantic click does not.
+                    if (semanticClick) {
+                        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+                    } else {
+                        composeRule.onNodeWithTag(tag).performClick()
+                    }
                 }
             },
         ) {

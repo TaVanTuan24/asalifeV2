@@ -22,6 +22,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import io.github.tavantuan24.asalife.fixtures.wp5Buy
+import io.github.tavantuan24.asalife.fixtures.wp5CloseDetails
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
+import io.github.tavantuan24.asalife.fixtures.wp5Balance
+import io.github.tavantuan24.asalife.fixtures.wp5OpenOwnedFromDetails
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -56,11 +61,11 @@ class Sprint2CoreLoopComposeTest {
     fun freshGift_buyCookieUseThenNewContainerKeepsReceiptAndZeroQuantity() {
         waitForTag("asa_character")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 50 xu")
-        waitForText("Cơm hộp")
-        composeRule.onNodeWithTag("buy_food_bento").performScrollTo().performClick()
-        waitForText("Số dư: 20 xu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.wp5Balance("Số dư: 50 xu")
+        composeRule.wp5Buy("food_bento")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5OpenOwnedFromDetails()
+        composeRule.wp5Balance("Số dư: 20 xu")
         waitForText("Số lượng: 1")
         composeRule.onNodeWithTag("consume_food_bento").performClick()
         val eatDeadline = System.nanoTime() + 8_000_000_000L
@@ -84,7 +89,7 @@ class Sprint2CoreLoopComposeTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForTag("home_greeting")
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Bạn chưa sở hữu vật phẩm nào. Hãy hoàn thành nhiệm vụ để nhận xu.")
+        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         val after = runBlocking { snapshotFood(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.purchaseIds, after.purchaseIds)
@@ -111,15 +116,15 @@ class Sprint2CoreLoopComposeTest {
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
         waitForText("Hôm nay đã nhận 100/100 xu")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 150 xu")
-        waitForText("Mũ beret")
-        composeRule.onNodeWithTag("buy_accessory_beret").performScrollTo().performClick()
-        waitForText("Số dư: 70 xu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.wp5Balance("Số dư: 150 xu")
+        composeRule.wp5Buy("accessory_beret")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5OpenOwnedFromDetails()
+        composeRule.wp5Balance("Số dư: 70 xu")
         waitForTag("equip_accessory_beret")
-        composeRule.onNodeWithTag("equip_accessory_beret").performScrollTo().performClick()
-        waitForText("Đang mặc")
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        composeRule.wp5ScrollTo("equip_accessory_beret")
+        composeRule.onNodeWithTag("equip_accessory_beret").performClick()
+        waitForText("Đang đeo")
         app().epochMillis = dayMillis("2026-11-04T12:00:00Z")
         app().appContainer.notifyTimeChanged()
         composeRule.onNodeWithTag("tab_quests").performClick()
@@ -134,14 +139,15 @@ class Sprint2CoreLoopComposeTest {
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
         waitForText("Hôm nay đã nhận 30/100 xu")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 100 xu")
-        composeRule.onNodeWithTag("buy_decor_vase").performScrollTo().performClick()
-        waitForText("Số dư: 0 xu")
-        composeRule.onNodeWithTag("open_inventory").performScrollTo().performClick()
+        composeRule.wp5Balance("Số dư: 100 xu")
+        composeRule.wp5Buy("decor_vase")
+        waitForText("Đã thêm vào đồ của mình.")
+        composeRule.wp5OpenOwnedFromDetails()
+        composeRule.wp5Balance("Số dư: 0 xu")
         waitForTag("equip_decor_vase")
-        composeRule.onNodeWithTag("equip_decor_vase").performScrollTo().performClick()
-        waitForText("Đang trang trí")
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        composeRule.wp5ScrollTo("equip_decor_vase")
+        composeRule.onNodeWithTag("equip_decor_vase").performClick()
+        waitForText("Đang đặt ở bàn · Bình hoa")
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForDescription("Mũ beret")
         waitForDescription("Bình hoa anh đào")
@@ -152,7 +158,7 @@ class Sprint2CoreLoopComposeTest {
         waitForDescription("Mũ beret")
         waitForDescription("Bình hoa anh đào")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForText("Số dư: 0 xu")
+        composeRule.wp5Balance("Số dư: 0 xu")
         assertTrue(composeRule.onAllNodesWithText("Bạn đã hoàn thành một việc rồi, giỏi lắm!").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Món đồ mới đáng yêu quá!").fetchSemanticsNodes().isEmpty())
         val after = runBlocking { snapshotLayers(app) }

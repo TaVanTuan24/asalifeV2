@@ -7,7 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -x "${JAVA_HOME:-}/bin/java" && -x "${HOME}/.local/opt/jdk21/bin/java" ]]; then
+# An empty JAVA_HOME must not resolve to /bin/java and skip the fallback.
+if [[ ( -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME}/bin/java" ) && -x "${HOME}/.local/opt/jdk21/bin/java" ]]; then
   export JAVA_HOME="${HOME}/.local/opt/jdk21"
 fi
 if [[ ! -d "${ANDROID_HOME:-}" && -d "${HOME}/android-sdk" ]]; then
@@ -50,8 +51,8 @@ preserve_build_evidence() {
   if [[ -d androidApp/build/reports ]]; then
     cp -a androidApp/build/reports/. "$dest/androidApp-reports/" || true
   fi
-  if [[ -f androidApp/build/outputs/apk/debug/androidApp-debug.apk ]]; then
-    cp -a androidApp/build/outputs/apk/debug/androidApp-debug.apk "$dest/apk/"
+  if [[ -f androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk ]]; then
+    cp -a androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk "$dest/apk/"
   fi
 }
 
@@ -121,7 +122,7 @@ echo "LIVE2D CORE: PRESENT"
 echo "Running build, server tests, Android lint, and debug assemble"
 ./gradlew --no-daemon build :server:test :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
 preserve_build_evidence
-if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-debug.apk ]]; then
+if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk ]]; then
   echo "Debug APK was not produced" >&2
   exit 1
 fi
@@ -305,10 +306,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 437:
-    problems.append(f"shared tests {shared_n} < 437")
-if app_n < 289:
-    problems.append(f"androidApp tests {app_n} < 289")
+if shared_n < 478:
+    problems.append(f"shared tests {shared_n} < 478")
+if app_n < 436:
+    problems.append(f"androidApp tests {app_n} < 436")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

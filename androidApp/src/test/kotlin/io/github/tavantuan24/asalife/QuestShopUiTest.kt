@@ -38,6 +38,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
+import io.github.tavantuan24.asalife.fixtures.wp5CloseDetails
+import io.github.tavantuan24.asalife.fixtures.wp5OpenDetails
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -89,52 +92,44 @@ class QuestShopUiTest {
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         val bow = ShopItem("accessory_beret", ItemType.ACCESSORY, "Mũ beret", 80L, "accessory.beret.v1", false, true, 1L)
         val sakura = ShopItem("outfit_pajama", ItemType.OUTFIT, "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true, 0L)
+        val content = ShopUiState.Content(
+            balance = 0L,
+            items = listOf(bow, sakura),
+            inventory = listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
+            equipment = CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret"),
+            busyItemId = null,
+            busyAction = null,
+            message = null,
+        )
         composeRule.activity.setContent {
-            AsaTheme {
-                ShopScreen(
-                    state = ShopUiState.Content(
-                        balance = 0L,
-                        items = listOf(bow, sakura),
-                        inventory = listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
-                        equipment = CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret"),
-                        busyItemId = null,
-                        busyAction = null,
-                        message = "Chưa đủ xu",
-                    ),
-                    onBuy = {},
-                    onRetry = {},
-                )
-            }
+            AsaV2Theme { ShopScreen(state = content, onBuy = {}, onRetry = {}) }
         }
-        composeRule.onAllNodesWithText("Đang mặc")[0].assertIsDisplayed()
-        composeRule.onAllNodesWithText("Chưa đủ xu")[0].assertIsDisplayed()
-        composeRule.onNodeWithText("Kho đồ").assertIsDisplayed()
-        composeRule.onNodeWithTag("buy_accessory_beret").assertIsNotEnabled()
-        composeRule.onNodeWithTag("buy_outfit_pajama").assertIsNotEnabled()
+        composeRule.onAllNodesWithText("Đang đeo")[0].assertIsDisplayed()
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("equip_accessory_beret").fetchSemanticsNodes().isEmpty())
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("Trang bị").fetchSemanticsNodes().isEmpty())
+        // No buy control exists outside an item's details.
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("buy_outfit_pajama").fetchSemanticsNodes().isEmpty())
+        composeRule.wp5OpenDetails("outfit_pajama")
+        composeRule.onNodeWithText("Bạn có 0 xu, còn thiếu 150 xu.").assertIsDisplayed()
+        composeRule.onNodeWithTag("buy_outfit_pajama").assertIsNotEnabled()
         val buyBounds = composeRule.onNodeWithTag("buy_outfit_pajama").getUnclippedBoundsInRoot()
         assertTrue((buyBounds.bottom - buyBounds.top) >= 48.dp)
+        composeRule.wp5CloseDetails()
+        composeRule.wp5OpenDetails("accessory_beret")
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("buy_accessory_beret").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Xem đồ của mình").assertIsDisplayed()
         var retries = 0
         composeRule.activity.setContent {
-            AsaTheme {
+            AsaV2Theme {
                 ShopScreen(
-                    state = ShopUiState.Content(
-                        balance = 0L,
-                        items = listOf(bow, sakura),
-                        inventory = listOf(InventoryItem("accessory_beret", "Mũ beret", ItemType.ACCESSORY, "accessory.beret.v1", 1L, true)),
-                        equipment = CompanionEquipment(accessoryId = "accessory_beret", accessoryName = "Mũ beret"),
-                        busyItemId = null,
-                        busyAction = null,
-                        message = null,
-                        pendingPurchase = true,
-                    ),
+                    state = content.copy(pendingPurchase = true),
                     onBuy = {},
                     onRetry = { retries += 1 },
+                    purchaseState = ShopPurchaseState.Checking("accessory_beret"),
                 )
             }
         }
-        composeRule.onNodeWithTag("buy_accessory_beret").assertIsNotEnabled()
+        composeRule.onNodeWithText("Giao dịch chưa được xác nhận. Chọn Thử lại để kiểm tra.").assertIsDisplayed()
         composeRule.onNodeWithTag("shop_pending_retry").assertIsEnabled().performClick()
         assertEquals(1, retries)
         val retryBounds = composeRule.onNodeWithTag("shop_pending_retry").getUnclippedBoundsInRoot()
@@ -147,9 +142,9 @@ class QuestShopUiTest {
         composeRule.onNodeWithText("Chưa đọc được việc nhỏ trên máy.").assertIsDisplayed()
         composeRule.onNodeWithText("Thử lại").assertIsEnabled()
         composeRule.activity.setContent {
-            AsaTheme { ShopScreen(ShopUiState.Empty(50L), {}, {}) }
+            AsaV2Theme { ShopScreen(ShopUiState.Empty(50L), {}, {}) }
         }
-        composeRule.onNodeWithText("Chưa có vật phẩm đang bán.").assertIsDisplayed()
+        composeRule.onNodeWithText("Cửa hàng chưa có món nào.").assertIsDisplayed()
     }
 
     @Test
