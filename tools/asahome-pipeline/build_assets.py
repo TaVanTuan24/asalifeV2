@@ -81,12 +81,30 @@ def spots_for(item, fp):
     if it == "READ":   return [{"dx": fw, "dy": (fh - 1) // 2, "facing": "W", "pose": "READ"}]
     return []
 
-HOUSES = [  # placeholder prices from ASAHOME_DATA_SCHEMA §2.1; final numbers owned by Agent 04/06
-    ("starter_room", "Phòng khởi đầu", 0, 0, [("main", "Phòng chính", 8, 8, [[0, 3]], True)]),
-    ("cozy_studio", "Studio ấm cúng", 1500, 1, [("main", "Phòng chính", 10, 10, [[0, 4]], True), ("kitchen", "Bếp nhỏ", 6, 8, [[0, 2]], False)]),
-    ("modern_apartment", "Căn hộ hiện đại", 6000, 2, [("living", "Phòng khách", 12, 12, [[0, 5]], True), ("bedroom", "Phòng ngủ", 10, 10, [[0, 4]], True), ("kitchen", "Bếp", 8, 8, [[0, 3]], False)]),
-    ("townhouse", "Nhà phố", 20000, 3, [("living", "Phòng khách", 12, 12, [[0, 5]], True), ("bedroom", "Phòng ngủ", 10, 10, [[0, 4]], True), ("kitchen", "Bếp", 10, 8, [[0, 3]], True), ("study", "Phòng đọc", 8, 8, [[0, 3]], False)]),
-    ("dream_villa", "Biệt thự mơ ước", 60000, 4, [("living", "Phòng khách", 16, 16, [[0, 7]], True), ("bedroom", "Phòng ngủ", 12, 12, [[0, 5]], True), ("kitchen", "Bếp", 12, 10, [[0, 4]], True), ("study", "Phòng đọc", 10, 10, [[0, 4]], False), ("sunroom", "Phòng nắng", 12, 12, [[0, 5]], False)]),
+HOUSES = [  # (id, nameVi, price, tier) — prices/tiers agree with the catalog (Agent 06, ADR-013)
+    ("starter_room", "Phòng khởi đầu", 0, 0), ("cozy_studio", "Studio ấm cúng", 1500, 1), ("modern_apartment", "Căn hộ hiện đại", 6000, 2),
+    ("townhouse", "Nhà phố", 20000, 3), ("dream_villa", "Biệt thự mơ ước", 60000, 4),
+]
+# Rooms: the CATALOG is the source of truth (ADR-012, globally unique ids). Copied verbatim from
+# docs/asahome/notes/AGENT06_MANIFEST_RECONCILIATION.md on agent/06-economy @ 77d2d39. Doors all on x == 0.
+# (houseId, roomId, nameVi, [w, h], doors, blocked, unlockedByDefault, projectId)
+ROOMS = [
+    ("starter_room", "starter_main", "Phòng chính", [6, 6], [[0, 4]], [], True, "expand_room:starter_main"),
+    ("cozy_studio", "studio_main", "Phòng chính", [8, 7], [[0, 5]], [], True, "expand_room:studio_main"),
+    ("cozy_studio", "studio_balcony", "Ban công", [4, 3], [[0, 1]], [], False, "unlock_room:studio_balcony"),
+    ("modern_apartment", "apt_living", "Phòng khách", [10, 8], [[0, 6]], [], True, None),
+    ("modern_apartment", "apt_bedroom", "Phòng ngủ", [7, 6], [[0, 1]], [], True, None),
+    ("modern_apartment", "apt_study", "Phòng đọc", [6, 5], [[0, 2]], [], False, "unlock_room:apt_study"),
+    ("modern_apartment", "apt_balcony", "Ban công", [6, 3], [[0, 1]], [], False, "unlock_room:apt_balcony"),
+    ("townhouse", "town_living", "Phòng khách", [12, 10], [[0, 8]], [[6, 5]], True, "expand_room:town_living"),
+    ("townhouse", "town_bedroom", "Phòng ngủ", [9, 8], [[0, 2]], [], True, None),
+    ("townhouse", "town_kitchen", "Bếp", [8, 7], [[0, 3]], [], True, None),
+    ("townhouse", "town_garden", "Vườn", [10, 6], [[0, 2]], [], False, "unlock_room:town_garden"),
+    ("dream_villa", "villa_living", "Phòng khách", [16, 12], [[0, 9], [0, 10]], [[8, 4], [8, 8]], True, None),
+    ("dream_villa", "villa_bedroom", "Phòng ngủ", [12, 10], [[0, 2]], [], True, None),
+    ("dream_villa", "villa_study", "Phòng đọc", [9, 8], [[0, 3]], [], True, None),
+    ("dream_villa", "villa_balcony", "Ban công", [10, 4], [[0, 1]], [], True, None),
+    ("dream_villa", "villa_pool", "Hồ bơi", [14, 10], [[0, 4]], [], False, "unlock_room:villa_pool"),
 ]
 
 def main():
@@ -181,12 +199,14 @@ def main():
         sprites[f"house_{hid}"] = {"atlas": hatl[i]["key"], "frames": {"0": r}, "anchors": {"0": [r[2] // 2, r[3]]}, "anchor": [r[2] // 2, r[3]]}
     satl = satl + hatl
     houses, rooms = [], []
-    for hid, name, price, tier, rms in HOUSES:
+    for hid, name, price, tier in HOUSES:
         f, w = bs.HOUSE_STYLES[hid]
         houses.append({"id": hid, "nameVi": name, "price": price, "tier": tier, "assetKey": f"house_{hid}", "defaultFloorStyleId": f, "defaultWallStyleId": w})
-        for k, (rid, rname, gw, gh, doors, unlocked) in enumerate(rms):
-            rooms.append({"houseId": hid, "roomId": rid, "nameVi": rname, "size": [gw, gh], "blocked": [], "doors": doors,
-                          "defaultFloorStyleId": f, "defaultWallStyleId": w, "unlockedByDefault": unlocked, "sortOrder": k})
+    order = {}
+    for hid, rid, rname, size, doors, blocked, unlocked, proj in ROOMS:
+        f, w = bs.HOUSE_STYLES[hid]; k = order.get(hid, 0); order[hid] = k + 1
+        rooms.append({"houseId": hid, "roomId": rid, "nameVi": rname, "size": size, "blocked": blocked, "doors": doors,
+                      "defaultFloorStyleId": f, "defaultWallStyleId": w, "unlockedByDefault": unlocked, "projectId": proj, "sortOrder": k})
     manifest = {
         "catalogVersion": CATALOG_VERSION, "bridgeProtocol": BRIDGE_PROTOCOL,
         "tile": {"width": 128, "height": 64}, "wallHeightPx": sm["wallHeightPx"],

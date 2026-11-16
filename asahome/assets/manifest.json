@@ -4341,31 +4341,11 @@
  "rooms": [
   {
    "houseId": "starter_room",
-   "roomId": "main",
+   "roomId": "starter_main",
    "nameVi": "Phòng chính",
    "size": [
-    8,
-    8
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     3
-    ]
-   ],
-   "defaultFloorStyleId": "floor_wood_cream",
-   "defaultWallStyleId": "wall_dots_pink",
-   "unlockedByDefault": true,
-   "sortOrder": 0
-  },
-  {
-   "houseId": "cozy_studio",
-   "roomId": "main",
-   "nameVi": "Phòng chính",
-   "size": [
-    10,
-    10
+    6,
+    6
    ],
    "blocked": [],
    "doors": [
@@ -4374,17 +4354,170 @@
      4
     ]
    ],
-   "defaultFloorStyleId": "floor_tatami_butter",
-   "defaultWallStyleId": "wall_plain_cream",
+   "defaultFloorStyleId": "floor_wood_cream",
+   "defaultWallStyleId": "wall_dots_pink",
    "unlockedByDefault": true,
+   "projectId": "expand_room:starter_main",
    "sortOrder": 0
   },
   {
    "houseId": "cozy_studio",
-   "roomId": "kitchen",
-   "nameVi": "Bếp nhỏ",
+   "roomId": "studio_main",
+   "nameVi": "Phòng chính",
+   "size": [
+    8,
+    7
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     5
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tatami_butter",
+   "defaultWallStyleId": "wall_plain_cream",
+   "unlockedByDefault": true,
+   "projectId": "expand_room:studio_main",
+   "sortOrder": 0
+  },
+  {
+   "houseId": "cozy_studio",
+   "roomId": "studio_balcony",
+   "nameVi": "Ban công",
+   "size": [
+    4,
+    3
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     1
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tatami_butter",
+   "defaultWallStyleId": "wall_plain_cream",
+   "unlockedByDefault": false,
+   "projectId": "unlock_room:studio_balcony",
+   "sortOrder": 1
+  },
+  {
+   "houseId": "modern_apartment",
+   "roomId": "apt_living",
+   "nameVi": "Phòng khách",
+   "size": [
+    10,
+    8
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     6
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tile_mint",
+   "defaultWallStyleId": "wall_wainscot_sky",
+   "unlockedByDefault": true,
+   "projectId": null,
+   "sortOrder": 0
+  },
+  {
+   "houseId": "modern_apartment",
+   "roomId": "apt_bedroom",
+   "nameVi": "Phòng ngủ",
+   "size": [
+    7,
+    6
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     1
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tile_mint",
+   "defaultWallStyleId": "wall_wainscot_sky",
+   "unlockedByDefault": true,
+   "projectId": null,
+   "sortOrder": 1
+  },
+  {
+   "houseId": "modern_apartment",
+   "roomId": "apt_study",
+   "nameVi": "Phòng đọc",
    "size": [
     6,
+    5
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     2
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tile_mint",
+   "defaultWallStyleId": "wall_wainscot_sky",
+   "unlockedByDefault": false,
+   "projectId": "unlock_room:apt_study",
+   "sortOrder": 2
+  },
+  {
+   "houseId": "modern_apartment",
+   "roomId": "apt_balcony",
+   "nameVi": "Ban công",
+   "size": [
+    6,
+    3
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     1
+    ]
+   ],
+   "defaultFloorStyleId": "floor_tile_mint",
+   "defaultWallStyleId": "wall_wainscot_sky",
+   "unlockedByDefault": false,
+   "projectId": "unlock_room:apt_balcony",
+   "sortOrder": 3
+  },
+  {
+   "houseId": "townhouse",
+   "roomId": "town_living",
+   "nameVi": "Phòng khách",
+   "size": [
+    12,
+    10
+   ],
+   "blocked": [
+    [
+     6,
+     5
+    ]
+   ],
+   "doors": [
+    [
+     0,
+     8
+    ]
+   ],
+   "defaultFloorStyleId": "floor_wood_honey",
+   "defaultWallStyleId": "wall_brick_peach",
+   "unlockedByDefault": true,
+   "projectId": "expand_room:town_living",
+   "sortOrder": 0
+  },
+  {
+   "houseId": "townhouse",
+   "roomId": "town_bedroom",
+   "nameVi": "Phòng ngủ",
+   "size": [
+    9,
     8
    ],
    "blocked": [],
@@ -4394,58 +4527,19 @@
      2
     ]
    ],
-   "defaultFloorStyleId": "floor_tatami_butter",
-   "defaultWallStyleId": "wall_plain_cream",
-   "unlockedByDefault": false,
+   "defaultFloorStyleId": "floor_wood_honey",
+   "defaultWallStyleId": "wall_brick_peach",
+   "unlockedByDefault": true,
+   "projectId": null,
    "sortOrder": 1
   },
   {
-   "houseId": "modern_apartment",
-   "roomId": "living",
-   "nameVi": "Phòng khách",
-   "size": [
-    12,
-    12
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     5
-    ]
-   ],
-   "defaultFloorStyleId": "floor_tile_mint",
-   "defaultWallStyleId": "wall_wainscot_sky",
-   "unlockedByDefault": true,
-   "sortOrder": 0
-  },
-  {
-   "houseId": "modern_apartment",
-   "roomId": "bedroom",
-   "nameVi": "Phòng ngủ",
-   "size": [
-    10,
-    10
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     4
-    ]
-   ],
-   "defaultFloorStyleId": "floor_tile_mint",
-   "defaultWallStyleId": "wall_wainscot_sky",
-   "unlockedByDefault": true,
-   "sortOrder": 1
-  },
-  {
-   "houseId": "modern_apartment",
-   "roomId": "kitchen",
+   "houseId": "townhouse",
+   "roomId": "town_kitchen",
    "nameVi": "Bếp",
    "size": [
     8,
-    8
+    7
    ],
    "blocked": [],
    "doors": [
@@ -4454,157 +4548,136 @@
      3
     ]
    ],
-   "defaultFloorStyleId": "floor_tile_mint",
-   "defaultWallStyleId": "wall_wainscot_sky",
-   "unlockedByDefault": false,
+   "defaultFloorStyleId": "floor_wood_honey",
+   "defaultWallStyleId": "wall_brick_peach",
+   "unlockedByDefault": true,
+   "projectId": null,
    "sortOrder": 2
   },
   {
    "houseId": "townhouse",
-   "roomId": "living",
-   "nameVi": "Phòng khách",
-   "size": [
-    12,
-    12
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     5
-    ]
-   ],
-   "defaultFloorStyleId": "floor_wood_honey",
-   "defaultWallStyleId": "wall_brick_peach",
-   "unlockedByDefault": true,
-   "sortOrder": 0
-  },
-  {
-   "houseId": "townhouse",
-   "roomId": "bedroom",
-   "nameVi": "Phòng ngủ",
+   "roomId": "town_garden",
+   "nameVi": "Vườn",
    "size": [
     10,
-    10
+    6
    ],
    "blocked": [],
    "doors": [
     [
      0,
-     4
-    ]
-   ],
-   "defaultFloorStyleId": "floor_wood_honey",
-   "defaultWallStyleId": "wall_brick_peach",
-   "unlockedByDefault": true,
-   "sortOrder": 1
-  },
-  {
-   "houseId": "townhouse",
-   "roomId": "kitchen",
-   "nameVi": "Bếp",
-   "size": [
-    10,
-    8
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     3
-    ]
-   ],
-   "defaultFloorStyleId": "floor_wood_honey",
-   "defaultWallStyleId": "wall_brick_peach",
-   "unlockedByDefault": true,
-   "sortOrder": 2
-  },
-  {
-   "houseId": "townhouse",
-   "roomId": "study",
-   "nameVi": "Phòng đọc",
-   "size": [
-    8,
-    8
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     3
+     2
     ]
    ],
    "defaultFloorStyleId": "floor_wood_honey",
    "defaultWallStyleId": "wall_brick_peach",
    "unlockedByDefault": false,
+   "projectId": "unlock_room:town_garden",
    "sortOrder": 3
   },
   {
    "houseId": "dream_villa",
-   "roomId": "living",
+   "roomId": "villa_living",
    "nameVi": "Phòng khách",
    "size": [
     16,
-    16
+    12
    ],
-   "blocked": [],
+   "blocked": [
+    [
+     8,
+     4
+    ],
+    [
+     8,
+     8
+    ]
+   ],
    "doors": [
     [
      0,
-     7
+     9
+    ],
+    [
+     0,
+     10
     ]
    ],
    "defaultFloorStyleId": "floor_marble_lavender",
    "defaultWallStyleId": "wall_stars_lavender",
    "unlockedByDefault": true,
+   "projectId": null,
    "sortOrder": 0
   },
   {
    "houseId": "dream_villa",
-   "roomId": "bedroom",
+   "roomId": "villa_bedroom",
    "nameVi": "Phòng ngủ",
    "size": [
     12,
-    12
+    10
    ],
    "blocked": [],
    "doors": [
     [
      0,
-     5
+     2
     ]
    ],
    "defaultFloorStyleId": "floor_marble_lavender",
    "defaultWallStyleId": "wall_stars_lavender",
    "unlockedByDefault": true,
+   "projectId": null,
    "sortOrder": 1
   },
   {
    "houseId": "dream_villa",
-   "roomId": "kitchen",
-   "nameVi": "Bếp",
+   "roomId": "villa_study",
+   "nameVi": "Phòng đọc",
    "size": [
-    12,
-    10
+    9,
+    8
    ],
    "blocked": [],
    "doors": [
     [
      0,
-     4
+     3
     ]
    ],
    "defaultFloorStyleId": "floor_marble_lavender",
    "defaultWallStyleId": "wall_stars_lavender",
    "unlockedByDefault": true,
+   "projectId": null,
    "sortOrder": 2
   },
   {
    "houseId": "dream_villa",
-   "roomId": "study",
-   "nameVi": "Phòng đọc",
+   "roomId": "villa_balcony",
+   "nameVi": "Ban công",
    "size": [
     10,
+    4
+   ],
+   "blocked": [],
+   "doors": [
+    [
+     0,
+     1
+    ]
+   ],
+   "defaultFloorStyleId": "floor_marble_lavender",
+   "defaultWallStyleId": "wall_stars_lavender",
+   "unlockedByDefault": true,
+   "projectId": null,
+   "sortOrder": 3
+  },
+  {
+   "houseId": "dream_villa",
+   "roomId": "villa_pool",
+   "nameVi": "Hồ bơi",
+   "size": [
+    14,
     10
    ],
    "blocked": [],
@@ -4617,26 +4690,7 @@
    "defaultFloorStyleId": "floor_marble_lavender",
    "defaultWallStyleId": "wall_stars_lavender",
    "unlockedByDefault": false,
-   "sortOrder": 3
-  },
-  {
-   "houseId": "dream_villa",
-   "roomId": "sunroom",
-   "nameVi": "Phòng nắng",
-   "size": [
-    12,
-    12
-   ],
-   "blocked": [],
-   "doors": [
-    [
-     0,
-     5
-    ]
-   ],
-   "defaultFloorStyleId": "floor_marble_lavender",
-   "defaultWallStyleId": "wall_stars_lavender",
-   "unlockedByDefault": false,
+   "projectId": "unlock_room:villa_pool",
    "sortOrder": 4
   }
  ],

@@ -83,8 +83,15 @@ def main():
             if h[k] not in st: err.append(f"house {h['id']}: unknown style {h[k]}")
         if not any(r["houseId"] == h["id"] for r in m["rooms"]): err.append(f"house {h['id']}: no rooms")
         if h["assetKey"] not in m["sprites"]: err.append(f"house {h['id']}: assetKey sprite missing")
+    rids = [r["roomId"] for r in m["rooms"]]
+    if len(rids) != len(set(rids)): err.append("room ids must be globally unique (ADR-012)")
+    houses_ids = {h["id"] for h in m["houses"]}
     for r in m["rooms"]:
         w, h = r["size"]
+        if r["houseId"] not in houses_ids: err.append(f"room {r['roomId']}: unknown house")
+        if not any(d[0] == 0 for d in r["doors"]) or any(d[0] != 0 for d in r["doors"]): err.append(f"room {r['roomId']}: doors must be on x == 0")
+        for b in r["blocked"]:
+            if not (0 <= b[0] < w and 0 <= b[1] < h) or b in r["doors"]: err.append(f"room {r['roomId']}: bad blocked tile {b}")
         if not (1 <= w <= 16 and 1 <= h <= 16): err.append(f"room {r['houseId']}/{r['roomId']}: size > 16")
         for d in r["doors"]:
             if not (0 <= d[0] < w and 0 <= d[1] < h): err.append(f"room {r['roomId']}: door out of bounds")

@@ -45,7 +45,7 @@ python3 tools/asahome-pipeline/test_pipeline.py
   Floor style: one 128×64 diamond with hard edges (exact tiling, verified in `test_pipeline.py`).
 - Rugs (`walkable: true`) have no baked shadow; other FLOOR items have a soft footprint shadow baked in.
 - `houses[].assetKey` → `house_<id>` thumbnail sprite (atlas `houses_a`), anchor bottom-centre.
-- Houses/rooms/prices are **placeholders** that follow ASAHOME_DATA_SCHEMA §2.1; Agents 03/04/06 own the final values.
+- `rooms[]` is copied verbatim from the catalog (Agent 06, ADR-012: globally unique ids, doors on x == 0); see `build_assets.ROOMS`. Prices: catalog wins (ADR-013).
 
 ## APK
 Atlases are `.webp` (no PNG anywhere under `asahome/assets`, enforced by the validator), names avoid `_1024`, `master/`,
