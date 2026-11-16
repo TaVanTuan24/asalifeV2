@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,6 +21,14 @@ import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
 import io.github.tavantuan24.asalife.art.AsaSpritePlayback
 import io.github.tavantuan24.asalife.art.AsaSpriteRegistry
+import io.github.tavantuan24.asalife.art.AsaStripState
+import io.github.tavantuan24.asalife.art.FloatingAsaDragPhase
+import io.github.tavantuan24.asalife.art.SpriteImageCache
+import io.github.tavantuan24.asalife.art.floatingDragOutfit
+import io.github.tavantuan24.asalife.art.floatingDragReleased
+import io.github.tavantuan24.asalife.art.floatingDragStrip
+import io.github.tavantuan24.asalife.art.floatingLandingDone
+import io.github.tavantuan24.asalife.art.stripState
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.floatingBubbleOutfitAssetKey
 import io.github.tavantuan24.asalife.art.toOutfitId
@@ -54,18 +63,45 @@ fun FloatingAsaBubble(
     modifier: Modifier = Modifier,
 ) {
     var elapsed by remember { mutableLongStateOf(0L) }
+    var dragPhase by remember { mutableStateOf(FloatingAsaDragPhase.NONE) }
+    var dragElapsed by remember { mutableLongStateOf(0L) }
     val scheduleStrip = appearance?.let {
         AsaSpriteRegistry.strip(it.outfit.toOutfitId(), it.motion.toStripState(), it.wearBeret)
     }
-    LaunchedEffect(motionAllowed, scheduleStrip) {
+    val resting = dragPhase == FloatingAsaDragPhase.NONE
+    // The schedule clock restarts after a landing, so its motion begins again from the first cell.
+    LaunchedEffect(motionAllowed, scheduleStrip, resting) {
         elapsed = 0L
-        if (!motionAllowed) return@LaunchedEffect
+        if (!motionAllowed || !resting) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
         while (isActive) {
             elapsed = started.elapsedNow().inWholeMilliseconds
             val wait = scheduleStrip?.let { AsaSpritePlayback.millisUntilNextCell(it, elapsed) }
                 ?: AsaSpritePlayback.DEFAULT_TICK_MS
             delay(wait)
+        }
+    }
+    val dragOutfit = floatingDragOutfit(appearance)
+    LaunchedEffect(dragOutfit) {
+        // Warm both drag sheets so picking Asa up does not wait on a decode.
+        listOf(AsaStripState.DRAG, AsaStripState.LAND).forEach { state ->
+            SpriteImageCache.preload(AsaSpriteRegistry.strip(dragOutfit, state, beret = false).resourceName)
+        }
+    }
+    LaunchedEffect(dragPhase, motionAllowed, dragOutfit) {
+        dragElapsed = 0L
+        val strip = floatingDragStrip(appearance, dragPhase) ?: return@LaunchedEffect
+        if (!motionAllowed) return@LaunchedEffect
+        val started = TimeSource.Monotonic.markNow()
+        while (isActive) {
+            dragElapsed = started.elapsedNow().inWholeMilliseconds
+            if (dragPhase == FloatingAsaDragPhase.LANDING && floatingLandingDone(appearance, dragElapsed)) {
+                dragPhase = FloatingAsaDragPhase.NONE
+                break
+            }
+            val remaining = AsaSpritePlayback.timelineMs(strip) - dragElapsed
+            val next = AsaSpritePlayback.millisUntilNextCell(strip, dragElapsed)
+            delay(if (strip.loop) next else next.coerceAtMost(remaining.coerceAtLeast(1L)))
         }
     }
     if (line != null) {
@@ -87,6 +123,12 @@ fun FloatingAsaBubble(
                 motionAllowed = motionAllowed,
                 elapsed = elapsed,
                 appearance = appearance,
+                dragPhase = dragPhase,
+                dragElapsed = dragElapsed,
+                onHold = { dragPhase = FloatingAsaDragPhase.HELD },
+                onRelease = { dragged ->
+                    dragPhase = if (dragged) floatingDragReleased(motionAllowed) else FloatingAsaDragPhase.NONE
+                },
                 onTap = onTap,
                 onDrag = onDrag,
                 onDragEnd = onDragEnd,
@@ -104,23 +146,36 @@ private fun BubbleBody(
     motionAllowed: Boolean,
     elapsed: Long,
     appearance: FloatingAsaAppearance?,
+    dragPhase: FloatingAsaDragPhase,
+    dragElapsed: Long,
+    onHold: () -> Unit,
+    onRelease: (dragged: Boolean) -> Unit,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
     val description = stringResource(Res.string.overlay_bubble_description)
+    val dragState = dragPhase.stripState()
     val dragged = remember { floatArrayOf(0f) }
     Box(
         modifier = Modifier
             .size(size.dp.dp)
             .testTag("floating_asa_character")
-            .pointerInput(onTap, onDrag, onDragEnd) {
+            .pointerInput(onTap, onDrag, onDragEnd, onHold, onRelease) {
                 detectDragGestures(
-                    onDragStart = { dragged[0] = 0f },
-                    onDragEnd = {
-                        if (dragged[0] < viewConfiguration.touchSlop) onTap() else onDragEnd()
+                    onDragStart = {
+                        dragged[0] = 0f
+                        onHold()
                     },
-                    onDragCancel = { dragged[0] = 0f },
+                    onDragEnd = {
+                        val moved = dragged[0] >= viewConfiguration.touchSlop
+                        onRelease(moved)
+                        if (moved) onDragEnd() else onTap()
+                    },
+                    onDragCancel = {
+                        dragged[0] = 0f
+                        onRelease(true)
+                    },
                     onDrag = { _, drag ->
                         dragged[0] += hypot(drag.x, drag.y)
                         onDrag(drag.x, drag.y)
@@ -141,10 +196,11 @@ private fun BubbleBody(
             contentDescription = description,
             motionAllowed = motionAllowed,
             phase = AsaReactionPhase.REST,
-            elapsedMillis = elapsed,
-            elapsedReader = { elapsed },
-            scheduleOutfit = appearance?.outfit?.toOutfitId(),
-            scheduleState = appearance?.motion?.toStripState(),
+            elapsedMillis = if (dragState != null) dragElapsed else elapsed,
+            elapsedReader = { if (dragState != null) dragElapsed else elapsed },
+            // While held or landing, the drag clip for the current outfit replaces the schedule motion.
+            scheduleOutfit = if (dragState != null) floatingDragOutfit(appearance) else appearance?.outfit?.toOutfitId(),
+            scheduleState = dragState ?: appearance?.motion?.toStripState(),
             scheduleBeret = appearance?.wearBeret == true,
             scheduleGlasses = appearance?.wearGlasses == true,
         )

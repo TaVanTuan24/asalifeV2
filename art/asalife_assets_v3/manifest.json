@@ -2492,13 +2492,14 @@
    "webp": "webp/anim/chibi_pajama_sleepy_17f_384.webp",
    "frames": 17,
    "frame_size": [
-    230,
-    448
+    201,
+    392
    ],
    "grid_columns": 8,
    "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 448,
+   "feet_baseline_y": 392,
+   "scale_from_source": 0.612022,
    "timeline_ms": [
     [
      0,
@@ -2640,7 +2641,7 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview sleepy_v10.gif (sha256 86b607bcee49c35acdddebbb7f98aea0d728ed502db752ebc95d714fc2d0733a), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview sleepy_v10.gif (sha256 86b607bcee49c35acdddebbb7f98aea0d728ed502db752ebc95d714fc2d0733a), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Sáng: đồ ngủ, ngáp rồi che miệng bằng tay phải."
   },
   "chibi_office_typing": {
@@ -2655,6 +2656,7 @@
    "fps_suggest": 10,
    "loop": true,
    "feet_baseline_y": 338,
+   "scale_from_source": 0.6,
    "timeline_ms": [
     [
      0,
@@ -3169,7 +3171,7 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview typing_v8.gif (sha256 d4362e588b1532df3e35f33e992afebf36bd98757190ed8a42762b3f215fae1e), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview typing_v8.gif (sha256 d4362e588b1532df3e35f33e992afebf36bd98757190ed8a42762b3f215fae1e), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Làm việc/học/họp: vest đen, kính, gõ phím."
   },
   "chibi_office_eating": {
@@ -3184,6 +3186,7 @@
    "fps_suggest": 10,
    "loop": true,
    "feet_baseline_y": 448,
+   "scale_from_source": 0.722581,
    "timeline_ms": [
     [
      0,
@@ -3262,7 +3265,7 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview eating_v8.gif (sha256 825e5bb1eaaabecc2577a51b36e2e23af6c490e738cbdb16aaa448ad8270fc8b), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview eating_v8.gif (sha256 825e5bb1eaaabecc2577a51b36e2e23af6c490e738cbdb16aaa448ad8270fc8b), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Trưa: ăn hộp cơm."
   },
   "chibi_office_nap": {
@@ -3277,6 +3280,7 @@
    "fps_suggest": 10,
    "loop": true,
    "feet_baseline_y": 445,
+   "scale_from_source": 0.635762,
    "timeline_ms": [
     [
      0,
@@ -3483,7 +3487,7 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview nap_v4.gif (sha256 aa18820666f70cde037f9cb331d88d6003290d4a6ea26a3b5df47bb1b78e4c2a), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview nap_v4.gif (sha256 aa18820666f70cde037f9cb331d88d6003290d4a6ea26a3b5df47bb1b78e4c2a), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Trưa: gục bàn ngủ."
   },
   "chibi_default_drinking": {
@@ -3491,13 +3495,14 @@
    "webp": "webp/anim/chibi_default_drinking_5f_384.webp",
    "frames": 5,
    "frame_size": [
-    245,
-    448
+    214,
+    392
    ],
    "grid_columns": 5,
    "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 448,
+   "feet_baseline_y": 392,
+   "scale_from_source": 0.612022,
    "timeline_ms": [
     [
      0,
@@ -3587,7 +3592,7 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview evening_v7.gif (sha256 0603dc338a1832606b6638ec79751de657c6cbabae48fa7bf17364dbacde1f91), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview evening_v7.gif (sha256 0603dc338a1832606b6638ec79751de657c6cbabae48fa7bf17364dbacde1f91), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Tối: nâng cốc uống."
   },
   "chibi_pajama_sleeping": {
@@ -3602,6 +3607,7 @@
    "fps_suggest": 10,
    "loop": true,
    "feet_baseline_y": 351,
+   "scale_from_source": 0.548571,
    "timeline_ms": [
     [
      0,
@@ -3808,8 +3814,488 @@
      "glasses_visible": false
     }
    ],
-   "source": "Approved preview sleeping_v2.gif (sha256 087a0c198d76e4b9d611c6e3e3565da9e32e52ed4f7ec2b74eff1fba76df9a32), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "source": "Approved preview sleeping_v2.gif (sha256 087a0c198d76e4b9d611c6e3e3565da9e32e52ed4f7ec2b74eff1fba76df9a32), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
    "note": "Đêm: ôm gối ngủ."
+  },
+  "chibi_pajama_drag": {
+   "file": "master/anim/chibi_pajama_drag_8f_384.png",
+   "webp": "webp/anim/chibi_pajama_drag_8f_384.webp",
+   "frames": 8,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
+   "loop": true,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     120
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     4,
+     200
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     0,
+     120
+    ],
+    [
+     5,
+     100
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     7,
+     200
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     5,
+     100
+    ]
+   ],
+   "loop_ms": 1640,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_pajama_v4.gif (sha256 d772c462d781915d2aa7ba7e49149335a3f997fe2c1a79e71c030e4e7236a0b6), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Đang bị kéo: xách cổ áo, đồ ngủ."
+  },
+  "chibi_pajama_land": {
+   "file": "master/anim/chibi_pajama_land_4f_384.png",
+   "webp": "webp/anim/chibi_pajama_land_4f_384.webp",
+   "frames": 4,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 4,
+   "fps_suggest": 10,
+   "loop": false,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     140
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     700
+    ]
+   ],
+   "loop_ms": 1140,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_pajama_land_v5.gif (sha256 c1177b27885181a315b46354acdb361fc97b98a3669f5c358acf5a3794f07b35), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Thả ra: đáp xuống một lần, đồ ngủ."
+  },
+  "chibi_office_drag": {
+   "file": "master/anim/chibi_office_drag_8f_384.png",
+   "webp": "webp/anim/chibi_office_drag_8f_384.webp",
+   "frames": 8,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
+   "loop": true,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     120
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     4,
+     200
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     0,
+     120
+    ],
+    [
+     5,
+     100
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     7,
+     200
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     5,
+     100
+    ]
+   ],
+   "loop_ms": 1640,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": true,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_office_v3.gif (sha256 e601c63dba4dd447e868fb1047859dc5ba4ae144f6246e73de1c3b89e5ed5810), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Đang bị kéo: xách cổ áo, đồ công sở, kính."
+  },
+  "chibi_office_land": {
+   "file": "master/anim/chibi_office_land_4f_384.png",
+   "webp": "webp/anim/chibi_office_land_4f_384.webp",
+   "frames": 4,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 4,
+   "fps_suggest": 10,
+   "loop": false,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     140
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     700
+    ]
+   ],
+   "loop_ms": 1140,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": true,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_office_land_v3.gif (sha256 9dc8fd91e18d388d93b9741e43e8597f25d1f500a8c4efdc7e9e3ed88cf9043f), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Thả ra: đáp xuống một lần, đồ công sở."
+  },
+  "chibi_default_drag": {
+   "file": "master/anim/chibi_default_drag_8f_384.png",
+   "webp": "webp/anim/chibi_default_drag_8f_384.webp",
+   "frames": 8,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
+   "loop": true,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     120
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     4,
+     200
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     0,
+     120
+    ],
+    [
+     5,
+     100
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     7,
+     200
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     5,
+     100
+    ]
+   ],
+   "loop_ms": 1640,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_evening_v4.gif (sha256 8358d1b5132eec000877e2983ce2459d7482bcbe595890181ac7627b00ddd90f), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Đang bị kéo: xách cổ áo, đồ thường."
+  },
+  "chibi_default_land": {
+   "file": "master/anim/chibi_default_land_4f_384.png",
+   "webp": "webp/anim/chibi_default_land_4f_384.webp",
+   "frames": 4,
+   "frame_size": [
+    214,
+    448
+   ],
+   "grid_columns": 4,
+   "fps_suggest": 10,
+   "loop": false,
+   "feet_baseline_y": 448,
+   "scale_from_source": 0.612022,
+   "timeline_ms": [
+    [
+     0,
+     140
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     700
+    ]
+   ],
+   "loop_ms": 1140,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
+   },
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview drag_evening_land_v4.gif (sha256 498e4875aa765d5a76cb770e01764be549c6dfe11bc915f9bcc70f15b63b03f5), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "note": "Thả ra: đáp xuống một lần, đồ thường."
   }
  },
  "accessories": {

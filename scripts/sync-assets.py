@@ -243,8 +243,8 @@ def write_registry() -> None:
         timeline = strips[-1]["timeline"]
         if any(cell < 0 or cell >= int(anim["frames"]) or ms <= 0 for cell, ms in timeline):
             raise SystemExit(f"{name} timeline points outside its {anim['frames']} cells")
-    if len(strips) != 42:
-        raise SystemExit(f"expected 42 strips, found {len(strips)}")
+    if len(strips) != 48:
+        raise SystemExit(f"expected 48 strips, found {len(strips)}")
     body = []
     body.append("package io.github.tavantuan24.asalife.art")
     body.append("")
@@ -253,7 +253,7 @@ def write_registry() -> None:
     body.append("")
     body.append("enum class AsaOutfitId { DEFAULT, PAJAMA, OFFICE }")
     body.append("")
-    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP, DRINKING }")
+    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP, DRINKING, DRAG, LAND }")
     body.append("")
     body.append("data class SpriteStrip(")
     body.append("    val id: String,")

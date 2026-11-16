@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Pack the approved floating-Asa schedule motions into transparent sprite grids.
+"""Pack the approved floating-Asa motions into transparent sprite grids.
 
-The six motions were drawn and approved as GIF previews on an opaque black
-background. This keeps every pixel of that art and only removes the black:
+The six schedule motions and the drag set (held loop + landing per outfit) were
+drawn and approved as GIF previews on an opaque black background. This keeps every pixel of that art and only removes the black:
 
 * background = pure-black pixels (max channel <= 8) connected to the image
   border, plus enclosed pure-black pockets of at least 20 px (gaps between
   hair strands). Smaller pure-black specks are outline ink and stay opaque.
 * the matte is hard at source size, except near-black edge pixels within
   2 px of the background, which get alpha from brightness (no grey rim); then each frame is scaled once with
-  premultiplied Lanczos to fit a 384x448 cell (bottom-centred, no crop).
+  premultiplied Lanczos into a cell no larger than 384x448 (bottom-centred).
+* the standing motions (morning, evening) and every drag clip share one scale,
+  the largest that fits the tallest drag frame, so picking Asa up and setting
+  her down does not change her size. The drag GIFs share one crop that only
+  removes background rows/columns, so the collar lift point stays put and the
+  landed feet sit on the same baseline as the standing schedule motions.
 * pixels that never change during a motion use frame 0's matte in every
   frame, so the matte cannot flicker on still parts;
 * identical GIF frames share one cell; the play order and each frame's own
@@ -41,15 +46,28 @@ BLACK_MAX = 8
 POCKET_MIN_PX = 20
 EDGE_MAX = 40
 
-# animation id -> (approved GIF, schedule use)
+# animation id -> (approved GIF, loops, schedule use)
 MOTIONS = {
-    "chibi_pajama_sleepy": ("sleepy_v10.gif", "Sáng: đồ ngủ, ngáp rồi che miệng bằng tay phải."),
-    "chibi_office_typing": ("typing_v8.gif", "Làm việc/học/họp: vest đen, kính, gõ phím."),
-    "chibi_office_eating": ("eating_v8.gif", "Trưa: ăn hộp cơm."),
-    "chibi_office_nap": ("nap_v4.gif", "Trưa: gục bàn ngủ."),
-    "chibi_default_drinking": ("evening_v7.gif", "Tối: nâng cốc uống."),
-    "chibi_pajama_sleeping": ("sleeping_v2.gif", "Đêm: ôm gối ngủ."),
+    "chibi_pajama_sleepy": ("sleepy_v10.gif", True, "Sáng: đồ ngủ, ngáp rồi che miệng bằng tay phải."),
+    "chibi_office_typing": ("typing_v8.gif", True, "Làm việc/học/họp: vest đen, kính, gõ phím."),
+    "chibi_office_eating": ("eating_v8.gif", True, "Trưa: ăn hộp cơm."),
+    "chibi_office_nap": ("nap_v4.gif", True, "Trưa: gục bàn ngủ."),
+    "chibi_default_drinking": ("evening_v7.gif", True, "Tối: nâng cốc uống."),
+    "chibi_pajama_sleeping": ("sleeping_v2.gif", True, "Đêm: ôm gối ngủ."),
+    "chibi_pajama_drag": ("drag_pajama_v4.gif", True, "Đang bị kéo: xách cổ áo, đồ ngủ."),
+    "chibi_pajama_land": ("drag_pajama_land_v5.gif", False, "Thả ra: đáp xuống một lần, đồ ngủ."),
+    "chibi_office_drag": ("drag_office_v3.gif", True, "Đang bị kéo: xách cổ áo, đồ công sở, kính."),
+    "chibi_office_land": ("drag_office_land_v3.gif", False, "Thả ra: đáp xuống một lần, đồ công sở."),
+    "chibi_default_drag": ("drag_evening_v4.gif", True, "Đang bị kéo: xách cổ áo, đồ thường."),
+    "chibi_default_land": ("drag_evening_land_v4.gif", False, "Thả ra: đáp xuống một lần, đồ thường."),
 }
+
+DRAG = {name for name in MOTIONS if name.endswith(("_drag", "_land"))}
+# One scale for everything that stands, so holding and landing keep Asa's size.
+SHARED_SCALE = {"chibi_pajama_sleepy", "chibi_default_drinking", *DRAG}
+# (right, bottom) kept from the 362x742 drag canvas; the cut is background only.
+DRAG_CROP = (349, 732)
+GLASSES_BAKED = {"chibi_office_typing", "chibi_office_drag", "chibi_office_land"}
 
 
 def background_mask(rgb: np.ndarray) -> np.ndarray:
@@ -103,13 +121,29 @@ def to_cell(rgb: np.ndarray, size: tuple[int, int], static: np.ndarray, base_bac
     return out
 
 
-def build(name: str, gif: Path) -> dict:
+def load(name: str, gif: Path) -> tuple[list[np.ndarray], list[int]]:
     frames, durations = read_gif(gif)
+    if name in DRAG:
+        right, bottom = DRAG_CROP
+        for frame in frames:
+            cut = np.ones(frame.shape[:2], dtype=bool)
+            cut[:bottom, :right] = False
+            if not background_mask(frame)[cut].all():
+                raise SystemExit(f"{gif.name}: drag crop would cut art")
+        frames = [frame[:bottom, :right].copy() for frame in frames]
+    return frames, durations
+
+
+def fit(frames: list[np.ndarray]) -> float:
+    height, width = frames[0].shape[:2]
+    return min(CELL_W / width, CELL_H / height)
+
+
+def build(name: str, gif: Path, frames: list[np.ndarray], durations: list[int], scale: float, loop: bool) -> dict:
     stack = np.stack(frames)
     static = (stack == stack[0]).all(axis=(0, 3))
     base_background = background_mask(frames[0])
     height, width = frames[0].shape[:2]
-    scale = min(CELL_W / width, CELL_H / height)
     size = (min(CELL_W, round(width * scale)), min(CELL_H, round(height * scale)))
     cells: list[np.ndarray] = []
     sources: list[np.ndarray] = []
@@ -137,7 +171,8 @@ def build(name: str, gif: Path) -> dict:
     Image.fromarray(sheet).save(master, optimize=True)
     Image.fromarray(sheet).save(webp, "WEBP", lossless=True, quality=100, method=6, exact=False)
     print(f"{name}: {len(frames)} gif frames -> {len(cells)} cells {size[0]}x{size[1]}, "
-          f"grid {columns}x{rows}, loop {sum(durations)} ms, webp {webp.stat().st_size} B")
+          f"grid {columns}x{rows}, {'loop' if loop else 'once'} {sum(durations)} ms, scale {scale:.4f}, "
+          f"webp {webp.stat().st_size} B")
     return {
         "file": f"master/anim/{stem}.png",
         "webp": f"webp/anim/{stem}.webp",
@@ -145,16 +180,17 @@ def build(name: str, gif: Path) -> dict:
         "frame_size": [size[0], size[1]],
         "grid_columns": columns,
         "fps_suggest": 10,
-        "loop": True,
+        "loop": loop,
         "feet_baseline_y": size[1],
+        "scale_from_source": round(scale, 6),
         "timeline_ms": timeline,
         "loop_ms": sum(durations),
         "floating_bubble_only": True,
-        "baked_accessories": {"glasses": name == "chibi_office_typing", "beret": False},
+        "baked_accessories": {"glasses": name in GLASSES_BAKED, "beret": False},
         "accessory_anchors_per_frame": [{"glasses_visible": False} for _ in cells],
         "source": f"Approved preview {gif.name} (sha256 {hashlib.sha256(gif.read_bytes()).hexdigest()}), "
-                  "black background keyed to alpha, one Lanczos fit into 384x448.",
-        "note": MOTIONS[name][1],
+                  "black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+        "note": MOTIONS[name][2],
     }
 
 
@@ -175,8 +211,12 @@ def main() -> int:
             for path in (PACK / overlay, PACK / "webp" / "accessories" / (Path(overlay).stem + ".webp")):
                 if path.exists():
                     path.unlink()
-    for name, (gif, _note) in MOTIONS.items():
-        animations[name] = build(name, args.source / gif)
+    loaded = {name: load(name, args.source / gif) for name, (gif, _loop, _note) in MOTIONS.items()}
+    shared = min(fit(loaded[name][0]) for name in SHARED_SCALE)
+    for name, (gif, loop, _note) in MOTIONS.items():
+        frames, durations = loaded[name]
+        scale = shared if name in SHARED_SCALE else fit(frames)
+        animations[name] = build(name, args.source / gif, frames, durations, scale, loop)
     MANIFEST.write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return 0
 

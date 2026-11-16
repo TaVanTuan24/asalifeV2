@@ -26,11 +26,11 @@ class FloatingAsaScheduleSpriteTest {
     )
 
     private val approved = listOf(
-        Approved(AsaOutfitId.PAJAMA, AsaStripState.SLEEPY, "chibi_pajama_sleepy_17f_384", 17, 230, 448, 20, 3_490),
+        Approved(AsaOutfitId.PAJAMA, AsaStripState.SLEEPY, "chibi_pajama_sleepy_17f_384", 17, 201, 392, 20, 3_490),
         Approved(AsaOutfitId.OFFICE, AsaStripState.TYPING, "chibi_office_typing_72f_384", 72, 384, 338, 72, 2_880),
         Approved(AsaOutfitId.OFFICE, AsaStripState.EATING, "chibi_office_eating_8f_384", 8, 266, 448, 11, 2_480),
         Approved(AsaOutfitId.OFFICE, AsaStripState.NAP, "chibi_office_nap_28f_384", 28, 384, 445, 28, 2_800),
-        Approved(AsaOutfitId.DEFAULT, AsaStripState.DRINKING, "chibi_default_drinking_5f_384", 5, 245, 448, 16, 4_720),
+        Approved(AsaOutfitId.DEFAULT, AsaStripState.DRINKING, "chibi_default_drinking_5f_384", 5, 214, 392, 16, 4_720),
         Approved(AsaOutfitId.PAJAMA, AsaStripState.SLEEPING, "chibi_pajama_sleeping_28f_384", 28, 384, 351, 28, 2_800),
     )
 
@@ -133,5 +133,64 @@ class FloatingAsaScheduleSpriteTest {
         // Old strips keep the fixed tick.
         val idle = AsaSpriteRegistry.strip(AsaOutfitId.DEFAULT, AsaStripState.IDLE, beret = false)
         assertEquals(AsaSpritePlayback.DEFAULT_TICK_MS, AsaSpritePlayback.millisUntilNextCell(idle, 10L))
+    }
+
+    @Test
+    fun dragClips_followTheOutfit_holdTheLoop_andLandOnce() {
+        val pajama = FloatingAsaScheduleAppearance.resolveAppearance(7 * 60, emptyList(), null, false, false)
+        val office = FloatingAsaScheduleAppearance.resolveAppearance(10 * 60, emptyList(), null, false, false)
+        val evening = FloatingAsaScheduleAppearance.resolveAppearance(19 * 60, emptyList(), null, true, true)
+        val health = FloatingAsaScheduleAppearance.resolveAppearance(
+            10 * 60,
+            listOf(DaySegment("h", "Chạy", ScheduleCategory.HEALTH, 9 * 60, 11 * 60, false)),
+            null,
+            false,
+            false,
+        )
+        assertEquals(AsaOutfitId.PAJAMA, floatingDragOutfit(pajama))
+        assertEquals(AsaOutfitId.OFFICE, floatingDragOutfit(office))
+        assertEquals(AsaOutfitId.DEFAULT, floatingDragOutfit(evening))
+        assertEquals(AsaOutfitId.DEFAULT, floatingDragOutfit(health))
+        assertEquals(AsaOutfitId.DEFAULT, floatingDragOutfit(null))
+        assertNull(floatingDragStrip(office, FloatingAsaDragPhase.NONE))
+        assertEquals("chibi_office_drag", floatingDragStrip(office, FloatingAsaDragPhase.HELD)?.id)
+        assertEquals("chibi_office_land", floatingDragStrip(office, FloatingAsaDragPhase.LANDING)?.id)
+        assertEquals("chibi_pajama_drag", floatingDragStrip(pajama, FloatingAsaDragPhase.HELD)?.id)
+        assertEquals("chibi_default_land", floatingDragStrip(null, FloatingAsaDragPhase.LANDING)?.id)
+
+        val standing = AsaSpriteRegistry.strip(AsaOutfitId.DEFAULT, AsaStripState.DRINKING, false)
+        listOf(AsaOutfitId.PAJAMA, AsaOutfitId.OFFICE, AsaOutfitId.DEFAULT).forEach { outfit ->
+            val held = AsaSpriteRegistry.strip(outfit, AsaStripState.DRAG, beret = true)
+            val land = AsaSpriteRegistry.strip(outfit, AsaStripState.LAND, beret = true)
+            // One cell size for every drag clip keeps the collar lift point still.
+            assertEquals(214, held.frameWidth, held.id)
+            assertEquals(448, held.frameHeight, held.id)
+            assertEquals(held.frameWidth, land.frameWidth, land.id)
+            assertEquals(held.frameHeight, land.frameHeight, land.id)
+            // Same width as the standing evening cell: the shared scale keeps Asa's size.
+            assertEquals(standing.frameWidth, held.frameWidth, held.id)
+            assertTrue(held.loop, held.id)
+            assertFalse(land.loop, land.id)
+            assertEquals(listOf(0, 1, 2, 3, 4, 3, 2, 1, 0, 5, 6, 7, 6, 5), held.timelineCells, held.id)
+            assertEquals(1_640L, AsaSpritePlayback.timelineMs(held), held.id)
+            assertEquals(listOf(0, 1, 2, 3), land.timelineCells, land.id)
+            assertEquals(listOf(140, 100, 200, 700), land.timelineMs, land.id)
+            assertTrue(held.glassesVisible.none { it } && land.glassesVisible.none { it }, held.id)
+            // The landing holds its last cell, then hands back to the schedule motion.
+            assertEquals(3, AsaSpritePlayback.cellAt(land, 5_000L), land.id)
+            assertEquals(AsaSpritePlayback.DEFAULT_TICK_MS, AsaSpritePlayback.millisUntilNextCell(land, 1_140L), land.id)
+            assertEquals(1L, AsaSpritePlayback.millisUntilNextCell(land, 1_139L), land.id)
+            // The held loop wraps.
+            assertEquals(0, AsaSpritePlayback.cellAt(held, 1_640L), held.id)
+        }
+        assertFalse(floatingLandingDone(evening, 1_139L))
+        assertTrue(floatingLandingDone(evening, 1_140L))
+        assertEquals(FloatingAsaDragPhase.LANDING, floatingDragReleased(motionAllowed = true))
+        assertEquals(FloatingAsaDragPhase.NONE, floatingDragReleased(motionAllowed = false))
+
+        // Reduced motion: the held clip shows its first cell.
+        val still = AsaSpritePlayback.scheduleLayout(AsaOutfitId.OFFICE, AsaStripState.DRAG, false, true, 900L, false)
+        assertEquals(0, still.frameIndex)
+        assertNull(still.overlay)
     }
 }

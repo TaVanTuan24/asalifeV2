@@ -55,13 +55,15 @@ object AsaSpritePlayback {
     /**
      * How long the current cell stays up, so the bubble redraws on each cell change
      * instead of a fixed tick (a 125 ms tick would drop 40 ms typing cells).
-     * Strips without a timeline keep [DEFAULT_TICK_MS].
+     * Strips without a timeline, and a one-shot strip that has finished, keep [DEFAULT_TICK_MS].
      */
     fun millisUntilNextCell(strip: SpriteStrip, elapsedMs: Long): Long {
         val durations = strip.timelineMs
         if (strip.timelineCells.isEmpty() || strip.timelineCells.size != durations.size) return DEFAULT_TICK_MS
-        val total = durations.sumOf { it.toLong().coerceAtLeast(1L) }
-        var position = elapsedMs.coerceAtLeast(0L) % total
+        val total = timelineMs(strip)
+        val safe = elapsedMs.coerceAtLeast(0L)
+        if (!strip.loop && safe >= total) return DEFAULT_TICK_MS
+        var position = if (strip.loop) safe % total else safe
         for (duration in durations) {
             val hold = duration.toLong().coerceAtLeast(1L)
             if (position < hold) return (hold - position).coerceAtLeast(1L)
@@ -71,6 +73,9 @@ object AsaSpritePlayback {
     }
 
     const val DEFAULT_TICK_MS = 125L
+
+    /** Length of one pass through a timeline strip, 0 when it has none. */
+    fun timelineMs(strip: SpriteStrip): Long = strip.timelineMs.sumOf { it.toLong().coerceAtLeast(1L) }
 
     /**
      * Home and shop reactions. The schedule bubble does not use this mapping;
@@ -180,7 +185,8 @@ object AsaSpritePlayback {
             AsaStripState.BLINK -> 2
             AsaStripState.SLEEPY -> 2
             AsaStripState.EATING -> 2
-            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP, AsaStripState.DRINKING -> 0
+            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP, AsaStripState.DRINKING,
+            AsaStripState.DRAG, AsaStripState.LAND -> 0
         }
         return preferred.coerceIn(0, (frames - 1).coerceAtLeast(0))
     }

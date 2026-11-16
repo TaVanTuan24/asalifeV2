@@ -20,6 +20,44 @@ fun FloatingAsaMotion.toStripState(): AsaStripState = when (this) {
     FloatingAsaMotion.DRINKING -> AsaStripState.DRINKING
 }
 
+/** Bubble pickup: held while the finger drags it, then one landing on release. */
+enum class FloatingAsaDragPhase { NONE, HELD, LANDING }
+
+/**
+ * Drag clips come in three outfits. Pajama and office follow the schedule outfit;
+ * the casual outfit, and a bubble with no schedule appearance, use the evening set.
+ */
+fun floatingDragOutfit(appearance: FloatingAsaAppearance?): AsaOutfitId = when (appearance?.outfit) {
+    FloatingAsaOutfit.PAJAMA -> AsaOutfitId.PAJAMA
+    FloatingAsaOutfit.OFFICE -> AsaOutfitId.OFFICE
+    FloatingAsaOutfit.DEFAULT, null -> AsaOutfitId.DEFAULT
+}
+
+fun FloatingAsaDragPhase.stripState(): AsaStripState? = when (this) {
+    FloatingAsaDragPhase.NONE -> null
+    FloatingAsaDragPhase.HELD -> AsaStripState.DRAG
+    FloatingAsaDragPhase.LANDING -> AsaStripState.LAND
+}
+
+/** The held loop or landing strip for this appearance, or null when not dragging. */
+fun floatingDragStrip(appearance: FloatingAsaAppearance?, phase: FloatingAsaDragPhase): SpriteStrip? {
+    val state = phase.stripState() ?: return null
+    return AsaSpriteRegistry.strip(floatingDragOutfit(appearance), state, beret = false)
+}
+
+/**
+ * Phase after the finger lifts. With motion on, the landing plays once; with reduced
+ * motion there is nothing to play, so the schedule pose comes straight back.
+ */
+fun floatingDragReleased(motionAllowed: Boolean): FloatingAsaDragPhase =
+    if (motionAllowed) FloatingAsaDragPhase.LANDING else FloatingAsaDragPhase.NONE
+
+/** The landing is over once one full pass of its timeline has played. */
+fun floatingLandingDone(appearance: FloatingAsaAppearance?, elapsedMs: Long): Boolean {
+    val land = floatingDragStrip(appearance, FloatingAsaDragPhase.LANDING) ?: return true
+    return elapsedMs >= AsaSpritePlayback.timelineMs(land)
+}
+
 fun FloatingAsaOutfit.assetKey(): String = when (this) {
     FloatingAsaOutfit.DEFAULT -> AssetCatalog.DEFAULT_OUTFIT
     FloatingAsaOutfit.PAJAMA -> AssetCatalog.PAJAMA_OUTFIT
