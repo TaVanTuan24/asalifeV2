@@ -66,7 +66,14 @@ def load(item):
     apply_palette(meshes, item)
     return root, meshes
 
-def place(root, meshes, item, rot):
+def footprint0(meshes, item):
+    """Rotation-0 footprint, measured ONCE on the freshly loaded (unrotated, Kenney-frame) model."""
+    if item.get("footprint"): return list(item["footprint"])
+    mn0, mx0 = bc.world_bbox(meshes)
+    sx0 = (mx0.y - mn0.y); sy0 = (mx0.x - mn0.x)  # rot-0 grid x = model depth, grid y = model width
+    return [max(1, math.ceil(sx0 / T - 0.15)), max(1, math.ceil(sy0 / T - 0.15))]
+
+def place(root, meshes, item, rot, fp):
     # base +90deg (Kenney front -Y -> grid +x), then rot quarter turns clockwise (seen from above) = -90deg each
     root.location = (0, 0, 0); root.rotation_euler = (0, 0, 0)
     bpy.context.view_layer.update()
@@ -81,10 +88,6 @@ def place(root, meshes, item, rot):
     bpy.context.view_layer.update()
     mn, mx = bc.world_bbox(meshes)
     size = mx - mn
-    fp = item.get("footprint")
-    if fp is None:
-        sx0 = (mx0.y - mn0.y); sy0 = (mx0.x - mn0.x)  # rot-0 grid x = model depth, grid y = model width
-        fp = [max(1, math.ceil(sx0 / T - 0.15)), max(1, math.ceil(sy0 / T - 0.15))]
     fw, fh = (fp[0], fp[1]) if rot % 2 == 0 else (fp[1], fp[0])
     # target rectangle in world: X in [0, fw*T], Y in [-fh*T, 0]
     cx, cy = fw * T / 2, -fh * T / 2
@@ -110,9 +113,11 @@ for item in cat["items"]:
     if only and item["id"] not in only: continue
     if args.skip_existing and os.path.exists(os.path.join(args.out, item["id"] + ".json")): continue
     root, meshes = load(item)
+    bpy.context.view_layer.update()
+    fp0 = footprint0(meshes, item)
     meta = {"id": item["id"], "originPx": origin_px, "rotations": {}}
     for rot in rotations_for(item):
-        fp, (fw, fh), mn, mx = place(root, meshes, item, rot)
+        fp, (fw, fh), mn, mx = place(root, meshes, item, rot, fp0)
         meta["footprint"] = fp
         sc.render.filepath = os.path.join(args.out, f"{item['id']}_r{rot}.png")
         bpy.ops.render.render(write_still=True)

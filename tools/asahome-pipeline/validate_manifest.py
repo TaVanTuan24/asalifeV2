@@ -103,6 +103,12 @@ def main():
             j = Path(a.renders) / f"{f['id']}.json"
             if not j.exists(): continue
             meta = json.load(open(j))
+            for r, rm in meta["rotations"].items():   # rotated footprint must be the rot-0 footprint, swapped on odd turns
+                want = meta["footprint"] if int(r) % 2 == 0 else meta["footprint"][::-1]
+                if rm["footprint"] != want: err.append(f"{f['id']} r{r}: rendered into footprint {rm['footprint']} != {want}")
+                ext = [rm["bboxMax"][0] - rm["bboxMin"][0], rm["bboxMax"][1] - rm["bboxMin"][1]]
+                if ext[0] > rm["footprint"][0] * 0.6 + 0.12 or ext[1] > rm["footprint"][1] * 0.6 + 0.12:
+                    err.append(f"{f['id']} r{r}: model extent {ext} overflows footprint {rm['footprint']}")
             for r, rm in meta["rotations"].items():
                 ox, oy = rm["footprintPx"][0]  # grid origin projected at render time
                 fw, fh = rm["footprint"]
