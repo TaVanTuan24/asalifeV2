@@ -28,7 +28,11 @@ Baseline APK sizes (6fec447, from that build):
 
 ### 1.1 Host test results
 
-BASELINE_TZ_RESULTS_PLACEHOLDER
+- `TZ UTC: shared=497, androidApp=436, failures=0, errors=0, skipped=0` (verify.sh parser output)
+- Asia/Saigon: running
+- America/Los_Angeles: pending
+
+No baseline failures so far.
 
 ## 2. What the PoC contains
 
