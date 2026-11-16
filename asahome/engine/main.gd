@@ -29,6 +29,7 @@ var _fps_frames := 0
 var _fps_t := 0.0
 var _last_fps := 0
 var _crypto := Crypto.new()
+var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
 
 func _ready() -> void:
 	_frame_ms.resize(300)
@@ -36,6 +37,9 @@ func _ready() -> void:
 	camera.room = room
 	room.assets.load_manifest()
 	camera.fit_to(Iso.room_bounds(room.size))
+	editor = FurnitureEditor.new()
+	room.editor_overlay.add_child(editor)
+	editor.setup(self)
 	room.process_mode = Node.PROCESS_MODE_PAUSABLE
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
