@@ -57,6 +57,11 @@ def main():
         for r in range(4):
             if f["rotations"] >> r & 1 and str(r) not in s["frames"]: err.append(f"{fid}: rotation {r} allowed but no frame")
         if f["layer"] == "WALL" and f["rotations"] != 0b0011: err.append(f"{fid}: WALL items must allow exactly rotations 0,1")
+        if f["layer"] == "WALL" and fh != 1: err.append(f"{fid}: WALL footprint at rotation 0 must be [w,1] (cells on y==0, ADR-010)")
+        if f["layer"] == "WALL":   # ADR-010: r0 sprite is the y==0 (NE) wall -> its footprint diamond runs down-right from the anchor
+            fr0 = s["frames"]["0"]; fr1 = s["frames"]["1"]
+            a0 = s["anchors"]["0"]; a1 = s["anchors"]["1"]
+            if not (a0[0] < fr0[2] / 2 + 8 and a1[0] > fr1[2] / 2 - 8): warn.append(f"{fid}: wall anchors look unswapped")
         if f["license"] not in OK_LICENSES: err.append(f"{fid}: license {f['license']}")
         if f["hasSurface"] and not f.get("surfaceHeightPx"): err.append(f"{fid}: hasSurface without surfaceHeightPx")
         for sp in f["spots"]:

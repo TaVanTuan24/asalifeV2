@@ -42,6 +42,13 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - Context: flavors would rename every task (`assembleDebug` → `assembleXxxDebug`) and break `scripts/verify.sh` and existing tooling.
 - Decision: `-Pasahome.godot=true` includes `:asahome-godot`, adds the dependency and switches one source dir (`src/asahomeGodot` vs `src/asahomeOff`). Default builds compile a no-op `AsaHomePocEntry`.
 
+## ADR-014 Asset manifest sprite anchors, draw rule and facing letters — ACCEPTED (Orchestrator 2026-11-16; amends ARCHITECTURE §6, binds Agents 02/04/05)
+- Projection (tile 128×64, origin = top vertex of tile (0,0)): `P(x, y) = ((x − y)·64, (x + y)·32)`.
+- Draw rule: a placement at `pos` with rotation `r` draws atlas rect `sprites[key].frames[r]` with its top-left at `P(pos) − sprites[key].anchors[r]`, where `pos` is the top tile (min corner) of the rotated footprint. Frames are trimmed, so **`anchors` is per rotation**; the singular `anchor` (= rotation 0) stays for back-compat. Symmetric items alias several rotations to one frame.
+- Facing letters: `E = +x, S = +y, W = −x, N = −y` (screen SE, SW, NW, NE); consistent with ADR-011 (clockwise N → E → S → W) and with rotation 0 = front faces +x.
+- WALL sprites follow ADR-010: rotation 0 = cells on `y == 0` (screen NE wall), rotation 1 = cells on `x == 0` (screen NW wall); footprint at rotation 0 is `[w, 1]`; `rotations = 0b0011`. Wall-style sprites use frames `L` (x == 0 wall) / `R` (y == 0 wall) anchored at the tile's top vertex.
+- Enforced by `tools/asahome-pipeline/validate_manifest.py`; conventions in `tools/asahome-pipeline/README.md`.
+
 ## Open questions for the user (via Orchestrator)
 
 - Q1 Renderer/APK size: **answered t257 — Godot, +73 MB accepted.**

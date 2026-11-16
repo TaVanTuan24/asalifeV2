@@ -23,7 +23,7 @@ def test_rotation_alias():
     assert ba.rotation_alias({"layer": "FLOOR", "category": "BED", "symmetry": 4}) == {0: 0, 1: 1, 2: 2, 3: 3}
     assert ba.rotation_alias({"layer": "FLOOR", "category": "RUG", "symmetry": 2}) == {0: 0, 1: 1, 2: 0, 3: 1}
     assert ba.rotation_alias({"layer": "FLOOR", "category": "PLANT", "symmetry": 1}) == {0: 0, 1: 0, 2: 0, 3: 0}
-    assert ba.rotation_alias({"layer": "WALL", "category": "WALL", "symmetry": 4}) == {0: 0, 1: 1}
+    assert ba.rotation_alias({"layer": "WALL", "category": "WALL", "symmetry": 4}) == {0: 1, 1: 0}  # ADR-010
 
 def test_spots():
     assert ba.spots_for({"interaction": "SLEEP"}, [2, 1]) == [{"dx": 0, "dy": 1, "facing": "N", "pose": "SLEEP"}]

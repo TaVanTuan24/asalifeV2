@@ -92,7 +92,7 @@ def place(root, meshes, item, rot):
     if item["layer"] == "WALL":
         if rot == 0: dx = 0 - mn.x + 0.002          # back flush on the x=0 wall (NW)
         elif rot == 1: dy = 0 - mx.y - 0.002        # back flush on the y=0 wall (NE)
-    if item["source"] == "kenney":
+    if item["source"] == "kenney" or item.get("floorAlign"):
         dz = (item["mountZ"] - mn.z) if item.get("mountZ") is not None else -mn.z
     else:
         dz = 0.0

@@ -7,11 +7,11 @@ K = "kenney"
 P = "procedural"
 items = []
 def add(id, nameVi, model, category, price, variant="pink", src=K, layer="FLOOR", interaction=None, sym=4,
-        hasSurface=False, walkable=False, tier=0, tags=(), footprint=None, mountZ=None, overrides=None):
+        hasSurface=False, walkable=False, tier=0, tags=(), footprint=None, mountZ=None, overrides=None, floorAlign=False):
     items.append(dict(id=id, nameVi=nameVi, source=src, model=model, variant=variant, category=category,
                       price=price, layer=layer, interaction=interaction, symmetry=sym, hasSurface=hasSurface,
                       walkable=walkable, minHouseTier=tier, tags=list(tags), footprint=footprint,
-                      mountZ=mountZ, overrides=overrides or {}))
+                      mountZ=mountZ, overrides=overrides or {}, floorAlign=floorAlign))
 
 # BED (SLEEP)
 add("bed_single_pink", "Giường đơn hồng", "bedSingle", "BED", 300, "pink", interaction="SLEEP")
@@ -62,7 +62,7 @@ add("rug_rect_mint", "Thảm chữ nhật bạc hà", "rugRectangle", "RUG", 160
 add("rug_rounded_lavender", "Thảm bo góc oải hương", "rugRounded", "RUG", 160, "lavender", walkable=True, sym=2)
 add("rug_doormat", "Thảm chùi chân", "rugDoormat", "RUG", 40, "peach", walkable=True, sym=2)
 # DECOR / ELECTRONICS
-add("teddy_bear", "Gấu bông", "bear", "DECOR", 90, "cream", sym=4)
+add("teddy_bear", "Gấu bông", "teddy", "DECOR", 90, "pink", src=P, sym=4, floorAlign=True)
 add("books_stack", "Chồng sách", "books", "DECOR", 40, "pink", layer="SURFACE")
 add("radio_retro", "Radio cổ", "radio", "ELECTRONICS", 110, "mint", layer="SURFACE")
 add("tv_modern", "TV", "televisionModern", "ELECTRONICS", 420, "cream", layer="SURFACE", tier=1)

@@ -21,8 +21,8 @@ def main():
         w, h = F[fid]["footprint"]; return (w, h) if r % 2 == 0 else (h, w)
     layout = [("rug_round_pink", 3, 3, 0), ("bed_single_pink", 1, 0, 0), ("side_table_drawers", 0, 7, 0), ("bookshelf_open", 4, 0, 1),
               ("sofa_mint", 0, 2, 0), ("table_coffee_wood", 2, 4, 0), ("plant_potted", 7, 0, 0), ("armchair_peach", 3, 6, 0), ("lamp_round_floor", 0, 1, 0),
-              ("desk_wood", 6, 3, 2), ("chair_desk_lavender", 5, 3, 0), ("window_curtain_pink", 0, 0, 1),
-              ("painting_sakura", 0, 2, 0), ("clock_round", 3, 0, 1), ("teddy_bear", 6, 6, 3), ("door_pastel_wood", 0, 5, 0), ("kitchen_fridge", 6, 0, 1)]
+              ("desk_wood", 6, 3, 2), ("chair_desk_lavender", 5, 3, 0), ("window_curtain_pink", 0, 0, 0),
+              ("painting_sakura", 0, 2, 1), ("clock_round", 3, 0, 0), ("teddy_bear", 6, 6, 1), ("door_pastel_wood", 0, 5, 1), ("kitchen_fridge", 6, 0, 1)]
     h = next(x for x in m["houses"] if x["id"] == a.house)
     items = []
     for fid, gx, gy, r in layout:

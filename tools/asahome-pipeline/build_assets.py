@@ -15,13 +15,18 @@ ATLAS_MAX = 2048
 PAD = 2
 SHADOW_RGBA = (110, 90, 107, 70)
 
+def is_wall(item):
+    return item["layer"] == "WALL" or item["category"] == "FIXTURE"
+
 def rotations_rendered(item):
     if item["layer"] == "WALL" or item["category"] == "FIXTURE": return [0, 1]
     return {4: [0, 1, 2, 3], 2: [0, 1], 1: [0]}[item["symmetry"]]
 
 def rotation_alias(item):
-    """allowed rotation -> rendered frame. WALL items: 0 = on NW wall (x=0), 1 = on NE wall (y=0)."""
-    if item["layer"] == "WALL" or item["category"] == "FIXTURE": return {0: 0, 1: 1}
+    """allowed rotation -> rendered frame.
+    WALL items follow ADR-010: rotation 0 = along the y==0 back wall (screen NE), rotation 1 = along the x==0 wall (screen NW).
+    The renderer's r1 render is the y==0 wall and its r0 render is the x==0 wall, hence the swap."""
+    if is_wall(item): return {0: 1, 1: 0}
     s = item["symmetry"]
     return {4: {0: 0, 1: 1, 2: 2, 3: 3}, 2: {0: 0, 1: 1, 2: 0, 3: 1}, 1: {0: 0, 1: 0, 2: 0, 3: 0}}[s]
 
@@ -121,13 +126,13 @@ def main():
             "atlas": atlases[ai]["key"],
             "frames": {str(k): placed[(item["id"], v)][1] for k, v in alias.items()},
             "anchors": {str(k): placed[(item["id"], v)][2] for k, v in alias.items()},
-            "anchor": placed[(item["id"], 0)][2],
+            "anchor": placed[(item["id"], alias[0])][2],
         }
         mask = sum(1 << k for k in alias)
         src = lic_by_id["kenney-furniture-kit" if item["source"] == "kenney" else "asalife-own-procedural"]
         entry = {
             "id": item["id"], "nameVi": item["nameVi"], "category": item["category"], "price": item["price"],
-            "footprint": meta["footprint"], "rotations": mask, "layer": item["layer"],
+            "footprint": meta["footprint"][::-1] if is_wall(item) else meta["footprint"], "rotations": mask, "layer": item["layer"],
             "hasSurface": item["hasSurface"], "surfaceHeightPx": meta["surfaceHeightPx"] if item["hasSurface"] else None,
             "walkable": item["walkable"], "interaction": item["interaction"], "spots": spots_for(item, meta["footprint"]),
             "sprite": item["id"], "minHouseTier": item["minHouseTier"], "tags": item["tags"],
@@ -156,7 +161,7 @@ def main():
             "cozy_studio": [("sofa_mint", 0, 1, 0), ("table_coffee_wood", 2, 1, 1), ("lamp_round_floor", 3, 0, 0)],
             "modern_apartment": [("sofa_long_lavender", 0, 1, 0), ("cabinet_tv", 3, 1, 2), ("plant_potted", 3, 0, 0)],
             "townhouse": [("bookshelf_wide", 0, 0, 0), ("armchair_peach", 2, 1, 0), ("lamp_square_floor", 0, 3, 0)],
-            "dream_villa": [("bed_double_lavender", 0, 0, 0), ("window_curtain_pink", 0, 0, 1), ("plant_potted", 3, 3, 0)]}
+            "dream_villa": [("bed_double_lavender", 0, 0, 0), ("window_curtain_pink", 0, 0, 0), ("plant_potted", 3, 3, 0)]}
     fpm = {e["id"]: e for e in furniture}
     hpk = Packer("houses", 2048); hpl = {}
     for hid, picks in CARD.items():
@@ -189,7 +194,7 @@ def main():
                         "spriteDraw": "draw frame at P(pos) - anchors[rotation], P = top vertex of footprint origin tile",
                         "heightPxPerTileUnit": 130.64, "tileUnits": 0.6, "facing": {"E": "+x", "S": "+y", "W": "-x", "N": "-y"},
                         "rotation": "quarter turns clockwise; 0 = front faces +x (screen south-east)",
-                        "wallRotation": "WALL layer: 0 = mounted on the x=0 wall (screen NW), 1 = on the y=0 wall (screen NE)",
+                        "wallRotation": "WALL layer (ADR-010): 0 = all footprint cells on y==0 (wall along +x, screen NE), 1 = all cells on x==0 (wall along +y, screen NW); footprint given at rotation 0 = [width along x, 1]",
                         "wallSprites": "frames L (x=0 wall, anchor = top vertex of tile (0,y)), R (y=0 wall, anchor = top vertex of tile (x,0))"},
         "atlases": atlases + satl, "sprites": sprites,
         "furniture": furniture, "fixtures": fixtures, "houses": houses, "rooms": rooms, "styles": styles,

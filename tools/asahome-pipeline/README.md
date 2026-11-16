@@ -32,13 +32,14 @@ python3 tools/asahome-pipeline/test_pipeline.py
   1 tile = 0.6 Blender units; 1 unit of height = 130.64 px. Wall height 176 px.
 - Placement draw: `topLeft = P(pos) − sprites[key].anchors[rotation]` where `P(pos)` = top vertex of the footprint
   origin tile (`pos` = min corner of the rotated footprint, as in ASAHOME_API_CONTRACT §3).
-- `frames[r]` = `[x, y, w, h]` in the atlas; **`anchors[r]` is per rotation** (frames are trimmed, so the anchor differs
+- `frames[r]` = `[x, y, w, h]` in the atlas; **`anchors[r]` is per rotation (ADR-014)** (frames are trimmed, so the anchor differs
   per rotation). `anchor` (singular, §6 example) = rotation 0 for backwards compatibility. Symmetric items alias frames
   (e.g. a round plant: frames 0..3 all point to the same rect).
 - Rotation r = quarter turns clockwise; at r = 0 the front faces +x (screen SE). Footprint is given at r = 0, swap for odd r.
-- WALL layer: rotations mask is `0b0011`: r = 0 → mounted on the x = 0 wall (screen NW), r = 1 → on the y = 0 wall (screen NE).
-  `pos` is the wall tile row; the sprite already includes the mounting height.
-- `facing` letters: `E = +x, S = +y, W = −x, N = −y` (screen SE, SW, NW, NE). Spots are rot-0 relative approach tiles.
+- WALL layer (ADR-010): rotations mask `0b0011`. r = 0 → every footprint cell on `y == 0` (wall along +x, screen NE);
+  r = 1 → every cell on `x == 0` (wall along +y, screen NW). Footprint at r = 0 is `[width, 1]`. The sprite already
+  includes the mounting height. (Internally the Blender r1 render is the y==0 wall; `build_assets.rotation_alias` swaps.)
+- `facing` letters (ADR-014, approved): `E = +x, S = +y, W = −x, N = −y` (screen SE, SW, NW, NE). Spots are rot-0 relative approach tiles, rotated per ADR-011.
 - SURFACE items sit on a `hasSurface` parent; parent's `surfaceHeightPx` is the vertical lift (rot 0 top height).
 - Wall style sprites: frames `L` (x = 0 wall, anchor = top vertex of tile (0, y)) and `R` (y = 0 wall, anchor = top vertex of tile (x, 0)).
   Floor style: one 128×64 diamond with hard edges (exact tiling, verified in `test_pipeline.py`).

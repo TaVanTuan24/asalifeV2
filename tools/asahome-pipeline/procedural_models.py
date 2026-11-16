@@ -49,7 +49,34 @@ def _window(width, z0, z1, curtains):
             objs.append(_)
     return objs
 
+def _sph(name, mat, x, y, z, r, sx=1.0, sy=1.0, sz=1.0):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r)
+    o = bpy.context.active_object; o.name = name
+    o.scale = (sx, sy, sz); o.location = (x, y, z)
+    bpy.ops.object.transform_apply(location=True, scale=True)
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(bpy.data.materials.get(mat) or bpy.data.materials.new(mat))
+    return o
+
+def teddy():
+    """Sitting teddy bear, front -Y. Replaces Kenney 'bear' (a low-poly head that read badly at iso scale)."""
+    o = [_sph("body", "fur", 0, 0, 0.13, 0.115, 1.0, 0.9, 1.1),
+         _sph("belly", "carpetWhite", 0, -0.075, 0.12, 0.065, 1.0, 0.5, 1.1),
+         _sph("head", "fur", 0, -0.01, 0.31, 0.095),
+         _sph("earL", "fur", -0.07, 0.0, 0.385, 0.035, 1, 0.6, 1), _sph("earR", "fur", 0.07, 0.0, 0.385, 0.035, 1, 0.6, 1),
+         _sph("earLi", "carpetDarker", -0.07, -0.018, 0.385, 0.02, 1, 0.4, 1), _sph("earRi", "carpetDarker", 0.07, -0.018, 0.385, 0.02, 1, 0.4, 1),
+         _sph("muzzle", "carpetWhite", 0, -0.085, 0.285, 0.04, 1.1, 0.7, 0.8),
+         _sph("nose", "metalDark", 0, -0.115, 0.298, 0.013),
+         _sph("eyeL", "metalDark", -0.036, -0.085, 0.33, 0.012), _sph("eyeR", "metalDark", 0.036, -0.085, 0.33, 0.012),
+         _sph("armL", "fur", -0.11, -0.04, 0.16, 0.038, 1, 1, 1.4), _sph("armR", "fur", 0.11, -0.04, 0.16, 0.038, 1, 1, 1.4),
+         _sph("legL", "fur", -0.06, -0.09, 0.045, 0.045, 1, 1.3, 0.9), _sph("legR", "fur", 0.06, -0.09, 0.045, 0.045, 1, 1.3, 0.9),
+         _sph("bowL", "carpet", -0.035, -0.08, 0.225, 0.03, 1.2, 0.5, 0.8), _sph("bowR", "carpet", 0.035, -0.08, 0.225, 0.03, 1.2, 0.5, 0.8),
+         _sph("bowK", "carpetDarker", 0, -0.095, 0.225, 0.016)]
+    return o
+
 def build(name, texdir):
+    if name == "teddy":
+        return teddy()
     if name == "window_curtain":
         return _window(1.0, 0.42, 1.10, True)
     if name == "window_small":

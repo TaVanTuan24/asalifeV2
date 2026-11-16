@@ -18,7 +18,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bed_single_mint",
@@ -37,7 +38,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bed_double_lavender",
@@ -56,7 +58,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bed_bunk_sky",
@@ -75,7 +78,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "sofa_pink",
@@ -94,7 +98,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "sofa_mint",
@@ -113,7 +118,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "sofa_long_lavender",
@@ -132,7 +138,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "sofa_corner_peach",
@@ -151,7 +158,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "armchair_peach",
@@ -170,7 +178,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "armchair_relax_sky",
@@ -189,7 +198,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "chair_desk_lavender",
@@ -208,7 +218,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "chair_cushion_pink",
@@ -227,7 +238,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "stool_bar_mint",
@@ -248,7 +260,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bench_cushion_butter",
@@ -267,7 +280,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "desk_wood",
@@ -286,7 +300,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "table_round_wood",
@@ -305,7 +320,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "table_cloth_pink",
@@ -324,7 +340,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "table_coffee_wood",
@@ -343,7 +360,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "table_coffee_glass",
@@ -362,7 +380,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "side_table_drawers",
@@ -381,7 +400,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bookshelf_open",
@@ -400,7 +420,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bookshelf_wide",
@@ -419,7 +440,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "bookshelf_low",
@@ -438,7 +460,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "cabinet_tv",
@@ -457,7 +480,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "kitchen_fridge",
@@ -478,7 +502,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "kitchen_stove",
@@ -499,7 +524,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "kitchen_cabinet",
@@ -520,7 +546,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "kitchen_sink",
@@ -541,7 +568,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "coffee_machine",
@@ -562,7 +590,8 @@
    ],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "lamp_round_floor",
@@ -581,7 +610,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "lamp_square_floor",
@@ -600,7 +630,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "lamp_round_table",
@@ -619,7 +650,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "lamp_wall",
@@ -638,7 +670,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": 0.62,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "plant_potted",
@@ -657,7 +690,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "plant_small_a",
@@ -676,7 +710,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "plant_small_b",
@@ -695,7 +730,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "rug_round_pink",
@@ -714,7 +750,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "rug_rect_mint",
@@ -733,7 +770,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "rug_rounded_lavender",
@@ -752,7 +790,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "rug_doormat",
@@ -771,14 +810,15 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "teddy_bear",
    "nameVi": "Gấu bông",
-   "source": "kenney",
-   "model": "bear",
-   "variant": "cream",
+   "source": "procedural",
+   "model": "teddy",
+   "variant": "pink",
    "category": "DECOR",
    "price": 90,
    "layer": "FLOOR",
@@ -790,7 +830,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": true
   },
   {
    "id": "books_stack",
@@ -809,7 +850,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "radio_retro",
@@ -828,7 +870,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "tv_modern",
@@ -847,7 +890,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "laptop",
@@ -866,7 +910,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "window_curtain_pink",
@@ -888,7 +933,8 @@
     2
    ],
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "window_small_mint",
@@ -910,7 +956,8 @@
     1
    ],
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "door_pastel_wood",
@@ -935,7 +982,8 @@
     1
    ],
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "painting_sakura",
@@ -957,7 +1005,8 @@
     1
    ],
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "clock_round",
@@ -979,7 +1028,8 @@
     1
    ],
    "mountZ": null,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   },
   {
    "id": "mirror_wall",
@@ -998,7 +1048,8 @@
    "tags": [],
    "footprint": null,
    "mountZ": 0.55,
-   "overrides": {}
+   "overrides": {},
+   "floorAlign": false
   }
  ]
 }
