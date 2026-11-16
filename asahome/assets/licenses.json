@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "verifiedOn": "2026-11-16",
+ "verifiedOn": "2026-11-17",
  "sources": [
   {
    "id": "kenney-furniture-kit",
@@ -48,6 +48,22 @@
    "attributionNote": "Tool only. Blender's GPL does not apply to rendered output (blender.org/about/license).",
    "evidence": "sha256 23432b06...0c11 matched blender-4.5.16.sha256",
    "used": "tool"
+  },
+  {
+   "id": "asalife-own-painted-ai",
+   "name": "AsaHome hand-painted starter furniture (style B, GenerateImage)",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "url": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "license": "CC0-1.0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "attributionNote": "AI-generated furniture and painted floor/wall textures, owned by the project. Project owner may relicense.",
+   "evidence": "Generated 2026-11-17 with the project's GenerateImage tool from the approved style-B mockup; prompts and keyed intermediates live in the work log. Floor and walls are own painted textures projected with build_styles.py masks.",
+   "tool": "GenerateImage",
+   "date": "2026-11-17",
+   "used": true,
+   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk rotations 0 and 2 were not produced (model would not draw a true 1x2 narrow view) and are not shipped as stand-ins."
   }
  ],
  "evaluated": [
@@ -83,18 +99,6 @@
   }
  ],
  "assets": [
-  {
-   "assetId": "bed_single_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bedSingle.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_*.webp)"
-  },
   {
    "assetId": "bed_single_mint",
    "kind": "furniture",
@@ -204,18 +208,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.armchair_relax_sky (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "chair_desk_lavender",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/chairDesk.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.chair_desk_lavender (atlases/asahome_furniture_*.webp)"
-  },
-  {
    "assetId": "chair_cushion_pink",
    "kind": "furniture",
    "sourceId": "kenney-furniture-kit",
@@ -250,18 +242,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.bench_cushion_butter (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "desk_wood",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/desk.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "table_round_wood",
@@ -322,18 +302,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.side_table_drawers (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "bookshelf_open",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bookcaseOpen.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bookshelf_open (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "bookshelf_wide",
@@ -480,18 +448,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.lamp_wall (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "plant_potted",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/pottedPlant.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.plant_potted (atlases/asahome_furniture_*.webp)"
-  },
-  {
    "assetId": "plant_small_a",
    "kind": "furniture",
    "sourceId": "kenney-furniture-kit",
@@ -514,18 +470,6 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.plant_small_b (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "rug_round_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/rugRound.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.rug_round_pink (atlases/asahome_furniture_*.webp)"
   },
   {
    "assetId": "rug_rect_mint",
@@ -696,18 +640,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.mirror_wall (atlases/asahome_furniture_*.webp)"
   },
   {
-   "assetId": "floor_wood_cream",
-   "kind": "style",
-   "sourceId": "asalife-own-procedural",
-   "originalAsset": "build_styles.py:floor_wood_cream",
-   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "author": "AsaLife project (generated by tools/asahome-pipeline scripts)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.floor_wood_cream (atlases/asahome_styles_*.webp)"
-  },
-  {
    "assetId": "floor_wood_honey",
    "kind": "style",
    "sourceId": "asalife-own-procedural",
@@ -780,18 +712,6 @@
    "localPath": "asahome/assets/manifest.json#sprites.wall_plain_cream (atlases/asahome_styles_*.webp)"
   },
   {
-   "assetId": "wall_dots_pink",
-   "kind": "style",
-   "sourceId": "asalife-own-procedural",
-   "originalAsset": "build_styles.py:wall_dots_pink",
-   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "author": "AsaLife project (generated by tools/asahome-pipeline scripts)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.wall_dots_pink (atlases/asahome_styles_*.webp)"
-  },
-  {
    "assetId": "wall_stripe_mint",
    "kind": "style",
    "sourceId": "asalife-own-procedural",
@@ -838,6 +758,102 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.wall_brick_peach (atlases/asahome_styles_*.webp)"
+  },
+  {
+   "assetId": "bed_single_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "rug_round_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.rug_round_pink (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "desk_wood",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "chair_desk_lavender",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.chair_desk_lavender (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "bookshelf_open",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bookshelf_open (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "plant_potted",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.plant_potted (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "floor_wood_cream",
+   "kind": "style",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "Painted seamless texture projected with ADR-014 masks",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.floor_wood_cream (atlases/asahome_styles_a.webp)"
+  },
+  {
+   "assetId": "wall_dots_pink",
+   "kind": "style",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "Painted seamless texture projected with ADR-014 masks",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.wall_dots_pink (atlases/asahome_styles_a.webp)"
   }
  ]
 }
