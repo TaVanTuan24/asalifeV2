@@ -103,20 +103,27 @@ class AsaHomeLayoutPersistenceTest {
     }
 
     @Test
-    fun geometryRejectionFromDomainChecker_writesNothing() = runBlocking<Unit> {
-        val (repos, userId, _) = ready("bed" to 2, "rug" to 1)
+    fun geometryRejectionFromHomeGrid_writesNothing_andAdr009Adr010Apply() = runBlocking<Unit> {
+        val (repos, userId, _) = ready("bed" to 2, "rug" to 2, "wall_shelf" to 2)
         val f = repos.furniture
-        assertTrue(f.applyLayout(userId, LayoutChange.Place(op(), repos.rev(userId), "bed", "main", 2, 2, 0), HomeGrid).accepted)
+        assertTrue(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "bed", "main", 2, 2, 0)).accepted)
         val rev = repos.rev(userId)
         fun reason(result: LayoutResult) = result.rejection?.reason
-        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayout(userId, LayoutChange.Place(op(), rev, "bed", "main", 3, 2, 0), HomeGrid)), "I3 overlap")
-        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayout(userId, LayoutChange.Place(op(), rev, "rug", "main", 2, 2, 0), HomeGrid)), "I3 is literal: a rug may not overlap the bed")
-        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayout(userId, LayoutChange.Place(op(), rev, "bed", "main", 7, 0, 0), HomeGrid)))
-        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayout(userId, LayoutChange.Place(op(), rev, "bed", "main", 0, 0, 0), HomeGrid)), "blocked tile")
-        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayout(userId, LayoutChange.Place(op(), rev, "bed", "main", 6, 7, 0), HomeGrid)), "door tile")
+        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "bed", "main", 3, 2, 0))), "I3 overlap")
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "bed", "main", 7, 0, 0))))
+        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "bed", "main", 0, 0, 0))), "blocked tile")
+        assertEquals(LayoutRejectReason.COLLISION, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "bed", "main", 6, 7, 0))), "door tile")
+        val offWall = f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "wall_shelf", "main", 3, 3, 0))
+        assertEquals(LayoutRejectReason.INVALID_PLACEMENT, offWall.rejection?.reason)
+        assertEquals(HomeGrid.DETAIL_NOT_ON_WALL, offWall.rejection?.detail)
         assertEquals(rev, repos.rev(userId))
-        assertTrue(f.applyLayout(userId, LayoutChange.Place(op(), rev, "rug", "main", 4, 4, 0), HomeGrid).accepted)
-        assertEquals(emptyList(), repos.integrity.check(userId, TestCatalog.STARTER, HomeGrid))
+        val rug = f.applyLayoutRequest(userId, LayoutChange.Place(op(), rev, "rug", "main", 2, 2, 0))
+        assertTrue(rug.accepted, "ADR-009: rug under the bed, $rug")
+        val rugOverRug = f.applyLayoutRequest(userId, LayoutChange.Place(op(), rug.revision, "rug", "main", 3, 3, 0))
+        assertEquals(LayoutRejectReason.COLLISION, rugOverRug.rejection?.reason, "two walkable items may not overlap")
+        val shelf = f.applyLayoutRequest(userId, LayoutChange.Place(op(), rug.revision, "wall_shelf", "main", 0, 2, 1))
+        assertTrue(shelf.accepted, "+y back wall, $shelf")
+        assertEquals(emptyList(), repos.integrity.check(userId, TestCatalog.STARTER))
     }
 
     @Test
@@ -208,6 +215,32 @@ class AsaHomeLayoutPersistenceTest {
         assertEquals(listOf(HomeGrid.WARNING_BLOCKS_PATH), boxed.warnings)
         val rot = f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 0, 7, 4))
         assertEquals(LayoutRejectReason.ROTATION_UNSUPPORTED, rot.rejection?.reason)
+    }
+
+    @Test
+    fun expansionGeometryProvider_acceptsExpandedArea_onlyAfterCompletedProject() = runBlocking<Unit> {
+        val (repos, userId, _) = ready("chair" to 2)
+        val expand = RoomGeometryProvider { base, done ->
+            if (base.roomId == "main" && "expand:starter_main" in done) base.copy(gridWidth = 10) else base
+        }
+        val f = repos.furniture
+        fun reason(result: LayoutResult) = result.rejection?.reason
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0))), "base size")
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)), "project not done")
+        val project = op()
+        assertIs<PurchaseResult.Purchased>(repos.purchases.purchase(HomePurchaseRequest(userId, project, HomePurchaseKind.PROJECT, "expand:starter_main", unitPrice = 100L, targetHouseId = TestCatalog.STARTER)))
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)), "ACTIVE is not COMPLETED")
+        assertTrue(repos.home.completeProject(userId, project))
+        val tooBig = RoomGeometryProvider { base, _ -> base.copy(gridWidth = 40) }
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), tooBig)), "invalid provider output falls back to base")
+        val placed = f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)
+        assertTrue(placed.accepted, placed.toString())
+        val moved = f.applyLayout(userId, LayoutChange.Move(op(), repos.rev(userId), placed.upserts.single().id, 8, 2, 0), HomeGrid, expand)
+        assertTrue(moved.accepted, moved.toString())
+        assertEquals(10, repos.home.loadScene(userId, expand)!!.rooms.single().gridWidth)
+        assertEquals(8, repos.home.loadScene(userId)!!.rooms.single().gridWidth)
+        assertEquals(emptyList(), repos.integrity.check(userId, TestCatalog.STARTER, HomeGrid, expand))
+        assertEquals(listOf("I3"), repos.integrity.check(userId, TestCatalog.STARTER).map { it.invariant }, "base geometry flags the expanded-area item")
     }
 
     @Test

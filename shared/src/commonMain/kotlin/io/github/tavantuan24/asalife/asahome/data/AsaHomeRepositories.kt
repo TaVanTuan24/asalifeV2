@@ -48,8 +48,11 @@ interface HomeRepository {
 
     fun observeOwnedHouses(userId: String): Flow<List<OwnedHouseRecord>>
 
-    /** Snapshot for `scene.load` of the active house, read in one transaction. */
-    suspend fun loadScene(userId: String): HomeSceneRecord?
+    /**
+     * Snapshot for `scene.load` of the active house, read in one transaction. Rooms are the
+     * effective geometry from [geometry] (expansion projects, ADR-013).
+     */
+    suspend fun loadScene(userId: String, geometry: RoomGeometryProvider = RoomGeometryProvider.Base): HomeSceneRecord?
 
     /** Switch house/room (must be owned; room must exist and be unlocked). Bumps `layoutRevision`. */
     suspend fun setActive(userId: String, houseId: String, roomId: String? = null): HomeStateRecord?
@@ -96,12 +99,22 @@ interface FurnitureRepository {
      * Validates and writes one layout change in a single BEGIN IMMEDIATE transaction
      * (ASAHOME_API_CONTRACT §6). Persistence-side checks: canonical `operationId`, replay,
      * `baseRevision`, catalog/room/ownership/unlock, inventory quantity, rotation mask, SURFACE
-     * parent; geometry is delegated to [checker]. On success `layoutRevision += 1` (I6).
+     * parent; geometry is delegated to [checker] against the effective room from [geometry]
+     * (ADR-013). On success `layoutRevision += 1` (I6).
      */
-    suspend fun applyLayout(userId: String, change: LayoutChange, checker: LayoutRuleChecker): LayoutResult
+    suspend fun applyLayout(
+        userId: String,
+        change: LayoutChange,
+        checker: LayoutRuleChecker,
+        geometry: RoomGeometryProvider = RoomGeometryProvider.Base,
+    ): LayoutResult
 
     /** Contract §6 entry point for bridge `request.place|move|remove`: [applyLayout] with the authoritative [HomeGrid]. */
-    suspend fun applyLayoutRequest(userId: String, change: LayoutChange): LayoutResult = applyLayout(userId, change, HomeGrid)
+    suspend fun applyLayoutRequest(
+        userId: String,
+        change: LayoutChange,
+        geometry: RoomGeometryProvider = RoomGeometryProvider.Base,
+    ): LayoutResult = applyLayout(userId, change, HomeGrid, geometry)
 
     /**
      * Corruption guard for `HomeLayoutLoader`: removes the given placements (their copies go back
@@ -167,13 +180,15 @@ data class HomePurchaseRequest(
 /** Invariant audit (ASAHOME_DATA_SCHEMA §3), used by tests and Agent 08. */
 interface AsaHomeIntegrityChecker {
     /**
-     * Checks I1, I2, I4, I5 (when [starterHouseId] is given), I7 and referential sanity. I3 is checked
-     * per placement through [layoutChecker] when provided (the same geometry code as the write path).
+     * Checks I1, I2, I4, I5 (when [starterHouseId] is given), I7 and referential sanity. I3 (with the
+     * ADR-009 layering and ADR-010 wall rules) is re-checked per placement through [layoutChecker],
+     * by default the authoritative [HomeGrid]; pass `null` to skip geometry.
      */
     suspend fun check(
         userId: String,
         starterHouseId: String? = null,
-        layoutChecker: LayoutRuleChecker? = null,
+        layoutChecker: LayoutRuleChecker? = HomeGrid,
+        geometry: RoomGeometryProvider = RoomGeometryProvider.Base,
     ): List<IntegrityViolation>
 }
 

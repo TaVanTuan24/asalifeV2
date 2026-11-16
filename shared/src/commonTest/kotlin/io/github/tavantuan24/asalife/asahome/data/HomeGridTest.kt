@@ -39,17 +39,34 @@ class HomeGridTest {
         assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, check(p("a", chair, -1, 1))?.reason)
         assertEquals(HomeGrid.DETAIL_BLOCKED, check(p("a", chair, 0, 0))?.detail)
         assertEquals(HomeGrid.DETAIL_DOOR, check(p("a", chair, 0, 3))?.detail)
-        assertEquals(HomeGrid.DETAIL_DOOR, check(p("a", shelf, 0, 3))?.detail, "wall items cannot cover a door either")
+        assertEquals(HomeGrid.DETAIL_DOOR, check(p("a", shelf, 0, 2, rot = 1))?.detail, "wall items cannot cover a door either")
     }
 
     @Test
-    fun sameLayerOverlap_isRejected_includingRugs_butOtherLayersShareTiles() {
+    fun sameLayerOverlap_followsAdr009_rugUnderBedAllowed_rugOverRugRejected() {
         val placedBed = p("bed1", bed, 1, 1)
         assertEquals(HomeGrid.DETAIL_OVERLAP, check(p("c", chair, 2, 1), placedBed)?.detail)
-        assertEquals(HomeGrid.DETAIL_OVERLAP, check(p("r", rug, 2, 1), placedBed)?.detail, "I3 literal")
+        assertNull(check(p("r", rug, 2, 1), placedBed), "ADR-009: walkable rug under a non-walkable bed")
+        assertNull(check(p("c", chair, 3, 2), p("r1", rug, 2, 1)), "ADR-009: non-walkable on top of a rug")
+        assertEquals(HomeGrid.DETAIL_OVERLAP, check(p("r2", rug, 3, 2), p("r1", rug, 2, 1))?.detail, "rug over rug")
         assertNull(check(p("c", chair, 3, 1), placedBed))
-        assertNull(check(p("s", shelf, 1, 1), placedBed), "WALL and FLOOR layers do not collide")
+        assertNull(check(p("s", shelf, 1, 0), p("bed0", bed, 1, 0)), "WALL and FLOOR layers do not collide")
         assertNull(check(placedBed.copy(gridX = 2), placedBed), "moving an item ignores its own old cells")
+    }
+
+    @Test
+    fun wallItems_mustSitOnABackWallEdge_withRotationImpliedByTheEdge() {
+        assertNull(check(p("s", shelf, 2, 0, rot = 0)), "+x wall: y == 0")
+        assertNull(check(p("s", shelf, 0, 1, rot = 1)), "+y wall: x == 0")
+        fun detail(placement: PlacementRecord) = check(placement)?.let { it.reason to it.detail }
+        val notOnWall = LayoutRejectReason.INVALID_PLACEMENT to HomeGrid.DETAIL_NOT_ON_WALL
+        assertEquals(notOnWall, detail(p("s", shelf, 2, 1, rot = 0)))
+        assertEquals(notOnWall, detail(p("s", shelf, 1, 1, rot = 1)))
+        assertEquals(notOnWall, detail(p("s", shelf, 0, 1, rot = 0)), "rotation 0 on the +y wall sticks out into the room")
+        assertEquals(notOnWall, detail(p("s", shelf, 2, 0, rot = 2)), "rotations 2/3 face away from the room")
+        assertEquals(notOnWall, detail(p("s", shelf, 0, 1, rot = 3)))
+        assertEquals(HomeGrid.DETAIL_OVERLAP, check(p("s2", shelf, 3, 0), p("s1", shelf, 2, 0))?.detail)
+        assertEquals("invalid_placement", LayoutRejectReason.INVALID_PLACEMENT.wire)
     }
 
     @Test

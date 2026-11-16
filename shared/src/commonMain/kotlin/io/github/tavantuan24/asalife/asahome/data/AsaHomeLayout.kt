@@ -45,6 +45,9 @@ enum class LayoutRejectReason(val wire: String) {
     INVALID_OPERATION("invalid_operation"),
     UNKNOWN_FURNITURE("unknown_furniture"),
     UNKNOWN_ROOM("unknown_room"),
+
+    /** ADR-010 (amends contract §4): placement breaks a layer rule, e.g. a WALL item off the back walls (`not_on_wall`). */
+    INVALID_PLACEMENT("invalid_placement"),
 }
 
 data class LayoutRejection(val reason: LayoutRejectReason, val detail: String? = null)

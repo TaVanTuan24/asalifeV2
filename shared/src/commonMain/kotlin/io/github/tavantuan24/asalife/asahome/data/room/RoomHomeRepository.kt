@@ -8,6 +8,7 @@ import io.github.tavantuan24.asalife.asahome.data.HomeSceneRecord
 import io.github.tavantuan24.asalife.asahome.data.HomeStateRecord
 import io.github.tavantuan24.asalife.asahome.data.OwnedHouseRecord
 import io.github.tavantuan24.asalife.asahome.data.RoomAppearanceRecord
+import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.entity.asahome.HomeStateEntity
 import io.github.tavantuan24.asalife.data.local.entity.asahome.OwnedHouseEntity
@@ -64,7 +65,7 @@ class RoomHomeRepository(
     override fun observeOwnedHouses(userId: String): Flow<List<OwnedHouseRecord>> =
         stateDao.observeOwnedHouses(userId).map { rows -> rows.map { it.toRecord() } }
 
-    override suspend fun loadScene(userId: String): HomeSceneRecord? =
+    override suspend fun loadScene(userId: String, geometry: RoomGeometryProvider): HomeSceneRecord? =
         database.inRead {
             val state = stateDao.state(userId) ?: return@inRead null
             val placements = furnitureDao.placements(userId, state.activeHouseId).map { it.toRecord() }
@@ -72,7 +73,10 @@ class RoomHomeRepository(
             val placedCounts = all.groupingBy { it.furnitureId }.eachCount()
             HomeSceneRecord(
                 state = state.toRecord(),
-                rooms = catalog.roomsOf(state.activeHouseId).map { it.toRecord() },
+                rooms = run {
+                    val done = completedProjectDefIds(database, userId, state.activeHouseId)
+                    catalog.roomsOf(state.activeHouseId).map { RoomGeometryProvider.resolve(geometry, it.toRecord(), done) }
+                },
                 appearances = stateDao.appearances(userId, state.activeHouseId).map { it.toRecord() },
                 placements = placements,
                 furniture = catalog.furniture().map { it.toRecord() },
@@ -146,6 +150,13 @@ class RoomHomeRepository(
 
     companion object {
         fun unlockRoomProjectDefId(roomId: String): String = "unlock_room:$roomId"
+
+        /** COMPLETED `projectDefId`s of [userId] in [houseId] (input for [RoomGeometryProvider]). */
+        internal suspend fun completedProjectDefIds(database: AsaLifeDatabase, userId: String, houseId: String): Set<String> =
+            database.asaHomePurchaseDao().projects(userId)
+                .filter { it.houseId == houseId && it.status == HomeProjectStatus.COMPLETED.name }
+                .map { it.projectDefId }
+                .toSet()
 
         internal suspend fun isUnlockedByProject(database: AsaLifeDatabase, userId: String, houseId: String, roomId: String): Boolean {
             val project = database.asaHomePurchaseDao().projectByDef(userId, unlockRoomProjectDefId(roomId)) ?: return false

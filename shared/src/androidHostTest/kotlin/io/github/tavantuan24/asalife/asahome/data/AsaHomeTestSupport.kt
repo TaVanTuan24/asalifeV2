@@ -34,6 +34,7 @@ object TestCatalog {
             item("lamp", 5L, 1, 1, layer = AsaHomeLayers.SURFACE),
             item("rug", 20L, 2, 2, walkable = true),
             item("fancy_sofa", 25L, 2, 1, minTier = 1),
+            item("wall_shelf", 15L, 2, 1, mask = 0b0011, layer = AsaHomeLayers.WALL),
         ).filter { it.id !in dropFurniture },
     )
 

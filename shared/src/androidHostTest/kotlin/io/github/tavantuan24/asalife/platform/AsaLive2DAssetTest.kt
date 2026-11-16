@@ -17,7 +17,7 @@ class AsaLive2DAssetTest {
 
         val model = Live2DModelJson.parse(Live2DModelRegistry.ASA_MODEL_JSON, modelJson.readText())
         assertEquals("live2d/asa/asa.moc3", model.mocPath)
-        assertEquals(listOf("live2d/asa/textures/texture_0.png"), model.texturePaths)
+        assertEquals(listOf("live2d/asa/asa.2048/texture_00.png"), model.texturePaths)
         assertEquals("live2d/asa/asa.physics3.json", model.physicsPath)
         assertEquals(
             listOf(
@@ -47,7 +47,7 @@ class AsaLive2DAssetTest {
         val moc = File(asaDir, "asa.moc3").readBytes()
         assertEquals("MOC3", moc.copyOfRange(0, 4).decodeToString())
         assertEquals(ASA_MOC_SHA256, sha256(moc))
-        val texture = File(asaDir, "textures/texture_0.png").readBytes()
+        val texture = File(asaDir, "asa.2048/texture_00.png").readBytes()
         assertEquals(ASA_TEXTURE_SHA256, sha256(texture))
         assertPng2048Rgba(texture)
 
@@ -153,7 +153,7 @@ class AsaLive2DAssetTest {
             (bytes[offset + 3].toInt() and 0xFF)
 
     private companion object {
-        const val ASA_MOC_SHA256 = "9d7307027c78a37207b377e20213b90d739fca006a31b9334847084ba5d1ea4e"
-        const val ASA_TEXTURE_SHA256 = "1a95dea2d2125c9c5bfa8c90662ef32849e838627ea78a35d743f8c62228f434"
+        const val ASA_MOC_SHA256 = "4372d4579b0f547ff146fadbd84c6bad6f729e58aecf7fa381c7937b9f1d8eba"
+        const val ASA_TEXTURE_SHA256 = "34befd3a1eddd5355fa1e69e27858e2f845f1a004507b71e074ccef288cd1d3a"
     }
 }

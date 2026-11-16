@@ -12,9 +12,11 @@ package io.github.tavantuan24.asalife.asahome.data
  * - Interaction spot offsets are relative to `pos` at rotation 0 and rotate with the item
  *   ([rotateOffset]); facing rotates N→E→S→W.
  *
- * Hard errors: rotation not allowed (I4), out of bounds, on a blocked/door tile, overlap with
- * any other placement on the same layer in the room (I3, taken literally — including walkable
- * rugs), SURFACE item not inside its parent's footprint. Reachability is a warning only.
+ * Hard errors: rotation not allowed (I4), out of bounds, on a blocked/door tile, same-layer
+ * overlap (I3 as amended by ADR-009: on FLOOR a walkable item may overlap a non-walkable one, two
+ * walkable or two non-walkable items may not), WALL item not on a back-wall edge (ADR-010),
+ * SURFACE item not inside its parent's footprint. Reachability is a warning only (ADR-007).
+ * Spot/facing rotation is normative per ADR-011.
  */
 object HomeGrid : LayoutRuleChecker {
     const val DETAIL_BLOCKED = "blocked_tile"
@@ -22,6 +24,7 @@ object HomeGrid : LayoutRuleChecker {
     const val DETAIL_OVERLAP = "overlap"
     const val DETAIL_OUTSIDE_PARENT = "outside_parent"
     const val DETAIL_NEEDS_SURFACE = "needs_surface"
+    const val DETAIL_NOT_ON_WALL = "not_on_wall"
     const val WARNING_BLOCKS_PATH = "blocks_path"
 
     private val FACINGS = listOf("N", "E", "S", "W")
@@ -88,6 +91,9 @@ object HomeGrid : LayoutRuleChecker {
             val parentCells = cells(parent, parentDef).toSet()
             if (!parentCells.containsAll(cells)) return LayoutRejection(LayoutRejectReason.COLLISION, DETAIL_OUTSIDE_PARENT)
         } else {
+            if (candidate.layer == AsaHomeLayers.WALL && !isOnBackWall(cells, candidate.rotation)) {
+                return LayoutRejection(LayoutRejectReason.INVALID_PLACEMENT, DETAIL_NOT_ON_WALL)
+            }
             val blocked = room.blockedTiles.toSet()
             val doors = room.doorTiles.toSet()
             if (cells.any { it in blocked }) return LayoutRejection(LayoutRejectReason.COLLISION, DETAIL_BLOCKED)
@@ -97,10 +103,25 @@ object HomeGrid : LayoutRuleChecker {
         context.others.forEach { other ->
             if (other.layer != candidate.layer || other.id == candidate.id) return@forEach
             val otherDef = context.catalog[other.furnitureId] ?: return@forEach
+            if (!collides(candidate.layer, def, otherDef)) return@forEach
             occupied += cells(other, otherDef)
         }
         if (cells.any { it in occupied }) return LayoutRejection(LayoutRejectReason.COLLISION, DETAIL_OVERLAP)
         return null
+    }
+
+    /** ADR-009: same layer always collides, except FLOOR walkable vs FLOOR non-walkable (rug under a bed). */
+    fun collides(layer: String, a: FurnitureRecord, b: FurnitureRecord): Boolean =
+        layer != AsaHomeLayers.FLOOR || a.walkable == b.walkable
+
+    /**
+     * ADR-010: rotation 0 runs along the +x back wall (every cell y == 0); rotation 1 runs along the
+     * +y back wall (every cell x == 0). Rotations 2/3 face away from the room and are never valid.
+     */
+    fun isOnBackWall(cells: List<GridCell>, rotation: Int): Boolean = when (rotation) {
+        0 -> cells.all { it.y == 0 }
+        1 -> cells.all { it.x == 0 }
+        else -> false
     }
 
     override fun warnings(context: LayoutCheckContext): List<String> =

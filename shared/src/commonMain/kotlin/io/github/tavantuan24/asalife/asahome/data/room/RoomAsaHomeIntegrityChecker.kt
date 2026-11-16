@@ -5,6 +5,7 @@ import io.github.tavantuan24.asalife.asahome.data.HomePurchaseKind
 import io.github.tavantuan24.asalife.asahome.data.IntegrityViolation
 import io.github.tavantuan24.asalife.asahome.data.LayoutCheckContext
 import io.github.tavantuan24.asalife.asahome.data.LayoutRuleChecker
+import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 
 class RoomAsaHomeIntegrityChecker(
@@ -14,6 +15,7 @@ class RoomAsaHomeIntegrityChecker(
         userId: String,
         starterHouseId: String?,
         layoutChecker: LayoutRuleChecker?,
+        geometry: RoomGeometryProvider,
     ): List<IntegrityViolation> = database.inRead {
         val violations = mutableListOf<IntegrityViolation>()
         fun fail(invariant: String, detail: String) {
@@ -79,10 +81,11 @@ class RoomAsaHomeIntegrityChecker(
             }
         }
 
-        // I3 (geometry delegated to the domain checker, same code as the write path)
+        // I3 + ADR-009/010 (same checker as the write path; HomeGrid by default)
         if (layoutChecker != null) {
             placements.groupBy { it.houseId to it.roomId }.forEach { (key, rows) ->
-                val room = catalog.room(key.first, key.second)?.toRecord() ?: return@forEach
+                val base = catalog.room(key.first, key.second)?.toRecord() ?: return@forEach
+                val room = RoomGeometryProvider.resolve(geometry, base, RoomHomeRepository.completedProjectDefIds(database, userId, key.first))
                 val records = rows.map { it.toRecord() }
                 records.forEach { candidate ->
                     val def = defs[candidate.furnitureId] ?: return@forEach
