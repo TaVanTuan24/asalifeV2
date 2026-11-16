@@ -1,12 +1,12 @@
 # Asa Live2D model
 
-Natural-v5 Cubism runtime export. `Live2DModelRegistry` loads
+v10 (hair drape) Cubism runtime export, copied from `output/asa_hair_v10/export/`. `Live2DModelRegistry` loads
 `live2d/asa/Asa.model3.json` when that file exists and
 `BuildConfig.LIVE2D_PREFER_ASA` is true (the default). If the json is
 missing, Home uses Hiyori.
 
 The entry file must be named `Asa.model3.json` (capital A). Relative paths
-inside it stay as exported: `asa.moc3`, `textures/texture_0.png`,
+inside it stay as exported: `asa.moc3`, `asa.2048/texture_00.png`,
 `asa.physics3.json`, `asa.cdi3.json`, `motions/`, and `expressions/`.
 
 This README is excluded from the APK (`!*README.md` in
