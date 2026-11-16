@@ -148,7 +148,7 @@ func run(t) -> void:
 	t.check(asa.path_tiles()[-1] == Vector2i(1, 1), "bed spot rot0 = (1,1)")
 	t.check(_run_until(func(): return asa.mode == AsaCharacter.Mode.POSE), "reaches the bed spot and poses")
 	t.check(asa.anim == "SLEEP" and asa.sheet_state() == "sleep" and asa.tile == Vector2i(1, 1), "anim SLEEP, logical tile = spot (1,1)")
-	t.check(asa.pos_g == Vector2(1.5, 0.5) and asa.facing == "S", "lies on the bed cell (1,0), body facing S (away from approach N)")
+	t.check(asa.pos_g == Vector2(2.0, 0.5) and asa.facing == "S", "lies centred on the bed (1..2,0), body facing S (away from approach N)")
 	t.check(room._entity_info[asa]["rect"] == Rect2(1, 0, 2, 1) and room._entity_info[asa]["bias"] == 1 and _z_before(bed, asa), "depth in pose: bed rect, bias +1, drawn right after the bed")
 	var ix := _events("event.interaction")
 	t.check(ix.size() == 1 and ix[0] == {"placementId": "p-bed", "kind": "SLEEP", "phase": "STARTED"}, "event.interaction STARTED {placementId,kind,phase} %s" % str(ix))
@@ -325,6 +325,23 @@ func run(t) -> void:
 	t.check(asa.tile == Vector2i(0, 6) and asa.outfit == "OFFICE", "asa.roomId != active room: enters at the door (0,6), outfit OFFICE")
 	_push("scene.patch", {"revision": 11, "upserts": [AsaFixtures.pl("p-cover", "plant_potted", 0, 6)], "removals": []})
 	t.check(asa.tile != Vector2i(0, 6) and asa.pathfinder.walkable(asa.tile), "furniture placed on Asa's tile: snapped to nearest walkable %s" % str(asa.tile))
+
+	# ---- per-frame cost while walking across the 16x12 villa (controller tick + lazy depth resort)
+	_push("scene.load", DemoScene.villa(40))
+	asa.place_at(Vector2i(1, 11), "E")
+	asa.walk_to(Vector2i(14, 0))
+	var t_us := 0
+	var frames := 0
+	while asa.mode == AsaCharacter.Mode.WALK and frames < 2000:
+		var a0 := Time.get_ticks_usec()
+		ctl.tick(DT)
+		if room._sort_dirty:
+			room.resort_now()
+		t_us += Time.get_ticks_usec() - a0
+		frames += 1
+	var per := t_us / 1000.0 / maxi(frames, 1)
+	print("  villa walk: %d frames, %.4f ms/frame (Asa tick + depth resort when dirty)" % [frames, per])
+	t.check(asa.tile == Vector2i(14, 0) and per < 1.0, "villa corner-to-corner walk arrives; %.4f ms/frame (< 1 ms)" % per)
 
 	# ---- no engine writes: Asa never sends request.*
 	var req := 0

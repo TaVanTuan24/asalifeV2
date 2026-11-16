@@ -57,6 +57,17 @@ func attach(sprites: AsaSpriteSet = null) -> void:
 	main.host_hello.connect(_on_hello)
 	main.edit_mode_changed.connect(_on_edit_mode)
 
+## Debug path overlay (previews / debug builds only; never on by default).
+func show_path_debug(on: bool) -> void:
+	var n: Node = room.asa_layer.get_node_or_null("AsaPathDebug")
+	if on and n == null:
+		n = AsaPathDebug.new()
+		n.name = "AsaPathDebug"
+		(n as AsaPathDebug).asa = asa
+		room.asa_layer.add_child(n)
+	elif not on and n != null:
+		n.queue_free()
+
 func _process(delta: float) -> void:
 	tick(delta)
 

@@ -251,7 +251,10 @@ func _enter_pose() -> void:
 	mode = Mode.POSE
 	_pose_t = 0.0
 	if on_furn:
-		pos_g = Vector2(seat) + Vector2(0.5, 0.5)
+		var r := Rect2(_ix["rect"])
+		# SLEEP lies centred on the bed along its long axis; SIT uses the seat cell next to the spot
+		pos_g = r.get_center() if pose == "SLEEP" else Vector2(seat) + Vector2(0.5, 0.5)
+		_ix["axis"] = Vector2(1, 0) if r.size.x >= r.size.y else Vector2(0, 1)
 		_set_facing(AsaFacing.opposite(spot["facing"]))  # turns around and sits / lies down
 	else:
 		_set_facing(spot["facing"])                       # faces the furniture (READ, others)
@@ -420,7 +423,9 @@ func _draw_placeholder() -> void:
 	var lift: float = PLACEHOLDER_LIFT.get(str(_ix.get("pose", "")), 0.0) if mode == Mode.POSE and _ix.get("onFurniture", false) else 0.0
 	_ellipse(Vector2(0, 0), Vector2(22, 9), Color(0.35, 0.25, 0.35, 0.22))
 	if st == "sleep":
-		var axis := dir.orthogonal() if absf(dir.x) > 0.0 else Vector2(1, 0)
+		var axis := Iso.grid_to_local(_ix.get("axis", Vector2(1, 0))).normalized()
+		if axis.y < 0.0:
+			axis = -axis
 		var base := Vector2(0, -lift - 12)
 		_capsule(base - axis * 26.0, base + axis * 18.0, 13.0, body)
 		draw_circle(base + axis * 30.0 + Vector2(0, -4), 13.0, head)
