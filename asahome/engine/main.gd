@@ -1,0 +1,173 @@
+## AsaHome root: routes bridge messages (contract v1) to the room/editor/Asa layers.
+## Kotlin is authoritative: this script only applies scene.load / scene.patch and sends request.*.
+class_name AsaHomeMain
+extends Node2D
+
+signal host_hello(payload: Dictionary)
+signal edit_mode_changed(payload: Dictionary)
+signal request_result(payload: Dictionary)
+signal asa_command(payload: Dictionary)
+signal lifecycle_changed(state: String)
+
+const HANDLED := ["host.hello", "host.ping", "scene.load", "scene.patch", "request.result",
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set"]
+
+var client := BridgeClient.new()
+var state := HomeSceneState.new()
+var reduced_motion := false
+var paused := false
+var hello := {}
+
+@onready var room: AsaRoom = $Room
+@onready var camera: IsoCamera = $Camera
+@onready var hud_label: Label = $HUD/Label
+
+var _frame_ms := PackedFloat32Array()
+var _frame_i := 0
+var _perf_t := 0.0
+var _fps_frames := 0
+var _fps_t := 0.0
+var _last_fps := 0
+var _crypto := Crypto.new()
+
+func _ready() -> void:
+	_frame_ms.resize(300)
+	room.camera = camera
+	camera.room = room
+	room.assets.load_manifest()
+	camera.fit_to(Iso.room_bounds(room.size))
+	room.process_mode = Node.PROCESS_MODE_PAUSABLE
+	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	hud_label.visible = OS.is_debug_build()
+	client.message.connect(handle_message)
+	var on_android := client.attach_platform()
+	client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_READY, {
+		"engine": "godot",
+		"engineVersion": Engine.get_version_info()["string"],
+		"platformBridge": on_android,
+	}))
+
+## Entry point for every decoded host envelope (also used directly by tests).
+func handle_message(env: Dictionary) -> void:
+	var t: String = env["type"]
+	var p: Dictionary = env["payload"]
+	if OS.is_debug_build():
+		print("ASAHOME host -> ", t)
+	match t:
+		"host.ping":
+			pass  # answered by BridgeClient
+		"host.hello":
+			hello = p
+			reduced_motion = bool(p.get("reducedMotion", false))
+			camera.reduced_motion = reduced_motion
+			host_hello.emit(p)
+		"scene.load":
+			_on_scene_load(env)
+		"scene.patch":
+			_on_scene_patch(p)
+		"request.result":
+			request_result.emit(p)
+		"edit.mode":
+			edit_mode_changed.emit(p)
+		"asa.command":
+			asa_command.emit(p)
+		"app.lifecycle":
+			set_lifecycle(str(p.get("state", "")))
+		"camera.set":
+			camera.apply_camera_set(p)
+		_:
+			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
+
+func _on_scene_load(env: Dictionary) -> void:
+	var res := state.apply_load(env["payload"])
+	if res != HomeSceneState.OK_:
+		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
+		return
+	room.rebuild(state)
+	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
+	room.scene_loaded.emit(state.house_id, state.revision)
+	room.layout_changed.emit()
+
+func _on_scene_patch(p: Dictionary) -> void:
+	var res := state.apply_patch(p)
+	if res == HomeSceneState.STALE:
+		client.send(BridgeProtocol.make("request.resync", {"reason": "revision_gap"}))
+		return
+	if res != HomeSceneState.OK_:
+		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.patch"}))
+		client.send(BridgeProtocol.make("request.resync", {"reason": "invalid_patch"}))
+		return
+	room.apply_patch_nodes(p.get("upserts", []), p.get("removals", []))
+	room.scene_patched.emit(state.revision, p.get("upserts", []), p.get("removals", []))
+	room.layout_changed.emit()
+
+func set_lifecycle(s: String) -> void:
+	match s:
+		"PAUSED":
+			paused = true
+			get_tree().paused = true
+			OS.low_processor_usage_mode = true
+		"RESUMED":
+			paused = false
+			get_tree().paused = false
+			OS.low_processor_usage_mode = false
+		"LOW_MEMORY":
+			pass  # atlases are shared resources; nothing cached beyond them
+	lifecycle_changed.emit(s)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		set_lifecycle("PAUSED")
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		set_lifecycle("RESUMED")
+
+# ---------------------------------------------------------------- outgoing
+
+## request.place|move|remove: fills operationId (UUID v4) and baseRevision. Returns operationId.
+func send_request(type: String, payload: Dictionary) -> String:
+	var p := payload.duplicate()
+	if not p.has("operationId"):
+		p["operationId"] = uuid_v4()
+	if type != "request.resync" and not p.has("baseRevision"):
+		p["baseRevision"] = state.revision
+	client.send(BridgeProtocol.make(type, p))
+	return str(p.get("operationId", ""))
+
+func send_event(type: String, payload: Dictionary) -> void:
+	client.send(BridgeProtocol.make(type, payload))
+
+func uuid_v4() -> String:
+	var b := _crypto.generate_random_bytes(16)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
+
+# ---------------------------------------------------------------- perf
+
+func _process(delta: float) -> void:
+	if paused:
+		return
+	_frame_ms[_frame_i % _frame_ms.size()] = delta * 1000.0
+	_frame_i += 1
+	_fps_frames += 1
+	_fps_t += delta
+	if _fps_t >= 1.0:
+		_last_fps = _fps_frames
+		_fps_frames = 0
+		_fps_t = 0.0
+		if hud_label.visible:
+			hud_label.text = "FPS %d  draw %d" % [_last_fps, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	_perf_t += delta
+	if _perf_t >= 5.0 and OS.is_debug_build() and client.transport != null:
+		_perf_t = 0.0
+		send_event("event.perf", perf_snapshot())
+
+func perf_snapshot() -> Dictionary:
+	var n := mini(_frame_i, _frame_ms.size())
+	var arr := _frame_ms.slice(0, n)
+	arr.sort()
+	var p95 := arr[int(n * 0.95)] if n > 0 else 0.0
+	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
+		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}

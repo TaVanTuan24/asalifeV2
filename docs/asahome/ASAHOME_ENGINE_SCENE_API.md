@@ -7,7 +7,7 @@ This is *engine-internal* (GDScript ↔ GDScript). The Kotlin ↔ engine wire co
 ## 1. Node tree (`res://main.tscn`, root script `res://main.gd`, `class_name AsaHomeMain`)
 
 ```text
-AsaHomeMain (Node2D)              main.gd — bridge routing, owns SceneState, debug HUD
+AsaHomeMain (Node2D)              main.gd — bridge routing, owns HomeSceneState, debug HUD
 ├─ Background (CanvasLayer layer=-10) / ColorRect   pastel backdrop, screen space
 ├─ Room (Node2D)                  room/room.gd, class_name AsaRoom — origin = P(0,0)
 │  ├─ Floor     (Node2D, z=-300)  room/room_floor.gd — all floor tiles in ONE _draw (atlas region or flat diamonds)
@@ -48,7 +48,7 @@ Room-level helpers (`AsaRoom`), which account for the room node and camera:
 - `room.tile_to_viewport(t: Vector2i) -> Vector2` (tile center in viewport px)
 - `room.in_bounds(t) -> bool`, `room.size -> Vector2i`, `room.room_def -> Dictionary`
 
-## 3. Scene data (`res://room/scene_state.gd`, `class_name SceneState`)
+## 3. Scene data (`res://room/scene_state.gd`, `class_name HomeSceneState`)
 
 Engine-side *view model* of `scene.load` / `scene.patch` (contract §4). Never persisted by the engine.
 
@@ -57,7 +57,7 @@ Engine-side *view model* of `scene.load` / `scene.patch` (contract §4). Never p
 - `state.apply_patch(payload) -> String` → `"ok"`, `"stale"` (revision ≠ local+1 → main sends `request.resync{reason:"revision_gap"}`), or `"invalid_payload"`.
 - `state.placements_in_room(roomId) -> Array[Dictionary]`.
 
-**Only `AsaHomeMain` mutates `SceneState`**, and only from host messages. Editor/Asa code reads it.
+**Only `AsaHomeMain` mutates `HomeSceneState`**, and only from host messages. Editor/Asa code reads it.
 
 ## 4. Depth sorting (`res://room/depth_sort.gd`, `class_name DepthSort`)
 
@@ -111,7 +111,7 @@ Gesture ownership: in a `pointer_pressed` handler, call `main.camera.claim_gestu
 
 ## 8. Sending to Kotlin
 
-`main.send_request(type: String, payload: Dictionary) -> String` — for `request.place|move|remove`: fills `operationId` (UUID v4) and `baseRevision = state.revision` if missing, returns the operationId. `main.send_event(type, payload)` for `event.*`. Never mutate `SceneState` optimistically; wait for `request.result` + `scene.patch`.
+`main.send_request(type: String, payload: Dictionary) -> String` — for `request.place|move|remove`: fills `operationId` (UUID v4) and `baseRevision = state.revision` if missing, returns the operationId. `main.send_event(type, payload)` for `event.*`. Never mutate `HomeSceneState` optimistically; wait for `request.result` + `scene.patch`.
 
 ## 9. Assets
 
