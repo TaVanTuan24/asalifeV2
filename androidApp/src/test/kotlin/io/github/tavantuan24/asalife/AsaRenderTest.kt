@@ -161,7 +161,6 @@ class AsaRenderTest {
                 io.github.tavantuan24.asalife.feature.home.HomeScreen(
                     state = io.github.tavantuan24.asalife.feature.home.HomeUiState.Content(profile, 50L),
                     onRetry = {},
-                    onOpenAlarms = {},
                     onOpenSettings = {},
                     character = io.github.tavantuan24.asalife.feature.home.AsaPresentationState(
                         io.github.tavantuan24.asalife.art.AsaAnimationState(

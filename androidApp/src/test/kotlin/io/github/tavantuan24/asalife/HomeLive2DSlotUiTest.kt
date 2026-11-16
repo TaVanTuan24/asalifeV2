@@ -81,7 +81,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -129,7 +128,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -188,7 +186,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -245,7 +242,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         onTapAsa = onTap,
                         character = presentation(now),

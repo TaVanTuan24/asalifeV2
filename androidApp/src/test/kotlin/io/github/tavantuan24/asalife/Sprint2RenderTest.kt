@@ -144,9 +144,7 @@ class Sprint2RenderTest {
                             equippedAccessoryAssetKey = "accessory.beret.v1",
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
-                        onOpenInventory = {},
                         onTapAsa = {},
                         character = presentation(AsaExpression.HAPPY, AsaReactionPhase.TAP_HAPPY, DialogueLineId.TAP_1, null),
                         motionAllowed = false,
@@ -171,7 +169,6 @@ class Sprint2RenderTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 50L, equippedOutfitName = "Bộ đồ ngủ", equippedOutfitAssetKey = "outfit.pajama.v1", equippedAccessoryName = "Mũ beret", equippedAccessoryAssetKey = "accessory.beret.v1"),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(expression, phase, null, null),
                         motionAllowed = false,

@@ -1,6 +1,5 @@
 package io.github.tavantuan24.asalife.app
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -8,12 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.liveRegion
@@ -36,17 +35,14 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
-import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
-import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
-import io.github.tavantuan24.asalife.feature.home.HomeSummaryViewModel
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
@@ -61,11 +57,9 @@ import io.github.tavantuan24.asalife.feature.onboarding.StartupScreen
 import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.WelcomeScreen
 import io.github.tavantuan24.asalife.feature.onboarding.WelcomeViewModel
-import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -74,17 +68,12 @@ import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
 import io.github.tavantuan24.asalife.feature.shop.isUnresolved
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
-import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.wp8_profile_load_failed
 import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
-import io.github.tavantuan24.asalife.resources.tab_home_icon
-import io.github.tavantuan24.asalife.resources.tab_home
-import io.github.tavantuan24.asalife.resources.tab_quests
 import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 
@@ -234,7 +223,6 @@ fun AppNavGraph(
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
                 val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
-                val profileIncomplete by viewModel.profileIncomplete.collectAsStateWithLifecycle()
                 val chatLaunch by container.chatOpens.collectAsStateWithLifecycle()
                 val chatViewModel: ChatViewModel = viewModel(
                     viewModelStoreOwner = entry,
@@ -276,29 +264,15 @@ fun AppNavGraph(
                         chatViewModel.stopSpeech()
                     }
                 }
-                val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = entry, key = "wp3.dailyQuests") {
-                    dailyQuestsViewModel(container)
-                }
-                val summaryViewModel = viewModel<HomeSummaryViewModel>(viewModelStoreOwner = entry, key = "wp3.homeSummary") {
-                    homeSummaryViewModel(container)
-                }
-                val questsState by questsViewModel.state.collectAsStateWithLifecycle()
-                val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 HomeScreen(
                     state = state,
                     onRetry = viewModel::retry,
-                    onOpenAlarms = { navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms) },
                     onOpenSettings = { navController.navigate(Settings) },
-                    onOpenInventory = {
-                        navController.openTab(AppTab.Corner, cornerSection = CornerSection.Owned)
-                    },
-                    onOpenSchedule = { navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Schedule) },
                     onTapAsa = viewModel::onTapAsa,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
-                    bottomChrome = 0.dp,
                     modifier = Modifier.fillMaxSize(),
                     characterRenderMode = renderMode,
                     live2dAvailable = live2dAvailable,
@@ -323,24 +297,11 @@ fun AppNavGraph(
                     onChatStopSpeech = chatViewModel::stopSpeech,
                     onChatRequestOnline = chatViewModel::requestOnline,
                     onChatUseOffline = chatViewModel::useOffline,
-                    profileIncomplete = profileIncomplete,
-                    onCompleteProfile = {
-                        navController.navigate(ProfileEditor) {
-                            launchSingleTop = true
-                        }
-                    },
                     chatLaunchToken = chatLaunch?.token ?: 0L,
                     onChatLaunch = {
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
                         container.chatOpens.value = null
                     },
-                    questsState = questsState,
-                    onCompleteQuest = questsViewModel::onComplete,
-                    onRetryQuests = questsViewModel::retry,
-                    summaryState = summaryState,
-                    onRetryAlarmSummary = summaryViewModel::retryAlarms,
-                    onRetryScheduleSummary = summaryViewModel::retrySchedule,
-                    onOpenCorner = { navController.openTab(AppTab.Corner) },
                 )
                 }
                 }
@@ -716,11 +677,7 @@ private fun Wp3Owners(
     val questsViewModel = viewModel<QuestsViewModel>(viewModelStoreOwner = homeEntry, key = "wp3.dailyQuests") {
         dailyQuestsViewModel(container)
     }
-    val summaryViewModel = viewModel<HomeSummaryViewModel>(viewModelStoreOwner = homeEntry, key = "wp3.homeSummary") {
-        homeSummaryViewModel(container)
-    }
     val questSurface = destination?.hasRoute<Home>() == true || destination?.hasRoute<Quests>() == true
-    val homeSurface = destination?.hasRoute<Home>() == true
     val appLifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(appLifecycle, questsViewModel, questSurface) {
         val observer = LifecycleEventObserver { _, event ->
@@ -733,20 +690,6 @@ private fun Wp3Owners(
         appLifecycle.addObserver(observer)
         if (appLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             if (questSurface) questsViewModel.onResume() else questsViewModel.onPause()
-        }
-        onDispose { appLifecycle.removeObserver(observer) }
-    }
-    DisposableEffect(appLifecycle, summaryViewModel, homeSurface) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> if (homeSurface) summaryViewModel.onResume() else summaryViewModel.onPause()
-                Lifecycle.Event.ON_PAUSE -> summaryViewModel.onPause()
-                else -> Unit
-            }
-        }
-        appLifecycle.addObserver(observer)
-        if (appLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            if (homeSurface) summaryViewModel.onResume() else summaryViewModel.onPause()
         }
         onDispose { appLifecycle.removeObserver(observer) }
     }
@@ -851,13 +794,6 @@ private fun dailyQuestsViewModel(container: AppContainer) = QuestsViewModel(
     sounds = container.soundPlayer,
 )
 
-private fun homeSummaryViewModel(container: AppContainer) = HomeSummaryViewModel(
-    profiles = container.profileRepository,
-    alarms = container.alarmRepository,
-    schedules = container.scheduleRepository,
-    time = container.timeEnvironment,
-    timeChanges = container.timeChanges,
-)
 
 @Composable
 private fun PlannerDestination(

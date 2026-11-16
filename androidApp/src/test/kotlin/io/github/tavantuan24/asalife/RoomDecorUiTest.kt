@@ -55,9 +55,7 @@ class RoomDecorUiTest {
                             equippedDecorations = decorations,
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
-                        onOpenInventory = {},
                         onTapAsa = {},
                         character = AsaPresentationState(
                             AsaAnimationState(

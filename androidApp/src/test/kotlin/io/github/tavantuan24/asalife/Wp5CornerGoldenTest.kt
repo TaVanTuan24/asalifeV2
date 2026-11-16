@@ -278,7 +278,6 @@ class Wp5CornerGoldenTest {
                     equippedAccessoryAssetKey = "accessory.beret.v1",
                 ),
                 onRetry = {},
-                onOpenAlarms = {},
                 onOpenSettings = {},
                 character = wp5Character(),
                 motionAllowed = false,

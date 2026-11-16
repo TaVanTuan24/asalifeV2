@@ -29,8 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaBottomBar
-import io.github.tavantuan24.asalife.app.AsaCornerHost
-import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.app.PlannerHost
 import io.github.tavantuan24.asalife.app.PlannerSection
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
@@ -39,15 +37,9 @@ import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.UserProfile
-import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
-import io.github.tavantuan24.asalife.feature.home.HomeSummaryState
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
-import io.github.tavantuan24.asalife.feature.home.HomeUtilityState
-import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
@@ -84,6 +76,20 @@ class Wp3TodayUiTest {
         if (app is RecordingHomeApplication) app.restoreNetwork()
         runCatching { composeRule.activityRule.scenario.close() }
         app.deleteDatabaseDir()
+    }
+
+    @Test fun today_showsOnlyAsaAndTwoIcons() {
+        waitForTag("home_character_region")
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed().assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed().assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        listOf("home_alarm_summary", "home_schedule_summary", "home_task_result", "home_greeting", "complete_wake").forEach {
+            composeRule.onAllNodesWithTag(it).assertCountEquals(0)
+        }
+        val root = composeRule.onNodeWithTag("home_root").getUnclippedBoundsInRoot()
+        val region = composeRule.onNodeWithTag("home_character_region").getUnclippedBoundsInRoot()
+        assertTrue("character fills Home", region.bottom - region.top >= (root.bottom - root.top) * 0.9f)
+        composeRule.onNodeWithTag("home_chat").performClick()
+        composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
     }
 
     @Test fun sharedTaskCommand_blocksRapidHomeAndListClaims() {
@@ -338,23 +344,7 @@ class Wp3TodayUiTest {
         HomeScreen(
             state = HomeUiState.Content(UserProfile("touch", "Bạn", "UNSET", 0L), 50L),
             onRetry = {},
-            onOpenAlarms = {},
             onOpenSettings = {},
-            questsState = QuestsUiState.Content(
-                date = date,
-                zoneId = "Asia/Saigon",
-                balance = 50L,
-                dailyEarned = 0L,
-                dailyMaximum = 100L,
-                quests = listOf(quest),
-                busyQuestId = null,
-                message = null,
-            ),
-            summaryState = HomeSummaryState(
-                snapshot = TimeSnapshot(Instant.parse("2026-11-11T00:00:00Z"), TimeZone.of("Asia/Saigon"), date),
-                alarm = HomeUtilityState.Error,
-                schedule = HomeUtilityState.Ready(null),
-            ),
         )
     }
 
