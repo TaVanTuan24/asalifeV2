@@ -13,6 +13,8 @@ import android.os.Messenger
 import android.os.Process
 import android.os.RemoteException
 import android.util.Log
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.godotengine.godot.Godot
 import org.godotengine.godot.GodotActivity
 import org.godotengine.godot.plugin.GodotPlugin
@@ -28,6 +30,7 @@ class AsaHomeEngineActivity : GodotActivity() {
     private val outbox = ArrayDeque<String>()
     private val main = Handler(Looper.getMainLooper())
     private var killAfterDestroy = false
+    private var lifecycleSeq = 0L
 
     private val replies = Messenger(
         object : Handler(Looper.getMainLooper()) {
@@ -60,6 +63,33 @@ class AsaHomeEngineActivity : GodotActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
+    }
+
+    // Contract §4 app.lifecycle: the host side of the engine process tells the engine to pause its
+    // simulation/animation. (main.gd also reacts to Godot's own application-paused notifications.)
+    override fun onPause() {
+        postLifecycle("PAUSED")
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        postLifecycle("RESUMED")
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) postLifecycle("LOW_MEMORY")
+    }
+
+    private fun postLifecycle(state: String) {
+        val target = plugin ?: return
+        val envelope = BridgeEnvelope(
+            id = "h-life-${++lifecycleSeq}",
+            type = "app.lifecycle",
+            payload = JsonObject(mapOf("state" to JsonPrimitive(state))),
+        )
+        runCatching { target.postToEngine(envelope.encode()) }
     }
 
     override fun getCommandLine(): MutableList<String> {

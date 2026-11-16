@@ -105,6 +105,11 @@ class AndroidAppContainer(
     val shopRepository: ShopRepository = RoomShopRepository(database, timeEnvironment)
     val companionRepository: CompanionRepository = RoomCompanionRepository(database, timeEnvironment)
     val observeWallet: ObserveWalletUseCase = ObserveWalletUseCase(walletRepository)
+    /** AsaHome on the same database and wallet; seeded after unlock by [io.github.tavantuan24.asalife.AsaLifeApplication]. */
+    val asaHome: io.github.tavantuan24.asalife.asahome.AsaHomeFeature =
+        io.github.tavantuan24.asalife.asahome.AsaHomeFeature.room(database, timeEnvironment, walletRepository) {
+            profileRepository.initialize().id
+        }
     val completeQuest: CompleteQuestUseCase = CompleteQuestUseCase(questRepository)
     val purchaseItem: PurchaseItemUseCase = PurchaseItemUseCase(shopRepository)
     val equipItem: EquipItemUseCase = EquipItemUseCase(companionRepository)
@@ -244,7 +249,8 @@ class AndroidAppContainer(
         },
         chatOnlineAvailable = chatOnlineAvailable,
         appVersion = BuildConfig.VERSION_NAME,
-        asaHomeLauncher = io.github.tavantuan24.asalife.asahome.AsaHomePocEntry.launcher(context),
+        asaHome = asaHome,
+        asaHomeLauncher = io.github.tavantuan24.asalife.asahome.AsaHomeEngineEntry.launcher(context),
     )
 
     private val amiReleaseHandler = android.os.Handler(android.os.Looper.getMainLooper())

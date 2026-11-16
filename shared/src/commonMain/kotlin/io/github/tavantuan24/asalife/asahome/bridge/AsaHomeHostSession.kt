@@ -1,0 +1,332 @@
+package io.github.tavantuan24.asalife.asahome.bridge
+
+import io.github.tavantuan24.asalife.asahome.data.FurnitureRecord
+import io.github.tavantuan24.asalife.asahome.data.FurnitureRepository
+import io.github.tavantuan24.asalife.asahome.data.HomeRepository
+import io.github.tavantuan24.asalife.asahome.data.HomeSceneRecord
+import io.github.tavantuan24.asalife.asahome.data.LayoutChange
+import io.github.tavantuan24.asalife.asahome.data.LayoutRejectReason
+import io.github.tavantuan24.asalife.asahome.data.LayoutResult
+import io.github.tavantuan24.asalife.asahome.data.PlacementRecord
+import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
+import io.github.tavantuan24.asalife.asahome.data.RoomRecord
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+
+/** One host → engine message (contract v1 §4). The transport adds `v` and `id`. */
+data class HostMessage(val type: String, val payload: JsonObject, val replyTo: String? = null)
+
+/**
+ * Host side of the AsaHome bridge (docs/asahome/ASAHOME_API_CONTRACT.md v1 + ADR-015), renderer-agnostic.
+ * Kotlin stays authoritative: every layout change goes through [FurnitureRepository.applyLayoutRequest]
+ * with the effective room geometry ([geometry], ADR-013); the engine only ever receives
+ * `request.result` + `scene.patch` / `scene.load` built from Room. Nothing here touches the wallet.
+ *
+ * One instance per engine connection (it remembers whether the engine's inventory tray is open).
+ */
+class AsaHomeHostSession(
+    private val userId: suspend () -> String,
+    private val home: HomeRepository,
+    private val furniture: FurnitureRepository,
+    private val geometry: RoomGeometryProvider,
+    /** Seeds catalog + starter home if needed (idempotent). Called before the first `scene.load`. */
+    private val prepare: suspend () -> Unit = {},
+    private val locale: String = "vi",
+    private val reducedMotion: suspend () -> Boolean = { false },
+    /** Inventory item to show as a ghost right after the first `scene.load` (Compose "Đặt vào phòng"); consumed once. */
+    private val takePendingFurnitureId: () -> String? = { null },
+    /** `event.ui` actions the engine cannot handle itself (`OPEN_SHOP`, `EXIT`). */
+    private val onUiAction: (action: String, category: String?) -> Unit = { _, _ -> },
+    private val log: (String) -> Unit = {},
+) {
+    private var trayActive = false
+    private var lastAsa: Triple<String?, Pair<Int, Int>?, String?>? = null
+
+    suspend fun onEngineMessage(type: String, id: String, payload: JsonObject): List<HostMessage> = try {
+        handle(type, id, payload)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        log("host error on $type: ${error.message ?: error::class.simpleName}")
+        emptyList()
+    }
+
+    private suspend fun handle(type: String, id: String, payload: JsonObject): List<HostMessage> = when (type) {
+        "engine.ready" -> {
+            prepare()
+            trayActive = false
+            val out = mutableListOf(hello(replyTo = id))
+            val load = sceneLoad()
+            if (load != null) {
+                out += load
+                val pending = takePendingFurnitureId()
+                if (pending != null) {
+                    trayActive = true
+                    out += editMode(enabled = true, pendingFurnitureId = pending)
+                }
+            } else {
+                log("scene.load unavailable (AsaHome not seeded)")
+            }
+            out
+        }
+        "request.place", "request.move", "request.remove" -> layoutRequest(type, payload)
+        "request.resync" -> {
+            log("resync: ${payload.str("reason")}")
+            listOfNotNull(sceneLoad())
+        }
+        "event.ui" -> when (val action = payload.str("action")) {
+            "OPEN_INVENTORY" -> {
+                trayActive = true
+                listOf(editMode(enabled = true, pendingFurnitureId = null))
+            }
+            null -> emptyList()
+            else -> {
+                onUiAction(action, payload.str("category"))
+                emptyList()
+            }
+        }
+        "event.asa_state" -> {
+            saveAsa(payload)
+            emptyList()
+        }
+        "engine.scene_loaded", "engine.pong", "event.interaction", "event.perf", "engine.error" -> {
+            log("$type ${payload}")
+            emptyList()
+        }
+        else -> {
+            log("unknown engine message $type")
+            emptyList()
+        }
+    }
+
+    // ------------------------------------------------------------------ outgoing builders
+
+    suspend fun hello(replyTo: String? = null): HostMessage = HostMessage(
+        "host.hello",
+        buildJsonObject {
+            put("protocol", PROTOCOL_VERSION)
+            put("locale", locale)
+            put("reducedMotion", reducedMotion())
+            put("authoritative", "kotlin")
+        },
+        replyTo,
+    )
+
+    /** Full authoritative snapshot of the active house; null when AsaHome is not seeded for this user. */
+    suspend fun sceneLoad(): HostMessage? {
+        val uid = userId()
+        val scene = home.loadScene(uid, geometry) ?: return null
+        val unlocked = scene.rooms.filter { home.isRoomUnlocked(uid, it.houseId, it.roomId) }
+        return HostMessage("scene.load", scenePayload(scene, unlocked.ifEmpty { scene.rooms }))
+    }
+
+    suspend fun editMode(enabled: Boolean, pendingFurnitureId: String?): HostMessage {
+        val inventory = furniture.inventory(userId()).filter { it.quantity > 0L }.sortedBy { it.furnitureId }
+        return HostMessage(
+            "edit.mode",
+            buildJsonObject {
+                put("enabled", enabled)
+                if (pendingFurnitureId != null) put("pendingFurnitureId", pendingFurnitureId)
+                put(
+                    "inventory",
+                    buildJsonArray {
+                        inventory.forEach { item ->
+                            add(buildJsonObject {
+                                put("furnitureId", item.furnitureId)
+                                put("available", item.stored)
+                            })
+                        }
+                    },
+                )
+            },
+        )
+    }
+
+    // ------------------------------------------------------------------ requests
+
+    private suspend fun layoutRequest(type: String, p: JsonObject): List<HostMessage> {
+        val uid = userId()
+        val operationId = p.str("operationId")
+        val change = decodeChange(type, p)
+        if (change == null) {
+            val revision = home.state(uid)?.layoutRevision ?: 0L
+            return listOf(rejected(operationId.orEmpty(), revision, LayoutRejectReason.INVALID_OPERATION.wire, "malformed_request"))
+        }
+        val result = furniture.applyLayoutRequest(uid, change, geometry)
+        val out = mutableListOf(resultMessage(result))
+        if (result.accepted && (result.upserts.isNotEmpty() || result.removals.isNotEmpty())) {
+            out += HostMessage("scene.patch", patchPayload(result))
+            if (trayActive && type != "request.move") out += editMode(enabled = true, pendingFurnitureId = null)
+        }
+        return out
+    }
+
+    private fun resultMessage(result: LayoutResult) = HostMessage(
+        "request.result",
+        buildJsonObject {
+            put("operationId", result.operationId)
+            put("accepted", result.accepted)
+            result.rejection?.let { rejection ->
+                put("reason", rejection.reason.wire)
+                rejection.detail?.let { put("detail", it) }
+            }
+            put("revision", result.revision)
+            if (result.warnings.isNotEmpty()) put("warnings", JsonArray(result.warnings.map(::JsonPrimitive)))
+        },
+    )
+
+    private fun rejected(operationId: String, revision: Long, reason: String, detail: String) = HostMessage(
+        "request.result",
+        buildJsonObject {
+            put("operationId", operationId)
+            put("accepted", false)
+            put("reason", reason)
+            put("detail", detail)
+            put("revision", revision)
+        },
+    )
+
+    private suspend fun saveAsa(p: JsonObject) {
+        val roomId = p.str("roomId")
+        val pos = p["pos"] as? JsonObject
+        val x = pos?.int("x")
+        val y = pos?.int("y")
+        val facing = p.str("facing")?.takeIf { it in FACINGS }
+        val key = Triple(roomId, if (x != null && y != null) x to y else null, facing)
+        if (key == lastAsa) return
+        lastAsa = key
+        home.saveAsaPosition(userId(), roomId, x, y, facing)
+    }
+
+    companion object {
+        const val PROTOCOL_VERSION = 1
+        private val FACINGS = setOf("N", "E", "S", "W")
+
+        /** `request.place|move|remove` payload → [LayoutChange]; null when a required field is missing. */
+        fun decodeChange(type: String, p: JsonObject): LayoutChange? {
+            val operationId = p.str("operationId") ?: return null
+            val baseRevision = (p["baseRevision"] as? JsonPrimitive)?.longOrNull ?: return null
+            return when (type) {
+                "request.place" -> {
+                    val pos = p["pos"] as? JsonObject ?: return null
+                    LayoutChange.Place(
+                        operationId = operationId,
+                        baseRevision = baseRevision,
+                        furnitureId = p.str("furnitureId") ?: return null,
+                        roomId = p.str("roomId") ?: return null,
+                        x = pos.int("x") ?: return null,
+                        y = pos.int("y") ?: return null,
+                        rotation = p.int("rotation") ?: 0,
+                        // ADR-015: optional SURFACE parent; MUST map to parentPlacementId.
+                        parentPlacementId = p.str("parentId")?.takeIf { it.isNotBlank() },
+                    )
+                }
+                "request.move" -> {
+                    val pos = p["pos"] as? JsonObject ?: return null
+                    LayoutChange.Move(
+                        operationId = operationId,
+                        baseRevision = baseRevision,
+                        placementId = p.str("placementId") ?: return null,
+                        x = pos.int("x") ?: return null,
+                        y = pos.int("y") ?: return null,
+                        rotation = p.int("rotation") ?: 0,
+                    )
+                }
+                "request.remove" -> LayoutChange.Remove(operationId, baseRevision, p.str("placementId") ?: return null)
+                else -> null
+            }
+        }
+
+        fun scenePayload(scene: HomeSceneRecord, rooms: List<RoomRecord> = scene.rooms): JsonObject {
+            val appearance = scene.appearances.associateBy { it.roomId }
+            val roomIds = rooms.map { it.roomId }.toSet()
+            val activeRoom = scene.state.activeRoomId.takeIf { it in roomIds } ?: rooms.firstOrNull()?.roomId.orEmpty()
+            val state = scene.state
+            return buildJsonObject {
+                put("houseId", state.activeHouseId)
+                put("revision", state.layoutRevision)
+                put("activeRoomId", activeRoom)
+                put(
+                    "rooms",
+                    buildJsonArray {
+                        rooms.sortedBy { it.sortOrder }.forEach { room ->
+                            val look = appearance[room.roomId]
+                            add(roomDef(room, look?.wallStyleId ?: room.defaultWallStyleId, look?.floorStyleId ?: room.defaultFloorStyleId))
+                        }
+                    },
+                )
+                put("catalog", buildJsonArray { scene.furniture.sortedBy { it.id }.forEach { add(furnitureDef(it)) } })
+                put("placements", buildJsonArray { scene.placements.filter { it.roomId in roomIds }.forEach { add(placementDto(it)) } })
+                put(
+                    "asa",
+                    buildJsonObject {
+                        put("outfit", "DEFAULT")
+                        val asaRoom = state.asaRoomId?.takeIf { it in roomIds } ?: activeRoom
+                        put("roomId", asaRoom)
+                        if (state.asaRoomId == asaRoom && state.asaX != null && state.asaY != null) {
+                            put("pos", grid(state.asaX, state.asaY))
+                        }
+                        state.asaFacing?.takeIf { it in FACINGS }?.let { put("facing", it) }
+                    },
+                )
+            }
+        }
+
+        fun patchPayload(result: LayoutResult): JsonObject = buildJsonObject {
+            put("revision", result.revision)
+            put("upserts", buildJsonArray { result.upserts.forEach { add(placementDto(it)) } })
+            put("removals", JsonArray(result.removals.map(::JsonPrimitive)))
+        }
+
+        fun roomDef(room: RoomRecord, wallStyleId: String, floorStyleId: String): JsonObject = buildJsonObject {
+            put("roomId", room.roomId)
+            put("size", buildJsonObject { put("w", room.gridWidth); put("h", room.gridHeight) })
+            put("wallStyleId", wallStyleId)
+            put("floorStyleId", floorStyleId)
+            put("doors", JsonArray(room.doorTiles.map { grid(it.x, it.y) }))
+            put("blocked", JsonArray(room.blockedTiles.map { grid(it.x, it.y) }))
+        }
+
+        fun furnitureDef(f: FurnitureRecord): JsonObject = buildJsonObject {
+            put("furnitureId", f.id)
+            put("footprint", buildJsonObject { put("w", f.footprintW); put("h", f.footprintH) })
+            put("rotations", JsonArray((0..3).filter { f.allowsRotation(it) }.map(::JsonPrimitive)))
+            put("layer", f.layer)
+            put("spriteKey", f.spriteKey)
+            put("anchor", buildJsonObject { put("x", 0); put("y", 0) }) // engine draws with manifest anchors (ADR-014)
+            put("walkable", f.walkable)
+            put("hasSurface", f.hasSurface) // ADR-015
+            f.interaction?.let { put("interaction", it) }
+            put(
+                "interactionSpots",
+                buildJsonArray {
+                    f.interactionSpots.forEach { s -> add(buildJsonObject { put("dx", s.dx); put("dy", s.dy); put("facing", s.facing) }) }
+                },
+            )
+        }
+
+        fun placementDto(p: PlacementRecord): JsonObject = buildJsonObject {
+            put("placementId", p.id)
+            put("furnitureId", p.furnitureId)
+            put("roomId", p.roomId)
+            put("pos", grid(p.gridX, p.gridY))
+            put("rotation", p.rotation)
+            put("layer", p.layer)
+            p.parentPlacementId?.let { put("parentId", it) }
+        }
+
+        private fun grid(x: Int, y: Int) = buildJsonObject { put("x", x); put("y", y) }
+
+        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+        private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+    }
+}

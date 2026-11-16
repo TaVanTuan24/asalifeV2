@@ -53,3 +53,7 @@ data object ProfileWizard
 
 @Serializable
 data object ProfileEditor
+
+/** AsaHome hub (Wave 3). [tab] = [io.github.tavantuan24.asalife.feature.asahome.AsaHomeTab] name. */
+@Serializable
+data class AsaHomeHub(val tab: String = "Houses")

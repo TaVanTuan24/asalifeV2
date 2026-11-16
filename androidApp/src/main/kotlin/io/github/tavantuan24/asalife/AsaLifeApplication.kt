@@ -62,7 +62,7 @@ open class AsaLifeApplication : Application() {
         // Engine-only processes (":asahome" Godot host, Godot's ":phoenix" helper) must not
         // open Room, schedule alarms or start WorkManager; only the main process owns app data.
         if (!isMainProcess()) return
-        io.github.tavantuan24.asalife.asahome.AsaHomePocEntry.install(this)
+        io.github.tavantuan24.asalife.asahome.AsaHomeEngineEntry.install(this)
         installWorkManager()
         if (!deviceUserUnlocked()) return
         Handler(Looper.getMainLooper()).post { startUnlockedWork() }
@@ -95,6 +95,8 @@ open class AsaLifeApplication : Application() {
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
+        // AsaHome: bundled catalog + free Starter Room (idempotent, never touches the wallet).
+        appScope.launch { runCatching { container.asaHome?.ensureReady() } }
     }
 
     suspend fun publishReschedule() {

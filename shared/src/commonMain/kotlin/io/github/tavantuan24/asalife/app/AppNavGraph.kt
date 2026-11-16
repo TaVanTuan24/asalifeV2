@@ -123,6 +123,14 @@ fun AppNavGraph(
                     navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
                     true
                 }
+                BubbleRoutes.ASAHOME_SHOP -> {
+                    if (container.asaHome != null) {
+                        navController.navigate(AsaHomeHub(io.github.tavantuan24.asalife.feature.asahome.AsaHomeTab.Shop.name)) {
+                            launchSingleTop = true
+                        }
+                    }
+                    true
+                }
                 else -> false
             }
             if (handled && container.overlayRoutes.value == route) {
@@ -341,9 +349,15 @@ fun AppNavGraph(
                     onRetryAlarmSummary = summaryViewModel::retryAlarms,
                     onRetryScheduleSummary = summaryViewModel::retrySchedule,
                     onOpenCorner = { navController.openTab(AppTab.Corner) },
+                    onOpenAsaHome = container.asaHome?.let {
+                        { navController.navigate(AsaHomeHub()) { launchSingleTop = true } }
+                    },
                 )
                 }
                 }
+            }
+            composable<AsaHomeHub> { entry ->
+                AsaHomeDestination(container, navController, entry, innerPadding)
             }
             composable<Quests> {
                 val owner = navController.getBackStackEntry<Home>()
@@ -526,7 +540,6 @@ fun AppNavGraph(
                         onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         showProfile = true,
-                        onOpenAsaHome = container.asaHomeLauncher,
                         displayName = displayName,
                         onOpenProfile = {
                             navController.navigate(ProfileEditor) {
