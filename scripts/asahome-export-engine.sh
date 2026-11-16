@@ -16,6 +16,8 @@ if [ -f "$ASSETS/manifest.json" ]; then
   mkdir -p "$PROJECT/assets/atlases"
   cp "$ASSETS/manifest.json" "$PROJECT/assets/"
   cp "$ASSETS"/atlases/*.webp "$PROJECT/assets/atlases/"
+  # Asa iso sheets (docs/asahome/ASAHOME_ASA_SPRITE_SPEC.md) ship only once approved; absent = placeholder
+  if [ -f "$ASSETS/asa/asa_sheets.json" ]; then mkdir -p "$PROJECT/assets/asa" && cp "$ASSETS"/asa/asa_sheets.json "$ASSETS"/asa/*.webp "$PROJECT/assets/asa/"; fi
   echo "assets: $(ls "$PROJECT/assets/atlases" | wc -l) atlases from $ASSETS"
 else
   echo "assets: none at $ASSETS (placeholders)"

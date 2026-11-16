@@ -40,6 +40,7 @@ func _ready() -> void:
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud_label.visible = OS.is_debug_build()
+	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
 	client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_READY, {
