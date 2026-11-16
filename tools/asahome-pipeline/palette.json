@@ -1,0 +1,31 @@
+{
+  "_doc": "AsaHome pastel palette. Base colors (sRGB hex) applied by material name of the Kenney Furniture Kit models; 'variants' recolor the fabric slots.",
+  "base": {
+    "wood": "#EBD3B0",
+    "woodDark": "#C9A385",
+    "metal": "#ECE7F1",
+    "metalLight": "#F7F4FA",
+    "metalMedium": "#D3CADD",
+    "metalDark": "#A89DB4",
+    "glass": "#CFEAFB",
+    "lamp": "#FFF4C9",
+    "plant": "#9FD8A9",
+    "fur": "#E9C39F",
+    "carpetWhite": "#FFF9F3",
+    "_defaultMat": "#F7F0EA",
+    "carpet": "#F7BCCB",
+    "carpetBlue": "#BBDDF6",
+    "carpetDarker": "#E79BB0"
+  },
+  "variants": {
+    "pink":     {"carpet": "#F7BCCB", "carpetBlue": "#FFE3EA", "carpetDarker": "#E99AB0"},
+    "mint":     {"carpet": "#B7E6D1", "carpetBlue": "#E3F7EE", "carpetDarker": "#8FD0B4"},
+    "lavender": {"carpet": "#D2C0F2", "carpetBlue": "#EEE6FC", "carpetDarker": "#B39CE3"},
+    "sky":      {"carpet": "#BBDDF6", "carpetBlue": "#E4F2FD", "carpetDarker": "#94C6EC"},
+    "peach":    {"carpet": "#FFD3B5", "carpetBlue": "#FFEBDD", "carpetDarker": "#F7B48D"},
+    "butter":   {"carpet": "#FBE8A9", "carpetBlue": "#FFF6D6", "carpetDarker": "#F0D27A"},
+    "cream":    {"carpet": "#FFF3E4", "carpetBlue": "#FFF9F1", "carpetDarker": "#EBD7C2"}
+  },
+  "outline": "#6E5A6B",
+  "shadowFactor": 0.80
+}
