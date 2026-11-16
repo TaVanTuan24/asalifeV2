@@ -1,6 +1,6 @@
 # AsaHome master plan
 
-Status: **DRAFT — pending Main Orchestrator approval.** Source: user master spec (conversation turn t257u). Author: Agent 01.
+Status: **APPROVED baseline (Orchestrator 2026-11-16); updated with user decision t257 (Godot).** Source: user master spec (conversation turn t257u). Author: Agent 01.
 
 ## 1. Goal
 
@@ -18,21 +18,21 @@ Ship AsaHome — a cute pastel 2.5D isometric home/life-sim inside AsaLife — a
 | Persistence | Room v16 additive migration, save/load after restart, no position corruption | migration + restart tests |
 | Quality | release build, no critical bugs/leaks, 60 FPS target mid-range, ≥ 30 FPS low-end | perf report with device numbers |
 
-Out of MVP: multiplayer/visiting, real-money purchases, Godot iOS, cloud sync, furniture crafting, Asa needs simulation beyond the 3 interactions.
+Renderer: Godot 4.7.2 embedded in a `:asahome` process (ADR-003/004, user-approved). Out of MVP: multiplayer/visiting, real-money purchases, Godot iOS, cloud sync, furniture crafting, Asa needs simulation beyond the 3 interactions.
 
 ## 3. Agents and ownership
 
 | Agent | Role | Owns (write access) |
 |---|---|---|
 | 00 | Main Orchestrator | root Gradle, `AsaLifeDatabase` version bump approval, integration branch, `ASAHOME_STATUS.md` |
-| 01 | Architecture & Integration | `docs/asahome/*` contracts, `asahome/bridge` types, `:asahome-godot` PoC |
-| 02 | Asset Pipeline & Art | `asahome/assets/**`, `scripts/asahome-assets*`, `docs/asahome/ASAHOME_ASSET_LICENSES.md` |
-| 03 | Home domain & persistence | `asahome/domain`, `asahome/data`, entities/DAOs/migration 15→16 |
-| 04 | Android/Compose UI | `feature/asahome/**`, nav route `AsaHome`, strings |
-| 05 | Engine/Renderer | `asahome/render/**` (Canvas) or `asahome/engine/**` (Godot) |
-| 06 | Asa simulation | pathfinding, behaviour/animation state machine |
-| 07 | Economy | `asahome/economy/**`, prices, ledger integration |
-| 08 | QA | test plans, fixtures, perf harness, verify.sh extensions (via 00) |
+| 01 | Architecture & Integration | `docs/asahome/*` contracts, `shared/.../asahome/bridge` (typed messages + codec), `:asahome-godot` host module (activity, plugin, IPC) |
+| 02 | Asset Pipeline & Art | `asahome/assets/**`, `scripts/asahome-assets*`, `docs/asahome/ASAHOME_ASSET_LICENSES.md`, Asa directional sprite sheets |
+| 03 | Home Renderer (Godot) | `asahome/engine/room/**`: room scenes, isometric grid, floor/walls/doors/windows, camera pan/zoom, depth sorting, room appearance |
+| 04 | Furniture Editor (Godot) | `asahome/engine/editor/**`: selection, drag & drop, grid snap, rotation, placement preview/validation (GDScript mirror of `HomeGrid`), move/remove, inventory link via bridge |
+| 05 | Asa Character & Movement (Godot) | `asahome/engine/asa/**`: 4-direction idle/walk, tap-to-move, grid A*, obstacle avoidance, interaction points (sleep/sit/read) |
+| 06 | Economy, House Shop & Projects | `shared/.../asahome/economy/**`, house/furniture shop + project rules on the existing ledger, Compose shop/inventory screens with Agent 01 for navigation |
+| 07 | Persistence & Data | `shared/.../asahome/data/**`, entities/DAOs, `Migration15To16`, schema 16.json, repositories, seeder, `HomeGrid` + `applyLayoutRequest` |
+| 08 | QA, Testing & Performance | test plans, contract fixtures, perf harness, device test scripts, verify.sh extensions (via 00) |
 
 Each agent works on `agent/0N-*` from the integration branch, reports: summary, files, commit, tests run, results, known issues, remaining work, integration steps. The Orchestrator reviews diffs, merges into the integration branch, runs `scripts/verify.sh` after each meaningful merge. Nothing is merged to `main` or deployed without explicit user approval.
 
@@ -42,7 +42,7 @@ See `ASAHOME_STATUS.md` for task-level tracking.
 
 - **Wave 0 (now):** audit, baseline, Godot PoC, renderer decision, contracts (this branch).
 - **Wave 1:** assets + licenses, Room v16, grid rules, economy, typed bridge, QA plan — parallel, contract-driven.
-- **Wave 2:** renderer, edit mode, pathfinding, Asa interactions, layout requests.
+- **Wave 2:** Godot room renderer (03), furniture editor (04), Asa movement/interactions (05), layout requests (07).
 - **Wave 3:** navigation entry, shops, inventory, house switching, projects, restart tests.
 - **Wave 4:** performance on POCO F5, leak checks, release build, docs, final report.
 
@@ -54,4 +54,4 @@ See `ASAHOME_STATUS.md` for task-level tracking.
 
 ## 6. Decisions needing the user
 
-Listed in `ASAHOME_DECISIONS.md` (open questions section): renderer choice / APK growth, house prices vs income, entry point placement, asset licensing (CC-BY attribution acceptable?), AI-generated art acceptability.
+Listed in `ASAHOME_DECISIONS.md` (open questions section). Renderer/APK growth is decided (Godot, t257). Still open: house prices vs income, entry point placement, asset licensing (CC-BY attribution acceptable?), AI-generated art acceptability.
