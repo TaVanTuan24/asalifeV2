@@ -19,7 +19,8 @@ internal interface PcmOutput {
  * Plays synthesized speech. [stop] pauses the active track immediately and
  * does not wait for a blocked [PcmOutput.write] to drain. The native track
  * is released only after that writer has left, so a write never touches a
- * released track. A later playback gets a fresh track.
+ * released track. A later playback gets a fresh track. A write is admitted
+ * only if its generation is still current.
  */
 class AndroidPcmPlayer internal constructor(
     private val createOutput: (Int) -> PcmOutput,
@@ -30,12 +31,20 @@ class AndroidPcmPlayer internal constructor(
     private var active: OutputSession? = null
     private var epoch = 0L
 
+    override fun generation(): Long = synchronized(lock) { epoch }
+
     override fun write(samples: FloatArray, sampleRate: Int) {
+        if (samples.isEmpty()) return
+        // Bind before conversion. Stop during that work must not let this write adopt the new epoch.
+        write(samples, sampleRate, generation())
+    }
+
+    override fun write(samples: FloatArray, sampleRate: Int, generation: Long) {
         if (samples.isEmpty()) return
         val pcm = ShortArray(samples.size) { index ->
             (samples[index] * 32768f).roundToInt().coerceIn(-32768, 32767).toShort()
         }
-        val session = begin(sampleRate) ?: return
+        val session = begin(sampleRate, generation) ?: return
         try {
             var offset = 0
             while (offset < pcm.size && !stopped(session)) {
@@ -59,8 +68,9 @@ class AndroidPcmPlayer internal constructor(
         interrupt(session)
     }
 
-    private fun begin(sampleRate: Int): OutputSession? {
-        val (seenEpoch, retired) = synchronized(lock) {
+    private fun begin(sampleRate: Int, generation: Long): OutputSession? {
+        val retired = synchronized(lock) {
+            if (epoch != generation) return null
             val current = active
             if (current != null && current.rate == sampleRate && !current.stopRequested) {
                 if (current.output.playState() != AudioTrack.PLAYSTATE_PLAYING) current.output.play()
@@ -71,7 +81,7 @@ class AndroidPcmPlayer internal constructor(
                 active = null
                 current.stopRequested = true
             }
-            epoch to current
+            current
         }
         if (retired != null) interrupt(retired)
         val created = createOutput(sampleRate)
@@ -82,7 +92,7 @@ class AndroidPcmPlayer internal constructor(
             throw error
         }
         val session = synchronized(lock) {
-            if (epoch != seenEpoch || active != null) {
+            if (epoch != generation || active != null) {
                 null
             } else {
                 OutputSession(created, sampleRate).also {

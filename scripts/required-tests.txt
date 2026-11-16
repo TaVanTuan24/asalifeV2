@@ -892,4 +892,10 @@ app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|dismissingLatestOfTw
 app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_interruptsBlockedWrite
 app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_doesNotReleaseTrackUntilWriterExits
 app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|newPlayback_afterStop_usesFreshTrack
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_beforeAdmit_rejectsStaleGeneration
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_duringCreate_releasesOnceAndDoesNotWrite
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|rateChange_releasesRetiredTrackOnce
 app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|stop_cancelsQueuedAudioAndReturnsBeforeWriterDrain
+app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|playback_keepsTheGenerationCapturedAtSpeakStart
+app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|retiredFailure_doesNotStopReplacementPlayback
+app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|retiredCancellation_doesNotStopReplacementPlayback

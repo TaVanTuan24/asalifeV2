@@ -95,6 +95,7 @@ class AmiSentencePlayer(
     private val cancelled: AtomicBoolean,
     private val streamSynthesize: ((String, () -> Boolean, (FloatArray) -> Unit, AmiStageTiming) -> FloatArray)? = null,
     private val clock: () -> Long = System::nanoTime,
+    private val generation: Long = 0L,
 ) {
     suspend fun play(sentences: List<String>): AmiSpeakReport = coroutineScope {
         val queue = Channel<FloatArray>(capacity = Channel.UNLIMITED)
@@ -105,7 +106,7 @@ class AmiSentencePlayer(
             for (audio in queue) {
                 if (cancelled.get()) continue
                 firstAudio.compareAndSet(-1L, (clock() - started) / 1_000_000L)
-                player.write(audio, C4FinalProcessor.SAMPLE_RATE)
+                player.write(audio, C4FinalProcessor.SAMPLE_RATE, generation)
             }
         }
         val buffer = JitterBuffer(clock)

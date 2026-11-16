@@ -2,6 +2,8 @@ package io.github.tavantuan24.asalife.tts.ami
 
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -14,22 +16,18 @@ class AndroidPcmPlayerTest {
     fun stop_interruptsBlockedWrite() {
         val track = blockingTrack(partial = true)
         val player = AndroidPcmPlayer { track }
-        val writer = Thread { player.write(FloatArray(4) { 0.25f }, 24_000) }
-        writer.start()
+        val writer = worker { player.write(FloatArray(4) { 0.25f }, 24_000) }
         assertTrue(track.entered.await(3, TimeUnit.SECONDS))
-        val stopper = Thread { player.stop() }
-        stopper.start()
+        val stopper = worker { player.stop() }
         try {
-            stopper.join(3_000)
-            assertTrue(!stopper.isAlive, "stop waited for the blocked write")
+            stopper.await()
             assertEquals(listOf("play", "write", "pause", "flush"), track.eventsCopy())
             assertEquals(1, track.writeCalls.get())
             assertEquals(0, track.releases.get())
         } finally {
             track.allowFinish.countDown()
         }
-        writer.join(3_000)
-        assertTrue(!writer.isAlive)
+        writer.await()
         assertEquals(1, track.writeCalls.get())
         assertEquals(1, track.releases.get())
     }
@@ -38,26 +36,22 @@ class AndroidPcmPlayerTest {
     fun stop_doesNotReleaseTrackUntilWriterExits() {
         val track = blockingTrack()
         val player = AndroidPcmPlayer { track }
-        val writer = Thread { player.write(FloatArray(4) { 0.25f }, 24_000) }
-        writer.start()
+        val writer = worker { player.write(FloatArray(4) { 0.25f }, 24_000) }
         assertTrue(track.entered.await(3, TimeUnit.SECONDS))
-        val stopper = Thread {
+        val stopper = worker {
             player.stop()
             player.stop()
         }
-        stopper.start()
         try {
-            stopper.join(3_000)
-            assertTrue(!stopper.isAlive)
+            stopper.await()
             assertEquals(0, track.releases.get())
             assertEquals(1, track.pauses.get())
             assertEquals(1, track.flushes.get())
-            assertTrue(writer.isAlive)
+            assertTrue(!writer.isDone)
         } finally {
             track.allowFinish.countDown()
         }
-        writer.join(3_000)
-        assertTrue(!writer.isAlive)
+        writer.await()
         assertEquals(1, track.releases.get())
         player.stop()
         assertEquals(1, track.releases.get())
@@ -73,21 +67,16 @@ class AndroidPcmPlayerTest {
             firstReady.countDown()
             track
         }
-        val writer = Thread { player.write(FloatArray(2) { 0.25f }, 24_000) }
-        writer.start()
+        val writer = worker { player.write(FloatArray(2) { 0.25f }, 24_000) }
         assertTrue(firstReady.await(3, TimeUnit.SECONDS))
         val first = tracks[0]
         assertTrue(first.entered.await(3, TimeUnit.SECONDS))
-        val stopper = Thread { player.stop() }
-        stopper.start()
+        val stopper = worker { player.stop() }
         try {
-            stopper.join(3_000)
-            assertTrue(!stopper.isAlive)
+            stopper.await()
             assertEquals(0, first.releases.get())
-            val replay = Thread { player.write(FloatArray(2) { 0.5f }, 24_000) }
-            replay.start()
-            replay.join(3_000)
-            assertTrue(!replay.isAlive)
+            val replay = worker { player.write(FloatArray(2) { 0.5f }, 24_000) }
+            replay.await()
             assertEquals(2, tracks.size)
             val second = tracks[1]
             assertNotSame(first, second)
@@ -99,12 +88,113 @@ class AndroidPcmPlayerTest {
         } finally {
             first.allowFinish.countDown()
         }
-        writer.join(3_000)
-        assertTrue(!writer.isAlive)
+        writer.await()
         assertEquals(1, first.releases.get())
         assertEquals(0, tracks[1].releases.get())
         player.stop()
         assertEquals(1, tracks[1].releases.get())
+    }
+
+    @Test
+    fun stop_beforeAdmit_rejectsStaleGeneration() {
+        val creates = AtomicInteger()
+        val tracks = Collections.synchronizedList(ArrayList<FakeOutput>())
+        val player = AndroidPcmPlayer {
+            creates.incrementAndGet()
+            openTrack().also { tracks.add(it) }
+        }
+        val stale = player.generation()
+        player.stop()
+        player.write(FloatArray(4) { 0.25f }, 24_000, stale)
+        assertEquals(0, creates.get())
+
+        player.write(FloatArray(2) { 0.5f }, 24_000)
+        assertEquals(1, creates.get())
+        val live = tracks.single()
+        assertEquals(1, live.writeCalls.get())
+        assertEquals(0.5f, live.lastSample)
+        player.write(FloatArray(2) { 0.25f }, 16_000, stale)
+        assertEquals(1, creates.get())
+        assertEquals(1, live.writeCalls.get())
+        assertEquals(0, live.releases.get())
+        player.stop()
+        assertEquals(1, live.releases.get())
+    }
+
+    @Test
+    fun stop_duringCreate_releasesOnceAndDoesNotWrite() {
+        val entered = CountDownLatch(1)
+        val allowCreate = CountDownLatch(1)
+        val track = openTrack()
+        val player = AndroidPcmPlayer {
+            entered.countDown()
+            if (!allowCreate.await(3, TimeUnit.SECONDS)) error("create left blocked")
+            track
+        }
+        val writer = worker { player.write(FloatArray(2) { 0.25f }, 24_000) }
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            worker {
+                player.stop()
+                player.stop()
+            }.await()
+            assertEquals(0, track.writeCalls.get())
+            assertEquals(0, track.releases.get())
+        } finally {
+            allowCreate.countDown()
+        }
+        writer.await()
+        assertEquals(0, track.writeCalls.get())
+        assertEquals(listOf("play", "release"), track.eventsCopy())
+        player.stop()
+        assertEquals(1, track.releases.get())
+    }
+
+    @Test
+    fun rateChange_releasesRetiredTrackOnce() {
+        val tracks = Collections.synchronizedList(ArrayList<FakeOutput>())
+        val first = blockingTrack()
+        val player = AndroidPcmPlayer {
+            val track = if (tracks.isEmpty()) first else openTrack()
+            tracks.add(track)
+            track
+        }
+        val writer = worker { player.write(FloatArray(4) { 0.25f }, 24_000) }
+        assertTrue(first.entered.await(3, TimeUnit.SECONDS))
+        val replacer = worker { player.write(FloatArray(2) { 0.5f }, 16_000) }
+        try {
+            replacer.await()
+            assertEquals(2, tracks.size)
+            val second = tracks[1]
+            assertEquals(0, first.releases.get())
+            assertEquals(1, first.pauses.get())
+            assertEquals(1, first.flushes.get())
+            assertEquals(1, second.writeCalls.get())
+            assertEquals(0.5f, second.lastSample)
+            assertEquals(0, second.releases.get())
+            assertEquals(1, first.writeCalls.get())
+        } finally {
+            first.allowFinish.countDown()
+        }
+        writer.await()
+        assertEquals(1, first.releases.get())
+        assertEquals(0, tracks[1].releases.get())
+        player.stop()
+        assertEquals(1, tracks[1].releases.get())
+    }
+
+    private fun worker(body: () -> Unit): FutureTask<Unit> {
+        val task = FutureTask<Unit> { body() }
+        Thread(task).start()
+        return task
+    }
+
+    private fun FutureTask<Unit>.await() {
+        try {
+            get(3, TimeUnit.SECONDS)
+        } catch (wrapped: ExecutionException) {
+            throw wrapped.cause ?: wrapped
+        }
     }
 
     private class FakeOutput(

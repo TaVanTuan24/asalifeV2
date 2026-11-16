@@ -12,6 +12,14 @@ import kotlinx.coroutines.withContext
 
 interface PcmPlayer {
     fun write(samples: FloatArray, sampleRate: Int)
+
+    /** Playback generation a write must present. [stop] retires it. */
+    fun generation(): Long = 0L
+
+    fun write(samples: FloatArray, sampleRate: Int, generation: Long) {
+        write(samples, sampleRate)
+    }
+
     fun stop()
 }
 
@@ -29,6 +37,7 @@ class SelectingSpeechEngine(
     private val shutdownSystem: () -> Unit = {},
 ) : SpeechEngine {
     private val cancellationLock = Any()
+    private var owner = 0L
     private var cancellation = AtomicBoolean(true)
     var lastReport: AmiSpeakReport? = null
         private set
@@ -38,9 +47,11 @@ class SelectingSpeechEngine(
         if (spoken.isEmpty()) return SpeechResult.Failure("empty")
         // A fresh flag so a later utterance cannot clear this one's stop and replay its queue.
         val cancelled = AtomicBoolean(false)
-        synchronized(cancellationLock) {
+        val (mine, playback) = synchronized(cancellationLock) {
             cancellation.set(true)
             cancellation = cancelled
+            ++owner
+            owner to player.generation()
         }
         if (effectiveAmiVoice(voice(), packReady()) != AmiVoiceChoice.AMI) {
             return system.speak(spoken)
@@ -49,7 +60,13 @@ class SelectingSpeechEngine(
         return try {
             withContext(Dispatchers.Default) {
                 try {
-                    val report = AmiSentencePlayer(synthesize, player, cancelled, streamSynthesize).play(sentences)
+                    val report = AmiSentencePlayer(
+                        synthesize,
+                        player,
+                        cancelled,
+                        streamSynthesize,
+                        generation = playback,
+                    ).play(sentences)
                     lastReport = report
                     for (sentence in report.sentences) {
                         amiLog(
@@ -61,29 +78,44 @@ class SelectingSpeechEngine(
                     SpeechResult.Success
                 } catch (error: AmiSentenceFailure) {
                     amiLog("ami failed, falling back to the system voice", error)
-                    player.stop()
-                    if (cancelled.get()) return@withContext SpeechResult.Success
+                    val fallback = synchronized(cancellationLock) {
+                        if (owner != mine) {
+                            false
+                        } else {
+                            player.stop()
+                            !cancelled.get()
+                        }
+                    }
+                    if (!fallback) return@withContext SpeechResult.Success
                     val rest = sentences.drop(error.index).joinToString(" ")
+                    val stillOwner = synchronized(cancellationLock) { owner == mine && !cancelled.get() }
+                    if (!stillOwner) return@withContext SpeechResult.Success
                     system.speak(rest.ifBlank { spoken })
                 }
             }
         } catch (cancelledError: CancellationException) {
             cancelled.set(true)
-            try {
-                system.stop()
-            } finally {
-                player.stop()
+            synchronized(cancellationLock) {
+                if (owner == mine) {
+                    try {
+                        system.stop()
+                    } finally {
+                        player.stop()
+                    }
+                }
             }
             throw cancelledError
         }
     }
 
     override fun stop() {
-        synchronized(cancellationLock) { cancellation.set(true) }
-        try {
-            system.stop()
-        } finally {
-            player.stop()
+        synchronized(cancellationLock) {
+            cancellation.set(true)
+            try {
+                system.stop()
+            } finally {
+                player.stop()
+            }
         }
     }
 
