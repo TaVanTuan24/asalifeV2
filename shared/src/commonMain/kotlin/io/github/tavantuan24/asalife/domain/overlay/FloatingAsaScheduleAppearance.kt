@@ -13,11 +13,12 @@ import kotlinx.datetime.LocalDate
  * - 06:00–08:00 pajama sleepy, or from that earlier alarm through 08:00.
  * - 08:00–12:00 and 13:00–17:00 office typing, glasses forced on.
  * - 12:00–13:00 office lunch: the first third eats, the rest naps. Under 15 minutes, eat only.
- * - 17:00–22:00 casual idle.
+ * - 17:00–22:00 casual, drinking from a cup.
  *
  * A saved schedule for today replaces that rhythm. Work, study, and meeting are office typing.
  * A meal stays in office clothes. Empty minutes before the first of those blocks stay sleepy.
- * Empty minutes after it has started, until 22:00, are casual. Night and overnight rest sleep.
+ * Empty minutes after it has started, until 22:00, are the casual evening drink. Health and
+ * daytime rest stay casual idle. Night and overnight rest sleep.
  */
 object FloatingAsaScheduleClock {
     const val MINUTES_PER_DAY = 24 * 60
@@ -34,7 +35,7 @@ object FloatingAsaScheduleClock {
 
 enum class FloatingAsaOutfit { DEFAULT, PAJAMA, OFFICE }
 
-enum class FloatingAsaMotion { IDLE, SLEEPY, SLEEPING, TYPING, EATING, NAP }
+enum class FloatingAsaMotion { IDLE, SLEEPY, SLEEPING, TYPING, EATING, NAP, DRINKING }
 
 enum class FloatingAsaSlot {
     WAKE,
@@ -210,7 +211,8 @@ object FloatingAsaScheduleAppearance {
             FloatingAsaSlot.WORK -> Triple(FloatingAsaOutfit.OFFICE, FloatingAsaMotion.TYPING, true)
             FloatingAsaSlot.MEAL_EAT -> Triple(FloatingAsaOutfit.OFFICE, FloatingAsaMotion.EATING, false)
             FloatingAsaSlot.MEAL_NAP -> Triple(FloatingAsaOutfit.OFFICE, FloatingAsaMotion.NAP, false)
-            FloatingAsaSlot.EVENING, FloatingAsaSlot.HEALTH, FloatingAsaSlot.REST_DAY ->
+            FloatingAsaSlot.EVENING -> Triple(FloatingAsaOutfit.DEFAULT, FloatingAsaMotion.DRINKING, false)
+            FloatingAsaSlot.HEALTH, FloatingAsaSlot.REST_DAY ->
                 Triple(FloatingAsaOutfit.DEFAULT, FloatingAsaMotion.IDLE, false)
             FloatingAsaSlot.NIGHT, FloatingAsaSlot.REST_NIGHT ->
                 Triple(FloatingAsaOutfit.PAJAMA, FloatingAsaMotion.SLEEPING, false)

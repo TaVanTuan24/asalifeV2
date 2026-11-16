@@ -5,7 +5,7 @@ package io.github.tavantuan24.asalife.art
 
 enum class AsaOutfitId { DEFAULT, PAJAMA, OFFICE }
 
-enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP }
+enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP, DRINKING }
 
 data class SpriteStrip(
     val id: String,
@@ -18,6 +18,11 @@ data class SpriteStrip(
     val feetBaselineY: Int,
     val beret: Boolean,
     val glassesVisible: List<Boolean>,
+    /** Cells per row. Strips without a timeline are one row. */
+    val columns: Int = frames,
+    /** Play order as cell indices, each with its own duration. Empty plays every cell at [fps]. */
+    val timelineCells: List<Int> = emptyList(),
+    val timelineMs: List<Int> = emptyList(),
 )
 
 object AsaSpriteRegistry {
@@ -67,28 +72,28 @@ object AsaSpriteRegistry {
         SpriteStrip("chibi_office_wave_beret", "chibi_office_wave_beret_6f_384", 6, 384, 448, 8, false, 405, true, listOf(true, true, true, true, true, true)),
         SpriteStrip("chibi_office_celebrate_beret", "chibi_office_celebrate_beret_6f_384", 6, 384, 448, 8, false, 405, true, listOf(true, true, true, true, true, true)),
         SpriteStrip("chibi_office_walk_beret", "chibi_office_walk_beret_8f_384", 8, 384, 448, 8, true, 405, true, listOf(false, false, false, false, false, false, false, false)),
-        SpriteStrip("chibi_pajama_sleepy", "chibi_pajama_sleepy_6f_384", 6, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_pajama_sleepy_beret", "chibi_pajama_sleepy_beret_6f_384", 6, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_pajama_sleeping", "chibi_pajama_sleeping_6f_384", 6, 384, 384, 6, true, 341, false, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_pajama_sleeping_beret", "chibi_pajama_sleeping_beret_6f_384", 6, 384, 448, 6, true, 405, true, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_typing", "chibi_office_typing_8f_384", 8, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_typing_beret", "chibi_office_typing_beret_8f_384", 8, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_eating", "chibi_office_eating_6f_384", 6, 384, 384, 8, true, 341, false, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_eating_beret", "chibi_office_eating_beret_6f_384", 6, 384, 448, 8, true, 405, true, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_nap", "chibi_office_nap_6f_384", 6, 384, 384, 6, true, 341, false, listOf(true, true, true, true, true, true)),
-        SpriteStrip("chibi_office_nap_beret", "chibi_office_nap_beret_6f_384", 6, 384, 448, 6, true, 405, true, listOf(true, true, true, true, true, true)),
+        SpriteStrip("chibi_pajama_sleepy", "chibi_pajama_sleepy_17f_384", 17, 230, 448, 10, true, 448, false, listOf(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false), 8, listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 10, 9, 8, 12, 13, 14, 15, 16), listOf(520, 130, 620, 80, 80, 90, 90, 80, 90, 100, 110, 820, 100, 90, 80, 80, 80, 80, 80, 90)),
+        SpriteStrip("chibi_office_typing", "chibi_office_typing_72f_384", 72, 384, 338, 10, true, 338, false, listOf(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false), 8, listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71), listOf(40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40)),
+        SpriteStrip("chibi_office_eating", "chibi_office_eating_8f_384", 8, 266, 448, 10, true, 448, false, listOf(false, false, false, false, false, false, false, false), 8, listOf(0, 1, 2, 3, 4, 5, 6, 5, 6, 5, 7), listOf(340, 120, 110, 130, 420, 220, 180, 220, 180, 300, 260)),
+        SpriteStrip("chibi_office_nap", "chibi_office_nap_28f_384", 28, 384, 445, 10, true, 445, false, listOf(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false), 8, listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27), listOf(100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100)),
+        SpriteStrip("chibi_default_drinking", "chibi_default_drinking_5f_384", 5, 245, 448, 10, true, 448, false, listOf(false, false, false, false, false), 5, listOf(0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1), listOf(900, 140, 140, 150, 750, 150, 140, 140, 650, 140, 140, 150, 700, 150, 140, 140)),
+        SpriteStrip("chibi_pajama_sleeping", "chibi_pajama_sleeping_28f_384", 28, 384, 351, 10, true, 351, false, listOf(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false), 8, listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27), listOf(100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100)),
     )
 
     private val byId = strips.associateBy { it.id }
 
+    /**
+     * A beret request falls back to the plain strip when the pack has no beret
+     * variant (the approved floating schedule motions are drawn without one).
+     */
     fun strip(outfit: AsaOutfitId, state: AsaStripState, beret: Boolean): SpriteStrip {
         val id = buildString {
             append("chibi_")
             append(outfit.name.lowercase())
             append('_')
             append(state.name.lowercase())
-            if (beret) append("_beret")
         }
+        if (beret) byId[id + "_beret"]?.let { return it }
         return byId.getValue(id)
     }
 

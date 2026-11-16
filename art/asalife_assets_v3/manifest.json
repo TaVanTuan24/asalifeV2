@@ -2488,542 +2488,1328 @@
    "accessory_anchors_per_frame_offset_y": 64
   },
   "chibi_pajama_sleepy": {
-   "file": "master/anim/chibi_pajama_sleepy_6f_384.png",
-   "webp": "webp/anim/chibi_pajama_sleepy_6f_384.webp",
-   "frames": 6,
-   "frame_size": 384,
-   "fps_suggest": 8,
+   "file": "master/anim/chibi_pajama_sleepy_17f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleepy_17f_384.webp",
+   "frames": 17,
+   "frame_size": [
+    230,
+    448
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 341,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     341
+   "feet_baseline_y": 448,
+   "timeline_ms": [
+    [
+     0,
+     520
     ],
-    "head_cx_range_px": 0.0
-   },
-   "accessory_overlays": {
-    "glasses": "master/accessories/overlay_glasses_pajama_sleepy_6f_384.png"
+    [
+     1,
+     130
+    ],
+    [
+     2,
+     620
+    ],
+    [
+     3,
+     80
+    ],
+    [
+     4,
+     80
+    ],
+    [
+     5,
+     90
+    ],
+    [
+     6,
+     90
+    ],
+    [
+     7,
+     80
+    ],
+    [
+     8,
+     90
+    ],
+    [
+     9,
+     100
+    ],
+    [
+     10,
+     110
+    ],
+    [
+     11,
+     820
+    ],
+    [
+     10,
+     100
+    ],
+    [
+     9,
+     90
+    ],
+    [
+     8,
+     80
+    ],
+    [
+     12,
+     80
+    ],
+    [
+     13,
+     80
+    ],
+    [
+     14,
+     80
+    ],
+    [
+     15,
+     80
+    ],
+    [
+     16,
+     90
+    ]
+   ],
+   "loop_ms": 3490,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
    },
    "accessory_anchors_per_frame": [
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
     }
    ],
-   "beret_variant": "chibi_pajama_sleepy_beret"
-  },
-  "chibi_pajama_sleepy_beret": {
-   "file": "master/anim/chibi_pajama_sleepy_beret_6f_384.png",
-   "webp": "webp/anim/chibi_pajama_sleepy_beret_6f_384.webp",
-   "frames": 6,
-   "frame_size": [
-    384,
-    448
-   ],
-   "fps_suggest": 8,
-   "loop": true,
-   "feet_baseline_y": 405,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     405
-    ],
-    "head_cx_range_px": 0.0
-   },
-   "headroom_top_px": 64,
-   "center_x": 190.5,
-   "base_animation": "chibi_pajama_sleepy",
-   "glasses_overlay": {
-    "file": "master/accessories/overlay_glasses_pajama_sleepy_6f_384.png",
-    "offset_y_px": 64,
-    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
-   },
-   "accessory_anchors_per_frame_offset_y": 64
-  },
-  "chibi_pajama_sleeping": {
-   "file": "master/anim/chibi_pajama_sleeping_6f_384.png",
-   "webp": "webp/anim/chibi_pajama_sleeping_6f_384.webp",
-   "frames": 6,
-   "frame_size": 384,
-   "fps_suggest": 6,
-   "loop": true,
-   "feet_baseline_y": 341,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     341
-    ],
-    "head_cx_range_px": 0.0
-   },
-   "accessory_overlays": {
-    "glasses": "master/accessories/overlay_glasses_pajama_sleeping_6f_384.png"
-   },
-   "accessory_anchors_per_frame": [
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    },
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    },
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    },
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    },
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    },
-    {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
-    }
-   ],
-   "beret_variant": "chibi_pajama_sleeping_beret"
-  },
-  "chibi_pajama_sleeping_beret": {
-   "file": "master/anim/chibi_pajama_sleeping_beret_6f_384.png",
-   "webp": "webp/anim/chibi_pajama_sleeping_beret_6f_384.webp",
-   "frames": 6,
-   "frame_size": [
-    384,
-    448
-   ],
-   "fps_suggest": 6,
-   "loop": true,
-   "feet_baseline_y": 405,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     405
-    ],
-    "head_cx_range_px": 0.0
-   },
-   "headroom_top_px": 64,
-   "center_x": 190.5,
-   "base_animation": "chibi_pajama_sleeping",
-   "glasses_overlay": {
-    "file": "master/accessories/overlay_glasses_pajama_sleeping_6f_384.png",
-    "offset_y_px": 64,
-    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
-   },
-   "accessory_anchors_per_frame_offset_y": 64
+   "source": "Approved preview sleepy_v10.gif (sha256 86b607bcee49c35acdddebbb7f98aea0d728ed502db752ebc95d714fc2d0733a), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Sáng: đồ ngủ, ngáp rồi che miệng bằng tay phải."
   },
   "chibi_office_typing": {
-   "file": "master/anim/chibi_office_typing_8f_384.png",
-   "webp": "webp/anim/chibi_office_typing_8f_384.webp",
-   "frames": 8,
-   "frame_size": 384,
-   "fps_suggest": 8,
+   "file": "master/anim/chibi_office_typing_72f_384.png",
+   "webp": "webp/anim/chibi_office_typing_72f_384.webp",
+   "frames": 72,
+   "frame_size": [
+    384,
+    338
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 341,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     341
+   "feet_baseline_y": 338,
+   "timeline_ms": [
+    [
+     0,
+     40
     ],
-    "head_cx_range_px": 0.0
-   },
-   "accessory_overlays": {
-    "glasses": "master/accessories/overlay_glasses_office_typing_8f_384.png"
+    [
+     1,
+     40
+    ],
+    [
+     2,
+     40
+    ],
+    [
+     3,
+     40
+    ],
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     40
+    ],
+    [
+     6,
+     40
+    ],
+    [
+     7,
+     40
+    ],
+    [
+     8,
+     40
+    ],
+    [
+     9,
+     40
+    ],
+    [
+     10,
+     40
+    ],
+    [
+     11,
+     40
+    ],
+    [
+     12,
+     40
+    ],
+    [
+     13,
+     40
+    ],
+    [
+     14,
+     40
+    ],
+    [
+     15,
+     40
+    ],
+    [
+     16,
+     40
+    ],
+    [
+     17,
+     40
+    ],
+    [
+     18,
+     40
+    ],
+    [
+     19,
+     40
+    ],
+    [
+     20,
+     40
+    ],
+    [
+     21,
+     40
+    ],
+    [
+     22,
+     40
+    ],
+    [
+     23,
+     40
+    ],
+    [
+     24,
+     40
+    ],
+    [
+     25,
+     40
+    ],
+    [
+     26,
+     40
+    ],
+    [
+     27,
+     40
+    ],
+    [
+     28,
+     40
+    ],
+    [
+     29,
+     40
+    ],
+    [
+     30,
+     40
+    ],
+    [
+     31,
+     40
+    ],
+    [
+     32,
+     40
+    ],
+    [
+     33,
+     40
+    ],
+    [
+     34,
+     40
+    ],
+    [
+     35,
+     40
+    ],
+    [
+     36,
+     40
+    ],
+    [
+     37,
+     40
+    ],
+    [
+     38,
+     40
+    ],
+    [
+     39,
+     40
+    ],
+    [
+     40,
+     40
+    ],
+    [
+     41,
+     40
+    ],
+    [
+     42,
+     40
+    ],
+    [
+     43,
+     40
+    ],
+    [
+     44,
+     40
+    ],
+    [
+     45,
+     40
+    ],
+    [
+     46,
+     40
+    ],
+    [
+     47,
+     40
+    ],
+    [
+     48,
+     40
+    ],
+    [
+     49,
+     40
+    ],
+    [
+     50,
+     40
+    ],
+    [
+     51,
+     40
+    ],
+    [
+     52,
+     40
+    ],
+    [
+     53,
+     40
+    ],
+    [
+     54,
+     40
+    ],
+    [
+     55,
+     40
+    ],
+    [
+     56,
+     40
+    ],
+    [
+     57,
+     40
+    ],
+    [
+     58,
+     40
+    ],
+    [
+     59,
+     40
+    ],
+    [
+     60,
+     40
+    ],
+    [
+     61,
+     40
+    ],
+    [
+     62,
+     40
+    ],
+    [
+     63,
+     40
+    ],
+    [
+     64,
+     40
+    ],
+    [
+     65,
+     40
+    ],
+    [
+     66,
+     40
+    ],
+    [
+     67,
+     40
+    ],
+    [
+     68,
+     40
+    ],
+    [
+     69,
+     40
+    ],
+    [
+     70,
+     40
+    ],
+    [
+     71,
+     40
+    ]
+   ],
+   "loop_ms": 2880,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": true,
+    "beret": false
    },
    "accessory_anchors_per_frame": [
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
     }
    ],
-   "beret_variant": "chibi_office_typing_beret"
-  },
-  "chibi_office_typing_beret": {
-   "file": "master/anim/chibi_office_typing_beret_8f_384.png",
-   "webp": "webp/anim/chibi_office_typing_beret_8f_384.webp",
-   "frames": 8,
-   "frame_size": [
-    384,
-    448
-   ],
-   "fps_suggest": 8,
-   "loop": true,
-   "feet_baseline_y": 405,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     405
-    ],
-    "head_cx_range_px": 0.0
-   },
-   "headroom_top_px": 64,
-   "center_x": 190.5,
-   "base_animation": "chibi_office_typing",
-   "glasses_overlay": {
-    "file": "master/accessories/overlay_glasses_office_typing_8f_384.png",
-    "offset_y_px": 64,
-    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
-   },
-   "accessory_anchors_per_frame_offset_y": 64
+   "source": "Approved preview typing_v8.gif (sha256 d4362e588b1532df3e35f33e992afebf36bd98757190ed8a42762b3f215fae1e), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Làm việc/học/họp: vest đen, kính, gõ phím."
   },
   "chibi_office_eating": {
-   "file": "master/anim/chibi_office_eating_6f_384.png",
-   "webp": "webp/anim/chibi_office_eating_6f_384.webp",
-   "frames": 6,
-   "frame_size": 384,
-   "fps_suggest": 8,
+   "file": "master/anim/chibi_office_eating_8f_384.png",
+   "webp": "webp/anim/chibi_office_eating_8f_384.webp",
+   "frames": 8,
+   "frame_size": [
+    266,
+    448
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 341,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     341
+   "feet_baseline_y": 448,
+   "timeline_ms": [
+    [
+     0,
+     340
     ],
-    "head_cx_range_px": 0.0
-   },
-   "accessory_overlays": {
-    "glasses": "master/accessories/overlay_glasses_office_eating_6f_384.png"
+    [
+     1,
+     120
+    ],
+    [
+     2,
+     110
+    ],
+    [
+     3,
+     130
+    ],
+    [
+     4,
+     420
+    ],
+    [
+     5,
+     220
+    ],
+    [
+     6,
+     180
+    ],
+    [
+     5,
+     220
+    ],
+    [
+     6,
+     180
+    ],
+    [
+     5,
+     300
+    ],
+    [
+     7,
+     260
+    ]
+   ],
+   "loop_ms": 2480,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
    },
    "accessory_anchors_per_frame": [
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
     }
    ],
-   "beret_variant": "chibi_office_eating_beret"
-  },
-  "chibi_office_eating_beret": {
-   "file": "master/anim/chibi_office_eating_beret_6f_384.png",
-   "webp": "webp/anim/chibi_office_eating_beret_6f_384.webp",
-   "frames": 6,
-   "frame_size": [
-    384,
-    448
-   ],
-   "fps_suggest": 8,
-   "loop": true,
-   "feet_baseline_y": 405,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     405
-    ],
-    "head_cx_range_px": 0.0
-   },
-   "headroom_top_px": 64,
-   "center_x": 190.5,
-   "base_animation": "chibi_office_eating",
-   "glasses_overlay": {
-    "file": "master/accessories/overlay_glasses_office_eating_6f_384.png",
-    "offset_y_px": 64,
-    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
-   },
-   "accessory_anchors_per_frame_offset_y": 64
+   "source": "Approved preview eating_v8.gif (sha256 825e5bb1eaaabecc2577a51b36e2e23af6c490e738cbdb16aaa448ad8270fc8b), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Trưa: ăn hộp cơm."
   },
   "chibi_office_nap": {
-   "file": "master/anim/chibi_office_nap_6f_384.png",
-   "webp": "webp/anim/chibi_office_nap_6f_384.webp",
-   "frames": 6,
-   "frame_size": 384,
-   "fps_suggest": 6,
+   "file": "master/anim/chibi_office_nap_28f_384.png",
+   "webp": "webp/anim/chibi_office_nap_28f_384.webp",
+   "frames": 28,
+   "frame_size": [
+    384,
+    445
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 341,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     341
+   "feet_baseline_y": 445,
+   "timeline_ms": [
+    [
+     0,
+     100
     ],
-    "head_cx_range_px": 0.0
-   },
-   "accessory_overlays": {
-    "glasses": "master/accessories/overlay_glasses_office_nap_6f_384.png"
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     4,
+     100
+    ],
+    [
+     5,
+     100
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     7,
+     100
+    ],
+    [
+     8,
+     100
+    ],
+    [
+     9,
+     100
+    ],
+    [
+     10,
+     100
+    ],
+    [
+     11,
+     100
+    ],
+    [
+     12,
+     100
+    ],
+    [
+     13,
+     100
+    ],
+    [
+     14,
+     100
+    ],
+    [
+     15,
+     100
+    ],
+    [
+     16,
+     100
+    ],
+    [
+     17,
+     100
+    ],
+    [
+     18,
+     100
+    ],
+    [
+     19,
+     100
+    ],
+    [
+     20,
+     100
+    ],
+    [
+     21,
+     100
+    ],
+    [
+     22,
+     100
+    ],
+    [
+     23,
+     100
+    ],
+    [
+     24,
+     100
+    ],
+    [
+     25,
+     100
+    ],
+    [
+     26,
+     100
+    ],
+    [
+     27,
+     100
+    ]
+   ],
+   "loop_ms": 2800,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
    },
    "accessory_anchors_per_frame": [
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
     },
     {
-     "eye_center": [
-      189.0,
-      110.0
-     ],
-     "scale": 1.0,
-     "match_score": 1.0,
-     "glasses_visible": true
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
     }
    ],
-   "beret_variant": "chibi_office_nap_beret"
+   "source": "Approved preview nap_v4.gif (sha256 aa18820666f70cde037f9cb331d88d6003290d4a6ea26a3b5df47bb1b78e4c2a), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Trưa: gục bàn ngủ."
   },
-  "chibi_office_nap_beret": {
-   "file": "master/anim/chibi_office_nap_beret_6f_384.png",
-   "webp": "webp/anim/chibi_office_nap_beret_6f_384.webp",
-   "frames": 6,
+  "chibi_default_drinking": {
+   "file": "master/anim/chibi_default_drinking_5f_384.png",
+   "webp": "webp/anim/chibi_default_drinking_5f_384.webp",
+   "frames": 5,
    "frame_size": [
-    384,
+    245,
     448
    ],
-   "fps_suggest": 6,
+   "grid_columns": 5,
+   "fps_suggest": 10,
    "loop": true,
-   "feet_baseline_y": 405,
-   "source": "Reposed from the existing chibi strip: face patches from blink/talk, desk props drawn in the same palette.",
-   "qa": {
-    "feet_y": [
-     405
+   "feet_baseline_y": 448,
+   "timeline_ms": [
+    [
+     0,
+     900
     ],
-    "head_cx_range_px": 0.0
+    [
+     1,
+     140
+    ],
+    [
+     2,
+     140
+    ],
+    [
+     3,
+     150
+    ],
+    [
+     4,
+     750
+    ],
+    [
+     3,
+     150
+    ],
+    [
+     2,
+     140
+    ],
+    [
+     1,
+     140
+    ],
+    [
+     0,
+     650
+    ],
+    [
+     1,
+     140
+    ],
+    [
+     2,
+     140
+    ],
+    [
+     3,
+     150
+    ],
+    [
+     4,
+     700
+    ],
+    [
+     3,
+     150
+    ],
+    [
+     2,
+     140
+    ],
+    [
+     1,
+     140
+    ]
+   ],
+   "loop_ms": 4720,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
    },
-   "headroom_top_px": 64,
-   "center_x": 190.5,
-   "base_animation": "chibi_office_nap",
-   "glasses_overlay": {
-    "file": "master/accessories/overlay_glasses_office_nap_6f_384.png",
-    "offset_y_px": 64,
-    "note": "Kính vẫn là overlay 384: vẽ ở y+64 trên strip beret (448)."
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview evening_v7.gif (sha256 0603dc338a1832606b6638ec79751de657c6cbabae48fa7bf17364dbacde1f91), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Tối: nâng cốc uống."
+  },
+  "chibi_pajama_sleeping": {
+   "file": "master/anim/chibi_pajama_sleeping_28f_384.png",
+   "webp": "webp/anim/chibi_pajama_sleeping_28f_384.webp",
+   "frames": 28,
+   "frame_size": [
+    384,
+    351
+   ],
+   "grid_columns": 8,
+   "fps_suggest": 10,
+   "loop": true,
+   "feet_baseline_y": 351,
+   "timeline_ms": [
+    [
+     0,
+     100
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     2,
+     100
+    ],
+    [
+     3,
+     100
+    ],
+    [
+     4,
+     100
+    ],
+    [
+     5,
+     100
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     7,
+     100
+    ],
+    [
+     8,
+     100
+    ],
+    [
+     9,
+     100
+    ],
+    [
+     10,
+     100
+    ],
+    [
+     11,
+     100
+    ],
+    [
+     12,
+     100
+    ],
+    [
+     13,
+     100
+    ],
+    [
+     14,
+     100
+    ],
+    [
+     15,
+     100
+    ],
+    [
+     16,
+     100
+    ],
+    [
+     17,
+     100
+    ],
+    [
+     18,
+     100
+    ],
+    [
+     19,
+     100
+    ],
+    [
+     20,
+     100
+    ],
+    [
+     21,
+     100
+    ],
+    [
+     22,
+     100
+    ],
+    [
+     23,
+     100
+    ],
+    [
+     24,
+     100
+    ],
+    [
+     25,
+     100
+    ],
+    [
+     26,
+     100
+    ],
+    [
+     27,
+     100
+    ]
+   ],
+   "loop_ms": 2800,
+   "floating_bubble_only": true,
+   "baked_accessories": {
+    "glasses": false,
+    "beret": false
    },
-   "accessory_anchors_per_frame_offset_y": 64
+   "accessory_anchors_per_frame": [
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    },
+    {
+     "glasses_visible": false
+    }
+   ],
+   "source": "Approved preview sleeping_v2.gif (sha256 087a0c198d76e4b9d611c6e3e3565da9e32e52ed4f7ec2b74eff1fba76df9a32), black background keyed to alpha, one Lanczos fit into 384x448.",
+   "note": "Đêm: ôm gối ngủ."
   }
  },
  "accessories": {

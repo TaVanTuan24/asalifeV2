@@ -31,8 +31,50 @@ object AsaSpritePlayback {
     }
 
     /**
+     * Cell shown at [elapsedMs] for a strip with a timeline: each step holds its
+     * own duration, then the loop starts again at step 0. No blending between cells.
+     * A strip without a timeline uses [frameIndex].
+     */
+    fun cellAt(strip: SpriteStrip, elapsedMs: Long): Int {
+        val cells = strip.timelineCells
+        val durations = strip.timelineMs
+        if (cells.isEmpty() || cells.size != durations.size) {
+            return frameIndex(elapsedMs, strip.frames, strip.fps, strip.loop)
+        }
+        val total = durations.sumOf { it.toLong().coerceAtLeast(1L) }
+        val safe = elapsedMs.coerceAtLeast(0L)
+        var position = if (strip.loop) safe % total else safe.coerceAtMost(total - 1)
+        for (step in cells.indices) {
+            val hold = durations[step].toLong().coerceAtLeast(1L)
+            if (position < hold) return cells[step]
+            position -= hold
+        }
+        return cells.last()
+    }
+
+    /**
+     * How long the current cell stays up, so the bubble redraws on each cell change
+     * instead of a fixed tick (a 125 ms tick would drop 40 ms typing cells).
+     * Strips without a timeline keep [DEFAULT_TICK_MS].
+     */
+    fun millisUntilNextCell(strip: SpriteStrip, elapsedMs: Long): Long {
+        val durations = strip.timelineMs
+        if (strip.timelineCells.isEmpty() || strip.timelineCells.size != durations.size) return DEFAULT_TICK_MS
+        val total = durations.sumOf { it.toLong().coerceAtLeast(1L) }
+        var position = elapsedMs.coerceAtLeast(0L) % total
+        for (duration in durations) {
+            val hold = duration.toLong().coerceAtLeast(1L)
+            if (position < hold) return (hold - position).coerceAtLeast(1L)
+            position -= hold
+        }
+        return 1L
+    }
+
+    const val DEFAULT_TICK_MS = 125L
+
+    /**
      * Home and shop reactions. The schedule bubble does not use this mapping;
-     * it plays [scheduleLayout] (sleepy, sleep, typing, eating, nap).
+     * it plays [scheduleLayout] (sleepy, sleep, typing, eating, nap, evening drink).
      * - idle rest: idle, with blink interleaved
      * - sleepy expression: blink, held on the closed-eye frame
      * - happy and tap: wave
@@ -98,7 +140,9 @@ object AsaSpritePlayback {
 
     /**
      * Floating-bubble schedule pose. One looping strip, glasses when [glasses] is set
-     * and the frame keeps them visible. Beret uses the baked beret strip.
+     * and the frame keeps them visible. Beret uses the baked beret strip when the pack
+     * has one. The approved schedule motions play their own timeline (per-cell holds),
+     * bake glasses only into typing, and show the first cell when motion is off.
      */
     fun scheduleLayout(
         outfit: AsaOutfitId,
@@ -110,7 +154,9 @@ object AsaSpritePlayback {
     ): CharacterLayout {
         val strip = AsaSpriteRegistry.strip(outfit, state, beret)
         val index = if (motionAllowed) {
-            frameIndex(elapsedMs.coerceAtLeast(0L), strip.frames, strip.fps, strip.loop)
+            cellAt(strip, elapsedMs.coerceAtLeast(0L))
+        } else if (strip.timelineCells.isNotEmpty()) {
+            strip.timelineCells.first()
         } else {
             stillFrame(state, strip.frames)
         }.coerceIn(0, strip.frames - 1)
@@ -134,7 +180,7 @@ object AsaSpritePlayback {
             AsaStripState.BLINK -> 2
             AsaStripState.SLEEPY -> 2
             AsaStripState.EATING -> 2
-            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP -> 0
+            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP, AsaStripState.DRINKING -> 0
         }
         return preferred.coerceIn(0, (frames - 1).coerceAtLeast(0))
     }

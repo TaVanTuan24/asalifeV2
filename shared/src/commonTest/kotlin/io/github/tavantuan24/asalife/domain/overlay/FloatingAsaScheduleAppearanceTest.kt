@@ -92,7 +92,7 @@ class FloatingAsaScheduleAppearanceTest {
     }
 
     @Test
-    fun eveningAfterLastWork_andMiddayGap_areCasualIdle() {
+    fun eveningAfterLastWork_andMiddayGap_areCasualDrinking() {
         val day = listOf(
             block(ScheduleCategory.WORK, hm(9), hm(12)),
             block(ScheduleCategory.WORK, hm(14), hm(17)),
@@ -101,11 +101,11 @@ class FloatingAsaScheduleAppearanceTest {
         val evening = resolve(hm(17), day, equippedGlasses = false)
         assertEquals(FloatingAsaSlot.EVENING, gap.slot)
         assertEquals(FloatingAsaOutfit.DEFAULT, gap.outfit)
-        assertEquals(FloatingAsaMotion.IDLE, gap.motion)
+        assertEquals(FloatingAsaMotion.DRINKING, gap.motion)
         assertFalse(gap.glassesForced)
         assertTrue(gap.wearGlasses)
         assertEquals(FloatingAsaSlot.EVENING, evening.slot)
-        assertEquals(FloatingAsaMotion.IDLE, evening.motion)
+        assertEquals(FloatingAsaMotion.DRINKING, evening.motion)
         assertFalse(evening.wearGlasses)
         assertEquals(FloatingAsaSlot.EVENING, resolve(hm(21, 59), day).slot)
     }
@@ -143,7 +143,7 @@ class FloatingAsaScheduleAppearanceTest {
         assertEquals(FloatingAsaMotion.TYPING, resolve(hm(13)).motion)
         assertEquals(FloatingAsaMotion.TYPING, resolve(hm(16, 59)).motion)
         val evening = resolve(hm(17))
-        assertEquals(FloatingAsaMotion.IDLE, evening.motion)
+        assertEquals(FloatingAsaMotion.DRINKING, evening.motion)
         assertEquals(FloatingAsaOutfit.DEFAULT, evening.outfit)
         assertFalse(evening.glassesForced)
     }
@@ -203,7 +203,7 @@ class FloatingAsaScheduleAppearanceTest {
         assertEquals(FloatingAsaSlot.EVENING, resolve(21 * 60 + 59).slot)
         assertEquals(FloatingAsaSlot.NIGHT, resolve(22 * 60).slot)
         val work = listOf(block(ScheduleCategory.STUDY, hm(8), hm(16)))
-        assertEquals(FloatingAsaMotion.IDLE, resolve(21 * 60 + 59, work).motion)
+        assertEquals(FloatingAsaMotion.DRINKING, resolve(21 * 60 + 59, work).motion)
         assertEquals(FloatingAsaMotion.SLEEPING, resolve(22 * 60, work).motion)
     }
 

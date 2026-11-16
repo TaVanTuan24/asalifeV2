@@ -136,6 +136,7 @@ fun AsaCharacter(
             drawLayout.frameIndex,
             drawLayout.strip.frameWidth,
             drawLayout.strip.frameHeight,
+            drawLayout.strip.columns,
             left,
             top,
             drawW,
@@ -155,6 +156,7 @@ fun AsaCharacter(
                 drawLayout.frameIndex.coerceAtMost(overlayStrip.frames - 1),
                 overlayStrip.frameWidth,
                 overlayStrip.frameHeight,
+                overlayStrip.columns,
                 left,
                 overlayTop,
                 drawW,
@@ -175,6 +177,7 @@ fun AsaCharacter(
                 fxIndex,
                 256,
                 256,
+                fxStrip.frames,
                 size.width - fxSize,
                 size.height * 0.08f,
                 fxSize,
@@ -238,7 +241,7 @@ fun AsaSpritePreview(
     val bitmap = rememberSprite(resourceName) {}
     Canvas(modifier) {
         val image = bitmap ?: return@Canvas
-        drawStrip(image, frameIndex, frameWidth, frameHeight, 0f, 0f, size.width, size.height, FilterQuality.None)
+        drawStrip(image, frameIndex, frameWidth, frameHeight, Int.MAX_VALUE, 0f, 0f, size.width, size.height, FilterQuality.None)
     }
 }
 
@@ -277,6 +280,7 @@ private fun DrawScope.drawStrip(
     frameIndex: Int,
     frameWidth: Int,
     frameHeight: Int,
+    columns: Int,
     left: Float,
     top: Float,
     drawW: Float,
@@ -284,9 +288,10 @@ private fun DrawScope.drawStrip(
     quality: FilterQuality,
 ) {
     val index = frameIndex.coerceAtLeast(0)
+    val perRow = columns.coerceAtLeast(1)
     drawImage(
         image = bitmap,
-        srcOffset = IntOffset(index * frameWidth, 0),
+        srcOffset = IntOffset((index % perRow) * frameWidth, (index / perRow) * frameHeight),
         srcSize = IntSize(frameWidth, frameHeight),
         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
         dstSize = IntSize(drawW.roundToInt().coerceAtLeast(1), drawH.roundToInt().coerceAtLeast(1)),

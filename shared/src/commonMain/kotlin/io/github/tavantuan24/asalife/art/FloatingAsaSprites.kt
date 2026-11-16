@@ -17,6 +17,7 @@ fun FloatingAsaMotion.toStripState(): AsaStripState = when (this) {
     FloatingAsaMotion.TYPING -> AsaStripState.TYPING
     FloatingAsaMotion.EATING -> AsaStripState.EATING
     FloatingAsaMotion.NAP -> AsaStripState.NAP
+    FloatingAsaMotion.DRINKING -> AsaStripState.DRINKING
 }
 
 fun FloatingAsaOutfit.assetKey(): String = when (this) {

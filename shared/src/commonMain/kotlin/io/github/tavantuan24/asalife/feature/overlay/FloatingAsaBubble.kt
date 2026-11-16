@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
+import io.github.tavantuan24.asalife.art.AsaSpritePlayback
+import io.github.tavantuan24.asalife.art.AsaSpriteRegistry
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.floatingBubbleOutfitAssetKey
 import io.github.tavantuan24.asalife.art.toOutfitId
@@ -52,13 +54,18 @@ fun FloatingAsaBubble(
     modifier: Modifier = Modifier,
 ) {
     var elapsed by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(motionAllowed) {
+    val scheduleStrip = appearance?.let {
+        AsaSpriteRegistry.strip(it.outfit.toOutfitId(), it.motion.toStripState(), it.wearBeret)
+    }
+    LaunchedEffect(motionAllowed, scheduleStrip) {
         elapsed = 0L
         if (!motionAllowed) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
         while (isActive) {
             elapsed = started.elapsedNow().inWholeMilliseconds
-            delay(125)
+            val wait = scheduleStrip?.let { AsaSpritePlayback.millisUntilNextCell(it, elapsed) }
+                ?: AsaSpritePlayback.DEFAULT_TICK_MS
+            delay(wait)
         }
     }
     if (line != null) {
