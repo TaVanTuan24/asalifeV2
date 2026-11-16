@@ -1,12 +1,10 @@
 package io.github.tavantuan24.asalife.asahome.engine
 
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class BridgeEnvelopeTest {
     @Test
@@ -33,31 +31,5 @@ class BridgeEnvelopeTest {
         assertEquals(DecodeResult.Rejected("missing_fields"), BridgeEnvelope.decode("""{"v":1,"type":"t"}"""))
         assertEquals(DecodeResult.Rejected("payload_not_object"), BridgeEnvelope.decode("""{"v":1,"id":"a","type":"t","payload":3}"""))
         assertEquals(DecodeResult.Rejected("too_large"), BridgeEnvelope.decode("x".repeat(BridgeEnvelope.MAX_WIRE_CHARS + 1)))
-    }
-
-    @Test
-    fun pocHandlerCompletesPingPong(): Unit = runBlocking {
-        var n = 0
-        val results = mutableListOf<PocResult>()
-        val handler = PocHostHandler(coinBalance = { 1234L }, onResult = { results += it }, newId = { "id-${n++}" })
-        val replies = handler.onEngineMessage(BridgeEnvelope("e-1", "engine.ready"))
-        assertEquals(listOf("host.hello", "host.ping"), replies.map { it.type })
-        assertEquals(JsonPrimitive(1234L), replies[0].payload["coins"])
-        val ping = replies[1]
-        // Same shape the GDScript client sends back (payload echoed, replyTo = ping id).
-        val pong = BridgeEnvelope("e-2", "engine.pong", ping.payload, replyTo = ping.id)
-        val ack = handler.onEngineMessage(pong)
-        assertEquals("host.ack", ack.single().type)
-        assertIs<PocResult.RoundTripOk>(results.single())
-    }
-
-    @Test
-    fun pocHandlerFlagsWrongNonce(): Unit = runBlocking {
-        var n = 0
-        val results = mutableListOf<PocResult>()
-        val handler = PocHostHandler(coinBalance = { null }, onResult = { results += it }, newId = { "id-${n++}" })
-        val ping = handler.onEngineMessage(BridgeEnvelope("e-1", "engine.ready"))[1]
-        handler.onEngineMessage(BridgeEnvelope("e-2", "engine.pong", JsonObject(mapOf("nonce" to JsonPrimitive("bad"))), ping.id))
-        assertTrue(results.single() is PocResult.Mismatch)
     }
 }

@@ -1,0 +1,261 @@
+package io.github.tavantuan24.asalife.asahome.bridge
+
+import io.github.tavantuan24.asalife.asahome.ApplyStyleResult
+import io.github.tavantuan24.asalife.asahome.AsaHomeFeature
+import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.data.LayoutChange
+import io.github.tavantuan24.asalife.asahome.data.SeedResult
+import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
+import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
+import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
+import io.github.tavantuan24.asalife.data.repository.seededDatabase
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Bridge host on a real Room v16 file database with the bundled catalog: the engine message stream of
+ * contract v1 (+ ADR-015) in, authoritative host messages out, and what ends up persisted.
+ */
+@OptIn(ExperimentalUuidApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], manifest = Config.NONE)
+class AsaHomeHostSessionTest {
+    private val fixture = FileDatabaseFixture()
+
+    @After
+    fun tearDown() = fixture.close()
+
+    private fun op() = Uuid.random().toString()
+
+    private class Env(val db: AsaLifeDatabase, val userId: String, val feature: AsaHomeFeature, val uiActions: MutableList<String>, val session: AsaHomeHostSession)
+
+    private suspend fun env(pending: String? = null): Env {
+        val (db, userId) = fixture.seededDatabase()
+        return env(db, userId, pending)
+    }
+
+    private fun env(db: AsaLifeDatabase, userId: String, pending: String? = null): Env {
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db)) { userId }
+        val ui = mutableListOf<String>()
+        var pendingId = pending
+        val session = feature.hostSession(
+            takePendingFurnitureId = { pendingId.also { pendingId = null } },
+            onUiAction = { action, _ -> ui += action },
+        )
+        return Env(db, userId, feature, ui, session)
+    }
+
+    private suspend fun Env.send(type: String, payload: JsonObject = JsonObject(emptyMap())) =
+        session.onEngineMessage(type, "e-${type.hashCode()}", payload)
+
+    private suspend fun Env.ready(): List<HostMessage> = send("engine.ready", buildJsonObject { put("engine", "godot") })
+
+    private fun place(op: String, base: Long, furnitureId: String, x: Int, y: Int, rotation: Int = 0, parentId: String? = null) = buildJsonObject {
+        put("operationId", op)
+        put("baseRevision", base)
+        put("furnitureId", furnitureId)
+        put("roomId", "starter_main")
+        put("pos", buildJsonObject { put("x", x); put("y", y) })
+        put("rotation", rotation)
+        if (parentId != null) put("parentId", parentId)
+    }
+
+    private fun JsonObject.long(key: String) = getValue(key).jsonPrimitive.long
+
+    @Test
+    fun engineReady_answersHelloThenAuthoritativeSceneLoadOfTheSeededStarterRoom() = runBlocking<Unit> {
+        val e = env()
+        val out = e.ready()
+        assertEquals(listOf("host.hello", "scene.load"), out.map { it.type })
+        assertEquals("e-${"engine.ready".hashCode()}", out[0].replyTo)
+        assertEquals(1, out[0].payload.getValue("protocol").jsonPrimitive.int)
+        assertEquals("kotlin", out[0].payload.getValue("authoritative").jsonPrimitive.content)
+        assertNull(out[0].payload["coins"], "engine gets no wallet data")
+        val load = out[1].payload
+        assertEquals("starter_room", load.getValue("houseId").jsonPrimitive.content)
+        assertEquals("starter_main", load.getValue("activeRoomId").jsonPrimitive.content)
+        val room = load.getValue("rooms").jsonArray.single().jsonObject
+        assertEquals(6, room.getValue("size").jsonObject.getValue("w").jsonPrimitive.int)
+        assertEquals("wall_dots_pink", room.getValue("wallStyleId").jsonPrimitive.content)
+        val catalog = load.getValue("catalog").jsonArray.map { it.jsonObject }
+        assertEquals(AsaHomeCatalog.default.furniture.map { it.id }.toSet(), catalog.map { it.getValue("furnitureId").jsonPrimitive.content }.toSet())
+        val desk = catalog.first { it.getValue("furnitureId").jsonPrimitive.content == "desk_wood" }
+        assertTrue(desk.getValue("hasSurface").jsonPrimitive.boolean, "ADR-015 hasSurface")
+        val wallLamp = catalog.first { it.getValue("furnitureId").jsonPrimitive.content == "lamp_wall" }
+        assertEquals(listOf(0, 1), wallLamp.getValue("rotations").jsonArray.map { it.jsonPrimitive.int })
+        assertEquals(0, load.getValue("placements").jsonArray.size)
+        assertIs<SeedResult.Ready>(e.feature.ensureReady())
+    }
+
+    @Test
+    fun placeMoveRemove_areValidatedByKotlin_answeredWithResultAndPatch_andPersistAcrossRestart() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        assertTrue(e.feature.furniture.grantFree(e.userId, "test", mapOf("bed_single_pink" to 1L, "desk_wood" to 1L, "plant_small_a" to 1L)))
+        var rev = e.feature.home.state(e.userId)!!.layoutRevision
+
+        val bedOp = op()
+        val placed = e.send("request.place", place(bedOp, rev, "bed_single_pink", 1, 0))
+        assertEquals(listOf("request.result", "scene.patch"), placed.map { it.type })
+        assertTrue(placed[0].payload.getValue("accepted").jsonPrimitive.boolean)
+        assertEquals(bedOp, placed[0].payload.getValue("operationId").jsonPrimitive.content)
+        val patch = placed[1].payload
+        assertEquals(rev + 1, patch.long("revision"))
+        val bedId = patch.getValue("upserts").jsonArray.single().jsonObject.getValue("placementId").jsonPrimitive.content
+        rev += 1
+
+        // stale base revision: rejected, no patch, nothing written
+        val stale = e.send("request.place", place(op(), rev - 1, "desk_wood", 4, 0))
+        assertEquals(listOf("request.result"), stale.map { it.type })
+        assertEquals("stale_revision", stale[0].payload.getValue("reason").jsonPrimitive.content)
+
+        // collision with the bed
+        val clash = e.send("request.place", place(op(), rev, "desk_wood", 1, 0))
+        assertFalse(clash[0].payload.getValue("accepted").jsonPrimitive.boolean)
+        assertEquals("collision", clash[0].payload.getValue("reason").jsonPrimitive.content)
+
+        // desk + plant on it: parentId (ADR-015) maps to parentPlacementId
+        val desk = e.send("request.place", place(op(), rev, "desk_wood", 4, 0))
+        assertTrue(desk[0].payload.getValue("accepted").jsonPrimitive.boolean, desk[0].payload.toString())
+        rev += 1
+        val deskId = desk[1].payload.getValue("upserts").jsonArray.single().jsonObject.getValue("placementId").jsonPrimitive.content
+        val plant = e.send("request.place", place(op(), rev, "plant_small_a", 4, 0, parentId = deskId))
+        assertTrue(plant[0].payload.getValue("accepted").jsonPrimitive.boolean, plant[0].payload.toString())
+        rev += 1
+        val plantDto = plant[1].payload.getValue("upserts").jsonArray.single().jsonObject
+        assertEquals(deskId, plantDto.getValue("parentId").jsonPrimitive.content)
+        assertEquals("SURFACE", plantDto.getValue("layer").jsonPrimitive.content)
+
+        // move the bed (rotation 2 is in its mask), then remove it
+        val move = e.send(
+            "request.move",
+            buildJsonObject {
+                put("operationId", op()); put("baseRevision", rev); put("placementId", bedId)
+                put("pos", buildJsonObject { put("x", 1); put("y", 2) }); put("rotation", 0)
+            },
+        )
+        assertTrue(move[0].payload.getValue("accepted").jsonPrimitive.boolean, move[0].payload.toString())
+        rev += 1
+
+        // restart: a new database instance on the same file and a new session see the same layout
+        e.db.close()
+        val reopened = fixture.open()
+        val e2 = env(reopened, e.userId)
+        val load = e2.ready()[1].payload
+        assertEquals(rev, load.long("revision"))
+        val pls = load.getValue("placements").jsonArray.map { it.jsonObject }
+        assertEquals(3, pls.size)
+        val bed = pls.first { it.getValue("placementId").jsonPrimitive.content == bedId }
+        assertEquals(1 to 2, bed.getValue("pos").jsonObject.let { it.getValue("x").jsonPrimitive.int to it.getValue("y").jsonPrimitive.int })
+        assertEquals(deskId, pls.first { it.getValue("furnitureId").jsonPrimitive.content == "plant_small_a" }.getValue("parentId").jsonPrimitive.content)
+
+        val removed = e2.send("request.remove", buildJsonObject { put("operationId", op()); put("baseRevision", rev); put("placementId", deskId) })
+        assertTrue(removed[0].payload.getValue("accepted").jsonPrimitive.boolean)
+        val removals = removed[1].payload.getValue("removals").jsonArray.map { it.jsonPrimitive.content }.toSet()
+        assertTrue(deskId in removals, "desk removed; its SURFACE child goes back too (ADR-012): $removals")
+        assertTrue(e2.feature.integrityCheck().isEmpty(), e2.feature.integrityCheck().toString())
+    }
+
+    @Test
+    fun malformedRequest_isRejectedAsInvalidOperation_andResyncReturnsSceneLoad() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        val bad = e.send("request.place", buildJsonObject { put("operationId", op()); put("furnitureId", "bed_single_pink") })
+        assertEquals("invalid_operation", bad.single().payload.getValue("reason").jsonPrimitive.content)
+        assertEquals("malformed_request", bad.single().payload.getValue("detail").jsonPrimitive.content)
+        assertEquals(listOf("scene.load"), e.send("request.resync", buildJsonObject { put("reason", "revision_gap") }).map { it.type })
+        assertEquals(emptyList(), e.send("event.perf", buildJsonObject { put("fps", 60) }))
+    }
+
+    @Test
+    fun parentId_decodesToParentPlacementId_andBlankMeansNone() {
+        val withParent = AsaHomeHostSession.decodeChange("request.place", place("op", 3, "laptop", 1, 1, parentId = "p-desk"))
+        assertEquals("p-desk", assertIs<LayoutChange.Place>(withParent).parentPlacementId)
+        val blank = AsaHomeHostSession.decodeChange("request.place", place("op", 3, "laptop", 1, 1, parentId = ""))
+        assertNull(assertIs<LayoutChange.Place>(blank).parentPlacementId)
+        assertNull(AsaHomeHostSession.decodeChange("request.move", buildJsonObject { put("operationId", "x") }))
+    }
+
+    @Test
+    fun openInventory_sendsEditModeWithStoredCounts_refreshedAfterAPlace_andShopGoesToTheApp() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        e.feature.furniture.grantFree(e.userId, "test", mapOf("chair_cushion_pink" to 2L))
+        val open = e.send("event.ui", buildJsonObject { put("action", "OPEN_INVENTORY"); put("category", "FURNITURE") })
+        val mode = open.single()
+        assertEquals("edit.mode", mode.type)
+        assertTrue(mode.payload.getValue("enabled").jsonPrimitive.boolean)
+        val inv = mode.payload.getValue("inventory").jsonArray.single().jsonObject
+        assertEquals("chair_cushion_pink", inv.getValue("furnitureId").jsonPrimitive.content)
+        assertEquals(2, inv.getValue("available").jsonPrimitive.int)
+
+        val rev = e.feature.home.state(e.userId)!!.layoutRevision
+        val out = e.send("request.place", place(op(), rev, "chair_cushion_pink", 2, 2))
+        assertEquals(listOf("request.result", "scene.patch", "edit.mode"), out.map { it.type })
+        assertEquals(1, out[2].payload.getValue("inventory").jsonArray.single().jsonObject.getValue("available").jsonPrimitive.int)
+
+        assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "OPEN_SHOP") }))
+        assertEquals(listOf("OPEN_SHOP"), e.uiActions)
+    }
+
+    @Test
+    fun pendingFurniture_fromComposeInventory_opensThePlaceGhostAfterTheFirstLoadOnly() = runBlocking<Unit> {
+        val e = env(pending = "rug_doormat")
+        val first = e.ready()
+        assertEquals(listOf("host.hello", "scene.load", "edit.mode"), first.map { it.type })
+        assertEquals("rug_doormat", first[2].payload.getValue("pendingFurnitureId").jsonPrimitive.content)
+        assertEquals(listOf("host.hello", "scene.load"), e.ready().map { it.type })
+    }
+
+    @Test
+    fun asaState_isPersistedOnlyAsRoomPosFacing_andComesBackInSceneLoad() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        e.send(
+            "event.asa_state",
+            buildJsonObject {
+                put("roomId", "starter_main"); put("pos", buildJsonObject { put("x", 3); put("y", 2) }); put("facing", "W")
+                put("anim", "walk"); put("reachable", true)
+            },
+        )
+        val state = assertNotNull(e.feature.home.state(e.userId))
+        assertEquals(listOf<Any?>("starter_main", 3, 2, "W"), listOf(state.asaRoomId, state.asaX, state.asaY, state.asaFacing))
+        val asa = e.ready()[1].payload.getValue("asa").jsonObject
+        assertEquals(JsonPrimitive("W"), asa["facing"])
+        assertEquals(3, asa.getValue("pos").jsonObject.getValue("x").jsonPrimitive.int)
+    }
+
+    @Test
+    fun applyStyle_allowsUnlockedStyles_andRefusesLockedOnes() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        assertEquals(ApplyStyleResult.Applied, e.feature.applyStyle(e.userId, "starter_room", "starter_main", "wall_plain_cream"))
+        assertEquals(ApplyStyleResult.StyleLocked, e.feature.applyStyle(e.userId, "starter_room", "starter_main", "wall_brick_peach"))
+        assertEquals(ApplyStyleResult.HouseNotOwned, e.feature.applyStyle(e.userId, "dream_villa", "villa_living", "wall_plain_cream"))
+        val room = e.ready()[1].payload.getValue("rooms").jsonArray.single().jsonObject
+        assertEquals("wall_plain_cream", room.getValue("wallStyleId").jsonPrimitive.content)
+        assertEquals("floor_wood_cream", room.getValue("floorStyleId").jsonPrimitive.content)
+    }
+}

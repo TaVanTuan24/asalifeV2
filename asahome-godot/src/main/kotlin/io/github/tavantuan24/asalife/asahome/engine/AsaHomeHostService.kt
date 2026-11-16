@@ -9,13 +9,13 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.util.Log
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Main-process end of the bridge. The engine process binds here; every engine
@@ -25,6 +25,7 @@ class AsaHomeHostService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
+    private val ordered = Mutex()
 
     private val incoming = Messenger(
         object : Handler(Looper.getMainLooper()) {
@@ -39,11 +40,12 @@ class AsaHomeHostService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        handler = handlerFactory?.invoke(this) ?: PocHostHandler(
-            coinBalance = { null },
-            onResult = ::report,
-            newId = { UUID.randomUUID().toString() },
-        )
+        // The app installs the real handler (AsaHomeEngineEntry). Without it the engine gets no
+        // scene and stays on its empty state; nothing is ever written.
+        handler = handlerFactory?.invoke(this) ?: AsaHomeHostHandler { envelope ->
+            Log.w(TAG, "no host handler installed; ignoring ${envelope.type}")
+            emptyList()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder = incoming.binder
@@ -51,9 +53,13 @@ class AsaHomeHostService : Service() {
     private fun onEngineJson(json: String) {
         when (val decoded = BridgeEnvelope.decode(json)) {
             is DecodeResult.Rejected -> Log.w(TAG, "rejected engine message: ${decoded.code}")
+            // One engine message at a time, in arrival order, so replies (request.result → scene.patch)
+            // never interleave with a later request or resync.
             is DecodeResult.Ok -> scope.launch {
-                Log.i(TAG, "engine -> ${decoded.envelope.type}")
-                handler.onEngineMessage(decoded.envelope).forEach { send(it) }
+                ordered.withLock {
+                    Log.i(TAG, "engine -> ${decoded.envelope.type}")
+                    handler.onEngineMessage(decoded.envelope).forEach { send(it) }
+                }
             }
         }
     }
@@ -72,26 +78,11 @@ class AsaHomeHostService : Service() {
         super.onDestroy()
     }
 
-    fun report(result: PocResult) {
-        lastResult = result
-        Log.i(TAG, "PoC result: $result")
-        val text = when (result) {
-            is PocResult.RoundTripOk -> "AsaHome PoC: Kotlin ↔ Godot OK (${result.millis} ms)"
-            is PocResult.Mismatch -> "AsaHome PoC: reply mismatch"
-            is PocResult.EngineError -> "AsaHome PoC: engine error ${result.detail}"
-        }
-        Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
-    }
-
     companion object {
-        const val TAG = "AsaHomePoC"
+        const val TAG = "AsaHomeHost"
 
-        /** Set by the app (main process) to supply a real handler, e.g. one that reads the coin balance. */
+        /** Set by the app (main process) to supply the real handler (AsaHomeHostSession on Room). */
         @Volatile
         var handlerFactory: ((AsaHomeHostService) -> AsaHomeHostHandler)? = null
-
-        @Volatile
-        var lastResult: PocResult? = null
-            private set
     }
 }
