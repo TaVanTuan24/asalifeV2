@@ -31,16 +31,63 @@ object AsaSpritePlayback {
     }
 
     /**
-     * Strip mapping. The pack has idle, blink, talking, wave, celebrate, and walk.
-     * There is no happy, sleepy, or eating strip.
+     * Cell shown at [elapsedMs] for a strip with a timeline: each step holds its
+     * own duration, then the loop starts again at step 0. No blending between cells.
+     * A strip without a timeline uses [frameIndex].
+     */
+    fun cellAt(strip: SpriteStrip, elapsedMs: Long): Int {
+        val cells = strip.timelineCells
+        val durations = strip.timelineMs
+        if (cells.isEmpty() || cells.size != durations.size) {
+            return frameIndex(elapsedMs, strip.frames, strip.fps, strip.loop)
+        }
+        val total = durations.sumOf { it.toLong().coerceAtLeast(1L) }
+        val safe = elapsedMs.coerceAtLeast(0L)
+        var position = if (strip.loop) safe % total else safe.coerceAtMost(total - 1)
+        for (step in cells.indices) {
+            val hold = durations[step].toLong().coerceAtLeast(1L)
+            if (position < hold) return cells[step]
+            position -= hold
+        }
+        return cells.last()
+    }
+
+    /**
+     * How long the current cell stays up, so the bubble redraws on each cell change
+     * instead of a fixed tick (a 125 ms tick would drop 40 ms typing cells).
+     * Strips without a timeline, and a one-shot strip that has finished, keep [DEFAULT_TICK_MS].
+     */
+    fun millisUntilNextCell(strip: SpriteStrip, elapsedMs: Long): Long {
+        val durations = strip.timelineMs
+        if (strip.timelineCells.isEmpty() || strip.timelineCells.size != durations.size) return DEFAULT_TICK_MS
+        val total = timelineMs(strip)
+        val safe = elapsedMs.coerceAtLeast(0L)
+        if (!strip.loop && safe >= total) return DEFAULT_TICK_MS
+        var position = if (strip.loop) safe % total else safe
+        for (duration in durations) {
+            val hold = duration.toLong().coerceAtLeast(1L)
+            if (position < hold) return (hold - position).coerceAtLeast(1L)
+            position -= hold
+        }
+        return 1L
+    }
+
+    const val DEFAULT_TICK_MS = 125L
+
+    /** Length of one pass through a timeline strip, 0 when it has none. */
+    fun timelineMs(strip: SpriteStrip): Long = strip.timelineMs.sumOf { it.toLong().coerceAtLeast(1L) }
+
+    /**
+     * Home and shop reactions. The schedule bubble does not use this mapping;
+     * it plays [scheduleLayout] (sleepy, sleep, typing, eating, nap, evening drink).
      * - idle rest: idle, with blink interleaved
-     * - sleepy: blink, held on the closed-eye frame
+     * - sleepy expression: blink, held on the closed-eye frame
      * - happy and tap: wave
      * - talking: talking
      * - celebrating and purchase: celebrate
-     * - eating: the talking strip, but only the chew visemes (closed and O).
+     * - eating reaction: the talking strip, but only the chew visemes (closed and O).
      *   Talking's still pose is the E smile, so eating must not hold that frame.
-     *   Hearts play on top. The pack has no separate eating strip.
+     *   Hearts play on top.
      * A frozen frame uses a pose that is visibly that strip (open mouth, raised arm, jump),
      * not the neutral first frame. Eating holds the round O mouth.
      */
@@ -96,13 +143,50 @@ object AsaSpritePlayback {
         )
     }
 
+    /**
+     * Floating-bubble schedule pose. One looping strip, glasses when [glasses] is set
+     * and the frame keeps them visible. Beret uses the baked beret strip when the pack
+     * has one. The approved schedule motions play their own timeline (per-cell holds),
+     * bake glasses only into typing, and show the first cell when motion is off.
+     */
+    fun scheduleLayout(
+        outfit: AsaOutfitId,
+        state: AsaStripState,
+        beret: Boolean,
+        glasses: Boolean,
+        elapsedMs: Long,
+        motionAllowed: Boolean,
+    ): CharacterLayout {
+        val strip = AsaSpriteRegistry.strip(outfit, state, beret)
+        val index = if (motionAllowed) {
+            cellAt(strip, elapsedMs.coerceAtLeast(0L))
+        } else if (strip.timelineCells.isNotEmpty()) {
+            strip.timelineCells.first()
+        } else {
+            stillFrame(state, strip.frames)
+        }.coerceIn(0, strip.frames - 1)
+        val visible = glasses && strip.glassesVisible.getOrElse(index) { false }
+        val overlay = if (visible) AsaSpriteRegistry.glassesOverlay(outfit, state) else null
+        return CharacterLayout(
+            strip = strip,
+            overlay = overlay,
+            overlayOffsetY = if (beret) AsaSpriteRegistry.BERET_GLASSES_OFFSET_Y else 0,
+            frameHeight = strip.frameHeight,
+            frameIndex = index,
+            glassesVisible = visible,
+        )
+    }
+
     fun stillFrame(state: AsaStripState, frames: Int): Int {
         val preferred = when (state) {
             AsaStripState.TALKING -> 2
             AsaStripState.WAVE -> 2
             AsaStripState.CELEBRATE -> 2
             AsaStripState.BLINK -> 2
-            AsaStripState.IDLE, AsaStripState.WALK -> 0
+            AsaStripState.SLEEPY -> 2
+            AsaStripState.EATING -> 2
+            AsaStripState.IDLE, AsaStripState.WALK, AsaStripState.TYPING, AsaStripState.SLEEPING, AsaStripState.NAP, AsaStripState.DRINKING,
+            AsaStripState.DRAG, AsaStripState.LAND -> 0
         }
         return preferred.coerceIn(0, (frames - 1).coerceAtLeast(0))
     }

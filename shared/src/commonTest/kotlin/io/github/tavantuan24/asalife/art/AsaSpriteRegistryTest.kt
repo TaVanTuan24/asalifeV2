@@ -7,10 +7,13 @@ import kotlin.test.assertTrue
 
 class AsaSpriteRegistryTest {
     @Test
-    fun thirtySixStrips_matchFrameCountsAndBeretGeometry() {
-        assertEquals(36, AsaSpriteRegistry.strips.size)
-        assertEquals(36, AsaSpriteRegistry.strips.map { it.id }.toSet().size)
-        val plain = AsaSpriteRegistry.strips.filter { !it.beret }
+    fun strips_matchFrameCountsAndBeretGeometry() {
+        assertEquals(48, AsaSpriteRegistry.strips.size)
+        assertEquals(48, AsaSpriteRegistry.strips.map { it.id }.toSet().size)
+        // The six floating schedule motions and six drag clips have their own cell size and timeline.
+        val scheduled = AsaSpriteRegistry.strips.filter { it.timelineCells.isNotEmpty() }
+        assertEquals(12, scheduled.size)
+        val plain = AsaSpriteRegistry.strips.filter { !it.beret && it.timelineCells.isEmpty() }
         val beret = AsaSpriteRegistry.strips.filter { it.beret }
         assertEquals(18, plain.size)
         assertEquals(18, beret.size)

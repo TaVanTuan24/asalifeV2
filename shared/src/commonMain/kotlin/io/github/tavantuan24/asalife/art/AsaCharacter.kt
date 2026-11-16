@@ -39,18 +39,49 @@ fun AsaCharacter(
     elapsedReader: () -> Long = { elapsedMillis },
     motionAllowed: Boolean = motionFrame != AsaMotionFrame.Still,
     phase: AsaReactionPhase = if (eatingAssetKey != null) AsaReactionPhase.EATING else AsaReactionPhase.REST,
+    scheduleOutfit: AsaOutfitId? = null,
+    scheduleState: AsaStripState? = null,
+    scheduleBeret: Boolean = false,
+    scheduleGlasses: Boolean = false,
 ) {
+    fun layoutAt(elapsed: Long): CharacterLayout {
+        val forcedOutfit = scheduleOutfit
+        val forcedState = scheduleState
+        return if (forcedOutfit != null && forcedState != null) {
+            AsaSpritePlayback.scheduleLayout(
+                outfit = forcedOutfit,
+                state = forcedState,
+                beret = scheduleBeret,
+                glasses = scheduleGlasses,
+                elapsedMs = elapsed,
+                motionAllowed = motionAllowed,
+            )
+        } else {
+            AsaSpritePlayback.layout(
+                outfitAssetKey = outfitAssetKey,
+                headwearAssetKey = accessoryAssetKey,
+                eyewearAssetKey = eyewearAssetKey,
+                expression = expression,
+                phase = phase,
+                elapsedMs = elapsed,
+                motionAllowed = motionAllowed,
+            )
+        }
+    }
     var ready by remember { mutableIntStateOf(0) }
-    val steady = remember(outfitAssetKey, accessoryAssetKey, eyewearAssetKey, expression, phase, motionAllowed) {
-        AsaSpritePlayback.layout(
-            outfitAssetKey = outfitAssetKey,
-            headwearAssetKey = accessoryAssetKey,
-            eyewearAssetKey = eyewearAssetKey,
-            expression = expression,
-            phase = phase,
-            elapsedMs = 0L,
-            motionAllowed = motionAllowed,
-        )
+    val steady = remember(
+        outfitAssetKey,
+        accessoryAssetKey,
+        eyewearAssetKey,
+        expression,
+        phase,
+        motionAllowed,
+        scheduleOutfit,
+        scheduleState,
+        scheduleBeret,
+        scheduleGlasses,
+    ) {
+        layoutAt(0L)
     }
     val body = rememberSprite(steady.strip.resourceName) { ready++ }
     val overlayName = steady.overlay?.resourceName
@@ -72,15 +103,7 @@ fun AsaCharacter(
     Canvas(modifier.then(semanticsModifier)) {
         if (ready < 0) return@Canvas
         val elapsed = if (motionAllowed) elapsedReader() else 0L
-        val layout = AsaSpritePlayback.layout(
-            outfitAssetKey = outfitAssetKey,
-            headwearAssetKey = accessoryAssetKey,
-            eyewearAssetKey = eyewearAssetKey,
-            expression = expression,
-            phase = phase,
-            elapsedMs = elapsed,
-            motionAllowed = motionAllowed,
-        )
+        val layout = layoutAt(elapsed)
         val freshBody = SpriteImageCache.peek(layout.strip.resourceName)
         val drawLayout: CharacterLayout
         val drawnBody: ImageBitmap
@@ -113,6 +136,7 @@ fun AsaCharacter(
             drawLayout.frameIndex,
             drawLayout.strip.frameWidth,
             drawLayout.strip.frameHeight,
+            drawLayout.strip.columns,
             left,
             top,
             drawW,
@@ -132,6 +156,7 @@ fun AsaCharacter(
                 drawLayout.frameIndex.coerceAtMost(overlayStrip.frames - 1),
                 overlayStrip.frameWidth,
                 overlayStrip.frameHeight,
+                overlayStrip.columns,
                 left,
                 overlayTop,
                 drawW,
@@ -152,6 +177,7 @@ fun AsaCharacter(
                 fxIndex,
                 256,
                 256,
+                fxStrip.frames,
                 size.width - fxSize,
                 size.height * 0.08f,
                 fxSize,
@@ -215,7 +241,7 @@ fun AsaSpritePreview(
     val bitmap = rememberSprite(resourceName) {}
     Canvas(modifier) {
         val image = bitmap ?: return@Canvas
-        drawStrip(image, frameIndex, frameWidth, frameHeight, 0f, 0f, size.width, size.height, FilterQuality.None)
+        drawStrip(image, frameIndex, frameWidth, frameHeight, Int.MAX_VALUE, 0f, 0f, size.width, size.height, FilterQuality.None)
     }
 }
 
@@ -254,6 +280,7 @@ private fun DrawScope.drawStrip(
     frameIndex: Int,
     frameWidth: Int,
     frameHeight: Int,
+    columns: Int,
     left: Float,
     top: Float,
     drawW: Float,
@@ -261,9 +288,10 @@ private fun DrawScope.drawStrip(
     quality: FilterQuality,
 ) {
     val index = frameIndex.coerceAtLeast(0)
+    val perRow = columns.coerceAtLeast(1)
     drawImage(
         image = bitmap,
-        srcOffset = IntOffset(index * frameWidth, 0),
+        srcOffset = IntOffset((index % perRow) * frameWidth, (index / perRow) * frameHeight),
         srcSize = IntSize(frameWidth, frameHeight),
         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
         dstSize = IntSize(drawW.roundToInt().coerceAtLeast(1), drawH.roundToInt().coerceAtLeast(1)),
