@@ -1,0 +1,110 @@
+## Asa sprite-sheet abstraction (spec: docs/asahome/ASAHOME_ASA_SPRITE_SPEC.md).
+## Clips are keyed by outfit + state + facing: "<state>_<F>", state in idle|walk|sleep|sit|read,
+## F in E|S|W|N (ADR-014 letters = the direction Asa's body faces). Each clip is one horizontal
+## strip of `frames` cells of `cell` px; the feet ground point is `footAnchor` inside a cell.
+## No art ships with the engine: without a descriptor every lookup misses and AsaCharacter draws
+## its neutral placeholder. Never mirrors a facing (mirroring swaps Asa's hair clip to the wrong side).
+class_name AsaSpriteSet
+extends RefCounted
+
+const SPEC := "asahome-asa-sheets/1"
+const DEFAULT_PATH := "res://assets/asa/asa_sheets.json"
+const STATES := ["idle", "walk", "sleep", "sit", "read"]
+const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0}
+
+var ok := false
+var error := ""
+var source := ""
+var cell := Vector2i(144, 144)
+var foot := Vector2(72, 128)
+var display_scale := 1.0
+## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i}
+var outfits := {}
+
+static func outfit_key(o: String) -> String:
+	var k := o.to_lower()
+	return k if k != "" else "default"
+
+static func clip_key(state: String, facing: String) -> String:
+	return "%s_%s" % [state.to_lower(), facing]
+
+## Loads a descriptor JSON; textures are resolved relative to it. res:// files load as imported
+## resources when available, any other path (or a non-imported file) through Image.load_from_file.
+static func load_descriptor(path := DEFAULT_PATH) -> AsaSpriteSet:
+	var ss := AsaSpriteSet.new()
+	ss.source = path
+	if not FileAccess.file_exists(path):
+		ss.error = "missing"
+		return ss
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		ss.error = "invalid_json"
+		return ss
+	ss.apply(data, path.get_base_dir())
+	return ss
+
+func apply(data: Dictionary, base_dir: String) -> void:
+	if str(data.get("spec", "")) != SPEC:
+		error = "unsupported_spec"
+		return
+	cell = Iso.parse_size(data.get("cell"), cell)
+	var fa = data.get("footAnchor", [foot.x, foot.y])
+	foot = Vector2(float(fa[0]), float(fa[1]))
+	display_scale = float(data.get("displayScale", 1.0))
+	var src = data.get("outfits", {})
+	if typeof(src) != TYPE_DICTIONARY:
+		error = "invalid_outfits"
+		return
+	for o in src:
+		var clips := {}
+		for key in src[o]:
+			var c: Dictionary = src[o][key]
+			var st := str(key).get_slice("_", 0)
+			var tex := _load_texture(base_dir.path_join(str(c.get("file", ""))))
+			if tex == null:
+				continue
+			var frames := maxi(1, int(c.get("frames", 1)))
+			var ccell := Iso.parse_size(c.get("cell"), cell)
+			var an = c.get("footAnchor", null)
+			clips[str(key)] = {"texture": tex, "frames": frames,
+				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", true)),
+				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
+		outfits[outfit_key(str(o))] = clips
+	ok = not outfits.is_empty()
+	if not ok:
+		error = "no_clips"
+
+static func _load_texture(path: String) -> Texture2D:
+	if path.begins_with("res://") and ResourceLoader.exists(path):
+		var r = load(path)
+		if r is Texture2D:
+			return r
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	if img == null or img.is_empty():
+		return null
+	return ImageTexture.create_from_image(img)
+
+## Clip lookup with fallbacks: outfit state_F -> default state_F -> outfit idle_F -> default idle_F.
+## Returns {} when nothing matches (caller draws the placeholder).
+func clip(outfit: String, state: String, facing: String) -> Dictionary:
+	var o := outfit_key(outfit)
+	for k in [clip_key(state, facing), clip_key("idle", facing)]:
+		for oo in [o, "default"]:
+			var clips: Dictionary = outfits.get(oo, {})
+			if clips.has(k):
+				return clips[k]
+	return {}
+
+## Frame index for an animation time `t` (seconds). Non-looping clips hold the last frame.
+static func frame_index(c: Dictionary, t: float) -> int:
+	if c.is_empty():
+		return 0
+	var n: int = c["frames"]
+	var i := int(floor(t * float(c["fps"])))
+	return posmod(i, n) if c["loop"] else mini(i, n - 1)
+
+static func frame_region(c: Dictionary, i: int) -> Rect2:
+	var cs: Vector2i = c["cell"]
+	return Rect2(Vector2(cs.x * i, 0), Vector2(cs))
