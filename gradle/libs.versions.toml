@@ -29,8 +29,14 @@ targetSdk = "36"
 minSdk = "26"
 # Cubism SDK for Java 5-r.5 (2026-06-04). Core is the local AAR, not a Maven coordinate.
 cubismJava = "5-r.5"
+# AsaHome engine PoC only (-Pasahome.godot=true). Official Godot Android library, MIT.
+godot = "4.7.2.stable"
+# Godot's AAR lists fragment as runtime-only; the host activity extends FragmentActivity.
+godotFragment = "1.8.6"
 
 [libraries]
+godot-android = { module = "org.godotengine:godot", version.ref = "godot" }
+godot-fragment = { module = "androidx.fragment:fragment", version.ref = "godotFragment" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }

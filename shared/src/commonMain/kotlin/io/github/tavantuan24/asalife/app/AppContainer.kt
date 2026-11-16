@@ -106,6 +106,8 @@ class AppContainer(
     val chatOnlineAvailable: Boolean = false,
     val appVersion: String = "",
     val amiVoice: AmiVoiceSettings? = null,
+    /** AsaHome engine entry. Null unless the build has the Godot PoC (-Pasahome.godot=true). */
+    val asaHomeLauncher: (() -> Unit)? = null,
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

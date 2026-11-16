@@ -244,6 +244,7 @@ class AndroidAppContainer(
         },
         chatOnlineAvailable = chatOnlineAvailable,
         appVersion = BuildConfig.VERSION_NAME,
+        asaHomeLauncher = io.github.tavantuan24.asalife.asahome.AsaHomePocEntry.launcher(context),
     )
 
     private val amiReleaseHandler = android.os.Handler(android.os.Looper.getMainLooper())

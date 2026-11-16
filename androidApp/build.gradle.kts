@@ -3,6 +3,8 @@ import java.util.Properties
 import java.util.zip.ZipFile
 
 val chatBackendUrl = resolveChatBackendUrl()
+// AsaHome Godot PoC switch (-Pasahome.godot=true). Off: no Godot code, no native lib, no APK change.
+val asaHomeGodot = providers.gradleProperty("asahome.godot").orNull == "true"
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -66,6 +68,12 @@ android {
         }
         release {
             buildConfigField("String", "CHAT_BACKEND_URL", "\"\"")
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            kotlin.srcDir(if (asaHomeGodot) "src/asahomeGodot/kotlin" else "src/asahomeOff/kotlin")
         }
     }
 
@@ -148,6 +156,9 @@ val live2dCoreAar = rootProject.file("third_party/live2d/CubismSdkForJava-5-r.5/
 dependencies {
     implementation(project(":shared"))
     implementation(project(":live2d-framework"))
+    if (asaHomeGodot) {
+        implementation(project(":asahome-godot"))
+    }
     implementation(files(live2dCoreAar))
     implementation(libs.activity.compose)
     implementation(libs.datetime)

@@ -27,5 +27,9 @@ if (!live2dCore.isFile) {
             "This build does not download Cubism Core.",
     )
 }
+// AsaHome Godot engine PoC. Off by default so normal builds, tests and APKs do not change.
+if (providers.gradleProperty("asahome.godot").orNull == "true") {
+    include(":asahome-godot")
+}
 include(":live2d-framework")
 project(":live2d-framework").projectDir = file("third_party/live2d/CubismJavaFramework/framework")

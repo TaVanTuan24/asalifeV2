@@ -622,6 +622,7 @@
     <string name="wp6_sent_scope_title">Khi trực tuyến, mỗi tin gửi gồm</string>
     <string name="wp6_delete_history">Xóa lịch sử trò chuyện</string>
     <string name="wp6_version">Phiên bản %1$s</string>
+    <string name="asahome_poc_open">Mở AsaHome (bản thử engine)</string>
     <string name="wp6_font_license">Phông chữ Be Vietnam Pro · Giấy phép SIL Open Font License 1.1.</string>
     <string name="wp6_saved_failed">Chưa lưu được. Mục đã trở về trạng thái trước.</string>
     <string name="wp7_consent_title">Cho Asa xuất hiện trên ứng dụng khác?</string>

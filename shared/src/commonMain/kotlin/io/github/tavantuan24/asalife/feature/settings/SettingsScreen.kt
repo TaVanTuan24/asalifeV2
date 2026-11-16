@@ -115,6 +115,7 @@ import io.github.tavantuan24.asalife.resources.wp6_theme_label
 import io.github.tavantuan24.asalife.resources.wp6_theme_light
 import io.github.tavantuan24.asalife.resources.wp6_theme_system
 import io.github.tavantuan24.asalife.resources.wp6_version
+import io.github.tavantuan24.asalife.resources.asahome_poc_open
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -294,6 +295,7 @@ fun SettingsScreen(
     onAmiFastDownload: () -> Unit = {},
     onAmiFastCancel: () -> Unit = {},
     onAmiFastDelete: () -> Unit = {},
+    onOpenAsaHome: (() -> Unit)? = null,
 ) {
     val backLabel = stringResource(Res.string.back)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("settings_root")) {
@@ -440,6 +442,12 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.testTag("settings_version"),
                     )
+                }
+                if (onOpenAsaHome != null) {
+                    TextButton(
+                        onClick = onOpenAsaHome,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("settings_asahome_poc"),
+                    ) { Text(stringResource(Res.string.asahome_poc_open)) }
                 }
                 Text(
                     stringResource(Res.string.settings_live2d_license_title),
