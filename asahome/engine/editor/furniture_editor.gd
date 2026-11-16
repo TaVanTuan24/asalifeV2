@@ -151,15 +151,15 @@ func _on_tile_tapped(tile: Vector2i, vp: Vector2) -> void:
 	if hud.blocks(vp) or not session.enabled or session.is_pending():
 		return
 	var g := room.viewport_to_grid(vp)
-	if session.has_ghost() and near_ghost(g):
-		return
 	var just_selected: bool = session.has_ghost() and session.ghost["mode"] == FurnitureEditorSession.MODE_MOVE \
 		and bool(session.validation.get("unchanged", false))
-	if pid != "" and (not session.has_ghost() or just_selected):
-		session.begin_move(pid)
+	if pid != "" and (not session.has_ghost() or (just_selected and pid != str(session.ghost["placementId"]))):
+		session.begin_move(pid)   # select another item (current selection was not moved yet)
+	elif session.has_ghost() and near_ghost(g):
+		return
 	elif session.has_ghost():
 		_grab = Vector2.ZERO
-		drag_to(Vector2(tile) + Vector2(0.5, 0.5) if session.ghost_layer() != "WALL" else g)
+		drag_to(Vector2(tile) if session.ghost_layer() != "WALL" else g)
 
 ## Long-press timer fired: pick the item up and keep dragging with the same finger.
 func pick_up(pid: String, vp: Vector2) -> bool:
