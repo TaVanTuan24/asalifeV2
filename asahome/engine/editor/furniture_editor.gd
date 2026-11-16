@@ -62,11 +62,10 @@ func setup(p_main: AsaHomeMain) -> void:
 	room.tile_tapped.connect(_on_tile_tapped)
 	_refresh_hud()
 
+## In-engine Sắp xếp/Xong toggle. Goes through AsaHomeMain.edit_mode_changed (same signal as host edit.mode)
+## so every layer agrees: the session enters/exits via its handler and AsaController (Agent 05) idles/ignores taps.
 func toggle_edit() -> void:
-	if session.enabled:
-		session.exit()
-	else:
-		session.enter()
+	main.edit_mode_changed.emit({"enabled": not session.enabled, "source": "engine"})
 
 # ---------------------------------------------------------------- bridge
 

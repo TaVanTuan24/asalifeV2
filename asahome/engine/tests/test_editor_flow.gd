@@ -157,8 +157,15 @@ func run(t) -> void:
 	t.check(not ui.is_empty() and ui["payload"]["action"] == "OPEN_INVENTORY", "+ Add -> event.ui OPEN_INVENTORY")
 	_push("edit.mode", {"enabled": false})
 	t.check(not s.enabled and not s.has_ghost() and not ed.hud.bar.visible and ed.hud.btn_toggle.text == ed.hud.strings.t("edit"), "edit.mode enabled:false exits")
+	var seen_modes := []
+	main.edit_mode_changed.connect(func(p): seen_modes.append(bool(p.get("enabled", false))))
 	ed.hud.btn_toggle.pressed.emit()
-	t.check(s.enabled, "Arrange toggle enters edit mode locally")
+	t.check(s.enabled and seen_modes == [true], "Arrange toggle enters edit mode via main.edit_mode_changed (Asa layer sees it)")
+	ed.hud.btn_toggle.pressed.emit()
+	t.check(not s.enabled and seen_modes == [true, false], "Done toggle exits via main.edit_mode_changed")
+	room.handle_tap(room.tile_to_viewport(Vector2i(1, 0)))
+	t.check(not s.has_ghost(), "outside edit mode the editor ignores taps (Asa interactions own them)")
+	ed.hud.btn_toggle.pressed.emit()
 	_push("edit.mode", {"enabled": true, "inventory": [{"furnitureId": "plant_potted", "available": 1}, {"furnitureId": "teddy_bear", "available": 0}]})
 	await t.process_frame
 	t.check(ed.hud.tray_scroll.visible and ed.hud.tray.get_child_count() == 2 and ed.hud.tray.get_child(1).disabled, "inventory tray from edit.mode.inventory (0 left = disabled)")

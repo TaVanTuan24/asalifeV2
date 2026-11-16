@@ -16,7 +16,7 @@ when the host answers with `request.result` + `scene.patch` (or a fresh `scene.l
 
 ## Touch UX
 
-- **Enter edit mode**: host `edit.mode{enabled:true}` or the in-engine **Sắp xếp** button (engine-local, no data change). **Xong** / `edit.mode{enabled:false}` exits and drops the ghost.
+- **Enter edit mode**: host `edit.mode{enabled:true}` or the in-engine **Sắp xếp** button (engine-local, no data change). **Xong** / `edit.mode{enabled:false}` exits and drops the ghost. The buttons re-emit `AsaHomeMain.edit_mode_changed({enabled, source:"engine"})`, the same signal the host message uses, so AsaController (Agent 05) idles and ignores taps in edit mode; outside edit mode the editor ignores taps/long-presses entirely (Asa interactions own them).
 - **From inventory**: host `edit.mode{enabled:true, pendingFurnitureId}` → ghost auto-placed at the valid tile nearest the room centre (WALL items: nearest back-wall slot). Optional `edit.mode.inventory:[{furnitureId, available}]` fills an in-engine tray; `+ Thêm đồ` sends `event.ui{action:"OPEN_INVENTORY", category:"FURNITURE"}` so the Android inventory can open.
 - **Pick up**: long-press (0.45 s, finger still within 14 px) on a placed item → ghost + drag with the same finger (`camera.claim_gesture()`), light haptic on mobile. Moving the finger before 0.45 s pans the camera instead; a second finger cancels (pinch always wins, scene API §7).
 - **Select**: tap a placed item (topmost: a laptop on a desk wins over the desk). Tapping another item while the selection is unchanged switches selection; tapping a free tile moves the ghost there.
@@ -64,5 +64,7 @@ Suites: `grid_rules` (HomeGridTest ported assert by assert + wire normalisation)
 Parity fixture: `asahome/contract/fixtures/home_grid_parity_v1.json` (55 checks + cells/rotateOffset/rotateFacing/interactionCells).
 Kotlin twin: `asahome/contract/kotlin/HomeGridParityTest.kt` → copy to `shared/src/androidHostTest/kotlin/io/github/tavantuan24/asalife/asahome/data/`
 once `HomeGrid` (agent/07) is on the integration branch, then `./gradlew :shared:testAndroidHostTest --tests '*HomeGridParityTest*'`.
+
+PCK: not committed by Agent 04 (binary; re-exported once at integration with `scripts/asahome-export-engine.sh`).
 
 Previews (real GL via xvfb): `res://tests/capture_editor_preview.gd -- --out=<dir>`.
