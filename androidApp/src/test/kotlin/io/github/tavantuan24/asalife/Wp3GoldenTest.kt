@@ -147,7 +147,7 @@ class Wp3GoldenTest {
     @Test fun fallbackAndReducedMotion_360_200_lightAndDark() {
         themes(Wp3Compact, 2f, "system_font", "top", null, AppTab.Today, systemFont = true) { HomeSample() }
         val failures = intArrayOf(0)
-        themes(Wp3Compact, 2f, "sprite_after_live2d_failure", "action", "home_chat", afterShow = {
+        themes(Wp3Compact, 2f, "sprite_after_live2d_failure", "action", null, afterShow = {
             composeRule.onAllNodesWithTag("live2d_fake_slot").assertCountEquals(0)
             kotlin.test.assertTrue(composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty())
             kotlin.test.assertTrue(failures[0] >= 1)

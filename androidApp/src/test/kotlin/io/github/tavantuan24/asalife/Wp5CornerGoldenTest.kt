@@ -293,8 +293,6 @@ class Wp5CornerGoldenTest {
         assertTrue(composeRule.onAllNodes(hasTestTag("live2d_fake_slot")).fetchSemanticsNodes().isEmpty())
         assertFalse(live2dCalls > 0)
         assertTrue(composeRule.onAllNodes(hasTestTag("asa_character")).fetchSemanticsNodes().isNotEmpty())
-        // Large text puts the character below the tasks; show the result itself.
-        composeRule.onNodeWithTag("home_character_region").performScrollTo()
         composeRule.captureWp5(v, d, s, "home_equipped", "result")
     }
 }

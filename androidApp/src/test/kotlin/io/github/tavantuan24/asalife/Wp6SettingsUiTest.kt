@@ -121,7 +121,7 @@ class Wp6SettingsUiTest {
 
     @Test
     fun themeChoice_appliesDarkAppWide() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_theme_DARK")
         composeRule.onNodeWithTag("settings_theme_SYSTEM").assertIsSelected()
@@ -202,7 +202,7 @@ class Wp6SettingsUiTest {
 
     @Test
     fun nudges_offByDefault_withVoluntaryCopy() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_nudges")
         // The label is part of the switch, so TalkBack reads "Lời nhắn từ Asa" with its state.

@@ -79,7 +79,7 @@ class Sprint5GoldenTest {
     @Test
     fun homeCollapsed_lightAndDark_matchGoldens() {
         showHome(dark = false)
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_collapsed_light.png")
         showHome(dark = true)

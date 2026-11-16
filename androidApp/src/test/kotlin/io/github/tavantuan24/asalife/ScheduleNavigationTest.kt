@@ -35,7 +35,7 @@ class ScheduleNavigationTest {
 
     @Test
     fun homeShortcut_opensScheduleInsideTheLabelledPlannerTab() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
@@ -59,12 +59,12 @@ class ScheduleNavigationTest {
         ShadowLooper.idleMainLooper()
         composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
         composeRule.onNodeWithTag("schedule_back").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
     }
 
     @Test fun back_closesTheScheduleSheetAndStaysInPlanner() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_day_list")
         composeRule.onNodeWithTag("schedule_add").performClick()
@@ -75,9 +75,9 @@ class ScheduleNavigationTest {
         composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
         composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
         composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_schedule").performClick()
         waitForTag("schedule_day_list")
         composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
@@ -91,7 +91,7 @@ class ScheduleNavigationTest {
         fontScale = 1.6f,
     )
     fun largeText_keepsExplicitDayAndWeekListsAccessible() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_day_list")
         composeRule.onNodeWithTag("schedule_view_day").assertIsDisplayed()

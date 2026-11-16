@@ -75,7 +75,7 @@ class Wp4ScheduleUiTest {
         composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
         composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.wp4IdleUntil("home_greeting")
+        composeRule.wp4IdleUntil("open_settings")
         composeRule.wp4OpenSchedule()
         composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
         composeRule.activityRule.scenario.recreate()

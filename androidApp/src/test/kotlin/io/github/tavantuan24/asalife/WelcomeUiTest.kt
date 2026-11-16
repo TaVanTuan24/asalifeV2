@@ -84,14 +84,14 @@ class WelcomeUiTest {
         composeRule.onNodeWithText("Vào cùng Asa").assertIsDisplayed()
         composeRule.onNodeWithText("Đặt tên trước").assertIsDisplayed()
         composeRule.onAllNodesWithTag("welcome_name").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
     }
 
     @Test
     fun enterWithoutName_reachesHomeWithOneGift() {
         waitForTag("welcome_continue")
         clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         val stored = profile()
         assertEquals("Bạn", stored?.displayName)
         assertEquals(false, stored?.nameProvided)
@@ -133,7 +133,7 @@ class WelcomeUiTest {
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Lan")
         clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals("Lan", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
         assertEquals(null, profile()?.gender)
@@ -147,7 +147,7 @@ class WelcomeUiTest {
         clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Bạn")
         clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals("Bạn", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
     }
@@ -169,7 +169,7 @@ class WelcomeUiTest {
         waitForTag("welcome_name")
         composeRule.onNodeWithTag("welcome_name").performTextInput("Nguyễn")
         composeRule.onNodeWithTag("welcome_name").performImeAction()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals("Nguyễn", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
         assertEquals(1, giftCount())
@@ -232,7 +232,7 @@ class WelcomeUiTest {
         assertEquals(false, onboardingComplete())
         sql("DROP TRIGGER wp2_abort_named")
         clickWhenReady("welcome_without_name")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals("Bạn", profile()?.displayName)
         assertEquals(false, profile()?.nameProvided)
         assertEquals(1, giftCount())
@@ -271,11 +271,11 @@ class WelcomeUiTest {
             assertEquals("Lan", editableText("welcome_name"))
             composeRule.onNodeWithTag("welcome_without_name").assertIsNotEnabled()
             composeRule.onNodeWithTag("welcome_collapse_name").assertIsNotEnabled()
-            composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         } finally {
             StartupLoadGate.release()
         }
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals("Lan", profile()?.displayName)
         assertEquals(true, profile()?.nameProvided)
         assertEquals(1, giftCount())
@@ -334,7 +334,7 @@ class WelcomeUiTest {
         waitForTag("welcome_continue")
         assertEquals(0f, Settings.Global.getFloat(composeRule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE))
         clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals(1, giftCount())
     }
 
@@ -345,7 +345,7 @@ class WelcomeUiTest {
         try {
             waitForTag("welcome_continue")
             clickWhenReady("welcome_continue")
-            waitForTag("home_greeting")
+            waitForTag("open_settings")
             assertEquals(emptyList<String>(), app.calls.toList())
             assertEquals(emptyList<URI>(), app.network.toList())
             assertEquals(null, shadowOf(composeRule.activity).lastRequestedPermission)

@@ -70,7 +70,7 @@ class Sprint2RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showHome(true, 1.5f)
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_home_bubble_dark_large_font.png")
     }

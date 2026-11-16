@@ -85,8 +85,9 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForHome()
         repeat(3) {
-            waitForTag("open_alarms")
-            composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
+            composeRule.onNodeWithTag("tab_schedule").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("planner_alarms").performClick()
             assertEquals(1, routeCount<Planner>())
             composeRule.onNodeWithTag("tab_home").performClick()
             waitForHome()
@@ -120,23 +121,11 @@ class Wp3NavigationUiTest {
         waitForText("Lịch trình")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertFalse(composeRule.activity.isFinishing)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         assertTrue(composeRule.activity.isFinishing)
-    }
-
-    @Test fun homeAlarmAndScheduleShortcuts_overrideRestoredSectionInOneTap() {
-        waitForHome()
-        composeRule.onNodeWithTag("tab_schedule").performClick()
-        composeRule.onNodeWithTag("planner_alarms").performClick()
-        waitForText("Chưa có báo thức")
-        composeRule.onNodeWithTag("tab_home").performClick()
-        waitForHome()
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
-        composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
-        composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
     }
 
     @Test fun legacyShopInventoryAndHouse_routesSelectCorrectCornerContent() {
@@ -154,7 +143,7 @@ class Wp3NavigationUiTest {
 
     @Test fun legacyChat_opensHomeSheetOnceAndPreservesDraft() {
         waitForHome()
-        composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         waitForTag("chat_input")
         composeRule.onNodeWithTag("chat_input").performTextInput("nháp giữ")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
@@ -179,7 +168,7 @@ class Wp3NavigationUiTest {
         composeRule.runOnUiThread { app.appContainer.overlayRoutes.value = BubbleRoutes.ALARMS }
         // Startup reads Room asynchronously; wait for the welcome screen instead of racing it.
         waitForTag("welcome_continue")
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("welcome_continue").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_continue").performClick()
         waitForText("Chưa có báo thức")
@@ -310,14 +299,16 @@ class Wp3NavigationUiTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
         composeRule.activityRule.scenario.recreate()
         waitForHome()
-        composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
+        composeRule.onNodeWithTag("tab_schedule").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("planner_alarms").performClick()
         waitForTag("add_alarm")
         composeRule.onNodeWithTag("add_alarm").performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("save_alarm")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         if (composeRule.onAllNodesWithTag("open_exact_consent").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
             waitForText("Cho phép")
@@ -326,7 +317,7 @@ class Wp3NavigationUiTest {
             composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
         }
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
     }
 
     @Test fun nextAlarmClock_opensPlannerOnColdAndWarmEntry() {
@@ -356,7 +347,7 @@ class Wp3NavigationUiTest {
     }
 
     private fun waitForHome() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
     }
 
     private fun scrollOffset(tag: String): Float {
