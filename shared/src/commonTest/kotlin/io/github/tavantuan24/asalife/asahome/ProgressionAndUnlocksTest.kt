@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class ProgressionAndUnlocksTest {
     private val catalog = AsaHomeCatalog.default
 
-    private fun ledger(build: FakeAsaHomeEconomyRepository.() -> Unit) = FakeAsaHomeEconomyRepository().apply(build).ledger
+    private fun ledger(build: FakeAsaHomeBackend.() -> Unit) = FakeAsaHomeBackend().apply(build).ledger
 
     @Test
     fun progression_readsOnlyQuestRewardsFromTheExistingLedger() {
@@ -77,20 +77,20 @@ class ProgressionAndUnlocksTest {
     @Test
     fun homeUnlocks_deriveRoomsSizesStylesAndFurnitureFromCompletedProjects() {
         val none = HomeUnlocks(catalog, emptySet())
-        val starter = catalog.room("starter_room", "main")!!
+        val starter = catalog.room("starter_room", "starter_main")!!
         assertEquals(6 to 6, none.roomGrid(starter).let { it.width to it.height })
-        assertEquals(listOf("studio"), none.unlockedRooms("cozy_studio").map { it.roomId })
+        assertEquals(listOf("studio_main"), none.unlockedRooms("cozy_studio").map { it.roomId })
         assertEquals(listOf("wall_cream"), none.unlockedStyles("starter_room", StyleSurface.WALL).map { it.id })
         assertTrue(none.unlockedFurnitureIds().isEmpty())
 
         val done = HomeUnlocks(
             catalog,
-            setOf("expand:starter_room:main", "balcony:cozy_studio:balcony", "wallpaper:starter_room:sakura", AsaHomeCatalog.UPGRADE_STARTER_BED, "unknown"),
+            setOf("expand_room:starter_main", "unlock_room:studio_balcony", "wallpaper:starter_room:sakura", AsaHomeCatalog.UPGRADE_STARTER_BED, "unknown"),
         )
         val grid = done.roomGrid(starter)
         assertEquals(8 to 8, grid.width to grid.height)
         assertEquals(starter.doorTiles, grid.doors) // doors on x = 0 stay valid after +x/+y growth
-        assertEquals(listOf("studio", "balcony"), done.unlockedRooms("cozy_studio").map { it.roomId })
+        assertEquals(listOf("studio_main", "studio_balcony"), done.unlockedRooms("cozy_studio").map { it.roomId })
         assertTrue(done.isStyleUnlocked("starter_room", "wall_sakura"))
         assertFalse(done.isStyleUnlocked("cozy_studio", "wall_sakura"), "styles are unlocked per house")
         assertFalse(done.isStyleUnlocked("starter_room", "nope"))

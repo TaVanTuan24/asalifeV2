@@ -1,6 +1,9 @@
 package io.github.tavantuan24.asalife.asahome.economy
 
 import io.github.tavantuan24.asalife.asahome.catalog.FurnitureDef
+import io.github.tavantuan24.asalife.asahome.data.HomeProjectRecord
+import io.github.tavantuan24.asalife.asahome.data.HomeProjectStatus
+import io.github.tavantuan24.asalife.asahome.data.HomePurchaseKind
 import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
 import io.github.tavantuan24.asalife.asahome.catalog.HouseDef
 import io.github.tavantuan24.asalife.asahome.projects.ProjectDef
@@ -23,8 +26,11 @@ object OperationIds {
 }
 
 /**
- * Pure business rules. Each `decide*` runs inside [AsaHomeEconomyRepository.commitPurchase] with fresh
- * state, so the same code both explains the shop UI and guards the atomic write.
+ * Pure business rules (prices, ownership, tiers, progression locks, project prerequisites).
+ * The use cases run them on a fresh [HomeEconomyState] and then call the atomic persistence primitive,
+ * which re-checks balance, ownership, stack cap, tier and project uniqueness inside its transaction.
+ * Progression locks and upgrade gates are monotonic (rewards and completed projects are never removed),
+ * so checking them just before the transaction cannot let a purchase through that should be locked.
  */
 class HomeEconomyRules(val catalog: HomeCatalog) {
 
@@ -35,7 +41,7 @@ class HomeEconomyRules(val catalog: HomeCatalog) {
         val house = catalog.house(houseId)?.takeIf { it.enabled } ?: return reject(HomePurchaseResult.InvalidItem)
         if (houseId in state.ownedHouses) return reject(HomePurchaseResult.AlreadyOwned)
         if (house.isFree) return reject(HomePurchaseResult.InvalidItem) // granted by ensureStarterHome, never sold
-        return commitIfAffordable(state, PurchasePlan(HomePurchaseKind.HOUSE, house.id, 1, house.price, PurchaseGrant.House(house.id)))
+        return commitIfAffordable(state, PurchasePlan(HomePurchaseKind.HOUSE, house.id, 1, house.price))
     }
 
     fun decideFurniture(state: HomeEconomyState, furnitureId: String, quantity: Long): PurchaseDecision {
@@ -50,20 +56,18 @@ class HomeEconomyRules(val catalog: HomeCatalog) {
         AsaHomePricing.total(def.price, quantity) ?: return reject(HomePurchaseResult.InvalidOperation)
         return commitIfAffordable(
             state,
-            PurchasePlan(HomePurchaseKind.FURNITURE, def.id, quantity, def.price, PurchaseGrant.Furniture(def.id, quantity)),
+            PurchasePlan(HomePurchaseKind.FURNITURE, def.id, quantity, def.price, maxStack = def.maxOwned),
         )
     }
 
-    fun decideProjectStart(state: HomeEconomyState, projectId: String, projectRecordId: String): PurchaseDecision {
+    /** The persistence primitive creates the ACTIVE project row with `id = operationId`. */
+    fun decideProjectStart(state: HomeEconomyState, projectId: String): PurchaseDecision {
         val project = catalog.project(projectId)?.takeIf { it.enabled && it.cost > 0L }
             ?: return reject(HomePurchaseResult.InvalidItem)
         projectLock(state, project)?.let { return reject(it) }
         return commitIfAffordable(
             state,
-            PurchasePlan(
-                HomePurchaseKind.PROJECT, project.id, 1, project.cost,
-                PurchaseGrant.ProjectStart(projectRecordId, project.id, project.houseId),
-            ),
+            PurchasePlan(HomePurchaseKind.PROJECT, project.id, 1, project.cost, targetHouseId = project.houseId),
         )
     }
 
@@ -79,8 +83,8 @@ class HomeEconomyRules(val catalog: HomeCatalog) {
     /** Null when the project can be started (money aside). */
     fun projectLock(state: HomeEconomyState, project: ProjectDef): HomePurchaseResult? {
         if (project.houseId !in state.ownedHouses) return HomePurchaseResult.HouseNotOwned
-        // Schema: unique (userId, projectDefId) -> a project runs once; ACTIVE or COMPLETED blocks a restart.
-        if (state.projects.any { it.projectDefId == project.id && it.status != ProjectStatus.CANCELLED }) {
+        // Schema: unique (userId, projectDefId) -> a project row exists at most once, whatever its status.
+        if (state.projects.any { it.projectDefId == project.id }) {
             return HomePurchaseResult.AlreadyOwned
         }
         val unmet = UnlockRules.unmet(project.requirements, state.progression())
@@ -111,10 +115,10 @@ class HomeEconomyRules(val catalog: HomeCatalog) {
 
     fun projectOffers(state: HomeEconomyState, houseId: String): List<Offer<ProjectDef>> =
         catalog.projects(houseId).filter { it.enabled }.map { p ->
-            val record = state.projects.firstOrNull { it.projectDefId == p.id && it.status != ProjectStatus.CANCELLED }
+            val record = state.projects.firstOrNull { it.projectDefId == p.id && it.status != HomeProjectStatus.CANCELLED }
             val status = when {
-                record?.status == ProjectStatus.COMPLETED -> OfferStatus.Owned
-                record?.status == ProjectStatus.ACTIVE -> OfferStatus.InProgress(record)
+                record?.status == HomeProjectStatus.COMPLETED -> OfferStatus.Owned
+                record?.status == HomeProjectStatus.ACTIVE -> OfferStatus.InProgress(record)
                 else -> projectLock(state, p)?.let { OfferStatus.Locked(it) } ?: affordability(state, p.cost)
             }
             Offer(p, p.cost, status)

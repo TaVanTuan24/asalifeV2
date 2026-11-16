@@ -87,27 +87,27 @@ object AsaHomeCatalog {
         HouseDef(DREAM_VILLA, "Biệt thự mơ ước", 60_000L, 4, "house_dream_villa", "Biệt thự bốn phòng, có thể xây phòng hồ bơi."),
     )
 
-    // ---- rooms (max 16 x 16; doors on the back walls x = 0 so expansion toward +x/+y keeps them valid)
+    // ---- rooms (ids globally unique; max 16 x 16; doors on the back wall x = 0 so growth toward +x/+y keeps them valid)
     val rooms: List<RoomDef> = listOf(
-        room(STARTER_ROOM, "main", "Phòng chính", 6, 6, doors = setOf(GridPos(0, 4)), sort = 0),
-        room(COZY_STUDIO, "studio", "Studio", 8, 7, doors = setOf(GridPos(0, 5)), sort = 0),
-        room(COZY_STUDIO, "balcony", "Ban công", 4, 3, doors = setOf(GridPos(0, 1)), sort = 1, unlocked = false),
-        room(MODERN_APARTMENT, "living", "Phòng khách", 10, 8, doors = setOf(GridPos(0, 6)), sort = 0),
-        room(MODERN_APARTMENT, "bedroom", "Phòng ngủ", 7, 6, doors = setOf(GridPos(0, 1)), sort = 1),
-        room(MODERN_APARTMENT, "study", "Phòng làm việc", 6, 5, doors = setOf(GridPos(0, 2)), sort = 2, unlocked = false),
-        room(MODERN_APARTMENT, "balcony", "Ban công", 6, 3, doors = setOf(GridPos(0, 1)), sort = 3, unlocked = false),
-        room(TOWNHOUSE, "living", "Phòng khách", 12, 10, doors = setOf(GridPos(0, 8)), blocked = setOf(GridPos(6, 5)), sort = 0),
-        room(TOWNHOUSE, "bedroom", "Phòng ngủ", 9, 8, doors = setOf(GridPos(0, 2)), sort = 1),
-        room(TOWNHOUSE, "kitchen", "Bếp", 8, 7, doors = setOf(GridPos(0, 3)), sort = 2),
-        room(TOWNHOUSE, "garden", "Vườn sau", 10, 6, doors = setOf(GridPos(0, 2)), sort = 3, unlocked = false),
+        room(STARTER_ROOM, "starter_main", "Phòng chính", 6, 6, doors = setOf(GridPos(0, 4)), sort = 0),
+        room(COZY_STUDIO, "studio_main", "Studio", 8, 7, doors = setOf(GridPos(0, 5)), sort = 0),
+        room(COZY_STUDIO, "studio_balcony", "Ban công", 4, 3, doors = setOf(GridPos(0, 1)), sort = 1, unlocked = false),
+        room(MODERN_APARTMENT, "apt_living", "Phòng khách", 10, 8, doors = setOf(GridPos(0, 6)), sort = 0),
+        room(MODERN_APARTMENT, "apt_bedroom", "Phòng ngủ", 7, 6, doors = setOf(GridPos(0, 1)), sort = 1),
+        room(MODERN_APARTMENT, "apt_study", "Phòng làm việc", 6, 5, doors = setOf(GridPos(0, 2)), sort = 2, unlocked = false),
+        room(MODERN_APARTMENT, "apt_balcony", "Ban công", 6, 3, doors = setOf(GridPos(0, 1)), sort = 3, unlocked = false),
+        room(TOWNHOUSE, "town_living", "Phòng khách", 12, 10, doors = setOf(GridPos(0, 8)), blocked = setOf(GridPos(6, 5)), sort = 0),
+        room(TOWNHOUSE, "town_bedroom", "Phòng ngủ", 9, 8, doors = setOf(GridPos(0, 2)), sort = 1),
+        room(TOWNHOUSE, "town_kitchen", "Bếp", 8, 7, doors = setOf(GridPos(0, 3)), sort = 2),
+        room(TOWNHOUSE, "town_garden", "Vườn sau", 10, 6, doors = setOf(GridPos(0, 2)), sort = 3, unlocked = false),
         room(
-            DREAM_VILLA, "living", "Đại sảnh", 16, 12, doors = setOf(GridPos(0, 9), GridPos(0, 10)),
+            DREAM_VILLA, "villa_living", "Đại sảnh", 16, 12, doors = setOf(GridPos(0, 9), GridPos(0, 10)),
             blocked = setOf(GridPos(8, 4), GridPos(8, 8)), sort = 0,
         ),
-        room(DREAM_VILLA, "bedroom", "Phòng ngủ chính", 12, 10, doors = setOf(GridPos(0, 2)), sort = 1),
-        room(DREAM_VILLA, "study", "Thư phòng", 9, 8, doors = setOf(GridPos(0, 3)), sort = 2),
-        room(DREAM_VILLA, "balcony", "Ban công lớn", 10, 4, doors = setOf(GridPos(0, 1)), sort = 3),
-        room(DREAM_VILLA, "pool_lounge", "Phòng hồ bơi", 14, 10, doors = setOf(GridPos(0, 4)), sort = 4, unlocked = false),
+        room(DREAM_VILLA, "villa_bedroom", "Phòng ngủ chính", 12, 10, doors = setOf(GridPos(0, 2)), sort = 1),
+        room(DREAM_VILLA, "villa_study", "Thư phòng", 9, 8, doors = setOf(GridPos(0, 3)), sort = 2),
+        room(DREAM_VILLA, "villa_balcony", "Ban công lớn", 10, 4, doors = setOf(GridPos(0, 1)), sort = 3),
+        room(DREAM_VILLA, "villa_pool", "Phòng hồ bơi", 14, 10, doors = setOf(GridPos(0, 4)), sort = 4, unlocked = false),
     )
 
     // ---- furniture (45 items) -------------------------------------------------------------
@@ -182,17 +182,20 @@ object AsaHomeCatalog {
     )
 
     // ---- renovation projects ----------------------------------------------------------------
+    // Room ids are globally unique and room-unlock projects are named `unlock_room:<roomId>`: persistence
+    // (RoomHomeRepository.isRoomUnlocked / setActive) recognises unlocked rooms by exactly that projectDefId,
+    // and `asahome_projects` is unique on (userId, projectDefId).
     const val UPGRADE_STARTER_BED = "upgrade:starter_room:cozy_bed"
     const val UPGRADE_APARTMENT_LOUNGE = "upgrade:modern_apartment:lounge"
     const val UPGRADE_VILLA_BED = "upgrade:dream_villa:royal_bed"
-    const val EXPAND_TOWNHOUSE_LIVING = "expand:townhouse:living"
+    const val EXPAND_TOWNHOUSE_LIVING = "expand_room:town_living"
 
     val projects: List<ProjectDef> = listOf(
         // Starter Room
         ProjectDef(
-            "expand:starter_room:main", STARTER_ROOM, ProjectKind.EXPAND_ROOM, "Nới rộng phòng chính (6×6 → 8×8)",
+            "expand_room:starter_main", STARTER_ROOM, ProjectKind.EXPAND_ROOM, "Nới rộng phòng chính (6×6 → 8×8)",
             cost = 400, durationMinutes = 60, requirements = listOf(ActiveDays(3)),
-            effects = listOf(ProjectEffect.ExpandRoom("main", 2, 2)),
+            effects = listOf(ProjectEffect.ExpandRoom("starter_main", 2, 2)),
         ),
         ProjectDef(
             "wallpaper:starter_room:sakura", STARTER_ROOM, ProjectKind.WALLPAPER, "Dán giấy tường hoa anh đào",
@@ -211,14 +214,14 @@ object AsaHomeCatalog {
         ),
         // Cozy Studio
         ProjectDef(
-            "balcony:cozy_studio:balcony", COZY_STUDIO, ProjectKind.BALCONY, "Làm ban công nhỏ",
+            "unlock_room:studio_balcony", COZY_STUDIO, ProjectKind.BALCONY, "Làm ban công nhỏ",
             cost = 800, durationMinutes = 120, requirements = listOf(StreakDays(3)),
-            effects = listOf(ProjectEffect.UnlockRoom("balcony")),
+            effects = listOf(ProjectEffect.UnlockRoom("studio_balcony")),
         ),
         ProjectDef(
-            "expand:cozy_studio:studio", COZY_STUDIO, ProjectKind.EXPAND_ROOM, "Nới rộng studio (8×7 → 10×7)",
+            "expand_room:studio_main", COZY_STUDIO, ProjectKind.EXPAND_ROOM, "Nới rộng studio (8×7 → 10×7)",
             cost = 900, durationMinutes = 120, requirements = listOf(ActiveDays(10)),
-            effects = listOf(ProjectEffect.ExpandRoom("studio", 2, 0)),
+            effects = listOf(ProjectEffect.ExpandRoom("studio_main", 2, 0)),
         ),
         ProjectDef(
             "wallpaper:cozy_studio:mint", COZY_STUDIO, ProjectKind.WALLPAPER, "Dán giấy tường bạc hà",
@@ -232,15 +235,15 @@ object AsaHomeCatalog {
         ),
         // Modern Apartment
         ProjectDef(
-            "extra_room:modern_apartment:study", MODERN_APARTMENT, ProjectKind.EXTRA_ROOM, "Xây thêm phòng làm việc",
+            "unlock_room:apt_study", MODERN_APARTMENT, ProjectKind.EXTRA_ROOM, "Xây thêm phòng làm việc",
             cost = 2_500, durationMinutes = 240,
             requirements = listOf(ActiveDays(30), QuestCompletions("personal_goal", 20)),
-            effects = listOf(ProjectEffect.UnlockRoom("study")),
+            effects = listOf(ProjectEffect.UnlockRoom("apt_study")),
         ),
         ProjectDef(
-            "balcony:modern_apartment:balcony", MODERN_APARTMENT, ProjectKind.BALCONY, "Làm ban công căn hộ",
+            "unlock_room:apt_balcony", MODERN_APARTMENT, ProjectKind.BALCONY, "Làm ban công căn hộ",
             cost = 1_800, durationMinutes = 180, requirements = listOf(StreakDays(7)),
-            effects = listOf(ProjectEffect.UnlockRoom("balcony")),
+            effects = listOf(ProjectEffect.UnlockRoom("apt_balcony")),
         ),
         ProjectDef(
             UPGRADE_APARTMENT_LOUNGE, MODERN_APARTMENT, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp sofa và bàn làm việc",
@@ -256,13 +259,13 @@ object AsaHomeCatalog {
         ProjectDef(
             EXPAND_TOWNHOUSE_LIVING, TOWNHOUSE, ProjectKind.EXPAND_ROOM, "Nới rộng phòng khách (12×10 → 14×12)",
             cost = 5_000, durationMinutes = 360, requirements = listOf(ActiveDays(60)),
-            effects = listOf(ProjectEffect.ExpandRoom("living", 2, 2)),
+            effects = listOf(ProjectEffect.ExpandRoom("town_living", 2, 2)),
         ),
         ProjectDef(
-            "extra_room:townhouse:garden", TOWNHOUSE, ProjectKind.EXTRA_ROOM, "Làm vườn sau nhà",
+            "unlock_room:town_garden", TOWNHOUSE, ProjectKind.EXTRA_ROOM, "Làm vườn sau nhà",
             cost = 7_000, durationMinutes = 480,
             requirements = listOf(StreakDays(14), ProjectCompleted(EXPAND_TOWNHOUSE_LIVING)),
-            effects = listOf(ProjectEffect.UnlockRoom("garden")),
+            effects = listOf(ProjectEffect.UnlockRoom("town_garden")),
         ),
         ProjectDef(
             "floor:townhouse:marble", TOWNHOUSE, ProjectKind.FLOOR, "Lát sàn đá cẩm thạch",
@@ -276,9 +279,9 @@ object AsaHomeCatalog {
         ),
         // Dream Villa
         ProjectDef(
-            "extra_room:dream_villa:pool_lounge", DREAM_VILLA, ProjectKind.EXTRA_ROOM, "Xây phòng hồ bơi",
+            "unlock_room:villa_pool", DREAM_VILLA, ProjectKind.EXTRA_ROOM, "Xây phòng hồ bơi",
             cost = 15_000, durationMinutes = 720, requirements = listOf(StreakDays(30), ActiveDays(120)),
-            effects = listOf(ProjectEffect.UnlockRoom("pool_lounge")),
+            effects = listOf(ProjectEffect.UnlockRoom("villa_pool")),
         ),
         ProjectDef(
             "floor:dream_villa:carpet_lilac", DREAM_VILLA, ProjectKind.FLOOR, "Trải thảm tím nhạt toàn nhà",

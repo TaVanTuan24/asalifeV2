@@ -7,11 +7,16 @@ import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement
 object CatalogValidator {
     const val MAX_ROOM_SIDE = 16
 
+    /** Same convention as `RoomHomeRepository.unlockRoomProjectDefId` (persistence, Agent 07). */
+    fun unlockRoomProjectId(roomId: String): String = "unlock_room:$roomId"
+
     fun validate(catalog: HomeCatalog, knownQuestIds: Set<String>): List<String> = buildList {
         fun dup(kind: String, ids: List<String>) = ids.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
             .forEach { add("duplicate $kind id $it") }
         dup("house", catalog.houses.map { it.id })
         dup("room", catalog.rooms.map { it.key })
+        // Persistence finds room unlocks by projectDefId "unlock_room:<roomId>" per user, so room ids are global.
+        dup("global room", catalog.rooms.map { it.roomId })
         dup("furniture", catalog.furniture.map { it.id })
         dup("style", catalog.styles.map { it.id })
         dup("project", catalog.projects.map { it.id })
@@ -84,6 +89,7 @@ object CatalogValidator {
                     is ProjectEffect.UnlockRoom -> {
                         val r = catalog.room(p.houseId, e.roomId)
                         if (r == null || r.unlockedByDefault) add("project ${p.id} unlocks a missing or default room")
+                        if (p.id != unlockRoomProjectId(e.roomId)) add("project ${p.id} must be named ${unlockRoomProjectId(e.roomId)}")
                     }
                     is ProjectEffect.UnlockStyle -> {
                         val s = catalog.style(e.styleId)
