@@ -18,17 +18,15 @@ import org.junit.Test
  * Catalog v1 (economy: source of truth for prices, tiers, gates, rooms) must agree with Agent 02's
  * asset manifest (source of truth for sprites and geometry): furniture ids, footprints, rotation
  * masks, layers, surface/walkable flags, interactions, spots, names and sprite keys; style ids; house
- * ids, asset keys and default styles. Reads the repo manifest once Agent 02's branch is merged
- * (`asahome/assets/manifest.json`), else the pinned copy under `src/androidHostTest/fixtures/asahome`.
+ * ids, asset keys and default styles. Reads the real repo manifest `asahome/assets/manifest.json`
+ * (feature/asahome integration; the pinned fixture copy was removed so drift cannot hide).
  * Manifest `price`/`minHouseTier` for furniture are ignored on purpose (economy-owned, ADR-013).
  */
 class AsaHomeManifestParityTest {
     private val manifestFile: File = listOf(
         File("../asahome/assets/manifest.json"),
         File("asahome/assets/manifest.json"),
-        File("src/androidHostTest/fixtures/asahome/manifest.json"),
-        File("shared/src/androidHostTest/fixtures/asahome/manifest.json"),
-    ).first { it.isFile }
+    ).firstOrNull { it.isFile } ?: error("asahome/assets/manifest.json not found (run from repo root or :shared)")
 
     private val manifest: JsonObject = Json.parseToJsonElement(manifestFile.readText()).jsonObject
     private val catalog = AsaHomeCatalog.default

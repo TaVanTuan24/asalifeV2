@@ -1,7 +1,7 @@
 # Agent 06 ↔ Agent 02: catalog v1 / asset manifest v1 reconciliation
 
 Manifest checked: `origin/agent/02-assets` @ `fb3a62c` (wall rotations per ADR-010 and 11 corrected non-square footprints), `asahome/assets/manifest.json`. A pinned copy is in
-`shared/src/androidHostTest/fixtures/asahome/manifest.json`. `AsaHomeManifestParityTest` prefers
+(removed in feature/asahome; the test now reads `asahome/assets/manifest.json` only). `AsaHomeManifestParityTest` prefers
 `asahome/assets/manifest.json` once that branch is merged.
 
 ## Ownership

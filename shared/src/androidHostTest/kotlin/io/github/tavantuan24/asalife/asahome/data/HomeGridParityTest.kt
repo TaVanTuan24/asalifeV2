@@ -19,7 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 /**
  * Kotlin half of the HomeGrid <-> GDScript HomeGridRules parity fixture
  * (`asahome/contract/fixtures/home_grid_parity_v1.json`, Agent 04). The engine runs the same file in
- * `asahome/engine/tests/test_grid_parity.gd`. Destination: shared/src/androidHostTest (JVM: reads a repo file).
+ * `asahome/engine/tests/test_grid_parity.gd`. Lives in shared/src/androidHostTest (JVM: reads the repo file).
  */
 class HomeGridParityTest {
     private val doc: JsonObject by lazy {
