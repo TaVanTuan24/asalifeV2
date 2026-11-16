@@ -1,0 +1,2118 @@
+{
+ "fixture": "home_grid_parity",
+ "version": 1,
+ "about": "Shared Kotlin HomeGrid <-> GDScript HomeGridRules parity cases (ASAHOME_API_CONTRACT §6.6/§8, ADR-007/009/010/011). Cases prefixed kt. are ported 1:1 from HomeGridTest @agent/07-persistence cbd81ef; x. cases are extra edge cases. Expectations are authoritative only if the Kotlin test passes on them. detail null = no detail.",
+ "catalog": [
+  {
+   "furnitureId": "bed",
+   "footprint": {
+    "w": 2,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    2
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interactionSpots": [
+    {
+     "dx": 0,
+     "dy": 1,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "chair",
+   "footprint": {
+    "w": 1,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "rug",
+   "footprint": {
+    "w": 2,
+    "h": 2
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": true,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "shelf",
+   "footprint": {
+    "w": 2,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "WALL",
+   "hasSurface": false,
+   "walkable": false,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "desk",
+   "footprint": {
+    "w": 2,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": true,
+   "walkable": false,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "lamp",
+   "footprint": {
+    "w": 1,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "SURFACE",
+   "hasSurface": false,
+   "walkable": false,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "bookcase",
+   "footprint": {
+    "w": 2,
+    "h": 3
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interactionSpots": []
+  },
+  {
+   "furnitureId": "table_sq",
+   "footprint": {
+    "w": 1,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": true,
+   "walkable": false,
+   "interactionSpots": []
+  }
+ ],
+ "rooms": [
+  {
+   "roomId": "r",
+   "size": {
+    "w": 6,
+    "h": 4
+   },
+   "blocked": [
+    {
+     "x": 0,
+     "y": 0
+    }
+   ],
+   "doors": [
+    {
+     "x": 0,
+     "y": 3
+    }
+   ]
+  },
+  {
+   "roomId": "open",
+   "size": {
+    "w": 5,
+    "h": 3
+   },
+   "blocked": [],
+   "doors": [
+    {
+     "x": 0,
+     "y": 1
+    }
+   ]
+  },
+  {
+   "roomId": "nodoor",
+   "size": {
+    "w": 3,
+    "h": 3
+   },
+   "blocked": [],
+   "doors": []
+  }
+ ],
+ "checks": [
+  {
+   "name": "kt.rotationMask.bedRot2Allowed",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 2,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.rotationMask.bedRot1Rejected",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "rotation_unsupported",
+    "detail": null
+   }
+  },
+  {
+   "name": "kt.bounds.bedPastRightEdge",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 5,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "kt.bounds.chairNegativeX",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": -1,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "kt.blockedTile",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "blocked_tile"
+   }
+  },
+  {
+   "name": "kt.doorTile",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 3
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "door_tile"
+   }
+  },
+  {
+   "name": "kt.wallItemCannotCoverDoor",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 2
+    },
+    "rotation": 1,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "door_tile"
+   }
+  },
+  {
+   "name": "kt.adr009.chairOnBed",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "kt.adr009.rugUnderBed",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "r",
+    "furnitureId": "rug",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.adr009.chairOnRug",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "r1",
+     "furnitureId": "rug",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.adr009.rugOverRug",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "r2",
+    "furnitureId": "rug",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "r1",
+     "furnitureId": "rug",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "kt.adr009.chairNextToBed",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.wallAndFloorDoNotCollide",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [
+    {
+     "placementId": "bed0",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.moveIgnoresOwnOldCells",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "bed1",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.adr010.plusXWall",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.adr010.plusYWall",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.adr010.rot0OffWall",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "kt.adr010.rot1OffWall",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "kt.adr010.rot0OnYWallSticksOut",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "kt.adr010.rot2FacesAway",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 0
+    },
+    "rotation": 2,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "kt.adr010.rot3FacesAway",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 3,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "kt.adr010.wallOverlap",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s2",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [
+    {
+     "placementId": "s1",
+     "furnitureId": "shelf",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "WALL"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "kt.surface.lampOnDesk",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "kt.surface.outsideParent",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 4,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "outside_parent"
+   }
+  },
+  {
+   "name": "kt.surface.parentWithoutSurface",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 4,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "chair1"
+   },
+   "others": [
+    {
+     "placementId": "chair1",
+     "furnitureId": "chair",
+     "roomId": "r",
+     "pos": {
+      "x": 4,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "needs_surface"
+   }
+  },
+  {
+   "name": "kt.surface.noParent",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "needs_surface"
+   }
+  },
+  {
+   "name": "kt.surface.overlapOnParent",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l2",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "l1",
+     "furnitureId": "lamp",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "SURFACE",
+     "parentId": "desk1"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "x.rotationCheckedBeforeBounds",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 9,
+     "y": 9
+    },
+    "rotation": 1,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "rotation_unsupported",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.bedRot3Rejected",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 3,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "rotation_unsupported",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.bedRot2PastEdge",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 5,
+     "y": 0
+    },
+    "rotation": 2,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.bedBottomRightCorner",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 4,
+     "y": 3
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.boundsBeforeDoor",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bookcase",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.bookcaseRot1Fits",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bookcase",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.bookcaseRot1Overflow",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "a",
+    "furnitureId": "bookcase",
+    "roomId": "r",
+    "pos": {
+     "x": 4,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.wallOnBlockedTile",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 0
+    },
+    "rotation": 1,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "blocked_tile"
+   }
+  },
+  {
+   "name": "x.wallOnBlockedTileRot0",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "blocked_tile"
+   }
+  },
+  {
+   "name": "x.rugOnDoor",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "r",
+    "furnitureId": "rug",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "door_tile"
+   }
+  },
+  {
+   "name": "x.notOnWallBeforeBlocked",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [
+    {
+     "placementId": "s1",
+     "furnitureId": "shelf",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "WALL"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "invalid_placement",
+    "detail": "not_on_wall"
+   }
+  },
+  {
+   "name": "x.wallPastEnd",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 5,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "WALL"
+   },
+   "others": [],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.wallRot1OverlapOnXWall",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "s",
+    "furnitureId": "shelf",
+    "roomId": "r",
+    "pos": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 1,
+    "layer": "WALL"
+   },
+   "others": [
+    {
+     "placementId": "s1",
+     "furnitureId": "shelf",
+     "roomId": "r",
+     "pos": {
+      "x": 0,
+      "y": 2
+     },
+     "rotation": 1,
+     "layer": "WALL"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "x.rugUnderBedNoRugConflict",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "r2",
+    "furnitureId": "rug",
+    "roomId": "r",
+    "pos": {
+     "x": 4,
+     "y": 0
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "r1",
+     "furnitureId": "rug",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "bed0",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 3,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.chairOnRugUnderBedOverlapsBed",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "r1",
+     "furnitureId": "rug",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "bed0",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 3,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "x.surfaceOnRotatedDesk",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 3
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 1,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.surfaceOffRotatedDesk",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 1,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "outside_parent"
+   }
+  },
+  {
+   "name": "x.surfaceOnSquareTable",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "t1"
+   },
+   "others": [
+    {
+     "placementId": "t1",
+     "furnitureId": "table_sq",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.surfaceMissingParentId",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "ghost"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "needs_surface"
+   }
+  },
+  {
+   "name": "x.surfaceVsFloorNoCollision",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 2,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "c",
+     "furnitureId": "chair",
+     "roomId": "r",
+     "pos": {
+      "x": 3,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.surfaceOutOfBounds",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "l",
+    "furnitureId": "lamp",
+    "roomId": "r",
+    "pos": {
+     "x": 6,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "SURFACE",
+    "parentId": "desk1"
+   },
+   "others": [
+    {
+     "placementId": "desk1",
+     "furnitureId": "desk",
+     "roomId": "r",
+     "pos": {
+      "x": 2,
+      "y": 2
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds",
+    "detail": null
+   }
+  },
+  {
+   "name": "x.moveOntoOwnCellsRotated",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "bed1",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 2,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "x.moveIntoOther",
+   "roomId": "r",
+   "candidate": {
+    "placementId": "bed1",
+    "furnitureId": "bed",
+    "roomId": "r",
+    "pos": {
+     "x": 3,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "r",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "c",
+     "furnitureId": "chair",
+     "roomId": "r",
+     "pos": {
+      "x": 4,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": false,
+    "reason": "collision",
+    "detail": "overlap"
+   }
+  },
+  {
+   "name": "kt.warn.partialWallReachable",
+   "roomId": "open",
+   "candidate": {
+    "placementId": "c2",
+    "furnitureId": "chair",
+    "roomId": "open",
+    "pos": {
+     "x": 4,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "c0",
+     "furnitureId": "chair",
+     "roomId": "open",
+     "pos": {
+      "x": 1,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "c1",
+     "furnitureId": "chair",
+     "roomId": "open",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "open",
+     "pos": {
+      "x": 3,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   },
+   "warnings": [],
+   "unreachable": []
+  },
+  {
+   "name": "kt.warn.closedWallBlocksPath",
+   "roomId": "open",
+   "candidate": {
+    "placementId": "c2",
+    "furnitureId": "chair",
+    "roomId": "open",
+    "pos": {
+     "x": 1,
+     "y": 2
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "c0",
+     "furnitureId": "chair",
+     "roomId": "open",
+     "pos": {
+      "x": 1,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "c1",
+     "furnitureId": "chair",
+     "roomId": "open",
+     "pos": {
+      "x": 1,
+      "y": 1
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "open",
+     "pos": {
+      "x": 3,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   },
+   "warnings": [
+    "blocks_path"
+   ],
+   "unreachable": [
+    "bed1"
+   ]
+  },
+  {
+   "name": "kt.warn.rugsAreWalkable",
+   "roomId": "open",
+   "candidate": {
+    "placementId": "r",
+    "furnitureId": "rug",
+    "roomId": "open",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "c0",
+     "furnitureId": "chair",
+     "roomId": "open",
+     "pos": {
+      "x": 1,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    },
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "open",
+     "pos": {
+      "x": 3,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   },
+   "warnings": [],
+   "unreachable": []
+  },
+  {
+   "name": "x.warn.noDoorsNoWarning",
+   "roomId": "nodoor",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "nodoor",
+    "pos": {
+     "x": 1,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "b",
+     "furnitureId": "bed",
+     "roomId": "nodoor",
+     "pos": {
+      "x": 0,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   },
+   "warnings": [],
+   "unreachable": []
+  },
+  {
+   "name": "x.warn.spotOnSolid",
+   "roomId": "open",
+   "candidate": {
+    "placementId": "c",
+    "furnitureId": "chair",
+    "roomId": "open",
+    "pos": {
+     "x": 3,
+     "y": 1
+    },
+    "rotation": 0,
+    "layer": "FLOOR"
+   },
+   "others": [
+    {
+     "placementId": "bed1",
+     "furnitureId": "bed",
+     "roomId": "open",
+     "pos": {
+      "x": 3,
+      "y": 0
+     },
+     "rotation": 0,
+     "layer": "FLOOR"
+    }
+   ],
+   "expect": {
+    "accepted": true
+   },
+   "warnings": [
+    "blocks_path"
+   ],
+   "unreachable": [
+    "bed1"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 2,
+    "y": 1
+   },
+   "rotation": 0,
+   "size": [
+    2,
+    1
+   ],
+   "expect": [
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 2,
+    "y": 1
+   },
+   "rotation": 1,
+   "size": [
+    1,
+    2
+   ],
+   "expect": [
+    [
+     2,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ]
+  },
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 0,
+    "y": 0
+   },
+   "rotation": 2,
+   "size": [
+    2,
+    1
+   ],
+   "expect": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 0,
+    "y": 0
+   },
+   "rotation": 3,
+   "size": [
+    1,
+    2
+   ],
+   "expect": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "furnitureId": "bookcase",
+   "pos": {
+    "x": 1,
+    "y": 1
+   },
+   "rotation": 1,
+   "size": [
+    3,
+    2
+   ],
+   "expect": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "furnitureId": "bookcase",
+   "pos": {
+    "x": 1,
+    "y": 1
+   },
+   "rotation": 0,
+   "size": [
+    2,
+    3
+   ],
+   "expect": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ]
+   ]
+  }
+ ],
+ "rotateOffset": [
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": 0,
+   "expect": [
+    0,
+    1
+   ]
+  },
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": 1,
+   "expect": [
+    -1,
+    0
+   ]
+  },
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": 2,
+   "expect": [
+    1,
+    -1
+   ]
+  },
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": 3,
+   "expect": [
+    1,
+    1
+   ]
+  },
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": 4,
+   "expect": [
+    0,
+    1
+   ]
+  },
+  {
+   "dx": 0,
+   "dy": 1,
+   "w": 2,
+   "h": 1,
+   "rotation": -1,
+   "expect": [
+    1,
+    1
+   ]
+  },
+  {
+   "dx": 1,
+   "dy": 2,
+   "w": 2,
+   "h": 3,
+   "rotation": 1,
+   "expect": [
+    0,
+    1
+   ]
+  },
+  {
+   "dx": 1,
+   "dy": 2,
+   "w": 2,
+   "h": 3,
+   "rotation": 2,
+   "expect": [
+    0,
+    0
+   ]
+  }
+ ],
+ "rotateFacing": [
+  {
+   "facing": "N",
+   "rotation": 1,
+   "expect": "E"
+  },
+  {
+   "facing": "W",
+   "rotation": 1,
+   "expect": "N"
+  },
+  {
+   "facing": "N",
+   "rotation": 2,
+   "expect": "S"
+  },
+  {
+   "facing": "N",
+   "rotation": 3,
+   "expect": "W"
+  },
+  {
+   "facing": "E",
+   "rotation": 0,
+   "expect": "E"
+  },
+  {
+   "facing": "S",
+   "rotation": -1,
+   "expect": "E"
+  },
+  {
+   "facing": "X",
+   "rotation": 1,
+   "expect": "X"
+  }
+ ],
+ "interactionCells": [
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 3,
+    "y": 1
+   },
+   "rotation": 0,
+   "expect": [
+    {
+     "x": 3,
+     "y": 2,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bed",
+   "pos": {
+    "x": 3,
+    "y": 1
+   },
+   "rotation": 2,
+   "expect": [
+    {
+     "x": 4,
+     "y": 0,
+     "facing": "S"
+    }
+   ]
+  }
+ ]
+}
