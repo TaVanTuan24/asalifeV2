@@ -148,7 +148,7 @@ fun HomeScreen(
 @Composable
 private fun StatusColumn(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(AsaSpacing.md).testTag("home_root"),
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(AsaSpacing.md).testTag("home_root"),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }

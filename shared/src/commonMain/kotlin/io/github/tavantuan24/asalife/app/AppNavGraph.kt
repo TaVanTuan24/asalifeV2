@@ -2,6 +2,8 @@ package io.github.tavantuan24.asalife.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -264,8 +267,13 @@ fun AppNavGraph(
                         chatViewModel.stopSpeech()
                     }
                 }
-                // Home draws behind the status bar; only the tab bar is padded out.
-                val homePadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                // Home draws behind the status bar; the tab bar and side bars stay padded out.
+                val layoutDirection = LocalLayoutDirection.current
+                val homePadding = PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding(),
+                )
                 Box(Modifier.padding(homePadding).consumeWindowInsets(homePadding).fillMaxSize()) {
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 HomeScreen(
