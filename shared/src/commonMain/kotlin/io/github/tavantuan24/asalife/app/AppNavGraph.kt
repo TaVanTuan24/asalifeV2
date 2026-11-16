@@ -526,6 +526,7 @@ fun AppNavGraph(
                         onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         showProfile = true,
+                        onOpenAsaHome = container.asaHomeLauncher,
                         displayName = displayName,
                         onOpenProfile = {
                             navController.navigate(ProfileEditor) {
