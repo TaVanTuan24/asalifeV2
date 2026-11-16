@@ -250,6 +250,46 @@
 			"Id": "ParamAsaSleeveV5",
 			"GroupId": "",
 			"Name": "ParamAsaSleeveV5"
+		},
+		{
+			"Id": "ParamAsaPerformanceV6",
+			"GroupId": "",
+			"Name": "ParamAsaPerformanceV6"
+		},
+		{
+			"Id": "ParamAsaSecondaryV7",
+			"GroupId": "",
+			"Name": "ParamAsaSecondaryV7"
+		},
+		{
+			"Id": "ParamHairTip",
+			"GroupId": "",
+			"Name": "ParamHairTip"
+		},
+		{
+			"Id": "ParamAsaHairV8",
+			"GroupId": "",
+			"Name": "ParamAsaHairV8"
+		},
+		{
+			"Id": "ParamHairBackL",
+			"GroupId": "",
+			"Name": "Hair Back L"
+		},
+		{
+			"Id": "ParamHairBackR",
+			"GroupId": "",
+			"Name": "Hair Back R"
+		},
+		{
+			"Id": "ParamHairBackTipL",
+			"GroupId": "",
+			"Name": "Hair Back Tip L"
+		},
+		{
+			"Id": "ParamHairBackTipR",
+			"GroupId": "",
+			"Name": "Hair Back Tip R"
 		}
 	],
 	"ParameterGroups": [],
