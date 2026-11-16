@@ -29,8 +29,10 @@ kotlin {
 dependencies {
     // Official Godot Engine Android library (MIT), template_release build, from Maven Central.
     api(libs.godot.android)
+    api(libs.godot.fragment)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlin.test.junit)
 }

@@ -36,7 +36,7 @@ class BridgeEnvelopeTest {
     }
 
     @Test
-    fun pocHandlerCompletesPingPong() = runBlocking {
+    fun pocHandlerCompletesPingPong(): Unit = runBlocking {
         var n = 0
         val results = mutableListOf<PocResult>()
         val handler = PocHostHandler(coinBalance = { 1234L }, onResult = { results += it }, newId = { "id-${n++}" })
@@ -52,7 +52,7 @@ class BridgeEnvelopeTest {
     }
 
     @Test
-    fun pocHandlerFlagsWrongNonce() = runBlocking {
+    fun pocHandlerFlagsWrongNonce(): Unit = runBlocking {
         var n = 0
         val results = mutableListOf<PocResult>()
         val handler = PocHostHandler(coinBalance = { null }, onResult = { results += it }, newId = { "id-${n++}" })
