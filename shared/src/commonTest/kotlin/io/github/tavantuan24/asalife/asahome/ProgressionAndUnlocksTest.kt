@@ -80,20 +80,20 @@ class ProgressionAndUnlocksTest {
         val starter = catalog.room("starter_room", "starter_main")!!
         assertEquals(6 to 6, none.roomGrid(starter).let { it.width to it.height })
         assertEquals(listOf("studio_main"), none.unlockedRooms("cozy_studio").map { it.roomId })
-        assertEquals(listOf("wall_cream"), none.unlockedStyles("starter_room", StyleSurface.WALL).map { it.id })
+        assertEquals(listOf("wall_plain_cream", "wall_dots_pink"), none.unlockedStyles("starter_room", StyleSurface.WALL).map { it.id })
         assertTrue(none.unlockedFurnitureIds().isEmpty())
 
         val done = HomeUnlocks(
             catalog,
-            setOf("expand_room:starter_main", "unlock_room:studio_balcony", "wallpaper:starter_room:sakura", AsaHomeCatalog.UPGRADE_STARTER_BED, "unknown"),
+            setOf("expand_room:starter_main", "unlock_room:studio_balcony", "wallpaper:starter_room:stripe_mint", AsaHomeCatalog.UPGRADE_STARTER_BED, "unknown"),
         )
         val grid = done.roomGrid(starter)
         assertEquals(8 to 8, grid.width to grid.height)
         assertEquals(starter.doorTiles, grid.doors) // doors on x = 0 stay valid after +x/+y growth
         assertEquals(listOf("studio_main", "studio_balcony"), done.unlockedRooms("cozy_studio").map { it.roomId })
-        assertTrue(done.isStyleUnlocked("starter_room", "wall_sakura"))
-        assertFalse(done.isStyleUnlocked("cozy_studio", "wall_sakura"), "styles are unlocked per house")
+        assertTrue(done.isStyleUnlocked("starter_room", "wall_stripe_mint"))
+        assertFalse(done.isStyleUnlocked("cozy_studio", "wall_stripe_mint"), "styles are unlocked per house")
         assertFalse(done.isStyleUnlocked("starter_room", "nope"))
-        assertEquals(setOf("bed_single_deluxe"), done.unlockedFurnitureIds())
+        assertEquals(setOf("bed_bunk_sky"), done.unlockedFurnitureIds())
     }
 }

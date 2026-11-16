@@ -16,8 +16,6 @@ import io.github.tavantuan24.asalife.asahome.catalog.InteractionKind.READ
 import io.github.tavantuan24.asalife.asahome.catalog.InteractionKind.SIT
 import io.github.tavantuan24.asalife.asahome.catalog.InteractionKind.SLEEP
 import io.github.tavantuan24.asalife.asahome.catalog.Rotation.MASK_ALL
-import io.github.tavantuan24.asalife.asahome.catalog.Rotation.MASK_FIXED
-import io.github.tavantuan24.asalife.asahome.catalog.Rotation.MASK_MIRROR
 import io.github.tavantuan24.asalife.asahome.projects.ProjectDef
 import io.github.tavantuan24.asalife.asahome.projects.ProjectEffect
 import io.github.tavantuan24.asalife.asahome.projects.ProjectKind
@@ -53,7 +51,9 @@ data class HomeCatalog(
 /**
  * Bundled AsaHome catalog v1. Prices are the user's placeholders (t257u) and are tunable:
  * daily quest income is 100 coins/day (`DailyQuestPolicy.DAILY_REWARD_BUDGET`).
- * Sprite keys are placeholders equal to the item id, to be matched with Agent 02's manifest.
+ * Furniture/style/house ids and sprite keys match Agent 02's `asahome/assets/manifest.json` v1
+ * (AsaHomeManifestParityTest); rooms are owned here (ADR-012 global ids) and listed for Agent 02 in
+ * docs/asahome/notes/AGENT06_MANIFEST_RECONCILIATION.md.
  */
 object AsaHomeCatalog {
     const val VERSION = 1
@@ -66,16 +66,27 @@ object AsaHomeCatalog {
 
     // ---- styles -------------------------------------------------------------------------
     val styles: List<StyleDef> = listOf(
-        StyleDef("wall_cream", "Giấy dán tường kem", StyleSurface.WALL, "style_wall_cream", unlockedByDefault = true),
-        StyleDef("wall_sakura", "Giấy dán tường hoa anh đào", StyleSurface.WALL, "style_wall_sakura", unlockedByDefault = false),
-        StyleDef("wall_mint", "Giấy dán tường bạc hà", StyleSurface.WALL, "style_wall_mint", unlockedByDefault = false),
-        StyleDef("wall_starry", "Giấy dán tường trời sao", StyleSurface.WALL, "style_wall_starry", unlockedByDefault = false),
-        StyleDef("wall_wood", "Ốp tường gỗ", StyleSurface.WALL, "style_wall_wood", unlockedByDefault = false),
-        StyleDef("floor_oak", "Sàn gỗ sồi", StyleSurface.FLOOR, "style_floor_oak", unlockedByDefault = true),
-        StyleDef("floor_pastel_tile", "Sàn gạch pastel", StyleSurface.FLOOR, "style_floor_pastel_tile", unlockedByDefault = false),
-        StyleDef("floor_tatami", "Sàn chiếu tatami", StyleSurface.FLOOR, "style_floor_tatami", unlockedByDefault = false),
-        StyleDef("floor_marble", "Sàn đá cẩm thạch", StyleSurface.FLOOR, "style_floor_marble", unlockedByDefault = false),
-        StyleDef("floor_carpet_lilac", "Sàn thảm tím nhạt", StyleSurface.FLOOR, "style_floor_carpet_lilac", unlockedByDefault = false),
+        StyleDef("floor_wood_cream", "Sàn gỗ kem", StyleSurface.FLOOR, "floor_wood_cream", unlockedByDefault = true),
+        StyleDef("floor_wood_honey", "Sàn gỗ mật ong", StyleSurface.FLOOR, "floor_wood_honey", unlockedByDefault = false),
+        StyleDef("floor_tile_mint", "Sàn gạch bạc hà", StyleSurface.FLOOR, "floor_tile_mint", unlockedByDefault = false),
+        StyleDef("floor_carpet_pink", "Thảm trải sàn hồng", StyleSurface.FLOOR, "floor_carpet_pink", unlockedByDefault = false),
+        StyleDef("floor_marble_lavender", "Sàn đá oải hương", StyleSurface.FLOOR, "floor_marble_lavender", unlockedByDefault = false),
+        StyleDef("floor_tatami_butter", "Sàn chiếu vàng bơ", StyleSurface.FLOOR, "floor_tatami_butter", unlockedByDefault = false),
+        StyleDef("wall_plain_cream", "Tường kem trơn", StyleSurface.WALL, "wall_plain_cream", unlockedByDefault = true),
+        StyleDef("wall_dots_pink", "Giấy dán chấm bi hồng", StyleSurface.WALL, "wall_dots_pink", unlockedByDefault = false),
+        StyleDef("wall_stripe_mint", "Giấy dán sọc bạc hà", StyleSurface.WALL, "wall_stripe_mint", unlockedByDefault = false),
+        StyleDef("wall_wainscot_sky", "Ốp gỗ xanh trời", StyleSurface.WALL, "wall_wainscot_sky", unlockedByDefault = false),
+        StyleDef("wall_stars_lavender", "Giấy dán sao oải hương", StyleSurface.WALL, "wall_stars_lavender", unlockedByDefault = false),
+        StyleDef("wall_brick_peach", "Tường gạch đào", StyleSurface.WALL, "wall_brick_peach", unlockedByDefault = false),
+    )
+
+    /** House default floor/wall (same as manifest houses[].default*StyleId); always available in that house. */
+    private val houseStyles: Map<String, Pair<String, String>> = mapOf(
+        STARTER_ROOM to ("floor_wood_cream" to "wall_dots_pink"),
+        COZY_STUDIO to ("floor_tatami_butter" to "wall_plain_cream"),
+        MODERN_APARTMENT to ("floor_tile_mint" to "wall_wainscot_sky"),
+        TOWNHOUSE to ("floor_wood_honey" to "wall_brick_peach"),
+        DREAM_VILLA to ("floor_marble_lavender" to "wall_stars_lavender"),
     )
 
     // ---- houses -------------------------------------------------------------------------
@@ -110,75 +121,62 @@ object AsaHomeCatalog {
         room(DREAM_VILLA, "villa_pool", "Phòng hồ bơi", 14, 10, doors = setOf(GridPos(0, 4)), sort = 4, unlocked = false),
     )
 
-    // ---- furniture (45 items) -------------------------------------------------------------
+    // ---- furniture (50 items) -------------------------------------------------------------
+    // Ids, names, footprints, layers, rotation masks, surfaces, walkability, interactions, spots and sprite
+    // keys mirror Agent 02's asahome/assets/manifest.json v1 (checked by AsaHomeManifestParityTest).
+    // Prices, tiers and upgrade gates are economy decisions (placeholders, user decision pending);
+    // the manifest's own price/minHouseTier are not used.
     val furniture: List<FurnitureDef> = listOf(
-        // BED (SLEEP)
-        f("bed_single_pink", "Giường đơn hồng", BED, 300, 1, 2, interaction = SLEEP, spots = listOf(InteractionSpot(1, 0, W))),
-        f("bed_futon_mint", "Nệm futon bạc hà", BED, 220, 1, 2, interaction = SLEEP, spots = listOf(InteractionSpot(1, 1, W))),
-        f("bed_double_cream", "Giường đôi kem", BED, 900, 2, 2, interaction = SLEEP, spots = listOf(InteractionSpot(2, 1, W)), tier = 1),
-        f(
-            "bed_single_deluxe", "Giường đơn cao cấp", BED, 650, 1, 2, interaction = SLEEP,
-            spots = listOf(InteractionSpot(1, 0, W)), project = UPGRADE_STARTER_BED,
-        ),
-        f(
-            "bed_canopy_royal", "Giường màn công chúa", BED, 3_500, 2, 3, interaction = SLEEP,
-            spots = listOf(InteractionSpot(2, 1, W)), tier = 4, project = UPGRADE_VILLA_BED,
-        ),
-        // SEATING (SIT)
-        f("chair_wood_pastel", "Ghế gỗ pastel", SEATING, 80, 1, 1, interaction = SIT, spots = front(1, 1)),
-        f("sofa_two_seat_peach", "Sofa đôi màu đào", SEATING, 450, 2, 1, interaction = SIT, spots = front(2, 1)),
-        f("armchair_bunny", "Ghế bành tai thỏ", SEATING, 280, 1, 1, interaction = SIT, spots = front(1, 1)),
-        f("beanbag_lilac", "Ghế lười tím nhạt", SEATING, 150, 1, 1, interaction = SIT, spots = front(1, 1)),
-        f("pouf_strawberry", "Ghế đôn quả dâu", SEATING, 60, 1, 1, interaction = SIT, spots = front(1, 1)),
-        f("bench_garden", "Ghế băng ngoài vườn", SEATING, 350, 2, 1, interaction = SIT, spots = front(2, 1), tier = 1),
-        f(
-            "sofa_deluxe", "Sofa góc cao cấp", SEATING, 1_600, 3, 2, interaction = SIT, spots = front(3, 2),
-            tier = 2, project = UPGRADE_APARTMENT_LOUNGE,
-        ),
-        // TABLE
-        f("desk_study_white", "Bàn học màu trắng", TABLE, 260, 2, 1, surface = true, interaction = READ, spots = listOf(InteractionSpot(0, 1, N))),
-        f("table_low_round", "Bàn trà tròn", TABLE, 180, 1, 1, surface = true),
-        f("kotatsu_sakura", "Bàn kotatsu hoa anh đào", TABLE, 420, 2, 2, surface = true, interaction = SIT, spots = listOf(InteractionSpot(0, 2, N)), tier = 1),
-        f("table_dining_oak", "Bàn ăn gỗ sồi", TABLE, 600, 2, 2, surface = true, tier = 2),
-        f(
-            "desk_deluxe", "Bàn làm việc cao cấp", TABLE, 1_100, 3, 1, surface = true, interaction = READ,
-            spots = listOf(InteractionSpot(1, 1, N)), tier = 2, project = UPGRADE_APARTMENT_LOUNGE,
-        ),
-        // STORAGE
-        f("bookshelf_tall", "Kệ sách cao", STORAGE, 320, 2, 1, interaction = READ, spots = listOf(InteractionSpot(0, 1, N))),
-        f("wardrobe_cream", "Tủ quần áo màu kem", STORAGE, 500, 2, 1),
-        f("drawer_small_mint", "Tủ ngăn kéo nhỏ", STORAGE, 140, 1, 1, surface = true),
-        f("shelf_cube", "Kệ ô vuông", STORAGE, 200, 2, 1, surface = true),
-        f("fridge_retro", "Tủ lạnh retro", STORAGE, 700, 1, 1, tier = 2),
-        // LIGHT
-        f("lamp_floor_cloud", "Đèn cây hình mây", LIGHT, 160, 1, 1),
-        f("lamp_paper_lantern", "Đèn lồng giấy", LIGHT, 110, 1, 1),
-        f("lamp_desk_bunny", "Đèn bàn tai thỏ", LIGHT, 90, 1, 1, layer = PlacementLayer.SURFACE),
-        f("lamp_string_fairy", "Dây đèn lấp lánh", LIGHT, 120, 2, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR),
-        // PLANT
-        f("plant_monstera", "Cây trầu bà lá xẻ", PLANT, 140, 1, 1),
-        f("plant_sakura_bonsai", "Bonsai hoa anh đào", PLANT, 380, 1, 1, tier = 1),
-        f("plant_succulent_pot", "Chậu sen đá", PLANT, 50, 1, 1, layer = PlacementLayer.SURFACE),
-        f("plant_hanging_ivy", "Chậu thường xuân treo", PLANT, 120, 1, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR),
-        // RUG (walkable, under other floor items)
-        f("rug_round_pink", "Thảm tròn hồng", RUG, 120, 2, 2, walkable = true, mask = MASK_FIXED),
-        f("rug_rect_cream", "Thảm chữ nhật kem", RUG, 200, 3, 2, walkable = true, mask = MASK_MIRROR),
-        f("rug_cloud_blue", "Thảm đám mây xanh", RUG, 260, 3, 3, walkable = true, mask = MASK_FIXED, tier = 1),
-        // WALL
-        f("wall_clock_cat", "Đồng hồ mèo", WALL, 100, 1, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR),
-        f("wall_painting_sunset", "Tranh hoàng hôn", WALL, 180, 2, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR),
-        f("wall_shelf_floating", "Kệ treo tường", WALL, 150, 2, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR),
-        f("wall_window_round", "Cửa sổ tròn", WALL, 300, 2, 1, layer = PlacementLayer.WALL, mask = MASK_MIRROR, tier = 1),
-        // ELECTRONICS
-        f("speaker_radio", "Đài radio cổ", ELECTRONICS, 130, 1, 1, layer = PlacementLayer.SURFACE),
-        f("tv_retro", "TV retro", ELECTRONICS, 550, 2, 1, tier = 1),
-        f("pc_gaming_desk", "Bàn máy tính", ELECTRONICS, 900, 2, 1, interaction = READ, spots = listOf(InteractionSpot(0, 1, N)), tier = 2),
-        // DECOR
-        f("decor_vase_flower", "Bình hoa nhỏ", DECOR, 70, 1, 1, layer = PlacementLayer.SURFACE),
-        f("decor_teddy_big", "Gấu bông khổng lồ", DECOR, 240, 1, 1),
-        f("decor_aquarium", "Bể cá mini", DECOR, 450, 1, 1, tier = 2),
-        f("decor_piano_upright", "Đàn piano", DECOR, 2_400, 2, 1, interaction = SIT, spots = front(2, 1), tier = 3),
-        f("decor_fountain_garden", "Đài phun nước", DECOR, 2_800, 2, 2, tier = 3),
+        f("bed_single_pink", "Giường đơn hồng", BED, 300, 2, 1, interaction = SLEEP, spots = listOf(InteractionSpot(0, 1, N))),
+        f("bed_single_mint", "Giường đơn bạc hà", BED, 220, 2, 1, interaction = SLEEP, spots = listOf(InteractionSpot(0, 1, N))),
+        f("bed_double_lavender", "Giường đôi oải hương", BED, 900, 2, 2, interaction = SLEEP, spots = listOf(InteractionSpot(0, 2, N)), tier = 1),
+        f("bed_bunk_sky", "Giường tầng xanh trời", BED, 650, 2, 1, interaction = SLEEP, spots = listOf(InteractionSpot(0, 1, N)), project = UPGRADE_STARTER_BED),
+        f("sofa_pink", "Sofa hồng", SEATING, 450, 1, 2, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("sofa_mint", "Sofa bạc hà", SEATING, 450, 1, 2, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("sofa_long_lavender", "Sofa dài oải hương", SEATING, 700, 2, 2, interaction = SIT, spots = listOf(InteractionSpot(2, 0, W)), tier = 1),
+        f("sofa_corner_peach", "Sofa góc đào", SEATING, 1600, 2, 2, interaction = SIT, spots = listOf(InteractionSpot(2, 0, W)), tier = 2, project = UPGRADE_APARTMENT_LOUNGE),
+        f("armchair_peach", "Ghế bành đào", SEATING, 280, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("armchair_relax_sky", "Ghế thư giãn xanh trời", SEATING, 900, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W)), tier = 2, project = UPGRADE_APARTMENT_LOUNGE),
+        f("chair_desk_lavender", "Ghế bàn học oải hương", SEATING, 80, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("chair_cushion_pink", "Ghế đệm hồng", SEATING, 60, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("stool_bar_mint", "Ghế quầy bạc hà", SEATING, 90, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("bench_cushion_butter", "Băng ghế đệm vàng bơ", SEATING, 150, 1, 1, interaction = SIT, spots = listOf(InteractionSpot(1, 0, W))),
+        f("desk_wood", "Bàn học gỗ", TABLE, 260, 1, 2, surface = true),
+        f("table_round_wood", "Bàn tròn gỗ", TABLE, 180, 2, 2, surface = true),
+        f("table_cloth_pink", "Bàn khăn hồng", TABLE, 220, 1, 2, surface = true),
+        f("table_coffee_wood", "Bàn trà gỗ", TABLE, 150, 1, 1, surface = true),
+        f("table_coffee_glass", "Bàn trà kính", TABLE, 300, 1, 1, surface = true, tier = 1),
+        f("side_table_drawers", "Tủ đầu giường", TABLE, 140, 1, 1, surface = true),
+        f("bookshelf_open", "Kệ sách", STORAGE, 240, 1, 1, interaction = READ, spots = listOf(InteractionSpot(1, 0, W))),
+        f("bookshelf_wide", "Kệ sách rộng", STORAGE, 380, 1, 2, interaction = READ, spots = listOf(InteractionSpot(1, 0, W)), tier = 1),
+        f("bookshelf_low", "Kệ sách thấp", STORAGE, 170, 1, 1, surface = true, interaction = READ, spots = listOf(InteractionSpot(1, 0, W))),
+        f("cabinet_tv", "Kệ TV", STORAGE, 550, 1, 2, surface = true, tier = 1),
+        f("kitchen_fridge", "Tủ lạnh", ELECTRONICS, 700, 1, 1, tier = 2),
+        f("kitchen_stove", "Bếp nấu", ELECTRONICS, 500, 1, 1, tier = 2),
+        f("kitchen_cabinet", "Tủ bếp", STORAGE, 220, 1, 1, surface = true, tier = 1),
+        f("kitchen_sink", "Bồn rửa", STORAGE, 400, 1, 1, tier = 2),
+        f("coffee_machine", "Máy pha cà phê", ELECTRONICS, 140, 1, 1, layer = PlacementLayer.SURFACE, tier = 1),
+        f("lamp_round_floor", "Đèn cây tròn", LIGHT, 160, 1, 1),
+        f("lamp_square_floor", "Đèn cây vuông", LIGHT, 160, 1, 1),
+        f("lamp_round_table", "Đèn bàn", LIGHT, 90, 1, 1, layer = PlacementLayer.SURFACE),
+        f("lamp_wall", "Đèn tường", WALL, 120, 1, 1, layer = PlacementLayer.WALL, mask = 0b0011),
+        f("plant_potted", "Chậu cây lớn", PLANT, 140, 1, 1),
+        f("plant_small_a", "Chậu cây nhỏ", PLANT, 50, 1, 1, layer = PlacementLayer.SURFACE),
+        f("plant_small_b", "Chậu sen đá", PLANT, 50, 1, 1, layer = PlacementLayer.SURFACE),
+        f("rug_round_pink", "Thảm tròn hồng", RUG, 120, 2, 2, walkable = true),
+        f("rug_rect_mint", "Thảm chữ nhật bạc hà", RUG, 200, 2, 3, walkable = true),
+        f("rug_rounded_lavender", "Thảm bo góc oải hương", RUG, 260, 2, 3, walkable = true, tier = 1),
+        f("rug_doormat", "Thảm chùi chân", RUG, 40, 1, 1, walkable = true),
+        f("teddy_bear", "Gấu bông", DECOR, 240, 1, 1),
+        f("books_stack", "Chồng sách", DECOR, 40, 1, 1, layer = PlacementLayer.SURFACE),
+        f("radio_retro", "Radio cổ", ELECTRONICS, 130, 1, 1, layer = PlacementLayer.SURFACE),
+        f("tv_modern", "TV", ELECTRONICS, 2400, 1, 1, layer = PlacementLayer.SURFACE, tier = 4, project = UPGRADE_VILLA_MEDIA),
+        f("laptop", "Laptop", ELECTRONICS, 900, 1, 1, layer = PlacementLayer.SURFACE, tier = 2),
+        f("window_curtain_pink", "Cửa sổ rèm hồng", WALL, 300, 2, 1, layer = PlacementLayer.WALL, mask = 0b0011, tier = 1),
+        f("window_small_mint", "Cửa sổ nhỏ bạc hà", WALL, 140, 1, 1, layer = PlacementLayer.WALL, mask = 0b0011),
+        f("painting_sakura", "Tranh hoa anh đào", WALL, 180, 1, 1, layer = PlacementLayer.WALL, mask = 0b0011),
+        f("clock_round", "Đồng hồ tròn", WALL, 100, 1, 1, layer = PlacementLayer.WALL, mask = 0b0011),
+        f("mirror_wall", "Gương treo tường", WALL, 150, 1, 1, layer = PlacementLayer.WALL, mask = 0b0011),
     )
 
     // ---- renovation projects ----------------------------------------------------------------
@@ -187,7 +185,7 @@ object AsaHomeCatalog {
     // and `asahome_projects` is unique on (userId, projectDefId).
     const val UPGRADE_STARTER_BED = "upgrade:starter_room:cozy_bed"
     const val UPGRADE_APARTMENT_LOUNGE = "upgrade:modern_apartment:lounge"
-    const val UPGRADE_VILLA_BED = "upgrade:dream_villa:royal_bed"
+    const val UPGRADE_VILLA_MEDIA = "upgrade:dream_villa:media"
     const val EXPAND_TOWNHOUSE_LIVING = "expand_room:town_living"
 
     val projects: List<ProjectDef> = listOf(
@@ -198,19 +196,19 @@ object AsaHomeCatalog {
             effects = listOf(ProjectEffect.ExpandRoom("starter_main", 2, 2)),
         ),
         ProjectDef(
-            "wallpaper:starter_room:sakura", STARTER_ROOM, ProjectKind.WALLPAPER, "Dán giấy tường hoa anh đào",
+            "wallpaper:starter_room:stripe_mint", STARTER_ROOM, ProjectKind.WALLPAPER, "Dán giấy tường sọc bạc hà",
             cost = 150, durationMinutes = 0, requirements = listOf(QuestCompletions("wake", 2)),
-            effects = listOf(ProjectEffect.UnlockStyle("wall_sakura", StyleSurface.WALL)),
+            effects = listOf(ProjectEffect.UnlockStyle("wall_stripe_mint", StyleSurface.WALL)),
         ),
         ProjectDef(
-            "floor:starter_room:pastel_tile", STARTER_ROOM, ProjectKind.FLOOR, "Lát sàn gạch pastel",
+            "floor:starter_room:carpet_pink", STARTER_ROOM, ProjectKind.FLOOR, "Trải thảm sàn hồng",
             cost = 150, durationMinutes = 0, requirements = listOf(QuestCompletions("start_day", 2)),
-            effects = listOf(ProjectEffect.UnlockStyle("floor_pastel_tile", StyleSurface.FLOOR)),
+            effects = listOf(ProjectEffect.UnlockStyle("floor_carpet_pink", StyleSurface.FLOOR)),
         ),
         ProjectDef(
-            UPGRADE_STARTER_BED, STARTER_ROOM, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp giường êm hơn",
+            UPGRADE_STARTER_BED, STARTER_ROOM, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp giường tầng",
             cost = 250, durationMinutes = 30, requirements = listOf(QuestCompletions("personal_goal", 3)),
-            effects = listOf(ProjectEffect.UnlockFurniture(listOf("bed_single_deluxe"))),
+            effects = listOf(ProjectEffect.UnlockFurniture(listOf("bed_bunk_sky"))),
         ),
         // Cozy Studio
         ProjectDef(
@@ -224,14 +222,14 @@ object AsaHomeCatalog {
             effects = listOf(ProjectEffect.ExpandRoom("studio_main", 2, 0)),
         ),
         ProjectDef(
-            "wallpaper:cozy_studio:mint", COZY_STUDIO, ProjectKind.WALLPAPER, "Dán giấy tường bạc hà",
+            "wallpaper:cozy_studio:dots_pink", COZY_STUDIO, ProjectKind.WALLPAPER, "Dán giấy tường chấm bi hồng",
             cost = 300, durationMinutes = 0, requirements = listOf(LifetimeEarned(1_000)),
-            effects = listOf(ProjectEffect.UnlockStyle("wall_mint", StyleSurface.WALL)),
+            effects = listOf(ProjectEffect.UnlockStyle("wall_dots_pink", StyleSurface.WALL)),
         ),
         ProjectDef(
-            "floor:cozy_studio:tatami", COZY_STUDIO, ProjectKind.FLOOR, "Trải chiếu tatami",
+            "floor:cozy_studio:wood_honey", COZY_STUDIO, ProjectKind.FLOOR, "Lát sàn gỗ mật ong",
             cost = 300, durationMinutes = 0, requirements = listOf(QuestCompletions("personal_goal", 7)),
-            effects = listOf(ProjectEffect.UnlockStyle("floor_tatami", StyleSurface.FLOOR)),
+            effects = listOf(ProjectEffect.UnlockStyle("floor_wood_honey", StyleSurface.FLOOR)),
         ),
         // Modern Apartment
         ProjectDef(
@@ -246,14 +244,14 @@ object AsaHomeCatalog {
             effects = listOf(ProjectEffect.UnlockRoom("apt_balcony")),
         ),
         ProjectDef(
-            UPGRADE_APARTMENT_LOUNGE, MODERN_APARTMENT, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp sofa và bàn làm việc",
+            UPGRADE_APARTMENT_LOUNGE, MODERN_APARTMENT, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp sofa góc và ghế thư giãn",
             cost = 1_200, durationMinutes = 60, requirements = listOf(QuestCompletions("start_day", 15)),
-            effects = listOf(ProjectEffect.UnlockFurniture(listOf("sofa_deluxe", "desk_deluxe"))),
+            effects = listOf(ProjectEffect.UnlockFurniture(listOf("sofa_corner_peach", "armchair_relax_sky"))),
         ),
         ProjectDef(
-            "wallpaper:modern_apartment:starry", MODERN_APARTMENT, ProjectKind.WALLPAPER, "Dán giấy tường trời sao",
+            "wallpaper:modern_apartment:stars_lavender", MODERN_APARTMENT, ProjectKind.WALLPAPER, "Dán giấy tường sao oải hương",
             cost = 600, durationMinutes = 0, requirements = listOf(LifetimeEarned(5_000)),
-            effects = listOf(ProjectEffect.UnlockStyle("wall_starry", StyleSurface.WALL)),
+            effects = listOf(ProjectEffect.UnlockStyle("wall_stars_lavender", StyleSurface.WALL)),
         ),
         // Townhouse
         ProjectDef(
@@ -268,14 +266,14 @@ object AsaHomeCatalog {
             effects = listOf(ProjectEffect.UnlockRoom("town_garden")),
         ),
         ProjectDef(
-            "floor:townhouse:marble", TOWNHOUSE, ProjectKind.FLOOR, "Lát sàn đá cẩm thạch",
+            "floor:townhouse:marble_lavender", TOWNHOUSE, ProjectKind.FLOOR, "Lát sàn đá oải hương",
             cost = 1_500, durationMinutes = 0, requirements = listOf(LifetimeEarned(15_000)),
-            effects = listOf(ProjectEffect.UnlockStyle("floor_marble", StyleSurface.FLOOR)),
+            effects = listOf(ProjectEffect.UnlockStyle("floor_marble_lavender", StyleSurface.FLOOR)),
         ),
         ProjectDef(
-            "wallpaper:townhouse:wood", TOWNHOUSE, ProjectKind.WALLPAPER, "Ốp tường gỗ",
+            "wallpaper:townhouse:wainscot_sky", TOWNHOUSE, ProjectKind.WALLPAPER, "Ốp gỗ xanh trời",
             cost = 1_200, durationMinutes = 0, requirements = listOf(QuestCompletions("wake", 30)),
-            effects = listOf(ProjectEffect.UnlockStyle("wall_wood", StyleSurface.WALL)),
+            effects = listOf(ProjectEffect.UnlockStyle("wall_wainscot_sky", StyleSurface.WALL)),
         ),
         // Dream Villa
         ProjectDef(
@@ -284,19 +282,19 @@ object AsaHomeCatalog {
             effects = listOf(ProjectEffect.UnlockRoom("villa_pool")),
         ),
         ProjectDef(
-            "floor:dream_villa:carpet_lilac", DREAM_VILLA, ProjectKind.FLOOR, "Trải thảm tím nhạt toàn nhà",
+            "floor:dream_villa:carpet_pink", DREAM_VILLA, ProjectKind.FLOOR, "Trải thảm hồng toàn nhà",
             cost = 3_000, durationMinutes = 0, requirements = listOf(LifetimeEarned(40_000)),
-            effects = listOf(ProjectEffect.UnlockStyle("floor_carpet_lilac", StyleSurface.FLOOR)),
+            effects = listOf(ProjectEffect.UnlockStyle("floor_carpet_pink", StyleSurface.FLOOR)),
         ),
         ProjectDef(
-            "wallpaper:dream_villa:sakura", DREAM_VILLA, ProjectKind.WALLPAPER, "Dán giấy tường hoa anh đào",
+            "wallpaper:dream_villa:stripe_mint", DREAM_VILLA, ProjectKind.WALLPAPER, "Dán giấy tường sọc bạc hà",
             cost = 1_000, durationMinutes = 0, requirements = emptyList(),
-            effects = listOf(ProjectEffect.UnlockStyle("wall_sakura", StyleSurface.WALL)),
+            effects = listOf(ProjectEffect.UnlockStyle("wall_stripe_mint", StyleSurface.WALL)),
         ),
         ProjectDef(
-            UPGRADE_VILLA_BED, DREAM_VILLA, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp giường công chúa",
+            UPGRADE_VILLA_MEDIA, DREAM_VILLA, ProjectKind.FURNITURE_UPGRADE, "Nâng cấp phòng giải trí",
             cost = 5_000, durationMinutes = 120, requirements = listOf(QuestCompletions("personal_goal", 60)),
-            effects = listOf(ProjectEffect.UnlockFurniture(listOf("bed_canopy_royal"))),
+            effects = listOf(ProjectEffect.UnlockFurniture(listOf("tv_modern"))),
         ),
     )
 
@@ -315,12 +313,9 @@ object AsaHomeCatalog {
     ) = RoomDef(
         houseId = house, roomId = id, name = name, gridWidth = w, gridHeight = h,
         blockedTiles = blocked, doorTiles = doors,
-        defaultWallStyleId = "wall_cream", defaultFloorStyleId = "floor_oak",
+        defaultWallStyleId = houseStyles.getValue(house).second, defaultFloorStyleId = houseStyles.getValue(house).first,
         unlockedByDefault = unlocked, sortOrder = sort,
     )
-
-    /** One spot in front (+y side) of each tile of the front row, facing the item (N). */
-    private fun front(w: Int, h: Int): List<InteractionSpot> = (0 until w).map { InteractionSpot(it, h, N) }
 
     private fun f(
         id: String,
@@ -337,10 +332,11 @@ object AsaHomeCatalog {
         spots: List<InteractionSpot> = emptyList(),
         tier: Int = 0,
         project: String? = null,
+        sprite: String = id,
     ) = FurnitureDef(
         id = id, name = name, category = category, price = price, footprint = Footprint(w, h),
         allowedRotationsMask = mask, layer = layer, hasSurface = surface, walkable = walkable,
-        interaction = interaction, interactionSpots = spots, spriteKey = id,
+        interaction = interaction, interactionSpots = spots, spriteKey = sprite,
         minHouseTier = tier, requiresProjectId = project,
     )
 }

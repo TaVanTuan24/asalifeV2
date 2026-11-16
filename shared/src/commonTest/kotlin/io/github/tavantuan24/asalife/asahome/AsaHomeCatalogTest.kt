@@ -96,7 +96,7 @@ class AsaHomeCatalogTest {
         assertTrue(errors.any { it.contains("x rotation mask") })
         assertTrue(errors.any { it.contains("y interactions need a FLOOR item") })
         assertTrue(errors.any { it.contains("not on a back wall") })
-        assertTrue(errors.any { it.contains("unlocks bed_single_deluxe which does not require it") || it.contains("bed_single_deluxe") })
+        assertTrue(errors.any { it.contains("unlocks bed_bunk_sky which does not require it") || it.contains("bed_bunk_sky") })
         assertTrue(CatalogValidator.validate(catalog, emptySet()).any { it.contains("unknown quest") })
     }
 }

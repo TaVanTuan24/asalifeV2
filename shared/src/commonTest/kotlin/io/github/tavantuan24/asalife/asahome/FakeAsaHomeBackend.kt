@@ -19,6 +19,7 @@ import io.github.tavantuan24.asalife.asahome.data.LayoutRuleChecker
 import io.github.tavantuan24.asalife.asahome.data.OwnedHouseRecord
 import io.github.tavantuan24.asalife.asahome.data.PlacementRecord
 import io.github.tavantuan24.asalife.asahome.data.RoomAppearanceRecord
+import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.asahome.economy.HomeEconomyStateLoader
 import io.github.tavantuan24.asalife.asahome.economy.OperationIds
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
@@ -82,7 +83,7 @@ class FakeAsaHomeBackend(
         override fun observeState(userId: String): Flow<HomeStateRecord?> = flowOf(state)
         override suspend fun ownedHouses(userId: String): List<OwnedHouseRecord> = owned.values.toList()
         override fun observeOwnedHouses(userId: String): Flow<List<OwnedHouseRecord>> = flowOf(owned.values.toList())
-        override suspend fun loadScene(userId: String): HomeSceneRecord? = null
+        override suspend fun loadScene(userId: String, geometry: RoomGeometryProvider): HomeSceneRecord? = null
 
         override suspend fun setActive(userId: String, houseId: String, roomId: String?): HomeStateRecord? = lock.withLock {
             if (houseId !in owned) return@withLock null
@@ -120,7 +121,12 @@ class FakeAsaHomeBackend(
         override fun observeInventory(userId: String): Flow<List<FurnitureInventoryRecord>> = flowOf(emptyList())
         override suspend fun placements(userId: String, houseId: String): List<PlacementRecord> = emptyList()
         override fun observePlacements(userId: String, houseId: String): Flow<List<PlacementRecord>> = flowOf(emptyList())
-        override suspend fun applyLayout(userId: String, change: LayoutChange, checker: LayoutRuleChecker): LayoutResult =
+        override suspend fun applyLayout(
+            userId: String,
+            change: LayoutChange,
+            checker: LayoutRuleChecker,
+            geometry: RoomGeometryProvider,
+        ): LayoutResult =
             error("not used by economy tests")
         override suspend fun returnToInventory(userId: String, placementIds: List<String>): List<String> = emptyList()
         override suspend fun grantFree(userId: String, grantId: String, items: Map<String, Long>, maxStack: Long) = false

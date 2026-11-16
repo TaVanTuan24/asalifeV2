@@ -11,7 +11,8 @@ import io.github.tavantuan24.asalife.asahome.data.room.RoomAsaHomeIntegrityCheck
 import io.github.tavantuan24.asalife.asahome.data.room.RoomFurnitureRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomePurchaseRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomeRepository
-import io.github.tavantuan24.asalife.asahome.projects.ExpandedRoomLayoutChecker
+import io.github.tavantuan24.asalife.asahome.projects.ExpansionRoomGeometry
+import io.github.tavantuan24.asalife.asahome.data.HomeGrid
 import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
@@ -73,7 +74,7 @@ class AsaHomeEconomyRoomIntegrationTest {
 
         // Real quest claim (existing flow) counts toward progression.
         assertIs<CompleteQuestResult.Awarded>(fixture.claim(db, userId, "wake"))
-        val locked = assertIs<HomePurchaseResult.Locked>(startProject(userId, "wallpaper:starter_room:sakura", op()))
+        val locked = assertIs<HomePurchaseResult.Locked>(startProject(userId, "wallpaper:starter_room:stripe_mint", op()))
         assertEquals(UnlockRequirement.QuestCompletions("wake", 2), locked.unmet.single().requirement)
         assertEquals(1L, locked.unmet.single().current)
 
@@ -92,9 +93,9 @@ class AsaHomeEconomyRoomIntegrationTest {
         val bought = assertIs<HomePurchaseResult.Purchased>(buyHouse(userId, "cozy_studio", houseOp))
         assertEquals(HomePurchaseResult.AlreadyPurchased(bought.transactionId, "cozy_studio"), buyHouse(userId, "cozy_studio", houseOp))
         assertEquals(5_080L - 1_500L, db.walletDao().balance(userId))
-        assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "bed_double_cream", 1, op())) // tier 1 now owned
-        assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "chair_wood_pastel", 2, op()))
-        assertEquals(HomePurchaseResult.NeedsProject(AsaHomeCatalog.UPGRADE_STARTER_BED), buyFurniture(userId, "bed_single_deluxe", 1, op()))
+        assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "bed_double_lavender", 1, op())) // tier 1 now owned
+        assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "chair_desk_lavender", 3, op()))
+        assertEquals(HomePurchaseResult.NeedsProject(AsaHomeCatalog.UPGRADE_STARTER_BED), buyFurniture(userId, "bed_bunk_sky", 1, op()))
 
         // Two more consecutive days of real quests: wake x3, streak 3.
         repeat(2) {
@@ -102,7 +103,7 @@ class AsaHomeEconomyRoomIntegrationTest {
             assertIs<CompleteQuestResult.Awarded>(fixture.claim(db, userId, "wake"))
         }
         val wallpaper = op()
-        assertIs<HomePurchaseResult.Purchased>(startProject(userId, "wallpaper:starter_room:sakura", wallpaper))
+        assertIs<HomePurchaseResult.Purchased>(startProject(userId, "wallpaper:starter_room:stripe_mint", wallpaper))
         assertIs<CompleteProjectResult.Completed>(completeProject(userId, wallpaper))
 
         // Balcony: StreakDays(3) met; persisted project id must be what RoomHomeRepository recognises.
@@ -116,32 +117,70 @@ class AsaHomeEconomyRoomIntegrationTest {
         val selected = assertIs<SelectHouseResult.Selected>(selectHouse(userId, "cozy_studio", "studio_balcony"))
         assertEquals("studio_balcony", selected.state.activeRoomId)
 
-        // Layout write path: authoritative HomeGrid, wrapped so completed expansions count.
-        val state = loader.load(userId)
-        val checker = ExpandedRoomLayoutChecker(catalog, state.completedProjectIds)
+        // Layout write path: authoritative HomeGrid + economy geometry so completed expansions count.
+        val geometry = ExpansionRoomGeometry(catalog)
         val placed = furniture.applyLayout(
             userId,
-            LayoutChange.Place(op(), selected.state.layoutRevision, "chair_wood_pastel", "studio_balcony", 2, 1, 0),
-            checker,
+            LayoutChange.Place(op(), selected.state.layoutRevision, "chair_desk_lavender", "studio_balcony", 2, 1, 0),
+            HomeGrid,
+            geometry,
         )
         assertTrue(placed.accepted, placed.toString())
         val clash = furniture.applyLayout(
             userId,
-            LayoutChange.Place(op(), placed.revision, "chair_wood_pastel", "studio_balcony", 2, 1, 0),
-            checker,
+            LayoutChange.Place(op(), placed.revision, "chair_desk_lavender", "studio_balcony", 2, 1, 0),
+            HomeGrid,
+            geometry,
         )
         assertEquals(LayoutRejectReason.COLLISION, clash.rejection?.reason)
+
+        // Expansion: starter_main is 6x6 until "expand_room:starter_main" (ActiveDays(3), met by now) completes.
+        val back = assertIs<SelectHouseResult.Selected>(selectHouse(userId, "starter_room", "starter_main"))
+        val outside = furniture.applyLayout(
+            userId,
+            LayoutChange.Place(op(), back.state.layoutRevision, "chair_desk_lavender", "starter_main", 7, 7, 0),
+            HomeGrid,
+            geometry,
+        )
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, outside.rejection?.reason)
+        assertEquals(6 to 6, home.loadScene(userId, geometry)!!.rooms.single { it.roomId == "starter_main" }.let { it.gridWidth to it.gridHeight })
+        val expand = op()
+        assertIs<HomePurchaseResult.Purchased>(startProject(userId, "expand_room:starter_main", expand))
+        fixture.epochMillis += 60 * 60_000L
+        assertIs<CompleteProjectResult.Completed>(completeProject(userId, expand))
+        val scene = home.loadScene(userId, geometry)!!
+        assertEquals(8 to 8, scene.rooms.single { it.roomId == "starter_main" }.let { it.gridWidth to it.gridHeight })
+        assertEquals(6 to 6, home.loadScene(userId)!!.rooms.single { it.roomId == "starter_main" }.let { it.gridWidth to it.gridHeight })
+        val inExpanded = furniture.applyLayout(
+            userId,
+            LayoutChange.Place(op(), scene.state.layoutRevision, "chair_desk_lavender", "starter_main", 7, 7, 0),
+            HomeGrid,
+            geometry,
+        )
+        assertTrue(inExpanded.accepted, inExpanded.toString())
+        // Without the provider the same tile is still out of bounds (base geometry).
+        val baseOnly = furniture.applyLayout(
+            userId,
+            LayoutChange.Place(op(), inExpanded.revision, "chair_desk_lavender", "starter_main", 6, 7, 0),
+            HomeGrid,
+        )
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, baseOnly.rejection?.reason)
 
         // Ledger invariants: every AsaHome debit has an audit row and the totals match (I1/I7).
         val history = purchases.purchases(userId)
         // Same-millisecond purchases are ordered by operationId in persistence, so compare as a set.
         assertEquals(
-            setOf("cozy_studio", "bed_double_cream", "chair_wood_pastel", "wallpaper:starter_room:sakura", "unlock_room:studio_balcony"),
+            setOf(
+                "cozy_studio", "bed_double_lavender", "chair_desk_lavender", "wallpaper:starter_room:stripe_mint",
+                "unlock_room:studio_balcony", "expand_room:starter_main",
+            ),
             history.map { it.itemId }.toSet(),
         )
-        assertEquals(5, history.size)
+        assertEquals(6, history.size)
         val debits = db.walletDao().history(userId).filter { it.sourceType in AsaHomeLedger.sourceTypes }
         assertEquals(history.sumOf { it.unitPrice * it.quantity }, -debits.sumOf { it.amountSigned })
-        assertEquals(emptyList(), RoomAsaHomeIntegrityChecker(db).check(userId, AsaHomeCatalog.STARTER_ROOM, checker))
+        assertEquals(emptyList(), RoomAsaHomeIntegrityChecker(db).check(userId, AsaHomeCatalog.STARTER_ROOM, HomeGrid, geometry))
+        // Base geometry alone would flag the chair placed in the expanded strip: the provider is required.
+        assertTrue(RoomAsaHomeIntegrityChecker(db).check(userId, AsaHomeCatalog.STARTER_ROOM, HomeGrid).isNotEmpty())
     }
 }

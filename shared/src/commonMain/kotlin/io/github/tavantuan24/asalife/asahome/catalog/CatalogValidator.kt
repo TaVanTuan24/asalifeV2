@@ -39,8 +39,8 @@ object CatalogValidator {
                 if (p.x != 0 && p.y != 0) add("room ${r.key} door $p not on a back wall")
                 if (p in r.blockedTiles) add("room ${r.key} door $p is blocked")
             }
-            if (catalog.style(r.defaultWallStyleId)?.unlockedByDefault != true) add("room ${r.key} default wall style invalid")
-            if (catalog.style(r.defaultFloorStyleId)?.unlockedByDefault != true) add("room ${r.key} default floor style invalid")
+            if (catalog.style(r.defaultWallStyleId)?.surface != StyleSurface.WALL) add("room ${r.key} default wall style invalid")
+            if (catalog.style(r.defaultFloorStyleId)?.surface != StyleSurface.FLOOR) add("room ${r.key} default floor style invalid")
         }
         catalog.furniture.forEach { f ->
             if (f.price <= 0) add("furniture ${f.id} price must be > 0")
@@ -93,7 +93,10 @@ object CatalogValidator {
                     }
                     is ProjectEffect.UnlockStyle -> {
                         val s = catalog.style(e.styleId)
-                        if (s == null || s.surface != e.surface || s.unlockedByDefault) add("project ${p.id} unlocks invalid style")
+                        val houseDefault = catalog.rooms(p.houseId).any { it.defaultWallStyleId == e.styleId || it.defaultFloorStyleId == e.styleId }
+                        if (s == null || s.surface != e.surface || s.unlockedByDefault || houseDefault) {
+                            add("project ${p.id} unlocks invalid or already-available style")
+                        }
                     }
                     is ProjectEffect.UnlockFurniture -> e.furnitureIds.forEach { id ->
                         if (catalog.furniture(id)?.requiresProjectId != p.id) add("project ${p.id} unlocks $id which does not require it")

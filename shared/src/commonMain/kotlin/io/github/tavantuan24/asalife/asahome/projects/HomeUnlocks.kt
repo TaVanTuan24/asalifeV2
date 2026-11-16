@@ -5,10 +5,6 @@ import io.github.tavantuan24.asalife.asahome.catalog.RoomDef
 import io.github.tavantuan24.asalife.asahome.catalog.StyleDef
 import io.github.tavantuan24.asalife.asahome.catalog.StyleSurface
 
-/**
- * Everything renovation projects change, derived purely from the catalog and the set of completed
- * project ids (schema `asahome_projects.status = COMPLETED`). No extra tables or writes.
- */
 /** Effective room size after expansion projects (blocked/door tiles never move). */
 data class RoomGrid(
     val width: Int,
@@ -17,6 +13,12 @@ data class RoomGrid(
     val doors: Set<io.github.tavantuan24.asalife.asahome.catalog.GridPos> = emptySet(),
 )
 
+/**
+ * Everything renovation projects change, derived purely from the catalog and the set of completed
+ * project ids (schema `asahome_projects.status = COMPLETED`). No extra tables or writes.
+ * Styles available in a house: global basics (`unlockedByDefault`), the house's room defaults, and
+ * styles unlocked by that house's completed projects.
+ */
 class HomeUnlocks(private val catalog: HomeCatalog, completedProjectIds: Set<String>) {
     private val completed: List<ProjectDef> = completedProjectIds.mapNotNull { catalog.project(it) }
 
@@ -40,7 +42,12 @@ class HomeUnlocks(private val catalog: HomeCatalog, completedProjectIds: Set<Str
 
     fun unlockedStyles(houseId: String, surface: StyleSurface): List<StyleDef> {
         val unlockedIds = effects(houseId).filterIsInstance<ProjectEffect.UnlockStyle>().map { it.styleId }.toSet()
-        return catalog.styles.filter { it.surface == surface && (it.unlockedByDefault || it.id in unlockedIds) }
+        val houseDefaults = catalog.rooms(houseId).map {
+            if (surface == StyleSurface.WALL) it.defaultWallStyleId else it.defaultFloorStyleId
+        }.toSet()
+        return catalog.styles.filter {
+            it.surface == surface && (it.unlockedByDefault || it.id in houseDefaults || it.id in unlockedIds)
+        }
     }
 
     fun isStyleUnlocked(houseId: String, styleId: String): Boolean {
