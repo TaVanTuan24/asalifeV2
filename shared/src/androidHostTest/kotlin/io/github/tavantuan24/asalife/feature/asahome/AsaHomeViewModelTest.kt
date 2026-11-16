@@ -54,7 +54,8 @@ class AsaHomeViewModelTest {
         vm.buyFurniture("chair_cushion_pink")
         val poor = vm.await("insufficient") { !it.busy && it.notice != null }
         assertEquals(AsaHomeNotice.Insufficient(10L), poor.notice)
-        assertTrue(poor.inventory.isEmpty())
+        // ADR-016 starter items are owned and already placed; nothing bought
+        assertTrue(poor.inventory.all { it.stored == 0L } && poor.inventory.none { it.def.id == "chair_cushion_pink" }, poor.inventory.toString())
 
         db.credit(userId, 100L)
         vm.refresh()
@@ -62,7 +63,7 @@ class AsaHomeViewModelTest {
         vm.buyFurniture("chair_cushion_pink")
         val bought = vm.await("bought") { !it.busy && it.notice is AsaHomeNotice.Bought }
         assertEquals(90L, bought.balance)
-        assertEquals(listOf("chair_cushion_pink" to 1L), bought.inventory.map { it.def.id to it.stored })
+        assertEquals(listOf("chair_cushion_pink" to 1L), bought.inventory.filter { it.stored > 0L }.map { it.def.id to it.stored })
         assertEquals(1L, bought.shop.first { it.item.id == "chair_cushion_pink" }.owned)
     }
 

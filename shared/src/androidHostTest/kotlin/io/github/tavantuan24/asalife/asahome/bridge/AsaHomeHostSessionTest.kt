@@ -57,7 +57,7 @@ class AsaHomeHostSessionTest {
     }
 
     private fun env(db: AsaLifeDatabase, userId: String, pending: String? = null): Env {
-        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db)) { userId }
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
         val ui = mutableListOf<String>()
         var pendingId = pending
         val session = feature.hostSession(
@@ -92,7 +92,7 @@ class AsaHomeHostSessionTest {
         assertEquals("e-${"engine.ready".hashCode()}", out[0].replyTo)
         assertEquals(1, out[0].payload.getValue("protocol").jsonPrimitive.int)
         assertEquals("kotlin", out[0].payload.getValue("authoritative").jsonPrimitive.content)
-        assertNull(out[0].payload["coins"], "engine gets no wallet data")
+        assertEquals(50L, out[0].payload.long("coins"), "ADR-016 read-only balance for the HUD")
         val load = out[1].payload
         assertEquals("starter_room", load.getValue("houseId").jsonPrimitive.content)
         assertEquals("starter_main", load.getValue("activeRoomId").jsonPrimitive.content)
@@ -106,6 +106,7 @@ class AsaHomeHostSessionTest {
         val wallLamp = catalog.first { it.getValue("furnitureId").jsonPrimitive.content == "lamp_wall" }
         assertEquals(listOf(0, 1), wallLamp.getValue("rotations").jsonArray.map { it.jsonPrimitive.int })
         assertEquals(0, load.getValue("placements").jsonArray.size)
+        assertEquals(50L, load.long("coins"))
         assertIs<SeedResult.Ready>(e.feature.ensureReady())
     }
 

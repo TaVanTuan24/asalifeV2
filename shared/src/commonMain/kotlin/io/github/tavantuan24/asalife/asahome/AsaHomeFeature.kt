@@ -33,6 +33,8 @@ import io.github.tavantuan24.asalife.asahome.projects.HomeUnlocks
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.domain.repository.WalletRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -47,9 +49,11 @@ class AsaHomeFeature(
     val furniture: FurnitureRepository,
     val purchases: HomePurchaseRepository,
     val integrity: AsaHomeIntegrityChecker,
-    wallet: WalletRepository,
+    private val wallet: WalletRepository,
     val userId: suspend () -> String,
     val catalog: HomeCatalog = AsaHomeCatalog.default,
+    /** ADR-016 starter furnishing on seed; off only in tests that need an empty Starter Room. */
+    private val starterFurniture: Boolean = true,
 ) {
     val geometry: RoomGeometryProvider = ExpansionRoomGeometry(catalog)
     val rules = HomeEconomyRules(catalog)
@@ -63,11 +67,26 @@ class AsaHomeFeature(
     private val seeder = AsaHomeSeeder(catalogRepository, home, furniture)
     private val seedLock = Mutex()
     private var seeded: SeedResult.Ready? = null
+    val starterFurnishing = StarterFurnishing(home, furniture, geometry)
 
     /** Applies the bundled catalog and grants the Starter Room (idempotent; retried after a failure). */
     suspend fun ensureReady(): SeedResult = seedLock.withLock {
         seeded ?: seeder.seed(userId(), catalog.toSnapshot(), starterHouseId = AsaHomeCatalog.STARTER_ROOM).also {
-            if (it is SeedResult.Ready) seeded = it
+            if (it is SeedResult.Ready) {
+                seeded = it
+                // ADR-016: free starter items, placed if the Starter Room is empty (idempotent per grant id).
+                if (starterFurniture) furnishStarter()
+            }
+        }
+    }
+
+    private suspend fun furnishStarter() {
+        try {
+            starterFurnishing.furnish(userId())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Starter items are a convenience; a failure must not block AsaHome.
         }
     }
 
@@ -85,6 +104,7 @@ class AsaHomeFeature(
         furniture = furniture,
         geometry = geometry,
         prepare = { ensureReady() },
+        coins = { wallet.observeBalance(userId()).first() },
         reducedMotion = reducedMotion,
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,
@@ -92,7 +112,13 @@ class AsaHomeFeature(
     )
 
     companion object {
-        fun room(database: AsaLifeDatabase, time: TimeEnvironment, wallet: WalletRepository, userId: suspend () -> String) =
+        fun room(
+            database: AsaLifeDatabase,
+            time: TimeEnvironment,
+            wallet: WalletRepository,
+            starterFurniture: Boolean = true,
+            userId: suspend () -> String,
+        ) =
             AsaHomeFeature(
                 catalogRepository = RoomAsaHomeCatalogRepository(database),
                 home = RoomHomeRepository(database, time),
@@ -101,6 +127,7 @@ class AsaHomeFeature(
                 integrity = RoomAsaHomeIntegrityChecker(database),
                 wallet = wallet,
                 userId = userId,
+                starterFurniture = starterFurniture,
             )
     }
 }

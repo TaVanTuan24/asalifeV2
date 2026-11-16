@@ -28,7 +28,7 @@ data class HostMessage(val type: String, val payload: JsonObject, val replyTo: S
  * Host side of the AsaHome bridge (docs/asahome/ASAHOME_API_CONTRACT.md v1 + ADR-015), renderer-agnostic.
  * Kotlin stays authoritative: every layout change goes through [FurnitureRepository.applyLayoutRequest]
  * with the effective room geometry ([geometry], ADR-013); the engine only ever receives
- * `request.result` + `scene.patch` / `scene.load` built from Room. Nothing here touches the wallet.
+ * `request.result` + `scene.patch` / `scene.load` built from Room. Nothing here writes the wallet (`coins` is a read-only display value, ADR-016).
  *
  * One instance per engine connection (it remembers whether the engine's inventory tray is open).
  */
@@ -39,6 +39,8 @@ class AsaHomeHostSession(
     private val geometry: RoomGeometryProvider,
     /** Seeds catalog + starter home if needed (idempotent). Called before the first `scene.load`. */
     private val prepare: suspend () -> Unit = {},
+    /** ADR-016: read-only coin balance for the in-room HUD (display only; the engine can never spend). */
+    private val coins: suspend () -> Long? = { null },
     private val locale: String = "vi",
     private val reducedMotion: suspend () -> Boolean = { false },
     /** Inventory item to show as a ghost right after the first `scene.load` (Compose "Đặt vào phòng"); consumed once. */
@@ -116,6 +118,7 @@ class AsaHomeHostSession(
             put("locale", locale)
             put("reducedMotion", reducedMotion())
             put("authoritative", "kotlin")
+            coins()?.let { put("coins", it) }
         },
         replyTo,
     )
@@ -125,7 +128,9 @@ class AsaHomeHostSession(
         val uid = userId()
         val scene = home.loadScene(uid, geometry) ?: return null
         val unlocked = scene.rooms.filter { home.isRoomUnlocked(uid, it.houseId, it.roomId) }
-        return HostMessage("scene.load", scenePayload(scene, unlocked.ifEmpty { scene.rooms }))
+        val payload = scenePayload(scene, unlocked.ifEmpty { scene.rooms })
+        val balance = coins() ?: return HostMessage("scene.load", payload)
+        return HostMessage("scene.load", JsonObject(payload + ("coins" to JsonPrimitive(balance))))
     }
 
     suspend fun editMode(enabled: Boolean, pendingFurnitureId: String?): HostMessage {
