@@ -74,6 +74,18 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - WALL sprites follow ADR-010: rotation 0 = cells on `y == 0` (screen NE wall), rotation 1 = cells on `x == 0` (screen NW wall); footprint at rotation 0 is `[w, 1]`; `rotations = 0b0011`. Wall-style sprites use frames `L` (x == 0 wall) / `R` (y == 0 wall) anchored at the tile's top vertex.
 - Enforced by `tools/asahome-pipeline/validate_manifest.py`; conventions in `tools/asahome-pipeline/README.md`.
 
+## ADR-015 Optional v1 contract fields used by the integrated engine and host — ACCEPTED (Orchestrator 2026-11-16, Wave 3 integration; additive per API_CONTRACT §7, no protocol bump)
+- Context: Agents 04/05 send or read fields that the frozen v1 tables do not list. All are optional; a receiver that does not know them ignores them (§2 "unknown fields are ignored").
+- Accepted optional fields:
+  - `request.place.parentId?` (SURFACE parent placement). The host decoder **MUST** map it to `LayoutChange.Place.parentPlacementId`; absent/empty = `null`.
+  - `request.result.detail?` (string, e.g. `not_on_wall`, `has_surface_items`, `blocks_path`) next to `reason`; also `request.result.warnings?` (array of strings, ADR-007).
+  - `edit.mode.inventory?` = `[{furnitureId, available}]` (stored copies). The engine shows its inventory tray only when present. The host sends it in reply to `event.ui {action:"OPEN_INVENTORY"}` and refreshes it after an accepted place/remove while the tray is in use.
+  - `FurnitureDef.hasSurface?` (bool) in `scene.load.catalog`. The engine still falls back to the manifest when absent.
+  - `event.asa_state.reachable? / target? / goal?` (informational; Kotlin persists only `roomId`, `pos`, `facing` through `HomeRepository.saveAsaPosition`, which the contract already allows as non-critical).
+  - `event.interaction.reason?` (e.g. `not_interactive`, `unreachable` on `CANCELLED`). Informational; never awards coins.
+- Not added: `RoomDef.windows`. Windows are WALL-layer furniture (ADR-010/014), not room geometry.
+- Implementation: host `AsaHomeHostSession` (shared/commonMain `asahome.bridge`), engine `editor_session.gd` / `asa_controller.gd`. Tests: `AsaHomeHostSessionTest` (shared androidHostTest).
+
 ## Open questions for the user (via Orchestrator)
 
 - Q1 Renderer/APK size: **answered t257 — Godot, +73 MB accepted.**
