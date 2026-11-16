@@ -8,8 +8,21 @@ GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
 PROJECT="$ROOT/asahome/engine"
 OUT="$ROOT/asahome-godot/src/main/assets/asahome/asahome.pck"
 mkdir -p "$(dirname "$OUT")"
+# Agent 02 assets -> res://assets (git-ignored copy). ASAHOME_ASSETS overrides the source dir
+# (e.g. a checkout of agent/02-assets); without a manifest the engine renders placeholders.
+ASSETS="${ASAHOME_ASSETS:-$ROOT/asahome/assets}"
+rm -rf "$PROJECT/assets"
+if [ -f "$ASSETS/manifest.json" ]; then
+  mkdir -p "$PROJECT/assets/atlases"
+  cp "$ASSETS/manifest.json" "$PROJECT/assets/"
+  cp "$ASSETS"/atlases/*.webp "$PROJECT/assets/atlases/"
+  echo "assets: $(ls "$PROJECT/assets/atlases" | wc -l) atlases from $ASSETS"
+else
+  echo "assets: none at $ASSETS (placeholders)"
+fi
 "$GODOT" --headless --path "$PROJECT" --import
 "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
+"$GODOT" --headless --path "$PROJECT" --script res://tests/test_runner.gd
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"
 ls -l "$OUT"
 sha256sum "$OUT"

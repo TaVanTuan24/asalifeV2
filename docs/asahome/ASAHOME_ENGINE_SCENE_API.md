@@ -81,6 +81,7 @@ Spawned by `AsaRoom` from each `PlacementDto` of the active room + its `Furnitur
 - `node.name = "P_<placementId>"`, `node.placement_id`, `node.furniture_id`, `node.placement`, `node.def`, `node.tile_rect: Rect2i`.
 - `node.position = Iso.grid_to_local(pos)` (top corner of the origin tile). The sprite is drawn at `−anchors[rotation]` (manifest `sprites[spriteKey].frames[r]` region of the atlas, per-rotation `anchors`, singular `anchor` = rotation 0 fallback; FurnitureDef.anchor is the last fallback).
 - Missing manifest / spriteKey / frame → **placeholder pastel iso box** sized to the footprint (deterministic colour per category/id). Same node API either way.
+- `tile_rect` for `WALL` items (ADR-010/014): footprint is `[width, 1]`; rotation 0 covers `width` cells along +x on `y==0`, rotation 1 along +y on `x==0`.
 - Layer routing: `WALL` → `WallItems` (rotation 0 = on the y==0 wall / screen NE, rotation 1 = on the x==0 wall / screen NW); `FLOOR` + `walkable:true` → `FloorDecals`; `FLOOR` → `Entities` (sorted); `SURFACE` → child of parent node (`parentId`), lifted by the parent's `surfaceHeightPx` (manifest furniture entry; default 40), drawn after the parent. Missing parent → treated as FLOOR.
 - `node.set_highlight(mode)` (`""`, `"selected"`, `"invalid"`) and `node.modulate` are free for Agent 04 to use; `AsaRoom` resets highlight only on rebuild.
 
@@ -117,6 +118,18 @@ Gesture ownership: in a `pointer_pressed` handler, call `main.camera.claim_gestu
 
 The engine reads `res://assets/manifest.json` and atlases next to it (`res://assets/atlases/*.webp`), copied from `asahome/assets/` (Agent 02) by `scripts/asahome-export-engine.sh` before import; `asahome/engine/assets/` is git-ignored. Textures import as Lossless (no VRAM compression). If the manifest is absent, everything renders as placeholders. `AssetCatalog` (`res://room/asset_catalog.gd`): `catalog.has_sprite(key)`, `catalog.frame(key, frameKey) -> {texture: Texture2D(atlas), region: Rect2, anchor: Vector2}`, `catalog.furniture_meta(furnitureId)`.
 
-## 10. Palette and performance
+## 10. Room drawing details
+
+- Floor: one floor-style frame per tile (`floorStyleId` → manifest sprite frame `"0"`, anchor (64,0)); `RoomDef.blocked` tiles get a hatched lavender marker; doors on front (cut-away) edges get a floor marker.
+- Walls: `wallStyleId` frames `"L"` (x==0 wall, per tile (0,y)) and `"R"` (y==0 wall, per tile (x,0)). Doors on `x==0` use the door fixture's frame `"1"`, on `y==0` frame `"0"`.
+- `RoomDef.windows` is **not** in contract v1; windows are WALL placements (`window_*` catalog items). The renderer draws placeholder windows for an optional `windows:[GridPos]` field only if a host ever sends one (unknown fields are otherwise ignored).
+
+## 11. Tests and previews
+
+- `godot --headless --path asahome/engine --script res://tests/test_runner.gd` (suites `iso`, `depth_sort`, `scene_state`, `scene_apply`; `-- --suite=<name>` to run one). Agents 04/05 add `tests/test_<name>.gd` with `func run(t)` and append the name to `SUITES`.
+- Real-GPU previews: `xvfb-run -a -s "-screen 0 720x1280x24" godot --rendering-driver opengl3 --path asahome/engine --resolution 720x1280 --script res://tests/capture_preview.gd -- --out=<dir>`.
+- Demo payloads (contract v1 shape, catalog room ids): `DemoScene.starter()` (starter_main 6×6), `DemoScene.expanded()` (8×8 after `expand_room:starter_main`), `DemoScene.villa()` (villa_living 16×12 + villa_bedroom).
+
+## 12. Palette and performance
 
 Pastel palette constants in `res://room/palette.gd` (`Palette.FLOOR_A`, …). Budget: floor and walls are one `_draw` each (atlas region draws batch); furniture are `Sprite2D`s sharing the furniture atlas (batched by the GL Compatibility 2D batcher); no per-frame allocations; depth re-sort only when dirty.

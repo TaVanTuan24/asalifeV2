@@ -80,7 +80,10 @@ func rebuild(p_state: HomeSceneState) -> void:
 		windows.append(Iso.parse_grid(w))
 	var floor_style := str(def.get("floorStyleId", ""))
 	var wall_style := str(def.get("wallStyleId", ""))
-	floor_layer.setup(size, floor_style, assets.frame(floor_style, "0"), _doors)
+	var blocked: Array[Vector2i] = []
+	for bt in def.get("blocked", []):
+		blocked.append(Iso.parse_grid(bt))
+	floor_layer.setup(size, floor_style, assets.frame(floor_style, "0"), _doors, blocked)
 	walls_layer.setup(size, wall_style, assets.frame(wall_style, "L"), assets.frame(wall_style, "R"),
 		{"0": assets.frame(_door_sprite(), "0"), "1": assets.frame(_door_sprite(), "1")}, _doors, windows)
 	for id in _nodes.keys():
