@@ -1,6 +1,6 @@
 # AsaHome architecture
 
-Status: **DRAFT — pending Main Orchestrator approval.** Owner: Agent 01. Base: `main` @ `6fec447`.
+Status: **APPROVED (Orchestrator 2026-11-16); renderer = Godot 4.7.2 per user decision t257.** Owner: Agent 01. Base: `main` @ `6fec447`.
 
 ## 1. Repository audit (main @ 6fec447)
 
@@ -28,9 +28,9 @@ Status: **DRAFT — pending Main Orchestrator approval.** Owner: Agent 01. Base:
 │                                                         edit toolbar, overlay HUD)                    │
 │                                                             │ HomeEngine port (typed bridge msgs)     │
 │                                                             ▼                                         │
-│                                     ┌────── Renderer A (PROPOSED for MVP, ADR-003): Compose Canvas, in-process     │
-│                                     └────── Renderer B (gated PoC, ADR-003): Godot, ":asahome" process via        │
-│                                             AsaHomeHostService (Messenger, JSON v1)                   │
+│                                     ┌────── Renderer (ACCEPTED, ADR-003): Godot 4.7.2, ":asahome" process via     │
+│                                     └────── Fallback only if the POCO F5 test fails: Compose Canvas,        │
+│                                             in-process (same typed messages)                   │
 │ shared (KMP commonMain) — authoritative                                                               │
 │  asahome/domain: HomeGrid (collision, rotation, bounds), Pathfinder (A* 4-dir), HomeRules            │
 │  asahome/data:   Room entities/DAOs (v16), RoomHomeRepository, AsaHomeCatalogSeeder                  │
@@ -44,22 +44,25 @@ Module boundaries (new code):
 
 | Path | Contents | Owner |
 |---|---|---|
-| `shared/src/commonMain/kotlin/.../asahome/domain` | grid, footprint, rotation, collision, A*, interaction spots, rules | Agent 03 (+06 for pathing) |
-| `shared/src/commonMain/kotlin/.../asahome/data` + `data/local/entity/asahome/*`, `dao/asahome/*`, `migration/Migration15To16.kt` | Room v16, repository, seeder | Agent 03 |
-| `shared/src/commonMain/kotlin/.../asahome/economy` | purchase use cases, prices, ledger integration | Agent 07 |
-| `shared/src/commonMain/kotlin/.../asahome/bridge` | typed messages + codec (contract v1) | Agent 01 (frozen), used by 05 |
-| `shared/src/commonMain/kotlin/.../asahome/render` | Compose Canvas renderer: iso projection, depth sort, sprite atlas drawing, Asa animator | Agent 05 (+06 Asa) |
-| `shared/src/commonMain/kotlin/.../feature/asahome` | screens, ViewModel, shop/inventory UI | Agent 04 |
-| `asahome/assets/` (source + `manifest.json`), `scripts/asahome-*.py` | asset pipeline, atlases, licenses | Agent 02 |
-| `asahome/engine/` (Godot project), `:asahome-godot` module | Godot renderer (only if ADR-003 flips to Godot) | Agent 05 |
+| `shared/src/commonMain/kotlin/.../asahome/data` + `data/local/entity/asahome/*`, `dao/asahome/*`, `migration/Migration15To16.kt` | Room v16, repositories, seeder, `HomeGrid` (authoritative footprint/rotation/bounds/collision), `applyLayoutRequest` | Agent 07 |
+| `shared/src/commonMain/kotlin/.../asahome/economy` | house/furniture purchases, projects, prices, ledger integration | Agent 06 |
+| `shared/src/commonMain/kotlin/.../feature/asahome` | Compose shell around the engine: shop, inventory, house list, purchase confirmations | Agent 06 (screens) + Agent 01 (navigation/host glue) |
+| `shared/src/commonMain/kotlin/.../asahome/bridge` | typed messages + codec (contract v1, frozen) | Agent 01 |
+| `asahome-godot/` (Android library) + `androidApp/src/asahomeGodot` | `AsaHomeEngineActivity`, `AsaHomeBridgePlugin`, `AsaHomeHostService` IPC, launcher | Agent 01 |
+| `asahome/engine/bridge/**` | GDScript protocol/client (frozen with contract v1) | Agent 01 |
+| `asahome/engine/room/**` | room scenes, isometric grid, floor/walls, doors/windows, camera, depth sorting, appearance | Agent 03 |
+| `asahome/engine/editor/**` | furniture selection, drag/drop, snap, rotation, preview/validation mirror, move/remove | Agent 04 |
+| `asahome/engine/asa/**` | Asa scene, 4-dir animations, tap-to-move, A*, avoidance, interactions | Agent 05 |
+| `asahome/assets/` (source + `manifest.json`), `scripts/asahome-*.py` | asset pipeline, atlases (exported into the Godot project), licenses | Agent 02 |
+| `asahome/contract/fixtures/`, test plans, perf harness | QA | Agent 08 |
 | `docs/asahome/*` | contracts, status, decisions | Agent 01 / Orchestrator |
 
 Root Gradle files (`settings.gradle.kts`, `gradle/libs.versions.toml`, `build.gradle.kts`) and `AsaLifeDatabase` version changes require Main Orchestrator approval.
 
 ## 3. Process model and lifecycle
 
-- **Canvas renderer**: lives in the AsaLife process inside the Compose tree. Lifecycle = Compose lifecycle; animation frames come from `withFrameNanos`, paused automatically when the screen is not composed or the activity is stopped. Process death is handled by Room (state is always persisted) and `SavedStateHandle` (camera/edit mode).
-- **Godot renderer** (gated PoC): Godot's engine is a process-wide singleton (`Godot.getInstance`) that cannot be de-initialised and re-initialised in one process — upstream `GodotActivity` force-quits/rebirths the process for quit and restart. AsaLife therefore hosts it in a dedicated `:asahome` process (`AsaHomeEngineActivity`, same task, `android:process=":asahome"`). Leaving AsaHome finishes the activity and kills only that process. The main process (Room, wallet, alarms, floating Asa service) is never affected. `AsaLifeApplication.onCreate` must skip all main-process work in secondary processes (`:asahome`, Godot's `:phoenix`).
+- **Canvas renderer (fallback only)**: would live in the AsaLife process inside the Compose tree. Lifecycle = Compose lifecycle; animation frames come from `withFrameNanos`, paused automatically when the screen is not composed or the activity is stopped. Process death is handled by Room (state is always persisted) and `SavedStateHandle` (camera/edit mode).
+- **Godot renderer** (ACCEPTED; currently built only with `-Pasahome.godot=true`, the flag becomes default when Wave 3 integrates): Godot's engine is a process-wide singleton (`Godot.getInstance`) that cannot be de-initialised and re-initialised in one process — upstream `GodotActivity` force-quits/rebirths the process for quit and restart. AsaLife therefore hosts it in a dedicated `:asahome` process (`AsaHomeEngineActivity`, same task, `android:process=":asahome"`). Leaving AsaHome finishes the activity and kills only that process. The main process (Room, wallet, alarms, floating Asa service) is never affected. `AsaLifeApplication.onCreate` must skip all main-process work in secondary processes (`:asahome`, Godot's `:phoenix`).
 
 ## 4. Data flow (purchase and placement)
 
@@ -72,7 +75,7 @@ Root Gradle files (`settings.gradle.kts`, `gradle/libs.versions.toml`, `build.gr
 
 All rules, data, economy, bridge types and (with Canvas) the renderer live in `commonMain`; `iosMain` needs only the existing Room/SQLite driver. With Godot, iOS would need a separate Godot iOS embedding (LibGodot / xcframework) and Swift host — not planned for MVP.
 
-## 6. Asset manifest (owned by Agent 02, consumed by 03/05)
+## 6. Asset manifest (owned by Agent 02, consumed by 03/04/05/06/07)
 
 `asahome/assets/manifest.json` (generated, versioned):
 

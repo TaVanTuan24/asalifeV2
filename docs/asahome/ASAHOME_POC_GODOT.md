@@ -73,7 +73,7 @@ Downloads used (official sources, free):
 
 ## 5. Manual test on the POCO F5 (HyperOS)
 
-APK: `asalife-asahome-godot-poc-arm64-debug.apk` (143,511,168 B, sha256 `f9592340b3925128fc0753a08d1d59eb18b58bfe0329321ba20028454e2a4652`), debug-signed with the same debug keystore as earlier test builds, so it installs over them and keeps data. Build it yourself with:
+Drive (tatuan, AsaLife APK folder): `asalife-asahome-godot-poc-05f731c-arm64-debug.zip`, file id `1Mk6w5FzEJ4BXPbCsIJ50vK6b1z0k5ICl` (zip sha256 `406c46f2…4b5258`), containing the APK (143,511,168 B, sha256 `f9592340b3925128fc0753a08d1d59eb18b58bfe0329321ba20028454e2a4652`), debug-signed with the same debug keystore as earlier test builds, so it installs over them and keeps data. Build it yourself with:
 
 ```
 ./gradlew --no-daemon -Pasahome.godot=true :androidApp:assembleDebug
@@ -92,7 +92,22 @@ Steps (pass criteria in bold):
 
 ## 6. Default build with the gated wiring (flag off)
 
-DEFAULT_BUILD_PLACEHOLDER
+Source = commit `05f731c` (wiring committed; built from the identical working tree). Clean APK output dir first (AGP incremental packaging otherwise leaves the deleted Godot entries' space in the file).
+
+```
+rm -rf androidApp/build/outputs/apk androidApp/build/intermediates/apk
+./gradlew --no-daemon :androidApp:assembleDebug :androidApp:checkApkContents :androidApp:lintDebug
+```
+
+Result: **BUILD SUCCESSFUL in 53s**; APK content check PASS; `lintDebug` PASS (abortOnError = true; 56 warnings, 0 errors in `lint-results-debug.xml`).
+
+| APK (debug) | baseline 6fec447 | flag off @ 05f731c | delta |
+|---|---|---|---|
+| arm64-v8a | 70,526,275 | 70,526,323 | +48 B |
+| x86_64 | 77,055,460 | 77,055,508 | +48 B |
+| universal | 112,854,908 | 112,854,956 | +48 B |
+
+`unzip -l` shows no `libgodot_android.so`, no `libc++_shared.so`, no `assets/asahome/` in the flag-off APK. The +48 B is the Settings string/code for the (hidden) PoC entry. Not re-run with the flag off: the full `verify.sh` host-test suite (an interrupted run reached `androidApp:testDebugUnitTest` but was stopped to free CPU; no failures had been reported before it was stopped).
 
 ## 7. APK size delta (debug, flag on vs baseline)
 

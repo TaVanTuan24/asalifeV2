@@ -1,8 +1,8 @@
 # AsaHome engine bridge contract — v1
 
-Status: **DRAFT — pending Main Orchestrator approval.** Frozen once approved; changes need an ADR in `ASAHOME_DECISIONS.md` and a protocol version bump for anything not backward compatible.
+Status: **FROZEN v1 — approved by Main Orchestrator 2026-11-16.** Frozen: changes need an ADR in `ASAHOME_DECISIONS.md` and a protocol version bump for anything not backward compatible.
 
-Owner: Agent 01 (Architecture & Integration). Consumers: Agent 03 (home domain), Agent 05 (engine/renderer), Agent 06 (Asa simulation), Agent 04 (Android UI), Agent 08 (QA).
+Owner: Agent 01 (Architecture & Integration). Consumers: Agent 03 (home renderer, Godot), Agent 04 (furniture editor, Godot), Agent 05 (Asa character & movement, Godot), Agent 06 (economy/shop/projects, commonMain), Agent 07 (persistence, Room v16 + `applyLayoutRequest`), Agent 08 (QA). Renderer: Godot 4.7.2 (ADR-003 ACCEPTED); a Compose Canvas renderer is a fallback only.
 
 ## 1. Principles
 
@@ -89,7 +89,7 @@ For every `request.place|move|remove`, inside one `inImmediate` Room transaction
 3. Furniture is in the catalog, the house/room is owned and unlocked.
 4. `place`: placed count for `furnitureId` < inventory quantity, else `quantity_exceeded`.
 5. Rotation allowed by `FurnitureDef.rotations`.
-6. Footprint (rotated) fully inside room bounds and not on `blocked`/door tiles; no overlap with other placements on the same layer (`SURFACE` items need a parent with a surface). Collision code lives in `shared/commonMain` (`HomeGrid`) and is the same code the Canvas renderer uses for previews.
+6. Footprint (rotated) fully inside room bounds and not on `blocked`/door tiles; no overlap with other placements on the same layer (`SURFACE` items need a parent with a surface). The authoritative collision code lives in `shared/commonMain` (`HomeGrid`, Agent 07); the Godot editor (Agent 04) mirrors it in GDScript for live previews, and both must pass the shared fixtures in `asahome/contract/fixtures/`.
 7. A path from the door to every interaction spot still exists (reachability), else `collision` with `detail:"blocks_path"` (MVP: warning only, see ADR-007).
 8. On success: write placement, `layoutRevision += 1`, reply `request.result{accepted:true}` then `scene.patch`.
 
