@@ -267,8 +267,11 @@ func _draw() -> void:
 		return
 	var c := ghost_color()
 	var a := 0.55 + 0.25 * sin(_pulse * 6.0) if session.is_pending() else 0.8
+	var lift := ghost_lift()
 	for cell in session.ghost_cells():
 		var dia := Iso.tile_diamond(cell)
+		for i in dia.size():
+			dia[i] = dia[i] - Vector2(0, lift)   # SURFACE: highlight on the parent's top, not on the floor
 		draw_colored_polygon(dia, Color(c, 0.35))
 		dia.append(dia[0])
 		draw_polyline(dia, Color(c.darkened(0.25), 0.95), 3.0, true)
@@ -277,17 +280,20 @@ func _draw() -> void:
 	var key := str(def.get("spriteKey", room.assets.furniture_meta(fid).get("sprite", fid)))
 	var rot := int(session.ghost["rotation"])
 	var fr := room.assets.frame(key, str(rot))
-	var lift := 0.0
-	if session.ghost_layer() == "SURFACE" and str(session.ghost.get("parentId", "")) != "":
-		var pn := room.placement_node(str(session.ghost["parentId"]))
-		if pn != null:
-			lift = pn.surface_height()
 	var origin := Iso.tile_top(session.ghost["pos"]) + Vector2(0, -lift)
 	if not fr.is_empty():
 		var reg: Rect2 = fr["region"]
 		draw_texture_rect_region(fr["texture"], Rect2(origin - fr["anchor"], reg.size), reg, Color(c.lightened(0.55), a))
 	else:
 		_draw_placeholder(origin, c, a)
+
+## Pixel lift of a SURFACE ghost = its parent's surfaceHeightPx (scene API §5).
+func ghost_lift() -> float:
+	if session.ghost_layer() == "SURFACE" and str(session.ghost.get("parentId", "")) != "":
+		var pn := room.placement_node(str(session.ghost["parentId"]))
+		if pn != null:
+			return pn.surface_height()
+	return 0.0
 
 func _draw_placeholder(origin: Vector2, c: Color, a: float) -> void:
 	var s := HomeGridRules.rotated_size(session.ghost_def(), int(session.ghost["rotation"]))

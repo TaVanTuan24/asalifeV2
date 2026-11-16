@@ -86,6 +86,9 @@ func _ready() -> void:
 	for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
 		b.custom_minimum_size = Vector2(150, BTN_H)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.0
+		b.clip_text = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bar.add_child(b)
 	_style(btn_confirm, Color(0.62, 0.86, 0.7))
 	_style(btn_remove, Color(0.98, 0.8, 0.74))
