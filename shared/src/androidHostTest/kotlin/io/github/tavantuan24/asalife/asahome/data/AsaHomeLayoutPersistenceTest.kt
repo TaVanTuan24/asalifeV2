@@ -218,6 +218,32 @@ class AsaHomeLayoutPersistenceTest {
     }
 
     @Test
+    fun expansionGeometryProvider_acceptsExpandedArea_onlyAfterCompletedProject() = runBlocking<Unit> {
+        val (repos, userId, _) = ready("chair" to 2)
+        val expand = RoomGeometryProvider { base, done ->
+            if (base.roomId == "main" && "expand:starter_main" in done) base.copy(gridWidth = 10) else base
+        }
+        val f = repos.furniture
+        fun reason(result: LayoutResult) = result.rejection?.reason
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0))), "base size")
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)), "project not done")
+        val project = op()
+        assertIs<PurchaseResult.Purchased>(repos.purchases.purchase(HomePurchaseRequest(userId, project, HomePurchaseKind.PROJECT, "expand:starter_main", unitPrice = 100L, targetHouseId = TestCatalog.STARTER)))
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)), "ACTIVE is not COMPLETED")
+        assertTrue(repos.home.completeProject(userId, project))
+        val tooBig = RoomGeometryProvider { base, _ -> base.copy(gridWidth = 40) }
+        assertEquals(LayoutRejectReason.OUT_OF_BOUNDS, reason(f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), tooBig)), "invalid provider output falls back to base")
+        val placed = f.applyLayoutRequest(userId, LayoutChange.Place(op(), repos.rev(userId), "chair", "main", 9, 1, 0), expand)
+        assertTrue(placed.accepted, placed.toString())
+        val moved = f.applyLayout(userId, LayoutChange.Move(op(), repos.rev(userId), placed.upserts.single().id, 8, 2, 0), HomeGrid, expand)
+        assertTrue(moved.accepted, moved.toString())
+        assertEquals(10, repos.home.loadScene(userId, expand)!!.rooms.single().gridWidth)
+        assertEquals(8, repos.home.loadScene(userId)!!.rooms.single().gridWidth)
+        assertEquals(emptyList(), repos.integrity.check(userId, TestCatalog.STARTER, HomeGrid, expand))
+        assertEquals(listOf("I3"), repos.integrity.check(userId, TestCatalog.STARTER).map { it.invariant }, "base geometry flags the expanded-area item")
+    }
+
+    @Test
     fun corruptedRows_areDetectedByIntegrityCheck_andReturnedToInventory() = runBlocking<Unit> {
         val (repos, userId, db) = ready("bed" to 1, "chair" to 1)
         assertTrue(repos.furniture.applyLayout(userId, LayoutChange.Place(op(), repos.rev(userId), "bed", "main", 2, 2, 0), HomeGrid).accepted)

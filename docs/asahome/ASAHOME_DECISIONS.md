@@ -61,6 +61,12 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - Layout-request replay (contract §6.1) is cached in memory per process (bounded, 256 entries). After a restart, a replay of an already accepted operation gets `stale_revision`, the engine resyncs, and nothing is written twice. A persistent operation log would need a schema change and is out of MVP.
 - A placement that has SURFACE items on it cannot be moved (`invalid_operation`, `detail = "has_surface_items"`); clear it first. Removing it returns its SURFACE items to inventory in the same transaction.
 
+## ADR-013 Economy-only catalog fields and progression gates; effective room geometry — ACCEPTED (Orchestrator 2026-11-16; requested as "ADR-011", renumbered because 009–012 were already recorded)
+- Economy-only fields (`requiresProjectId`, `maxOwned`, styles, project definitions) live in the bundled Kotlin catalog (Agent 06, commonMain) in the MVP, not in Room v16; the Room catalog keeps only the frozen schema columns.
+- Progression gates (required project completed, quest/reward thresholds) are checked by the economy use case *before* the purchase transaction. This is safe because rewards and completed projects are append-only: a gate that passed cannot become false before the write.
+- The purchase transaction (`HomePurchaseRepository.purchase`, ADR-002) still re-checks everything that can change concurrently: balance, ownership/duplicates (house, project, appearance), furniture stack cap, house tier, item enabled/price.
+- Expansion projects take effect through `RoomGeometryProvider` (persistence data layer, pure, renderer-agnostic): `effectiveRoom(base, completedProjectDefIds)` is applied by `applyLayout`/`applyLayoutRequest`, `loadScene` and the integrity checker. Default `RoomGeometryProvider.Base` = catalog size; Agent 06 injects the expanded geometry. Output that breaks the contract (other ids, grid outside 1..16, tiles outside the grid) falls back to the base room. Test: `AsaHomeLayoutPersistenceTest.expansionGeometryProvider_*`.
+
 ## Open questions for the user (via Orchestrator)
 
 - Q1 Renderer/APK size: **answered t257 — Godot, +73 MB accepted.**

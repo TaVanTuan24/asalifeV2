@@ -11,6 +11,7 @@ import io.github.tavantuan24.asalife.asahome.data.LayoutRejection
 import io.github.tavantuan24.asalife.asahome.data.LayoutResult
 import io.github.tavantuan24.asalife.asahome.data.LayoutRuleChecker
 import io.github.tavantuan24.asalife.asahome.data.PlacementRecord
+import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.asahome.data.RoomRecord
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.entity.asahome.FurnitureInventoryEntity
@@ -63,7 +64,12 @@ class RoomFurnitureRepository(
             rows.map { it.toRecord() }
         }
 
-    override suspend fun applyLayout(userId: String, change: LayoutChange, checker: LayoutRuleChecker): LayoutResult {
+    override suspend fun applyLayout(
+        userId: String,
+        change: LayoutChange,
+        checker: LayoutRuleChecker,
+        geometry: RoomGeometryProvider,
+    ): LayoutResult {
         if (!change.operationId.isCanonicalUuid()) {
             val revision = stateDao.state(userId)?.layoutRevision ?: 0L
             return reject(change, revision, LayoutRejectReason.INVALID_OPERATION, "operation_id")
@@ -76,7 +82,7 @@ class RoomFurnitureRepository(
         val caller = currentCoroutineContext()
         val result = database.inImmediate {
             caller.ensureActive()
-            applyLocked(userId, change, checker, caller)
+            applyLocked(userId, change, checker, geometry, caller)
         }
         if (result.accepted) {
             replayLock.withLock {
@@ -91,6 +97,7 @@ class RoomFurnitureRepository(
         userId: String,
         change: LayoutChange,
         checker: LayoutRuleChecker,
+        geometry: RoomGeometryProvider,
         caller: CoroutineContext,
     ): LayoutResult {
         val state = stateDao.state(userId)
@@ -103,8 +110,8 @@ class RoomFurnitureRepository(
         }
         val now = now()
         return when (change) {
-            is LayoutChange.Place -> place(userId, state, change, checker, now, caller)
-            is LayoutChange.Move -> move(userId, state, change, checker, now, caller)
+            is LayoutChange.Place -> place(userId, state, change, checker, geometry, now, caller)
+            is LayoutChange.Move -> move(userId, state, change, checker, geometry, now, caller)
             is LayoutChange.Remove -> remove(userId, state, change, now)
         }
     }
@@ -114,6 +121,7 @@ class RoomFurnitureRepository(
         state: HomeStateEntity,
         change: LayoutChange.Place,
         checker: LayoutRuleChecker,
+        geometry: RoomGeometryProvider,
         now: Long,
         caller: CoroutineContext,
     ): LayoutResult {
@@ -121,7 +129,7 @@ class RoomFurnitureRepository(
         val houseId = state.activeHouseId
         val item = catalog.furnitureItem(change.furnitureId)?.toRecord()
             ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_FURNITURE)
-        val room = roomOrReject(userId, houseId, change.roomId) ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_ROOM)
+        val room = roomOrReject(userId, houseId, change.roomId, geometry) ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_ROOM)
         if (!room.second) return reject(change, revision, LayoutRejectReason.NOT_OWNED, "room_locked")
         val owned = furnitureDao.quantity(userId, item.id) ?: 0L
         if (owned <= 0L) return reject(change, revision, LayoutRejectReason.NOT_OWNED, "furniture")
@@ -158,6 +166,7 @@ class RoomFurnitureRepository(
         state: HomeStateEntity,
         change: LayoutChange.Move,
         checker: LayoutRuleChecker,
+        geometry: RoomGeometryProvider,
         now: Long,
         caller: CoroutineContext,
     ): LayoutResult {
@@ -172,7 +181,7 @@ class RoomFurnitureRepository(
         }
         val item = catalog.furnitureItem(existing.furnitureId)?.toRecord()
             ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_FURNITURE)
-        val room = roomOrReject(userId, existing.houseId, existing.roomId)
+        val room = roomOrReject(userId, existing.houseId, existing.roomId, geometry)
             ?: return reject(change, revision, LayoutRejectReason.UNKNOWN_ROOM)
         if (!item.allowsRotation(change.rotation)) return reject(change, revision, LayoutRejectReason.ROTATION_UNSUPPORTED)
         val candidate = existing.copy(gridX = change.x, gridY = change.y, rotation = change.rotation, updatedAt = now)
@@ -254,8 +263,14 @@ class RoomFurnitureRepository(
     }
 
     /** Returns the room and whether it is unlocked, or null when it does not exist in the house. */
-    private suspend fun roomOrReject(userId: String, houseId: String, roomId: String): Pair<RoomRecord, Boolean>? {
-        val room = catalog.room(houseId, roomId)?.toRecord() ?: return null
+    private suspend fun roomOrReject(
+        userId: String,
+        houseId: String,
+        roomId: String,
+        geometry: RoomGeometryProvider,
+    ): Pair<RoomRecord, Boolean>? {
+        val base = catalog.room(houseId, roomId)?.toRecord() ?: return null
+        val room = RoomGeometryProvider.resolve(geometry, base, RoomHomeRepository.completedProjectDefIds(database, userId, houseId))
         val unlocked = room.unlockedByDefault || RoomHomeRepository.isUnlockedByProject(database, userId, houseId, roomId)
         return room to unlocked
     }
