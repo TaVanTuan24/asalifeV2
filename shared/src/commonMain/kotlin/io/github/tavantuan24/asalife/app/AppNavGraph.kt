@@ -264,7 +264,9 @@ fun AppNavGraph(
                         chatViewModel.stopSpeech()
                     }
                 }
-                Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
+                // Home draws behind the status bar; only the tab bar is padded out.
+                val homePadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                Box(Modifier.padding(homePadding).consumeWindowInsets(homePadding).fillMaxSize()) {
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 HomeScreen(
                     state = state,
