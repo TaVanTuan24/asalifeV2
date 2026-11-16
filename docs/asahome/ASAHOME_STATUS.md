@@ -20,7 +20,7 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | W3-07 | Entry: temporary "AsaHome" button in the Home header (Home has no live 3-dot menu; `HomeOverflowMenu` is unused) ; Settings PoC button removed | DONE — placement pending user decision (Q4) | `HomeScreen.kt`, `AsaHomeHost.kt` |
 | W3-08 | PCK re-export with Agent 02 assets (atlases Lossless, `compress/mode=0`) | DONE | headless 373/373, bridge PASS |
 | W3-09 | Godot-on build + tests + lint + release | DONE | see Verification |
-| W3-10 | Default (flag off) build | see Verification | |
+| W3-10 | Default (flag off) build | DONE | build+lint PASS; androidApp 435/436 first run (AlarmFlowUiTest `save_alarm` timing flake), rerun of AlarmFlowUiTest 2/2 PASS; shared 581/0 (up-to-date); assembleRelease + checkApkContentsRelease PASS (arm64 release unsigned 65.5 MB) |
 | W3-11 | Godot ON by default | NOT DONE — proposal only (affects every build: +73 MB, Godot AAR) | report |
 
 ## Verification (box, local; GitHub Actions billing-blocked)
