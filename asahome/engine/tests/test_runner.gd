@@ -3,7 +3,7 @@
 ## Optional: -- --suite=iso   (run one suite)
 extends SceneTree
 
-const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply"]
+const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character"]
 
 var failures := 0
 var passes := 0
