@@ -30,6 +30,9 @@ var _fps_t := 0.0
 var _last_fps := 0
 var _crypto := Crypto.new()
 var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
+var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
+var coins := -1                      # read-only display value from the host (ADR-016)
+var _was_paused := false
 
 func _ready() -> void:
 	_frame_ms.resize(300)
@@ -43,7 +46,13 @@ func _ready() -> void:
 	room.process_mode = Node.PROCESS_MODE_PAUSABLE
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	hud_label.visible = OS.is_debug_build()
+	hud_label.visible = false  # replaced by RoomHud.fps_label (debug builds)
+	room_hud = RoomHud.new()
+	room_hud.name = "RoomHud"
+	add_child(room_hud)
+	room_hud.back_pressed.connect(request_exit)
+	room_hud.shop_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_SHOP", "category": "FURNITURE"}))
+	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
@@ -66,6 +75,8 @@ func handle_message(env: Dictionary) -> void:
 			hello = p
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
+			room_hud.set_locale(str(p.get("locale", "vi")))
+			_take_coins(p)
 			host_hello.emit(p)
 		"scene.load":
 			_on_scene_load(env)
@@ -90,6 +101,7 @@ func _on_scene_load(env: Dictionary) -> void:
 		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
 		return
 	room.rebuild(state)
+	_take_coins(env["payload"])
 	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
 	room.scene_loaded.emit(state.house_id, state.revision)
 	room.layout_changed.emit()
@@ -107,9 +119,21 @@ func _on_scene_patch(p: Dictionary) -> void:
 	room.scene_patched.emit(state.revision, p.get("upserts", []), p.get("removals", []))
 	room.layout_changed.emit()
 
+func _take_coins(p: Dictionary) -> void:
+	if p.has("coins"):
+		coins = int(p["coins"])
+		room_hud.set_coins(coins)
+
+## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
+func request_exit() -> void:
+	send_event("event.ui", {"action": "EXIT"})
+	if OS.has_feature("android"):
+		get_tree().quit.call_deferred()
+
 func set_lifecycle(s: String) -> void:
 	match s:
 		"PAUSED":
+			_was_paused = true
 			paused = true
 			get_tree().paused = true
 			OS.low_processor_usage_mode = true
@@ -117,6 +141,10 @@ func set_lifecycle(s: String) -> void:
 			paused = false
 			get_tree().paused = false
 			OS.low_processor_usage_mode = false
+			if _was_paused and client.transport != null:
+				# back from the AsaLife shop: refresh balance, inventory and layout from Kotlin
+				client.send(BridgeProtocol.make("request.resync", {"reason": "resumed"}))
+			_was_paused = false
 		"LOW_MEMORY":
 			pass  # atlases are shared resources; nothing cached beyond them
 	lifecycle_changed.emit(s)
@@ -162,8 +190,7 @@ func _process(delta: float) -> void:
 		_last_fps = _fps_frames
 		_fps_frames = 0
 		_fps_t = 0.0
-		if hud_label.visible:
-			hud_label.text = "FPS %d  draw %d" % [_last_fps, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+		room_hud.set_fps(_last_fps, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_perf_t += delta
 	if _perf_t >= 5.0 and OS.is_debug_build() and client.transport != null:
 		_perf_t = 0.0

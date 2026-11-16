@@ -49,7 +49,7 @@ asahome/assets/asa/asa_<outfit>_<state>_<F>_<N>f_<cell>.webp   one clip = one ho
 | `displayScale` | multiplier at camera zoom 1. Asa's standing height should be ≈ 124 px at zoom 1 (0.97 tile heights, the renderer's probe size) |
 | `frames`, `fps`, `loop` | strip length, playback rate, looping (non-looping clips hold the last frame) |
 
-Default fps when omitted: idle 6, walk 10, sleep 2, sit 4, read 4. Walk speed is 2.2 tiles/s; an 8-frame walk at 10 fps covers 1.76 tiles per cycle — draw the stride for that.
+Default fps when omitted: idle 6, walk 10, sleep 2, sit 4, read 4. Walk speed is 1.2 tiles/s (user decision 2026-11-16, was 2.2); an 8-frame walk at 10 fps covers 0.96 tiles per cycle — draw the stride for that.
 
 ### 1.3 Required clips (per outfit)
 
@@ -85,7 +85,7 @@ Minimum to ship: `default` idle + walk × 4 facings. Lookup fallback per frame: 
 
 ### 2.2 Movement (`AsaCharacter`)
 
-- Constant 2.2 tiles/s along tile centres; leftover distance carries across waypoints (no slow-down at corners). Facing = dominant axis of the current segment.
+- Constant 1.2 tiles/s (user decision 2026-11-16, was 2.2) along tile centres; leftover distance carries across waypoints (no slow-down at corners). Facing = dominant axis of the current segment.
 - Re-plan on every `layout_changed` (after `scene.load`/`scene.patch`): from the tile under her feet (or the last reached tile if that one became blocked), towards the same target. A re-plan that continues along her current segment does not make her step back.
 - Depth rect is re-registered only when its floor/ceil edges change (relation to integer furniture rects) or the pose changes; `AsaRoom` re-sorts lazily once per frame. The controller runs with `process_priority = −10`, before `AsaRoom._process`, so there is no one-frame depth lag.
 - Measured: villa corner-to-corner walk 0.007 ms/frame (tick + resorts).

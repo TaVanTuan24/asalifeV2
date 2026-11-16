@@ -252,14 +252,15 @@ func run(t) -> void:
 	var t_acc := 0.0
 	asa.walk_to(Vector2i(7, 7))
 	var n0 := 0
-	while t_acc < 5.0:
+	var walk_s := 7.0 / AsaCharacter.SPEED  # 7 tiles at the configured speed
+	while t_acc < walk_s * 3.0:  # path may detour around furniture
 		ctl.tick(DT)
 		t_acc += DT
 		var n := _events("event.asa_state").size()
 		if n != n0:
 			times.append(ctl._last_state_t)
 			n0 = n
-		if asa.mode == AsaCharacter.Mode.IDLE and t_acc > 3.5:
+		if asa.mode == AsaCharacter.Mode.IDLE and t_acc > 0.5:
 			break
 	_tick_for(0.6)  # let the throttled final state flush
 	var min_gap := INF

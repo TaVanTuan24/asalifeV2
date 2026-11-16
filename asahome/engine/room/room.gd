@@ -96,6 +96,8 @@ func rebuild(p_state: HomeSceneState) -> void:
 		camera.fit_to(Iso.room_bounds(size))
 	elif camera != null:
 		camera.bounds = Iso.room_bounds(size)
+		if camera.auto_fit:
+			camera.reset_view()
 	if changed:
 		active_room_changed.emit(room_id)
 

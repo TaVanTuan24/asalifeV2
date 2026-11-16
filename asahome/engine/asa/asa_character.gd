@@ -15,7 +15,7 @@ signal arrived(tile: Vector2i)
 
 enum Mode { IDLE, WALK, POSE }
 
-const SPEED := 2.2                 # tiles per second, constant along the path
+const SPEED := 1.2                 # tiles per second, constant along the path (user decision 2026-11-16, was 2.2)
 const FEET_HALF := 0.3             # feet box half-size in tiles (scene API §4)
 const POSE_TIMEOUT := {"SIT": 45.0, "READ": 45.0, "SLEEP": 0.0}   # 0 = until interrupted
 const ON_FURNITURE := ["SIT", "SLEEP"]  # poses drawn on the furniture (depth = furniture rect, bias +1)

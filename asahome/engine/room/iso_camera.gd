@@ -7,6 +7,8 @@ const SLOP_PX := 14.0
 const MIN_ZOOM_FACTOR := 0.75   # relative to fit zoom
 const MAX_ZOOM_FACTOR := 3.0
 const SMOOTH := 14.0
+const FIT_MARGIN := 0.08        # fraction of the viewport kept free on each side at fit zoom
+const PORTRAIT_DROP := 0.06     # portrait: room centre sits this fraction of the height below the middle
 
 var room: Node = null           # AsaRoom
 var bounds := Rect2(-512, -176, 1024, 700)
@@ -14,6 +16,8 @@ var fit_zoom := 1.0
 var target_zoom := 1.0
 var target_pos := Vector2.ZERO
 var reduced_motion := false
+## True until the player pans or zooms: viewport size changes (Android surface resize) re-fit the room.
+var auto_fit := true
 
 var _touches := {}              # index -> Vector2 (viewport px)
 var _press_pos := Vector2.ZERO
@@ -29,38 +33,71 @@ func _ready() -> void:
 	position_smoothing_enabled = false
 	get_viewport().size_changed.connect(_refit)
 
+var view_override := Vector2.ZERO   # tests: pretend the viewport has this size
+
 func view_size() -> Vector2:
+	if view_override != Vector2.ZERO:
+		return view_override
 	return get_viewport().get_visible_rect().size
 
 func fit_to(p_bounds: Rect2) -> void:
 	bounds = p_bounds
-	_refit()
+	reset_view()
+
+## Default view: whole room visible with FIT_MARGIN, centred (a bit low in portrait).
+func reset_view() -> void:
+	auto_fit = true
+	fit_zoom = compute_fit_zoom(view_size(), bounds)
 	target_zoom = fit_zoom
-	target_pos = bounds.get_center()
+	target_pos = home_pos(fit_zoom)
 	_snap()
+	if OS.is_debug_build():
+		print("ASAHOME camera fit view=%s bounds=%s zoom=%.3f" % [view_size(), bounds.size, fit_zoom])
+
+static func compute_fit_zoom(vs: Vector2, b: Rect2) -> float:
+	if b.size.x <= 0.0 or b.size.y <= 0.0:
+		return 1.0
+	var k := 1.0 - 2.0 * FIT_MARGIN
+	return minf(vs.x * k / b.size.x, vs.y * k / b.size.y)
+
+## Camera centre for the default view at zoom z: room centre, shifted up in portrait so the room
+## appears below the middle of the screen (room for the top HUD).
+func home_pos(z: float) -> Vector2:
+	var vs := view_size()
+	var c := bounds.get_center()
+	if vs.y > vs.x:
+		var room_h := bounds.size.y * z
+		var drop := minf(vs.y * PORTRAIT_DROP, maxf(0.0, (vs.y - room_h) * 0.5 - vs.y * FIT_MARGIN))
+		c.y -= drop / z
+	return c
 
 func _refit() -> void:
-	var vs := view_size()
-	var margin := 48.0
-	fit_zoom = minf(vs.x / (bounds.size.x + margin), vs.y / (bounds.size.y + margin))
+	if auto_fit:
+		reset_view()
+		return
+	fit_zoom = compute_fit_zoom(view_size(), bounds)
 	target_zoom = clampf(target_zoom, min_zoom(), max_zoom())
 	target_pos = clamp_pos(target_pos, target_zoom)
 
 func min_zoom() -> float: return fit_zoom * MIN_ZOOM_FACTOR
 func max_zoom() -> float: return fit_zoom * MAX_ZOOM_FACTOR
 
-## Camera centre may move anywhere inside the room bounds; at small zoom it is pulled to the centre.
+## Pan clamp: when zoomed in, the view stays inside the room bounds (plus the fit margin); on an axis
+## where the whole room fits, the camera stays at the default (home) position.
 func clamp_pos(p: Vector2, z: float) -> Vector2:
-	var half := view_size() / (2.0 * z)
-	var r := bounds
+	var vs := view_size()
+	var half := vs / (2.0 * z)
+	var r := bounds.grow_individual(vs.x * FIT_MARGIN / z, vs.y * FIT_MARGIN / z, vs.x * FIT_MARGIN / z, vs.y * FIT_MARGIN / z)
 	var lo := r.position + half
 	var hi := r.end - half
+	var home := home_pos(z)
 	var out := p
-	out.x = r.get_center().x if lo.x > hi.x else clampf(p.x, lo.x, hi.x)
-	out.y = r.get_center().y if lo.y > hi.y else clampf(p.y, lo.y, hi.y)
+	out.x = home.x if lo.x > hi.x else clampf(p.x, lo.x, hi.x)
+	out.y = home.y if lo.y > hi.y else clampf(p.y, lo.y, hi.y)
 	return out
 
 func set_zoom_target(z: float, focus_viewport := Vector2(-1, -1)) -> void:
+	auto_fit = false
 	var nz := clampf(z, min_zoom(), max_zoom())
 	if focus_viewport.x >= 0.0:
 		var world := target_pos + (focus_viewport - view_size() * 0.5) / target_zoom
@@ -170,5 +207,6 @@ func _on_drag(index: int, p: Vector2) -> void:
 	if _claimed:
 		if room: room.emit_pointer("dragged", p)
 		return
+	auto_fit = false
 	target_pos = clamp_pos(target_pos - (p - prev) / target_zoom, target_zoom)
 	position = target_pos

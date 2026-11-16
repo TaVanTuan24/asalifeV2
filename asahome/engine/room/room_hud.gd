@@ -1,0 +1,109 @@
+## Always-on in-room controls (Wave 3 device feedback): back to AsaLife, shop, inventory, coin balance,
+## and a small FPS label in debug builds. Navigation is an `event.ui` request; Kotlin owns all screens.
+class_name RoomHud
+extends CanvasLayer
+
+signal back_pressed()
+signal shop_pressed()
+signal inventory_pressed()
+
+const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu"}
+const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins"}
+
+var root: Control
+var btn_back: Button
+var btn_shop: Button
+var btn_inventory: Button
+var coins_label: Label
+var fps_label: Label
+var _texts := VI
+var _coins := -1
+
+func _ready() -> void:
+	layer = 12
+	root = Control.new()
+	root.name = "RoomHudRoot"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var row := HBoxContainer.new()
+	row.name = "TopRow"
+	row.position = Vector2(16, 24)
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	btn_back = _button("back", back_pressed, 118)
+	btn_shop = _button("shop", shop_pressed, 160)
+	btn_inventory = _button("inventory", inventory_pressed, 150)
+	for b in [btn_back, btn_shop, btn_inventory]:
+		row.add_child(b)
+	coins_label = _label(28)
+	coins_label.name = "Coins"
+	coins_label.position = Vector2(24, 116)
+	root.add_child(coins_label)
+	fps_label = _label(20)
+	fps_label.name = "Fps"
+	fps_label.position = Vector2(24, 160)
+	fps_label.visible = OS.is_debug_build()
+	fps_label.text = "FPS –"
+	root.add_child(fps_label)
+	_refresh_texts()
+
+func set_locale(locale: String) -> void:
+	_texts = EN if locale.begins_with("en") else VI
+	_refresh_texts()
+
+func set_coins(v: int) -> void:
+	_coins = v
+	coins_label.visible = v >= 0
+	coins_label.text = _texts["coins"] % _group(v)
+
+func set_fps(fps: int, draw_calls: int) -> void:
+	if fps_label.visible:
+		fps_label.text = "FPS %d · draw %d" % [fps, draw_calls]
+
+func blocks(viewport_pos: Vector2) -> bool:
+	for b in [btn_back, btn_shop, btn_inventory]:
+		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
+			return true
+	return false
+
+func _refresh_texts() -> void:
+	btn_back.text = _texts["back"]
+	btn_shop.text = _texts["shop"]
+	btn_inventory.text = _texts["inventory"]
+	set_coins(_coins)
+
+static func _group(v: int) -> String:
+	var s := str(absi(v))
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if v < 0 else "") + s + out
+
+func _button(key: String, sig: Signal, w: float) -> Button:
+	var b := Button.new()
+	b.name = "Btn_" + key
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(w, 80)
+	b.add_theme_font_size_override("font_size", 28)
+	b.pressed.connect(func(): sig.emit())
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
+		sb.set_corner_radius_all(22)
+		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
+		sb.set_border_width_all(2)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
+	return b
+
+func _label(size: int) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
+	l.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
