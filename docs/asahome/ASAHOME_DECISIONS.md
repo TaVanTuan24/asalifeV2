@@ -15,9 +15,9 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 - Context: the spec prefers Godot if a PoC proves it works inside AsaLife (bidirectional bridge, lifecycle, navigation, background/foreground, existing Gradle), otherwise Compose Canvas.
 - Evidence gathered (details and commands in `ASAHOME_POC_GODOT.md`):
   - Godot 4.7.2 (latest stable, MIT) is published on Maven Central as `org.godotengine:godot:4.7.2.stable` (SHA-256 verified). It is a `template_release` build, ABIs arm64-v8a/armeabi-v7a/x86/x86_64.
-  - Native size: `libgodot_android.so` = 71.1 MB (arm64) / 74.1 MB (x86_64) uncompressed; ≈ 24.0 MB gzip for arm64. With AsaLife's uncompressed-JNI packaging that is **≈ +71 MB per arm64 install** and ≈ +145 MB on the universal APK.
+  - Native size: `libgodot_android.so` = 71.1 MB (arm64) / 74.1 MB (x86_64) uncompressed; ≈ 24.0 MB gzip for arm64. Measured on the PoC debug build: arm64 APK 70.5 MB → 143.5 MB (**+73.0 MB**), universal +148.4 MB, because AsaLife stores JNI uncompressed.
   - The engine is a process-wide singleton that upstream cannot re-initialise in one process (`GodotActivity` kills/rebirths the process on quit/restart). Embedding therefore needs a separate `:asahome` process and an IPC bridge to the main process (implemented in the PoC).
-  - Bridge verified off-device: GDScript side (headless Godot 4.7.2 test, 8/8 PASS) and Kotlin side (JVM unit tests) speak the same v1 JSON; the exported PCK loads with `--main-pack`; the gated module builds with the existing Gradle/AGP 9.3.1 config (see PoC doc §3 for the exact result).
+  - Bridge verified off-device: GDScript side (headless Godot 4.7.2 test, 8/8 PASS) and Kotlin side (JVM unit tests) speak the same v1 JSON; the exported PCK loads with `--main-pack`; the gated module builds with the existing Gradle/AGP 9.3.1 config (`:androidApp:assembleDebug -Pasahome.godot=true` OK after adding `androidx.fragment` at compile scope), module unit tests 5/5 and lint pass.
   - **Not verified:** Godot actually rendering inside AsaLife on Android, back navigation, background/foreground, HyperOS behaviour, FPS. There is no usable emulator on the build box. These are exactly the gates the spec requires before committing to Godot.
   - Compose Canvas: zero new native code, same process, `commonMain` (iOS-ready via Compose Multiplatform), testable with existing Robolectric/Roborazzi, reuses the WebP sprite-sheet pipeline already used for the floating Asa. MVP needs (grid ≤ 16×16, ≤ 100 sprites, 4-dir A*, y-sort) are small enough to implement and test directly.
 - Decision (proposed): build the MVP renderer with **Compose Canvas** behind the renderer-agnostic bridge contract; keep the Godot module gated behind `-Pasahome.godot=true` (off by default; no effect on normal builds/APKs). Re-open in favour of Godot only if (a) the PoC passes the manual POCO F5 test (`ASAHOME_POC_GODOT.md §5`) and (b) the user accepts the APK growth (or approves the extra work of a size-reduced custom Godot build).
@@ -44,7 +44,7 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 
 ## Open questions for the user (via Orchestrator)
 
-- Q1 Renderer/APK size: accept ADR-003 (Canvas MVP)? If Godot is preferred, accept ≈ +71 MB per arm64 install (≈ +24 MB compressed download), or approve a custom size-reduced Godot build?
+- Q1 Renderer/APK size: accept ADR-003 (Canvas MVP)? If Godot is preferred, accept ≈ +73 MB per arm64 install (≈ +24 MB compressed download), or approve a custom size-reduced Godot build?
 - Q2 Will you run the Godot PoC test APK on the POCO F5 (≈ 5 minutes, steps in `ASAHOME_POC_GODOT.md §5`)?
 - Q3 House prices vs income: quests give ≤ 100 coins/day ⇒ Cozy Studio 15 days, Modern Apartment 60, Townhouse 200, Dream Villa 600. Keep, or rebalance (e.g. 500/2000/6000/15000) or add AsaHome-specific rewards?
 - Q4 Entry point: AsaHome from the Corner tab (replacing the static bedroom), a Today-screen card, or a new 5th tab?
