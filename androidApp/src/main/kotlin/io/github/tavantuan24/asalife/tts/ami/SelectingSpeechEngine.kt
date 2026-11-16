@@ -28,14 +28,20 @@ class SelectingSpeechEngine(
     private val streamSynthesize: ((String, () -> Boolean, (FloatArray) -> Unit, AmiStageTiming) -> FloatArray)? = null,
     private val shutdownSystem: () -> Unit = {},
 ) : SpeechEngine {
-    private val cancelled = AtomicBoolean(false)
+    private val cancellationLock = Any()
+    private var cancellation = AtomicBoolean(true)
     var lastReport: AmiSpeakReport? = null
         private set
 
     override suspend fun speak(text: String): SpeechResult {
         val spoken = text.trim()
         if (spoken.isEmpty()) return SpeechResult.Failure("empty")
-        cancelled.set(false)
+        // A fresh flag so a later utterance cannot clear this one's stop and replay its queue.
+        val cancelled = AtomicBoolean(false)
+        synchronized(cancellationLock) {
+            cancellation.set(true)
+            cancellation = cancelled
+        }
         if (effectiveAmiVoice(voice(), packReady()) != AmiVoiceChoice.AMI) {
             return system.speak(spoken)
         }
@@ -56,20 +62,29 @@ class SelectingSpeechEngine(
                 } catch (error: AmiSentenceFailure) {
                     amiLog("ami failed, falling back to the system voice", error)
                     player.stop()
+                    if (cancelled.get()) return@withContext SpeechResult.Success
                     val rest = sentences.drop(error.index).joinToString(" ")
                     system.speak(rest.ifBlank { spoken })
                 }
             }
         } catch (cancelledError: CancellationException) {
-            player.stop()
+            cancelled.set(true)
+            try {
+                system.stop()
+            } finally {
+                player.stop()
+            }
             throw cancelledError
         }
     }
 
     override fun stop() {
-        cancelled.set(true)
-        player.stop()
-        system.stop()
+        synchronized(cancellationLock) { cancellation.set(true) }
+        try {
+            system.stop()
+        } finally {
+            player.stop()
+        }
     }
 
     fun shutdown() {

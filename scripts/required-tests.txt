@@ -889,3 +889,7 @@ app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|clearingStaleOccurre
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|ringStartingAfterResume_opensRingingScreen
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|sameActiveSession_doesNotLaunchTwice
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|dismissingLatestOfTwoRings_keepsEarlierControlsReachable
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_interruptsBlockedWrite
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|stop_doesNotReleaseTrackUntilWriterExits
+app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|newPlayback_afterStop_usesFreshTrack
+app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|stop_cancelsQueuedAudioAndReturnsBeforeWriterDrain

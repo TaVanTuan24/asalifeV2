@@ -6,6 +6,7 @@ import io.github.tavantuan24.asalife.platform.SpeechResult
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -246,6 +247,83 @@ class SelectingSpeechEngineTest {
         assertEquals(SpeechResult.Success, result)
         assertEquals(1, chunks.size)
         assertEquals(slice.size * 3, chunks.single().size)
+    }
+
+    @Test
+    fun stop_cancelsQueuedAudioAndReturnsBeforeWriterDrain() {
+        val entered = CountDownLatch(1)
+        val allowDrain = CountDownLatch(1)
+        val haiQueued = CountDownLatch(1)
+        val stopReturned = CountDownLatch(1)
+        val writes = AtomicInteger()
+        val systemStops = AtomicInteger()
+        val playerStops = AtomicInteger()
+        val synthesized = Collections.synchronizedList(mutableListOf<String>())
+        val player = object : PcmPlayer {
+            override fun write(samples: FloatArray, sampleRate: Int) {
+                if (writes.incrementAndGet() == 1) {
+                    entered.countDown()
+                    if (!allowDrain.await(3, TimeUnit.SECONDS)) error("writer was left blocked")
+                }
+            }
+
+            override fun stop() {
+                playerStops.incrementAndGet()
+            }
+        }
+        val system = object : SpeechEngine {
+            override suspend fun speak(text: String): SpeechResult = SpeechResult.Success
+
+            override fun stop() {
+                systemStops.incrementAndGet()
+            }
+        }
+        lateinit var engine: SelectingSpeechEngine
+        engine = SelectingSpeechEngine(
+            system = system,
+            player = player,
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { text, cancelled ->
+                synthesized += text
+                if (text.startsWith("Ba")) {
+                    haiQueued.countDown()
+                    assertTrue(stopReturned.await(3, TimeUnit.SECONDS))
+                }
+                if (cancelled()) FloatArray(0) else FloatArray(32) { 0.05f }
+            },
+        )
+        try {
+            runBlocking {
+                var first: SpeechResult? = null
+                val job = launch(Dispatchers.Default) {
+                    first = engine.speak("Một. Hai. Ba.")
+                }
+                assertTrue(entered.await(3, TimeUnit.SECONDS))
+                assertTrue(haiQueued.await(3, TimeUnit.SECONDS))
+                val stopper = Thread {
+                    engine.stop()
+                    stopReturned.countDown()
+                }
+                stopper.start()
+                stopper.join(3_000)
+                assertTrue(!stopper.isAlive)
+                assertEquals(1, systemStops.get())
+                assertEquals(1, playerStops.get())
+                assertEquals(1, writes.get())
+                val again = launch(Dispatchers.Default) { engine.speak("Mới.") }
+                again.join()
+                assertEquals(2, writes.get())
+                allowDrain.countDown()
+                job.join()
+                assertEquals(SpeechResult.Success, first)
+                assertEquals(2, writes.get())
+                assertTrue(synthesized.containsAll(listOf("Một.", "Hai.", "Ba.", "Mới.")))
+            }
+        } finally {
+            stopReturned.countDown()
+            allowDrain.countDown()
+        }
     }
 
     private fun engine(system: RecordingSpeech, packReady: Boolean, ami: (String) -> FloatArray) =
