@@ -41,3 +41,36 @@ Walk speed stays 1.2 tiles/s (already in vc16).
 Licence: AI-generated furniture is owned by the project (CC0-1.0); floor and
 walls are own painted/procedural work (CC0-1.0). Recorded in `licenses.json`
 and `LICENSES.md`.
+
+## Pilot result
+
+Previews (not in the APK tree): `/workspace/asahome-painted/preview/starter_room_1080x2400.png`, `starter_room_native.png`, `contact_sheet.png`.
+
+Atlas: `asahome/assets/atlases/asahome_furniture_painted_a.webp`. Starter floor/wall pixels were patched in place in `asahome_styles_a.webp` (ids unchanged).
+
+### Rotations
+
+| item | rotations shipped | notes |
+|---|---|---|
+| bed_single_pink | 0–3 (15) | r3 foot was cropped by the generator; the far foot was extended. Slightly abrupt. |
+| rug_round_pink | 0–3 (15, aliased) | Round, one drawing is correct for every yaw. |
+| desk_wood | 1 and 3 only (mask **10**) | r0 and r2 (true 1×2 narrow-end views) could not be drawn; GenerateImage kept producing a wide 2×1 slab, including when given a geometry guide. **No stand-in.** `demo_scene.gd` still places the starter desk at rot 0 — a follow-up is needed if this mask ships. |
+| chair_desk_lavender | 0–3 (15) | All four yaws are real drawings, including both back views. Scale capped so the chair does not hide the bookshelf. |
+| bookshelf_open | 0–3 (15) | r2/r3 (back/side) are geometrically correct but the shelves are empty and slimmer than r0/r1. |
+| plant_potted | 0–3 (15) | Four yawed views of the same terracotta plant. |
+
+### Honest weak spots
+
+- Desk 90° views are missing; do not invent them.
+- Bed r3 far foot is a short extension, not a fully generated footboard.
+- Bookshelf back/side views lack the books, teddy and cabinet language of the front views, and r3 is very thin.
+- Headboard design drifts a little between bed rotations (slat vs solid back).
+- Floorboards are painted long planks and now tile as boards, but the 3-plank rhythm still repeats every tile, so a faint diamond tiling can be seen.
+- The painted look is a clean digital illustration more than a loose gouache; it matches mockup B’s palette and lighting more than its brushy grain.
+- `surfaceHeightPx` for the desk is 52.0 (same order as the previous contract), estimated from the front apron.
+
+### Asa in the preview
+
+The approved anime 4-direction Asa (package 1, idle S frame 0, 144×144, foot anchor 72,128, scale 1.0) stands on the rug. She is **preview-only** and is not wired into the app. Walk speed stays 1.2 tiles/s.
+
+She fits reasonably: the shared dusty-pink / cream / honey palette ties her to the room, and her height sits naturally between the chair and the bookshelf. The remaining gap is medium — she is a clean chibi/anime character in a hand-painted room, not a mismatch, but not the same line quality either.
