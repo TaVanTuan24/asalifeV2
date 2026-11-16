@@ -40,7 +40,7 @@ Format: context → decision → evidence → consequences. Status: PROPOSED (ne
 
 ## ADR-008 Gradle property gate instead of a product flavor for the Godot PoC — ACCEPTED (Wave 0)
 - Context: flavors would rename every task (`assembleDebug` → `assembleXxxDebug`) and break `scripts/verify.sh` and existing tooling.
-- Decision: `-Pasahome.godot=true` includes `:asahome-godot`, adds the dependency and switches one source dir (`src/asahomeGodot` vs `src/asahomeOff`). Default builds compile a no-op `AsaHomePocEntry`.
+- Decision: `-Pasahome.godot=true` includes `:asahome-godot`, adds the dependency and switches one source dir (`src/asahomeGodot` vs `src/asahomeOff`). Default builds compile a no-op `AsaHomeEngineEntry` (renamed from `AsaHomePocEntry` in Wave 3; the AsaHome hub/shop still work without the engine, only the room button is hidden).
 
 ## ADR-009 FLOOR layering: walkable items may sit under furniture — ACCEPTED (Orchestrator 2026-11-16; amends ASAHOME_DATA_SCHEMA I3 and API_CONTRACT §6.6)
 - Context: I3 read literally ("no two placements on the same layer overlap") forbids a rug under a bed.

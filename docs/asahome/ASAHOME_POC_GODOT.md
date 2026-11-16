@@ -44,7 +44,7 @@ No baseline failures so far.
 | Exported engine pack (8,136 bytes, sha256 `8e494826…cad46`) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
 | Android library module, gated by `-Pasahome.godot=true`: `AsaHomeEngineActivity` (extends `GodotActivity`, process `:asahome`), `AsaHomeBridgePlugin` (Godot singleton `AsaHomeBridge`, method `sendToHost`, signal `host_message`), `AsaHomeHostService` (main process, `Messenger`), `BridgeEnvelope` codec, `PocHostHandler` | `asahome-godot/` |
 | App glue (gated source dir): installs the handler (reads the coin balance read-only), provides the launcher | `androidApp/src/asahomeGodot/`, no-op twin in `androidApp/src/asahomeOff/` |
-| Entry point: Settings → About → "Mở AsaHome (bản thử engine)", shown only when the launcher is non-null (PoC builds) | `SettingsScreen.kt`, `AppContainer.asaHomeLauncher` |
+| Entry point (Wave 3): the Settings PoC button was removed; Home header button "AsaHome" → AsaHome hub → "Vào phòng" (shown only when the launcher is non-null) | `HomeScreen.kt`, `AsaHomeHost.kt`, `AppContainer.asaHomeLauncher` |
 | Main-process guard: `AsaLifeApplication.onCreate` returns early in `:asahome` / `:phoenix` | `AsaLifeApplication.kt` |
 
 Downloads used (official sources, free):
