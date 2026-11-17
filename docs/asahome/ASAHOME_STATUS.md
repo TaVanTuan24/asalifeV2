@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 (UTC+7), vc21 office + price rebalance + debug +coins. Wave 3 integration. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-17 16:29 (UTC+7), vc21 Wave 4: in-room shop, living room, art nits, box QA. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -107,6 +107,11 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-07 | Gap analysis of the MVP vs current code | DONE | `docs/asahome/GAP_vc21.md` |
 | V21-08 | Price rebalance into one table (`AsaHomePrices`, catalog v2). Assumption: 100 coins/day. Houses 0/400/800/1 500/2 100 (free → 3 weeks). Furniture 30–1 000; projects/gates scaled to the same bands. Debug-only “+500 xu” HUD button, gated on `host.hello.appDebug`, writes `GRANT`/`ASAHOME_DEBUG` (not via read-only WalletRepository). | DONE (box) | `docs/asahome/ASAHOME_PRICES.md`, `AsaHomePricesTest`, `AsaHomeHostSessionTest`, `test_room_hud.gd` |
 | V21-09 | Room switcher (hub chips + in-room bar), default furniture for every paid house, live wall/floor apply (`setRoomAppearance` bumps revision; in-room “Trang trí” panel + `APPLY_STYLE` → `scene.load`) | DONE (box) | `DefaultHouseFurnishingTest`, `AsaHomeHostSessionTest`, `test_room_hud.gd` |
+| V21-10 | In-room shop: “Cửa hàng” opens a panel in the Godot room (no hub leave). Buy → `event.ui BUY_FURNITURE` → `BuyFurnitureUseCase` → `shop.result` + `scene.load` + `edit.mode` with a valid/invalid ghost. Edit mode still moves, rotates, and stores to inventory. | DONE (box) | `test_room_shop.gd` 22, `AsaHomeHostSessionTest`, previews `vc21_shop_open.png`, `vc21_shop_buy_to_place_ghost.png`, `vc21_edit_ghost_invalid.png` |
+| V21-11 | Room feels alive: Asa follows the app schedule (sleep at night, read/sit in evening/rest, desk chair in work, wander/idle otherwise); tap furniture to walk over and use it (20 s user override); tap Asa for a short Vietnamese bubble; day/dusk/night tint from the device clock with lamp glow at night; reduced-motion teleports and skips the glow pulse. | DONE (box) | `test_asa_routine.gd` 21, `test_room_ambient.gd` 11, previews `vc21_asa_night_sleep.png`, `vc21_asa_evening_read.png`, `vc21_tap_*.png`, `vc21_lighting_day_night.gif` |
+| V21-12 | Art nits: L-sofa r2/r3 `sitBias +1` + `seatNudgePx` (cap 80); bunk `sleepNudgePx (0,8)` tucks hair under the rail; single/double beds get a near-footboard `frontOverlay` at r2/r3 (`furniture_overlays_b`, empty at r0/r1). Pajama sit art is **not** integrated (pending user approval). | DONE (box) | `test_asa_art_nits.gd` 10, `vc21_sit_sofa_*_r2/r3.png`, `vc21_sleep_bed_*_r2/r3.png` |
+| V21-13 | Headless `room_hud` “3 ObjectDB instances / fake_transport.gd” leak: `FakeTransport` was a bare `Object` that tests had to `free()`, plus a signal cycle with `BridgeClient`. Fixed with `RefCounted` + `BridgeClient.detach()` on `AsaHomeMain._exit_tree`. Not a production HUD leak. Device leak check still open (D-04). | DONE (box) | `--verbose` room_hud / full suite: no ObjectDB warning |
+| V21-14 | Wave 4 box QA: engine suite **663 / 0**; `test_bridge.gd` failures=0; 16 AsaHome Kotlin classes **102 / 0** (`:shared:testAndroidHostTest`). Previews in `/workspace/asahome-int-preview/vc21_*`. Manifest validation PASS (10 atlases). No PCK re-export, no APK, no Drive, no merge. | DONE | `/tmp/vc21_engine_suite6.log`, `/tmp/vc21_ktests.log` |
 
 ## Not done / open
 
@@ -115,10 +120,10 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | D-01 | POCO F5 run of the integrated build (lifecycle, FPS, interactions, persistence on device) | BLOCKED on user |
 | D-02 | Asa 4-direction sprites (idle/walk, sleep/sit/read) | DONE default (vc17–19); pajama/office idle+walk DONE, pose clips still default (see GAP G-06) |
 | D-03 | Performance benchmark (60 FPS mid-range, ≥30 FPS low-end) | NOT_STARTED (no device/emulator on box; no low-end device) |
-| D-04 | Leak check (main + `:asahome`) | NOT_STARTED |
+| D-04 | Leak check (main + `:asahome`) | PARTIAL — headless engine ObjectDB leak found and fixed (V21-13). Device / process leak still NOT_STARTED |
 | D-05 | Asa outfit in `scene.load.asa.outfit` | DONE vc21 (schedule-driven, office art, live SET_OUTFIT). Device pending next APK |
-| D-06 | Style change while the room is open is shown on next `scene.load` only (`setRoomAppearance` does not bump the revision) | KNOWN LIMITATION |
-| D-07 | Starter furniture grant | DONE (ADR-016, F1-02, seven items). Paid houses are still empty (GAP G-01) |
+| D-06 | Live wall/floor while the room is open | DONE vc21 (V21-09: `APPLY_STYLE` → revision bump → `scene.load`). Device pending next APK |
+| D-07 | Starter furniture grant | DONE (ADR-016, F1-02, seven items). Paid houses get default furniture (V21-09, `DefaultHouseFurnishing`) |
 | D-08 | House prices (Q3), entry placement (Q4), asset policy (Q5) | waiting for user |
 | D-09 | Compose golden/UI tests for the hub | NOT DONE |
 | D-10 | Godot ON by default | proposal |

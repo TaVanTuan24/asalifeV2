@@ -58,15 +58,15 @@ After that APK: only then is it honest to say the *existing* MVP loop has been s
 
 | ID | Item | What’s missing | Effort |
 |---|---|---|---|
-| G-01 | Houses “≥ 3 playable” | Catalog + buy/select work. Unfurnished paid houses, no room switcher, prices likely unreachable. Engine never device-tested on a non-starter room. | 2–3 d with §2 items 1–3 |
-| G-02 | Furniture 30–50 | 50 items licensed and shoppable. The lived room only has 7 unless the user buys. In-room shop exits the engine. | 1–2 d UX (item 5) |
-| G-03 | Wall/floor styles | 12 styles, some locked by projects, apply in the hub. Not live in an open room (D-06). | 0.5–1 d |
+| G-01 | Houses “≥ 3 playable” | Catalog + buy/select, default furniture for paid houses, in-room room switcher, and rebalanced prices are in (V21-08/09, box only). Still untested on a POCO 5-house save. | — |
+| G-02 | Furniture 30–50 | 50 items licensed and shoppable. In-room shop (buy → place ghost) is in (V21-10, box only). Starter still ships with 7; the rest are bought or granted with a paid house. | — |
+| G-03 | Wall/floor styles | 12 styles, some locked by projects. In-room “Trang trí” + `APPLY_STYLE` → live `scene.load` (V21-09). Device pending next APK. | — |
 | G-04 | Renovation projects | 20 defs (expand, wallpaper, floor, furniture unlock, extra room, balcony). Hub can start/complete. Requirements (`ActiveDays`, quest counts, durations) may stall users. Expansion geometry is tested. Effect not seen on device. | 1 d UX/copy + device |
-| G-05 | Multi-room houses | Rooms exist; unlocking via projects exists; no UI to change `activeRoomId`; no walking through doors. | 1–2 d picker; 2–4 d door travel (later) |
+| G-05 | Multi-room houses | In-room room chips switch `activeRoomId` (V21-09). Walking through doors is still later. | 2–4 d door travel (later) |
 | G-06 | Outfit poses | Idle/walk per outfit done. Sit/read/sleep in pajama or office still show default clothes. No desk-work + glasses pose. | 3–5 d art each pack |
 | G-07 | Entry / discoverability (Q4) | Temporary Home header button. Corner / Today / 5th tab not decided. | 0.5–1 d after the user picks |
-| G-08 | Seat art (V19-08) | Two 2×2 L-sofas misaligned at r2/r3; overflow on narrow seats. | 1–2 d art |
-| G-09 | Style/outfit mid-session | Outfit live-switch **done in vc21** (box only). Styles still next-load-only. | 0.5–1 d for styles |
+| G-08 | Seat art (V19-08) | L-sofa r2/r3 sitBias + seat nudge, bunk hair tuck, bed footboard overlays done (V21-12, box). Narrow-seat overflow not rechecked on every chair. | residual QA |
+| G-09 | Style/outfit mid-session | Outfit live-switch and live styles both done in vc21 (box only). Device pending next APK. | — |
 
 ### 3.3 Implemented but untested on device (Wave 4 / QA plan)
 
