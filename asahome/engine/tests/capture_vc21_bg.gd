@@ -1,4 +1,4 @@
-## vc21 outdoor surround previews (polish): starter + villa + town, day/dusk/night.
+## vc21 outdoor surround previews (leftover pass): starter + villa + town, day/night, plus one rotated edge view.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 \
 ##     --path asahome/engine --script res://tests/capture_vc21_bg.gd -- --out=/abs/dir
 extends SceneTree
@@ -20,8 +20,19 @@ func _shot(name: String, out: String) -> void:
 	img.save_png(out.path_join(name + ".png"))
 	print("BG ", name, ".png")
 
+func _rotated_edge() -> Dictionary:
+	# Starter room with the front-corner plant rotated and a second plant on the
+	# right-front edge, so the fence-vs-furniture sort can be reviewed at r1/r2.
+	var p: Dictionary = DemoScene.starter(85)
+	for pl in p["placements"]:
+		if str(pl.get("furnitureId", "")) == "plant_potted":
+			pl["rotation"] = 2
+	p["placements"].append(DemoScene._pl("p-plant-edge", "plant_potted", 4, 5, 1, "FLOOR", "", "starter_main"))
+	return p
+
 func _run() -> void:
-	var out := "/tmp/vc21_bg2"
+
+	var out := "/tmp/vc21_bg3"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -31,21 +42,20 @@ func _run() -> void:
 	await process_frame
 	_msg(main, "host.hello", _hello())
 	var jobs := [
-		["starter", "DAY", 12, DemoScene.starter(80)],
-		["starter", "DUSK", 18, DemoScene.starter(81)],
-		["starter", "NIGHT", 22, DemoScene.starter(82)],
-		["villa", "DAY", 12, DemoScene.villa(90)],
-		["villa", "DUSK", 18, DemoScene.villa(91)],
-		["villa", "NIGHT", 22, DemoScene.villa(92)],
-		["town", "DAY", 12, DemoScene.town(70)],
-		["town", "DUSK", 18, DemoScene.town(71)],
-		["town", "NIGHT", 22, DemoScene.town(72)],
+		["starter", "DAY", 12, DemoScene.starter(80), ""],
+		["starter", "NIGHT", 22, DemoScene.starter(82), ""],
+		["villa", "DAY", 12, DemoScene.villa(90), ""],
+		["villa", "NIGHT", 22, DemoScene.villa(92), ""],
+		["town", "DAY", 12, DemoScene.town(70), ""],
+		["town", "NIGHT", 22, DemoScene.town(72), ""],
+		["starter", "DAY", 12, _rotated_edge(), "rot"],
 	]
 	for job in jobs:
 		var tag: String = job[0]
 		var lighting: String = job[1]
 		var hour: int = job[2]
 		var payload: Dictionary = job[3]
+		var suffix: String = job[4]
 		payload["coins"] = 1250
 		payload["clockHour"] = hour
 		payload["lighting"] = lighting
@@ -61,6 +71,9 @@ func _run() -> void:
 				ctl.asa.speed = 0.0
 		for k in 8:
 			await process_frame
-		await _shot("vc21_bg2_%s_%s" % [tag, lighting.to_lower()], out)
-	print("VC21 bg done")
+		var name := "vc21_bg3_%s_%s" % [tag, lighting.to_lower()]
+		if suffix != "":
+			name = "vc21_bg3_%s_%s_%s" % [tag, lighting.to_lower(), suffix]
+		await _shot(name, out)
+	print("VC21 bg3 done")
 	quit(0)

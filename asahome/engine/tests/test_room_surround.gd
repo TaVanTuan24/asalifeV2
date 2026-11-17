@@ -66,6 +66,51 @@ func run(t) -> void:
 			t.check(not (g.x >= 0.0 and g.x <= float(sur.garden.size.x) and g.y < 0.0),
 				"trees sit at visible island corners, not hidden behind the far wall")
 	t.check(tree_count >= 1, "cottage island has at least one tree")
+	t.check(sur.garden.props_clear_left_hud(), "standing props stay right of the room's left edge (not under the left HUD)")
+	t.check((stones[0]["g"] as Vector2).x <= -1.0, "first stepping stone starts at least one tile outside the door wall")
+	t.check((stones[3]["g"] as Vector2).x >= -RoomGarden.MARGIN_TILES, "last stepping stone stays on the island plate")
+	# Fence / front props depth-sort in front of furniture on an edge tile, any rotation.
+	var plant_rect := Rect2(5, 5, 1, 1)
+	var bed0 := Rect2(4, 5, 2, 1)
+	var bed1 := Rect2(5, 4, 1, 2)
+	var fence_y := RoomGarden.depth_rect_for(Vector2(5.5, 7.5), Vector2i(6, 6))
+	var fence_x := RoomGarden.depth_rect_for(Vector2(7.5, 5.5), Vector2i(6, 6))
+	for pair in [
+		["plant", plant_rect],
+		["bed_r0", bed0],
+		["bed_r1", bed1],
+	]:
+		var items := [
+			{"id": pair[0], "rect": pair[1], "bias": 1},
+			{"id": "fence_se", "rect": fence_y, "bias": 0},
+		]
+		var order: Array = DepthSort.order(items)
+		t.check(order[order.size() - 1] == "fence_se", "front fence sorts in front of %s at the floor edge" % pair[0])
+		items = [
+			{"id": pair[0], "rect": pair[1], "bias": 1},
+			{"id": "fence_sw", "rect": fence_x, "bias": 0},
+		]
+		order = DepthSort.order(items)
+		t.check(order[order.size() - 1] == "fence_sw", "right fence sorts in front of %s at the floor edge" % pair[0])
+	t.check(sur.garden.prop_nodes.size() >= 4, "fence and standing props are real depth-sorted entities")
+	var saw_fence := false
+	for n in sur.garden.prop_nodes:
+		if str(n.kind).begins_with("fence"):
+			saw_fence = true
+			t.check(n.get_parent() == main.room.entities, "fence sprites live on the entity layer")
+	t.check(saw_fence, "at least one fence segment was spawned as an entity")
+	main.room.resort_now()
+	var plant: FurnitureNode = null
+	for n in main.room.placement_nodes():
+		if str(n.placement.get("furnitureId", "")) == "plant_potted":
+			plant = n
+			break
+	if plant != null:
+		var max_fence_z := -1000000
+		for n in sur.garden.prop_nodes:
+			if str(n.kind).begins_with("fence") and n.z_index > max_fence_z:
+				max_fence_z = n.z_index
+		t.check(max_fence_z > plant.z_index, "live starter: front fence draws in front of the corner plant")
 
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "EVENING", "clockHour": 18, "lighting": "DUSK"})
 	await t.process_frame
@@ -94,6 +139,7 @@ func run(t) -> void:
 	await t.process_frame
 	t.check(sur.garden.theme == "villa" and sur.sky.theme == "villa" and sur.garden.size == Vector2i(16, 12),
 		"dream_villa uses the villa theme on a 16x12 island")
+	t.check(sur.garden.props_clear_left_hud(), "villa standing props stay out of the left HUD")
 	t.check(main.room_hud.layer > sur.sky.layer and main.entry_cover.layer > sur.sky.layer,
 		"switching house does not promote the sky over the HUD or the entry cover")
 
@@ -110,6 +156,7 @@ func run(t) -> void:
 	for f in town_fences:
 		town_names[f["n"]] = true
 	t.check(town_names.has("hedge") and town_names.has("fence_se"), "town theme mixes a hedge with a front fence")
+	t.check(sur.garden.props_clear_left_hud(), "town standing props also stay out of the left HUD")
 	t.check(main.room_hud.layer > sur.sky.layer, "loading town does not promote the sky over the HUD")
 
 	main.queue_free()

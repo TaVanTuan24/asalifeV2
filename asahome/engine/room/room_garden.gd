@@ -1,7 +1,9 @@
 ## World-space garden island under the isometric room: an iso-aligned grass plate
 ## with a soil lip, a stepping-stone path from the door, trees and bushes at the
 ## visible island corners, and a continuous low fence along the front edges.
-## Drawn at z below the floor (never covers furniture, Asa, or the HUD).
+## The grass plate sits at z below the floor. Fence segments and standing props are
+## registered in the room entity depth-sort so they paint correctly against furniture
+## hanging over a floor edge (any edge tile, any rotation).
 ## Layout is per-house theme; fireflies (night) and a few falling leaves (day/dusk)
 ## pause when reducedMotion is set.
 class_name RoomGarden
@@ -12,7 +14,7 @@ const Z := -400
 const MARGIN_TILES := 1.75
 const SLAB := 20.0
 const SOIL_INSET := 0.14
-const FENCE_STEP := 2.05
+const FENCE_STEP := 2.22
 const CHAMFER := 0.28
 
 # Packed by tools/asahome-pipeline/paint_surround.py — keep in sync.
@@ -50,6 +52,7 @@ var _t := 0.0
 var _leaves: Array = []
 var _flies: Array = []
 var _seed := 0
+var prop_nodes: Array = []  # fence + standing props, depth-sorted with furniture
 
 func _ready() -> void:
 	z_index = Z
@@ -87,6 +90,7 @@ func setup(p_size: Vector2i, p_theme: String, p_doors: Array[Vector2i], p_lighti
 	reduced_motion = p_reduced
 	_seed = absi(hash("%s-%dx%d" % [theme, size.x, size.y]))
 	_init_motion()
+	_rebuild_sorted_props()
 	queue_redraw()
 
 func set_ambient(p_lighting: String, p_reduced: bool) -> void:
@@ -180,8 +184,6 @@ func _draw() -> void:
 	_draw_island()
 	_draw_room_shadow()
 	_draw_path()
-	_draw_fences()
-	_draw_props()
 	_draw_motion()
 
 func _draw_textured(pts: PackedVector2Array, tex: Texture2D, modulate: Color, tile := 160.0) -> void:
@@ -208,45 +210,19 @@ func _draw_island() -> void:
 	_draw_textured(_island_pts(SOIL_INSET), grass_tex, _grass_modulate(), 160.0)
 
 func _draw_soil_slab() -> void:
-	var m := MARGIN_TILES
-	var sx := float(size.x)
-	var sy := float(size.y)
-	# Front-left edge (W→S) and front-right edge (S→E). Each is a simple quad strip.
-	_slab_edge(Vector2(-m, sy + m), Vector2(sx + m, sy + m))
-	_slab_edge(Vector2(sx + m, sy + m), Vector2(sx + m, -m))
-	# Cap the chamfered front corner with two simple quads (avoids a concave strip).
+	# Extrude the chamfered front silhouette (E→S→W) as simple quads so the
+	# corner lip stays closed and matches the plate (no un-chamfered V).
 	var plate := _island_pts(0.0)
-	if plate.size() >= 12:
-		_slab_quad(plate[6], plate[7])
-		_slab_quad(plate[7], plate[8])
+	if plate.size() < 12:
+		return
+	for i in range(5, 9):
+		_slab_quad(plate[i], plate[i + 1])
 
 func _slab_quad(a: Vector2, b: Vector2) -> void:
 	var down := Vector2(0, SLAB)
 	var pts := PackedVector2Array([a, b, b + down, a + down])
 	var uvs := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	var cols := PackedColorArray([Color.WHITE, Color.WHITE, Color(0.85, 0.82, 0.78), Color(0.85, 0.82, 0.78)])
-	if soil_tex != null:
-		draw_polygon(pts, cols, uvs, soil_tex)
-	else:
-		draw_colored_polygon(pts, Color(0.52, 0.38, 0.26))
-
-func _slab_edge(a: Vector2, b: Vector2) -> void:
-	var steps := 10
-	var pts := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var cols := PackedColorArray()
-	for i in steps + 1:
-		var t := float(i) / steps
-		var p := Iso.grid_to_local(a.lerp(b, t))
-		pts.append(p)
-		uvs.append(Vector2(t * 2.0, 0))
-		cols.append(Color(1, 1, 1))
-	for i in range(steps, -1, -1):
-		var t := float(i) / steps
-		var p := Iso.grid_to_local(a.lerp(b, t)) + Vector2(0, SLAB)
-		pts.append(p)
-		uvs.append(Vector2(t * 2.0, 1))
-		cols.append(Color(0.85, 0.82, 0.78))
 	if soil_tex != null:
 		draw_polygon(pts, cols, uvs, soil_tex)
 	else:
@@ -278,31 +254,56 @@ func _door_outward() -> Dictionary:
 	return {"origin": origin, "dir": dir, "door": door}
 
 func stepping_stones() -> Array:
-	# 4 iso stones from just outside the door to the island lip. Starts at 0.65
-	# tiles out so the wall (z above the garden) cannot hide the first stone.
+	# 4 iso stones, clearly outside the door but still on the soil plate.
+	# The door-side margin is only MARGIN_TILES, so a long outward run would
+	# fall off the lip (and under the left HUD on a left-wall door).
 	var info := _door_outward()
 	var origin: Vector2 = info["origin"]
 	var dir: Vector2 = info["dir"]
 	var n := Vector2(-dir.y, dir.x)
 	var names := ["stone_a", "stone_b", "stone_c", "stone_b"]
+	# origin sits at the door-tile centre (0.5 inside the room), so 1.55 tiles
+	# outward is just over one tile past the wall, still on the 1.75-tile lip.
+	var start := 1.55
+	var last := minf(start + 0.30, 1.85)
+	var step := (last - start) / 3.0
 	var out := []
 	for i in 4:
-		var g: Vector2 = origin + dir * (1.28 + float(i) * 0.22)
-		g += n * (0.12 if i % 2 == 0 else -0.14)
-		out.append({"n": names[i], "g": g, "s": 1.20 if i % 2 == 0 else 1.05})
+		var g: Vector2 = origin + dir * (start + float(i) * step)
+		# Jitter toward the visible side (away from the HUD / island tip).
+		g += n * (0.10 if i % 2 == 0 else 0.04)
+		out.append({"n": names[i], "g": g, "s": 1.42 if i % 2 == 0 else 1.28})
 	return out
 
 func _draw_path() -> void:
-	for st in stepping_stones():
-		_prop(st["n"], st["g"], st["s"])
-	# a few pebbles beside the last two stones
 	var stones := stepping_stones()
+	if stones.size() >= 2:
+		var info := _door_outward()
+		var n := Vector2(-info["dir"].y, info["dir"].x)
+		var half := 0.28
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		var cols := PackedColorArray()
+		for st in stones:
+			pts.append(Iso.grid_to_local(st["g"] + n * half))
+		for i in range(stones.size() - 1, -1, -1):
+			pts.append(Iso.grid_to_local(stones[i]["g"] - n * half))
+		for i in pts.size():
+			uvs.append(Vector2(float(i) * 0.35, 0.0 if i < stones.size() else 1.0))
+			cols.append(Color(1, 1, 1))
+		if dirt_tex != null:
+			draw_polygon(pts, cols, uvs, dirt_tex)
+		else:
+			draw_colored_polygon(pts, Color(0.70, 0.56, 0.40, 0.9))
+	var light := Color(1.14, 1.10, 1.06)
+	for st in stones:
+		_prop(st["n"], st["g"], st["s"], false, light)
 	if stones.size() >= 3:
 		var g3: Vector2 = stones[2]["g"]
 		var info := _door_outward()
 		var n := Vector2(-info["dir"].y, info["dir"].x)
-		_prop("pebble", g3 + n * 0.35, 0.9)
-		_prop("pebble", stones[3]["g"] - n * 0.32, 0.8)
+		_prop("pebble", g3 + n * 0.38, 1.0, false, light)
+		_prop("pebble", stones[3]["g"] - n * 0.34, 0.9, false, light)
 
 func _prop(name: String, grid: Vector2, scale := 1.0, flip := false, modulate := Color.WHITE) -> void:
 	if atlas == null or not REG.has(name):
@@ -324,13 +325,13 @@ func fence_plan() -> Array:
 	var plan := []
 	match theme:
 		"town":
-			plan.append_array(_tile_along("fence_se", Vector2(-m + 0.55, sy + m), Vector2(sx + m - 0.4, sy + m), FENCE_STEP, 0.95))
+			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.4, sy + m), FENCE_STEP, 0.95))
 			plan.append_array(_tile_along("hedge", Vector2(sx + m, -m + 0.7), Vector2(sx + m, sy * 0.55), 2.3, 1.0))
 		"villa":
-			plan.append_array(_tile_along("fence_se", Vector2(-m + 0.5, sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
+			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
 			plan.append_array(_tile_along("fence_sw", Vector2(sx + m, -m + 0.6), Vector2(sx + m, sy + m - 0.5), FENCE_STEP, 1.0))
 		_:
-			plan.append_array(_tile_along("fence_se", Vector2(-m + 0.5, sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
+			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
 			plan.append_array(_tile_along("fence_sw", Vector2(sx + m, 0.35), Vector2(sx + m, sy + m - 0.5), FENCE_STEP, 0.95))
 	return plan
 
@@ -347,71 +348,153 @@ func _tile_along(name: String, a: Vector2, b: Vector2, step: float, scale: float
 		d += step
 	return out
 
-func _draw_fences() -> void:
-	# Back-to-front along each run (already walked far-to-near or not — sort).
-	var items := fence_plan()
-	items.sort_custom(func(a, b): return (a["g"] as Vector2).x + (a["g"] as Vector2).y < (b["g"] as Vector2).x + (b["g"] as Vector2).y)
-	for it in items:
-		_prop(it["n"], it["g"], it.get("s", 1.0))
+func _room() -> AsaRoom:
+	return get_parent() as AsaRoom
 
-func _draw_props() -> void:
-	var items: Array = _layout()
-	items.sort_custom(func(a, b): return (a["g"] as Vector2).x + (a["g"] as Vector2).y < (b["g"] as Vector2).x + (b["g"] as Vector2).y)
+func _rebuild_sorted_props() -> void:
+	# Fence and standing props join the room entity sort so a sprite hanging over
+	# a floor edge never paints over a nearer fence (any edge tile, any rotation).
+	_clear_sorted_props()
+	var room := _room()
+	if room == null or atlas == null:
+		return
+	var items: Array = fence_plan()
+	items.append_array(_layout())
 	for it in items:
-		_prop(it["n"], it["g"], it.get("s", 1.0), it.get("flip", false))
+		var spr := PropSprite.new()
+		spr.name = "Garden_%s" % str(it["n"])
+		spr.atlas = atlas
+		spr.region = REG[it["n"]]
+		spr.spr_scale = float(it.get("s", 1.0))
+		spr.flip = bool(it.get("flip", false))
+		spr.position = Iso.grid_to_local(it["g"])
+		spr.kind = str(it["n"])
+		spr.grid = it["g"]
+		room.add_entity(spr, depth_rect_for(it["g"], size), 0)
+		prop_nodes.append(spr)
+	room._sort_dirty = true
+
+func _clear_sorted_props() -> void:
+	var room := _room()
+	for n in prop_nodes:
+		if room != null and is_instance_valid(n):
+			room.remove_entity(n)
+		if is_instance_valid(n):
+			n.queue_free()
+	prop_nodes.clear()
+
+func _exit_tree() -> void:
+	_clear_sorted_props()
+
+## Depth rect just outside the room when the foot is outside, so furniture whose
+## footprint ends at the room edge is behind a nearer fence / front prop.
+static func depth_rect_for(g: Vector2, room_size: Vector2i) -> Rect2:
+	var x0 := g.x - 0.4
+	var y0 := g.y - 0.4
+	var w := 0.8
+	var h := 0.8
+	if g.y >= float(room_size.y):
+		y0 = float(room_size.y)
+		h = maxf(0.3, g.y + 0.4 - y0)
+	if g.x >= float(room_size.x):
+		x0 = float(room_size.x)
+		w = maxf(0.3, g.x + 0.4 - x0)
+	if g.x < 0.0:
+		x0 = g.x - 0.4
+		w = maxf(0.2, minf(0.8, -x0))
+	if g.y < 0.0:
+		y0 = g.y - 0.4
+		h = maxf(0.2, minf(0.8, -y0))
+	return Rect2(x0, y0, w, h)
+
+func sprite_left_local(it: Dictionary) -> float:
+	var foot := Iso.grid_to_local(it["g"])
+	var half: float = REG[str(it["n"])].size.x * float(it.get("s", 1.0)) * 0.5
+	return foot.x - half
+
+## True when no standing prop's sprite extends left of the room's left edge
+## (the camera already places that edge just right of the left HUD column).
+func props_clear_left_hud() -> bool:
+	var limit := Iso.room_bounds(size).position.x
+	for it in _layout():
+		if sprite_left_local(it) < limit:
+			return false
+	return true
+
+class PropSprite extends Node2D:
+	var atlas: Texture2D
+	var region: Rect2
+	var spr_scale := 1.0
+	var flip := false
+	var tint := Color.WHITE
+	var kind := ""
+	var grid := Vector2.ZERO
+
+	func _draw() -> void:
+		if atlas == null:
+			return
+		var sz := region.size * spr_scale
+		var pos := Vector2(-sz.x * 0.5, -sz.y + 8.0)
+		var dest := Rect2(pos, Vector2(-sz.x if flip else sz.x, sz.y))
+		if flip:
+			dest.position.x += sz.x
+		draw_texture_rect_region(atlas, dest, region, tint)
+
+func _front_fence_start_x() -> float:
+	# Front-edge posts left of the room's west tip sit under the left HUD.
+	return maxf(-MARGIN_TILES + 0.5, MARGIN_TILES + 0.05)
+
+func _front_safe_x(name: String, scale: float, desired: float) -> float:
+
+	# Keep the sprite's left edge right of the room's left tip (and therefore
+	# right of the left HUD column at any landscape width).
+	var half: float = REG[name].size.x * scale * 0.5
+	var min_x: float = MARGIN_TILES + half / Iso.HALF_W + 0.15
+	return maxf(desired, min_x)
 
 func _layout() -> Array:
-	# Trees and bushes sit at the visible island corners, never tucked behind
-	# the far wall (negative y, inside the room's x span) where only a canopy would peek.
+
+	# Standing props stay at the visible right / front of the island. Nothing tall
+	# sits at the front-left (screen-left) corner, where the HUD column covers it
+	# at 1280x720 and at narrower landscape aspects.
 	var m := MARGIN_TILES
 	var sx := float(size.x)
 	var sy := float(size.y)
-	var info := _door_outward()
-	var origin: Vector2 = info["origin"]
-	var dir: Vector2 = info["dir"]
-	# Front-left corner, well off the door path so the stepping stones stay visible.
-	var left_tree := Vector2(-m + 0.25, sy + m - 0.45)
-	if dir == Vector2(-1, 0) and abs(left_tree.y - origin.y) < 1.7:
-		var along := origin.y - 2.2
-		if along < 0.4:
-			along = origin.y + 2.3
-		left_tree = Vector2(-m + 0.25, clampf(along, 0.4, sy + m - 0.35))
-	var right_tree := Vector2(sx + m - 0.25, clampf(sy * 0.18, -m + 0.45, sy - 0.5))
+	var right_tree := Vector2(sx + m - 0.3, clampf(sy * 0.22, 0.5, sy - 0.4))
+	var front_tree := Vector2(sx * 0.62, sy + m - 0.35)
 	match theme:
 		"villa":
 			return [
-				{"n": "tree_b", "g": left_tree, "s": 1.08},
-				{"n": "tree_a", "g": right_tree, "s": 1.0, "flip": true},
-				{"n": "tree_a", "g": Vector2(sx * 0.22, sy + m - 0.2), "s": 0.78},
-				{"n": "bush_b", "g": Vector2(-m + 0.45, clampf(origin.y - 1.8, 0.3, sy)), "s": 1.05},
-				{"n": "bush_a", "g": Vector2(sx + m - 0.4, sy * 0.62), "s": 1.0, "flip": true},
-				{"n": "bush_a", "g": Vector2(sx * 0.55, sy + m - 0.15), "s": 1.0},
-				{"n": "flowers_b", "g": Vector2(sx * 0.35, sy + m - 0.25), "s": 1.05},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.78), "s": 1.0},
-				{"n": "pot", "g": Vector2(sx * 0.12, sy + m - 0.2), "s": 1.1},
-				{"n": "pot", "g": Vector2(sx + m - 0.55, sy + m - 0.5), "s": 1.05},
+				{"n": "tree_b", "g": right_tree, "s": 1.05, "flip": true},
+				{"n": "tree_a", "g": Vector2(sx + m - 0.35, sy * 0.55), "s": 0.92, "flip": true},
+				{"n": "tree_a", "g": Vector2(_front_safe_x("tree_a", 0.82, front_tree.x), front_tree.y), "s": 0.82},
+				{"n": "bush_a", "g": Vector2(sx + m - 0.4, sy * 0.78), "s": 1.0, "flip": true},
+				{"n": "bush_b", "g": Vector2(_front_safe_x("bush_b", 1.0, sx * 0.42), sy + m - 0.2), "s": 1.0},
+				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 0.95, sx * 0.22), sy + m - 0.18), "s": 0.95},
+				{"n": "flowers_b", "g": Vector2(_front_safe_x("flowers_b", 1.05, sx * 0.52), sy + m - 0.22), "s": 1.05},
+				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.88), "s": 1.0},
+				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.1, sx * 0.30), sy + m - 0.22), "s": 1.1},
+				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.5), "s": 1.05},
 			]
 		"town":
 			return [
-				{"n": "tree_a", "g": left_tree, "s": 0.95},
-				{"n": "bush_b", "g": right_tree, "s": 1.05, "flip": true},
-				{"n": "bush_a", "g": Vector2(sx * 0.25, sy + m - 0.2), "s": 1.0},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.5, sy * 0.7), "s": 1.0},
-				{"n": "pot", "g": Vector2(sx * 0.1, sy + m - 0.22), "s": 1.12},
-				{"n": "pot", "g": Vector2(sx + m - 0.55, sy + m - 0.55), "s": 1.08},
-				{"n": "pot", "g": Vector2(-0.15, sy + m - 0.35), "s": 0.95},
+				{"n": "tree_a", "g": right_tree, "s": 0.95, "flip": true},
+				{"n": "bush_b", "g": Vector2(sx + m - 0.4, sy * 0.7), "s": 1.0, "flip": true},
+				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 1.0, sx * 0.32), sy + m - 0.2), "s": 1.0},
+				{"n": "flowers_a", "g": Vector2(sx + m - 0.5, sy * 0.85), "s": 1.0},
+				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.12, sx * 0.26), sy + m - 0.22), "s": 1.12},
+				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.55), "s": 1.08},
 			]
 		_:
 			return [
-				{"n": "tree_a", "g": left_tree, "s": 1.12},
-				{"n": "tree_b", "g": right_tree, "s": 0.95, "flip": true},
-				{"n": "bush_a", "g": Vector2(-m + 0.4, clampf(origin.y - 1.7, 0.3, sy)), "s": 1.05},
-				{"n": "bush_b", "g": Vector2(sx + m - 0.4, sy * 0.58), "s": 1.0, "flip": true},
-				{"n": "bush_a", "g": Vector2(sx * 0.28, sy + m - 0.18), "s": 1.0},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.8), "s": 1.05},
-				{"n": "flowers_b", "g": Vector2(sx * 0.5, sy + m - 0.2), "s": 1.05},
-				{"n": "pot", "g": Vector2(sx * 0.12, sy + m - 0.22), "s": 1.12},
-				{"n": "pot", "g": Vector2(sx + m - 0.55, sy + m - 0.55), "s": 1.08},
+				{"n": "tree_a", "g": right_tree, "s": 1.05, "flip": true},
+				{"n": "tree_b", "g": Vector2(_front_safe_x("tree_b", 0.86, front_tree.x), front_tree.y), "s": 0.86},
+				{"n": "bush_b", "g": Vector2(sx + m - 0.4, sy * 0.62), "s": 1.0, "flip": true},
+				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 1.0, sx * 0.34), sy + m - 0.18), "s": 1.0},
+				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.82), "s": 1.05},
+				{"n": "flowers_b", "g": Vector2(_front_safe_x("flowers_b", 1.05, sx * 0.50), sy + m - 0.2), "s": 1.05},
+				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.12, sx * 0.26), sy + m - 0.22), "s": 1.12},
+				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.5), "s": 1.08},
 			]
 
 func _draw_motion() -> void:
