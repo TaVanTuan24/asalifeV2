@@ -32,6 +32,9 @@ data class DailyQuest(
     val canComplete: Boolean get() = !limitReached && attempt.status == QuestStatus.AVAILABLE
 }
 
+/** Tasks finished on one local day, for the look-back card. */
+data class DayProgress(val date: LocalDate, val done: Int)
+
 object PersonalGoal {
     const val QUEST_ID = "personal_goal"
     const val MAX_LENGTH = 60
