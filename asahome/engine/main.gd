@@ -32,6 +32,8 @@ var _crypto := Crypto.new()
 var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
 var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
+var home_sfx: HomeSfx = null
+var _pending_hud_toast := ""
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
 var room_ambient: RoomAmbient = null # day/night tint + lamp glow
 var room_surround: RoomSurround = null # sky + garden island around the room
@@ -74,8 +76,12 @@ func _ready() -> void:
 	entry_cover = EntryCover.new()
 	entry_cover.name = "EntryCover"
 	add_child(entry_cover)
+	home_sfx = HomeSfx.new()
+	home_sfx.name = "HomeSfx"
+	add_child(home_sfx)
 	room_hud = RoomHud.new()
 	room_hud.name = "RoomHud"
+	room_hud.sfx = home_sfx
 	add_child(room_hud)
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
@@ -103,8 +109,12 @@ func _ready() -> void:
 			room_ambient._rebuild_glows())
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
-	room_hud.room_pressed.connect(func(room_id): send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
-	room_hud.style_pressed.connect(func(style_id): send_event("event.ui", {"action": "APPLY_STYLE", "styleId": style_id}))
+	room_hud.room_pressed.connect(func(room_id):
+		_pending_hud_toast = "Đã chuyển phòng" if not str(hello.get("locale", "vi")).begins_with("en") else "Room switched"
+		send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
+	room_hud.style_pressed.connect(func(style_id):
+		_pending_hud_toast = "Đã đổi trang trí" if not str(hello.get("locale", "vi")).begins_with("en") else "Style updated"
+		send_event("event.ui", {"action": "APPLY_STYLE", "styleId": style_id}))
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
@@ -139,6 +149,8 @@ func handle_message(env: Dictionary) -> void:
 				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))
 			room_hud.set_app_debug(app_debug)
+			if home_sfx != null:
+				home_sfx.set_enabled(bool(p.get("soundEnabled", true)))
 			var loc := str(p.get("locale", "vi"))
 			room_hud.set_locale(loc)
 			room_shop.set_locale(loc)
@@ -182,6 +194,8 @@ func _on_scene_load(env: Dictionary) -> void:
 	_take_ambient(env["payload"])
 	if room_surround != null:
 		room_surround.sync()
+	_refresh_presence()
+	room_hud.maybe_show_tips()
 
 func _on_scene_patch(p: Dictionary) -> void:
 	var res := state.apply_patch(p)
@@ -195,6 +209,7 @@ func _on_scene_patch(p: Dictionary) -> void:
 	room.apply_patch_nodes(p.get("upserts", []), p.get("removals", []))
 	room.scene_patched.emit(state.revision, p.get("upserts", []), p.get("removals", []))
 	room.layout_changed.emit()
+	_refresh_presence()
 
 ## Landscape columns / portrait rows for the HUDs, camera keep-out insets, safe area (cutout).
 var layout: ScreenLayout = null
@@ -340,8 +355,14 @@ func _on_shop_result(p: Dictionary) -> void:
 		return
 	if bool(p.get("accepted", false)):
 		room_shop.close()
+		if home_sfx != null:
+			home_sfx.play("buy", 16)
+		var bought := "Đã mua, hãy đặt vào phòng" if not str(hello.get("locale", "vi")).begins_with("en") else "Purchased — place it in the room"
+		room_hud.toast(bought)
 	else:
 		room_shop.toast(str(p.get("reason", "invalid_operation")))
+		if home_sfx != null:
+			home_sfx.play("error", 20)
 		if p.has("coins"):
 			_take_coins(p)
 
@@ -363,3 +384,24 @@ func debug_grant_coins() -> void:
 	if not is_app_debug():
 		return
 	send_event("event.ui", {"action": "DEBUG_GRANT_COINS"})
+
+func greet_asa() -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl != null and ctl.has_method("maybe_greet"):
+		ctl.maybe_greet()
+
+func _refresh_presence() -> void:
+	if room_hud == null or state == null:
+		return
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	var anim := "idle"
+	var slot := ""
+	if ctl != null:
+		slot = str(ctl.schedule_slot)
+		if ctl.asa != null:
+			anim = ctl.asa.sheet_state()
+	var shop: Array = room_shop._items if room_shop != null else []
+	room_hud.refresh_presence(state, anim, slot, shop)
+	if _pending_hud_toast != "":
+		room_hud.toast(_pending_hud_toast)
+		_pending_hud_toast = ""

@@ -64,6 +64,8 @@ class AsaHomeHostSession(
      * export even inside an app debug APK, so that flag stays false on device).
      */
     private val appDebug: suspend () -> Boolean = { false },
+    /** App settings `soundEnabled`; engine SFX honour this (default true). */
+    private val soundEnabled: suspend () -> Boolean = { true },
     /** Inventory item to show as a ghost right after the first `scene.load` (Compose "Đặt vào phòng"); consumed once. */
     private val takePendingFurnitureId: () -> String? = { null },
     /** `event.ui` actions the engine cannot handle itself (`OPEN_SHOP`, `EXIT`). */
@@ -191,6 +193,7 @@ class AsaHomeHostSession(
             put("locale", locale)
             put("reducedMotion", reducedMotion())
             put("appDebug", appDebug())
+            put("soundEnabled", soundEnabled())
             put("authoritative", "kotlin")
             coins()?.let { put("coins", it) }
             putAmbient(this)

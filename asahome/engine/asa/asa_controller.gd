@@ -24,6 +24,7 @@ var rng := RandomNumberGenerator.new()
 var clock := 0.0                      # simulation seconds (stops while paused)
 
 var _swallow_tap := false
+var _greeted := false
 var _last_state_t := -INF
 var _state_pending := false
 var _state_extra := {}
@@ -172,6 +173,7 @@ func _on_scene_loaded(_house: String, _rev: int) -> void:
 		apply_ambient(a)
 	_queue_state({})
 	_try_routine(true)
+	call_deferred("maybe_greet")
 
 func _on_layout_changed() -> void:
 	asa.on_layout_changed()
@@ -247,6 +249,8 @@ const LINES_VI := {
 	"REST_NIGHT": ["Đêm nay mình nghỉ sớm.", "Mình đi ngủ đây."],
 	"HEALTH": ["Mình đang chăm sóc sức khoẻ.", "Mình nghỉ ngơi một tẹo."],
 	"IDLE": ["Chào bạn!", "Có gì không?", "Mình ở đây nè."],
+	"GREET": ["Chào bạn, mình ở nhà nè!", "Về nhà vui quá, cảm ơn bạn đã ghé."],
+	"GREET_NIGHT": ["Buổi tối rồi, mình sắp nghỉ nha.", "Chào bạn, tối nay ở nhà với mình nha."],
 }
 const LINES_EN := {
 	"SLEEP": ["Night night…", "Don't wake me, okay?"],
@@ -263,6 +267,8 @@ const LINES_EN := {
 	"REST_NIGHT": ["I'll turn in early tonight.", "Going to sleep now."],
 	"HEALTH": ["Taking care of myself.", "A little rest."],
 	"IDLE": ["Hi there!", "Need something?", "I'm right here."],
+	"GREET": ["Hi, I'm home!", "Nice to see you back."],
+	"GREET_NIGHT": ["Evening already — I'm winding down.", "Stay in with me tonight?"],
 }
 
 func apply_ambient(p: Dictionary) -> void:
@@ -293,6 +299,27 @@ func _on_asa_tapped() -> void:
 	_user_override_t = USER_OVERRIDE
 	if speech != null:
 		speech.say(_speech_line(), asa)
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("speech", 10)
+
+func maybe_greet() -> void:
+	if _greeted or edit_mode or paused or speech == null or asa == null:
+		return
+	if main != null and main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
+		return
+	_greeted = true
+	speech.say(_greet_line(), asa)
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("speech")
+
+func _greet_line() -> String:
+	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
+	var night := schedule_slot in ["SLEEP", "REST_NIGHT"] or (clock_hour >= 20 or (clock_hour >= 0 and clock_hour < 6))
+	var key := "GREET_NIGHT" if night else "GREET"
+	var opts: Array = table.get(key, table.get("IDLE", ["Chào bạn!"]))
+	if opts.is_empty():
+		return "Chào bạn!" if not locale.begins_with("en") else "Hi there!"
+	return str(opts[rng.randi_range(0, opts.size() - 1)])
 
 func _speech_line() -> String:
 	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
@@ -446,6 +473,8 @@ func _on_interaction(pid: String, kind: String, phase: String, reason: String) -
 	_send("event.interaction", p)
 	if phase == "STARTED":
 		_highlight(pid)
+		if main != null and main.has_method("_refresh_presence"):
+			main._refresh_presence()
 	elif phase in ["FINISHED", "CANCELLED"]:
 		_clear_highlight()
 	_queue_state({})
@@ -469,6 +498,8 @@ func _flush_state() -> void:
 	_last_state_t = clock
 	_last_sent = p
 	_send("event.asa_state", p)
+	if main != null and main.has_method("_refresh_presence"):
+		main._refresh_presence()
 
 func state_payload() -> Dictionary:
 	return {"roomId": room.room_id, "pos": {"x": asa.tile.x, "y": asa.tile.y}, "facing": asa.facing, "anim": asa.anim}

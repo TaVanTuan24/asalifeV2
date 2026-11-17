@@ -12,8 +12,16 @@ signal room_pressed(room_id: String)
 signal style_pressed(style_id: String)
 signal style_toggle_pressed()
 
-const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí"}
-const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor"}
+const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
+	"comfort": "Mức ấm %d · %s", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
+	"tip1": "Chạm vào Asa để trò chuyện với cô ấy.",
+	"tip2": "Bấm Sắp xếp (góc phải) để dọn và đặt đồ.",
+	"tip3": "Cửa hàng dùng xu AsaLife — không mua trong ứng dụng."}
+const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
+	"comfort": "Comfort %d · %s", "collection": "Items %d/%d", "got_it": "Got it",
+	"tip1": "Tap Asa to hear from her.",
+	"tip2": "Use Arrange (right corner) to move and place furniture.",
+	"tip3": "The shop spends your AsaLife coins — no in-app purchases."}
 
 var root: Control
 var row: BoxContainer
@@ -21,6 +29,16 @@ var btn_back: Button
 var btn_shop: Button
 var btn_inventory: Button
 var coins_label: Label
+var status_label: Label
+var comfort_label: Label
+var tip_panel: PanelContainer
+var tip_label: Label
+var tip_got: Button
+var toast_label: Label
+var sfx: HomeSfx
+var _toast_t := 0.0
+var _tip_i := 0
+var _english := false
 var fps_label: Label
 var btn_outfit: Button   # debug-only outfit toggle (not persisted; Kotlin sets the real outfit)
 var btn_coins: Button    # debug-only +coins cheat
@@ -58,6 +76,20 @@ func _ready() -> void:
 	coins_label.name = "Coins"
 	coins_label.position = Vector2(24, 116)
 	root.add_child(coins_label)
+	status_label = _label(22)
+	status_label.name = "Status"
+	status_label.visible = false
+	root.add_child(status_label)
+	comfort_label = _label(22)
+	comfort_label.name = "Comfort"
+	comfort_label.visible = false
+	root.add_child(comfort_label)
+	_make_tip_panel()
+	toast_label = _label(24)
+	toast_label.name = "HudToast"
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.visible = false
+	root.add_child(toast_label)
 	fps_label = _label(20)
 	fps_label.name = "Fps"
 	fps_label.position = Vector2(24, 160)
@@ -100,13 +132,24 @@ func apply_layout(l: ScreenLayout) -> void:
 	row.reset_size()
 	var below := l.top_y() + (3 * 72 + 2 * 10 + 14 if l.landscape else 80 + 12)
 	coins_label.position = Vector2(l.left_column_x() + 8, below)
-	fps_label.position = Vector2(l.left_column_x() + 8, below + 44)
+	status_label.position = Vector2(l.left_column_x() + 8, below + 36)
+	comfort_label.position = Vector2(l.left_column_x() + 8, below + 62)
+	fps_label.position = Vector2(l.left_column_x() + 8, below + 92)
 	btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
-	btn_outfit.position = Vector2(l.left_column_x(), below + 80)
+	btn_outfit.position = Vector2(l.left_column_x(), below + 128)
 	btn_outfit.reset_size()
 	btn_coins.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 220.0, 60)
-	btn_coins.position = Vector2(l.left_column_x(), below + 148)
+	btn_coins.position = Vector2(l.left_column_x(), below + 196)
 	btn_coins.reset_size()
+	var free_x := l.left_column_x() + (ScreenLayout.LEFT_W + 24.0 if l.landscape else 16.0)
+	var free_w := maxf(280.0, l.view.x - free_x - 24.0)
+	if tip_panel != null:
+		tip_panel.position = Vector2(free_x, l.top_y())
+		tip_panel.size = Vector2(minf(520.0, free_w), 0)
+		tip_panel.reset_size()
+	if toast_label != null:
+		toast_label.position = Vector2(free_x, l.bottom_y() - 160.0)
+		toast_label.size = Vector2(minf(560.0, free_w), 48)
 	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
 	var bar_y := l.bottom_y() - 72.0
 	room_bar.position = Vector2(mid_x, bar_y)
@@ -138,7 +181,8 @@ func _place_style_panel() -> void:
 	style_panel.position = Vector2(mid_x, maxf(top, bottom - want))
 
 func set_locale(locale: String) -> void:
-	_texts = EN if locale.begins_with("en") else VI
+	_english = locale.begins_with("en")
+	_texts = EN if _english else VI
 	_refresh_texts()
 
 func set_coins(v: int) -> void:
@@ -159,6 +203,8 @@ func blocks(viewport_pos: Vector2) -> bool:
 			if c is Control and c.is_visible_in_tree() and c.get_global_rect().has_point(viewport_pos):
 				return true
 	if style_panel != null and style_panel.is_visible_in_tree() and style_panel.get_global_rect().has_point(viewport_pos):
+		return true
+	if tip_panel != null and tip_panel.is_visible_in_tree() and tip_panel.get_global_rect().has_point(viewport_pos):
 		return true
 	return false
 
@@ -181,6 +227,8 @@ func _refresh_texts() -> void:
 	btn_outfit.text = _texts["outfit"]
 	btn_coins.text = _texts["grant"]
 	btn_style.text = _texts["style"]
+	if tip_got != null:
+		tip_got.text = _texts["got_it"]
 	set_coins(_coins)
 
 static func _group(v: int) -> String:
@@ -197,7 +245,9 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, 80)
 	b.add_theme_font_size_override("font_size", 28)
-	b.pressed.connect(func(): sig.emit())
+	b.pressed.connect(func():
+		_click()
+		sig.emit())
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
@@ -308,3 +358,126 @@ func _chip(text: String, selected: bool) -> Button:
 		sb.set_border_width_all(2)
 		b.add_theme_stylebox_override(st, sb)
 	return b
+
+func _click() -> void:
+	if sfx != null:
+		sfx.play("click")
+
+func set_status(text: String) -> void:
+	status_label.text = text
+	status_label.visible = text != ""
+
+func set_comfort(info: Dictionary) -> void:
+	if info.is_empty():
+		comfort_label.visible = false
+		return
+	var tier: String = str(info.get("tierEn" if _english else "tier", ""))
+	comfort_label.text = (_texts["comfort"] % [int(info.get("score", 0)), tier]) + "  " + (_texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))])
+	comfort_label.visible = true
+
+func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: Array = []) -> void:
+	if state == null:
+		return
+	var catalog: Array = []
+	for id in state.catalog:
+		var d: Dictionary = state.catalog[id].duplicate()
+		d["furnitureId"] = id
+		catalog.append(d)
+	var places: Array = []
+	for id in state.placements:
+		places.append(state.placements[id])
+	var ev := RoomComfort.evaluate(catalog, places, shop, state.active_room_id)
+	set_comfort(ev)
+	set_status(RoomComfort.status_of(anim, slot, _english))
+
+func toast(text: String, seconds := 2.4) -> void:
+	toast_label.text = text
+	toast_label.visible = text != ""
+	_toast_t = seconds
+	if sfx != null and text != "":
+		sfx.play("tip")
+
+func _process(delta: float) -> void:
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		if _toast_t <= 0.0:
+			toast_label.visible = false
+
+func _make_tip_panel() -> void:
+	tip_panel = PanelContainer.new()
+	tip_panel.name = "TipPanel"
+	tip_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.97, 0.99, 0.96)
+	sb.set_corner_radius_all(18)
+	sb.border_color = Color(0.55, 0.42, 0.62, 0.55)
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	tip_panel.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	tip_panel.add_child(col)
+	tip_label = _label(24)
+	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_label.custom_minimum_size = Vector2(360, 0)
+	col.add_child(tip_label)
+	tip_got = Button.new()
+	tip_got.name = "GotIt"
+	tip_got.focus_mode = Control.FOCUS_NONE
+	tip_got.text = "Đã hiểu"
+	tip_got.custom_minimum_size = Vector2(140, 48)
+	tip_got.add_theme_font_size_override("font_size", 22)
+	tip_got.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
+	for st in ["normal", "hover", "pressed"]:
+		var tsb := StyleBoxFlat.new()
+		tsb.bg_color = Color(1, 1, 1, 0.96) if st != "pressed" else Color(0.9, 0.86, 0.92)
+		tsb.set_corner_radius_all(14)
+		tsb.border_color = Color(0.55, 0.42, 0.62, 0.75)
+		tsb.set_border_width_all(2)
+		tip_got.add_theme_stylebox_override(st, tsb)
+	tip_got.pressed.connect(_on_tip_got)
+	col.add_child(tip_got)
+	root.add_child(tip_panel)
+
+func tips_done() -> bool:
+	var cf := ConfigFile.new()
+	if cf.load("user://asahome_vc22.cfg") != OK:
+		return false
+	return bool(cf.get_value("tips", "done", false))
+
+func maybe_show_tips() -> void:
+	if tips_done():
+		return
+	_tip_i = 0
+	_show_tip()
+
+func _show_tip() -> void:
+	var keys := ["tip1", "tip2", "tip3"]
+	if _tip_i >= keys.size():
+		_finish_tips()
+		return
+	tip_label.text = _texts[keys[_tip_i]]
+	if tip_got != null:
+		tip_got.text = _texts["got_it"]
+	tip_panel.visible = true
+	if sfx != null:
+		sfx.play("tip")
+
+func _on_tip_got() -> void:
+	_click()
+	_tip_i += 1
+	_show_tip()
+
+func _finish_tips() -> void:
+	tip_panel.visible = false
+	var cf := ConfigFile.new()
+	cf.load("user://asahome_vc22.cfg")
+	cf.set_value("tips", "done", true)
+	cf.save("user://asahome_vc22.cfg")
+	var p := get_parent()
+	if p != null and p.has_method("greet_asa"):
+		p.greet_asa()
+

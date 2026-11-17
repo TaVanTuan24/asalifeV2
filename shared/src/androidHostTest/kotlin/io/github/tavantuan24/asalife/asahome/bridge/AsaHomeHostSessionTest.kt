@@ -56,9 +56,13 @@ class AsaHomeHostSessionTest {
 
     private class Env(val db: AsaLifeDatabase, val userId: String, val feature: AsaHomeFeature, val uiActions: MutableList<String>, val session: AsaHomeHostSession)
 
-    private suspend fun env(pending: String? = null, appDebug: suspend () -> Boolean = { false }): Env {
+    private suspend fun env(
+        pending: String? = null,
+        appDebug: suspend () -> Boolean = { false },
+        soundEnabled: suspend () -> Boolean = { true },
+    ): Env {
         val (db, userId) = fixture.seededDatabase()
-        return env(db, userId, pending, appDebug = appDebug)
+        return env(db, userId, pending, appDebug = appDebug, soundEnabled = soundEnabled)
     }
 
     private fun env(
@@ -69,6 +73,7 @@ class AsaHomeHostSessionTest {
         scheduleSlot: suspend () -> String = { "" },
         clockHour: suspend () -> Int? = { null },
         appDebug: suspend () -> Boolean = { false },
+        soundEnabled: suspend () -> Boolean = { true },
     ): Env {
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
         val ui = mutableListOf<String>()
@@ -80,6 +85,7 @@ class AsaHomeHostSessionTest {
             scheduleSlot = scheduleSlot,
             clockHour = clockHour,
             appDebug = appDebug,
+            soundEnabled = soundEnabled,
         )
         return Env(db, userId, feature, ui, session)
     }
@@ -154,6 +160,14 @@ class AsaHomeHostSessionTest {
         assertTrue(on.payload.getValue("appDebug").jsonPrimitive.boolean)
         val off = env().ready().first { it.type == "host.hello" }
         assertFalse(off.payload.getValue("appDebug").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun hello_carriesSoundEnabledFromTheHost() = runBlocking<Unit> {
+        val on = env(soundEnabled = { true }).ready().first { it.type == "host.hello" }
+        assertTrue(on.payload.getValue("soundEnabled").jsonPrimitive.boolean)
+        val off = env(soundEnabled = { false }).ready().first { it.type == "host.hello" }
+        assertFalse(off.payload.getValue("soundEnabled").jsonPrimitive.boolean)
     }
 
     @Test

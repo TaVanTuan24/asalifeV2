@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 17:26 (UTC+7), vc21 office desk-work pose (engine, no art) and PCK. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-17 21:08 (UTC+7), vc22 audit + P0-01..05 (comfort HUD, tips, SFX, greet, toasts). No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -124,6 +124,18 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-20 | `:androidApp:testDebugUnitTest` in 7 batches, skipping 12 Alarm* classes (known OOM). **73 classes, 380 / 0** (0 errors, 0 skipped methods). All batches BUILD SUCCESSFUL. Kotlin AsaHome host tests remain **102 / 0**. Door-to-door walking was evaluated and skipped (no door graph; SWITCH_ROOM already works from HUD chips). | DONE | `/tmp/vc21_android_logs/`, `/tmp/vc21_android_xml/` |
 | V21-21 | Engine-only office desk-work pose (`work`): chair + Asa shift `workOffsetTiles` toward an adjacent desk (visual only), explicit E/S and W/N depth vs that chair/desk, hide laptop on the faced desk, WORK-block routine with sit fallback. No art shipped; work clips fall back to office/default sit. Testable via a test-only placeholder strip. PCK re-exported (5,343,412 bytes, sha256 `9a9bbb4c…63a57754`). Engine **756 / 0**, bridge 0. | DONE (box) | `test_asa_work.gd`, `asa_work.gd`, `asahome.pck` |
 
+## vc22 (2026-11-17, user pt273u: full creative freedom for a more complete AsaHome). No APK this round.
+
+| ID | Task | State | Evidence |
+|---|---|---|---|
+| V22-00 | Honest audit of `feature/asahome` @ `de7fe52` and a prioritized P0/P1/P2 roadmap (effort, Asa art handoff list) | DONE | `docs/asahome/ROADMAP_vc22.md` |
+| V22-01 | HUD presence: Asa status line (live clip preferred over schedule slot) + comfort score 0–100 + collection `Đồ owned/catalog`. Starter lands ~80 · Rất ấm cúng, not a perfect 100 | DONE (box) | `room_comfort.gd`, `test_room_comfort.gd`, `vc22_hud_comfort_status.png` |
+| V22-02 | Auto-greet once per session with a welcome line (not a walk/read line); deferred until onboarding tips are dismissed | DONE (box) | `asa_controller.gd`, `vc22_hud_comfort_status.png` |
+| V22-03 | First-visit 3-step tips (`user://asahome_vc22.cfg`), readable “Đã hiểu” chip | DONE (box) | `room_hud.gd`, `vc22_tip_onboarding.png` |
+| V22-04 | Procedural SFX + short haptic (click/open/buy/place/error/speech/tip); `host.hello.soundEnabled` (optional, default true). App Settings toggle not wired at the activity site yet | DONE (box) | `home_sfx.gd`, `AsaHomeHostSession`, `hello_carriesSoundEnabledFromTheHost` |
+| V22-05 | Global HUD toasts for buy / style / room switch; editor place/rotate SFX | DONE (box) | `main.gd`, `furniture_editor.gd` |
+| V22-06 | PCK re-exported (5,775,116 bytes, sha256 `0df4bc03…8cbb5b8`). Pack contains `home_sfx.gd`, `room_comfort.gd`, HUD/tips/greet. Tests are not packed. Engine **929 / 0**, Kotlin AsaHome host **16 classes, 104 / 0**. Previews `/workspace/asahome-int-preview/vc22_*`. No new Asa character art. P0-06 daily gift and P0-07 daily tasks not started | DONE (box) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
+
 ## Not done / open
 
 | ID | Item | State |
@@ -139,4 +151,4 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | D-09 | Compose golden/UI tests for the hub | NOT DONE |
 | D-10 | Godot ON by default | proposal |
 
-Remaining feature work, effort and order: `docs/asahome/GAP_vc21.md`.
+Remaining feature work, effort and order: `docs/asahome/ROADMAP_vc22.md` (current) and `docs/asahome/GAP_vc21.md`.

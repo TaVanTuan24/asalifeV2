@@ -1,0 +1,95 @@
+# AsaHome vc22 roadmap — bản “đủ để sống được”
+
+Audit tại `feature/asahome` HEAD `de7fe52` (17/11/2026, Asia/Bangkok). Không merge main, không APK, không IAP, không Force-push. Art nhân vật Asa mới phải đi Asa Asset → Asa Reviewer → user duyệt; furniture / môi trường / UI được làm trực tiếp.
+
+Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗi ngày** — trong khoảng một ngày làm việc cho phần không cần art Asa mới. Effort: S ≤ 2 giờ, M nửa ngày, L cả ngày (gồm test + preview + PCK).
+
+## 1. Audit thật (hiện trạng)
+
+### Đã có (box, device còn pending APK)
+
+- Godot 4.7.2 embedded, Kotlin authoritative, xu AsaLife dùng chung, 5 nhà / 50 món / placement / editor (Sắp xếp, ghost, xoay, collision).
+- Asa: idle/walk 4 hướng (default + pajama + office), sit/read/sleep (default + pajama + office sit/read; office sleep fallback default), routine theo lịch (SLEEP/READ/SIT/WORK/MEAL…), tap-to-talk (vài câu VI/EN), A*, depth sort.
+- HUD in-room: Về, Cửa hàng, Kho đồ, số dư, Trang trí (style live), room switcher, Sắp xếp. Shop/inventory có toast + empty state. Hub Compose: mua nhà, project, kho.
+- Ngày/đêm/dusk, surround ngoài phòng (sky, đảo cỏ, hàng rào, cây bên phải — vừa sửa không đè phòng/HUD).
+- Entry cover, reduced motion, debug outfit/grant (appDebug). Bottom tab “Nhà”.
+
+### Còn thiếu / yếu (thành thật)
+
+| Mảng | Thực tế |
+|---|---|
+| **Âm thanh / haptic** | Engine **câm**. App đã có `soundEnabled` nhưng `host.hello` chưa gửi. Không rung khi mua/đặt. |
+| **Phản hồi UX** | Shop/editor có toast; vào phòng im lặng; không tip lần đầu; không toast “đổi tường”, “chuyển phòng”. Trạng thái Asa chỉ hiện khi chạm cô ấy. |
+| **Vòng chơi hằng ngày** | Lịch đã kéo outfit + routine, nhưng **không có quà đăng nhập, điểm ấm cúng, bộ sưu tập, achievement, affection/mood, event**. `event.interaction` ghi chú “quests later”. Lý do mở Nhà mỗi ngày gần như chỉ là “xem Asa theo lịch”. |
+| **Onboarding** | Entry “Đang mở nhà…”, không hướng dẫn chạm Asa / Sắp xếp / xu. |
+| **Art / bối cảnh** | Cây chỉ bên phải (trái trống vì HUD + rule không đè phòng). Lối đá cửa còn nhạt. L-sofa r2/r3 lệch; tóc/váy ghế 1 ô. Office sleep / `work_*` chưa có art. Cửa sổ chưa xuyên kính. |
+| **Hub / tab** | Hub Compose ổn nhưng tách khỏi phòng (mua nhà/project không hiện trong Godot). Tab “Nhà” mới. |
+| **Perf** | Box 1280×720 ổn; FPS debug. **Chưa có số liệu device** (POCO F5) cho surround + entity fence. Target 60 / sàn 30 chưa đo lại. |
+
+## 2. Ưu tiên
+
+### P0 — phải có cho bản “complete” (không chặn art Asa, trừ mục đánh dấu)
+
+| ID | Việc | Effort | Art Asa? |
+|---|---|---|---|
+| **P0-01** | HUD sống: dòng trạng thái Asa (“Đang ngủ / đọc / làm việc / rảnh”) + điểm **ấm cúng 0–100** + tiến độ sưu tập (đồ đã có / catalog). Điểm được chỉnh để phòng starter rơi vào ~60–80 (Ấm cúng / Rất ấm cúng), không phải 100 Hoàn hảo — trang trí thêm vẫn có thưởng. Tính từ placement + catalog, engine trước. | S | Không |
+| **P0-02** | Auto-greet khi vào phòng (1 câu theo slot/giờ, không spam mỗi patch) + thêm vài câu thoại theo lighting. | S | Không (wave art = P1) |
+| **P0-03** | Tip onboarding 3 bước, dismiss, không hiện lại (`user://` tạm; host flag sau). | S | Không |
+| **P0-04** | SFX procedurals (click, mua, đặt, lỗi, pop thoại) + haptic ngắn. Tôn trọng `soundEnabled` qua `host.hello`. | S–M | Không |
+| **P0-05** | Toast HUD chung: đổi style, chuyển phòng, đặt đồ xong, không đủ xu. | S | Không |
+| **P0-06** | **Quà vào nhà mỗi ngày** (xu hiện có, idempotent, 1 lần / ngày local). Kotlin authoritative, banner in-room. Cần chỗ lưu `lastDailyGiftDay` (không đụng migration nặng — prefs/kv). | M | Không (react art = P1) |
+| **P0-07** | Gắn `event.interaction` / vào phòng với quest hoặc daily task AsaLife nhẹ (vd. “ghé nhà”, “chạm Asa”, “đặt 1 món”) — thưởng xu đã có. | M | Không |
+| **P0-08** | Device: đo FPS/jank surround trên POCO F5 khi có APK (không làm APK ở phase này). | S khi có APK | Không |
+
+### P1 — làm đầy, một phần cần art
+
+| ID | Việc | Effort | Art Asa? |
+|---|---|---|---|
+| P1-01 | Clip `work_*` office (thay fallback sit) | — | **Có** |
+| P1-02 | Office sleep riêng | — | **Có** |
+| P1-03 | Wave/greet 4 hướng cho quà / vào nhà | — | **Có** |
+| P1-04 | Happy/react khi tap hoặc nhận quà | — | **Có** |
+| P1-05 | Sửa art/anchor L-sofa r2/r3 + overflow ghế 1 ô | M + art | Art furniture (pipeline), không phải sheet Asa mới nếu chỉ nudge |
+| P1-06 | Affection/mood nhẹ (tăng khi thăm, chạm, đặt cây) — hiện HUD, cap ngày | M | React art optional |
+| P1-07 | Achievement / “bộ sưu tập” đơn giản (đủ BED+SEAT+PLANT+LIGHT, mua nhà 2, streak 3 ngày) | M | Không |
+| P1-08 | Project/mua nhà hiện badge trong phòng (không chỉ hub Compose) | M | Không |
+| P1-09 | Pajama sit — **chỉ sau khi user duyệt** (ghi chú cũ: pack đã vẽ, chờ duyệt) | S integrate | Chờ duyệt |
+
+### P2 — sau, hoặc tốn hơn một ngày
+
+| ID | Việc | Effort | Art Asa? |
+|---|---|---|---|
+| P2-01 | Meal / tưới cây / nấu ăn | L | **Có** (cook, water, eat) |
+| P2-02 | Glasses cho desk-work (đúng spec) | — | **Có** |
+| P2-03 | Outfit thêm, transition sit-down/stand-up | L | **Có** |
+| P2-04 | Punch window glass, thêm life bên trái đảo (chỉ prop thấp) | M | Environment OK |
+| P2-05 | Event mùa / cuối tuần | L | Có thể cần |
+| P2-06 | Cloud, visit nhà người khác, iOS Godot — **ngoài MVP**, không làm | — | — |
+
+## 3. Art Asa — danh sách đưa Asa Asset
+
+Định dạng `asahome/assets/asa/asa_<outfit>_<state>_<F>_<N>f_<cell>.webp` + `asa_sheets.json`. Không mirror. Fallback: `outfit state_F → default state_F → outfit idle_F`. Cell 144 như pack hiện tại trừ khi Asset đề xuất khác. Ưu tiên từ trên xuống.
+
+1. **`asa_office_work_{E,S,W,N}`** — loop 8 f @ 4 fps (hoặc gần sit), ngồi bàn, **có glasses**, không beret; `footAnchor` / `sortBias` như `office sit` (E/S +1, W/N −1). Engine đã có pose WORK, đang fallback sit. *Bắt buộc để giờ làm việc trông đúng.*
+2. **`asa_office_sleep_{E,S,W,N}`** — 4 f @ 2 fps, sortBias +1, gối/nằm như default/pajama sleep. Hiện office sleep dùng clip default.
+3. **`asa_default_wave_{E,S,W,N}`** (và nếu kịp `pajama` + `office`) — one-shot 6–8 f, hold frame cuối ~0,5 s rồi về idle. Dùng: vào nhà, nhận quà ngày, lời chào.
+4. **`asa_default_react_{E,S,W,N}`** — one-shot 4–6 f, vui/e (tay, má). Dùng: tap Asa khi đã thoại, nhận quà, hoàn thành quest nhà.
+5. **Tuỳ chọn P2:** `asa_default_water_{E,S,W,N}`, `asa_default_eat_{E,S,W,N}`, `asa_office_work` glasses-only nếu (1) tách lớp; transition `sitdown`/`standup` 4 hướng.
+
+**Không vẽ trong task này.** Furniture L-sofa r2/r3 + overflow ghế 1 ô: làm trong pipeline furniture (P1-05), brief riêng cho Asset nếu cần vẽ lại sprite, không phải character sheet.
+
+**Đã shipped, không vẽ lại:** default idle/walk/sit/read/sleep; pajama idle/walk/sit/read/sleep (sit pajama chỉ integrate khi user duyệt); office idle/walk/sit/read.
+
+## 4. Thứ tự làm (ngày vc22)
+
+1. P0-01 … P0-05 (engine, không art, không migration) — **bắt đầu trong commit này**.
+2. P0-06 + P0-07 (Kotlin authoritative, prefs, quest nhẹ).
+3. P1-07/08, P1-05 (nudge nếu chưa cần vẽ lại).
+4. Chờ art: P1-01…04 rồi mới integrate.
+5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 xong.
+
+## 5. Ghi chú ràng buộc
+
+- Xu chỉ từ ledger AsaLife; quà ngày là `GRANT` giống debug grant, có `operationId` theo ngày.
+- Không IAP, không merge main, không force-push, không APK cho tới khi P0 ổn.
+- Camera vẫn fit room bounds (không nới zoom chỉ để thấy cây).

@@ -41,8 +41,16 @@ func setup(p_main: AsaHomeMain) -> void:
 	hud = FurnitureEditorHud.new()
 	hud.name = "EditorHud"
 	add_child(hud)
-	hud.rotate_pressed.connect(func(): session.rotate())
-	hud.confirm_pressed.connect(func(): session.confirm())
+	hud.rotate_pressed.connect(func():
+		session.rotate()
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("click")
+	)
+	hud.confirm_pressed.connect(func():
+		var op := session.confirm()
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("place" if op != "" else "error", 12 if op != "" else 20)
+	)
 	hud.cancel_pressed.connect(func(): session.cancel())
 	hud.remove_pressed.connect(func(): session.remove_selected())
 	hud.toggle_pressed.connect(toggle_edit)
