@@ -135,3 +135,10 @@ The engine reads `res://assets/manifest.json` and atlases next to it (`res://ass
 ## 12. Palette and performance
 
 Pastel palette constants in `res://room/palette.gd` (`Palette.FLOOR_A`, …). Budget: floor and walls are one `_draw` each (atlas region draws batch); furniture are `Sprite2D`s sharing the furniture atlas (batched by the GL Compatibility 2D batcher); no per-frame allocations; depth re-sort only when dirty.
+
+## Asa outfit (vc20)
+
+- Kotlin decides the outfit and sends it in `scene.load.asa.outfit` on every load (entry and every resync): `AsaHomeHostSession(outfit = …)`, wired in `AsaHomeEngineEntry` to `FloatingAsaScheduleMonitor.current(userId)` — the same rule as the floating bubble (`FloatingAsaScheduleAppearance.resolveAppearance`: NIGHT / REST_NIGHT / WAKE (incl. the wake-alarm window) → PAJAMA, WORK / MEAL → OFFICE, otherwise DEFAULT). `AsaHomeOutfit.fromSchedule` maps OFFICE → DEFAULT until office art exists; unknown values and provider failures → DEFAULT.
+- The engine applies it in `AsaController._on_scene_loaded` (`asa.set_outfit`, upper-cased) and on `asa.command {command:"SET_OUTFIT", outfit}`.
+- Not live: if the schedule block changes while the room is open, the outfit updates on the next `scene.load` (re-entry or resync), not mid-session.
+- Debug builds only: the HUD button "Đổi đồ (debug)" / "Outfit (debug)" (`RoomHud.btn_outfit`, `AsaHomeMain.debug_cycle_outfit`) flips DEFAULT ↔ PAJAMA locally to preview the art. It is not persisted and not sent to Kotlin; the next `scene.load` restores Kotlin's outfit. Hidden when `OS.is_debug_build()` is false.

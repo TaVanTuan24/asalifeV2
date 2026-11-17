@@ -61,6 +61,8 @@ Default fps when omitted: idle 6, walk 10, sleep 2, sit 4, read 4. Walk speed is
 | `sleep` | E, S, W, N | lying on a bed; `F` = the side she got in from turned around (see §2.3), or the bed's manifest `sleepFacing[rotation]` when present. Draw lying along the bed's long axis. Shipped vc19: `asa_default_sleep_{E,S,W}_4f_144_v2.webp`, `asa_default_sleep_N_4f_144.webp`, 4 f @ 2 fps, sortBias +1 (approved 2026-11-17) |
 | `read` | E, S, W, N | standing, facing the shelf/desk, holding a book. Shipped vc19: `asa_default_read_{E,S,W,N}_8f_144.webp`, 8 f @ 4 fps, normal foot anchor + feet box (approved 2026-11-17) |
 
+Shipped vc20 (`pajama`, approved 2026-11-17 13:57 +07): `asa_pajama_idle_E_6f_144_v2.webp`, `asa_pajama_idle_{S,W,N}_6f_144.webp` (6 f @ 6 fps, loop) and `asa_pajama_walk_{E,S,W,N}_8f_144.webp` (8 f @ 10 fps, loop). Pajama has no sit/read/sleep strips: those states draw the `default` sit/read/sleep clips (second step of the fallback below), never the pajama idle (`test_asa_outfit.gd`). `office` has no AsaHome art; Kotlin sends it as `DEFAULT` for now.
+
 Minimum to ship: `default` idle + walk × 4 facings. Lookup fallback per frame: `outfit state_F → default state_F → outfit idle_F → default idle_F → placeholder`. A missing file is skipped (logged as absent clip).
 
 ### 1.4 Anchors and depth
