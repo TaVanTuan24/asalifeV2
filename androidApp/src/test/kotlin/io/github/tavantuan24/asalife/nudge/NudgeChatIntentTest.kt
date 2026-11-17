@@ -5,9 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.domain.nudge.NudgeDrafts
 import io.github.tavantuan24.asalife.domain.nudge.NudgeKind
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -17,6 +19,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class)
 class NudgeChatIntentTest {
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
+
     @Test
     fun deliverChat_usesFixedDrafts_andIgnoresForeignText() {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()

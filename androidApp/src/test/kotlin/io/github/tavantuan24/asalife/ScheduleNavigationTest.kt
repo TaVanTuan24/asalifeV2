@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import android.provider.Settings
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -8,15 +9,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.IdlingPolicies
 import io.github.tavantuan24.asalife.fixtures.CompleteProfileApplication
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -29,22 +28,9 @@ class ScheduleNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /**
-     * Compose confirms idle twice inside Espresso's master budget. The first
-     * pass can spend the default minute, so the second pass never runs.
-     * Restore the default afterwards; a longer budget makes ShadowLooper.idle
-     * drain for minutes in later tests.
-     */
-    @get:Rule(order = 0)
-    val idleBudget = object : TestWatcher() {
-        override fun starting(description: Description) {
-            IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
-        }
-
-        override fun finished(description: Description) {
-            IdlingPolicies.setMasterPolicyTimeout(60, TimeUnit.SECONDS)
-        }
-    }
+    /** Outer rule: scale is 0 before MainActivity composes the character. */
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
 
     @After
     fun tearDown() {
@@ -84,10 +70,12 @@ class ScheduleNavigationTest {
     }
 
     @Test fun back_closesTheScheduleSheetAndStaysInPlanner() {
-        val policy = IdlingPolicies.getMasterIdlingPolicy()
-        check(policy.idleTimeoutUnit.toMillis(policy.idleTimeout) >= 180_000L) {
-            "master idle budget was " + policy.idleTimeout + " " + policy.idleTimeoutUnit
-        }
+        check(
+            Settings.Global.getFloat(
+                composeRule.activity.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+            ) == 0f,
+        ) { "character motion was left running" }
         waitForTag("home_greeting")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_day_list")
