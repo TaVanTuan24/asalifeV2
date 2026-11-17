@@ -54,7 +54,7 @@ Revision     long                               // layout revision of the active
 
 | type | payload | notes |
 |---|---|---|
-| `host.hello` | `{protocol:1, locale, reducedMotion:bool, authoritative:"kotlin"}` | First message after `engine.ready`. PoC also sends read-only `coins` for display. |
+| `host.hello` | `{protocol:1, locale, reducedMotion:bool, authoritative:"kotlin", coins?:int, appDebug?:bool}` | First message after `engine.ready`. `coins` is a read-only display value (ADR-016). `appDebug` (vc21, optional, default false) is the app's `BuildConfig.DEBUG`: the engine uses it to show the debug HUD, because `OS.is_debug_build()` is false in the release Godot pack even inside an app debug APK. |
 | `host.ping` | `{nonce}` | Engine must answer `engine.pong` echoing payload, `replyTo` = ping id. |
 | `scene.load` | `{houseId, revision, rooms:[RoomDef], activeRoomId, catalog:[FurnitureDef], placements:[PlacementDto], asa:{outfit:"DEFAULT"\|"PAJAMA"\|"OFFICE", roomId, pos, facing}}` | Full authoritative snapshot. Replaces engine state. Answered by `engine.scene_loaded`. |
 | `scene.patch` | `{revision, upserts:[PlacementDto], removals:[placementId]}` | Incremental authoritative change (after an accepted request or a change made in Compose UI). Engine must apply only if `revision == local+1`, else request `request.resync`. |
