@@ -6,7 +6,7 @@ Verified 2026-11-17 (Asia/Bangkok, UTC+7). No asset was purchased; no paid tier 
 ## What ships
 
 - **AsaHome hand-painted art (style B, GenerateImage): furniture, door, floors/wallpapers, house cards** — AsaLife project (AI-generated, owned by project) — CC0-1.0 — 71 assets.
-- **Asa character sprites (default outfit: idle 6f, walk v2 8f, sit 4f; E/S/W/N)** — AsaLife project (AI-assisted, owned by project; Asa Asset pipeline /workspace/asa-iso) — Proprietary (project-owned) — 60 assets.
+- **Asa character sprites (default outfit: idle 6f, walk v2 8f, sit 4f; E/S/W/N)** — AsaLife project (AI-assisted, owned by project; Asa Asset pipeline /workspace/asa-iso) — Proprietary (project-owned) — 64 assets.
 
 Every furniture item, the door fixture, all floors/wallpapers and all house cards are style-B hand-painted art (AI-generated with GenerateImage, owned by the project, CC0-1.0). Asa is project-owned and not CC0.
 
@@ -112,7 +112,7 @@ Every furniture item, the door fixture, all floors/wallpapers and all house card
 | `house_starter_room` | house | [Composed 4x4 shop card from painted styles + furniture](https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_starter_room (atlases/asahome_houses_a.webp) |
 | `house_townhouse` | house | [Composed 4x4 shop card from painted styles + furniture](https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_townhouse (atlases/asahome_houses_a.webp) |
 
-## Asa character art (60 sheets, project-owned)
+## Asa character art (64 sheets, project-owned)
 
 Own work of the AsaLife project; Asa is the app's own character. Not licensed for reuse outside AsaLife. Source `asalife-own-asa-art`: Built 2026-11-16 from project-owned base art (GenerateImage per facing, rigged by tools in /workspace/asa-iso/tools); approved by the user 2026-11-17 (t262). md5 in asahome/assets/asa/MD5SUMS.txt; sit E/S (p2) + W/N v2 approved by the user 2026-11-17 (t264), md5 in MD5SUMS.txt
 
@@ -122,6 +122,10 @@ Own work of the AsaLife project; Asa is the app's own character. Not licensed fo
 | `asa_default_idle_N` | `asahome/assets/asa/asa_default_idle_N_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
 | `asa_default_idle_S` | `asahome/assets/asa/asa_default_idle_S_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
 | `asa_default_idle_W` | `asahome/assets/asa/asa_default_idle_W_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
+| `asa_default_react_E` | `asahome/assets/asa/asa_default_react_E_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
+| `asa_default_react_N` | `asahome/assets/asa/asa_default_react_N_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
+| `asa_default_react_S` | `asahome/assets/asa/asa_default_react_S_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
+| `asa_default_react_W` | `asahome/assets/asa/asa_default_react_W_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
 | `asa_default_read_E` | `asahome/assets/asa/asa_default_read_E_8f_144.webp` | 8 @ 4 fps | Proprietary (project-owned) |
 | `asa_default_read_N` | `asahome/assets/asa/asa_default_read_N_8f_144.webp` | 8 @ 4 fps | Proprietary (project-owned) |
 | `asa_default_read_S` | `asahome/assets/asa/asa_default_read_S_8f_144.webp` | 8 @ 4 fps | Proprietary (project-owned) |

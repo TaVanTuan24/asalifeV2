@@ -1013,6 +1013,54 @@
    "localPath": "asahome/assets/asa/asa_default_idle_W_6f_144.webp"
   },
   {
+   "assetId": "asa_default_react_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_react_E_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_react_E_6f_144.webp"
+  },
+  {
+   "assetId": "asa_default_react_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_react_N_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_react_N_6f_144.webp"
+  },
+  {
+   "assetId": "asa_default_react_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_react_S_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_react_S_6f_144.webp"
+  },
+  {
+   "assetId": "asa_default_react_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_react_W_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_react_W_6f_144.webp"
+  },
+  {
    "assetId": "asa_default_read_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",

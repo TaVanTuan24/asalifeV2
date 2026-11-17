@@ -9,7 +9,9 @@ func run(t) -> void:
 		var wv: Dictionary = ss.exact_clip("DEFAULT", "wave", f)
 		t.check(not wv.is_empty() and wv["state"] == "wave" and int(wv.get("frames", 0)) == 8 and int(wv.get("fps", 0)) == 8 and wv.get("loop", true) == false and wv.get("anchor", Vector2.ZERO) == Vector2(72, 128),
 			"default wave_%s is the shipped 8f @ 8fps one-shot" % f)
-		t.check(ss.exact_clip("DEFAULT", "react", f).is_empty(), "react_%s is not shipped yet" % f)
+		var rc: Dictionary = ss.exact_clip("DEFAULT", "react", f)
+		t.check(not rc.is_empty() and rc["state"] == "react" and int(rc.get("frames", 0)) == 6 and int(rc.get("fps", 0)) == 6 and rc.get("loop", true) == false and rc.get("anchor", Vector2.ZERO) == Vector2(72, 128),
+			"default react_%s is the shipped 6f @ 6fps one-shot" % f)
 		t.check(not ss.has_clip("OFFICE", "sleep", f), "office sleep_%s is not shipped yet" % f)
 		var sl: Dictionary = ss.clip("OFFICE", "sleep", f)
 		t.check(not sl.is_empty() and sl["state"] == "sleep" and sl == ss.clip("DEFAULT", "sleep", f),
@@ -31,13 +33,15 @@ func run(t) -> void:
 	var asa: AsaCharacter = ctl.asa
 	asa.place_at(Vector2i(2, 2), "S")
 	await t.process_frame
-	t.check(not asa.play_oneshot("react") and asa.sheet_state() == "idle",
-		"missing react clips leave Asa on idle (speech-only fallback)")
 	t.check(asa.play_oneshot("wave") and asa.sheet_state() == "wave" and asa.current_clip()["state"] == "wave" and int(asa.current_clip().get("frames", 0)) == 8,
 		"play_oneshot uses the shipped default wave clip")
-	# 8 frames @ 8fps + 0.45s hold
 	asa.tick(1.5)
-	t.check(asa.sheet_state() == "idle" and asa._oneshot == "", "the one-shot returns to idle after the last frame plus hold")
+	t.check(asa.sheet_state() == "idle" and asa._oneshot == "", "wave returns to idle after the last frame plus hold")
+	t.check(asa.play_oneshot("react") and asa.sheet_state() == "react" and asa.current_clip()["state"] == "react" and int(asa.current_clip().get("frames", 0)) == 6,
+		"play_oneshot uses the shipped default react clip")
+	# 6 frames @ 6fps + 0.45s hold
+	asa.tick(1.5)
+	t.check(asa.sheet_state() == "idle" and asa._oneshot == "", "react returns to idle after the last frame plus hold")
 
 	# Office sleep uses an injected office strip when present (exact clip wins).
 	var sleep := ss.exact_clip("DEFAULT", "sleep", "S").duplicate()
