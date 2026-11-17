@@ -95,7 +95,7 @@ class Wp4ScheduleGoldenTest {
             ScheduleScreen(
                 state = state,
                 onBack = {},
-                onBeginAdd = {},
+                onBeginAdd = { _, _, _ -> },
                 onBeginEdit = {},
                 onEdit = {},
                 onDismissEditor = {},

@@ -61,49 +61,44 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
-    fun dayIsDefault_andWeekAndDayRemainUserSelectable() {
-        runBlocking {
-            val database = composeRule.wp4App().ownedContainer.database
-            database.settingsDao().setScheduleView(composeRule.wp4UserId(), "Week")
-        }
+    fun schedule_showsGrid_andTwoActions() {
         composeRule.wp4OpenSchedule()
-        composeRule.wp4IdleUntil("schedule_view_week")
-        waitUntil { composeRule.onAllNodesWithTag("schedule_week_list").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("schedule_view_week").assertIsSelected()
-        composeRule.onNodeWithTag("schedule_view_day").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
-        composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.wp4IdleUntil("home_greeting")
-        composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.wp4IdleUntil("schedule_view_day")
-        composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
+        composeRule.wp4IdleUntil("schedule_grid")
+        composeRule.onNodeWithTag("schedule_ai_fill").assertExists()
+        composeRule.onNodeWithTag("schedule_add_manual").assertExists()
+        composeRule.onAllNodesWithTag("schedule_view_day").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("schedule_view_week").assertCountEquals(0)
     }
 
     @Test
-    fun oneAddAction_keepsManualAvailableWithInterpretationOff() {
+    fun aiButton_disabledWhenServerUnavailable_andManualStillSaves() {
         composeRule.wp4OpenSchedule()
-        composeRule.onAllNodesWithTag("schedule_add").assertCountEquals(1)
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.wp4IdleUntil("schedule_manual")
-        composeRule.onAllNodesWithTag("schedule_phrase_method").assertCountEquals(0)
+        composeRule.wp4IdleUntil("schedule_ai_fill")
+        composeRule.onNodeWithTag("schedule_ai_fill").assertIsNotEnabled()
         composeRule.onNodeWithText("Nhập bằng câu cần kết nối máy chủ. Bạn vẫn có thể tự thêm lịch.").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_manual").performClick()
+        composeRule.onNodeWithTag("schedule_add_manual").performClick()
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Học")
         composeRule.onNodeWithTag("schedule_save").performClick()
-        composeRule.wp4IdleUntil("schedule_add")
+        composeRule.wp4IdleUntil("schedule_add_manual")
         assertEquals("Học", composeRule.wp4Rules().single().title)
+    }
+
+    @Test
+    fun weekendRule_appearsBelowGrid() {
+        runBlocking {
+            composeRule.wp4App().ownedContainer.database.scheduleDao().insert(
+                ScheduleRuleEntity("sat", composeRule.wp4UserId(), "Bơi", "HEALTH", ScheduleWeekday.SATURDAY.bit, 8 * 60, 9 * 60, null, "", 1L),
+            )
+        }
+        composeRule.wp4OpenSchedule()
+        composeRule.wp4ScrollScheduleTo("schedule_legacy_sat")
     }
 
     @Test
     fun manualEditor_errorsKeepDraft_andDirtyBackAsksBeforeDiscard() {
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_manual").performClick()
+        composeRule.onNodeWithTag("schedule_add_manual").performClick()
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Học tiếng Việt và English")
         composeRule.onNodeWithTag("schedule_editor_start").performTextReplacement("8:")
@@ -140,7 +135,7 @@ class Wp4ScheduleUiTest {
             database.scheduleDao().insert(ScheduleRuleEntity("dated", userId, "Khám sức khỏe", "HEALTH", 0, 9 * 60, 10 * 60, "2026-11-12", "", 2L))
         }
         composeRule.wp4OpenSchedule()
-        composeRule.wp4IdleUntil("schedule_legacy_section")
+        composeRule.wp4ScrollScheduleTo("schedule_legacy_section")
         composeRule.onNodeWithTag("schedule_legacy_section").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_legacy_late").assertIsDisplayed()
         composeRule.onNodeWithText("qua ngày hôm sau").assertIsDisplayed()
@@ -163,9 +158,7 @@ class Wp4ScheduleUiTest {
         val app = ApplicationProvider.getApplicationContext<Wp4InterpretApplication>()
         app.interpreter.calls = 0
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.wp4IdleUntil("schedule_phrase_method")
-        composeRule.onNodeWithTag("schedule_phrase_method").performClick()
+        composeRule.onNodeWithTag("schedule_ai_fill").performClick()
         composeRule.wp4IdleUntil("schedule_phrase")
         assertEquals(0, app.interpreter.calls)
         composeRule.onNodeWithTag("schedule_phrase").performTextReplacement("Học từ thứ Hai đến thứ Sáu, 08:30–11:30.")
@@ -176,9 +169,8 @@ class Wp4ScheduleUiTest {
         composeRule.wp4IdleUntil("schedule_editor_title")
         assertEquals(0, app.interpreter.calls)
         composeRule.onNodeWithTag("schedule_back").performClick()
-        composeRule.wp4IdleUntil("schedule_add")
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_phrase_method").performClick()
+        composeRule.wp4IdleUntil("schedule_add_manual")
+        composeRule.onNodeWithTag("schedule_ai_fill").performClick()
         composeRule.onNodeWithTag("schedule_phrase").performTextReplacement("Học thứ Hai 08:30-09:30")
         composeRule.onNodeWithTag("schedule_interpret").performClick()
         composeRule.onNodeWithTag("schedule_phrase_allow").performClick()
@@ -197,8 +189,7 @@ class Wp4ScheduleUiTest {
             database.scheduleDao().insert(ScheduleRuleEntity("study-am", userId, "Học", "STUDY", 31, 8 * 60 + 30, 11 * 60 + 30, null, "", 1L))
         }
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_phrase_method").performClick()
+        composeRule.onNodeWithTag("schedule_ai_fill").performClick()
         composeRule.onNodeWithTag("schedule_phrase").performTextReplacement("Học thứ Tư 09:00-10:00")
         composeRule.onNodeWithTag("schedule_interpret").performClick()
         composeRule.onNodeWithTag("schedule_phrase_allow").performClick()
@@ -218,7 +209,7 @@ class Wp4ScheduleUiTest {
         composeRule.onNodeWithTag("schedule_replace_cancel").performClick()
         assertTrue(composeRule.wp4Rules().any { it.id == "study-am" })
         composeRule.onNodeWithTag("schedule_confirm_add").performClick()
-        composeRule.wp4IdleUntil("schedule_add")
+        composeRule.wp4IdleUntil("schedule_add_manual")
         assertTrue(composeRule.wp4Rules().any { it.id == "study-am" })
         assertTrue(composeRule.wp4Rules().size >= 2)
     }
@@ -227,8 +218,7 @@ class Wp4ScheduleUiTest {
     @Config(sdk = [36], application = Wp4InterpretApplication::class, qualifiers = "w411dp-h891dp-mdpi")
     fun previewInvalidTime_staysBlockedAfterRecreate() {
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_phrase_method").performClick()
+        composeRule.onNodeWithTag("schedule_ai_fill").performClick()
         composeRule.onNodeWithTag("schedule_phrase").performTextReplacement("Học thứ Tư 09:00-10:00")
         composeRule.onNodeWithTag("schedule_interpret").performClick()
         composeRule.onNodeWithTag("schedule_phrase_allow").performClick()
@@ -247,21 +237,17 @@ class Wp4ScheduleUiTest {
     @Test
     fun calendarChoices_haveChecksRolesAnd48DpNonoverlappingTargets() {
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_manual").performClick()
+        composeRule.onNodeWithTag("schedule_add_manual").performClick()
         composeRule.wp4IdleUntil("schedule_save")
         listOf("schedule_save", "schedule_back", "schedule_category_STUDY").forEach { composeRule.wp4Complete(it) }
         composeRule.onNodeWithTag("schedule_back").performClick()
-        composeRule.wp4IdleUntil("schedule_view_day")
-        composeRule.wp4Complete("schedule_view_day")
-        composeRule.wp4Complete("schedule_view_week")
-        composeRule.wp4Complete("schedule_day_MONDAY")
-        val day = composeRule.onNodeWithTag("schedule_view_day").getUnclippedBoundsInRoot()
-        val week = composeRule.onNodeWithTag("schedule_view_week").getUnclippedBoundsInRoot()
-        val overlap = day.left < week.right - 1.dp && week.left < day.right - 1.dp && day.top < week.bottom - 1.dp && week.top < day.bottom - 1.dp
+        composeRule.wp4IdleUntil("schedule_add_manual")
+        composeRule.wp4Complete("schedule_add_manual")
+        val manual = composeRule.onNodeWithTag("schedule_add_manual").getUnclippedBoundsInRoot()
+        val ai = composeRule.onNodeWithTag("schedule_ai_fill").getUnclippedBoundsInRoot()
+        val overlap = manual.left < ai.right - 1.dp && ai.left < manual.right - 1.dp && manual.top < ai.bottom - 1.dp && ai.top < manual.bottom - 1.dp
         assertFalse(overlap)
-        composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
-        composeRule.wp4Complete("schedule_add")
+        assertTrue(ai.bottom - ai.top >= 48.dp)
     }
 
     @Test
@@ -272,8 +258,7 @@ class Wp4ScheduleUiTest {
                 RuntimeEnvironment.setFontScale(scale)
                 composeRule.activityRule.scenario.recreate()
                 composeRule.wp4OpenSchedule()
-                composeRule.onNodeWithTag("schedule_add").performClick()
-                composeRule.onNodeWithTag("schedule_manual").performClick()
+                composeRule.onNodeWithTag("schedule_add_manual").performClick()
                 composeRule.wp4IdleUntil("schedule_editor_title")
                 composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Học tiếng Việt và English")
                 composeRule.onNodeWithTag("schedule_editor_start").performTextReplacement("8:")
@@ -288,25 +273,20 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
-    fun talkBackOrderAndRecreation_keepDayHeadingsDraftAndSelection() {
+    fun talkBackOrderAndRecreation_keepDayHeadingsAndDraft() {
         composeRule.wp4OpenSchedule()
-        composeRule.onNodeWithTag("schedule_view_week").performClick()
-        composeRule.wp4IdleUntil("schedule_day_MONDAY")
-        val monday = composeRule.onNodeWithTag("schedule_day_MONDAY").fetchSemanticsNode().positionInRoot.y
-        val sunday = composeRule.onNodeWithTag("schedule_day_SUNDAY").fetchSemanticsNode().positionInRoot.y
-        assertTrue(monday < sunday)
-        composeRule.onNodeWithTag("schedule_view_day").performClick()
-        composeRule.onNodeWithTag("schedule_day_WEDNESDAY").performClick()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        composeRule.onNodeWithTag("schedule_manual").performClick()
+        composeRule.wp4IdleUntil("schedule_grid_header_MONDAY")
+        val monday = composeRule.onNodeWithTag("schedule_grid_header_MONDAY").fetchSemanticsNode().positionInRoot.x
+        val friday = composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").fetchSemanticsNode().positionInRoot.x
+        assertTrue(monday < friday)
+        composeRule.onNodeWithTag("schedule_add_manual").performClick()
         composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Nháp giữ")
         composeRule.activityRule.scenario.recreate()
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithText("Nháp giữ").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_back").performClick()
         composeRule.onNodeWithTag("schedule_discard").performClick()
-        composeRule.wp4IdleUntil("schedule_day_WEDNESDAY")
-        composeRule.onNodeWithTag("schedule_day_WEDNESDAY").assertIsSelected()
+        composeRule.wp4IdleUntil("schedule_grid")
     }
 
     private fun showFailingSave() {

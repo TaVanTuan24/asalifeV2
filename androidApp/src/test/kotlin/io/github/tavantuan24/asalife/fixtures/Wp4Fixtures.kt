@@ -224,7 +224,7 @@ fun wp4PhraseConsent() = ScheduleUiState(
     phraseConsentOpen = true,
 )
 
-fun wp4AddUnavailable() = ScheduleUiState(ready = true, addMethodsOpen = true, interpretationAvailable = false)
+fun wp4AddUnavailable() = ScheduleUiState(ready = true, interpretationAvailable = false)
 
 fun wp4Phrase() = ScheduleUiState(
     ready = true,

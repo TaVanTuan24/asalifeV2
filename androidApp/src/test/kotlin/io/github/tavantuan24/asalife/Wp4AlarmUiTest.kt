@@ -261,12 +261,12 @@ class Wp4AlarmUiTest {
         composeRule.onNodeWithTag("tab_home").performClick()
         composeRule.wp4OpenSchedule()
         composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
-        composeRule.onNodeWithTag("schedule_view_week").assertIsSelected()
+        composeRule.wp4IdleUntil("schedule_grid")
         assertEquals(1, composeRule.wp4Routes<Planner>())
         composeRule.activityRule.scenario.recreate()
         composeRule.wp4IdleUntil("schedule_root")
         composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
-        composeRule.onNodeWithTag("schedule_view_week").assertIsSelected()
+        composeRule.wp4IdleUntil("schedule_grid")
         assertEquals(1, composeRule.wp4Routes<Planner>())
     }
 
