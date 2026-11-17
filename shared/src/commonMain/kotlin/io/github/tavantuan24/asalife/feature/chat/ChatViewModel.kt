@@ -93,27 +93,36 @@ class ChatViewModel(
         turn = viewModelScope.launch { deliver(text) }
     }
 
-    /** The only path to online chat; the consent appears here, never on a plain send. */
-    fun requestOnline() {
+    /**
+     * The only path to online chat. Consent appears here, never on a plain send.
+     * [sendAfterConsent] is the chat action behind “Đồng ý và gửi”. Settings passes false.
+     * A retained draft is not send intent.
+     */
+    fun requestOnline(sendAfterConsent: Boolean = false) {
         if (!onlineAvailable || _state.value.mode == ChatMode.ONLINE) return
         if (preferences.consented) {
             savePreferences(preferences.copy(online = true))
         } else {
-            _state.update { it.copy(privacyPrompt = true, pendingSend = it.draft.isNotBlank()) }
+            val sendDraft = sendAfterConsent && _state.value.draft.isNotBlank()
+            _state.update { it.copy(privacyPrompt = true, pendingSend = sendDraft) }
         }
     }
 
-    /** Accepting the online consent (kept under its old name for existing callers). */
-    fun acceptPrivacy() {
+    /** Chat’s consent button. Sends only when that action asked to send the draft. */
+    fun acceptPrivacy() = finishConsent(send = _state.value.pendingSend)
+
+    /** Cài đặt’s “Đồng ý”. Enables online and leaves the draft unsent. */
+    fun acceptOnlineFromSettings() = finishConsent(send = false)
+
+    private fun finishConsent(send: Boolean) {
         if (!onlineAvailable) {
             dismissPrivacy()
             return
         }
-        val pending = _state.value.pendingSend
         savePreferences(preferences.copy(online = true, consentVersion = CHAT_CONSENT_VERSION))
         _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
         val text = _state.value.draft.trim()
-        if (pending && text.isNotEmpty() && !_state.value.sending) send()
+        if (send && text.isNotEmpty() && !_state.value.sending) send()
     }
 
     /** “Dùng ngoại tuyến”: nothing is stored and chat stays on the phone. */
