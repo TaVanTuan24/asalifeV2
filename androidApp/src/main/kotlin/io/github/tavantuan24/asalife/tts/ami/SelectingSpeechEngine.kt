@@ -54,6 +54,8 @@ class SelectingSpeechEngine(
             owner to player.generation()
         }
         if (effectiveAmiVoice(voice(), packReady()) != AmiVoiceChoice.AMI) {
+            val allowed = synchronized(cancellationLock) { owner == mine && !cancelled.get() }
+            if (!allowed) return SpeechResult.Success
             return system.speak(spoken)
         }
         val sentences = amiSentences(spoken)

@@ -899,3 +899,6 @@ app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|stop_cancels
 app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|playback_keepsTheGenerationCapturedAtSpeakStart
 app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|retiredFailure_doesNotStopReplacementPlayback
 app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|retiredCancellation_doesNotStopReplacementPlayback
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueDirectSpeech
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueSystemVoice
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueAmiFallback
