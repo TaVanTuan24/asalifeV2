@@ -31,9 +31,11 @@ import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.theme.Wp3Layout
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.feature.home.CalendarGlyph
+import io.github.tavantuan24.asalife.feature.home.HouseGlyph
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.tab_home
 import io.github.tavantuan24.asalife.resources.tab_quests
+import io.github.tavantuan24.asalife.resources.tab_asahome
 import io.github.tavantuan24.asalife.resources.wp3_tab_corner
 import io.github.tavantuan24.asalife.resources.wp3_tab_schedule
 import io.github.tavantuan24.asalife.resources.wp3_tab_selected
@@ -65,6 +67,10 @@ fun AsaBottomBar(
         Tab(AppTab.Planner, selected, onSelect, stringResource(Res.string.wp3_tab_schedule), "tab_schedule") {
             val glyph = if (AppTab.Planner == selected) colors.selectedLabel else colors.unselectedIcon
             CalendarGlyph(glyph, Modifier.size(24.dp))
+        }
+        Tab(AppTab.AsaHome, selected, onSelect, stringResource(Res.string.tab_asahome), "tab_asahome") {
+            val glyph = if (AppTab.AsaHome == selected) colors.selectedLabel else colors.unselectedIcon
+            HouseGlyph(glyph, Modifier.size(24.dp))
         }
         Tab(AppTab.Corner, selected, onSelect, stringResource(Res.string.wp3_tab_corner), "tab_corner") {
             ArtIcon("icon_tab_shop_256")

@@ -334,6 +334,7 @@
     <string name="startup_retry">Thử mở lại</string>
     <string name="wp3_tab_schedule">Lịch</string>
     <string name="wp3_tab_corner">Góc Asa</string>
+    <string name="tab_asahome">Nhà</string>
     <string name="wp3_planner_schedule">Lịch trình</string>
     <string name="wp3_planner_alarms">Báo thức</string>
     <string name="wp3_corner_owned">Đồ của mình</string>

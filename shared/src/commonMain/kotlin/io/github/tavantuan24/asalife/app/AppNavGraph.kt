@@ -716,6 +716,7 @@ private fun NavDestination?.toAppTab(): AppTab? = when {
     this?.hasRoute<Home>() == true -> AppTab.Today
     this?.hasRoute<Quests>() == true -> AppTab.SmallTasks
     this?.hasRoute<Planner>() == true -> AppTab.Planner
+    this?.hasRoute<AsaHomeHub>() == true -> AppTab.AsaHome
     this?.hasRoute<AsaCorner>() == true -> AppTab.Corner
     else -> null
 }

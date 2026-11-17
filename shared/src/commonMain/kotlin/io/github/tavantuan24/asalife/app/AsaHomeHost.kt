@@ -24,7 +24,7 @@ import io.github.tavantuan24.asalife.feature.asahome.AsaHomeScreen
 import io.github.tavantuan24.asalife.feature.asahome.AsaHomeTab
 import io.github.tavantuan24.asalife.feature.asahome.AsaHomeViewModel
 
-/** AsaHome hub destination. Kept in one place so the (temporary) entry point is easy to move. */
+/** AsaHome hub destination. Opened from the bottom-bar "Nhà" tab and from the Home "AsaHome" button. */
 @Composable
 internal fun AsaHomeDestination(
     container: AppContainer,
