@@ -25,14 +25,6 @@
  },
  "atlases": [
   {
-   "key": "furniture_a",
-   "file": "atlases/asahome_furniture_a.webp",
-   "size": [
-    2048,
-    2048
-   ]
-  },
-  {
    "key": "styles_a",
    "file": "atlases/asahome_styles_a.webp",
    "size": [
@@ -86,6 +78,14 @@
    "size": [
     2048,
     364
+   ]
+  },
+  {
+   "key": "fixtures_painted_a",
+   "file": "atlases/asahome_fixtures_painted_a.webp",
+   "size": [
+    156,
+    188
    ]
   }
  ],
@@ -2428,18 +2428,18 @@
    ]
   },
   "door_pastel_wood": {
-   "atlas": "furniture_a",
+   "atlas": "fixtures_painted_a",
    "frames": {
     "0": [
-     1105,
      2,
-     73,
+     2,
+     79,
      183
     ],
     "1": [
-     1030,
+     83,
      2,
-     73,
+     71,
      183
     ]
    },
@@ -2449,7 +2449,7 @@
      145.8
     ],
     "1": [
-     65.0,
+     63.0,
      145.8
     ]
    },
@@ -4326,9 +4326,9 @@
     "fixture"
    ],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "door",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   }
  ],
  "houses": [

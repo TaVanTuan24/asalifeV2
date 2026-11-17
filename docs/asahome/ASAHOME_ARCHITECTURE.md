@@ -84,8 +84,8 @@ All rules, data, economy, bridge types and (with Canvas) the renderer live in `c
   "catalogVersion": 1,
   "bridgeProtocol": 1,
   "tile": {"width": 128, "height": 64},
-  "atlases": [{"key": "furniture_a", "file": "asahome_furniture_a.webp", "size": [2048, 2048]}],
-  "sprites": {"bed_single_pink": {"atlas": "furniture_a", "frames": {"0": [x, y, w, h], "1": [...], "2": [...], "3": [...]}, "anchor": [64, 120]}},
+  "atlases": [{"key": "furniture_painted_a", "file": "atlases/asahome_furniture_painted_a.webp", "size": [2048, 2048]}],
+  "sprites": {"bed_single_pink": {"atlas": "furniture_painted_a", "frames": {"0": [x, y, w, h], "1": [...], "2": [...], "3": [...]}, "anchor": [64, 120]}},
   "furniture": [{"id": "bed_single_pink", "category": "BED", "price": 300, "footprint": [2, 1], "rotations": 15, "layer": "FLOOR", "interaction": "SLEEP", "spots": [{"dx": 0, "dy": 1, "facing": "N"}], "sprite": "bed_single_pink", "license": "CC0-1.0", "source": "<url>"}],
   "houses": [...], "rooms": [...], "styles": [...]
 }
