@@ -34,6 +34,7 @@ var entry_cover: EntryCover = null  # room-coloured cover until the first scene 
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
 var room_ambient: RoomAmbient = null # day/night tint + lamp glow
+var room_surround: RoomSurround = null # sky + garden island around the room
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -91,6 +92,8 @@ func _ready() -> void:
 	room_ambient.name = "RoomAmbient"
 	room_ambient.room = room
 	add_child(room_ambient)
+	room_surround = RoomSurround.new()
+	room_surround.setup(self)
 	room.scene_loaded.connect(func(_h, _r):
 		if room_ambient != null:
 			room_ambient.room = room
@@ -132,6 +135,8 @@ func handle_message(env: Dictionary) -> void:
 			entry_cover.reduced_motion = reduced_motion
 			if room_ambient != null:
 				room_ambient.reduced_motion = reduced_motion
+			if room_surround != null:
+				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))
 			room_hud.set_app_debug(app_debug)
 			var loc := str(p.get("locale", "vi"))
@@ -175,6 +180,8 @@ func _on_scene_load(env: Dictionary) -> void:
 	room.scene_loaded.emit(state.house_id, state.revision)
 	room.layout_changed.emit()
 	_take_ambient(env["payload"])
+	if room_surround != null:
+		room_surround.sync()
 
 func _on_scene_patch(p: Dictionary) -> void:
 	var res := state.apply_patch(p)
@@ -230,6 +237,8 @@ func _take_ambient(p: Dictionary) -> void:
 			lighting = RoomAmbient.lighting_of(hour)
 		if lighting != "":
 			room_ambient.set_lighting(lighting)
+		if room_surround != null:
+			room_surround.sync()
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 func request_exit() -> void:

@@ -190,6 +190,8 @@ func _on_hello(p: Dictionary) -> void:
 	locale = str(p.get("locale", "vi"))
 	if main != null and main.room_ambient != null:
 		main.room_ambient.reduced_motion = reduced_motion
+	if main != null and main.room_surround != null:
+		main.room_surround.set_reduced_motion(reduced_motion)
 	apply_ambient(p)
 
 func _on_edit_mode(p: Dictionary) -> void:
@@ -273,6 +275,8 @@ func apply_ambient(p: Dictionary) -> void:
 		lighting = RoomAmbient.lighting_of(clock_hour)
 	if lighting != "" and main != null and main.room_ambient != null:
 		main.room_ambient.set_lighting(lighting, asa != null and asa.sheet_state() == "sleep")
+	if main != null and main.room_surround != null:
+		main.room_surround.sync()
 	_try_routine(true)
 
 func set_schedule(slot: String, hour: int = -1) -> void:

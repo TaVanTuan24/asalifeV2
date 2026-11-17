@@ -8,8 +8,10 @@ This is *engine-internal* (GDScript ↔ GDScript). The Kotlin ↔ engine wire co
 
 ```text
 AsaHomeMain (Node2D)              main.gd — bridge routing, owns HomeSceneState, debug HUD
-├─ Background (CanvasLayer layer=-10) / ColorRect   pastel backdrop, screen space
+├─ Background (CanvasLayer layer=-10) / ColorRect   stock pastel fallback (hidden once the sky is up)
+├─ RoomSky (CanvasLayer layer=-10)  room/room_sky.gd — gradient sky, hills, clouds, moon/stars (screen space, behind the room, never over the HUD)
 ├─ Room (Node2D)                  room/room.gd, class_name AsaRoom — origin = P(0,0)
+│  ├─ Garden    (Node2D, z=-400)  room/room_garden.gd — grass island, path, trees/bushes around the room
 │  ├─ Floor     (Node2D, z=-300)  room/room_floor.gd — all floor tiles in ONE _draw (atlas region or flat diamonds)
 │  ├─ Walls     (Node2D, z=-250)  room/room_walls.gd — back walls x==0 (left/NW) and y==0 (right/NE), doors, optional windows
 │  ├─ WallItems (Node2D, z=-200)  WALL-layer placements (paintings, windows, clocks…)
