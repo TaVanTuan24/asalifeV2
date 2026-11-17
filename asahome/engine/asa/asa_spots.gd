@@ -2,7 +2,8 @@
 ## Spots `{dx, dy, facing}` are offsets from the placement `pos` (min corner / top tile of the
 ## rotated footprint) defined at rotation 0. Each clockwise quarter turn maps an offset inside a
 ## w x h footprint to (h - 1 - dy, dx) and swaps w/h; `facing` turns N -> E -> S -> W.
-## Mirrors Kotlin HomeGrid.rotateOffset / rotateFacing / interactionCells.
+## READ spots that land strictly behind the footprint are then flipped to the near side
+## (prefer_front_read). Mirrors Kotlin HomeGrid.rotateOffset / rotateFacing / interactionCells.
 class_name AsaSpots
 extends RefCounted
 
@@ -59,8 +60,30 @@ static func spots_rot0(def: Dictionary, meta: Dictionary, kind: String, fp: Vect
 			return src
 	return default_spots(kind, fp)
 
+## After ADR-011 rotation, if a READ stand tile is strictly behind the footprint
+## (tile.x+tile.y < min footprint x+y), move it to the opposite side and reverse
+## facing so Asa stands on the screen-near side looking at the shelf. A single
+## rot0 lateral spot cannot stay near at every rotation; without this,
+## bookshelf_wide at r3 (and 1x1 shelves at r2/r3) stands on the far side and,
+## once drawn in front via the shared depth rect, looks like she is on top of
+## the cabinet. SLEEP / SIT are not remapped. rotate_offset itself is unchanged.
+static func prefer_front_read(tile: Vector2i, facing: String, origin: Vector2i, fp: Vector2i, rot: int) -> Dictionary:
+	var size := Vector2i(fp.y, fp.x) if (rot & 1) else fp
+	if tile.x + tile.y >= origin.x + origin.y:
+		return {"tile": tile, "facing": facing}
+	var t := tile
+	var f := facing
+	if t.y < origin.y:
+		t.y = origin.y + size.y
+		f = AsaFacing.opposite(f)
+	elif t.x < origin.x:
+		t.x = origin.x + size.x
+		f = AsaFacing.opposite(f)
+	return {"tile": t, "facing": f}
+
 ## World-space spots of a placement: [{tile: Vector2i, facing: String, pose: String, kind: String}].
 ## facing = direction Asa looks when standing on the spot (toward the furniture).
+## READ spots also run through [prefer_front_read].
 static func world_spots(placement: Dictionary, def: Dictionary, meta: Dictionary) -> Array:
 	var fid := str(placement.get("furnitureId", ""))
 	var kind := resolve_kind(def, meta, fid)
@@ -76,6 +99,11 @@ static func world_spots(placement: Dictionary, def: Dictionary, meta: Dictionary
 		var o := Vector2i(int(s.get("dx", 0)), int(s.get("dy", 0)))
 		var f := str(s.get("facing", "N"))
 		var pose := str(s.get("pose", kind)) if s.get("pose") != null else kind
-		out.append({"tile": pos + rotate_offset(o, fp, rot), "facing": rotate_facing(f, rot),
-			"pose": pose.to_upper(), "kind": kind})
+		var tile := pos + rotate_offset(o, fp, rot)
+		var facing := rotate_facing(f, rot)
+		if kind == "READ":
+			var adj := prefer_front_read(tile, facing, pos, fp, rot)
+			tile = adj["tile"]
+			facing = adj["facing"]
+		out.append({"tile": tile, "facing": facing, "pose": pose.to_upper(), "kind": kind})
 	return out

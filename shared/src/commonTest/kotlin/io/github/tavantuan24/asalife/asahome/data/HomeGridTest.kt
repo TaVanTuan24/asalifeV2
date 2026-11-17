@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class HomeGridTest {
-    private fun def(id: String, w: Int, h: Int, mask: Int = 0b1111, layer: String = AsaHomeLayers.FLOOR, surface: Boolean = false, walkable: Boolean = false, spots: List<InteractionSpot> = emptyList()) =
-        FurnitureRecord(id, id, "DECOR", 10L, w, h, mask, layer, surface, walkable, null, spots, "s.$id", 0, true, 1)
+    private fun def(id: String, w: Int, h: Int, mask: Int = 0b1111, layer: String = AsaHomeLayers.FLOOR, surface: Boolean = false, walkable: Boolean = false, spots: List<InteractionSpot> = emptyList(), interaction: String? = null) =
+        FurnitureRecord(id, id, "DECOR", 10L, w, h, mask, layer, surface, walkable, interaction, spots, "s.$id", 0, true, 1)
 
     private val room = RoomRecord("h", "r", "r", 6, 4, listOf(GridCell(0, 0)), listOf(GridCell(0, 3)), "w", "f", true, 0)
     private val bed = def("bed", 2, 1, mask = 0b0101, spots = listOf(InteractionSpot(0, 1, "N")))
@@ -92,6 +92,28 @@ class HomeGridTest {
         assertEquals("S", HomeGrid.rotateFacing("N", 2))
         assertEquals(listOf(GridCell(3, 2) to "N"), HomeGrid.interactionCells(p("b", bed, 3, 1), bed))
         assertEquals(listOf(GridCell(4, 0) to "S"), HomeGrid.interactionCells(p("b", bed, 3, 1, rot = 2), bed))
+    }
+
+    @Test
+    fun readSpots_flipToTheNearSideWhenBehindTheFootprint() {
+        val wide = def("bookshelf_wide", 1, 2, spots = listOf(InteractionSpot(1, 0, "W")), interaction = "READ")
+        val open = def("bookshelf_open", 1, 1, spots = listOf(InteractionSpot(1, 0, "W")), interaction = "READ")
+        val sit = def("sofa", 1, 2, spots = listOf(InteractionSpot(1, 0, "W")), interaction = "SIT")
+        val at = { rot: Int, item: FurnitureRecord -> HomeGrid.interactionCells(p("s", item, 2, 2, rot = rot), item) }
+        assertEquals(listOf(GridCell(3, 2) to "W"), at(0, wide))
+        assertEquals(listOf(GridCell(3, 3) to "N"), at(1, wide))
+        assertEquals(listOf(GridCell(1, 3) to "E"), at(2, wide))
+        assertEquals(listOf(GridCell(2, 3) to "N"), at(3, wide), "bookshelf_wide r3 stands in front (2,3) N, not behind (2,1) S")
+        assertEquals(listOf(GridCell(3, 2) to "W"), at(0, open))
+        assertEquals(listOf(GridCell(2, 3) to "N"), at(1, open))
+        assertEquals(listOf(GridCell(3, 2) to "W"), at(2, open), "1x1 shelf r2 flipped from far (1,2) E")
+        assertEquals(listOf(GridCell(2, 3) to "N"), at(3, open), "1x1 shelf r3 flipped from far (2,1) S")
+        assertEquals(listOf(GridCell(2, 1) to "S"), at(3, sit), "SIT r3 is not remapped")
+        assertEquals(
+            listOf(GridCell(6, 3) to "E"),
+            HomeGrid.interactionCells(p("s", wide, 7, 2, rot = 2), wide),
+            "existing rot2 approach (6,3) E is unchanged",
+        )
     }
 
     @Test

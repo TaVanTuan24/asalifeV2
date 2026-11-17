@@ -80,16 +80,25 @@ func run(t) -> void:
 	_load("stool_bar_mint", 1, 1, 2)
 	t.check(_pose() and asa.depth_bias() == 1, "backless stool r2 (facing W) uses sitBias +1, not the W default -1")
 
-	# READ: Asa stays visible in front of both shelves at every rotation
+	# READ: Asa stays visible in front of both shelves at every rotation, standing
+	# on the screen-near approach tile (not on top of / behind the cabinet).
+	var wide_stand := [[Vector2i(3, 2), "W"], [Vector2i(3, 3), "N"], [Vector2i(1, 3), "E"], [Vector2i(2, 3), "N"]]
+	var open_stand := [[Vector2i(3, 2), "W"], [Vector2i(2, 3), "N"], [Vector2i(3, 2), "W"], [Vector2i(2, 3), "N"]]
 	for fid in ["bookshelf_wide", "bookshelf_open"]:
 		var fpw := 1 if fid == "bookshelf_open" else 1
 		var fph := 1 if fid == "bookshelf_open" else 2
+		var want = open_stand if fid == "bookshelf_open" else wide_stand
 		for rot in 4:
 			_load(fid, fpw, fph, rot)
 			t.check(_pose() and asa.sheet_state() == "read", "%s r%d: reads" % [fid, rot])
 			t.check(asa.depth_bias() == 1, "%s r%d: bias +1" % [fid, rot])
 			var sh = main.room.placement_node("item")
 			t.check(sh != null and _z_before(sh, asa), "%s r%d: shelf is drawn before Asa (visible)" % [fid, rot])
+			t.check(asa.depth_rect() == Rect2(sh.tile_rect), "%s r%d: shares shelf depth rect" % [fid, rot])
+			var stand: Vector2i = want[rot][0]
+			t.check(asa.facing == want[rot][1] and asa.pos_g == Vector2(stand) + Vector2(0.5, 0.5),
+				"%s r%d: stands on %s facing %s (got tile-centre %s facing %s)" % [fid, rot, stand, want[rot][1], asa.pos_g, asa.facing])
+			t.check(not Rect2i(sh.tile_rect).has_point(stand), "%s r%d: stand tile is outside the footprint" % [fid, rot])
 
 	main.queue_free()
 	await t.process_frame

@@ -142,6 +142,78 @@
    "hasSurface": true,
    "walkable": false,
    "interactionSpots": []
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "footprint": {
+    "w": 1,
+    "h": 2
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interaction": "READ",
+   "interactionSpots": [
+    {
+     "dx": 1,
+     "dy": 0,
+     "facing": "W"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_open",
+   "footprint": {
+    "w": 1,
+    "h": 1
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interaction": "READ",
+   "interactionSpots": [
+    {
+     "dx": 1,
+     "dy": 0,
+     "facing": "W"
+    }
+   ]
+  },
+  {
+   "furnitureId": "sofa_sit",
+   "footprint": {
+    "w": 1,
+    "h": 2
+   },
+   "rotations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "layer": "FLOOR",
+   "hasSurface": false,
+   "walkable": false,
+   "interaction": "SIT",
+   "interactionSpots": [
+    {
+     "dx": 1,
+     "dy": 0,
+     "facing": "W"
+    }
+   ]
   }
  ],
  "rooms": [
@@ -2110,6 +2182,156 @@
     {
      "x": 4,
      "y": 0,
+     "facing": "S"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 0,
+   "expect": [
+    {
+     "x": 3,
+     "y": 2,
+     "facing": "W"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 1,
+   "expect": [
+    {
+     "x": 3,
+     "y": 3,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 2,
+   "expect": [
+    {
+     "x": 1,
+     "y": 3,
+     "facing": "E"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 3,
+   "expect": [
+    {
+     "x": 2,
+     "y": 3,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_wide",
+   "pos": {
+    "x": 7,
+    "y": 2
+   },
+   "rotation": 2,
+   "expect": [
+    {
+     "x": 6,
+     "y": 3,
+     "facing": "E"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_open",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 0,
+   "expect": [
+    {
+     "x": 3,
+     "y": 2,
+     "facing": "W"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_open",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 1,
+   "expect": [
+    {
+     "x": 2,
+     "y": 3,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_open",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 2,
+   "expect": [
+    {
+     "x": 3,
+     "y": 2,
+     "facing": "W"
+    }
+   ]
+  },
+  {
+   "furnitureId": "bookshelf_open",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 3,
+   "expect": [
+    {
+     "x": 2,
+     "y": 3,
+     "facing": "N"
+    }
+   ]
+  },
+  {
+   "furnitureId": "sofa_sit",
+   "pos": {
+    "x": 2,
+    "y": 2
+   },
+   "rotation": 3,
+   "expect": [
+    {
+     "x": 2,
+     "y": 1,
      "facing": "S"
     }
    ]

@@ -112,14 +112,22 @@ static func rotate_facing(facing: String, rotation: int) -> String:
 	return FACINGS[posmod(i + rotation, 4)]
 
 ## [{cell: Vector2i, facing: String}] where Asa stands to use the placement.
+## READ spots use AsaSpots.prefer_front_read so Asa stands on the screen-near side.
 static func interaction_cells(p: Dictionary, def: Dictionary) -> Array:
 	var fp := footprint(def)
 	var rot := int(p.get("rotation", 0))
 	var base := pos_of(p)
+	var kind := str(def.get("interaction", "")).to_upper()
 	var out := []
 	for s in spots(def):
 		var o := rotate_offset(int(s.get("dx", 0)), int(s.get("dy", 0)), fp.x, fp.y, rot)
-		out.append({"cell": base + o, "facing": rotate_facing(str(s.get("facing", "S")), rot)})
+		var cell := base + o
+		var facing := rotate_facing(str(s.get("facing", "S")), rot)
+		if kind == "READ":
+			var adj := AsaSpots.prefer_front_read(cell, facing, base, fp, rot)
+			cell = adj["tile"]
+			facing = adj["facing"]
+		out.append({"cell": cell, "facing": facing})
 	return out
 
 ## ADR-009: same layer always collides, except FLOOR walkable vs FLOOR non-walkable.

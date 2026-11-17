@@ -46,10 +46,11 @@ class HomeGridParityTest {
                 InteractionSpot(s.getValue("dx").jsonPrimitive.int, s.getValue("dy").jsonPrimitive.int, s.getValue("facing").jsonPrimitive.content)
             }
             val id = o.getValue("furnitureId").jsonPrimitive.content
+            val interaction = o["interaction"]?.jsonPrimitive?.contentOrNull
             id to FurnitureRecord(
                 id, id, "DECOR", 10L, fp.getValue("w").jsonPrimitive.int, fp.getValue("h").jsonPrimitive.int, mask,
                 o.getValue("layer").jsonPrimitive.content, o.getValue("hasSurface").jsonPrimitive.boolean,
-                o.getValue("walkable").jsonPrimitive.boolean, null, spots, "s.$id", 0, true, 1,
+                o.getValue("walkable").jsonPrimitive.boolean, interaction, spots, "s.$id", 0, true, 1,
             )
         }
     }

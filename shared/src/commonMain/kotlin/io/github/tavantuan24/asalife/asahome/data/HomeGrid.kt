@@ -10,7 +10,8 @@ package io.github.tavantuan24.asalife.asahome.data
  * - `rotation` = quarter turns clockwise, 0..3. Rotations 1 and 3 swap the footprint w/h.
  * - `pos` is the top (minimum x, minimum y) tile of the rotated footprint.
  * - Interaction spot offsets are relative to `pos` at rotation 0 and rotate with the item
- *   ([rotateOffset]); facing rotates N→E→S→W.
+ *   ([rotateOffset]); facing rotates N→E→S→W. READ spots that land strictly behind the
+ *   footprint are then flipped to the screen-near side ([preferFrontRead]).
  *
  * Hard errors: rotation not allowed (I4), out of bounds, on a blocked/door tile, same-layer
  * overlap (I3 as amended by ADR-009: on FLOOR a walkable item may overlap a non-walkable one, two
@@ -66,11 +67,41 @@ object HomeGrid : LayoutRuleChecker {
         return FACINGS[(index + rotation).mod(4)]
     }
 
-    /** World cells (with facing) where Asa stands to use [placement]. */
+    /**
+     * After ADR-011 rotation, if a READ stand tile is strictly behind the footprint
+     * (`x+y` smaller than every occupied tile), move it to the opposite side and reverse
+     * facing so Asa stands on the screen-near side looking at the shelf. SLEEP/SIT unchanged.
+     * `rotateOffset` itself is unchanged.
+     */
+    fun preferFrontRead(
+        cell: GridCell,
+        facing: String,
+        originX: Int,
+        originY: Int,
+        footprintW: Int,
+        footprintH: Int,
+        rotation: Int,
+    ): Pair<GridCell, String> {
+        val (w, h) = if (rotation % 2 == 1) footprintH to footprintW else footprintW to footprintH
+        if (cell.x + cell.y >= originX + originY) return cell to facing
+        return when {
+            cell.y < originY -> GridCell(cell.x, originY + h) to rotateFacing(facing, 2)
+            cell.x < originX -> GridCell(originX + w, cell.y) to rotateFacing(facing, 2)
+            else -> cell to facing
+        }
+    }
+
+    /** World cells (with facing) where Asa stands to use [placement]. READ spots also run through [preferFrontRead]. */
     fun interactionCells(placement: PlacementRecord, def: FurnitureRecord): List<Pair<GridCell, String>> =
         def.interactionSpots.map { spot ->
             val offset = rotateOffset(spot.dx, spot.dy, def.footprintW, def.footprintH, placement.rotation)
-            GridCell(placement.gridX + offset.x, placement.gridY + offset.y) to rotateFacing(spot.facing, placement.rotation)
+            val cell = GridCell(placement.gridX + offset.x, placement.gridY + offset.y)
+            val facing = rotateFacing(spot.facing, placement.rotation)
+            if ("READ".equals(def.interaction, ignoreCase = true)) {
+                preferFrontRead(cell, facing, placement.gridX, placement.gridY, def.footprintW, def.footprintH, placement.rotation)
+            } else {
+                cell to facing
+            }
         }
 
     override fun check(context: LayoutCheckContext): LayoutRejection? {

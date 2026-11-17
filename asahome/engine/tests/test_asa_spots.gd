@@ -60,6 +60,33 @@ func run(t) -> void:
 	var ws := AsaSpots.world_spots({"furnitureId": "bookshelf_wide", "pos": {"x": 7, "y": 2}, "rotation": 2},
 		{"interaction": "READ", "footprint": {"w": 1, "h": 2}, "interactionSpots": [{"dx": 1, "dy": 0, "facing": "W"}]}, {})
 	t.check(ws.size() == 1 and ws[0]["tile"] == Vector2i(6, 3) and ws[0]["facing"] == "E" and ws[0]["pose"] == "READ", "bookshelf 1x2 rot2 at (7,2): spot (6,3) facing E")
+	# READ far-side flip: stand must be in front of the shelf at every rotation (not on top / behind).
+	var wide_def := {"interaction": "READ", "footprint": {"w": 1, "h": 2}, "interactionSpots": [{"dx": 1, "dy": 0, "facing": "W"}]}
+	var open_def := {"interaction": "READ", "footprint": {"w": 1, "h": 1}, "interactionSpots": [{"dx": 1, "dy": 0, "facing": "W"}]}
+	var sit_def := {"interaction": "SIT", "footprint": {"w": 1, "h": 2}, "interactionSpots": [{"dx": 1, "dy": 0, "facing": "W"}]}
+	var wide_want := [[Vector2i(3, 2), "W"], [Vector2i(3, 3), "N"], [Vector2i(1, 3), "E"], [Vector2i(2, 3), "N"]]
+	var open_want := [[Vector2i(3, 2), "W"], [Vector2i(2, 3), "N"], [Vector2i(3, 2), "W"], [Vector2i(2, 3), "N"]]
+	var read_ok := true
+	for r in 4:
+		var pl := {"furnitureId": "bookshelf_wide", "pos": {"x": 2, "y": 2}, "rotation": r}
+		ws = AsaSpots.world_spots(pl, wide_def, {})
+		if ws.size() != 1 or ws[0]["tile"] != wide_want[r][0] or ws[0]["facing"] != wide_want[r][1]:
+			read_ok = false
+			print("  wide r%d got %s want %s %s" % [r, ws, wide_want[r][0], wide_want[r][1]])
+		var rect := Iso.footprint_rect(Vector2i(2, 2), Vector2i(1, 2), r)
+		if rect.has_point(ws[0]["tile"]) or not rect.has_point(ws[0]["tile"] + AsaFacing.vec(ws[0]["facing"])):
+			read_ok = false
+			print("  wide r%d not adjacent: tile %s facing %s rect %s" % [r, ws[0]["tile"], ws[0]["facing"], rect])
+		if ws[0]["tile"].x + ws[0]["tile"].y < 4:  # min footprint sum at (2,2)
+			read_ok = false
+			print("  wide r%d still behind (sum %d)" % [r, ws[0]["tile"].x + ws[0]["tile"].y])
+		ws = AsaSpots.world_spots({"furnitureId": "bookshelf_open", "pos": {"x": 2, "y": 2}, "rotation": r}, open_def, {})
+		if ws.size() != 1 or ws[0]["tile"] != open_want[r][0] or ws[0]["facing"] != open_want[r][1]:
+			read_ok = false
+			print("  open r%d got %s want %s %s" % [r, ws, open_want[r][0], open_want[r][1]])
+	t.check(read_ok, "READ: bookshelf_wide/open at (2,2) stand in front at r0-r3, facing the shelf")
+	ws = AsaSpots.world_spots({"furnitureId": "sofa_x", "pos": {"x": 2, "y": 2}, "rotation": 3}, sit_def, {})
+	t.check(ws.size() == 1 and ws[0]["tile"] == Vector2i(2, 1) and ws[0]["facing"] == "S", "SIT 1x2 r3 is not remapped (stays (2,1) S)")
 	ws = AsaSpots.world_spots({"furnitureId": "bed_double_lavender", "pos": {"x": 2, "y": 2}, "rotation": 3}, {},
 		{"interaction": "SLEEP", "footprint": [2, 2], "spots": [{"dx": 0, "dy": 2, "facing": "N", "pose": "SLEEP"}]})
 	t.check(ws.size() == 1 and ws[0]["tile"] == Vector2i(4, 3) and ws[0]["facing"] == "W", "manifest spots: double bed rot3 at (2,2) -> (4,3) facing W, got %s" % str(ws))
