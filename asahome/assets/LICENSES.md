@@ -117,3 +117,14 @@ Batch 4 (2026-11-17): thirteen remaining catalogue items packed to asahome_furni
 | `house_modern_apartment` | house | Painted 4x4 shop card (style B styles + furniture) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_modern_apartment (atlases/asahome_houses_a.webp) |
 | `house_townhouse` | house | Painted 4x4 shop card (style B styles + furniture) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_townhouse (atlases/asahome_houses_a.webp) |
 | `house_dream_villa` | house | Painted 4x4 shop card (style B styles + furniture) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_dream_villa (atlases/asahome_houses_a.webp) |
+
+## Asa character art (added on `feature/asahome`, 2026-11-17)
+
+Asa is the app's own character. Her sprites are **project-owned** (AsaLife project, AI-assisted base art per facing, rigged with the Asa Asset tools; not CC0, not for reuse outside AsaLife). Approved by the user 2026-11-17. Machine-readable entries: `licenses.json` source `asalife-own-asa-art`.
+
+| asset | file | frames | license |
+|---|---|---|---|
+| `asa_default_idle_{E,S,W,N}` | `asahome/assets/asa/asa_default_idle_{F}_6f_144.webp` | 6 @ 6 fps | project-owned |
+| `asa_default_walk_{E,S,W,N}` | `asahome/assets/asa/asa_default_walk_{F}_8f_144_v2.webp` | 8 @ 10 fps (0.12 tile/frame at 1.2 tiles/s) | project-owned |
+
+Note: this section is maintained by hand; `build_licenses.py` does not know about it yet (re-add after regenerating).

@@ -1,0 +1,67 @@
+{
+  "spec": "asahome-asa-sheets/1",
+  "cell": [
+    144,
+    144
+  ],
+  "footAnchor": [
+    72,
+    128
+  ],
+  "displayScale": 1.0,
+  "outfits": {
+    "default": {
+      "idle_E": {
+        "file": "asa_default_idle_E_6f_144.webp",
+        "frames": 6,
+        "fps": 6,
+        "loop": true
+      },
+      "walk_E": {
+        "file": "asa_default_walk_E_8f_144_v2.webp",
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      },
+      "idle_S": {
+        "file": "asa_default_idle_S_6f_144.webp",
+        "frames": 6,
+        "fps": 6,
+        "loop": true
+      },
+      "walk_S": {
+        "file": "asa_default_walk_S_8f_144_v2.webp",
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      },
+      "idle_W": {
+        "file": "asa_default_idle_W_6f_144.webp",
+        "frames": 6,
+        "fps": 6,
+        "loop": true
+      },
+      "walk_W": {
+        "file": "asa_default_walk_W_8f_144_v2.webp",
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      },
+      "idle_N": {
+        "file": "asa_default_idle_N_6f_144.webp",
+        "frames": 6,
+        "fps": 6,
+        "loop": true
+      },
+      "walk_N": {
+        "file": "asa_default_walk_N_8f_144_v2.webp",
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "pajama": {},
+    "office": {}
+  },
+  "note": "walk v2: 1.2 tiles/s, 8f @10fps = 0.96 tile/cycle; idle unchanged (v3 files)"
+}
