@@ -9,8 +9,8 @@ func _strip(path: String, frames: int, cell: Vector2i, col: Color) -> void:
 	img.save_png(path)
 
 func run(t) -> void:
-	var none := AsaSpriteSet.load_descriptor()
-	t.check(not none.ok and none.error == "missing", "no res://assets/asa/asa_sheets.json committed -> placeholder mode")
+	var none := AsaSpriteSet.load_descriptor("res://assets/asa/__missing__.json")
+	t.check(not none.ok and none.error == "missing", "missing descriptor -> placeholder mode (approved art itself: test_asa_art)")
 	t.check(none.clip("DEFAULT", "walk", "E").is_empty(), "missing set: every clip lookup misses")
 
 	var dir := OS.get_user_data_dir().path_join("asa_sprite_test")
