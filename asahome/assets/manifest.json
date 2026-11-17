@@ -3423,8 +3423,8 @@
           34
         ],
         [
-          10,
-          58
+          -16,
+          50
         ]
       ]
     },
@@ -3498,6 +3498,24 @@
       "hasSurface": false,
       "surfaceHeightPx": null,
       "seatHeightPx": 38,
+      "seatNudgePx": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          -16,
+          2
+        ]
+      ],
       "walkable": false,
       "interaction": "SIT",
       "spots": [
@@ -3562,6 +3580,24 @@
       "hasSurface": false,
       "surfaceHeightPx": null,
       "seatHeightPx": 32,
+      "seatNudgePx": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          2
+        ],
+        [
+          -10,
+          2
+        ]
+      ],
       "walkable": false,
       "interaction": "SIT",
       "spots": [
@@ -3604,12 +3640,12 @@
           0
         ],
         [
-          -3,
-          0
+          -8,
+          4
         ],
         [
-          -2,
-          0
+          -14,
+          2
         ]
       ],
       "walkable": false,

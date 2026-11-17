@@ -158,6 +158,13 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 
 | V22-24 | PCK re-exported (5,799,188 bytes, sha256 `191bca6a…d47f7d`). Pack includes shafts, RoomFade, shop/inventory, rain, HUD footer fix. Tests are not packed. Engine **1060 / 0**, Kotlin AsaHome host **17 classes, 108 / 0**. Previews `/workspace/asahome-int-preview/vc22_*`. No new Asa character art, no APK | DONE (box) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
 
+| V22-25 | Editor “+ Thêm đồ” opens the in-engine **Kho đồ** (`toggle_inventory`) instead of sending `OPEN_INVENTORY` to the Compose tray. Place still goes through Kotlin (`PLACE_FURNITURE` → `edit.mode` + pending ghost). The editor HUD tray still fills from `edit.mode.inventory` | DONE (box) | `furniture_editor.gd`, `test_editor_flow.gd` |
+| V22-26 | Speech bubble closes when the shop, Kho đồ, or style panel opens (`hide_asa_speech`) | DONE (box) | `main.gd`, `room_hud.gd`, `test_room_hud.gd` |
+| V22-27 | P1-05 L-sofa r3: `sofa_long_lavender` `seatNudgePx` r3 10,58 → -16,50 (sit offset -16, 44). She now sits on the chaise, not the short right section. r2 unchanged (44, 28). 1-tile overflow eased with code nudges on `chair_cushion_pink` r2/r3, plus new nudges on `chair_desk_lavender` and `armchair_peach` r3. Residual hair/skirt spill on 1-tile chairs is inherent without a backrest overlay (no new Asa art) | DONE (box) | `manifest.json`, `test_asa_art_nits.gd`, `AsaHomeManifestParityTest.kt`, `vc22_sit_*` |
+| V22-28 | D-09 Compose hub goldens (`AsaHomeHubGoldenTest`): houses, shop, inventory empty/populated, projects, styles, error, notice — light and dark — plus houses at large text. Recorded locally with Roborazzi; listed in `scripts/required-tests.txt`. D-08 already decided (tab Nhà, no pre-warm, prices = `ASAHOME_PRICES.md`). P1-09 pajama sit/read/sleep marked done in the roadmap | DONE (box) | `AsaHomeHubGoldenTest.kt`, `androidApp/src/test/screenshots/asahome_hub_*.png` |
+
+| V22-29 | PCK re-exported (5,799,876 bytes, sha256 `f2ca2072…d880a6`). Pack does **not** include unapproved office-work art. Engine **1067 / 0**, Kotlin AsaHome host **17 classes, 108 / 0**, plus 4 hub golden methods (17 screenshots). Previews `/workspace/asahome-int-preview/vc22_sit_*`. No new Asa character art shipped, no APK | DONE (box) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
+
 
 ## Not done / open
 
@@ -170,8 +177,8 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | D-05 | Asa outfit in `scene.load.asa.outfit` | DONE vc21 (schedule-driven, office art, live SET_OUTFIT). Device pending next APK |
 | D-06 | Live wall/floor while the room is open | DONE vc21 (V21-09: `APPLY_STYLE` → revision bump → `scene.load`). Device pending next APK |
 | D-07 | Starter furniture grant | DONE (ADR-016, F1-02, seven items). Paid houses get default furniture (V21-09, `DefaultHouseFurnishing`) |
-| D-08 | House prices (Q3), entry placement (Q4), asset policy (Q5) | waiting for user |
-| D-09 | Compose golden/UI tests for the hub | NOT DONE |
+| D-08 | House prices (Q3), entry placement (Q4), asset policy (Q5) | DONE — entry is the bottom-nav tab **Nhà** (V21-23, no pre-warm of `:asahome`); prices are the defaults in `docs/asahome/ASAHOME_PRICES.md` (already wired as `AsaHomePrices`). Asset policy unchanged: Asa/furniture art goes through Asset → Reviewer → user approval before shipping. |
+| D-09 | Compose golden/UI tests for the hub | DONE — `AsaHomeHubGoldenTest` (houses/shop/inventory/projects/styles/error/notice, light+dark, plus houses large text). Compact set, not a full Wp5 matrix. |
 | D-10 | Godot ON by default | proposal |
 
 Remaining feature work, effort and order: `docs/asahome/ROADMAP_vc22.md` (current) and `docs/asahome/GAP_vc21.md`.

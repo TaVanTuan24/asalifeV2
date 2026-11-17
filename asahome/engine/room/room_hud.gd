@@ -418,6 +418,9 @@ func _toggle_style_panel() -> void:
 	style_panel.visible = _style_open
 	if _style_open:
 		_rebuild_styles()
+		var host = get_parent()
+		if host != null and host.has_method("hide_asa_speech"):
+			host.hide_asa_speech()
 
 func _rebuild_rooms() -> void:
 	for c in room_bar.get_children():

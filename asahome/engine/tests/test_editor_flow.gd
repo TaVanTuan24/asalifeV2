@@ -153,8 +153,12 @@ func run(t) -> void:
 	room.handle_tap(c)
 	t.check(s.ghost["pos"] == before, "tap through a button does not move the ghost")
 	ed.hud.btn_add.pressed.emit()
+	await t.process_frame
+	t.check(main.room_shop.is_inventory_open() and main.room_shop.title_label.text == "Kho đồ", "+ Thêm đồ opens the in-engine Kho đồ")
 	var ui := _last("event.ui")
-	t.check(not ui.is_empty() and ui["payload"]["action"] == "OPEN_INVENTORY", "+ Add -> event.ui OPEN_INVENTORY")
+	t.check(ui.is_empty() or str(ui.get("payload", {}).get("action", "")) != "OPEN_INVENTORY", "+ Thêm đồ does not send OPEN_INVENTORY: %s" % str(ui))
+	main.room_shop.close()
+	await t.process_frame
 	_push("edit.mode", {"enabled": false})
 	t.check(not s.enabled and not s.has_ghost() and not ed.hud.actions_visible() and ed.hud.btn_toggle.text == ed.hud.strings.t("edit"), "edit.mode enabled:false exits")
 	var seen_modes := []

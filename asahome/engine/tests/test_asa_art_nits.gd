@@ -59,6 +59,10 @@ func run(t) -> void:
 	t.check(_pose() and asa.depth_bias() == 1, "long sofa r2 (facing W) uses sitBias +1, not the W default -1")
 	t.check(asa.sit_offset().x == 44.0 and asa.sit_offset().y == 28.0, "long sofa r2 nudge: %s" % str(asa.sit_offset()))
 
+	_load("sofa_long_lavender", 2, 2, 3)
+	t.check(_pose() and asa.depth_bias() == 1, "long sofa r3 (facing N) uses sitBias +1")
+	t.check(asa.sit_offset().x == -16.0 and asa.sit_offset().y == 44.0, "long sofa r3 nudge: %s" % str(asa.sit_offset()))
+
 	_load("sofa_corner_peach", 2, 2, 2)
 	t.check(_pose() and asa.depth_bias() == 1, "corner sofa r2 sitBias +1")
 	t.check(asa.sit_offset().y > 0.0, "corner sofa r2 downward nudge: %s" % str(asa.sit_offset()))

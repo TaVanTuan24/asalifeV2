@@ -54,7 +54,11 @@ func setup(p_main: AsaHomeMain) -> void:
 	hud.cancel_pressed.connect(func(): session.cancel())
 	hud.remove_pressed.connect(func(): session.remove_selected())
 	hud.toggle_pressed.connect(toggle_edit)
-	hud.add_pressed.connect(func(): main.send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	hud.add_pressed.connect(func():
+		# Stay in the room: open the in-engine Kho đồ. Place still goes through Kotlin (PLACE_FURNITURE).
+		if main != null and main.has_method("toggle_inventory"):
+			main.toggle_inventory()
+	)
 	hud.inventory_picked.connect(func(fid: String): session.begin_place(fid))
 	main.edit_mode_changed.connect(func(p: Dictionary): session.apply_edit_mode(p))
 	main.request_result.connect(_on_result)

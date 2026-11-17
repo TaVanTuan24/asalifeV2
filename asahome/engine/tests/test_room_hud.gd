@@ -51,15 +51,32 @@ func run(t) -> void:
 	t.check(ok, "HUD buttons do not overlap 'Sắp xếp'")
 	t.check(hud.blocks(hud.btn_shop.get_global_rect().get_center()), "HUD blocks room input on its buttons")
 
+	var ctl = main.room.asa_layer.get_node_or_null("AsaController")
+	if ctl != null and ctl.speech != null:
+		ctl.speech.say("Xin chào", ctl.asa)
+		t.check(ctl.speech.is_showing(), "speech bubble is visible before the shop")
 	hud.btn_shop.pressed.emit()
 	await t.process_frame
 	t.check(main.room_shop.is_open() and main.room_shop.title_label.text == "Cửa hàng", "Cửa hàng opens the in-room shop, does not leave")
+	t.check(ctl == null or ctl.speech == null or not ctl.speech.is_showing(), "opening the shop closes the speech bubble")
 	t.check(main.room_shop.list.get_child_count() >= 3, "shop lists demo items: %d" % main.room_shop.list.get_child_count())
 	t.check(_ui_actions() == [], "opening the shop does not send OPEN_SHOP: %s" % str(_ui_actions()))
 	hud.btn_inventory.pressed.emit()
 	await t.process_frame
 	t.check(main.room_shop.is_inventory_open() and main.room_shop.title_label.text == "Kho đồ", "Kho đồ opens the in-room inventory")
 	t.check(_ui_actions() == [], "opening inventory does not send OPEN_INVENTORY: %s" % str(_ui_actions()))
+	# Style panel also dismisses the bubble.
+	main.room_shop.close()
+	await t.process_frame
+	if ctl != null and ctl.speech != null:
+		ctl.speech.say("Xin chào", ctl.asa)
+		t.check(ctl.speech.is_showing(), "speech bubble is visible before Trang trí")
+	if not hud.style_panel.visible:
+		hud._toggle_style_panel()
+	await t.process_frame
+	t.check(ctl == null or ctl.speech == null or not ctl.speech.is_showing(), "opening Trang trí closes the speech bubble")
+	if hud.style_panel.visible:
+		hud._toggle_style_panel()
 	hud.btn_back.pressed.emit()
 	t.check(_ui_actions() == ["EXIT"], "event.ui actions: %s" % str(_ui_actions()))
 	t.check(hud.btn_coins.visible == hud.debug_enabled(), "+coins button follows debug flag")

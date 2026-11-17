@@ -53,7 +53,7 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 | P1-06 | Affection/mood nhẹ (tăng khi thăm, chạm, đặt cây) — hiện HUD, cap ngày | M | React art optional |
 | P1-07 | Achievement / “bộ sưu tập” đơn giản (đủ BED+SEAT+PLANT+LIGHT, mua nhà 2, streak 3 ngày) | M | Không |
 | P1-08 | Project/mua nhà hiện badge trong phòng (không chỉ hub Compose) | M | Không |
-| P1-09 | Pajama sit — **chỉ sau khi user duyệt** (ghi chú cũ: pack đã vẽ, chờ duyệt) | S integrate | Chờ duyệt |
+| P1-09 | Pajama sit / read / sleep | **Xong** (V21-18, approved 2026-11-17 16:38 +07) | Không (đã tích hợp) |
 
 ### P2 — sau, hoặc tốn hơn một ngày
 
@@ -85,10 +85,10 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 1. P0-01 … P0-05 (engine, không art, không migration) — **xong** (V22-01…06).
 2. P0-06 + P0-07 (Kotlin authoritative, ledger idempotent, quest nhẹ) — **xong** (V22-07/08).
 3. P1-06/07/08 (affection, achievement, badge dự án) — **xong** (V22-11). P1-05 L-sofa r2 — **xong** (V22-15, `seatNudgePx` 44,34). Engine đã sẵn one-shot wave/react và office sleep, fallback khi chưa có art (V22-12).
-4. Chờ art: P1-01…04 rồi mới integrate (danh sách mục 3 không đổi).
+4. Chờ art: P1-01…04 rồi mới integrate. P1-09 đã xong, không còn chờ duyệt.
 5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 ổn.
 
-Cập nhật 17/11/2026 (Asia/Bangkok), chunk 4 @ feature/asahome: shafts day/dusk visible, room-switch fade, shop+inventory UX, outdoor rain, motion GIFs, 16:9 / 20:9 self-review (V22-19…23). Chờ art P1-01…04 / P1-09 không đổi. APK + P0-08 chỉ khi user yêu cầu.
+Cập nhật 17/11/2026 (Asia/Bangkok), chunk 5 @ feature/asahome: editor “+ Thêm đồ” → Kho đồ in-engine (Kotlin vẫn authoritative), đóng bubble khi mở shop/style, L-sofa r3 + nudges ghế 1 ô, D-09 hub goldens, D-08 ghi nhận đã chốt (V22-25…28). P1-09 pajama sit/read/sleep đã duyệt và tích hợp (V21-18). Chờ art: P1-01 office work (pack sẵn, chưa duyệt — patch local, chưa ship vào app/PCK), P1-02 office sleep, P1-03 wave, P1-04 react. APK + P0-08 chỉ khi user yêu cầu.
 
 ## 5. Ghi chú ràng buộc
 

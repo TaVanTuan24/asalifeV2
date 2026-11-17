@@ -133,6 +133,7 @@ func _ready() -> void:
 			room_ambient._rebuild_glows()
 		if room_life != null:
 			room_life.rebuild())
+	room_hud.style_toggle_pressed.connect(func(): hide_asa_speech())
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
 	room_hud.room_pressed.connect(func(room_id):
@@ -379,7 +380,13 @@ func perf_snapshot() -> Dictionary:
 
 
 ## "Cửa hàng" stays in the room (does not send OPEN_SHOP / leave the engine).
+func hide_asa_speech() -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl != null and ctl.speech != null:
+		ctl.speech.clear()
+
 func toggle_shop() -> void:
+	hide_asa_speech()
 	if room_shop == null:
 		return
 	if room_hud != null:
@@ -389,6 +396,7 @@ func toggle_shop() -> void:
 	room_shop.toggle()
 
 func toggle_inventory() -> void:
+	hide_asa_speech()
 	if room_shop == null:
 		return
 	if room_hud != null:
