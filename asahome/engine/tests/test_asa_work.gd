@@ -99,11 +99,11 @@ func run(t) -> void:
 	room = main.room
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": false})
 
-	# Shipping sheet has no office work clips; work falls back to the office sit clip (default sit).
+	# Shipping sheet has no office work clips; work falls back to the office sit clip (not default sit).
 	var shipped := AsaSpriteSet.load_descriptor()
 	t.check(shipped.ok and shipped.exact_clip("OFFICE", "work", "E").is_empty(), "no shipped office work art")
 	var fb := shipped.clip("OFFICE", "work", "E")
-	t.check(not fb.is_empty() and fb["state"] == "sit" and fb == shipped.clip("DEFAULT", "sit", "E"), "office work falls back to the default sit clip")
+	t.check(not fb.is_empty() and fb["state"] == "sit" and fb == shipped.clip("OFFICE", "sit", "E") and fb != shipped.clip("DEFAULT", "sit", "E"), "office work falls back to the office sit clip")
 	t.check(fb != shipped.clip("OFFICE", "idle", "E"), "work fallback is sit, not office idle")
 
 	_work_set = _placeholder_work_set()

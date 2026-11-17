@@ -7,7 +7,7 @@ import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaOutfit
  * (contract v1, already in the scene API); the engine only draws it. AsaHome follows the same clock /
  * schedule rule as the floating bubble ([io.github.tavantuan24.asalife.domain.overlay.FloatingAsaScheduleAppearance]):
  * pajama in the night and wake-up blocks, office in the work and meal blocks, default otherwise.
- * Sit/read/sleep for pajama and office still use the default clips until those outfits have pose art.
+ * Pajama has its own sit/read/sleep clips; office has its own sit/read clips. Office sleep still uses the default sleep clip. Desk-work falls back to the office sit clip until work art is approved.
  */
 object AsaHomeOutfit {
     const val DEFAULT = "DEFAULT"
