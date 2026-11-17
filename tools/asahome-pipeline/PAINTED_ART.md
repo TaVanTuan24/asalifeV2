@@ -124,3 +124,21 @@ cyan, so sky-blue upholstery is not despilled to magenta.
 Validator + `test_pipeline.py` pass. Contact sheet:
 `/workspace/asahome-painted/preview/contact_sheet_batch1.png`.
 34 furniture items, 10 styles and 5 house thumbnails remain.
+
+## Batch 1 fixes + batch 2 (t262u continuation, 2026-11-17)
+
+Batch 1 rebuild on `asahome_furniture_painted_b.webp`:
+- `chair_cushion_pink` r2 is now a true isometric back (back of the backrest, seat mostly hidden).
+- `bed_bunk_sky` r2 and r3 now have honey-oak ladders. r2 keeps the 180° yaw (headboard back on the right) with the ladder on the near-left; r0's arched rail vs later straight/slatted rails is unchanged.
+
+Batch 2 (10 items) packed to `asahome_furniture_painted_c.webp` (2048×416). Honest aliases: stool, round table and glass coffee table (all four yaws); `table_cloth_pink` and `table_coffee_wood` (180°, r0=r2 / r1=r3). Other items have four distinct yaws.
+
+| id | notes |
+|---|---|
+| bench_cushion_butter | Front r0/r1, back r2/r3, vertical slats consistent. |
+| side_table_drawers | Fronts show two drawers; r2/r3 are plain backs. |
+| bookshelf_wide | r0 is a narrow isometric end with a sliver of books; r1/r3 dressed fronts (r3 has a plant on top; r1 does not); r2 is a solid back. |
+| bookshelf_low | Cabinet construction (solid sides, no corner posts). r3 is close to r1's yaw; r2 is a more empty side-front. |
+| cabinet_tv | r1 has a door; r0 is all open cubbies. r2/r3 are solid backs. |
+
+Validator + `test_pipeline.py` pass. Contact sheets under `/workspace/asahome-painted/preview/`. 24 furniture items, 10 styles and 5 house thumbs remain.
