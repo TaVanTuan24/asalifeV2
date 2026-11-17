@@ -12,9 +12,16 @@ var transport: Object = null
 var sent: Array[String] = []
 
 func attach(t: Object) -> void:
+	detach()
 	transport = t
 	if t != null and t.has_signal("host_message"):
 		t.connect("host_message", _on_host_message)
+
+func detach() -> void:
+	if transport != null and is_instance_valid(transport) and transport.has_signal("host_message"):
+		if transport.is_connected("host_message", _on_host_message):
+			transport.disconnect("host_message", _on_host_message)
+	transport = null
 
 func attach_platform() -> bool:
 	if Engine.has_singleton(SINGLETON):

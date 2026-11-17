@@ -50,6 +50,11 @@ func entry_mark(what: String) -> void:
 func is_app_debug() -> bool:
 	return app_debug or OS.is_debug_build()
 
+func _exit_tree() -> void:
+	# Break the FakeTransport/plugin <-> BridgeClient signal cycle so headless tests exit clean.
+	if client != null:
+		client.detach()
+
 func _ready() -> void:
 	entry_mark("ready")
 	_frame_ms.resize(300)

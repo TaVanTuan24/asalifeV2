@@ -1,5 +1,5 @@
 ## Stand-in for the Android plugin singleton in headless tests.
-extends Object
+extends RefCounted
 
 signal host_message(text: String)
 

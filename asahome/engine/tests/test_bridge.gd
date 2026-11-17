@@ -36,6 +36,6 @@ func _initialize() -> void:
 	var err2 := BridgeProtocol.decode(t.received[3])
 	check(err2["ok"] and err2["env"]["payload"]["code"] == "not_an_object", "rejects malformed json")
 
-	t.free()
+	t = null
 	print("BRIDGE_TEST failures=%d" % failures)
 	quit(1 if failures > 0 else 0)

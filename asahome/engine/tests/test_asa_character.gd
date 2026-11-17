@@ -355,4 +355,4 @@ func run(t) -> void:
 	main.get_tree().paused = false
 	main.queue_free()
 	await t.process_frame
-	tr.free()
+	tr = null

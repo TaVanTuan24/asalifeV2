@@ -138,7 +138,7 @@ func run(t) -> void:
 	await t.process_frame
 	var tapped := [Vector2i(-9, -9), ""]
 	room.tile_tapped.connect(func(tile, _p): tapped[0] = tile)
-	room.placement_tapped.connect(func(id, _tile): tapped[1] = id)
+	room.placement_tapped.connect(func(id, _tile, _vp=Vector2.ZERO): tapped[1] = id)
 	room.handle_tap(room.tile_to_viewport(Vector2i(6, 5)))
 	t.check(tapped[0] == Vector2i(6, 5) and tapped[1] == "p-round", "tap on tile (6,5) -> tile_tapped + placement_tapped(p-round): %s %s" % [str(tapped[0]), tapped[1]])
 	var ok_tiles := true
@@ -173,4 +173,4 @@ func run(t) -> void:
 
 	main.queue_free()
 	await t.process_frame
-	tr.free()
+	tr = null

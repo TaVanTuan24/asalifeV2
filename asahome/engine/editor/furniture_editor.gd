@@ -58,7 +58,7 @@ func setup(p_main: AsaHomeMain) -> void:
 	room.pointer_pressed.connect(_on_pointer_pressed)
 	room.pointer_dragged.connect(_on_pointer_dragged)
 	room.pointer_released.connect(_on_pointer_released)
-	room.placement_tapped.connect(func(pid: String, _t: Vector2i): _tapped_pid = pid)
+	room.placement_tapped.connect(func(pid: String, _t: Vector2i, _vp := Vector2.ZERO): _tapped_pid = pid)
 	room.tile_tapped.connect(_on_tile_tapped)
 	_refresh_hud()
 

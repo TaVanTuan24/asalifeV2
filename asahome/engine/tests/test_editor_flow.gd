@@ -175,4 +175,4 @@ func run(t) -> void:
 
 	main.queue_free()
 	await t.process_frame
-	tr.free()
+	tr = null
