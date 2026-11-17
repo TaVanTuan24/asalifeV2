@@ -48,8 +48,22 @@ open class AsaLifeApplication : Application() {
 
     protected open fun createContainer(): AndroidAppContainer = AndroidAppContainer(this)
 
+    private fun isMainProcess(): Boolean {
+        val name = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrNull()
+        }
+        // Secondary processes are named "<package>:<suffix>".
+        return name == null || !name.contains(':')
+    }
+
     override fun onCreate() {
         super.onCreate()
+        // Engine-only processes (":asahome" Godot host, Godot's ":phoenix" helper) must not
+        // open Room, schedule alarms or start WorkManager; only the main process owns app data.
+        if (!isMainProcess()) return
+        io.github.tavantuan24.asalife.asahome.AsaHomeEngineEntry.install(this)
         installWorkManager()
         if (!deviceUserUnlocked()) return
         Handler(Looper.getMainLooper()).post { startUnlockedWork() }
@@ -82,6 +96,8 @@ open class AsaLifeApplication : Application() {
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
+        // AsaHome: bundled catalog + free Starter Room (idempotent, never touches the wallet).
+        appScope.launch { runCatching { container.asaHome?.ensureReady() } }
     }
 
     suspend fun publishReschedule() {

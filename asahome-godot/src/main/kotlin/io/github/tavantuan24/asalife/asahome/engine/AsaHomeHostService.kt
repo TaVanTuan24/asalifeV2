@@ -1,0 +1,101 @@
+package io.github.tavantuan24.asalife.asahome.engine
+
+import android.app.Service
+import android.content.Intent
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Main-process end of the bridge. The engine process binds here; every engine
+ * message is decoded, handed to [handlerFactory] and the replies are sent back.
+ */
+class AsaHomeHostService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var engine: Messenger? = null
+    private lateinit var handler: AsaHomeHostHandler
+    private val ordered = Mutex()
+
+    private val incoming = Messenger(
+        object : Handler(Looper.getMainLooper()) {
+            override fun handleMessage(msg: Message) {
+                when (msg.what) {
+                    BridgeIpc.MSG_REGISTER -> engine = msg.replyTo
+                    BridgeIpc.MSG_ENVELOPE -> BridgeIpc.jsonOf(msg)?.let(::onEngineJson)
+                }
+            }
+        },
+    )
+
+    override fun onCreate() {
+        super.onCreate()
+        // The app installs the real handler (AsaHomeEngineEntry). Without it the engine gets no
+        // scene and stays on its empty state; nothing is ever written.
+        handler = handlerFactory?.invoke(this) ?: AsaHomeHostHandler { envelope ->
+            Log.w(TAG, "no host handler installed; ignoring ${envelope.type}")
+            emptyList()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder = incoming.binder
+
+    private fun onEngineJson(json: String) {
+        when (val decoded = BridgeEnvelope.decode(json)) {
+            is DecodeResult.Rejected -> Log.w(TAG, "rejected engine message: ${decoded.code}")
+            // One engine message at a time, in arrival order, so replies (request.result → scene.patch)
+            // never interleave with a later request or resync.
+            is DecodeResult.Ok -> scope.launch {
+                ordered.withLock {
+                    Log.i(TAG, "engine -> ${decoded.envelope.type}")
+                    val t0 = android.os.SystemClock.elapsedRealtime()
+                    val replies = handler.onEngineMessage(decoded.envelope)
+                    if (decoded.envelope.type == "engine.ready") {
+                        Log.i(AsaHomeEntryTrace.TAG, "host built ${replies.map { it.type }} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+                    }
+                    replies.forEach { send(it) }
+                }
+            }
+        }
+    }
+
+    /** Unsolicited host → engine message (e.g. SET_OUTFIT when the schedule block changes). */
+    fun pushToEngine(envelope: BridgeEnvelope): Boolean = send(envelope)
+
+    /** Work tied to this service's lifetime (cancelled in [onDestroy]). */
+    fun launchOnHost(block: suspend () -> Unit) = scope.launch { block() }
+
+    private fun send(envelope: BridgeEnvelope): Boolean {
+        val target = engine ?: return false
+        return try {
+            target.send(BridgeIpc.envelope(envelope.encode()))
+            true
+        } catch (_: RemoteException) {
+            engine = null
+            false
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val TAG = "AsaHomeHost"
+
+        /** Set by the app (main process) to supply the real handler (AsaHomeHostSession on Room). */
+        @Volatile
+        var handlerFactory: ((AsaHomeHostService) -> AsaHomeHostHandler)? = null
+    }
+}

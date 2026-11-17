@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same colour as the AsaHome room background (main.tscn Background, boot_splash/bg_color). -->
+    <color name="asahome_room_bg">#FFF0F5</color>
+</resources>

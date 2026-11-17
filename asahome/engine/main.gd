@@ -1,0 +1,356 @@
+## AsaHome root: routes bridge messages (contract v1) to the room/editor/Asa layers.
+## Kotlin is authoritative: this script only applies scene.load / scene.patch and sends request.*.
+class_name AsaHomeMain
+extends Node2D
+
+signal host_hello(payload: Dictionary)
+signal edit_mode_changed(payload: Dictionary)
+signal request_result(payload: Dictionary)
+signal asa_command(payload: Dictionary)
+signal lifecycle_changed(state: String)
+
+const HANDLED := ["host.hello", "host.ping", "scene.load", "scene.patch", "request.result",
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result"]
+
+var client := BridgeClient.new()
+var state := HomeSceneState.new()
+var reduced_motion := false
+var paused := false
+var hello := {}
+
+@onready var room: AsaRoom = $Room
+@onready var camera: IsoCamera = $Camera
+@onready var hud_label: Label = $HUD/Label
+
+var _frame_ms := PackedFloat32Array()
+var _frame_i := 0
+var _perf_t := 0.0
+var _fps_frames := 0
+var _fps_t := 0.0
+var _last_fps := 0
+var _crypto := Crypto.new()
+var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
+var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
+var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
+var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
+var room_ambient: RoomAmbient = null # day/night tint + lamp glow
+var coins := -1                      # read-only display value from the host (ADR-016)
+var _was_paused := false
+var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
+var app_debug := false               # host.hello appDebug (Kotlin BuildConfig.DEBUG)
+
+## Entry profiling (vc19): a handful of timestamped lines on the first entry only, so a device
+## logcat (tag "godot") shows where the engine side spends the time. ms since engine start.
+func entry_mark(what: String) -> void:
+	if _entry_marks >= 12:
+		return
+	_entry_marks += 1
+	print("ASAHOME_ENTRY %s t=%d ms" % [what, Time.get_ticks_msec()])
+
+func is_app_debug() -> bool:
+	return app_debug or OS.is_debug_build()
+
+func _exit_tree() -> void:
+	# Break the FakeTransport/plugin <-> BridgeClient signal cycle so headless tests exit clean.
+	if client != null:
+		client.detach()
+
+func _ready() -> void:
+	entry_mark("ready")
+	_frame_ms.resize(300)
+	room.camera = camera
+	camera.room = room
+	room.assets.load_manifest()
+	entry_mark("manifest")
+	camera.fit_to(Iso.room_bounds(room.size))
+	editor = FurnitureEditor.new()
+	room.editor_overlay.add_child(editor)
+	editor.setup(self)
+	room.process_mode = Node.PROCESS_MODE_PAUSABLE
+	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	hud_label.visible = false  # replaced by RoomHud.fps_label (debug builds)
+	entry_cover = EntryCover.new()
+	entry_cover.name = "EntryCover"
+	add_child(entry_cover)
+	room_hud = RoomHud.new()
+	room_hud.name = "RoomHud"
+	add_child(room_hud)
+	room_hud.back_pressed.connect(request_exit)
+	room_hud.shop_pressed.connect(toggle_shop)
+	room_hud.inventory_pressed.connect(func():
+		if room_shop != null:
+			room_shop.close()
+		send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	room_shop = RoomShop.new()
+	room_shop.name = "RoomShop"
+	add_child(room_shop)
+	room_shop.buy_pressed.connect(request_buy_furniture)
+	room_shop.closed.connect(func(): pass)
+	room_ambient = RoomAmbient.new()
+	room_ambient.name = "RoomAmbient"
+	room_ambient.room = room
+	add_child(room_ambient)
+	room.scene_loaded.connect(func(_h, _r):
+		if room_ambient != null:
+			room_ambient.room = room
+			room_ambient._rebuild_glows())
+	room.scene_patched.connect(func(_r, _u, _x):
+		if room_ambient != null:
+			room_ambient._rebuild_glows())
+	room_hud.outfit_pressed.connect(debug_cycle_outfit)
+	room_hud.coins_pressed.connect(debug_grant_coins)
+	room_hud.room_pressed.connect(func(room_id): send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
+	room_hud.style_pressed.connect(func(style_id): send_event("event.ui", {"action": "APPLY_STYLE", "styleId": style_id}))
+	get_viewport().size_changed.connect(apply_screen_layout)
+	apply_screen_layout()
+	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	entry_mark("asa")
+	client.message.connect(handle_message)
+	var on_android := client.attach_platform()
+	client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_READY, {
+		"engine": "godot",
+		"engineVersion": Engine.get_version_info()["string"],
+		"platformBridge": on_android,
+	}))
+	entry_mark("engine_ready_sent")
+
+## Entry point for every decoded host envelope (also used directly by tests).
+func handle_message(env: Dictionary) -> void:
+	var t: String = env["type"]
+	var p: Dictionary = env["payload"]
+	if is_app_debug():
+		print("ASAHOME host -> ", t)
+	match t:
+		"host.ping":
+			pass  # answered by BridgeClient
+		"host.hello":
+			entry_mark("hello_received")
+			hello = p
+			reduced_motion = bool(p.get("reducedMotion", false))
+			camera.reduced_motion = reduced_motion
+			entry_cover.reduced_motion = reduced_motion
+			if room_ambient != null:
+				room_ambient.reduced_motion = reduced_motion
+			app_debug = bool(p.get("appDebug", false))
+			room_hud.set_app_debug(app_debug)
+			var loc := str(p.get("locale", "vi"))
+			room_hud.set_locale(loc)
+			room_shop.set_locale(loc)
+			_take_coins(p)
+			host_hello.emit(p)
+		"scene.load":
+			_on_scene_load(env)
+		"scene.patch":
+			_on_scene_patch(p)
+		"request.result":
+			request_result.emit(p)
+		"edit.mode":
+			edit_mode_changed.emit(p)
+		"asa.command":
+			asa_command.emit(p)
+		"app.lifecycle":
+			set_lifecycle(str(p.get("state", "")))
+		"camera.set":
+			camera.apply_camera_set(p)
+		"shop.result":
+			_on_shop_result(p)
+		_:
+			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
+
+func _on_scene_load(env: Dictionary) -> void:
+	entry_mark("scene_load_received")
+	var res := state.apply_load(env["payload"])
+	if res != HomeSceneState.OK_:
+		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
+		return
+	room.rebuild(state)
+	entry_mark("scene_built")
+	_take_coins(env["payload"])
+	_take_rooms_and_styles(env["payload"])
+	entry_cover.reveal()
+	if _entry_marks < 12:
+		RenderingServer.frame_post_draw.connect(func(): entry_mark("first_room_frame"), CONNECT_ONE_SHOT)
+	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
+	room.scene_loaded.emit(state.house_id, state.revision)
+	room.layout_changed.emit()
+	_take_ambient(env["payload"])
+
+func _on_scene_patch(p: Dictionary) -> void:
+	var res := state.apply_patch(p)
+	if res == HomeSceneState.STALE:
+		client.send(BridgeProtocol.make("request.resync", {"reason": "revision_gap"}))
+		return
+	if res != HomeSceneState.OK_:
+		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.patch"}))
+		client.send(BridgeProtocol.make("request.resync", {"reason": "invalid_patch"}))
+		return
+	room.apply_patch_nodes(p.get("upserts", []), p.get("removals", []))
+	room.scene_patched.emit(state.revision, p.get("upserts", []), p.get("removals", []))
+	room.layout_changed.emit()
+
+## Landscape columns / portrait rows for the HUDs, camera keep-out insets, safe area (cutout).
+var layout: ScreenLayout = null
+
+func apply_screen_layout() -> void:
+	var safe := ScreenLayout.current_safe_insets(get_viewport())
+	layout = ScreenLayout.make(get_viewport().get_visible_rect().size, safe[0], safe[1])
+	room_hud.apply_layout(layout)
+	if room_shop != null:
+		room_shop.apply_layout(layout)
+	if room_ambient != null:
+		room_ambient.apply_layout(layout)
+	if editor != null:
+		editor.hud.apply_layout(layout)
+	camera.inset_lt = layout.camera_inset_lt()
+	camera.inset_rb = layout.camera_inset_rb()
+	camera._refit()
+
+func _take_coins(p: Dictionary) -> void:
+	if p.has("coins"):
+		coins = int(p["coins"])
+		room_hud.set_coins(coins)
+		if room_shop != null:
+			room_shop.set_coins(coins)
+
+func _take_rooms_and_styles(p: Dictionary) -> void:
+	room_hud.set_rooms(p.get("rooms", []), str(p.get("activeRoomId", "")))
+	room_hud.set_styles(p.get("styles", []))
+	if room_shop != null:
+		room_shop.set_items(p.get("shop", []))
+
+func _take_ambient(p: Dictionary) -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl != null:
+		ctl.apply_ambient(p)
+	elif room_ambient != null:
+		var hour := int(p.get("clockHour", -1))
+		var lighting := str(p.get("lighting", "")).to_upper()
+		if lighting == "" and hour >= 0:
+			lighting = RoomAmbient.lighting_of(hour)
+		if lighting != "":
+			room_ambient.set_lighting(lighting)
+
+## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
+func request_exit() -> void:
+	send_event("event.ui", {"action": "EXIT"})
+	if OS.has_feature("android"):
+		get_tree().quit.call_deferred()
+
+func set_lifecycle(s: String) -> void:
+	match s:
+		"PAUSED":
+			_was_paused = true
+			paused = true
+			get_tree().paused = true
+			OS.low_processor_usage_mode = true
+		"RESUMED":
+			paused = false
+			get_tree().paused = false
+			OS.low_processor_usage_mode = false
+			if _was_paused and client.transport != null:
+				# back from the AsaLife shop: refresh balance, inventory and layout from Kotlin
+				client.send(BridgeProtocol.make("request.resync", {"reason": "resumed"}))
+			_was_paused = false
+		"LOW_MEMORY":
+			pass  # atlases are shared resources; nothing cached beyond them
+	lifecycle_changed.emit(s)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		set_lifecycle("PAUSED")
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		set_lifecycle("RESUMED")
+
+# ---------------------------------------------------------------- outgoing
+
+## request.place|move|remove: fills operationId (UUID v4) and baseRevision. Returns operationId.
+func send_request(type: String, payload: Dictionary) -> String:
+	var p := payload.duplicate()
+	if not p.has("operationId"):
+		p["operationId"] = uuid_v4()
+	if type != "request.resync" and not p.has("baseRevision"):
+		p["baseRevision"] = state.revision
+	client.send(BridgeProtocol.make(type, p))
+	return str(p.get("operationId", ""))
+
+func send_event(type: String, payload: Dictionary) -> void:
+	client.send(BridgeProtocol.make(type, payload))
+
+func uuid_v4() -> String:
+	var b := _crypto.generate_random_bytes(16)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
+
+# ---------------------------------------------------------------- perf
+
+func _process(delta: float) -> void:
+	if paused:
+		return
+	_frame_ms[_frame_i % _frame_ms.size()] = delta * 1000.0
+	_frame_i += 1
+	_fps_frames += 1
+	_fps_t += delta
+	if _fps_t >= 1.0:
+		_last_fps = _fps_frames
+		_fps_frames = 0
+		_fps_t = 0.0
+		room_hud.set_fps(_last_fps, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	_perf_t += delta
+	if _perf_t >= 5.0 and is_app_debug() and client.transport != null:
+		_perf_t = 0.0
+		send_event("event.perf", perf_snapshot())
+
+func perf_snapshot() -> Dictionary:
+	var n := mini(_frame_i, _frame_ms.size())
+	var arr := _frame_ms.slice(0, n)
+	arr.sort()
+	var p95 := arr[int(n * 0.95)] if n > 0 else 0.0
+	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
+		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
+
+
+## "Cửa hàng" stays in the room (does not send OPEN_SHOP / leave the engine).
+func toggle_shop() -> void:
+	if room_shop == null:
+		return
+	if room_hud != null:
+		room_hud.close_style_panel()
+	room_shop.toggle()
+
+## Ask Kotlin to buy one copy. Purchases go through BuyFurnitureUseCase (wallet + inventory).
+func request_buy_furniture(furniture_id: String) -> void:
+	if furniture_id == "":
+		return
+	send_event("event.ui", {"action": "BUY_FURNITURE", "furnitureId": furniture_id, "quantity": 1, "operationId": uuid_v4()})
+
+func _on_shop_result(p: Dictionary) -> void:
+	if room_shop == null:
+		return
+	if bool(p.get("accepted", false)):
+		room_shop.close()
+	else:
+		room_shop.toast(str(p.get("reason", "invalid_operation")))
+		if p.has("coins"):
+			_take_coins(p)
+
+## App-debug only (RoomHud "Đổi đồ (debug)"): cycle Asa's outfit DEFAULT -> PAJAMA -> OFFICE -> DEFAULT
+## locally to preview the art. Gated by host.hello appDebug (Kotlin BuildConfig.DEBUG) or OS.is_debug_build()
+## in the editor. Not persisted and not sent to Kotlin; the next scene.load restores Kotlin's outfit.
+func debug_cycle_outfit() -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl == null or not is_app_debug():
+		return
+	var cur := str(ctl.asa.outfit)
+	var nxt := "PAJAMA" if cur == "DEFAULT" else ("OFFICE" if cur == "PAJAMA" else "DEFAULT")
+	ctl.asa.set_outfit(nxt)
+
+## App-debug only (RoomHud "+500 xu (debug)"): ask Kotlin to credit the wallet. Kotlin
+## refuses the grant unless host.hello appDebug is true, then replies with scene.load so
+## the HUD balance refreshes. Gated here too so a release pack never sends the event.
+func debug_grant_coins() -> void:
+	if not is_app_debug():
+		return
+	send_event("event.ui", {"action": "DEBUG_GRANT_COINS"})

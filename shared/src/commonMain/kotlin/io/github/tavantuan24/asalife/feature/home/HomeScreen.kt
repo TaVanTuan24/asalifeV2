@@ -92,6 +92,7 @@ import io.github.tavantuan24.asalife.resources.wp3_schedule_error
 import io.github.tavantuan24.asalife.resources.wp3_schedule_loading
 import io.github.tavantuan24.asalife.resources.wp3_schedule_next
 import io.github.tavantuan24.asalife.resources.wp3_schedule_now
+import io.github.tavantuan24.asalife.resources.asahome_menu
 import io.github.tavantuan24.asalife.resources.wp3_settings
 import io.github.tavantuan24.asalife.resources.wp3_suggestion
 import io.github.tavantuan24.asalife.resources.wp3_tab_schedule
@@ -120,6 +121,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenInventory: () -> Unit = {},
     onOpenSchedule: () -> Unit = {},
+    /** Temporary AsaHome entry (header button next to Settings); null hides it. Entry placement is pending a user decision. */
+    onOpenAsaHome: (() -> Unit)? = null,
     onTapAsa: () -> Unit = {},
     character: AsaPresentationState? = null,
     motionAllowed: Boolean = true,
@@ -169,6 +172,7 @@ fun HomeScreen(
             onOpenAlarms = onOpenAlarms,
             onOpenSettings = onOpenSettings,
             onOpenSchedule = onOpenSchedule,
+            onOpenAsaHome = onOpenAsaHome,
             onTapAsa = onTapAsa,
             character = character,
             motionAllowed = motionAllowed,
@@ -216,6 +220,7 @@ private fun HomeContent(
     onOpenAlarms: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSchedule: () -> Unit,
+    onOpenAsaHome: (() -> Unit)?,
     onTapAsa: () -> Unit,
     character: AsaPresentationState?,
     motionAllowed: Boolean,
@@ -275,7 +280,7 @@ private fun HomeContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(AsaSpacing.md).testTag("home_scroll"),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
-            HomeHeader(state, onOpenSettings)
+            HomeHeader(state, onOpenSettings, onOpenAsaHome)
             if (compact) {
                 TaskBlock(questsState, onCompleteQuest, onRetryQuests, onOpenCorner)
                 UtilityBlock(summaryState, onOpenAlarms, onOpenSchedule, onRetryAlarmSummary, onRetryScheduleSummary)
@@ -314,7 +319,7 @@ private fun HomeContent(
 }
 
 @Composable
-private fun HomeHeader(state: HomeUiState.Content, onOpenSettings: () -> Unit) {
+private fun HomeHeader(state: HomeUiState.Content, onOpenSettings: () -> Unit, onOpenAsaHome: (() -> Unit)? = null) {
     val greeting = if (state.profile.nameProvided && state.profile.displayName.isNotBlank()) {
         stringResource(Res.string.wp3_greeting_named, state.profile.displayName)
     } else {
@@ -327,6 +332,13 @@ private fun HomeHeader(state: HomeUiState.Content, onOpenSettings: () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f).testTag("home_greeting").semantics { heading() },
         )
+        if (onOpenAsaHome != null) {
+            AsaSecondaryButton(
+                label = stringResource(Res.string.asahome_menu),
+                onClick = onOpenAsaHome,
+                modifier = Modifier.testTag("open_asahome"),
+            )
+        }
         AsaSecondaryButton(
             label = stringResource(Res.string.wp3_settings),
             onClick = onOpenSettings,

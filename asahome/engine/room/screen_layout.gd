@@ -1,0 +1,54 @@
+## Screen layout for the room view (vc18: AsaHome runs in sensorLandscape on phones).
+## All values are viewport (canvas) units. Landscape: a left column for navigation (‹ Về, Cửa hàng,
+## Kho đồ, Số dư, FPS) and a right column for the furniture editor; the camera fits the room in the
+## space between them. Portrait (desktop previews, tablets that ignore the lock): top row + bottom bar.
+## Safe-area insets (display cutout, gesture bar) are added on every side.
+class_name ScreenLayout
+extends RefCounted
+
+const PAD := 16.0
+const LEFT_W := 200.0      # navigation column
+const RIGHT_W := 260.0     # editor column
+
+var view := Vector2(1280, 720)
+var landscape := true
+var safe_lt := Vector2.ZERO   # left/top safe inset
+var safe_rb := Vector2.ZERO   # right/bottom safe inset
+
+static func make(p_view: Vector2, p_safe_lt := Vector2.ZERO, p_safe_rb := Vector2.ZERO) -> ScreenLayout:
+	var l := ScreenLayout.new()
+	l.view = p_view
+	l.landscape = p_view.x >= p_view.y
+	l.safe_lt = p_safe_lt
+	l.safe_rb = p_safe_rb
+	return l
+
+## Safe-area insets of the current window in viewport units (zero on desktop/headless).
+static func current_safe_insets(vp: Viewport) -> Array:
+	var none := [Vector2.ZERO, Vector2.ZERO]
+	if not OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return none
+	var win := Vector2(DisplayServer.window_get_size())
+	if win.x <= 0.0 or win.y <= 0.0:
+		return none
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var wpos := Vector2(DisplayServer.window_get_position())
+	var k := vp.get_visible_rect().size / win
+	var lt := (safe.position - wpos).max(Vector2.ZERO) * k
+	var rb := ((wpos + win) - safe.end).max(Vector2.ZERO) * k
+	return [lt, rb]
+
+## Camera keep-out insets: the room is fitted inside view minus these.
+func camera_inset_lt() -> Vector2:
+	if landscape:
+		return safe_lt + Vector2(PAD + LEFT_W + PAD, 0)
+	return safe_lt
+func camera_inset_rb() -> Vector2:
+	if landscape:
+		return safe_rb + Vector2(PAD + RIGHT_W + PAD, 0)
+	return safe_rb
+
+func left_column_x() -> float: return safe_lt.x + PAD
+func top_y() -> float: return safe_lt.y + PAD
+func right_column_x() -> float: return view.x - safe_rb.x - PAD - RIGHT_W
+func bottom_y() -> float: return view.y - safe_rb.y - PAD

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: if the system shows a splash for this activity, it is a plain room-coloured
+         screen (no icon, no Godot branding) that hands over to the identical engine background. -->
+    <style name="AsaHomeEngineTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/asahome_room_bg</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowAnimationStyle">@style/AsaHomeEngineWindowAnimation</item>
+        <item name="android:windowSplashScreenBackground">@color/asahome_room_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/asahome_splash_blank</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/asahome_room_bg</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -26,6 +26,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.Quests
 import io.github.tavantuan24.asalife.app.AsaCorner
+import io.github.tavantuan24.asalife.app.AsaHomeHub
 import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
@@ -56,6 +57,7 @@ class NavigationTest {
     @Test
     fun fourTabs_showVietnameseScreensWithoutDuplicateEntries() {
         waitForHome()
+        composeRule.onNodeWithTag("tab_asahome").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitUntilText("Việc nhỏ hôm nay")
         waitUntilText("Bắt đầu ngày mới")
@@ -125,6 +127,8 @@ class NavigationTest {
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_asahome").assertIsDisplayed()
+        composeRule.onNodeWithText("Nhà").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
     }
 
@@ -279,6 +283,29 @@ class NavigationTest {
             composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, BubbleRoutes.HOME))
         }
         waitForHome()
+    }
+
+
+    @Test
+    fun asaHomeTab_opensTheHub_withoutDuplicating_andHomeButtonStillWorks() {
+        waitForHome()
+        composeRule.onNodeWithTag("open_asahome").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_asahome").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("asahome_hub").assertIsDisplayed()
+        waitUntilText("AsaHome")
+        composeRule.onNodeWithTag("tab_asahome").performClick()
+        assertEquals(1, routeCount<AsaHomeHub>())
+        composeRule.onNodeWithTag("tab_asahome").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_home").performClick()
+        waitForHome()
+        composeRule.onNodeWithTag("open_asahome").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_asahome").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("asahome_hub").assertIsDisplayed()
+        waitUntilText("AsaHome")
+        assertEquals(1, routeCount<AsaHomeHub>())
+        composeRule.onNodeWithTag("tab_asahome").assertIsDisplayed()
     }
 
     private fun applyStatusBar(px: Int) {

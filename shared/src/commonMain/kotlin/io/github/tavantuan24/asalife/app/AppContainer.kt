@@ -106,6 +106,13 @@ class AppContainer(
     val chatOnlineAvailable: Boolean = false,
     val appVersion: String = "",
     val amiVoice: AmiVoiceSettings? = null,
+    /** AsaHome (Room v16 repositories, economy use cases, bridge host). Null in previews/fakes. */
+    val asaHome: io.github.tavantuan24.asalife.asahome.AsaHomeFeature? = null,
+    /**
+     * Opens the Godot AsaHome room (argument: inventory furniture id to place right away, or null).
+     * Null unless the build includes the engine (-Pasahome.godot=true).
+     */
+    val asaHomeLauncher: ((String?) -> Unit)? = null,
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()

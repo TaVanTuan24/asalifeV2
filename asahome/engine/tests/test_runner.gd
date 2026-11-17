@@ -1,0 +1,35 @@
+## Headless test runner for the AsaHome engine.
+## Run: godot --headless --path asahome/engine --script res://tests/test_runner.gd
+## Optional: -- --suite=iso   (run one suite)
+extends SceneTree
+
+const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character", "grid_rules", "grid_parity", "editor_session", "editor_flow", "camera_fit", "room_hud", "asa_art", "screen_layout", "asa_sit", "asset_lazy", "asa_sleep_read", "asa_outfit", "room_shop", "asa_routine", "room_ambient", "asa_art_nits", "asa_work"]
+
+var failures := 0
+var passes := 0
+var current := ""
+
+func check(cond: bool, what: String) -> void:
+	if cond:
+		passes += 1
+		print("PASS [%s] %s" % [current, what])
+	else:
+		failures += 1
+		print("FAIL [%s] %s" % [current, what])
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--suite="):
+			only = a.substr(8)
+	for s in SUITES:
+		if only != "" and s != only:
+			continue
+		current = s
+		var suite = load("res://tests/test_%s.gd" % s).new()
+		await suite.run(self)
+	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
+	quit(1 if failures > 0 else 0)

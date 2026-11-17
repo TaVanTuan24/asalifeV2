@@ -4,7 +4,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
 
-enum class AppTab { Today, SmallTasks, Planner, Corner }
+enum class AppTab { Today, SmallTasks, Planner, AsaHome, Corner }
 
 enum class PlannerSection { Schedule, Alarms }
 
@@ -38,6 +38,7 @@ internal fun NavHostController.openTab(
         AppTab.Today -> destination?.hasRoute<Home>() == true
         AppTab.SmallTasks -> destination?.hasRoute<Quests>() == true
         AppTab.Planner -> destination?.hasRoute<Planner>() == true
+        AppTab.AsaHome -> destination?.hasRoute<AsaHomeHub>() == true
         AppTab.Corner -> destination?.hasRoute<AsaCorner>() == true
     }
     val explicit = plannerSection != null || cornerSection != null || inventoryCategory != null
@@ -46,6 +47,7 @@ internal fun NavHostController.openTab(
         AppTab.Today -> Home
         AppTab.SmallTasks -> Quests
         AppTab.Planner -> Planner
+        AppTab.AsaHome -> AsaHomeHub()
         AppTab.Corner -> AsaCorner
     }
     navigate(route) {

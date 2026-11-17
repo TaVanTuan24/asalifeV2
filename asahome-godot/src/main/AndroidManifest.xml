@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!--
+            Godot cannot be torn down and restarted inside one process (its own
+            GodotActivity kills the process to quit or restart). The engine therefore
+            runs in its own ":asahome" process so leaving AsaHome never touches the
+            main AsaLife process, its Room database or its wallet.
+        -->
+        <activity
+            android:name=".AsaHomeEngineActivity"
+            android:process=":asahome"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|locale|layoutDirection"
+            android:resizeableActivity="false"
+            android:theme="@style/AsaHomeEngineTheme" />
+        <!-- Runs in the main process; Kotlin stays the only writer of app data. -->
+        <service
+            android:name=".AsaHomeHostService"
+            android:exported="false" />
+    </application>
+</manifest>

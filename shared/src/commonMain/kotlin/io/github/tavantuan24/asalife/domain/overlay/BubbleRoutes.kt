@@ -5,7 +5,10 @@ object BubbleRoutes {
     const val HOME = "Home"
     const val QUESTS = "Quests"
     const val ALARMS = "Alarms"
-    val ALLOWED = setOf(HOME, QUESTS, ALARMS)
+
+    /** AsaHome engine `event.ui OPEN_SHOP`: AsaHome hub on the furniture shop. */
+    const val ASAHOME_SHOP = "AsaHomeShop"
+    val ALLOWED = setOf(HOME, QUESTS, ALARMS, ASAHOME_SHOP)
 
     fun parse(raw: String?): String? = raw?.takeIf { it in ALLOWED }
 }

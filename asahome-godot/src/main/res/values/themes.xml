@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Engine window = room background colour, so entering AsaHome never shows a grey/black frame. -->
+    <style name="AsaHomeEngineTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/asahome_room_bg</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowAnimationStyle">@style/AsaHomeEngineWindowAnimation</item>
+    </style>
+
+    <!-- Short warm fade in/out instead of the default slide. -->
+    <style name="AsaHomeEngineWindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityOpenExitAnimation">@android:anim/fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@android:anim/fade_out</item>
+    </style>
+</resources>
