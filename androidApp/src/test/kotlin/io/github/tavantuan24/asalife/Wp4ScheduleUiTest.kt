@@ -195,7 +195,7 @@ class Wp4ScheduleUiTest {
         composeRule.onNodeWithTag("schedule_phrase_allow").performClick()
         composeRule.wp4IdleUntil("schedule_ambiguity_0")
         composeRule.onNodeWithTag("schedule_confirm_add").assertIsNotEnabled()
-        composeRule.onNodeWithTag("schedule_ambiguity_0").performClick()
+        composeRule.onNodeWithTag("schedule_ambiguity_0").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("schedule_confirm_add").assertIsEnabled()
         composeRule.onNodeWithTag("schedule_preview_start_0").performTextReplacement("9:")
