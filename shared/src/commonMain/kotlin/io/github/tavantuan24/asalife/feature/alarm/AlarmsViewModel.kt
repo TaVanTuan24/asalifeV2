@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.minutes
 
 class AlarmsViewModel(
     private val alarms: AlarmRepository,
@@ -98,7 +100,20 @@ class AlarmsViewModel(
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    fun startCreate() {
+    fun startCreate() = openCreate(label = "", hour = 7, minute = 0)
+
+    /**
+     * Opens the editor on a one-time alarm about two minutes ahead, so the user
+     * can hear the real ring path. Saving goes through the same consent and
+     * limit checks as any alarm; nothing is saved until they tap Lưu.
+     */
+    fun startTrial() {
+        val snapshot = time.snapshot()
+        val local = (snapshot.instant + TRIAL_LEAD).toLocalDateTime(snapshot.zone)
+        openCreate(label = TRIAL_LABEL, hour = local.hour, minute = local.minute)
+    }
+
+    private fun openCreate(label: String, hour: Int, minute: Int) {
         if (busy()) return
         if (!_state.value.supported) return
         if (_state.value.atLimit) {
@@ -106,8 +121,8 @@ class AlarmsViewModel(
             return
         }
         val id = Uuid.random().toString()
-        val draft = AlarmDraft(id = id, label = "", hour = 7, minute = 0, weekdays = 0, enabled = true)
-        val input = AlarmTimeInput()
+        val draft = AlarmDraft(id = id, label = label, hour = hour, minute = minute, weekdays = 0, enabled = true)
+        val input = AlarmTimeInput(hour.toString().padStart(2, '0'), minute.toString().padStart(2, '0'))
         _state.value = _state.value.copy(
             page = AlarmPage.EDIT,
             draft = draft,
@@ -539,21 +554,26 @@ class AlarmsViewModel(
         savedStateHandle[KEY_BASE_MASK] = state.baselineMask
     }
 
-    private companion object {
-        const val KEY_PAGE = "wp4.alarm.page"
-        const val KEY_ID = "wp4.alarm.id"
-        const val KEY_LABEL = "wp4.alarm.label"
-        const val KEY_HOUR = "wp4.alarm.hour"
-        const val KEY_MINUTE = "wp4.alarm.minute"
-        const val KEY_MASK = "wp4.alarm.mask"
-        const val KEY_ENABLED = "wp4.alarm.enabled"
-        const val KEY_CREATING = "wp4.alarm.creating"
-        const val KEY_ORIGIN = "wp4.alarm.origin"
-        const val KEY_INEXACT = "wp4.alarm.inexact"
-        const val KEY_AWAITING = "wp4.alarm.awaitingReturn"
-        const val KEY_BASE_HOUR = "wp4.alarm.baseHour"
-        const val KEY_BASE_MINUTE = "wp4.alarm.baseMinute"
-        const val KEY_BASE_LABEL = "wp4.alarm.baseLabel"
-        const val KEY_BASE_MASK = "wp4.alarm.baseMask"
+    internal companion object {
+        const val TRIAL_LABEL = "Báo thức thử"
+
+        /** Rounded down to the minute, so the ring comes 1 to 2 minutes later. */
+        val TRIAL_LEAD = 2.minutes
+
+        private const val KEY_PAGE = "wp4.alarm.page"
+        private const val KEY_ID = "wp4.alarm.id"
+        private const val KEY_LABEL = "wp4.alarm.label"
+        private const val KEY_HOUR = "wp4.alarm.hour"
+        private const val KEY_MINUTE = "wp4.alarm.minute"
+        private const val KEY_MASK = "wp4.alarm.mask"
+        private const val KEY_ENABLED = "wp4.alarm.enabled"
+        private const val KEY_CREATING = "wp4.alarm.creating"
+        private const val KEY_ORIGIN = "wp4.alarm.origin"
+        private const val KEY_INEXACT = "wp4.alarm.inexact"
+        private const val KEY_AWAITING = "wp4.alarm.awaitingReturn"
+        private const val KEY_BASE_HOUR = "wp4.alarm.baseHour"
+        private const val KEY_BASE_MINUTE = "wp4.alarm.baseMinute"
+        private const val KEY_BASE_LABEL = "wp4.alarm.baseLabel"
+        private const val KEY_BASE_MASK = "wp4.alarm.baseMask"
     }
 }

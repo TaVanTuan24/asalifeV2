@@ -27,11 +27,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.alarm_trial
 import io.github.tavantuan24.asalife.resources.alarms_disabled
 import io.github.tavantuan24.asalife.resources.title_alarms
 import io.github.tavantuan24.asalife.resources.wp4_add_alarm
@@ -66,6 +68,7 @@ fun AlarmsScreen(
     onOpenBatterySettings: () -> Unit,
     onRetry: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onTrial: (() -> Unit)? = null,
 ) {
     val next = state.alarms.firstOrNull { it.id == state.nextAlarmId }
     var capabilityExpanded by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +84,14 @@ fun AlarmsScreen(
                     enabled = !state.atLimit && !state.loading,
                     modifier = Modifier.fillMaxWidth().testTag("add_alarm"),
                 )
+                if (onTrial != null) {
+                    AsaSecondaryButton(
+                        label = stringResource(Res.string.alarm_trial),
+                        onClick = onTrial,
+                        enabled = !state.atLimit && !state.loading,
+                        modifier = Modifier.fillMaxWidth().testTag("trial_alarm"),
+                    )
+                }
             }
         },
     ) { padding ->

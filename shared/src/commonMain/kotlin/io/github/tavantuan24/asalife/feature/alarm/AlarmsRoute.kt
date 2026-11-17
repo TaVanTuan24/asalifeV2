@@ -80,6 +80,7 @@ fun AlarmsRoute(
             state = state,
             onBack = onBack,
             onAdd = viewModel::startCreate,
+            onTrial = viewModel::startTrial,
             onToggle = viewModel::toggle,
             onEdit = viewModel::startEdit,
             onOpenExactConsent = viewModel::openExactConsent,
