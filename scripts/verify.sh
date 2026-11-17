@@ -308,8 +308,8 @@ if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
 if shared_n < 478:
     problems.append(f"shared tests {shared_n} < 478")
-if app_n < 436:
-    problems.append(f"androidApp tests {app_n} < 436")
+if app_n < 453:
+    problems.append(f"androidApp tests {app_n} < 453")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))

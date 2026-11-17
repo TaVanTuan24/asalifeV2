@@ -81,13 +81,24 @@ Baseline: `02dfa62b54fd40549590ef037c89e828b4890fa7`, reviewed 2026-11-13 UTC. I
 - `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/tts/ami/AndroidPcmPlayerTest.kt` (new)
 - `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/tts/ami/SelectingSpeechEngineTest.kt`
 
+**Allowlist extensions.** Stopping system speech, and keeping host tests able to idle, required these paths in addition to the four above. They are part of this FIX. `scripts/required-tests.txt` and `scripts/verify.sh` stay the shared verification manifest; floors only move up.
+
+- `androidApp/src/main/kotlin/io/github/tavantuan24/asalife/tts/AndroidSpeechEngine.kt` — reject a system utterance at enqueue when the selector already stopped it, including when stop returns before the engine captures an epoch
+- `androidApp/src/main/kotlin/io/github/tavantuan24/asalife/tts/ami/AmiSpeechPipeline.kt` — write PCM with the generation captured for that utterance
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/tts/AndroidSpeechEngineTest.kt`
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/fixtures/PausedCharacterMotion.kt` — animator scale 0 so a Home frame cannot block Robolectric idle. Schedule navigation, alarm ringing, restore, and nudge chat run under that rule and therefore cover reduced motion; motion-on navigation stays in `NavigationTest` and `Wp3NavigationUiTest`
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/ScheduleNavigationTest.kt`
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/Wp8RestoreUiTest.kt`
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/alarm/AlarmRingingNowTest.kt`
+- `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/nudge/NudgeChatIntentTest.kt`
+
 **Implementation:**
 
 1. Keep track ownership/state under a short lock; do not hold it throughout blocking `AudioTrack.write`. Use a generation/active-writer flag so stop invalidates queued writes and the writer exits cooperatively.
 2. Let stop pause/flush the active track promptly to interrupt blocked output. Defer native track release until its writer has exited; never call write on a released track. Keep stop safe/idempotent during creation, rate changes and replacement.
 3. Ensure stop reaches system TTS too and prevents queued sentences from reviving old playback. Retain `ExclusiveEngine`'s ONNX serialization; this is an audio-output fix, not an engine redesign.
 
-**Tests:** new `AndroidPcmPlayerTest.stop_interruptsBlockedWrite`, `stop_doesNotReleaseTrackUntilWriterExits`, and `newPlayback_afterStop_usesFreshTrack`. Use latches/barriers or a narrow injected audio-track adapter/shadow: the fake write waits for pause, and assertions establish ordering without real audio or arbitrary sleeps. Extend `SelectingSpeechEngineTest` with `stop_cancelsQueuedAudioAndReturnsBeforeWriterDrain`. No goldens.
+**Tests:** new `AndroidPcmPlayerTest.stop_interruptsBlockedWrite`, `stop_doesNotReleaseTrackUntilWriterExits`, and `newPlayback_afterStop_usesFreshTrack`. Use latches/barriers or a narrow injected audio-track adapter/shadow: the fake write waits for pause, and assertions establish ordering without real audio or arbitrary sleeps. Extend `SelectingSpeechEngineTest` with `stop_cancelsQueuedAudioAndReturnsBeforeWriterDrain`. Add `AndroidSpeechEngineTest.stop_duringSystemVoiceHandoff_doesNotEnqueue` and `stop_duringFallbackHandoff_doesNotEnqueue`: hold each handoff until `stop()` returns, then assert the retired utterance is not enqueued and the next one is. No goldens.
 
 **Acceptance:** stop returns before the test permits the old write to finish; pause/flush occurs; release occurs once after writer exit; new playback works; closing chat during phone speech stops it without a visible UI freeze.
 
