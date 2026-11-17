@@ -133,7 +133,7 @@ class AsaHomeManifestParityTest {
         assertEquals(emptyList(), problems, "source: $manifestFile")
         val nudged = manifestFurniture.filterValues { it.containsKey("seatNudgePx") }.keys
         assertEquals(setOf("bench_cushion_butter", "chair_cushion_pink", "sofa_long_lavender", "sofa_corner_peach"), nudged)
-        assertEquals(setOf("sofa_long_lavender", "sofa_corner_peach"), manifestFurniture.filterValues { it.containsKey("sitBias") }.keys)
+        assertEquals(setOf("sofa_long_lavender", "sofa_corner_peach", "stool_bar_mint"), manifestFurniture.filterValues { it.containsKey("sitBias") }.keys)
     }
 
     /**

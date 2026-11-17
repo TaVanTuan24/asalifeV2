@@ -33,7 +33,8 @@ var _styles: Array = []
 var _style_open := false
 var _texts := VI
 var _coins := -1
-var app_debug := false  # from host.hello appDebug (BuildConfig.DEBUG); OS.is_debug_build() is false in a release Godot pack even inside an app debug APK
+var app_debug := false
+var _layout: ScreenLayout = null  # last apply_layout, used to place the style panel  # from host.hello appDebug (BuildConfig.DEBUG); OS.is_debug_build() is false in a release Godot pack even inside an app debug APK
 
 func _ready() -> void:
 	layer = 12
@@ -112,7 +113,29 @@ func apply_layout(l: ScreenLayout) -> void:
 	btn_style.custom_minimum_size = Vector2(180.0, 60.0)
 	btn_style.position = Vector2(mid_x, bar_y - 72.0)
 	btn_style.reset_size()
-	style_panel.position = Vector2(mid_x, maxf(l.top_y() + 8.0, btn_style.position.y - 8.0 - style_panel.get_combined_minimum_size().y))
+	_layout = l
+	_place_style_panel()
+
+
+## Sit the style list fully above "Trang trí". apply_layout often runs before the chips exist, so
+## get_combined_minimum_size() is 0 and a downward-growing VBox would clip the last chip; call this
+## again after _rebuild_styles. A left cutout inset is already in ScreenLayout.left_column_x().
+func _place_style_panel() -> void:
+	if style_panel == null:
+		return
+	var l: ScreenLayout = _layout if _layout != null else ScreenLayout.make(Vector2(1280, 720))
+	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
+	style_panel.custom_minimum_size.y = 0
+	style_panel.reset_size()
+	var top := l.top_y() + 8.0
+	var bottom := (btn_style.position.y if btn_style != null else l.bottom_y()) - 8.0
+	var want := style_panel.get_combined_minimum_size().y
+	var max_h := maxf(56.0, bottom - top)
+	if want > max_h + 0.5:
+		style_panel.custom_minimum_size.y = max_h
+		style_panel.size = Vector2(style_panel.get_combined_minimum_size().x, max_h)
+		want = max_h
+	style_panel.position = Vector2(mid_x, maxf(top, bottom - want))
 
 func set_locale(locale: String) -> void:
 	_texts = EN if locale.begins_with("en") else VI
@@ -264,6 +287,7 @@ func _rebuild_styles() -> void:
 		)
 		style_panel.add_child(b)
 	style_panel.reset_size()
+	_place_style_panel()
 
 func _chip(text: String, selected: bool) -> Button:
 	var b := Button.new()

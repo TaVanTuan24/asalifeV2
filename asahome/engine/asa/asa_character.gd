@@ -76,13 +76,19 @@ func path_tiles() -> Array[Vector2i]:
 		out.append(Vector2i(floori(_wps[i].x), floori(_wps[i].y)))
 	return out
 
-## Tile-space depth rect (scene API §4): feet box, or the furniture rect while sitting/sleeping.
+## Tile-space depth rect (scene API §4): feet box, or the furniture rect while sitting/sleeping
+## (and while reading: the adjacent feet box is geometrically behind the shelf at some rotations,
+## so bias would be ignored; sharing the shelf rect lets us draw her in front at every rotation).
 func depth_rect() -> Rect2:
+	if mode == Mode.POSE and str(_ix.get("pose", "")) == "READ" and _ix.has("rect"):
+		return Rect2(_ix["rect"])
 	if mode == Mode.POSE and _ix.get("onFurniture", false):
 		return Rect2(_ix["rect"])
 	return Rect2(pos_g - Vector2(FEET_HALF, FEET_HALF), Vector2(FEET_HALF * 2.0, FEET_HALF * 2.0))
 
 func depth_bias() -> int:
+	if mode == Mode.POSE and str(_ix.get("pose", "")) == "READ":
+		return 1  # always in front of the shelf, every rotation
 	if not (mode == Mode.POSE and _ix.get("onFurniture", false)):
 		return 0
 	var pose := str(_ix.get("pose", ""))

@@ -77,5 +77,23 @@ func run(t) -> void:
 	var dbl = _find_front("bed_double_lavender")
 	t.check(dbl != null and not dbl.frame.is_empty(), "double bed r2 has a footboard overlay")
 
+	_load("stool_bar_mint", 1, 1, 2)
+	t.check(_pose() and asa.depth_bias() == 1, "backless stool r2 (facing W) uses sitBias +1, not the W default -1")
+
+	# READ: Asa stays visible in front of both shelves at every rotation
+	for fid in ["bookshelf_wide", "bookshelf_open"]:
+		var fpw := 1 if fid == "bookshelf_open" else 1
+		var fph := 1 if fid == "bookshelf_open" else 2
+		for rot in 4:
+			_load(fid, fpw, fph, rot)
+			t.check(_pose() and asa.sheet_state() == "read", "%s r%d: reads" % [fid, rot])
+			t.check(asa.depth_bias() == 1, "%s r%d: bias +1" % [fid, rot])
+			var sh = main.room.placement_node("item")
+			t.check(sh != null and _z_before(sh, asa), "%s r%d: shelf is drawn before Asa (visible)" % [fid, rot])
+
 	main.queue_free()
 	await t.process_frame
+
+func _z_before(a: Node2D, b: Node2D) -> bool:
+	main.room.resort_now()
+	return a.z_index < b.z_index

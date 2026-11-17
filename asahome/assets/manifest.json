@@ -3662,7 +3662,13 @@
       "license": "CC0-1.0",
       "source": "AI-generated, owned by project",
       "sourceAsset": "painted-style-B",
-      "licenseSourceId": "asalife-own-painted-ai"
+      "licenseSourceId": "asalife-own-painted-ai",
+      "sitBias": [
+        1,
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "bench_cushion_butter",

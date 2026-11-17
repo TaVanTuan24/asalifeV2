@@ -172,7 +172,7 @@ func run(t) -> void:
 	t.check(asa.interaction_placement() == "p-shelf" and asa.path_tiles()[-1] == Vector2i(6, 3), "asa.command INTERACT bookshelf rot2 -> rotated spot (6,3)")
 	t.check(_run_until(func(): return asa.mode == AsaCharacter.Mode.POSE), "reaches the bookshelf")
 	t.check(asa.anim == "READ" and asa.facing == "E" and asa.pos_g == Vector2(6.5, 3.5), "READ standing at the spot facing the shelf (E)")
-	t.check(room._entity_info[asa]["rect"] == Rect2(6.2, 3.2, 0.6, 0.6) and _z_before(asa, room.placement_node("p-shelf")), "READ keeps the feet rect; Asa drawn before the shelf at x=7")
+	t.check(asa.depth_bias() == 1 and room._entity_info[asa]["rect"] == Rect2(room.placement_node("p-shelf").tile_rect) and _z_before(room.placement_node("p-shelf"), asa), "READ shares the shelf rect, bias +1, drawn after the shelf (visible)")
 	_push("asa.command", {"command": "WALK_TO", "target": {"x": 5, "y": 1}})
 	ix = _events("event.interaction")
 	t.check(ix[-1]["phase"] == "FINISHED" and ix[-1]["reason"] == "interrupted" and asa.mode == AsaCharacter.Mode.WALK, "WALK_TO while reading: FINISHED/interrupted, walks")

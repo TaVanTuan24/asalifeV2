@@ -103,5 +103,35 @@ func run(t) -> void:
 	t.check(hud.style_panel.visible and hud.style_panel.get_child_count() == 2, "style panel lists unlocked styles only")
 	hud.style_panel.get_child(0).pressed.emit()
 	t.check(_ui_actions().has("APPLY_STYLE"), "applying a style stays in-engine: %s" % str(_ui_actions()))
+
+	# 1600x720 (2400x1080 landscape canvas): 4 unlocked styles must sit fully above "Trang trí"
+	var vs := Vector2(1600, 720)
+	villa["styles"] = [
+		{"id": "wall_dots_pink", "name": "Tường chấm bi hồng", "surface": "WALL", "unlocked": true, "applied": true},
+		{"id": "wall_plain_cream", "name": "Tường kem trơn", "surface": "WALL", "unlocked": true, "applied": false},
+		{"id": "floor_wood_cream", "name": "Sàn gỗ kem", "surface": "FLOOR", "unlocked": true, "applied": false},
+		{"id": "floor_tatami_butter", "name": "Sàn tatami", "surface": "FLOOR", "unlocked": true, "applied": false},
+	]
+	_push("scene.load", villa)
+	await t.process_frame
+	var lay := ScreenLayout.make(vs)
+	hud.apply_layout(lay)
+	if not hud.style_panel.visible:
+		hud.btn_style.pressed.emit()
+	await t.process_frame
+	hud.apply_layout(lay)  # place with real chip sizes
+	t.check(hud.style_panel.visible and hud.style_panel.get_child_count() == 4, "4 unlocked style chips")
+	var panel_bottom := hud.style_panel.position.y + hud.style_panel.get_combined_minimum_size().y
+	t.check(hud.style_panel.position.y >= lay.top_y() + 8.0 - 0.5, "style panel below the top inset: %s" % hud.style_panel.position.y)
+	t.check(panel_bottom <= hud.btn_style.position.y - 8.0 + 0.5, "style panel sits fully above Trang trí (bottom %.1f, button %.1f)" % [panel_bottom, hud.btn_style.position.y])
+	t.check(panel_bottom <= vs.y + 0.5, "style panel stays inside 1600x720")
+
+	# Left cutout inset (POCO F5 punch-hole ~80 canvas units at 1600x720)
+	var cut := ScreenLayout.make(vs, Vector2(80, 0), Vector2.ZERO)
+	hud.apply_layout(cut)
+	t.check(hud.row.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: nav column is to the right of the inset (row.x=%.1f)" % hud.row.position.x)
+	t.check(hud.btn_style.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset")
+	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
+	t.check(hud.coins_label.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: balance is to the right of the inset")
 	main.queue_free()
 	await t.process_frame

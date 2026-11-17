@@ -1,7 +1,8 @@
 ## vc19 sleep + read integration (P2 approved 2026-11-17): real sleep clips at the bed centre with
 ## sortBias +1 from the sheet, clip facing from the manifest `sleepFacing` (painted beds keep the
 ## pillow at the back in every rotation), the bunk bed's front-rail overlay drawn over her (+2), and
-## read standing on the spot facing the shelf with the normal feet box (bias 0).
+## read standing on the spot facing the shelf, sharing the shelf depth rect with bias +1 so she is
+## visible in front of the shelf at every rotation.
 extends RefCounted
 
 const DT := 1.0 / 60.0
@@ -75,10 +76,13 @@ func run(t) -> void:
 	t.check(_pose("p-bunk") and asa.facing == "W", "bunk rot3: sleepFacing W (%s)" % asa.facing)
 	t.check(_z_before(bunk, asa) and _z_before(asa, ov), "bunk: bed < Asa < front rails")
 
-	# read: stands on the spot facing the shelf (rot2 -> E), feet box, no bias
+	# read: stands on the spot facing the shelf (rot2 -> E); shares the shelf rect with bias +1
+	# so she is drawn in front (an adjacent feet box would be geometrically behind at this rotation)
 	t.check(_pose("p-shelf") and asa.sheet_state() == "read" and asa.facing == "E", "bookshelf rot2: reads facing E (%s)" % asa.facing)
 	t.check(asa.current_clip()["state"] == "read" and asa.current_clip()["frames"] == 8, "read: real 8-frame clip")
-	t.check(asa.depth_bias() == 0 and asa.depth_rect().size == Vector2(0.6, 0.6), "read: feet box, bias 0")
+	var shelf = room.placement_node("p-shelf")
+	t.check(asa.depth_bias() == 1 and asa.depth_rect() == Rect2(shelf.tile_rect), "read: shelf rect, bias +1")
+	t.check(_z_before(shelf, asa), "bookshelf rot2: shelf drawn before Asa (she is visible)")
 
 	# removing the bunk frees its overlay
 	_push("scene.patch", {"revision": 2, "upserts": [], "removals": ["p-bunk"]})
