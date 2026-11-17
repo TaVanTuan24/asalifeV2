@@ -10,6 +10,30 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
+/**
+ * Cancellation for the utterance about to enter [AndroidSpeechEngine.speak].
+ * Posted on the calling thread and taken before the first suspend, then checked at enqueue.
+ * A delegating [io.github.tavantuan24.asalife.platform.SpeechEngine] can block on that same
+ * thread until [AndroidSpeechEngine.stop] has returned; the fresh epoch must not admit it.
+ */
+internal object SpeechAdmission {
+    private val pending = ThreadLocal<(() -> Boolean)?>()
+
+    fun prepare(stillAdmitted: () -> Boolean) {
+        pending.set(stillAdmitted)
+    }
+
+    fun take(): () -> Boolean {
+        val admitted = pending.get()
+        pending.remove()
+        return admitted ?: { true }
+    }
+
+    fun clear(expected: () -> Boolean) {
+        if (pending.get() === expected) pending.remove()
+    }
+}
+
 class AndroidSpeechEngine internal constructor(
     context: Context,
     private val openEngine: (Context, TextToSpeech.OnInitListener) -> TextToSpeech,
@@ -30,6 +54,8 @@ class AndroidSpeechEngine internal constructor(
     override suspend fun speak(text: String): SpeechResult {
         val spoken = text.trim()
         if (spoken.isEmpty()) return SpeechResult.Failure("empty")
+        // Taken before init. Stop may already have returned, or it may land before enqueue.
+        val stillAdmitted = SpeechAdmission.take()
         val mine = synchronized(lock) { ++speechEpoch }
         val tts = engine()
         val status = try {
@@ -39,7 +65,7 @@ class AndroidSpeechEngine internal constructor(
         }
         // Same lock as stop: a stop that wins this section cannot be followed by an enqueue.
         return synchronized(lock) {
-            if (mine != speechEpoch) {
+            if (mine != speechEpoch || !stillAdmitted()) {
                 SpeechResult.Success
             } else if (status != TextToSpeech.SUCCESS) {
                 SpeechResult.Failure("no_vi_voice")

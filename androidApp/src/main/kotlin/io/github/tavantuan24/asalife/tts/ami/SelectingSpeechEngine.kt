@@ -5,7 +5,10 @@ import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
 import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.SpeechResult
+import io.github.tavantuan24.asalife.tts.SpeechAdmission
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,8 +40,8 @@ class SelectingSpeechEngine(
     private val shutdownSystem: () -> Unit = {},
 ) : SpeechEngine {
     private val cancellationLock = Any()
-    private var owner = 0L
-    private var cancellation = AtomicBoolean(true)
+    private val owner = AtomicLong()
+    private val cancellation = AtomicReference(AtomicBoolean(true))
     var lastReport: AmiSpeakReport? = null
         private set
 
@@ -48,15 +51,13 @@ class SelectingSpeechEngine(
         // A fresh flag so a later utterance cannot clear this one's stop and replay its queue.
         val cancelled = AtomicBoolean(false)
         val (mine, playback) = synchronized(cancellationLock) {
-            cancellation.set(true)
-            cancellation = cancelled
-            ++owner
-            owner to player.generation()
+            cancellation.get().set(true)
+            cancellation.set(cancelled)
+            owner.incrementAndGet() to player.generation()
         }
         if (effectiveAmiVoice(voice(), packReady()) != AmiVoiceChoice.AMI) {
-            val allowed = synchronized(cancellationLock) { owner == mine && !cancelled.get() }
-            if (!allowed) return SpeechResult.Success
-            return system.speak(spoken)
+            if (!stillCurrent(mine, cancelled)) return SpeechResult.Success
+            return speakSystem(spoken, mine, cancelled)
         }
         val sentences = amiSentences(spoken)
         return try {
@@ -81,7 +82,7 @@ class SelectingSpeechEngine(
                 } catch (error: AmiSentenceFailure) {
                     amiLog("ami failed, falling back to the system voice", error)
                     val fallback = synchronized(cancellationLock) {
-                        if (owner != mine) {
+                        if (owner.get() != mine) {
                             false
                         } else {
                             player.stop()
@@ -90,15 +91,14 @@ class SelectingSpeechEngine(
                     }
                     if (!fallback) return@withContext SpeechResult.Success
                     val rest = sentences.drop(error.index).joinToString(" ")
-                    val stillOwner = synchronized(cancellationLock) { owner == mine && !cancelled.get() }
-                    if (!stillOwner) return@withContext SpeechResult.Success
-                    system.speak(rest.ifBlank { spoken })
+                    if (!stillCurrent(mine, cancelled)) return@withContext SpeechResult.Success
+                    speakSystem(rest.ifBlank { spoken }, mine, cancelled)
                 }
             }
         } catch (cancelledError: CancellationException) {
             cancelled.set(true)
             synchronized(cancellationLock) {
-                if (owner == mine) {
+                if (owner.get() == mine) {
                     try {
                         system.stop()
                     } finally {
@@ -112,12 +112,27 @@ class SelectingSpeechEngine(
 
     override fun stop() {
         synchronized(cancellationLock) {
-            cancellation.set(true)
+            cancellation.get().set(true)
             try {
                 system.stop()
             } finally {
                 player.stop()
             }
+        }
+    }
+
+    private fun stillCurrent(mine: Long, cancelled: AtomicBoolean): Boolean =
+        owner.get() == mine && !cancelled.get()
+
+    /** Hands the selector generation to system TTS and rechecks it at enqueue. */
+    private suspend fun speakSystem(text: String, mine: Long, cancelled: AtomicBoolean): SpeechResult {
+        val stillAdmitted = { stillCurrent(mine, cancelled) }
+        SpeechAdmission.prepare(stillAdmitted)
+        val postedOn = Thread.currentThread()
+        try {
+            return system.speak(text)
+        } finally {
+            if (Thread.currentThread() === postedOn) SpeechAdmission.clear(stillAdmitted)
         }
     }
 

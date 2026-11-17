@@ -902,3 +902,5 @@ app io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngineTest|retiredCance
 app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueDirectSpeech
 app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueSystemVoice
 app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_doesNotEnqueueAmiFallback
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringSystemVoiceHandoff_doesNotEnqueue
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringFallbackHandoff_doesNotEnqueue

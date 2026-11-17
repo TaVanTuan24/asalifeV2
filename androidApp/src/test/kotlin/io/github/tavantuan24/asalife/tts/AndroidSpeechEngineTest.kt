@@ -58,6 +58,68 @@ class AndroidSpeechEngineTest {
         held.assertStoppedThenSpeaksAgain(selector)
     }
 
+    @Test
+    fun stop_duringSystemVoiceHandoff_doesNotEnqueue() {
+        assertStopDuringHandoffDropsUtterance(ami = false)
+    }
+
+    @Test
+    fun stop_duringFallbackHandoff_doesNotEnqueue() {
+        assertStopDuringHandoffDropsUtterance(ami = true)
+    }
+
+    private fun assertStopDuringHandoffDropsUtterance(ami: Boolean) {
+        val entered = CountDownLatch(1)
+        val proceed = CountDownLatch(1)
+        val context = RuntimeEnvironment.getApplication()
+        val tts = TextToSpeech(context, TextToSpeech.OnInitListener { })
+        val engine = AndroidSpeechEngine(context) { _, ready ->
+            ready.onInit(TextToSpeech.SUCCESS)
+            tts
+        }
+        val system = object : SpeechEngine {
+            override suspend fun speak(text: String): SpeechResult {
+                entered.countDown()
+                if (!proceed.await(3, TimeUnit.SECONDS)) error("handoff not released")
+                return engine.speak(text)
+            }
+
+            override fun stop() {
+                engine.stop()
+            }
+        }
+        val selector = SelectingSpeechEngine(
+            system = system,
+            player = object : PcmPlayer {
+                override fun write(samples: FloatArray, sampleRate: Int) = Unit
+                override fun stop() = Unit
+            },
+            voice = { if (ami) AmiVoiceChoice.AMI else AmiVoiceChoice.SYSTEM },
+            packReady = { ami },
+            synthesize = { _, _ -> error("onnx") },
+        )
+        try {
+            runBlocking {
+                var stopped: SpeechResult? = null
+                val job = launch(Dispatchers.Default) {
+                    stopped = selector.speak("Xin chào")
+                }
+                assertTrue(entered.await(3, TimeUnit.SECONDS), "speech did not reach the system handoff")
+                selector.stop()
+                assertEquals(emptyList(), shadowOf(tts).spokenTextList)
+                proceed.countDown()
+                job.join()
+                assertEquals(SpeechResult.Success, stopped)
+                assertEquals(emptyList(), shadowOf(tts).spokenTextList)
+                val again = selector.speak("Tiếp")
+                assertEquals(SpeechResult.Success, again)
+                assertEquals(listOf("Tiếp"), shadowOf(tts).spokenTextList)
+            }
+        } finally {
+            proceed.countDown()
+        }
+    }
+
     private class HeldSystemSpeech {
         val opened = CountDownLatch(1)
         lateinit var listener: TextToSpeech.OnInitListener
