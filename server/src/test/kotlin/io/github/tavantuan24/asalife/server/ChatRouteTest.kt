@@ -245,7 +245,7 @@ private class RecordingProvider(
 ) : LlmProvider {
     val prompts = mutableListOf<List<LlmTurn>>()
 
-    override suspend fun complete(messages: List<LlmTurn>): String {
+    override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         prompts += messages
         return reply
     }
