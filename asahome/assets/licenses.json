@@ -1179,6 +1179,102 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/asa/asa_default_walk_W_8f_144_v2.webp"
+  },
+  {
+   "assetId": "asa_pajama_idle_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_idle_E_6f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_idle_E_6f_144_v2.webp"
+  },
+  {
+   "assetId": "asa_pajama_idle_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_idle_N_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_idle_N_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_idle_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_idle_S_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_idle_S_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_idle_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_idle_W_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_idle_W_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_walk_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_walk_E_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_walk_E_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_walk_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_walk_N_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_walk_N_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_walk_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_walk_S_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_walk_S_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_walk_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_walk_W_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_walk_W_8f_144.webp"
   }
  ]
 }

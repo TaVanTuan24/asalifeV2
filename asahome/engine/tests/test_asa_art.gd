@@ -27,6 +27,6 @@ func run(t) -> void:
 		t.check(not sl.is_empty() and sl["state"] == "sleep" and sl["frames"] == 4 and sl["fps"] == 2.0 and sl["texture"].get_width() == 4 * 144 and sl.get("sortBias") == 1, "sleep_%s: 4 frames x 144 @ 2 fps, sortBias +1" % f)
 		files[rd["texture"]] = true
 		files[sl["texture"]] = true
-		t.check(ss.clip("pajama", "walk", f) == walk, "pajama outfit (no art) falls back to default walk_%s" % f)
-	t.check(files.size() == 20, "20 distinct strips (idle/walk/sit/read/sleep per facing, no mirroring)")
+		t.check(ss.clip("office", "walk", f) == walk, "office outfit (no art yet) falls back to default walk_%s" % f)
+	t.check(files.size() == 20, "20 distinct default strips (idle/walk/sit/read/sleep per facing, no mirroring); pajama: test_asa_outfit")
 	t.check(ss.foot == Vector2(72, 128) and ss.cell == Vector2i(144, 144), "cell 144, foot anchor (72,128)")

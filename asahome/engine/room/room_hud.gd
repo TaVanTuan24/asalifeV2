@@ -6,9 +6,10 @@ extends CanvasLayer
 signal back_pressed()
 signal shop_pressed()
 signal inventory_pressed()
+signal outfit_pressed()   # debug builds only (vc20): preview pajama on demand
 
-const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu"}
-const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins"}
+const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)"}
+const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)"}
 
 var root: Control
 var row: BoxContainer
@@ -17,6 +18,7 @@ var btn_shop: Button
 var btn_inventory: Button
 var coins_label: Label
 var fps_label: Label
+var btn_outfit: Button   # debug-only outfit toggle (not persisted; Kotlin sets the real outfit)
 var _texts := VI
 var _coins := -1
 
@@ -48,6 +50,10 @@ func _ready() -> void:
 	fps_label.visible = OS.is_debug_build()
 	fps_label.text = "FPS –"
 	root.add_child(fps_label)
+	btn_outfit = _button("outfit", outfit_pressed, 200)
+	btn_outfit.add_theme_font_size_override("font_size", 22)
+	btn_outfit.visible = OS.is_debug_build()
+	root.add_child(btn_outfit)
 	_refresh_texts()
 	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
 
@@ -62,6 +68,9 @@ func apply_layout(l: ScreenLayout) -> void:
 	var below := l.top_y() + (3 * 72 + 2 * 10 + 14 if l.landscape else 80 + 12)
 	coins_label.position = Vector2(l.left_column_x() + 8, below)
 	fps_label.position = Vector2(l.left_column_x() + 8, below + 44)
+	btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
+	btn_outfit.position = Vector2(l.left_column_x(), below + 80)
+	btn_outfit.reset_size()
 
 func set_locale(locale: String) -> void:
 	_texts = EN if locale.begins_with("en") else VI
@@ -77,7 +86,7 @@ func set_fps(fps: int, draw_calls: int) -> void:
 		fps_label.text = "FPS %d · draw %d" % [fps, draw_calls]
 
 func blocks(viewport_pos: Vector2) -> bool:
-	for b in [btn_back, btn_shop, btn_inventory]:
+	for b in [btn_back, btn_shop, btn_inventory, btn_outfit]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	return false
@@ -86,6 +95,7 @@ func _refresh_texts() -> void:
 	btn_back.text = _texts["back"]
 	btn_shop.text = _texts["shop"]
 	btn_inventory.text = _texts["inventory"]
+	btn_outfit.text = _texts["outfit"]
 	set_coins(_coins)
 
 static func _group(v: int) -> String:

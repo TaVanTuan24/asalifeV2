@@ -68,6 +68,7 @@ func _ready() -> void:
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_SHOP", "category": "FURNITURE"}))
 	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
@@ -242,3 +243,12 @@ func perf_snapshot() -> Dictionary:
 	var p95 := arr[int(n * 0.95)] if n > 0 else 0.0
 	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
 		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
+
+## Debug builds only (RoomHud "Đổi đồ (debug)"): cycle Asa's outfit DEFAULT -> PAJAMA -> DEFAULT locally to
+## preview the art. Not persisted and not sent to Kotlin; the next scene.load restores Kotlin's outfit.
+func debug_cycle_outfit() -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl == null or not OS.is_debug_build():
+		return
+	var cur := str(ctl.asa.outfit)
+	ctl.asa.set_outfit("DEFAULT" if cur == "PAJAMA" else "PAJAMA")
