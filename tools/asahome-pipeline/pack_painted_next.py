@@ -141,13 +141,92 @@ BATCH3 = {
 
 
 
+
+BATCH4 = {
+    "rug_rect_mint": {
+        "footprint": (2, 3), "rotations": 15,
+        "place": {"mode": "diamond", "pad": 0.86, "max_h": 150},
+        "alias": {0: 0, 1: 1, 2: 0, 3: 1},
+        "license_name": "Thảm chữ nhật bạc hà (hand-painted)",
+    },
+    "rug_rounded_lavender": {
+        "footprint": (2, 3), "rotations": 15,
+        "place": {"mode": "diamond", "pad": 0.72, "max_h": 130},
+        "alias": {0: 0, 1: 1, 2: 0, 3: 1},
+        "license_name": "Thảm bo góc oải hương (hand-painted)",
+    },
+    "rug_doormat": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "diamond", "pad": 0.60, "max_h": 50},
+        "alias": {0: 0, 1: 1, 2: 0, 3: 1},
+        "license_name": "Thảm chùi chân (hand-painted)",
+    },
+    "teddy_bear": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 70, "max_h": 100},
+        "license_name": "Gấu bông (hand-painted)",
+    },
+    "books_stack": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 48, "max_h": 50},
+        "license_name": "Chồng sách (hand-painted)",
+    },
+    "radio_retro": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 56, "max_h": 72},
+        "license_name": "Radio cổ (hand-painted)",
+    },
+    "tv_modern": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 92, "max_h": 110},
+        "license_name": "TV (hand-painted)",
+    },
+    "laptop": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 68, "max_h": 72},
+        "license_name": "Laptop (hand-painted)",
+    },
+    "window_curtain_pink": {
+        "footprint": (2, 1), "rotations": 3,
+        "place": {"mode": "wall", "kind": "hung", "max_w": 154, "max_h": 204, "inset": 18, "below": -28},
+        "license_name": "Cửa sổ rèm hồng (hand-painted)",
+    },
+    "window_small_mint": {
+        "footprint": (1, 1), "rotations": 3,
+        "place": {"mode": "wall", "kind": "hung", "max_w": 84, "max_h": 150, "inset": 12, "below": 19},
+        "license_name": "Cửa sổ nhỏ bạc hà (hand-painted)",
+    },
+    "painting_sakura": {
+        "footprint": (1, 1), "rotations": 3,
+        "place": {"mode": "wall", "kind": "hung", "max_w": 72, "max_h": 96, "inset": 0, "below": 48},
+        "license_name": "Tranh hoa anh đào (hand-painted)",
+    },
+    "clock_round": {
+        "footprint": (1, 1), "rotations": 3,
+        "place": {"mode": "wall", "kind": "hung", "max_w": 58, "max_h": 68, "inset": -5, "below": 68},
+        "license_name": "Đồng hồ tròn (hand-painted)",
+    },
+    "mirror_wall": {
+        "footprint": (1, 1), "rotations": 3,
+        "place": {"mode": "wall", "kind": "hung", "max_w": 66, "max_h": 96, "inset": 3, "below": 39},
+        "license_name": "Gương treo tường (hand-painted)",
+    },
+}
+
+
 def place_on_wall(im: Image.Image, r: int, cfg: dict) -> tuple[Image.Image, list[float]]:
-    """Scale a wall sconce and set an ADR-014 anchor.
+    """Scale a WALL item and set an ADR-014 anchor.
 
     Position is still P(pos) (top of the origin floor tile). r0 hangs on the
-    y==0 back wall (mount on the left of the sprite, P just left of it);
-    r1 hangs on the x==0 wall (mount on the right, P just right of it).
-    `hang` is how many pixels the mount sits above P, matching Kenney (~71).
+    y==0 back wall (origin side = left of the sprite); r1 hangs on the x==0
+    wall (origin side = right of the sprite).
+
+    kind=sconce: P sits just outside the sprite, `hang` px below the mount.
+    kind=hung (windows, paintings, clocks, mirrors): `inset` is how far P is
+    from the origin-side edge (negative = outside the sprite). `below` is how
+    many pixels P sits below the sprite's bottom (negative = P is inside the
+    sprite, near a sill). These are world pixels and are not scaled, so a
+    larger painted window keeps the same sill height as Kenney.
     """
     im = pk.tight_crop(im, pad=2)
     max_w, max_h = cfg.get("max_w", 88), cfg.get("max_h", 72)
@@ -155,15 +234,18 @@ def place_on_wall(im: Image.Image, r: int, cfg: dict) -> tuple[Image.Image, list
     spr = im.resize((max(1, int(round(im.width * scale))),
                      max(1, int(round(im.height * scale)))), Image.Resampling.LANCZOS)
     spr = pilot.apply_gouache(spr, 0.10)
-    gap = float(cfg.get("gap", 6))
-    hang = float(cfg.get("hang", 72))
-    # Use mid-shade as the mount height reference.
-    mount_y = spr.height * 0.45
-    if r == 0:
-        ax = -gap
+    kind = cfg.get("kind", "sconce")
+    if kind == "sconce":
+        gap = float(cfg.get("gap", 6))
+        hang = float(cfg.get("hang", 72))
+        mount_y = spr.height * 0.45
+        ax = -gap if r == 0 else spr.width + gap
+        ay = mount_y + hang
     else:
-        ax = spr.width + gap
-    ay = mount_y + hang
+        inset = float(cfg.get("inset", 0))
+        below = float(cfg.get("below", 48))
+        ax = inset if r == 0 else spr.width - inset
+        ay = spr.height + below
     return spr, [round(ax, 1), round(ay, 1)]
 
 

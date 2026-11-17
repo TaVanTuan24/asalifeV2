@@ -155,3 +155,34 @@ Eleven items packed to `asahome_furniture_painted_d.webp` (2048×396). `place_on
 | kitchen_sink | r1 has a bar handle while r0 uses a round knob. |
 | coffee_machine | Four yaws. r2 tray is wood-slatted rather than the gray grate of r0/r1; r3 is a slightly more front-like 270°. |
 | lamp_wall | Folded cream paper sconce, r0/r1 only. |
+
+## Batch 4 (t262u continuation, 2026-11-17)
+
+Thirteen remaining catalogue furniture items packed to
+`asahome_furniture_painted_e.webp` (2048×364). `place_on_wall` now also
+supports `kind=hung` for windows and wall art: `inset` is the origin-side
+edge offset and `below` is how many world pixels P sits below the sprite
+bottom (negative = P is inside the sprite, near a sill), matching Kenney
+sill / mid-wall heights. Rugs and the doormat honestly alias 180°
+(r0=r2, r1=r3). All five WALL items are r0/r1 only (mask 3). Catalog
+nameVi / footprints / rotations / layers / spots / walkable / surfaceHeightPx
+were not changed. Validator + `test_pipeline.py` pass. Painted furniture
+is now 50 / 50.
+
+| id | notes |
+|---|---|
+| rug_rect_mint / rug_rounded_lavender | 2×3 diamonds: r0 skewed left, r1 skewed right. 180° alias. |
+| rug_doormat | Small 1×1 mat with a long axis (r0 down-right, r1 down-left). 180° alias only. |
+| teddy_bear | Four unique sit poses (front, 3/4, back, other 3/4). The r2 contact shadow keyed cleanly. |
+| books_stack | Four unique flat stacks (not upright rows). |
+| radio_retro | Four yaws. r0 has a slatted grill and top knobs; r1 has a dotted grill and a large front volume knob. |
+| tv_modern | Front r0/r1, back r2/r3. |
+| laptop | Open clamshell, four yaws. r1's keyboard is simplified to three pad rectangles vs r0's key grid; r3 is a wide side profile. |
+| window_curtain_pink | r0/r1 only. r0 has a pink valance and warm gold glass; r1 has a wood valance and cooler blue glass. |
+| window_small_mint | r0/r1 only. r0's planter is terracotta; r1's is mint. |
+| painting_sakura | Matching sakura scene. r1's sun has simple rays; r0's is a plain disk. |
+| clock_round | Matching dusty-pink rim. Hands are ~10:10 on r0 and ~12:10 on r1. |
+| mirror_wall | Arched frame with a bottom shelf, clean r0/r1 pair. |
+
+Contact sheet: `/workspace/asahome-painted/preview/contact_sheet_batch4.png`.
+10 floor/wall styles and 5 house thumbnails remain (still Kenney / procedural).
