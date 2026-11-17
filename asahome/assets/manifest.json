@@ -55,6 +55,14 @@
     2048,
     408
    ]
+  },
+  {
+   "key": "furniture_painted_b",
+   "file": "atlases/asahome_furniture_painted_b.webp",
+   "size": [
+    2048,
+    740
+   ]
   }
  ],
  "sprites": {
@@ -110,462 +118,462 @@
    ]
   },
   "bed_single_mint": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     1785,
-     390,
-     186,
-     146
+     2,
+     2,
+     181,
+     171
     ],
     "1": [
+     185,
      2,
-     560,
-     186,
-     146
+     181,
+     170
     ],
     "2": [
-     1030,
-     848,
-     186,
-     127
+     368,
+     2,
+     181,
+     146
     ],
     "3": [
-     1218,
-     848,
-     186,
-     127
+     551,
+     2,
+     181,
+     134
     ]
    },
    "anchors": {
     "0": [
-     61.0,
-     49.8
+     53,
+     73
     ],
     "1": [
-     125.0,
-     49.8
+     132,
+     72
     ],
     "2": [
-     61.0,
-     30.8
+     48,
+     48
     ],
     "3": [
-     125.0,
-     30.8
+     130,
+     36
     ]
    },
    "anchor": [
-    61.0,
-    49.8
+    53,
+    73
    ]
   },
   "bed_double_lavender": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     1674,
-     212,
-     231,
-     168
-    ],
-    "1": [
+     734,
      2,
-     390,
-     231,
-     168
-    ],
-    "2": [
-     943,
-     390,
-     231,
-     149
-    ],
-    "3": [
-     1176,
-     390,
-     231,
-     149
-    ]
-   },
-   "anchors": {
-    "0": [
-     115.0,
-     43.8
-    ],
-    "1": [
-     116.0,
-     43.8
-    ],
-    "2": [
-     115.0,
-     24.8
-    ],
-    "3": [
-     116.0,
-     24.8
-    ]
-   },
-   "anchor": [
-    115.0,
-    43.8
-   ]
-  },
-  "bed_bunk_sky": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     2,
-     2,
-     184,
-     208
-    ],
-    "1": [
-     188,
-     2,
-     184,
-     208
-    ],
-    "2": [
-     374,
-     2,
-     184,
-     208
-    ],
-    "3": [
-     560,
-     2,
-     184,
-     208
-    ]
-   },
-   "anchors": {
-    "0": [
-     60.0,
-     110.8
-    ],
-    "1": [
-     124.0,
-     110.8
-    ],
-    "2": [
-     60.0,
-     110.8
-    ],
-    "3": [
-     124.0,
-     110.8
-    ]
-   },
-   "anchor": [
-    60.0,
-    110.8
-   ]
-  },
-  "sofa_pink": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     436,
-     560,
-     174,
-     143
-    ],
-    "1": [
-     612,
-     560,
-     174,
-     143
-    ],
-    "2": [
-     466,
-     708,
-     174,
-     133
-    ],
-    "3": [
-     642,
-     708,
-     174,
-     133
-    ]
-   },
-   "anchors": {
-    "0": [
-     119.0,
-     47.8
-    ],
-    "1": [
-     55.0,
-     47.8
-    ],
-    "2": [
-     119.0,
-     37.8
-    ],
-    "3": [
-     55.0,
-     37.8
-    ]
-   },
-   "anchor": [
-    119.0,
-    47.8
-   ]
-  },
-  "sofa_mint": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     788,
-     560,
-     174,
-     143
+     228,
+     204
     ],
     "1": [
      964,
-     560,
-     174,
-     143
+     2,
+     233,
+     204
     ],
     "2": [
-     818,
-     708,
-     174,
-     133
+     1199,
+     2,
+     240,
+     174
     ],
     "3": [
-     994,
-     708,
-     174,
-     133
+     1441,
+     2,
+     240,
+     169
     ]
    },
    "anchors": {
     "0": [
-     119.0,
-     47.8
+     119,
+     74
     ],
     "1": [
-     55.0,
-     47.8
+     109,
+     74
     ],
     "2": [
-     119.0,
-     37.8
+     124,
+     44
     ],
     "3": [
-     55.0,
-     37.8
+     111,
+     39
     ]
    },
    "anchor": [
-    119.0,
-    47.8
+    119,
+    74
+   ]
+  },
+  "bed_bunk_sky": {
+   "atlas": "furniture_painted_b",
+   "frames": {
+    "0": [
+     1683,
+     2,
+     173,
+     209
+    ],
+    "1": [
+     1858,
+     2,
+     173,
+     206
+    ],
+    "2": [
+     2,
+     213,
+     173,
+     202
+    ],
+    "3": [
+     177,
+     213,
+     173,
+     213
+    ]
+   },
+   "anchors": {
+    "0": [
+     50,
+     111
+    ],
+    "1": [
+     122,
+     108
+    ],
+    "2": [
+     50,
+     104
+    ],
+    "3": [
+     128,
+     115
+    ]
+   },
+   "anchor": [
+    50,
+    111
+   ]
+  },
+  "sofa_pink": {
+   "atlas": "furniture_painted_b",
+   "frames": {
+    "0": [
+     352,
+     213,
+     167,
+     154
+    ],
+    "1": [
+     521,
+     213,
+     175,
+     154
+    ],
+    "2": [
+     698,
+     213,
+     177,
+     147
+    ],
+    "3": [
+     877,
+     213,
+     177,
+     151
+    ]
+   },
+   "anchors": {
+    "0": [
+     112,
+     56
+    ],
+    "1": [
+     58,
+     56
+    ],
+    "2": [
+     118,
+     49
+    ],
+    "3": [
+     57,
+     53
+    ]
+   },
+   "anchor": [
+    112,
+    56
+   ]
+  },
+  "sofa_mint": {
+   "atlas": "furniture_painted_b",
+   "frames": {
+    "0": [
+     1056,
+     213,
+     165,
+     154
+    ],
+    "1": [
+     1223,
+     213,
+     169,
+     154
+    ],
+    "2": [
+     1394,
+     213,
+     177,
+     148
+    ],
+    "3": [
+     1573,
+     213,
+     177,
+     148
+    ]
+   },
+   "anchors": {
+    "0": [
+     115,
+     56
+    ],
+    "1": [
+     53,
+     56
+    ],
+    "2": [
+     117,
+     50
+    ],
+    "3": [
+     61,
+     50
+    ]
+   },
+   "anchor": [
+    115,
+    56
    ]
   },
   "sofa_long_lavender": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     235,
-     390,
-     230,
-     167
+     1752,
+     213,
+     234,
+     168
     ],
     "1": [
-     467,
-     390,
-     230,
-     167
+     2,
+     428,
+     167,
+     174
     ],
     "2": [
+     171,
+     428,
      234,
-     708,
-     230,
-     135
+     161
     ],
     "3": [
-     2,
-     708,
-     230,
-     138
+     407,
+     428,
+     234,
+     173
     ]
    },
    "anchors": {
     "0": [
-     115.0,
-     42.8
+     54,
+     38
     ],
     "1": [
-     115.0,
-     42.8
+     62,
+     44
     ],
     "2": [
-     115.0,
-     10.8
+     106,
+     31
     ],
     "3": [
-     115.0,
-     13.8
+     97,
+     43
     ]
    },
    "anchor": [
-    115.0,
-    42.8
+    54,
+    38
    ]
   },
   "sofa_corner_peach": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     2,
-     212,
-     230,
-     176
+     643,
+     428,
+     234,
+     165
     ],
     "1": [
-     722,
-     212,
-     230,
-     171
+     879,
+     428,
+     162,
+     174
     ],
     "2": [
-     2,
-     848,
-     230,
-     130
+     1043,
+     428,
+     234,
+     161
     ],
     "3": [
-     954,
-     212,
-     230,
-     171
+     1279,
+     428,
+     234,
+     154
     ]
    },
    "anchors": {
     "0": [
-     115.0,
-     51.8
+     56,
+     35
     ],
     "1": [
-     115.0,
-     46.8
+     70,
+     44
     ],
     "2": [
-     115.0,
-     5.8
+     178,
+     31
     ],
     "3": [
-     115.0,
-     46.8
+     54,
+     24
     ]
    },
    "anchor": [
-    115.0,
-    51.8
+    56,
+    35
    ]
   },
   "armchair_peach": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     1262,
-     980,
-     120,
-     116
+     1515,
+     428,
+     122,
+     134
     ],
     "1": [
-     1384,
-     980,
+     1639,
+     428,
      120,
-     115
+     134
     ],
     "2": [
-     2,
-     1218,
-     120,
-     106
+     1761,
+     428,
+     134,
+     134
     ],
     "3": [
-     124,
-     1218,
-     120,
-     106
+     1897,
+     428,
+     137,
+     134
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     50.8
+     55,
+     68
     ],
     "1": [
-     60.0,
-     49.8
+     66,
+     68
     ],
     "2": [
-     60.0,
-     40.8
+     60,
+     68
     ],
     "3": [
-     60.0,
-     40.8
+     76,
+     68
     ]
    },
    "anchor": [
-    60.0,
-    50.8
+    55,
+    68
    ]
   },
   "armchair_relax_sky": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     190,
-     560,
-     121,
-     145
+     2,
+     604,
+     115,
+     134
     ],
     "1": [
-     313,
-     560,
-     121,
-     145
+     119,
+     604,
+     114,
+     134
     ],
     "2": [
-     707,
-     1101,
-     121,
-     114
+     235,
+     604,
+     131,
+     134
     ],
     "3": [
-     830,
-     1101,
-     121,
-     114
+     368,
+     604,
+     136,
+     134
     ]
    },
    "anchors": {
     "0": [
-     61.0,
-     79.8
+     45,
+     68
     ],
     "1": [
-     60.0,
-     79.8
+     52,
+     68
     ],
     "2": [
-     60.0,
-     48.8
+     65,
+     68
     ],
     "3": [
-     61.0,
-     48.8
+     68,
+     68
     ]
    },
    "anchor": [
-    61.0,
-    79.8
+    45,
+    68
    ]
   },
   "chair_desk_lavender": {
@@ -620,54 +628,54 @@
    ]
   },
   "chair_cushion_pink": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_b",
    "frames": {
     "0": [
-     1415,
-     1101,
-     120,
-     108
+     506,
+     604,
+     72,
+     114
     ],
     "1": [
-     1537,
-     1101,
-     120,
-     107
+     580,
+     604,
+     72,
+     114
     ],
     "2": [
-     1222,
-     1218,
-     120,
-     99
+     654,
+     604,
+     73,
+     114
     ],
     "3": [
-     1344,
-     1218,
-     120,
-     99
+     729,
+     604,
+     73,
+     114
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     42.8
+     36,
+     48
     ],
     "1": [
-     60.0,
-     41.8
+     35,
+     48
     ],
     "2": [
-     60.0,
-     33.8
+     34,
+     48
     ],
     "3": [
-     60.0,
-     33.8
+     38,
+     48
     ]
    },
    "anchor": [
-    60.0,
-    42.8
+    36,
+    48
    ]
   },
   "stool_bar_mint": {
@@ -2996,9 +3004,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "bedSingle",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "bed_double_lavender",
@@ -3027,9 +3035,9 @@
    "minHouseTier": 1,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "bedDouble",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "bed_bunk_sky",
@@ -3058,9 +3066,9 @@
    "minHouseTier": 2,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "bedBunk",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "sofa_pink",
@@ -3089,9 +3097,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeSofa",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "sofa_mint",
@@ -3120,9 +3128,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeSofa",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "sofa_long_lavender",
@@ -3151,9 +3159,9 @@
    "minHouseTier": 1,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeSofaLong",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "sofa_corner_peach",
@@ -3182,9 +3190,9 @@
    "minHouseTier": 2,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeSofaCorner",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "armchair_peach",
@@ -3213,9 +3221,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeChair",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "armchair_relax_sky",
@@ -3244,9 +3252,9 @@
    "minHouseTier": 1,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "loungeChairRelax",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "chair_desk_lavender",
@@ -3306,9 +3314,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "chairCushion",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "stool_bar_mint",

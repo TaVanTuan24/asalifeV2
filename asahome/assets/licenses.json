@@ -63,7 +63,7 @@
    "tool": "GenerateImage",
    "date": "2026-11-17",
    "used": true,
-   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab)."
+   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. bed_bunk_sky r2 is a GenerateImage paint of a constructed short-end iso silhouette (not a long-side stand-in). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. armchair_relax_sky uses a border-connected chroma key so sky-blue upholstery is not despilled to magenta."
   }
  ],
  "evaluated": [
@@ -99,126 +99,6 @@
   }
  ],
  "assets": [
-  {
-   "assetId": "bed_single_mint",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bedSingle.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bed_single_mint (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "bed_double_lavender",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bedDouble.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bed_double_lavender (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "bed_bunk_sky",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/bedBunk.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.bed_bunk_sky (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "sofa_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeSofa.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.sofa_pink (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "sofa_mint",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeSofa.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.sofa_mint (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "sofa_long_lavender",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeSofaLong.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.sofa_long_lavender (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "sofa_corner_peach",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeSofaCorner.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.sofa_corner_peach (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "armchair_peach",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeChair.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.armchair_peach (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "armchair_relax_sky",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/loungeChairRelax.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.armchair_relax_sky (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "chair_cushion_pink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/chairCushion.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.chair_cushion_pink (atlases/asahome_furniture_*.webp)"
-  },
   {
    "assetId": "stool_bar_mint",
    "kind": "furniture",
@@ -854,6 +734,126 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.wall_dots_pink (atlases/asahome_styles_a.webp)"
+  },
+  {
+   "assetId": "bed_single_mint",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_single_mint (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "bed_double_lavender",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_double_lavender (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "bed_bunk_sky",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_bunk_sky (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "sofa_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.sofa_pink (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "sofa_mint",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.sofa_mint (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "sofa_long_lavender",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.sofa_long_lavender (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "sofa_corner_peach",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.sofa_corner_peach (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "armchair_peach",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.armchair_peach (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "armchair_relax_sky",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.armchair_relax_sky (atlases/asahome_furniture_painted_b.webp)"
+  },
+  {
+   "assetId": "chair_cushion_pink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.chair_cushion_pink (atlases/asahome_furniture_painted_b.webp)"
   }
  ]
 }
