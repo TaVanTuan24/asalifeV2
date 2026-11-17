@@ -384,13 +384,13 @@
     <string name="wp4_day">Ngày</string>
     <string name="wp4_week">Tuần</string>
     <string name="wp4_repeat_weekly">Lặp mỗi tuần</string>
-    <string name="wp4_window">Hiện lịch hỗ trợ từ 06:00 đến 22:00.</string>
+    <string name="wp4_window">Lưới hiện Thứ Hai–Thứ Sáu, 07:00–22:00.</string>
     <string name="wp4_day_empty">%1$s chưa có lịch. Thêm một việc thường lặp để dễ nhìn nhịp ngày.</string>
     <string name="wp4_add_schedule">Thêm lịch</string>
     <string name="wp4_manual">Tự thêm lịch</string>
     <string name="wp4_phrase">Viết một câu</string>
     <string name="wp4_phrase_unavailable">Nhập bằng câu cần kết nối máy chủ. Bạn vẫn có thể tự thêm lịch.</string>
-    <string name="wp4_phrase_example">Học từ thứ Hai đến thứ Sáu, 08:30–11:30.</string>
+    <string name="wp4_phrase_example">T2–T6 học 8:00–11:30, ăn trưa 11:30–12:30; chiều T3, T5 làm thêm 14:00–18:00; tối T2, T4, T6 tập gym 19:00–20:00.</string>
     <string name="wp4_phrase_title">Viết lịch bằng một câu</string>
     <string name="wp4_preview_action">Tạo bản xem trước</string>
     <string name="wp4_phrase_consent_title">Gửi câu này để tạo lịch?</string>
@@ -443,7 +443,7 @@
     <string name="wp4_editor_edit">Sửa việc</string>
     <string name="wp4_weekday_preset">T2–T6</string>
     <string name="wp4_legacy_keep">Giữ nguyên giờ cũ nếu bạn không đổi. Đổi giờ thì cần nằm trong 06:00–22:00. Việc một ngày không biến thành lịch lặp.</string>
-    <string name="wp4_outside_note">Lịch cũ ngoài 06:00–22:00</string>
+    <string name="wp4_outside_note">Lịch ngoài lưới (T7, CN, ngày cụ thể hoặc ngoài 07:00–22:00)</string>
     <string name="wp4_dated_note">Chỉ ngày %1$s</string>
     <string name="wp4_overnight">qua ngày hôm sau</string>
     <string name="wp4_close">Đóng</string>

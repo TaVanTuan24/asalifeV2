@@ -128,7 +128,8 @@ internal fun SchedulePhraseSheet(
                         .heightIn(min = Wp4Layout.phraseMinHeight)
                         .testTag("schedule_phrase"),
                     label = { Text(stringResource(Res.string.wp4_phrase_hint)) },
-                    minLines = 3,
+                    minLines = 4,
+                    maxLines = 8,
                 )
                 AsaTextButton(
                     label = example,

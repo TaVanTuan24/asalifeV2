@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.data.remote
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
+import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_PHRASE_MAX
 import io.github.tavantuan24.asalife.domain.schedule.parseMinute
 import io.github.tavantuan24.asalife.domain.schedule.splitWorkAroundMeals
 import io.github.tavantuan24.asalife.domain.schedule.validateDraft
@@ -43,7 +44,7 @@ class HttpScheduleInterpreter(
 
     override suspend fun interpret(text: String): InterpretOutcome {
         val phrase = text.trim()
-        if (phrase.isEmpty() || phrase.length > 500 || root.isEmpty()) return InterpretOutcome.Failed("request")
+        if (phrase.isEmpty() || phrase.length > SCHEDULE_PHRASE_MAX || root.isEmpty()) return InterpretOutcome.Failed("request")
         return try {
             val response = clientProvider().post("$root/v1/schedule/interpret") {
                 contentType(ContentType.Application.Json)

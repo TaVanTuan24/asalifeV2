@@ -9,6 +9,7 @@ import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
+import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_PHRASE_MAX
 import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_TITLE_MAX
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
@@ -353,7 +354,7 @@ class ScheduleViewModel(
 
     fun setPhrase(value: String) {
         invalidateNetwork()
-        val phrase = value.take(500)
+        val phrase = value.take(SCHEDULE_PHRASE_MAX)
         savedStateHandle[KEY_PHRASE] = phrase
         _state.update { it.copy(phrase = phrase, message = null, phraseConsentOpen = false, asking = false) }
     }

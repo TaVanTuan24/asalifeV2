@@ -262,6 +262,19 @@ class Wp4ScheduleViewModelTest {
     }
 
     @Test
+    fun setPhrase_keepsUpTo1000Chars() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = model(MemoryScheduleRepository(), available = true)
+            advanceUntilIdle()
+            viewModel.setPhrase("x".repeat(1200))
+            assertEquals(1000, viewModel.state.value.phrase.length)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun acceptedRequest_sendsOnceAndAlwaysOpensPreview() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {

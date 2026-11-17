@@ -184,7 +184,8 @@ private fun coversOverlap(left: ScheduleInterval, right: ScheduleInterval): Bool
 
 const val SCHEDULE_TITLE_MAX = 40
 const val SCHEDULE_DRAFT_MAX = 32
-const val TEMPLATE_START_MINUTE = 6 * 60
+const val SCHEDULE_PHRASE_MAX = 1000
+const val TEMPLATE_START_MINUTE = 7 * 60
 const val TEMPLATE_END_MINUTE = 22 * 60
 
 fun fitsTemplateWindow(startMinute: Int, endMinute: Int): Boolean =
