@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.asahome.bridge
 import io.github.tavantuan24.asalife.asahome.ApplyStyleResult
 import io.github.tavantuan24.asalife.asahome.AsaHomeFeature
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 import io.github.tavantuan24.asalife.asahome.data.LayoutChange
 import io.github.tavantuan24.asalife.asahome.data.SeedResult
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
@@ -296,5 +297,30 @@ class AsaHomeHostSessionTest {
         val room = e.ready()[1].payload.getValue("rooms").jsonArray.single().jsonObject
         assertEquals("wall_plain_cream", room.getValue("wallStyleId").jsonPrimitive.content)
         assertEquals("floor_wood_cream", room.getValue("floorStyleId").jsonPrimitive.content)
+    }
+
+    @Test
+    fun debugGrantCoins_isIgnoredWhenNotAppDebug() = runBlocking<Unit> {
+        val e = env(appDebug = { false })
+        e.ready()
+        val before = e.db.walletDao().balance(e.userId)
+        assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "DEBUG_GRANT_COINS") }))
+        assertEquals(before, e.db.walletDao().balance(e.userId))
+        assertEquals(emptyList(), e.feature.integrityCheck())
+    }
+
+    @Test
+    fun debugGrantCoins_creditsWalletAndRefreshesSceneLoad_onlyWhenAppDebug() = runBlocking<Unit> {
+        val e = env(appDebug = { true })
+        val before = e.ready().single { it.type == "scene.load" }.payload.getValue("coins").jsonPrimitive.long
+        val out = e.send("event.ui", buildJsonObject { put("action", "DEBUG_GRANT_COINS") })
+        assertEquals(listOf("scene.load"), out.map { it.type })
+        assertEquals(before + AsaHomePrices.DEBUG_GRANT, out.single().payload.getValue("coins").jsonPrimitive.long)
+        val out2 = e.send("event.ui", buildJsonObject { put("action", "DEBUG_GRANT_COINS") })
+        assertEquals(before + 2 * AsaHomePrices.DEBUG_GRANT, out2.single().payload.getValue("coins").jsonPrimitive.long)
+        val grants = e.db.walletDao().history(e.userId).filter { it.sourceType == AsaHomePrices.DEBUG_SOURCE }
+        assertEquals(2, grants.size)
+        assertTrue(grants.all { it.type == AsaHomePrices.DEBUG_TYPE && it.amountSigned == AsaHomePrices.DEBUG_GRANT })
+        assertEquals(emptyList(), e.feature.integrityCheck(), "I7 ignores ASAHOME_DEBUG grants")
     }
 }

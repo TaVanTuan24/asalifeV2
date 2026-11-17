@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.asahome
 
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 import io.github.tavantuan24.asalife.asahome.catalog.CatalogValidator
 import io.github.tavantuan24.asalife.asahome.catalog.Footprint
 import io.github.tavantuan24.asalife.asahome.catalog.FurnitureCategory
@@ -24,9 +25,15 @@ class AsaHomeCatalogTest {
     }
 
     @Test
-    fun houses_matchUserSpecPricesAndTiers() {
+    fun houses_matchPriceTableAndTiers() {
         assertEquals(
-            listOf("starter_room" to 0L, "cozy_studio" to 1_500L, "modern_apartment" to 6_000L, "townhouse" to 20_000L, "dream_villa" to 60_000L),
+            listOf(
+                "starter_room" to AsaHomePrices.STARTER_ROOM,
+                "cozy_studio" to AsaHomePrices.COZY_STUDIO,
+                "modern_apartment" to AsaHomePrices.MODERN_APARTMENT,
+                "townhouse" to AsaHomePrices.TOWNHOUSE,
+                "dream_villa" to AsaHomePrices.DREAM_VILLA,
+            ),
             catalog.houses.map { it.id to it.price },
         )
         assertEquals(listOf(0, 1, 2, 3, 4), catalog.houses.map { it.tier })

@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.asahome
 
 import io.github.tavantuan24.asalife.asahome.FakeAsaHomeBackend.Companion.USER
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 import io.github.tavantuan24.asalife.asahome.data.HomeProjectStatus
 import io.github.tavantuan24.asalife.asahome.data.HomePurchaseKind
 import io.github.tavantuan24.asalife.asahome.economy.AsaHomeLedger
@@ -83,37 +84,37 @@ class AsaHomeEconomyUseCasesTest {
         setup(2_000)
         val opId = op()
         val result = assertIs<HomePurchaseResult.Purchased>(buyHouse(USER, "cozy_studio", opId))
-        assertEquals(500L, be.balance)
+        assertEquals(2_000L - AsaHomePrices.COZY_STUDIO, be.balance)
         assertEquals(result.transactionId, be.owned.getValue("cozy_studio").purchaseTransactionId)
         val debit = be.ledger.last()
         assertEquals("PURCHASE", debit.type)
         assertEquals("ASAHOME_HOUSE", debit.sourceType)
-        assertEquals(-1_500L, debit.amountSigned)
+        assertEquals(-AsaHomePrices.COZY_STUDIO, debit.amountSigned)
         assertEquals("asahome:purchase:$USER:$opId", debit.idempotencyKey)
         assertEquals(AsaHomeLedger.idempotencyKey(USER, opId), debit.idempotencyKey)
         assertEquals(PurchaseResult.Purchased(debit.id, "cozy_studio"), result.toPurchaseResult())
 
         // Replay of the same operation reaches the primitive (not the "already owned" rule): original result.
         assertEquals(HomePurchaseResult.AlreadyPurchased(result.transactionId, "cozy_studio"), buyHouse(USER, "cozy_studio", opId))
-        assertEquals(500L, be.balance)
+        assertEquals(2_000L - AsaHomePrices.COZY_STUDIO, be.balance)
         // Same operationId for a different request is refused.
         assertEquals(HomePurchaseResult.InvalidOperation, buyHouse(USER, "modern_apartment", opId))
         assertEquals(HomePurchaseResult.InvalidOperation, buyFurniture(USER, "chair_desk_lavender", 1, opId))
         // New operation id: already owned, nothing charged.
         assertEquals(HomePurchaseResult.AlreadyOwned, buyHouse(USER, "cozy_studio", op()))
-        assertEquals(500L, be.balance)
+        assertEquals(2_000L - AsaHomePrices.COZY_STUDIO, be.balance)
         assertEquals(1, be.purchaseRows.size)
     }
 
     @Test
     fun insufficientBalance_isReportedWithoutAnyWrite() = runTest {
-        setup(1_000)
+        setup(200)
         val ledgerSize = be.ledger.size
         val result = assertIs<HomePurchaseResult.InsufficientFunds>(buyHouse(USER, "cozy_studio", op()))
-        assertEquals(1_500L to 1_000L, result.required to result.available)
-        assertEquals(500L, result.missing)
-        assertEquals(PurchaseResult.InsufficientFunds(1_500, 1_000), result.toPurchaseResult())
-        assertEquals(HomePurchaseResult.InsufficientFunds(300L * 4, 1_000), buyFurniture(USER, "bed_single_pink", 4, op()))
+        assertEquals(AsaHomePrices.COZY_STUDIO to 200L, result.required to result.available)
+        assertEquals(AsaHomePrices.COZY_STUDIO - 200L, result.missing)
+        assertEquals(PurchaseResult.InsufficientFunds(AsaHomePrices.COZY_STUDIO, 200), result.toPurchaseResult())
+        assertEquals(HomePurchaseResult.InsufficientFunds(AsaHomePrices.furniture("bed_single_pink") * 4, 200), buyFurniture(USER, "bed_single_pink", 4, op()))
         assertEquals(ledgerSize, be.ledger.size)
         assertTrue(be.purchaseRows.isEmpty())
         assertEquals(setOf("starter_room"), be.owned.keys)
@@ -140,7 +141,7 @@ class AsaHomeEconomyUseCasesTest {
         setup(10_000)
         assertIs<HomePurchaseResult.Purchased>(buyFurniture(USER, "chair_desk_lavender", 3, op()))
         assertEquals(3L, be.inventoryMap["chair_desk_lavender"])
-        assertEquals(10_000L - 240L, be.balance)
+        assertEquals(10_000L - AsaHomePrices.furniture("chair_desk_lavender") * 3, be.balance)
         assertEquals(HomePurchaseResult.QuantityCapReached(10, 3), buyFurniture(USER, "chair_desk_lavender", 8, op()))
         assertIs<HomePurchaseResult.Purchased>(buyFurniture(USER, "chair_desk_lavender", 7, op()))
         assertEquals(HomePurchaseResult.QuantityCapReached(10, 10), buyFurniture(USER, "chair_desk_lavender", 1, op()))
@@ -164,7 +165,7 @@ class AsaHomeEconomyUseCasesTest {
         questDays("wake", 30, "2026-11-14", "2026-11-15")
         val startOp = op()
         assertIs<HomePurchaseResult.Purchased>(startProject(USER, "wallpaper:starter_room:stripe_mint", startOp))
-        assertEquals(5_060L - 150L, be.balance)
+        assertEquals(5_060L - AsaHomePrices.project("wallpaper:starter_room:stripe_mint"), be.balance)
         val record = be.projectRows.single()
         assertEquals(startOp, record.id)
         assertEquals("starter_room", record.houseId)
@@ -255,21 +256,21 @@ class AsaHomeEconomyUseCasesTest {
         assertIs<HomePurchaseResult.Purchased>(buyHouse(USER, "cozy_studio", op()))
         val history = ObserveHomePurchaseHistoryUseCase(be.purchases)(USER).first()
         assertEquals(listOf("cozy_studio", "plant_potted"), history.map { it.itemId })
-        assertEquals(listOf(1_500L, 140L), history.map { it.unitPrice })
+        assertEquals(listOf(AsaHomePrices.COZY_STUDIO, AsaHomePrices.furniture("plant_potted")), history.map { it.unitPrice })
         assertEquals(listOf(1L, 2L), history.map { it.quantity })
     }
 
     @Test
     fun offers_explainWhyAnItemCannotBeBought() = runTest {
-        setup(200)
+        setup(100)
         val state = be.loader.load(USER)
         val furniture = rules.furnitureOffers(state).associateBy { it.item.id }
         assertEquals(OfferStatus.Available, furniture.getValue("chair_desk_lavender").status)
-        assertEquals(OfferStatus.TooExpensive(100), furniture.getValue("bed_single_pink").status)
+        assertEquals(OfferStatus.TooExpensive(AsaHomePrices.furniture("bed_single_pink") - 100), furniture.getValue("bed_single_pink").status)
         assertEquals(OfferStatus.Locked(HomePurchaseResult.TierTooLow(1, 0)), furniture.getValue("cabinet_tv").status)
         val houses = rules.houseOffers(state)
         assertEquals(OfferStatus.Owned, houses.first().status)
-        assertEquals(OfferStatus.TooExpensive(1_300), houses[1].status)
+        assertEquals(OfferStatus.TooExpensive(AsaHomePrices.COZY_STUDIO - 100), houses[1].status)
         val projects = rules.projectOffers(state, "starter_room").associateBy { it.item.id }
         assertIs<OfferStatus.Locked>(projects.getValue("expand_room:starter_main").status)
     }

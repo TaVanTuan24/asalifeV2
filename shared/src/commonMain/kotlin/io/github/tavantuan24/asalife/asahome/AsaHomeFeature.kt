@@ -22,6 +22,7 @@ import io.github.tavantuan24.asalife.asahome.data.room.RoomAsaHomeIntegrityCheck
 import io.github.tavantuan24.asalife.asahome.data.room.RoomFurnitureRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomePurchaseRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomeRepository
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomeDebugCoinGrant
 import io.github.tavantuan24.asalife.asahome.economy.BuyFurnitureUseCase
 import io.github.tavantuan24.asalife.asahome.economy.BuyHouseUseCase
 import io.github.tavantuan24.asalife.asahome.economy.CompleteProjectUseCase
@@ -55,6 +56,8 @@ class AsaHomeFeature(
     val catalog: HomeCatalog = AsaHomeCatalog.default,
     /** ADR-016 starter furnishing on seed; off only in tests that need an empty Starter Room. */
     private val starterFurniture: Boolean = true,
+    /** Debug-only "+coins" cheat. Null in tests that construct the feature without a database. */
+    private val debugCoinGrant: AsaHomeDebugCoinGrant? = null,
 ) {
     val geometry: RoomGeometryProvider = ExpansionRoomGeometry(catalog)
     val rules = HomeEconomyRules(catalog)
@@ -113,6 +116,7 @@ class AsaHomeFeature(
         appDebug = appDebug,
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,
+        grantDebugCoins = { debugCoinGrant?.grant(userId()) },
         log = log,
     )
 
@@ -133,6 +137,9 @@ class AsaHomeFeature(
                 wallet = wallet,
                 userId = userId,
                 starterFurniture = starterFurniture,
+                debugCoinGrant = AsaHomeDebugCoinGrant(database) {
+                    time.snapshot().instant.toEpochMilliseconds()
+                },
             )
     }
 }

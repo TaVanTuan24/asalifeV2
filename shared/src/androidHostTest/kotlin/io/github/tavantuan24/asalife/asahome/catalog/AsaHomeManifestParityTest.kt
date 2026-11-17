@@ -15,7 +15,7 @@ import kotlinx.serialization.json.long
 import org.junit.Test
 
 /**
- * Catalog v1 (economy: source of truth for prices, tiers, gates, rooms) must agree with Agent 02's
+ * Catalog (economy: source of truth for prices, tiers, gates, rooms) must agree with Agent 02's
  * asset manifest (source of truth for sprites and geometry): furniture ids, footprints, rotation
  * masks, layers, surface/walkable flags, interactions, spots, names and sprite keys; style ids; house
  * ids, asset keys and default styles. Reads the real repo manifest `asahome/assets/manifest.json`
@@ -177,7 +177,7 @@ class AsaHomeManifestParityTest {
         catalog.houses.forEach { h ->
             val m = houses.getValue(h.id)
             assertEquals(m.str("assetKey"), h.assetKey, h.id)
-            assertEquals(m.getValue("price").jsonPrimitive.long, h.price, h.id)
+            // House prices are economy-owned (AsaHomePrices, ADR-013), like furniture.
             assertEquals(m.getValue("tier").jsonPrimitive.int, h.tier, h.id)
             catalog.rooms(h.id).forEach { r ->
                 assertEquals(m.str("defaultFloorStyleId"), r.defaultFloorStyleId, r.roomId)

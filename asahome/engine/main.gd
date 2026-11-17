@@ -73,6 +73,7 @@ func _ready() -> void:
 	room_hud.shop_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_SHOP", "category": "FURNITURE"}))
 	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
+	room_hud.coins_pressed.connect(debug_grant_coins)
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
@@ -260,3 +261,11 @@ func debug_cycle_outfit() -> void:
 	var cur := str(ctl.asa.outfit)
 	var nxt := "PAJAMA" if cur == "DEFAULT" else ("OFFICE" if cur == "PAJAMA" else "DEFAULT")
 	ctl.asa.set_outfit(nxt)
+
+## App-debug only (RoomHud "+500 xu (debug)"): ask Kotlin to credit the wallet. Kotlin
+## refuses the grant unless host.hello appDebug is true, then replies with scene.load so
+## the HUD balance refreshes. Gated here too so a release pack never sends the event.
+func debug_grant_coins() -> void:
+	if not is_app_debug():
+		return
+	send_event("event.ui", {"action": "DEBUG_GRANT_COINS"})

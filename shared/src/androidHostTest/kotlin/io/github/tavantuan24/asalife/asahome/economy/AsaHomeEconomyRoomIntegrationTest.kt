@@ -80,7 +80,7 @@ class AsaHomeEconomyRoomIntegrationTest {
 
         // Not enough coins: nothing written.
         val before = db.walletDao().history(userId).size
-        assertEquals(HomePurchaseResult.InsufficientFunds(1_500, 80), buyHouse(userId, "cozy_studio", op()))
+        assertEquals(HomePurchaseResult.InsufficientFunds(AsaHomePrices.COZY_STUDIO, 80), buyHouse(userId, "cozy_studio", op()))
         assertEquals(before, db.walletDao().history(userId).size)
 
         db.walletDao().insert(
@@ -92,7 +92,7 @@ class AsaHomeEconomyRoomIntegrationTest {
         val houseOp = op()
         val bought = assertIs<HomePurchaseResult.Purchased>(buyHouse(userId, "cozy_studio", houseOp))
         assertEquals(HomePurchaseResult.AlreadyPurchased(bought.transactionId, "cozy_studio"), buyHouse(userId, "cozy_studio", houseOp))
-        assertEquals(5_080L - 1_500L, db.walletDao().balance(userId))
+        assertEquals(5_080L - AsaHomePrices.COZY_STUDIO, db.walletDao().balance(userId))
         assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "bed_double_lavender", 1, op())) // tier 1 now owned
         assertIs<HomePurchaseResult.Purchased>(buyFurniture(userId, "chair_desk_lavender", 3, op()))
         assertEquals(HomePurchaseResult.NeedsProject(AsaHomeCatalog.UPGRADE_STARTER_BED), buyFurniture(userId, "bed_bunk_sky", 1, op()))

@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.feature.asahome
 import android.os.Looper
 import io.github.tavantuan24.asalife.asahome.AsaHomeFeature
 import io.github.tavantuan24.asalife.asahome.data.credit
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 import io.github.tavantuan24.asalife.asahome.economy.OfferStatus
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
@@ -49,22 +50,25 @@ class AsaHomeViewModelTest {
         assertEquals(5, loaded.houses.size)
         assertEquals(OfferStatus.Owned, loaded.houses.first { it.item.id == "starter_room" }.status)
         assertEquals(50, loaded.shop.size)
-        assertIs<OfferStatus.TooExpensive>(loaded.shop.first { it.item.id == "chair_cushion_pink" }.status)
+        val chair = "chair_desk_lavender"
+        val price = AsaHomePrices.furniture(chair)
+        assertTrue(price > 50L, "test needs an item the new-user gift cannot afford")
+        assertIs<OfferStatus.TooExpensive>(loaded.shop.first { it.item.id == chair }.status)
 
-        vm.buyFurniture("chair_cushion_pink")
+        vm.buyFurniture(chair)
         val poor = vm.await("insufficient") { !it.busy && it.notice != null }
-        assertEquals(AsaHomeNotice.Insufficient(10L), poor.notice)
+        assertEquals(AsaHomeNotice.Insufficient(price - 50L), poor.notice)
         // ADR-016 starter items are owned and already placed; nothing bought
-        assertTrue(poor.inventory.all { it.stored == 0L } && poor.inventory.none { it.def.id == "chair_cushion_pink" }, poor.inventory.toString())
+        assertTrue(poor.inventory.all { it.stored == 0L } && poor.inventory.none { it.def.id == chair }, poor.inventory.toString())
 
         db.credit(userId, 100L)
         vm.refresh()
         vm.await("credited") { it.balance == 150L }
-        vm.buyFurniture("chair_cushion_pink")
+        vm.buyFurniture(chair)
         val bought = vm.await("bought") { !it.busy && it.notice is AsaHomeNotice.Bought }
-        assertEquals(90L, bought.balance)
-        assertEquals(listOf("chair_cushion_pink" to 1L), bought.inventory.filter { it.stored > 0L }.map { it.def.id to it.stored })
-        assertEquals(1L, bought.shop.first { it.item.id == "chair_cushion_pink" }.owned)
+        assertEquals(150L - price, bought.balance)
+        assertEquals(listOf(chair to 1L), bought.inventory.filter { it.stored > 0L }.map { it.def.id to it.stored })
+        assertEquals(1L, bought.shop.first { it.item.id == chair }.owned)
     }
 
     @Test

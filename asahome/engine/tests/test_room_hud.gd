@@ -55,6 +55,15 @@ func run(t) -> void:
 	hud.btn_inventory.pressed.emit()
 	hud.btn_back.pressed.emit()
 	t.check(_ui_actions() == ["OPEN_SHOP", "OPEN_INVENTORY", "EXIT"], "event.ui actions: %s" % str(_ui_actions()))
+	t.check(hud.btn_coins.visible == hud.debug_enabled(), "+coins button follows debug flag")
+	if hud.debug_enabled():
+		t.check(hud.btn_coins.text == "+500 xu (debug)", "Vietnamese +coins label: %s" % hud.btn_coins.text)
+		hud.btn_coins.pressed.emit()
+		t.check(_ui_actions() == ["OPEN_SHOP", "OPEN_INVENTORY", "EXIT", "DEBUG_GRANT_COINS"], "debug grant event: %s" % str(_ui_actions()))
+		# hidden when Kotlin says this is not an app-debug session (release pack on device)
+		hud.set_app_debug(false)
+		# in the editor OS.is_debug_build() stays true, so the button remains visible here
+		t.check(hud.btn_coins.visible == OS.is_debug_build(), "editor debug still shows +coins after set_app_debug(false)")
 
 	t.check(hud.fps_label.visible == OS.is_debug_build(), "FPS label only in debug builds")
 	main._fps_t = 0.999

@@ -7,9 +7,10 @@ signal back_pressed()
 signal shop_pressed()
 signal inventory_pressed()
 signal outfit_pressed()   # app-debug only (vc21): preview DEFAULT/PAJAMA/OFFICE on demand
+signal coins_pressed()    # app-debug only (vc21): request Kotlin DEBUG_GRANT_COINS
 
-const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)"}
-const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)"}
+const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)"}
+const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)"}
 
 var root: Control
 var row: BoxContainer
@@ -19,6 +20,7 @@ var btn_inventory: Button
 var coins_label: Label
 var fps_label: Label
 var btn_outfit: Button   # debug-only outfit toggle (not persisted; Kotlin sets the real outfit)
+var btn_coins: Button    # debug-only +coins cheat
 var _texts := VI
 var _coins := -1
 var app_debug := false  # from host.hello appDebug (BuildConfig.DEBUG); OS.is_debug_build() is false in a release Godot pack even inside an app debug APK
@@ -55,6 +57,10 @@ func _ready() -> void:
 	btn_outfit.add_theme_font_size_override("font_size", 22)
 	btn_outfit.visible = debug_enabled()
 	root.add_child(btn_outfit)
+	btn_coins = _button("grant", coins_pressed, 200)
+	btn_coins.add_theme_font_size_override("font_size", 22)
+	btn_coins.visible = debug_enabled()
+	root.add_child(btn_coins)
 	_refresh_texts()
 	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
 
@@ -72,6 +78,9 @@ func apply_layout(l: ScreenLayout) -> void:
 	btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
 	btn_outfit.position = Vector2(l.left_column_x(), below + 80)
 	btn_outfit.reset_size()
+	btn_coins.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 220.0, 60)
+	btn_coins.position = Vector2(l.left_column_x(), below + 148)
+	btn_coins.reset_size()
 
 func set_locale(locale: String) -> void:
 	_texts = EN if locale.begins_with("en") else VI
@@ -87,7 +96,7 @@ func set_fps(fps: int, draw_calls: int) -> void:
 		fps_label.text = "FPS %d · draw %d" % [fps, draw_calls]
 
 func blocks(viewport_pos: Vector2) -> bool:
-	for b in [btn_back, btn_shop, btn_inventory, btn_outfit]:
+	for b in [btn_back, btn_shop, btn_inventory, btn_outfit, btn_coins]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	return false
@@ -102,12 +111,14 @@ func set_app_debug(on: bool) -> void:
 	var vis := debug_enabled()
 	fps_label.visible = vis
 	btn_outfit.visible = vis
+	btn_coins.visible = vis
 
 func _refresh_texts() -> void:
 	btn_back.text = _texts["back"]
 	btn_shop.text = _texts["shop"]
 	btn_inventory.text = _texts["inventory"]
 	btn_outfit.text = _texts["outfit"]
+	btn_coins.text = _texts["grant"]
 	set_coins(_coins)
 
 static func _group(v: int) -> String:

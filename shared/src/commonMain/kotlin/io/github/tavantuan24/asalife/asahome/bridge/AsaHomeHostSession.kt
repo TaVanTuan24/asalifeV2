@@ -55,6 +55,11 @@ class AsaHomeHostSession(
     private val takePendingFurnitureId: () -> String? = { null },
     /** `event.ui` actions the engine cannot handle itself (`OPEN_SHOP`, `EXIT`). */
     private val onUiAction: (action: String, category: String?) -> Unit = { _, _ -> },
+    /**
+     * Debug-only "+coins" grant. Invoked only when [appDebug] is true; must be a no-op / null
+     * otherwise. Returns the new balance (or null if the grant was not wired).
+     */
+    private val grantDebugCoins: suspend () -> Long? = { null },
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -96,6 +101,15 @@ class AsaHomeHostSession(
             "OPEN_INVENTORY" -> {
                 trayActive = true
                 listOf(editMode(enabled = true, pendingFurnitureId = null))
+            }
+            "DEBUG_GRANT_COINS" -> {
+                if (!appDebug()) {
+                    log("DEBUG_GRANT_COINS ignored (appDebug=false)")
+                    emptyList()
+                } else {
+                    grantDebugCoins()
+                    listOfNotNull(sceneLoad())
+                }
             }
             null -> emptyList()
             else -> {

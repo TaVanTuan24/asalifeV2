@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 (UTC+7), vc21 office outfit + debug HUD flag. Wave 3 integration. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-17 (UTC+7), vc21 office + price rebalance + debug +coins. Wave 3 integration. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -105,6 +105,7 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-05 | Live mid-session outfit: `FloatingAsaScheduleMonitor.run` on the host service pushes `asa.command SET_OUTFIT` when the schedule block changes; first tick only records the `scene.load` outfit so a debug preview is not overwritten immediately | DONE (box); not device-tested | `AsaHomeEngineEntry` |
 | V21-06 | Engine tests 586 passed / 0 failures; 14 AsaHome Kotlin classes 89 tests / 0 failures (incl. new `hello_carriesAppDebug`). No versionCode bump, no APK, no Drive upload this round | DONE | `/workspace/asahome-int-vc21-engine.log`, `/workspace/asahome-int-vc21-ktests.log` |
 | V21-07 | Gap analysis of the MVP vs current code | DONE | `docs/asahome/GAP_vc21.md` |
+| V21-08 | Price rebalance into one table (`AsaHomePrices`, catalog v2). Assumption: 100 coins/day. Houses 0/400/800/1 500/2 100 (free → 3 weeks). Furniture 30–1 000; projects/gates scaled to the same bands. Debug-only “+500 xu” HUD button, gated on `host.hello.appDebug`, writes `GRANT`/`ASAHOME_DEBUG` (not via read-only WalletRepository). | DONE (box) | `docs/asahome/ASAHOME_PRICES.md`, `AsaHomePricesTest`, `AsaHomeHostSessionTest`, `test_room_hud.gd` |
 
 ## Not done / open
 

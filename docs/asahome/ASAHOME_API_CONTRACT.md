@@ -54,7 +54,7 @@ Revision     long                               // layout revision of the active
 
 | type | payload | notes |
 |---|---|---|
-| `host.hello` | `{protocol:1, locale, reducedMotion:bool, authoritative:"kotlin", coins?:int, appDebug?:bool}` | First message after `engine.ready`. `coins` is a read-only display value (ADR-016). `appDebug` (vc21, optional, default false) is the app's `BuildConfig.DEBUG`: the engine uses it to show the debug HUD, because `OS.is_debug_build()` is false in the release Godot pack even inside an app debug APK. |
+| `host.hello` | `{protocol:1, locale, reducedMotion:bool, authoritative:"kotlin", coins?:int, appDebug?:bool}` | First message after `engine.ready`. `coins` is a read-only display value (ADR-016). `appDebug` (vc21, optional, default false) is the app's `BuildConfig.DEBUG`: the engine uses it to show the debug HUD (FPS, outfit cycle, +coins cheat), because `OS.is_debug_build()` is false in the release Godot pack even inside an app debug APK. |
 | `host.ping` | `{nonce}` | Engine must answer `engine.pong` echoing payload, `replyTo` = ping id. |
 | `scene.load` | `{houseId, revision, rooms:[RoomDef], activeRoomId, catalog:[FurnitureDef], placements:[PlacementDto], asa:{outfit:"DEFAULT"\|"PAJAMA"\|"OFFICE", roomId, pos, facing}}` | Full authoritative snapshot. Replaces engine state. Answered by `engine.scene_loaded`. |
 | `scene.patch` | `{revision, upserts:[PlacementDto], removals:[placementId]}` | Incremental authoritative change (after an accepted request or a change made in Compose UI). Engine must apply only if `revision == local+1`, else request `request.resync`. |
@@ -78,7 +78,7 @@ Revision     long                               // layout revision of the active
 | `request.resync` | `{reason}` | Host answers with a fresh `scene.load`. |
 | `event.interaction` | `{placementId, kind, phase:"STARTED"\|"FINISHED"\|"CANCELLED"}` | Informational (analytics/quests later). Never awards coins in MVP. |
 | `event.asa_state` | `{roomId, pos, facing:"N"\|"E"\|"S"\|"W", anim}` | Throttled ≤ 2 Hz; Kotlin may persist Asa's last position (non-critical). |
-| `event.ui` | `{action:"OPEN_SHOP"\|"OPEN_INVENTORY"\|"EXIT", category?}` | Asks the Android UI to navigate. Purchases happen only in Kotlin UI. |
+| `event.ui` | `{action:"OPEN_SHOP"\|"OPEN_INVENTORY"\|"EXIT"\|"DEBUG_GRANT_COINS", category?}` | `OPEN_*` / `EXIT` ask the Android UI to navigate. Purchases happen only in Kotlin UI. `DEBUG_GRANT_COINS` (vc21, app-debug only) asks Kotlin to credit `AsaHomePrices.DEBUG_GRANT` and reply with `scene.load` so the HUD balance refreshes; ignored when `appDebug` is false. |
 | `event.perf` | `{fps, frameMsP95, memMb?}` | Every 5 s in debug builds; used by the performance report. |
 
 ## 6. Validation owned by Kotlin (not the engine)
