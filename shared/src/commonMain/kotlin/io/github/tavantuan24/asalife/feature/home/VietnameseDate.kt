@@ -6,7 +6,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
-internal fun vietnameseWeekday(day: DayOfWeek): String = when (day) {
+fun vietnameseWeekday(day: DayOfWeek): String = when (day) {
     DayOfWeek.MONDAY -> "Thứ Hai"
     DayOfWeek.TUESDAY -> "Thứ Ba"
     DayOfWeek.WEDNESDAY -> "Thứ Tư"
