@@ -872,3 +872,4 @@ shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|newMessageIn
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|clearingAnotherAlarm_keepsTheCurrentRing
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|openingTheAppDuringARing_opensTheRingingScreen
 app io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest|openingTheAppWithoutARing_opensNothingExtra
+app io.github.tavantuan24.asalife.ScheduleScreenScrollUiTest|openAt1420_pinsDayHeaderBelowTitle_andShowsTheCurrentHourRow

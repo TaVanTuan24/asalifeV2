@@ -151,7 +151,9 @@ private fun ScheduleBody(
     LaunchedEffect(Unit) {
         val now = state.nowMinute ?: return@LaunchedEffect
         if (now in TEMPLATE_START_MINUTE until TEMPLATE_END_MINUTE) {
-            val offset = with(density) { (GridHourHeight * ((now - TEMPLATE_START_MINUTE) / 60)).roundToPx() }
+            // One hour early: the pinned day header covers the top row.
+            val hours = ((now - TEMPLATE_START_MINUTE) / 60 - 1).coerceAtLeast(0)
+            val offset = with(density) { (GridHourHeight * hours).roundToPx() }
             listState.scrollToItem(GRID_ITEM_INDEX, offset)
         }
     }
@@ -176,8 +178,8 @@ private fun ScheduleBody(
     ) { padding ->
         LazyColumn(
             state = listState,
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize().padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
+            // Padding, not contentPadding: a sticky header pins to the viewport top, which must sit below the title.
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
             item {
