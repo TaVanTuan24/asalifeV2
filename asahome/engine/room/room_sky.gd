@@ -6,9 +6,9 @@ class_name RoomSky
 extends CanvasLayer
 
 const ATLAS_PATH := "res://assets/surround/surround_atlas.webp"
-const CLOUD_A := Rect2(0, 480, 256, 110)
-const CLOUD_B := Rect2(256, 480, 256, 110)
-const MOON := Rect2(512, 360, 80, 80)
+const CLOUD_A := Rect2(0, 540, 340, 160)
+const CLOUD_B := Rect2(340, 540, 320, 150)
+const MOON := Rect2(660, 540, 80, 80)
 
 const PALETTES := {
 	# theme -> {period: {top, mid, horizon, hill}}
@@ -63,6 +63,7 @@ func _ready() -> void:
 	_apply_palette()
 
 func _load_atlas() -> Texture2D:
+	# Must use the imported resource — Image.load(res://*.webp) breaks inside the exported PCK.
 	if ResourceLoader.exists(ATLAS_PATH):
 		return load(ATLAS_PATH)
 	return null
@@ -164,9 +165,9 @@ func _draw_clouds(vs: Vector2) -> void:
 	# Stay in the upper band; the whole sky layer is behind the room, so clouds
 	# only show in the empty corners / above the walls.
 	var specs := [
-		[CLOUD_A, 0.12, 0.10, 1.05, 9.0],
-		[CLOUD_B, 0.55, 0.07, 0.90, 13.0],
-		[CLOUD_A, 0.80, 0.18, 0.75, 8.0],
+		[CLOUD_A, 0.08, 0.07, 0.95, 9.0],
+		[CLOUD_B, 0.48, 0.05, 0.82, 13.0],
+		[CLOUD_A, 0.78, 0.14, 0.70, 8.0],
 	]
 	for s in specs:
 		var region: Rect2 = s[0]
@@ -175,8 +176,8 @@ func _draw_clouds(vs: Vector2) -> void:
 		var p := Vector2(ux * vs.x, float(s[2]) * vs.y)
 		var sc := float(s[3])
 		var sz := region.size * sc
-		var col := Color(1, 1, 1, 0.55 if lighting == "DAY" or lighting == "DAWN" else 0.28)
+		var col := Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else 0.50)
 		if lighting == "NIGHT":
-			col.a = 0.12
+			col.a = 0.22
 		if atlas != null:
 			_fx.draw_texture_rect_region(atlas, Rect2(p, sz), region, col)

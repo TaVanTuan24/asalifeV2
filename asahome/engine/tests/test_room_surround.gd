@@ -44,6 +44,28 @@ func run(t) -> void:
 	t.check(not sur.garden.doors.is_empty() and sur.garden.doors[0] == Vector2i(0, 4), "garden path uses the starter door")
 	t.check(sur.sky.atlas != null and sur.garden.atlas != null and sur.garden.grass_tex != null,
 		"surround atlas loaded (grass plate is a real texture)")
+	t.check(sur.garden.soil_tex != null, "soil lip uses a painted soil texture")
+	var plate: PackedVector2Array = sur.garden._island_pts()
+	t.check(plate.size() == 12, "iso grass plate is a chamfered diamond (4 corners x 3 points)")
+	var stones: Array = sur.garden.stepping_stones()
+	t.check(stones.size() == 4, "door path is four stepping stones")
+	t.check((stones[0]["g"] as Vector2).x < 0.0, "first stepping stone starts outside the left-wall door")
+	t.check((stones[3]["g"] as Vector2).x <= (stones[0]["g"] as Vector2).x, "stones walk outward from the door to the island lip")
+	var fences: Array = sur.garden.fence_plan()
+	t.check(fences.size() >= 4, "a continuous fence is tiled along an island edge")
+	var fence_names := {}
+	for f in fences:
+		fence_names[f["n"]] = true
+	t.check(fence_names.has("fence_se") or fence_names.has("fence_sw"), "cottage fence uses the iso-aligned segments")
+	var props: Array = sur.garden._layout()
+	var tree_count := 0
+	for it in props:
+		var g: Vector2 = it["g"]
+		if str(it["n"]).begins_with("tree"):
+			tree_count += 1
+			t.check(not (g.x >= 0.0 and g.x <= float(sur.garden.size.x) and g.y < 0.0),
+				"trees sit at visible island corners, not hidden behind the far wall")
+	t.check(tree_count >= 1, "cottage island has at least one tree")
 
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "EVENING", "clockHour": 18, "lighting": "DUSK"})
 	await t.process_frame
@@ -74,6 +96,21 @@ func run(t) -> void:
 		"dream_villa uses the villa theme on a 16x12 island")
 	t.check(main.room_hud.layer > sur.sky.layer and main.entry_cover.layer > sur.sky.layer,
 		"switching house does not promote the sky over the HUD or the entry cover")
+
+	var town: Dictionary = DemoScene.town(4)
+	town["clockHour"] = 14
+	town["lighting"] = "DAY"
+	_push("scene.load", town)
+	await t.process_frame
+	t.check(sur.garden.theme == "town" and sur.sky.theme == "town" and sur.garden.size == Vector2i(12, 10),
+		"townhouse uses the town theme on a 12x10 island")
+	t.check(not sur.garden.doors.is_empty() and sur.garden.doors[0] == Vector2i(0, 8), "town path uses the town_living door")
+	var town_fences: Array = sur.garden.fence_plan()
+	var town_names := {}
+	for f in town_fences:
+		town_names[f["n"]] = true
+	t.check(town_names.has("hedge") and town_names.has("fence_se"), "town theme mixes a hedge with a front fence")
+	t.check(main.room_hud.layer > sur.sky.layer, "loading town does not promote the sky over the HUD")
 
 	main.queue_free()
 	await t.process_frame

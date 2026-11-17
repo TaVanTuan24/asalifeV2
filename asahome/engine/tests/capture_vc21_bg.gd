@@ -1,4 +1,4 @@
-## vc21 outdoor surround previews: starter + villa, day/dusk/night.
+## vc21 outdoor surround previews (polish): starter + villa + town, day/dusk/night.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 \
 ##     --path asahome/engine --script res://tests/capture_vc21_bg.gd -- --out=/abs/dir
 extends SceneTree
@@ -21,7 +21,7 @@ func _shot(name: String, out: String) -> void:
 	print("BG ", name, ".png")
 
 func _run() -> void:
-	var out := "/tmp/vc21_bg"
+	var out := "/tmp/vc21_bg2"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -37,6 +37,9 @@ func _run() -> void:
 		["villa", "DAY", 12, DemoScene.villa(90)],
 		["villa", "DUSK", 18, DemoScene.villa(91)],
 		["villa", "NIGHT", 22, DemoScene.villa(92)],
+		["town", "DAY", 12, DemoScene.town(70)],
+		["town", "DUSK", 18, DemoScene.town(71)],
+		["town", "NIGHT", 22, DemoScene.town(72)],
 	]
 	for job in jobs:
 		var tag: String = job[0]
@@ -58,6 +61,6 @@ func _run() -> void:
 				ctl.asa.speed = 0.0
 		for k in 8:
 			await process_frame
-		await _shot("vc21_bg_%s_%s" % [tag, lighting.to_lower()], out)
+		await _shot("vc21_bg2_%s_%s" % [tag, lighting.to_lower()], out)
 	print("VC21 bg done")
 	quit(0)

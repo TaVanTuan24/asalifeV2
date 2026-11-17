@@ -103,3 +103,25 @@ static func villa(revision := 30) -> Dictionary:
 		],
 		"asa": {"outfit": "DEFAULT", "roomId": lv, "pos": {"x": 7, "y": 6}, "facing": "S"},
 	}
+
+## townhouse: town_living 12x10 (blocked (6,5), door (0,8)); catalog styles.
+static func town(revision := 20) -> Dictionary:
+	var r := "town_living"
+	return {
+		"houseId": "townhouse", "revision": revision, "activeRoomId": r,
+		"rooms": [_room(r, 12, 10, "wall_brick_peach", "floor_wood_honey", [[0, 8]], [[6, 5]], "Phòng khách")],
+		"catalog": catalog(),
+		"shop": shop(),
+		"placements": [
+			_pl("t-sofa", "sofa_pink", 2, 4, 0, "FLOOR", "", r),
+			_pl("t-rug", "rug_round_pink", 4, 4, 0, "FLOOR", "", r),
+			_pl("t-coffee", "table_coffee_wood", 5, 5, 0, "FLOOR", "", r),
+			_pl("t-arm", "armchair_peach", 8, 4, 2, "FLOOR", "", r),
+			_pl("t-shelf", "bookshelf_wide", 10, 0, 2, "FLOOR", "", r),
+			_pl("t-plant", "plant_potted", 11, 9, 0, "FLOOR", "", r),
+			_pl("t-lamp", "lamp_round_floor", 1, 0, 0, "FLOOR", "", r),
+			_pl("t-window", "window_curtain_pink", 4, 0, 0, "WALL", "", r),
+			_pl("t-window2", "window_curtain_pink", 0, 3, 1, "WALL", "", r),
+		],
+		"asa": {"outfit": "DEFAULT", "roomId": r, "pos": {"x": 5, "y": 5}, "facing": "S"},
+	}
