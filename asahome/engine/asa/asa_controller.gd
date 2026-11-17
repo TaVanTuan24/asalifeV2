@@ -113,6 +113,17 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 	_user_override_t = USER_OVERRIDE
 	if asa.interact(placement_id):
 		_swallow_tap = true   # AsaRoom emits tile_tapped right after placement_tapped
+		return
+	var furn = room.placement_nodes().filter(func(n): return n is FurnitureNode and str(n.placement_id) == placement_id)
+	var fid := str(furn[0].furniture_id) if not furn.is_empty() else ""
+	if main != null and main.room_life != null and fid != "":
+		var line: String = main.room_life.tap(fid, clock_hour)
+		if line != "":
+			if main.room_hud != null:
+				main.room_hud.toast(line)
+			if main.home_sfx != null:
+				main.home_sfx.play("click")
+			_swallow_tap = true
 
 func _on_tile_tapped(t: Vector2i, vp: Vector2) -> void:
 	_last_vp = vp
@@ -283,6 +294,9 @@ func apply_ambient(p: Dictionary) -> void:
 		main.room_ambient.set_lighting(lighting, asa != null and asa.sheet_state() == "sleep")
 	if main != null and main.room_surround != null:
 		main.room_surround.sync()
+	if main != null and main.room_life != null:
+		var loc: String = locale if locale != "" else str(main.hello.get("locale", "vi") if main.hello else "vi")
+		main.room_life.set_ambient(lighting if lighting != "" else (main.room_ambient.lighting if main.room_ambient else "DAY"), clock_hour, reduced_motion, loc)
 	_try_routine(true)
 
 func set_schedule(slot: String, hour: int = -1) -> void:
@@ -371,7 +385,7 @@ func _try_routine(force: bool) -> void:
 
 func _desired_activity() -> String:
 	match schedule_slot:
-		"NIGHT", "REST_NIGHT":
+		"NIGHT", "REST_NIGHT", "SLEEP":
 			return "SLEEP"
 		"MEAL_NAP":
 			return "SLEEP" if _first_kind("SLEEP") != "" else "SIT"

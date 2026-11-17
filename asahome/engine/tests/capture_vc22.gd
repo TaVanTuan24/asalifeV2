@@ -101,18 +101,25 @@ func _run() -> void:
 	# Night + status.
 	payload["clockHour"] = 22
 	payload["lighting"] = "NIGHT"
-	payload["scheduleSlot"] = "SLEEP"
+	payload["scheduleSlot"] = "NIGHT"
+	if typeof(payload.get("asa", null)) == TYPE_DICTIONARY:
+		payload["asa"]["outfit"] = "PAJAMA"
+	else:
+		payload["asa"] = {"outfit": "PAJAMA"}
 	_msg(main, "scene.load", payload)
-	_msg(main, "asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "SLEEP", "clockHour": 22, "lighting": "NIGHT"})
+	_msg(main, "asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "NIGHT", "clockHour": 22, "lighting": "NIGHT"})
 	var night_ctl = main.room.asa_layer.get_node_or_null("AsaController")
 	if night_ctl != null:
 		night_ctl.idle_enabled = false
 		night_ctl._user_override_t = 0.0
-		night_ctl.set_schedule("SLEEP", 22)
-	for k in 90:
+		if night_ctl.asa != null:
+			night_ctl.asa.speed = 20.0
+		night_ctl.set_schedule("NIGHT", 22)
+	for k in 240:
 		await process_frame
 		if night_ctl != null and night_ctl.asa != null and night_ctl.asa.sheet_state() == "sleep":
 			break
+	# Freeze only after she is in bed so a leftover speed=0 cannot stall the walk.
 	await _settle(main)
 	await _shot("vc22_night_status", out)
 	print("VC22 done")

@@ -136,5 +136,14 @@ func run(t) -> void:
 	t.check(hud.btn_style.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset (x=%.1f)" % hud.btn_style.global_position.x)
 	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
 	t.check(hud.coins_label.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: balance is to the right of the inset")
+	# Gift / style toasts live in the upper sky, not over the front fence.
+	var lay2 := ScreenLayout.make(Vector2(1280, 720))
+	hud.apply_layout(lay2)
+	hud.toast("Quà hôm nay: +20 xu")
+	t.check(hud.toast_label.visible, "toast visible for placement check")
+	t.check(hud.toast_label.position.y < lay2.view.y * 0.45, "toast stays in the upper half (y=%.1f)" % hud.toast_label.position.y)
+	t.check(hud.toast_label.position.y + hud.toast_label.size.y < lay2.view.y - 200.0, "toast is not over the front fence band")
+	t.check(hud.toast_label.position.x >= lay2.left_column_x() + ScreenLayout.LEFT_W - 0.5, "toast is to the right of the left column")
+
 	main.queue_free()
 	await t.process_frame

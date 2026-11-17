@@ -21,6 +21,8 @@ var reduced_motion := false
 var room: AsaRoom = null
 var _pulse := 0.0
 var _glows: Array = []  # {node: Node2D, furniture: FurnitureNode}
+var season_overlay: ColorRect
+var season_month := 0
 
 func _ready() -> void:
 	layer = 5
@@ -30,6 +32,13 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.color = TINTS["DAY"]
 	add_child(overlay)
+	season_overlay = ColorRect.new()
+	season_overlay.name = "SeasonTint"
+	season_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	season_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	season_overlay.color = Color(1, 1, 1, 0)
+	add_child(season_overlay)
+	set_season_month(int(Time.get_date_dict_from_system().get("month", 0)))
 	glow_layer = CanvasLayer.new()
 	glow_layer.name = "LampGlow"
 	glow_layer.layer = 6
@@ -38,6 +47,8 @@ func _ready() -> void:
 func apply_layout(_l: ScreenLayout) -> void:
 	if overlay != null:
 		overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if season_overlay != null:
+		season_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func set_lighting(period: String, p_sleeping := sleeping) -> void:
 	var key := period.to_upper()
@@ -85,7 +96,7 @@ func _rebuild_glows() -> void:
 	_sync_glow_positions()
 
 func _sync_glow_positions() -> void:
-	var pulse := 1.0 if reduced_motion else 1.0 + 0.08 * sin(_pulse * 1.6)
+	var pulse := 1.0 if reduced_motion else 1.0 + 0.07 * sin(_pulse * 1.6) + 0.04 * sin(_pulse * 5.1) + 0.02 * sin(_pulse * 11.0)
 	for g in _glows:
 		var n: FurnitureNode = g["furniture"]
 		var glow: Node2D = g["node"]
@@ -122,3 +133,23 @@ static func lighting_of(hour: int) -> String:
 	if h >= 17 and h <= 18:
 		return "DUSK"
 	return "NIGHT"
+
+## Very light seasonal wash on top of day/night. November (current) is amber.
+static func season_tint(month: int) -> Color:
+	var m := posmod(month - 1, 12) + 1 if month > 0 else 0
+	match m:
+		12, 1, 2:
+			return Color(0.70, 0.82, 1.0, 0.045)
+		3, 4, 5:
+			return Color(0.80, 1.0, 0.78, 0.035)
+		6, 7, 8:
+			return Color(1.0, 0.95, 0.70, 0.03)
+		9, 10, 11:
+			return Color(1.0, 0.72, 0.42, 0.05)
+		_:
+			return Color(1, 1, 1, 0)
+
+func set_season_month(month: int) -> void:
+	season_month = month
+	if season_overlay != null:
+		season_overlay.color = season_tint(month)

@@ -21,6 +21,7 @@ var box_height := 40.0
 var highlight := ""
 var _base_position := Vector2.ZERO
 var _visual_offset_tiles := Vector2.ZERO
+var life_offset := Vector2.ZERO  # curtain sway, etc.
 
 func setup(p_placement: Dictionary, p_def: Dictionary, p_meta: Dictionary, p_frame: Dictionary) -> void:
 	placement = p_placement
@@ -72,7 +73,7 @@ func set_highlight(mode: String) -> void:
 func _draw() -> void:
 	if uses_sprite():
 		var reg: Rect2 = frame["region"]
-		draw_texture_rect_region(frame["texture"], Rect2(-frame["anchor"], reg.size), reg)
+		draw_texture_rect_region(frame["texture"], Rect2(-frame["anchor"] + life_offset, reg.size), reg)
 	elif layer == "WALL":
 		_draw_wall_placeholder()
 	else:

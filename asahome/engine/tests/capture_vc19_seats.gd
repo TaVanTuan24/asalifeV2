@@ -37,6 +37,9 @@ func _run() -> void:
 			await process_frame
 			var ctl: AsaController = main.room.asa_layer.get_node("AsaController")
 			ctl.idle_enabled = false
+			ctl._greeted = true
+			if ctl.speech != null:
+				ctl.speech.visible = false
 			var asa: AsaCharacter = ctl.asa
 			asa.speed = 30.0
 			asa.interact("seat")

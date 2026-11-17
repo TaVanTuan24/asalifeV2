@@ -84,11 +84,11 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 
 1. P0-01 … P0-05 (engine, không art, không migration) — **xong** (V22-01…06).
 2. P0-06 + P0-07 (Kotlin authoritative, ledger idempotent, quest nhẹ) — **xong** (V22-07/08).
-3. P1-06/07/08 (affection, achievement, badge dự án) — **xong** (V22-11). P1-05 L-sofa nudge **chưa** (`sofa_long_lavender` r2 vẫn hơi ngồi mép chaise). Engine đã sẵn one-shot wave/react và office sleep, fallback khi chưa có art (V22-12).
+3. P1-06/07/08 (affection, achievement, badge dự án) — **xong** (V22-11). P1-05 L-sofa r2 — **xong** (V22-15, `seatNudgePx` 44,34). Engine đã sẵn one-shot wave/react và office sleep, fallback khi chưa có art (V22-12).
 4. Chờ art: P1-01…04 rồi mới integrate (danh sách mục 3 không đổi).
 5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 ổn.
 
-Cập nhật 17/11/2026 (Asia/Bangkok), chunk 2 @ feature/asahome.
+Cập nhật 17/11/2026 (Asia/Bangkok), chunk 3 @ feature/asahome: night routine + status-clip, L-sofa r2, toast sky, room life (clock/shafts/curtain/season/tap).
 
 ## 5. Ghi chú ràng buộc
 

@@ -174,6 +174,23 @@ func _layout_left_stack() -> void:
 		btn_coins.position = Vector2(l.left_column_x(), y)
 		btn_coins.reset_size()
 
+
+func _place_toast() -> void:
+	if toast_label == null or _layout == null:
+		return
+	var l: ScreenLayout = _layout
+	var free_x := l.left_column_x() + (ScreenLayout.LEFT_W + 24.0 if l.landscape else 16.0)
+	var free_w := maxf(280.0, l.view.x - free_x - 24.0)
+	var tw := minf(560.0, free_w)
+	# Keep toasts in the upper sky band — never over the front fence / room floor.
+	var ty := l.top_y() + 100.0
+	if tip_panel != null and tip_panel.visible:
+		ty = maxf(ty, tip_panel.position.y + tip_panel.get_combined_minimum_size().y + 12.0)
+	# Stay above mid-screen (the island + fence live in the lower half).
+	ty = minf(ty, l.view.y * 0.38)
+	toast_label.position = Vector2(free_x, ty)
+	toast_label.size = Vector2(tw, 48)
+
 func apply_layout(l: ScreenLayout) -> void:
 	var widths := {btn_back: 118.0, btn_shop: 160.0, btn_inventory: 150.0}
 	row.vertical = l.landscape
@@ -189,9 +206,7 @@ func apply_layout(l: ScreenLayout) -> void:
 		tip_panel.position = Vector2(free_x, l.top_y())
 		tip_panel.size = Vector2(minf(520.0, free_w), 0)
 		tip_panel.reset_size()
-	if toast_label != null:
-		toast_label.position = Vector2(free_x, l.bottom_y() - 160.0)
-		toast_label.size = Vector2(minf(560.0, free_w), 48)
+	_place_toast()
 	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
 	var bar_y := l.bottom_y() - 72.0
 	room_bar.position = Vector2(mid_x, bar_y)
@@ -503,6 +518,7 @@ func toast(text: String, seconds := 2.4) -> void:
 	toast_label.text = text
 	toast_label.visible = text != ""
 	_toast_t = seconds
+	_place_toast()
 	if sfx != null and text != "":
 		sfx.play("tip")
 

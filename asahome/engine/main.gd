@@ -36,6 +36,7 @@ var home_sfx: HomeSfx = null
 var _pending_hud_toast := ""
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
 var room_ambient: RoomAmbient = null # day/night tint + lamp glow
+var room_life: RoomLife = null # clock hands, shafts, curtain, taps
 var room_surround: RoomSurround = null # sky + garden island around the room
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
@@ -102,15 +103,23 @@ func _ready() -> void:
 	room_ambient.name = "RoomAmbient"
 	room_ambient.room = room
 	add_child(room_ambient)
+	room_life = RoomLife.new()
+	room_life.name = "RoomLife"
+	add_child(room_life)
+	room_life.setup(room)
 	room_surround = RoomSurround.new()
 	room_surround.setup(self)
 	room.scene_loaded.connect(func(_h, _r):
 		if room_ambient != null:
 			room_ambient.room = room
-			room_ambient._rebuild_glows())
+			room_ambient._rebuild_glows()
+		if room_life != null:
+			room_life.setup(room))
 	room.scene_patched.connect(func(_r, _u, _x):
 		if room_ambient != null:
-			room_ambient._rebuild_glows())
+			room_ambient._rebuild_glows()
+		if room_life != null:
+			room_life.rebuild())
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
 	room_hud.room_pressed.connect(func(room_id):
@@ -265,6 +274,8 @@ func _take_ambient(p: Dictionary) -> void:
 			room_ambient.set_lighting(lighting)
 		if room_surround != null:
 			room_surround.sync()
+		if room_life != null:
+			room_life.set_ambient(lighting, hour, reduced_motion, str(hello.get("locale", "vi")))
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 func request_exit() -> void:

@@ -111,54 +111,42 @@ static func tier_of(score: int, english := false) -> String:
 		return "Getting there" if english else "Bắt đầu ấm"
 	return "Bare" if english else "Sơ khai"
 
-static func status_of(anim: String, slot: String, english := false) -> String:
+static func status_of(anim: String, _slot: String, english := false) -> String:
+	# Always follow the live clip (or idle/walk). The schedule slot must never
+	# claim she is sleeping / reading / working when the sprite says otherwise.
 	var st := anim.to_lower()
-	var sl := slot.to_upper()
-	# Prefer the live clip so a mid-walk or mid-read night does not claim she is already asleep.
 	if english:
-		if st == "sleep":
-			return "Asa is sleeping"
-		if st == "read":
-			return "Asa is reading"
-		if st == "work":
-			return "Asa is working"
-		if st == "sit":
-			return "Asa is relaxing"
-		if sl in ["SLEEP", "REST_NIGHT", "MEAL_NAP"]:
-			return "Asa is sleeping"
-		if sl == "READ":
-			return "Asa is reading"
-		if sl in ["WORK"]:
-			return "Asa is working"
-		if sl in ["SIT", "EVENING", "REST_DAY"]:
-			return "Asa is relaxing"
-		if sl in ["MEAL_EAT"]:
-			return "Asa is on a break"
-		if sl in ["WAKE"]:
-			return "Asa just woke up"
-		if sl in ["HEALTH"]:
-			return "Asa is resting"
-		return "Asa is home"
-	if st == "sleep":
-		return "Asa đang ngủ"
-	if st == "read":
-		return "Asa đang đọc sách"
-	if st == "work":
-		return "Asa đang làm việc"
-	if st == "sit":
-		return "Asa đang nghỉ ngơi"
-	if sl in ["SLEEP", "REST_NIGHT", "MEAL_NAP"]:
-		return "Asa đang ngủ"
-	if sl == "READ":
-		return "Asa đang đọc sách"
-	if sl in ["WORK"]:
-		return "Asa đang làm việc"
-	if sl in ["SIT", "EVENING", "REST_DAY"]:
-		return "Asa đang nghỉ ngơi"
-	if sl in ["MEAL_EAT"]:
-		return "Asa đang nghỉ ăn"
-	if sl in ["WAKE"]:
-		return "Asa mới thức dậy"
-	if sl in ["HEALTH"]:
-		return "Asa đang chăm sức khoẻ"
-	return "Asa đang ở nhà"
+		match st:
+			"sleep":
+				return "Asa is sleeping"
+			"read":
+				return "Asa is reading"
+			"work":
+				return "Asa is working"
+			"sit":
+				return "Asa is relaxing"
+			"walk":
+				return "Asa is walking"
+			"wave":
+				return "Asa is waving"
+			"react":
+				return "Asa is with you"
+			_:
+				return "Asa is home"
+	match st:
+		"sleep":
+			return "Asa đang ngủ"
+		"read":
+			return "Asa đang đọc sách"
+		"work":
+			return "Asa đang làm việc"
+		"sit":
+			return "Asa đang nghỉ ngơi"
+		"walk":
+			return "Asa đang đi"
+		"wave":
+			return "Asa đang vẫy tay"
+		"react":
+			return "Asa đang bên bạn"
+		_:
+			return "Asa đang ở nhà"

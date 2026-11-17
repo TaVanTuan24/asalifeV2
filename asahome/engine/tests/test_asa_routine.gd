@@ -42,6 +42,7 @@ func run(t) -> void:
 	t.check(_run_until(func(): return asa.sheet_state() == "sleep"), "night: Asa goes to bed")
 	t.check(asa.interaction_placement() == "p-bed", "sleeps on the bed")
 	t.check(main.room_ambient.sleeping, "night sleep deepens the tint")
+	t.check(RoomComfort.status_of(asa.sheet_state(), ctl.schedule_slot, false) == "Asa đang ngủ", "night status matches the sleep clip")
 
 	# Wake: get up
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "WAKE", "clockHour": 6, "lighting": "DAWN"})
@@ -69,6 +70,15 @@ func run(t) -> void:
 	t.check(ctl.speech != null and ctl.speech.is_showing(), "speech bubble appears")
 	t.check(ctl.speech.label.text != "", "bubble has copy: %s" % ctl.speech.label.text)
 	t.check(ctl.speech.label.text.findn("a") >= 0 or ctl.speech.label.text.length() > 2, "non-empty Vietnamese line")
+
+	# The wire name SLEEP (and a leftover read pose) must still send her to bed.
+	asa.stop()
+	asa.place_at(Vector2i(3, 2), "S")
+	ctl._user_override_t = 0.0
+	ctl.set_schedule("SLEEP", 22)
+	t.check(_run_until(func(): return asa.sheet_state() == "sleep"), "SLEEP slot: Asa leaves the desk and goes to bed")
+	t.check(asa.interaction_placement() == "p-bed", "SLEEP slot uses the bed")
+	t.check(RoomComfort.status_of("walk", "SLEEP", false) != "Asa đang ngủ", "status mid-walk does not say she is already asleep")
 
 	# Reduced motion: teleport to bed
 	asa.set_reduced_motion(true)
