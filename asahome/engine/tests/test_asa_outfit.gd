@@ -1,7 +1,6 @@
 ## vc20 pajama + vc21 office outfits, plus approved pajama sit/read/sleep (2026-11-17 16:38 +07)
 ## and office sit/read (2026-11-17 17:48 +07, t270u). Pajama has its own sit/read/sleep clips;
-## office has its own sit/read clips; office sleep still uses the DEFAULT sleep clip (never idle).
-## Work still falls back to the office sit clip (no work art). Kotlin picks the outfit through
+## office has its own sit/read/sleep/work clips (approved t274u). Kotlin picks the outfit through
 ## scene.load asa.outfit or asa.command SET_OUTFIT.
 extends RefCounted
 
@@ -53,11 +52,9 @@ func run(t) -> void:
 	var pajama := _assert_idle_walk(t, ss, "PAJAMA")
 	var office := _assert_idle_walk(t, ss, "OFFICE")
 	_assert_own_poses(t, ss, "PAJAMA")
-	_assert_own_sit_read(t, ss, "OFFICE")
-	# office sleep still falls back to default; office work uses the shipped work_* clips (P1-01, pending user approval to merge).
+	_assert_own_poses(t, ss, "OFFICE")
+	# office work uses the shipped work_* clips (P1-01, approved t274u); sit fallback is covered in test_asa_work.gd.
 	for f in ["E", "S", "W", "N"]:
-		var sl = ss.clip("OFFICE", "sleep", f)
-		t.check(not sl.is_empty() and sl["state"] == "sleep" and sl == ss.clip("DEFAULT", "sleep", f), "office sleep_%s -> default sleep clip" % f)
 		var wk = ss.exact_clip("OFFICE", "work", f)
 		t.check(not wk.is_empty() and wk["state"] == "work" and int(wk.get("fps", 0)) == 8 and is_equal_approx(float(wk.get("workOffsetTiles", 0)), 0.4), "office work_%s is the shipped 8fps / 0.4-offset clip: %s" % [f, str(wk.get("file", ""))])
 	t.check(pajama.keys().size() == 8 and office.keys().size() == 8, "pajama and office each have 8 idle/walk strips")
@@ -98,7 +95,7 @@ func run(t) -> void:
 	main.debug_cycle_outfit()
 	t.check(asa.outfit == "OFFICE", "debug toggle: PAJAMA -> OFFICE")
 	t.check(main.room_hud.btn_outfit.visible, "debug outfit button stays visible after the cycle")
-	# posing: pajama uses its own sit/read/sleep; office uses its own sit/read; office sleep falls back
+	# posing: pajama uses its own sit/read/sleep; office uses its own sit/read/sleep
 	var home := DemoScene.starter(30)
 	home["asa"]["outfit"] = "PAJAMA"
 	home["scheduleSlot"] = ""
@@ -124,7 +121,7 @@ func run(t) -> void:
 		waited += 1.0 / 60.0
 	t.check(asa.sheet_state() == "sleep" and asa.current_clip()["texture"] == ss.clip("PAJAMA", "sleep", asa.facing)["texture"], "pajama sleep uses the pajama sleep clip")
 	_push(tr, "asa.command", {"command": "SET_OUTFIT", "outfit": "OFFICE"})
-	t.check(asa.sheet_state() == "sleep" and asa.current_clip()["texture"] == ss.clip("DEFAULT", "sleep", asa.facing)["texture"], "office sleep still falls back to the default sleep clip")
+	t.check(asa.sheet_state() == "sleep" and asa.current_clip()["texture"] == ss.clip("OFFICE", "sleep", asa.facing)["texture"] and asa.current_clip()["texture"] != ss.clip("DEFAULT", "sleep", asa.facing)["texture"], "office sleep uses the office sleep clip")
 	asa.place_at(Vector2i(0, 5), "S")
 	asa.interact("p-sofa")
 	waited = 0.0

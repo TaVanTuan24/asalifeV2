@@ -666,6 +666,50 @@
                 },
                 "furniture": "chair_desk_lavender",
                 "note": "laptop is drawn in the sprite (on the desk top at the desk edge); the engine hides any laptop item on the desk tile in front; v2 typing: KA,K0,KB,K0 (each hand lifted 2-3 px in turn, whole hand)"
+            },
+            "sleep_E": {
+                "file": "asa_office_sleep_E_4f_144.webp",
+                "frames": 4,
+                "fps": 2,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "sortBias": 1
+            },
+            "sleep_S": {
+                "file": "asa_office_sleep_S_4f_144.webp",
+                "frames": 4,
+                "fps": 2,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "sortBias": 1
+            },
+            "sleep_W": {
+                "file": "asa_office_sleep_W_4f_144.webp",
+                "frames": 4,
+                "fps": 2,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "sortBias": 1
+            },
+            "sleep_N": {
+                "file": "asa_office_sleep_N_4f_144.webp",
+                "frames": 4,
+                "fps": 2,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "sortBias": 1
             }
         }
     },

@@ -12,10 +12,10 @@ func run(t) -> void:
 		var rc: Dictionary = ss.exact_clip("DEFAULT", "react", f)
 		t.check(not rc.is_empty() and rc["state"] == "react" and int(rc.get("frames", 0)) == 6 and int(rc.get("fps", 0)) == 6 and rc.get("loop", true) == false and rc.get("anchor", Vector2.ZERO) == Vector2(72, 128),
 			"default react_%s is the shipped 6f @ 6fps one-shot" % f)
-		t.check(not ss.has_clip("OFFICE", "sleep", f), "office sleep_%s is not shipped yet" % f)
-		var sl: Dictionary = ss.clip("OFFICE", "sleep", f)
-		t.check(not sl.is_empty() and sl["state"] == "sleep" and sl == ss.clip("DEFAULT", "sleep", f),
-			"office sleep_%s still falls back to default sleep" % f)
+		var sl: Dictionary = ss.exact_clip("OFFICE", "sleep", f)
+		t.check(not sl.is_empty() and sl["state"] == "sleep" and int(sl.get("frames", 0)) == 4 and int(sl.get("fps", 0)) == 2 and sl.get("loop", false) == true and int(sl.get("sortBias", 0)) == 1,
+			"office sleep_%s is the shipped 4f @ 2fps loop, sortBias +1" % f)
+		t.check(sl["texture"] != ss.exact_clip("DEFAULT", "sleep", f)["texture"], "office sleep_%s is not the default sleep strip" % f)
 
 	var main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
@@ -43,11 +43,7 @@ func run(t) -> void:
 	asa.tick(1.5)
 	t.check(asa.sheet_state() == "idle" and asa._oneshot == "", "react returns to idle after the last frame plus hold")
 
-	# Office sleep uses an injected office strip when present (exact clip wins).
-	var sleep := ss.exact_clip("DEFAULT", "sleep", "S").duplicate()
-	sleep["state"] = "sleep"
-	ss.outfits["office"]["sleep_S"] = sleep
-	t.check(ss.exact_clip("OFFICE", "sleep", "S") == sleep and ss.clip("OFFICE", "sleep", "S") == sleep,
-		"once office sleep ships, clip lookup prefers it over default sleep")
+	t.check(ss.clip("OFFICE", "sleep", "S") == ss.exact_clip("OFFICE", "sleep", "S") and ss.clip("OFFICE", "sleep", "S") != ss.clip("DEFAULT", "sleep", "S"),
+		"office sleep clip lookup prefers the office strip over default sleep")
 	main.queue_free()
 	await t.process_frame

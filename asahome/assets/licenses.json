@@ -1445,6 +1445,54 @@
    "localPath": "asahome/assets/asa/asa_office_sit_W_4f_144.webp"
   },
   {
+   "assetId": "asa_office_sleep_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_sleep_E_4f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_sleep_E_4f_144.webp"
+  },
+  {
+   "assetId": "asa_office_sleep_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_sleep_N_4f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_sleep_N_4f_144.webp"
+  },
+  {
+   "assetId": "asa_office_sleep_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_sleep_S_4f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_sleep_S_4f_144.webp"
+  },
+  {
+   "assetId": "asa_office_sleep_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_sleep_W_4f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_sleep_W_4f_144.webp"
+  },
+  {
    "assetId": "asa_office_walk_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",
