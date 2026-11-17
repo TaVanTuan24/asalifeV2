@@ -253,6 +253,15 @@ Final UI/UX V2 acceptance is **PENDING** until those results exist.
 - **Not tested here:** downloading the 497 MB pack from Google Drive, speech quality and speed, and memory use on a real phone. These come from the PR authors' phone runs and are not re-checked.
 - **Kept from V2:** auto-read is off for new users. The branch's change that turned it on for everyone was not merged.
 
+## Lịch trình week grid (branch feat/schedule-week-grid, 2026-11-17)
+
+Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
+
+- The grid shows T2–T6, 07:00–22:00, and opens scrolled to the current hour with today's column tinted. The day header stays pinned below the title while scrolling (that bug was found here and fixed).
+- Tapping an empty T4 15h slot opened the editor prefilled with T4 15:00–16:00. Saving put the block on the grid.
+- With no server, "AI điền lịch" is disabled and the notice says manual add still works. The AI fill flow and the preview-on-grid were **not** tried on the emulator because there is no schedule server; host tests cover them.
+- Rules at 06:00–07:00 are no longer on the grid. They stay saved and are listed below it.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
