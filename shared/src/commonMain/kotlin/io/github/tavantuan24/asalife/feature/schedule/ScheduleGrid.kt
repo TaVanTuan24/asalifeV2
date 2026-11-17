@@ -11,9 +11,9 @@ import io.github.tavantuan24.asalife.domain.schedule.templateSegments
 
 internal val GRID_DAYS: List<ScheduleWeekday> = ScheduleWeekday.entries.take(5)
 
-internal enum class GridBlockStyle { Saved, Faded, Draft, DraftConflict }
+enum class GridBlockStyle { Saved, Faded, Draft, DraftConflict }
 
-internal data class GridBlock(
+data class GridBlock(
     val key: String,
     val intervalId: String,
     val draftIndex: Int?,

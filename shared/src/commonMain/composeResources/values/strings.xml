@@ -687,4 +687,6 @@
     <string name="ami_quality_fast_ready">Đang dùng Asa nhanh</string>
     <string name="ami_fast_download">Tải bản nhanh</string>
     <string name="ami_fast_delete">Xóa bản nhanh</string>
+    <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
+    <string name="schedule_grid_draft">bản nháp</string>
 </resources>
