@@ -20,7 +20,9 @@ internal interface PcmOutput {
  * does not wait for a blocked [PcmOutput.write] to drain. The native track
  * is released only after that writer has left, so a write never touches a
  * released track. A later playback gets a fresh track. A write is admitted
- * only if its generation is still current.
+ * only if its generation is still current. Writers of one track take turns on
+ * a lock [stop] does not take, and a writer that waited rechecks retirement
+ * before it touches the track.
  */
 class AndroidPcmPlayer internal constructor(
     private val createOutput: (Int) -> PcmOutput,
@@ -46,11 +48,14 @@ class AndroidPcmPlayer internal constructor(
         }
         val session = begin(sampleRate, generation) ?: return
         try {
-            var offset = 0
-            while (offset < pcm.size && !stopped(session)) {
-                val wrote = session.output.write(pcm, offset, pcm.size - offset)
-                if (wrote <= 0) break
-                offset += wrote
+            // stop pauses this track without taking writeLock, so a blocked write cannot freeze it.
+            synchronized(session.writeLock) {
+                var offset = 0
+                while (offset < pcm.size && !stopped(session)) {
+                    val wrote = session.output.write(pcm, offset, pcm.size - offset)
+                    if (wrote <= 0) break
+                    offset += wrote
+                }
             }
         } finally {
             end(session)
@@ -136,6 +141,8 @@ class AndroidPcmPlayer internal constructor(
         val output: PcmOutput,
         val rate: Int,
     ) {
+        /** Serializes writers. [AndroidPcmPlayer.stop] must never acquire this. */
+        val writeLock = Any()
         var writers: Int = 0
         var stopRequested: Boolean = false
         var interrupted: Boolean = false

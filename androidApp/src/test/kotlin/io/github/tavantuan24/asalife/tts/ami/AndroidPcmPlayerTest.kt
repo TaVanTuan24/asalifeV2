@@ -183,6 +183,45 @@ class AndroidPcmPlayerTest {
         assertEquals(1, tracks[1].releases.get())
     }
 
+    @Test
+    fun concurrentWrites_oneWriterAtATime_andStopReturnsBeforeDrain() {
+        val track = blockingTrack()
+        val admitted = CountDownLatch(1)
+        track.onPlayState = { admitted.countDown() }
+        val player = AndroidPcmPlayer { track }
+        val first = worker { player.write(FloatArray(4) { 0.25f }, 24_000) }
+        assertTrue(track.entered.await(3, TimeUnit.SECONDS))
+        val secondTask = FutureTask<Unit> { player.write(FloatArray(4) { 0.5f }, 24_000) }
+        val secondThread = Thread(secondTask, "pcm-second")
+        secondThread.start()
+        assertTrue(admitted.await(3, TimeUnit.SECONDS), "second writer did not join the output")
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (secondThread.state != Thread.State.BLOCKED) {
+            if (System.nanoTime() > deadline) error("second writer did not wait for the output")
+            Thread.onSpinWait()
+        }
+        val stopper = worker { player.stop() }
+        try {
+            stopper.await()
+            assertEquals(Thread.State.BLOCKED, secondThread.state)
+            assertTrue(!first.isDone)
+            assertEquals(1, track.inside.get())
+            assertEquals(1, track.maxInside.get())
+            assertEquals(1, track.writeCalls.get())
+            assertEquals(0.25f, track.lastSample)
+            assertEquals(0, track.releases.get())
+        } finally {
+            track.allowFinish.countDown()
+        }
+        first.await()
+        secondTask.await()
+        assertEquals(1, track.writeCalls.get())
+        assertEquals(1, track.maxInside.get())
+        assertEquals(0, track.inside.get())
+        assertEquals(0.25f, track.lastSample)
+        assertEquals(1, track.releases.get())
+    }
+
     private fun worker(body: () -> Unit): FutureTask<Unit> {
         val task = FutureTask<Unit> { body() }
         Thread(task).start()
@@ -208,19 +247,28 @@ class AndroidPcmPlayerTest {
         val pauses = AtomicInteger()
         val flushes = AtomicInteger()
         val releases = AtomicInteger()
+        val inside = AtomicInteger()
+        val maxInside = AtomicInteger()
+        var onPlayState: () -> Unit = {}
         @Volatile var lastSample = 0f
 
         fun eventsCopy(): List<String> = events.toList()
 
         override fun write(pcm: ShortArray, offset: Int, size: Int): Int {
-            writeCalls.incrementAndGet()
-            events.add("write")
-            lastSample = pcm[offset] / 32768f
-            entered.countDown()
-            if (!pauseSeen.await(3, TimeUnit.SECONDS)) error("pause did not interrupt the write")
-            if (!allowFinish.await(3, TimeUnit.SECONDS)) error("writer was left blocked")
-            if (releases.get() != 0) error("write after release")
-            return if (partial && size > 1) size / 2 else size
+            val now = inside.incrementAndGet()
+            maxInside.updateAndGet { current -> maxOf(current, now) }
+            try {
+                writeCalls.incrementAndGet()
+                events.add("write")
+                lastSample = pcm[offset] / 32768f
+                entered.countDown()
+                if (!pauseSeen.await(3, TimeUnit.SECONDS)) error("pause did not interrupt the write")
+                if (!allowFinish.await(3, TimeUnit.SECONDS)) error("writer was left blocked")
+                if (releases.get() != 0) error("write after release")
+                return if (partial && size > 1) size / 2 else size
+            } finally {
+                inside.decrementAndGet()
+            }
         }
 
         override fun play() {
@@ -243,7 +291,10 @@ class AndroidPcmPlayerTest {
             releases.incrementAndGet()
         }
 
-        override fun playState(): Int = 3
+        override fun playState(): Int {
+            onPlayState()
+            return 3
+        }
     }
 
     private fun blockingTrack(partial: Boolean = false): FakeOutput = FakeOutput(CountDownLatch(1), CountDownLatch(1), partial)
