@@ -92,6 +92,7 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V20-03 | Outfit chosen by Kotlin: `AsaHomeHostSession(outfit=…)` → `scene.load.asa.outfit` on every load; `AsaHomeEngineEntry` reads `FloatingAsaScheduleMonitor.current(userId)` (same schedule rule as the floating bubble: night / rest-night / wake → PAJAMA; work / meal → OFFICE → sent as DEFAULT until office art; else DEFAULT) | DONE (box); not live mid-session — next scene.load | `c6dd687`, `AsaHomeHostSessionTest` (10) |
 | V20-04 | Debug-only HUD button "Đổi đồ (debug)" flips DEFAULT ↔ PAJAMA locally (not persisted, not sent to Kotlin) | DONE | `test_asa_outfit.gd`, `vc20_pajama_idle_S.png` |
 | V20-05 | Engine tests 542 passed; 7 AsaHome Kotlin classes 34 tests 0 failures; lintDebug + checkApkContents OK (packageDebug OOM'd once when run in parallel with lint; re-run sequentially) | DONE | `/workspace/asahome-int-vc20-*.log` |
+| V20-06 | vc20 arm64 debug from `fca7c38` (versionCode 20 temporary, reverted): zip sha256 `a06563b94e8d7ee4dabd4e98faeddaaa567614fbb302f3a0f50a04b4247be393`, APK sha256 `58dd18b13c8e57b5b12171236c307eeaed961ecf47b17baa9b9874af571164a7`, Drive id `1YqtkE4CWPco_3Be8v41i2M_Txisteya0` (owner + jl2442468 only, no link) | DONE | |
 
 ## Not done / open
 
