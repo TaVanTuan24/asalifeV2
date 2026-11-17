@@ -15,7 +15,7 @@ Legend: **DONE** (box-tested), **UNTESTED** (coded, not proven on the POCO F5), 
 | Only the starter room is lived in | The engine can render any catalog room (up to 16×16). The user starts in `starter_main` 6×6 with the ADR-016 starter set (bed, lamp, bookshelf, rug, sofa, coffee table, plant). |
 | The 50-item set is not “in the room” | All 50 painted items are in the catalog, shop, and manifest. Buying happens on the Compose **Shop** tab (the in-room “Cửa hàng” button *leaves* the room and opens that hub). Without coins, the room stays at seven items. |
 | Other houses feel unreachable or empty | Five houses exist (0 / 1 500 / 6 000 / 20 000 / 60 000). Quests give ≤ 100 coins/day (open question Q3), so Studio is ~15 days and Villa ~600 days. Bought houses are **unfurnished**. Multi-room houses have no room picker and no door-to-door travel: `HomeRepository.setActive(..., roomId)` exists, but the hub UI only has `selectHouse`. |
-| Little “life” in the room | Asa already wanders after 6–14 s idle (engine-tested) and will sit / read / sleep if those spots exist. There is no hunger/energy sim (out of MVP), no day/night lighting, no extra interactions (cook, TV, laptop). Pajama and office sit/read/sleep still use the *default* outfit clips. |
+| Little “life” in the room | Asa already wanders after 6–14 s idle (engine-tested) and will sit / read / sleep if those spots exist. There is no hunger/energy sim (out of MVP), no day/night lighting, no extra interactions (cook, TV, laptop). Pajama has its own sit/read/sleep clips (V21-18); office sit/read/sleep still use the *default* outfit clips. |
 | Hub features are easy to miss | Entry is still a temporary “AsaHome” button in the Home header (Q4 undecided). The hub tabs are Houses, Shop, Inventory, Projects, Styles — only 2 ViewModel tests, no Compose goldens, never device-tested. |
 
 `ASAHOME_STATUS.md` is stale in a few rows: **D-02** (Asa sprites) and **D-07** (starter furniture) are done; **D-05** is done as of vc21 (office art + live mid-session outfit).
@@ -31,7 +31,7 @@ Do these first. They change what the user sees in the room, or unblock seeing wh
 | 3 | **Furnish paid houses** | NOT DONE (only the Starter Room is auto-furnished) | 1 d | A small default set per house so Studio / Apartment / Townhouse / Villa are not empty boxes. |
 | 4 | **Live wall/floor style while the room is open** | PARTIAL — apply works, shown on next `scene.load` only (D-06) | 0.5–1 d | Bump revision or send a `scene.patch` / reload when `applyStyle` succeeds. |
 | 5 | **Make the shop/inventory loop obvious** | PARTIAL / UNTESTED | 1–2 d | Keep purchases in Kotlin. Options: return automatically to the room after a buy; or an in-room inventory tray that already exists via “Kho đồ”. Short Vietnamese copy on the hub (“mua ở đây, đặt trong phòng”). No new economy. |
-| 6 | **Office/pajama sit, read, sleep art** | PARTIAL — idle/walk shipped; poses fall back to default clothes | 3–5 d art + 0.5 d integrate, after user approval | Same pipeline as P2/P3. Highest visual inconsistency once outfits change with the schedule. |
+| 6 | **Office/pajama sit, read, sleep art** | PARTIAL — pajama sit/read/sleep integrated (V21-18); office poses still fall back to default; no desk-work + glasses | office pose pack, after user approval | Same pipeline as P2/P3. Office is the remaining visual inconsistency once outfits change with the schedule. |
 | 7 | **L-sofa / seat overflow art fixes** (V19-08) | OPEN | 1–2 d art | `sofa_long_lavender` and `sofa_corner_peach` at r2/r3; hair/skirt overflow on 1-tile seats. |
 | 8 | **vc21+ APK device pass** (shop, place, rotate, sit/read/sleep, outfits, debug “Đổi đồ”, cutout, FPS) | UNTESTED | 0.5 d box + user time | This is the Wave 4 gate, not more features. **No APK in this commit.** |
 
@@ -50,7 +50,7 @@ After that APK: only then is it honest to say the *existing* MVP loop has been s
 | Grid / editor | Snap, rotate, collision, inventory tray, “Sắp xếp”, place/move/remove persisted in Room | Not confirmed on device. |
 | Persistence | Schema v16, migration, save/load, layout revision, Asa last tile | Restart-on-device not confirmed. |
 | Economy (Kotlin) | Existing coin ledger, idempotent purchases (houses, furniture, projects), inventory, integrity checker | Not confirmed on device. |
-| Catalog | 5 houses, 16 rooms, 50 furniture, 12 styles, 20 projects, painted atlases, license ledger (105 rows) | — |
+| Catalog | 5 houses, 16 rooms, 50 furniture, 12 styles, 20 projects, painted atlases, license ledger (119 rows) | — |
 | Hub | Compose tabs: Houses, Shop, Inventory, Projects, Styles; “Mở phòng”; temporary Home-header entry | ViewModel 2 tests only; no golden; no device UI test. |
 | HUD | ‹ Về, Cửa hàng, Kho đồ, Số dư, debug FPS + Đổi đồ | Nav buttons seen on device; debug HUD was hidden in vc20. |
 
@@ -63,9 +63,9 @@ After that APK: only then is it honest to say the *existing* MVP loop has been s
 | G-03 | Wall/floor styles | 12 styles, some locked by projects. In-room “Trang trí” + `APPLY_STYLE` → live `scene.load` (V21-09). Device pending next APK. | — |
 | G-04 | Renovation projects | 20 defs (expand, wallpaper, floor, furniture unlock, extra room, balcony). Hub can start/complete. Requirements (`ActiveDays`, quest counts, durations) may stall users. Expansion geometry is tested. Effect not seen on device. | 1 d UX/copy + device |
 | G-05 | Multi-room houses | In-room room chips switch `activeRoomId` (V21-09). Walking through doors is still later. | 2–4 d door travel (later) |
-| G-06 | Outfit poses | Idle/walk per outfit done. Sit/read/sleep in pajama or office still show default clothes. No desk-work + glasses pose. | 3–5 d art each pack |
+| G-06 | Outfit poses | Pajama idle/walk/sit/read/sleep done (V21-18). Office still uses default sit/read/sleep. No desk-work + glasses pose. | office pose pack |
 | G-07 | Entry / discoverability (Q4) | Temporary Home header button. Corner / Today / 5th tab not decided. | 0.5–1 d after the user picks |
-| G-08 | Seat art (V19-08) | L-sofa r2/r3 sitBias + seat nudge, bunk hair tuck, bed footboard overlays done (V21-12, box). Narrow-seat overflow not rechecked on every chair. | residual QA |
+| G-08 | Seat art (V19-08) | L-sofa r2/r3 sitBias + seat nudge, bunk hair tuck, bed footboard overlays done (V21-12, box). Narrow seats rechecked for `chair_cushion_pink`, `bench_cushion_butter`, and `stool_bar_mint` (V21-17); backless stool now uses `sitBias [1,1,1,1]`. Other chairs not exhaustively rechecked. | residual QA |
 | G-09 | Style/outfit mid-session | Outfit live-switch and live styles both done in vc21 (box only). Device pending next APK. | — |
 
 ### 3.3 Implemented but untested on device (Wave 4 / QA plan)

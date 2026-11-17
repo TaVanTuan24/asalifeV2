@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 16:29 (UTC+7), vc21 Wave 4: in-room shop, living room, art nits, box QA. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-17 16:57 (UTC+7), vc21 Wave 4 follow-up: read visibility, style panel, pajama poses, PCK, androidApp unit tests. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -112,13 +112,19 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-12 | Art nits: L-sofa r2/r3 `sitBias +1` + `seatNudgePx` (cap 80); bunk `sleepNudgePx (0,8)` tucks hair under the rail; single/double beds get a near-footboard `frontOverlay` at r2/r3 (`furniture_overlays_b`, empty at r0/r1). Pajama sit art is **not** integrated (pending user approval). | DONE (box) | `test_asa_art_nits.gd` 10, `vc21_sit_sofa_*_r2/r3.png`, `vc21_sleep_bed_*_r2/r3.png` |
 | V21-13 | Headless `room_hud` “3 ObjectDB instances / fake_transport.gd” leak: `FakeTransport` was a bare `Object` that tests had to `free()`, plus a signal cycle with `BridgeClient`. Fixed with `RefCounted` + `BridgeClient.detach()` on `AsaHomeMain._exit_tree`. Not a production HUD leak. Device leak check still open (D-04). | DONE (box) | `--verbose` room_hud / full suite: no ObjectDB warning |
 | V21-14 | Wave 4 box QA: engine suite **663 / 0**; `test_bridge.gd` failures=0; 16 AsaHome Kotlin classes **102 / 0** (`:shared:testAndroidHostTest`). Previews in `/workspace/asahome-int-preview/vc21_*`. Manifest validation PASS (10 atlases). No PCK re-export, no APK, no Drive, no merge. | DONE | `/tmp/vc21_engine_suite6.log`, `/tmp/vc21_ktests.log` |
+| V21-15 | Evening read was hidden behind `bookshelf_wide` at rot 2: the adjacent feet box is geometrically behind the shelf, so bias was ignored. READ now shares the shelf depth rect with bias +1. Visible at every rotation on `bookshelf_wide` and `bookshelf_open`. | DONE (box) | `test_asa_art_nits.gd`, `test_asa_sleep_read.gd`, `vc21_read_bookshelf_*_r{0-3}.png` |
+| V21-16 | Style panel last chip clipped at 2400×1080: `apply_layout` ran before chips existed (height 0), so the VBox grew downward off screen. Re-place after rebuild, fully above “Trang trí”. HUD with a left cutout inset (nav / style / coins all shift right). | DONE (box) | `test_room_hud.gd`, `vc21_styles_panel_4chips.png`, `vc21_hud_cutout_inset.png` |
+| V21-17 | Narrow-seat QA: `chair_cushion_pink` and `bench_cushion_butter` look seated at r0–r3 (backrest covers her at W/N). Backless `stool_bar_mint` was drawn behind the seat at r2/r3; `sitBias [1,1,1,1]` puts her on the cushion. | DONE (box) | `vc21_sit_{chair_cushion_pink,bench_cushion_butter,stool_bar_mint}_r{0-3}.png` |
+| V21-18 | P4 pajama sit/read/sleep art (approved 2026-11-17 16:38 +07) integrated from `asa_sheets_p4_v3.json`. Pajama uses its own pose clips; office still falls back to default. Art nits (L-sofa, bunk, footboards) checked in pajama. Ledger 119 rows (71 sprites + 48 Asa sheets). | DONE (box) | `test_asa_outfit.gd`, `vc21_pajama_{sit,read,sleep}_*.png` |
+| V21-19 | PCK re-exported (5,334,716 bytes, sha256 `cd835edb…23986628`). Pack contains `furniture_overlays_b`, pajama sit/read/sleep strips, `room_shop.gd`, `asa_speech.gd`, `room_ambient.gd`, updated `asa_character.gd` / `room_hud.gd`. Tests are not packed. Engine 693/0 and BRIDGE 0 at export. | DONE | `asahome-godot/src/main/assets/asahome/asahome.pck` |
+| V21-20 | `:androidApp:testDebugUnitTest` in 7 batches, skipping 12 Alarm* classes (known OOM). **73 classes, 380 / 0** (0 errors, 0 skipped methods). All batches BUILD SUCCESSFUL. Kotlin AsaHome host tests remain **102 / 0**. Door-to-door walking was evaluated and skipped (no door graph; SWITCH_ROOM already works from HUD chips). | DONE | `/tmp/vc21_android_logs/`, `/tmp/vc21_android_xml/` |
 
 ## Not done / open
 
 | ID | Item | State |
 |---|---|---|
 | D-01 | POCO F5 run of the integrated build (lifecycle, FPS, interactions, persistence on device) | BLOCKED on user |
-| D-02 | Asa 4-direction sprites (idle/walk, sleep/sit/read) | DONE default (vc17–19); pajama/office idle+walk DONE, pose clips still default (see GAP G-06) |
+| D-02 | Asa 4-direction sprites (idle/walk, sleep/sit/read) | DONE default (vc17–19); pajama idle/walk/sit/read/sleep DONE (V21-18); office idle+walk DONE, office pose clips still default (see GAP G-06) |
 | D-03 | Performance benchmark (60 FPS mid-range, ≥30 FPS low-end) | NOT_STARTED (no device/emulator on box; no low-end device) |
 | D-04 | Leak check (main + `:asahome`) | PARTIAL — headless engine ObjectDB leak found and fixed (V21-13). Device / process leak still NOT_STARTED |
 | D-05 | Asa outfit in `scene.load.asa.outfit` | DONE vc21 (schedule-driven, office art, live SET_OUTFIT). Device pending next APK |
