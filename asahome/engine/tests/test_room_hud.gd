@@ -71,10 +71,11 @@ func run(t) -> void:
 		# in the editor OS.is_debug_build() stays true, so the button remains visible here
 		t.check(hud.btn_coins.visible == OS.is_debug_build(), "editor debug still shows +coins after set_app_debug(false)")
 
-	t.check(hud.fps_label.visible == OS.is_debug_build(), "FPS label only in debug builds")
+	t.check(not hud.fps_label.visible or not hud.fps_label.text.begins_with("FPS –"), "FPS placeholder is hidden until a sample")
 	main._fps_t = 0.999
 	main._process(0.01)
-	t.check(not OS.is_debug_build() or hud.fps_label.text.begins_with("FPS "), "FPS label updates: %s" % hud.fps_label.text)
+	t.check(not OS.is_debug_build() or (hud.fps_label.visible and hud.fps_label.text.begins_with("FPS ") and not hud.fps_label.text.begins_with("FPS –")), "FPS label updates: %s" % hud.fps_label.text)
+	t.check(hud.fps_label.visible == OS.is_debug_build(), "FPS label only in debug builds, after a sample")
 
 	var before := _count("request.resync")
 	main.set_lifecycle("PAUSED")
@@ -104,7 +105,7 @@ func run(t) -> void:
 	hud.style_panel.get_child(0).pressed.emit()
 	t.check(_ui_actions().has("APPLY_STYLE"), "applying a style stays in-engine: %s" % str(_ui_actions()))
 
-	# 1600x720 (2400x1080 landscape canvas): 4 unlocked styles must sit fully above "Trang trí"
+	# 1600x720: 4 unlocked styles sit in the free area, to the right of Trang trí / the left column.
 	var vs := Vector2(1600, 720)
 	villa["styles"] = [
 		{"id": "wall_dots_pink", "name": "Tường chấm bi hồng", "surface": "WALL", "unlocked": true, "applied": true},
@@ -121,16 +122,18 @@ func run(t) -> void:
 	await t.process_frame
 	hud.apply_layout(lay)  # place with real chip sizes
 	t.check(hud.style_panel.visible and hud.style_panel.get_child_count() == 4, "4 unlocked style chips")
-	var panel_bottom := hud.style_panel.position.y + hud.style_panel.get_combined_minimum_size().y
-	t.check(hud.style_panel.position.y >= lay.top_y() + 8.0 - 0.5, "style panel below the top inset: %s" % hud.style_panel.position.y)
-	t.check(panel_bottom <= hud.btn_style.position.y - 8.0 + 0.5, "style panel sits fully above Trang trí (bottom %.1f, button %.1f)" % [panel_bottom, hud.btn_style.position.y])
+	var panel_size := hud.style_panel.get_combined_minimum_size()
+	var panel_bottom := hud.style_panel.position.y + panel_size.y
+	t.check(hud.style_panel.position.x >= lay.left_column_x() + ScreenLayout.LEFT_W - 0.5, "style panel is to the right of the left column (x=%.1f)" % hud.style_panel.position.x)
+	t.check(hud.style_panel.position.x + panel_size.x <= vs.x + 0.5, "style panel stays on screen horizontally")
 	t.check(panel_bottom <= vs.y + 0.5, "style panel stays inside 1600x720")
+	t.check(not hud.style_panel.get_global_rect().intersects(hud.comfort_label.get_global_rect()) or not hud.comfort_label.visible, "style panel does not cover the comfort line")
 
 	# Left cutout inset (POCO F5 punch-hole ~80 canvas units at 1600x720)
 	var cut := ScreenLayout.make(vs, Vector2(80, 0), Vector2.ZERO)
 	hud.apply_layout(cut)
 	t.check(hud.row.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: nav column is to the right of the inset (row.x=%.1f)" % hud.row.position.x)
-	t.check(hud.btn_style.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset")
+	t.check(hud.btn_style.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset (x=%.1f)" % hud.btn_style.global_position.x)
 	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
 	t.check(hud.coins_label.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: balance is to the right of the inset")
 	main.queue_free()

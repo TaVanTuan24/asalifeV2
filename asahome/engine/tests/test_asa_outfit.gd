@@ -73,7 +73,10 @@ func run(t) -> void:
 	ctl.idle_enabled = false
 	var asa := ctl.asa
 	_push(tr, "host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": false, "appDebug": true})
-	t.check(main.is_app_debug() and main.room_hud.btn_outfit.visible and main.room_hud.fps_label.visible, "host.hello appDebug shows the debug outfit button and FPS label")
+	t.check(main.is_app_debug() and main.room_hud.btn_outfit.visible, "host.hello appDebug shows the debug outfit button")
+	main._fps_t = 0.999
+	main._process(0.01)
+	t.check(main.room_hud.fps_label.visible and main.room_hud.fps_label.text.begins_with("FPS "), "FPS label appears after the first sample")
 	var p := AsaFixtures.home(1, [])
 	p["asa"]["outfit"] = "PAJAMA"
 	_push(tr, "scene.load", p)

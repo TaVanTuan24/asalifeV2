@@ -4,6 +4,8 @@ import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
 import io.github.tavantuan24.asalife.asahome.catalog.FurnitureDef
 import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
 import io.github.tavantuan24.asalife.asahome.data.FurnitureInventoryRecord
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomeDailyRewards
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomePresence
 import io.github.tavantuan24.asalife.asahome.economy.HomePurchaseResult
 import io.github.tavantuan24.asalife.asahome.economy.Offer
 import io.github.tavantuan24.asalife.asahome.economy.OfferStatus
@@ -88,6 +90,7 @@ class AsaHomeHostSession(
     /** Furniture shop rows for `scene.load.shop` (name, price, lock, owned/stored). */
     private val shopCatalog: suspend () -> JsonArray = { JsonArray(emptyList()) },
     private val catalog: HomeCatalog = AsaHomeCatalog.default,
+    private val dailyRewards: AsaHomeDailyRewards? = null,
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -106,8 +109,9 @@ class AsaHomeHostSession(
         "engine.ready" -> {
             prepare()
             trayActive = false
+            val presence = dailyRewards?.onEnter(userId())
             val out = mutableListOf(hello(replyTo = id))
-            val load = sceneLoad()
+            val load = sceneLoad(presence)
             if (load != null) {
                 out += load
                 val pending = takePendingFurnitureId()
@@ -174,7 +178,16 @@ class AsaHomeHostSession(
             saveAsa(payload)
             emptyList()
         }
-        "engine.scene_loaded", "engine.pong", "event.interaction", "event.perf", "engine.error" -> {
+        "event.interaction" -> {
+            log("$type ${payload}")
+            val kind = payload.str("kind").orEmpty().uppercase()
+            if (kind in setOf("TALK", "GREET", "TAP", "WAVE")) {
+                listOfNotNull(dailyRewards?.onTalk(userId())?.let { if (it.hasNews()) presenceMessage(it) else null })
+            } else {
+                emptyList()
+            }
+        }
+        "engine.scene_loaded", "engine.pong", "event.perf", "engine.error" -> {
             log("$type ${payload}")
             emptyList()
         }
@@ -202,7 +215,7 @@ class AsaHomeHostSession(
     )
 
     /** Full authoritative snapshot of the active house; null when AsaHome is not seeded for this user. */
-    suspend fun sceneLoad(): HostMessage? {
+    suspend fun sceneLoad(presence: AsaHomePresence? = null): HostMessage? {
         val uid = userId()
         val scene = home.loadScene(uid, geometry) ?: return null
         val unlocked = scene.rooms.filter { home.isRoomUnlocked(uid, it.houseId, it.roomId) }
@@ -214,6 +227,8 @@ class AsaHomeHostSession(
             put("shop", shopCatalog())
             coins()?.let { put("coins", JsonPrimitive(it)) }
             putAmbientInto(this)
+            val pres = presence ?: dailyRewards?.snapshot(uid)
+            if (pres != null) put("presence", pres.toJson())
         }
         return HostMessage("scene.load", JsonObject(payload + extra))
     }
@@ -255,6 +270,9 @@ class AsaHomeHostSession(
         if (result.accepted && (result.upserts.isNotEmpty() || result.removals.isNotEmpty())) {
             out += HostMessage("scene.patch", patchPayload(result))
             if (trayActive && type != "request.move") out += editMode(enabled = true, pendingFurnitureId = null)
+            if (type == "request.place") {
+                dailyRewards?.onPlace(uid)?.let { if (it.hasNews()) out += presenceMessage(it) }
+            }
         }
         return out
     }
@@ -326,6 +344,9 @@ class AsaHomeHostSession(
                 coins()?.let { put("coins", it) }
             },
         )
+
+    private fun presenceMessage(presence: AsaHomePresence): HostMessage =
+        HostMessage("host.presence", presence.toJson())
 
     private suspend fun putAmbient(builder: kotlinx.serialization.json.JsonObjectBuilder) {
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())

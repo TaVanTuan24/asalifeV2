@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.asahome.engine.BridgeEnvelope
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.FloatingAsaScheduleMonitor
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -89,6 +90,11 @@ internal object AsaHomeEngineEntry {
                 },
                 clockHour = { runCatching { clockHour() }.getOrNull() },
                 appDebug = { BuildConfig.DEBUG },
+                soundEnabled = {
+                    runCatching { asaApp.ownedContainer.settingsRepository.observeSound(feature.userId()).first() ?: true }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault(true)
+                },
                 takePendingFurnitureId = { pendingFurniture.getAndSet(null) },
                 onUiAction = { action, _ -> if (action == "OPEN_SHOP") openShop(appContext) },
                 log = { Log.i(TAG, it) },

@@ -18,9 +18,9 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 
 | Mảng | Thực tế |
 |---|---|
-| **Âm thanh / haptic** | Engine **câm**. App đã có `soundEnabled` nhưng `host.hello` chưa gửi. Không rung khi mua/đặt. |
-| **Phản hồi UX** | Shop/editor có toast; vào phòng im lặng; không tip lần đầu; không toast “đổi tường”, “chuyển phòng”. Trạng thái Asa chỉ hiện khi chạm cô ấy. |
-| **Vòng chơi hằng ngày** | Lịch đã kéo outfit + routine, nhưng **không có quà đăng nhập, điểm ấm cúng, bộ sưu tập, achievement, affection/mood, event**. `event.interaction` ghi chú “quests later”. Lý do mở Nhà mỗi ngày gần như chỉ là “xem Asa theo lịch”. |
+| **Âm thanh / haptic** | Procedural SFX + haptic ngắn (V22-04). `host.hello.soundEnabled` lấy từ toggle Cài đặt “Hiệu ứng âm thanh” (V22-09). |
+| **Phản hồi UX** | Comfort HUD, auto-greet, tip 3 bước, toast style/phòng/mua/đặt, quà ngày (V22-01…08, V22-10). |
+| **Vòng chơi hằng ngày** | Quà ngày 20 xu + task ghé/nói/đặt (55 xu/ngày nhà), affection derived, achievement một lần, badge dự án trong phòng (V22-07/08/11). Chưa có event mùa. |
 | **Onboarding** | Entry “Đang mở nhà…”, không hướng dẫn chạm Asa / Sắp xếp / xu. |
 | **Art / bối cảnh** | Cây chỉ bên phải (trái trống vì HUD + rule không đè phòng). Lối đá cửa còn nhạt. L-sofa r2/r3 lệch; tóc/váy ghế 1 ô. Office sleep / `work_*` chưa có art. Cửa sổ chưa xuyên kính. |
 | **Hub / tab** | Hub Compose ổn nhưng tách khỏi phòng (mua nhà/project không hiện trong Godot). Tab “Nhà” mới. |
@@ -82,11 +82,13 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 
 ## 4. Thứ tự làm (ngày vc22)
 
-1. P0-01 … P0-05 (engine, không art, không migration) — **bắt đầu trong commit này**.
-2. P0-06 + P0-07 (Kotlin authoritative, prefs, quest nhẹ).
-3. P1-07/08, P1-05 (nudge nếu chưa cần vẽ lại).
-4. Chờ art: P1-01…04 rồi mới integrate.
-5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 xong.
+1. P0-01 … P0-05 (engine, không art, không migration) — **xong** (V22-01…06).
+2. P0-06 + P0-07 (Kotlin authoritative, ledger idempotent, quest nhẹ) — **xong** (V22-07/08).
+3. P1-06/07/08 (affection, achievement, badge dự án) — **xong** (V22-11). P1-05 L-sofa nudge **chưa** (`sofa_long_lavender` r2 vẫn hơi ngồi mép chaise). Engine đã sẵn one-shot wave/react và office sleep, fallback khi chưa có art (V22-12).
+4. Chờ art: P1-01…04 rồi mới integrate (danh sách mục 3 không đổi).
+5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 ổn.
+
+Cập nhật 17/11/2026 (Asia/Bangkok), chunk 2 @ feature/asahome.
 
 ## 5. Ghi chú ràng buộc
 

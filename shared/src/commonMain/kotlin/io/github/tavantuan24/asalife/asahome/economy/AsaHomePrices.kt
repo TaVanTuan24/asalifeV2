@@ -27,6 +27,18 @@ object AsaHomePrices {
     const val DEBUG_TYPE = "GRANT"
     const val DEBUG_SOURCE = "ASAHOME_DEBUG"
 
+    /** In-room daily bonus (on top of AsaLife's 100-coin quest budget; GRANT/ASAHOME_DAILY). */
+    const val DAILY_GIFT = 20L
+    const val TASK_VISIT = 10L
+    const val TASK_TALK = 10L
+    const val TASK_PLACE = 15L
+    const val HOME_DAILY_TOTAL = DAILY_GIFT + TASK_VISIT + TASK_TALK + TASK_PLACE
+    const val ACH_SECOND_HOME = 40L
+    const val ACH_STYLIST = 20L
+    const val ACH_DECORATOR = 30L
+    const val ACH_COLLECTOR = 50L
+    const val ACH_STREAK3 = 40L
+
     const val STARTER_ROOM = 0L
     const val COZY_STUDIO = 400L
     const val MODERN_APARTMENT = 800L

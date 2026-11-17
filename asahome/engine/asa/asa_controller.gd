@@ -297,10 +297,13 @@ func _asa_hit(vp: Vector2) -> bool:
 func _on_asa_tapped() -> void:
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
+	if asa != null:
+		asa.play_oneshot("react") or asa.play_oneshot("wave")
 	if speech != null:
 		speech.say(_speech_line(), asa)
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("speech", 10)
+	_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
 
 func maybe_greet() -> void:
 	if _greeted or edit_mode or paused or speech == null or asa == null:
@@ -308,6 +311,8 @@ func maybe_greet() -> void:
 	if main != null and main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
 		return
 	_greeted = true
+	if asa != null:
+		asa.play_oneshot("wave") or asa.play_oneshot("react")
 	speech.say(_greet_line(), asa)
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("speech")

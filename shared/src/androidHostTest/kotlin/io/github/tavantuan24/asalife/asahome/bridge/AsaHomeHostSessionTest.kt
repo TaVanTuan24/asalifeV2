@@ -115,7 +115,7 @@ class AsaHomeHostSessionTest {
         assertEquals("e-${"engine.ready".hashCode()}", out[0].replyTo)
         assertEquals(1, out[0].payload.getValue("protocol").jsonPrimitive.int)
         assertEquals("kotlin", out[0].payload.getValue("authoritative").jsonPrimitive.content)
-        assertEquals(50L, out[0].payload.long("coins"), "ADR-016 read-only balance for the HUD")
+        assertEquals(80L, out[0].payload.long("coins"), "daily gift + visit are granted before hello, so the HUD balance is current")
         val load = out[1].payload
         assertEquals("starter_room", load.getValue("houseId").jsonPrimitive.content)
         assertEquals("starter_main", load.getValue("activeRoomId").jsonPrimitive.content)
@@ -129,7 +129,9 @@ class AsaHomeHostSessionTest {
         val wallLamp = catalog.first { it.getValue("furnitureId").jsonPrimitive.content == "lamp_wall" }
         assertEquals(listOf(0, 1), wallLamp.getValue("rotations").jsonArray.map { it.jsonPrimitive.int })
         assertEquals(0, load.getValue("placements").jsonArray.size)
-        assertEquals(50L, load.long("coins"))
+        assertEquals(80L, load.long("coins"))
+        val presence = load.getValue("presence").jsonObject
+        assertTrue(presence.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
         assertIs<SeedResult.Ready>(e.feature.ensureReady())
     }
 
@@ -171,6 +173,28 @@ class AsaHomeHostSessionTest {
     }
 
     @Test
+    fun ready_claimsDailyGiftOnce_andTalkCompletesTheTalkTask() = runBlocking<Unit> {
+        val e = env()
+        val ready = e.ready()
+        val load = ready.single { it.type == "scene.load" }.payload
+        val presence = load.getValue("presence").jsonObject
+        val gift = presence.getValue("gift").jsonObject
+        assertTrue(gift.getValue("justClaimed").jsonPrimitive.boolean)
+        assertEquals(AsaHomePrices.DAILY_GIFT, gift.getValue("amount").jsonPrimitive.long)
+        val firstCoins = e.db.walletDao().balance(e.userId)
+        val again = e.send("request.resync", buildJsonObject { put("reason", "test") }).single { it.type == "scene.load" }
+        assertFalse(again.payload.getValue("presence").jsonObject.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
+        assertEquals(firstCoins, e.db.walletDao().balance(e.userId), "second enter does not re-grant the daily gift")
+
+        val talk = e.send("event.interaction", buildJsonObject { put("kind", "TALK"); put("phase", "STARTED") })
+        assertEquals(listOf("host.presence"), talk.map { it.type })
+        val tasks = talk[0].payload.getValue("tasks").jsonArray
+        assertTrue(tasks.any { it.jsonObject.getValue("id").jsonPrimitive.content == "talk" && it.jsonObject.getValue("justCompleted").jsonPrimitive.boolean })
+        val secondTalk = e.send("event.interaction", buildJsonObject { put("kind", "TALK"); put("phase", "STARTED") })
+        assertEquals(emptyList(), secondTalk.map { it.type }, "talk reward is once per day")
+    }
+
+    @Test
     fun placeMoveRemove_areValidatedByKotlin_answeredWithResultAndPatch_andPersistAcrossRestart() = runBlocking<Unit> {
         val e = env()
         e.ready()
@@ -179,7 +203,8 @@ class AsaHomeHostSessionTest {
 
         val bedOp = op()
         val placed = e.send("request.place", place(bedOp, rev, "bed_single_pink", 1, 0))
-        assertEquals(listOf("request.result", "scene.patch"), placed.map { it.type })
+        assertEquals(listOf("request.result", "scene.patch", "host.presence"), placed.map { it.type })
+        assertTrue(placed[2].payload.getValue("tasks").jsonArray.any { it.jsonObject.getValue("id").jsonPrimitive.content == "place" && it.jsonObject.getValue("justCompleted").jsonPrimitive.boolean })
         assertTrue(placed[0].payload.getValue("accepted").jsonPrimitive.boolean)
         assertEquals(bedOp, placed[0].payload.getValue("operationId").jsonPrimitive.content)
         val patch = placed[1].payload
@@ -274,7 +299,7 @@ class AsaHomeHostSessionTest {
 
         val rev = e.feature.home.state(e.userId)!!.layoutRevision
         val out = e.send("request.place", place(op(), rev, "chair_cushion_pink", 2, 2))
-        assertEquals(listOf("request.result", "scene.patch", "edit.mode"), out.map { it.type })
+        assertEquals(listOf("request.result", "scene.patch", "edit.mode", "host.presence"), out.map { it.type })
         assertEquals(1, out[2].payload.getValue("inventory").jsonArray.single().jsonObject.getValue("available").jsonPrimitive.int)
 
         assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "OPEN_SHOP") }))

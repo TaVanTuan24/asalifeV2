@@ -48,6 +48,8 @@ var _walk_target := Vector2i.ZERO
 var _ix := {}                     # active interaction {placementId, kind, spot, sig}
 var _pose_t := 0.0
 var _anim_t := 0.0
+var _oneshot := ""
+var _oneshot_hold := 0.45
 var _frame_key := ""
 var _depth_sig := []
 
@@ -130,8 +132,42 @@ func hits(viewport_pos: Vector2) -> bool:
 		body = Rect2(Vector2(-32, -86) + sit_offset(), Vector2(64, 90))
 	return body.has_point(local)
 
-func sheet_state() -> String:
+## Play a one-shot clip (wave/react) if the exact strip exists and Asa is not on furniture.
+## Returns false when the clip is absent so callers can keep speech-only fallback.
+func play_oneshot(state: String, hold := 0.45) -> bool:
+	var st := state.to_lower()
+	if st == "" or mode == Mode.POSE or sprites == null or not sprites.ok:
+		return false
+	if sprites.exact_clip(outfit, st, facing).is_empty():
+		return false
+	_oneshot = st
+	_oneshot_hold = hold
+	_anim_t = 0.0
+	_update_frame()
+	return true
 
+func clear_oneshot() -> void:
+	if _oneshot == "":
+		return
+	_oneshot = ""
+	_anim_t = 0.0
+	_update_frame()
+
+func _oneshot_finished() -> bool:
+	if _oneshot == "" or sprites == null:
+		return true
+	var c := sprites.exact_clip(outfit, _oneshot, facing)
+	if c.is_empty():
+		return true
+	if bool(c.get("loop", false)):
+		return false
+	var frames := maxi(int(c.get("frames", 1)), 1)
+	var fps := maxf(float(c.get("fps", 8.0)), 0.01)
+	return _anim_t >= (float(frames) / fps) + _oneshot_hold
+
+func sheet_state() -> String:
+	if _oneshot != "":
+		return _oneshot
 	match mode:
 		Mode.WALK:
 			return "walk"
@@ -144,6 +180,7 @@ func sheet_state() -> String:
 
 ## Put Asa on a tile (snapped to the nearest walkable one). Ends any interaction.
 func place_at(t: Vector2i, f := "") -> void:
+	clear_oneshot()
 	_end_interaction("relocated")
 	_wps.clear()
 	_wp_i = 0
@@ -271,6 +308,8 @@ func on_layout_changed() -> void:
 
 func tick(delta: float) -> void:
 	_anim_t += delta
+	if _oneshot != "" and _oneshot_finished():
+		clear_oneshot()
 	match mode:
 		Mode.WALK:
 			if reduced_motion:
@@ -557,7 +596,13 @@ func _clear_work_visuals(ix: Dictionary) -> void:
 			n.visible = true
 
 func current_clip() -> Dictionary:
-	return sprites.clip(outfit, sheet_state(), facing) if sprites != null and sprites.ok else {}
+	if sprites == null or not sprites.ok:
+		return {}
+	if _oneshot != "":
+		var exact := sprites.exact_clip(outfit, _oneshot, facing)
+		if not exact.is_empty():
+			return exact
+	return sprites.clip(outfit, sheet_state(), facing)
 
 func frame_index() -> int:
 	if reduced_motion:

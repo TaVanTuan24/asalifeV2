@@ -1,5 +1,5 @@
 ## Asa sprite-sheet abstraction (spec: docs/asahome/ASAHOME_ASA_SPRITE_SPEC.md).
-## Clips are keyed by outfit + state + facing: "<state>_<F>", state in idle|walk|sleep|sit|read|work,
+## Clips are keyed by outfit + state + facing: "<state>_<F>", state in idle|walk|sleep|sit|read|work|wave|react,
 ## F in E|S|W|N (ADR-014 letters = the direction Asa's body faces). Each clip is one horizontal
 ## strip of `frames` cells of `cell` px; the feet ground point is `footAnchor` inside a cell.
 ## No art ships with the engine: without a descriptor every lookup misses and AsaCharacter draws
@@ -9,8 +9,8 @@ extends RefCounted
 
 const SPEC := "asahome-asa-sheets/1"
 const DEFAULT_PATH := "res://assets/asa/asa_sheets.json"
-const STATES := ["idle", "walk", "sleep", "sit", "read", "work"]
-const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0, "work": 4.0}
+const STATES := ["idle", "walk", "sleep", "sit", "read", "work", "wave", "react"]
+const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0, "work": 4.0, "wave": 8.0, "react": 8.0}
 
 var ok := false
 var error := ""
@@ -67,7 +67,7 @@ func apply(data: Dictionary, base_dir: String) -> void:
 			var ccell := Iso.parse_size(c.get("cell"), cell)
 			var an = c.get("footAnchor", null)
 			var clip_d := {"texture": tex, "frames": frames, "state": st,
-				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", true)),
+				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", st not in ["wave", "react"])),
 				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
 			if c.get("sortBias") != null:
 				clip_d["sortBias"] = int(c["sortBias"])   # pose clips: depth tie-break vs the furniture
@@ -92,6 +92,11 @@ static func _load_texture(path: String) -> Texture2D:
 	if img == null or img.is_empty():
 		return null
 	return ImageTexture.create_from_image(img)
+
+## True only when that outfit itself has the strip (no default fallback).
+func has_clip(outfit: String, state: String, facing: String) -> bool:
+	var clips: Dictionary = outfits.get(outfit_key(outfit), {})
+	return clips.has(clip_key(state, facing))
 
 ## Exact clip: outfit state_F, then default state_F. No sit/idle fallback.
 func exact_clip(outfit: String, state: String, facing: String) -> Dictionary:

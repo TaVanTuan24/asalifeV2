@@ -51,6 +51,21 @@ func _run() -> void:
 		{"id": "floor_wood_cream", "name": "Sàn gỗ kem", "surface": "FLOOR", "unlocked": true, "applied": false},
 		{"id": "floor_tatami_butter", "name": "Sàn tatami", "surface": "FLOOR", "unlocked": true, "applied": false},
 	]
+	payload["presence"] = {
+		"date": "2026-11-17",
+		"gift": {"amount": 20, "claimedToday": true, "justClaimed": true},
+		"tasks": [
+			{"id": "visit", "name": "Ghé nhà", "reward": 10, "done": true, "justCompleted": true},
+			{"id": "talk", "name": "Trò chuyện với Asa", "reward": 10, "done": false, "justCompleted": false},
+			{"id": "place", "name": "Đặt một món đồ", "reward": 15, "done": false, "justCompleted": false},
+		],
+		"affection": {"score": 50, "label": "Quen dần"},
+		"achievements": [
+			{"id": "second_home", "name": "Ngôi nhà thứ hai", "reward": 40, "unlocked": false, "justUnlocked": false},
+		],
+		"projects": [{"id": "expand_room:starter_main", "name": "Mở rộng phòng", "status": "ACTIVE"}],
+		"coinsGranted": 30,
+	}
 	_msg(main, "scene.load", payload)
 	await _settle(main)
 	await _shot("vc22_tip_onboarding", out)

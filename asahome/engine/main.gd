@@ -9,7 +9,7 @@ signal request_result(payload: Dictionary)
 signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
-const HANDLED := ["host.hello", "host.ping", "scene.load", "scene.patch", "request.result",
+const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
 	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result"]
 
 var client := BridgeClient.new()
@@ -82,6 +82,10 @@ func _ready() -> void:
 	room_hud = RoomHud.new()
 	room_hud.name = "RoomHud"
 	room_hud.sfx = home_sfx
+	edit_mode_changed.connect(func(p: Dictionary):
+		if room_hud != null:
+			room_hud.set_edit_mode(bool(p.get("enabled", false)))
+	)
 	add_child(room_hud)
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
@@ -137,6 +141,9 @@ func handle_message(env: Dictionary) -> void:
 	match t:
 		"host.ping":
 			pass  # answered by BridgeClient
+		"host.presence":
+			if room_hud != null:
+				room_hud.apply_presence(p)
 		"host.hello":
 			entry_mark("hello_received")
 			hello = p
@@ -163,6 +170,8 @@ func handle_message(env: Dictionary) -> void:
 		"request.result":
 			request_result.emit(p)
 		"edit.mode":
+			if room_hud != null:
+				room_hud.set_edit_mode(bool(p.get("enabled", false)))
 			edit_mode_changed.emit(p)
 		"asa.command":
 			asa_command.emit(p)
@@ -196,6 +205,8 @@ func _on_scene_load(env: Dictionary) -> void:
 		room_surround.sync()
 	_refresh_presence()
 	room_hud.maybe_show_tips()
+	if env["payload"].has("presence"):
+		room_hud.apply_presence(env["payload"]["presence"])
 
 func _on_scene_patch(p: Dictionary) -> void:
 	var res := state.apply_patch(p)

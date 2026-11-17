@@ -13,12 +13,16 @@ signal style_pressed(style_id: String)
 signal style_toggle_pressed()
 
 const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
-	"comfort": "Mức ấm %d · %s", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
+	"comfort": "Mức ấm %d", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
+	"tasks": "Nhiệm vụ %d/%d", "affection": "Thân %d · %s", "project": "Dự án:\n%s",
+	"gift_today": "Quà hôm nay: +%d xu",
 	"tip1": "Chạm vào Asa để trò chuyện với cô ấy.",
 	"tip2": "Bấm Sắp xếp (góc phải) để dọn và đặt đồ.",
 	"tip3": "Cửa hàng dùng xu AsaLife — không mua trong ứng dụng."}
 const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
-	"comfort": "Comfort %d · %s", "collection": "Items %d/%d", "got_it": "Got it",
+	"comfort": "Comfort %d", "collection": "Items %d/%d", "got_it": "Got it",
+	"tasks": "Tasks %d/%d", "affection": "Bond %d · %s", "project": "Project:\n%s",
+	"gift_today": "Today's gift: +%d coins",
 	"tip1": "Tap Asa to hear from her.",
 	"tip2": "Use Arrange (right corner) to move and place furniture.",
 	"tip3": "The shop spends your AsaLife coins — no in-app purchases."}
@@ -31,6 +35,9 @@ var btn_inventory: Button
 var coins_label: Label
 var status_label: Label
 var comfort_label: Label
+var tasks_label: Label
+var affection_label: Label
+var project_badge: Label
 var tip_panel: PanelContainer
 var tip_label: Label
 var tip_got: Button
@@ -48,6 +55,8 @@ var style_panel: VBoxContainer
 var _rooms: Array = []
 var _active_room := ""
 var _styles: Array = []
+var _edit_mode := false
+var _pending_presence_toast := ""
 var _style_open := false
 var _texts := VI
 var _coins := -1
@@ -72,29 +81,42 @@ func _ready() -> void:
 	btn_inventory = _button("inventory", inventory_pressed, 150)
 	for b in [btn_back, btn_shop, btn_inventory]:
 		row.add_child(b)
-	coins_label = _label(28)
+	coins_label = _label(22)
 	coins_label.name = "Coins"
 	coins_label.position = Vector2(24, 116)
 	root.add_child(coins_label)
-	status_label = _label(22)
+	status_label = _label(20)
 	status_label.name = "Status"
 	status_label.visible = false
 	root.add_child(status_label)
-	comfort_label = _label(22)
+	comfort_label = _label(18)
 	comfort_label.name = "Comfort"
 	comfort_label.visible = false
+	comfort_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(comfort_label)
+	tasks_label = _label(18)
+	tasks_label.name = "Tasks"
+	tasks_label.visible = false
+	root.add_child(tasks_label)
+	affection_label = _label(18)
+	affection_label.name = "Affection"
+	affection_label.visible = false
+	root.add_child(affection_label)
+	project_badge = _label(18)
+	project_badge.name = "ProjectBadge"
+	project_badge.visible = false
+	root.add_child(project_badge)
 	_make_tip_panel()
 	toast_label = _label(24)
 	toast_label.name = "HudToast"
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.visible = false
 	root.add_child(toast_label)
-	fps_label = _label(20)
+	fps_label = _label(16)
 	fps_label.name = "Fps"
 	fps_label.position = Vector2(24, 160)
-	fps_label.visible = debug_enabled()
-	fps_label.text = "FPS –"
+	fps_label.visible = false
+	fps_label.text = ""
 	root.add_child(fps_label)
 	btn_outfit = _button("outfit", outfit_pressed, 200)
 	btn_outfit.add_theme_font_size_override("font_size", 22)
@@ -105,10 +127,10 @@ func _ready() -> void:
 	btn_coins.visible = debug_enabled()
 	root.add_child(btn_coins)
 	btn_style = _button("style", style_toggle_pressed, 180)
-	btn_style.add_theme_font_size_override("font_size", 24)
+	btn_style.add_theme_font_size_override("font_size", 28)
 	style_toggle_pressed.connect(func(): _toggle_style_panel())
 	btn_style.visible = false
-	root.add_child(btn_style)
+	row.add_child(btn_style)
 	room_bar = HBoxContainer.new()
 	room_bar.name = "RoomBar"
 	room_bar.add_theme_constant_override("separation", 8)
@@ -123,6 +145,35 @@ func _ready() -> void:
 	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
 
 ## Landscape: one column at the left (buttons stacked, then balance and FPS). Portrait: top row.
+
+func _layout_left_stack() -> void:
+	if _layout == null or coins_label == null:
+		return
+	var l: ScreenLayout = _layout
+	var x := l.left_column_x() + 8.0
+	var y := row.position.y + row.get_combined_minimum_size().y + 14.0
+	var col_w := (ScreenLayout.LEFT_W if l.landscape else 280.0) - 8.0
+	for lab in [coins_label, status_label, comfort_label, tasks_label, affection_label, project_badge, fps_label]:
+		if lab == null or not lab.visible:
+			continue
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.custom_minimum_size = Vector2(col_w, 0)
+		lab.size = Vector2(col_w, 0)
+		lab.position = Vector2(x, y)
+		lab.reset_size()
+		var sz: Vector2 = lab.get_combined_minimum_size()
+		lab.size = Vector2(col_w, maxf(sz.y, 8.0))
+		y += lab.size.y + 4.0
+	if btn_outfit != null:
+		btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
+		btn_outfit.position = Vector2(l.left_column_x(), y + 8.0)
+		btn_outfit.reset_size()
+		y = btn_outfit.position.y + btn_outfit.get_combined_minimum_size().y + 8.0
+	if btn_coins != null:
+		btn_coins.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 220.0, 60)
+		btn_coins.position = Vector2(l.left_column_x(), y)
+		btn_coins.reset_size()
+
 func apply_layout(l: ScreenLayout) -> void:
 	var widths := {btn_back: 118.0, btn_shop: 160.0, btn_inventory: 150.0}
 	row.vertical = l.landscape
@@ -130,17 +181,8 @@ func apply_layout(l: ScreenLayout) -> void:
 		b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 72) if l.landscape else Vector2(widths[b], 80)
 	row.position = Vector2(l.left_column_x(), l.top_y())
 	row.reset_size()
-	var below := l.top_y() + (3 * 72 + 2 * 10 + 14 if l.landscape else 80 + 12)
-	coins_label.position = Vector2(l.left_column_x() + 8, below)
-	status_label.position = Vector2(l.left_column_x() + 8, below + 36)
-	comfort_label.position = Vector2(l.left_column_x() + 8, below + 62)
-	fps_label.position = Vector2(l.left_column_x() + 8, below + 92)
-	btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
-	btn_outfit.position = Vector2(l.left_column_x(), below + 128)
-	btn_outfit.reset_size()
-	btn_coins.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 220.0, 60)
-	btn_coins.position = Vector2(l.left_column_x(), below + 196)
-	btn_coins.reset_size()
+	_layout = l
+	_layout_left_stack()
 	var free_x := l.left_column_x() + (ScreenLayout.LEFT_W + 24.0 if l.landscape else 16.0)
 	var free_w := maxf(280.0, l.view.x - free_x - 24.0)
 	if tip_panel != null:
@@ -153,10 +195,11 @@ func apply_layout(l: ScreenLayout) -> void:
 	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
 	var bar_y := l.bottom_y() - 72.0
 	room_bar.position = Vector2(mid_x, bar_y)
-	btn_style.custom_minimum_size = Vector2(180.0, 60.0)
-	btn_style.position = Vector2(mid_x, bar_y - 72.0)
+	if l.landscape:
+		btn_style.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 72)
+	else:
+		btn_style.custom_minimum_size = Vector2(160.0, 80)
 	btn_style.reset_size()
-	_layout = l
 	_place_style_panel()
 
 
@@ -167,18 +210,19 @@ func _place_style_panel() -> void:
 	if style_panel == null:
 		return
 	var l: ScreenLayout = _layout if _layout != null else ScreenLayout.make(Vector2(1280, 720))
-	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
 	style_panel.custom_minimum_size.y = 0
 	style_panel.reset_size()
-	var top := l.top_y() + 8.0
-	var bottom := (btn_style.position.y if btn_style != null else l.bottom_y()) - 8.0
-	var want := style_panel.get_combined_minimum_size().y
-	var max_h := maxf(56.0, bottom - top)
-	if want > max_h + 0.5:
+	var px := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 16.0)
+	var py := btn_style.global_position.y if btn_style != null else l.top_y()
+	var want := style_panel.get_combined_minimum_size()
+	var max_h := maxf(56.0, l.bottom_y() - py - 8.0)
+	if want.y > max_h + 0.5:
 		style_panel.custom_minimum_size.y = max_h
-		style_panel.size = Vector2(style_panel.get_combined_minimum_size().x, max_h)
-		want = max_h
-	style_panel.position = Vector2(mid_x, maxf(top, bottom - want))
+		style_panel.size = Vector2(want.x, max_h)
+		want = style_panel.get_combined_minimum_size()
+	# Keep the list in the free area, to the right of the left column (never over status/comfort).
+	var max_x := l.view.x - l.safe_rb.x - 16.0 - want.x
+	style_panel.position = Vector2(minf(px, maxf(px, max_x)), py)
 
 func set_locale(locale: String) -> void:
 	_english = locale.begins_with("en")
@@ -189,10 +233,13 @@ func set_coins(v: int) -> void:
 	_coins = v
 	coins_label.visible = v >= 0
 	coins_label.text = _texts["coins"] % _group(v)
+	_layout_left_stack()
 
 func set_fps(fps: int, draw_calls: int) -> void:
-	if fps_label.visible:
+	if debug_enabled():
 		fps_label.text = "FPS %d · draw %d" % [fps, draw_calls]
+		fps_label.visible = true
+		_layout_left_stack()
 
 func blocks(viewport_pos: Vector2) -> bool:
 	for b in [btn_back, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style]:
@@ -216,7 +263,7 @@ func debug_enabled() -> bool:
 func set_app_debug(on: bool) -> void:
 	app_debug = on
 	var vis := debug_enabled()
-	fps_label.visible = vis
+	fps_label.visible = vis and fps_label.text.begins_with("FPS ") and not fps_label.text.begins_with("FPS –")
 	btn_outfit.visible = vis
 	btn_coins.visible = vis
 
@@ -279,7 +326,9 @@ func set_styles(styles: Array) -> void:
 		if bool(s.get("unlocked", false)):
 			any_unlocked = true
 			break
-	btn_style.visible = any_unlocked
+	btn_style.visible = any_unlocked and not _edit_mode
+	if _layout != null:
+		apply_layout(_layout)
 	if not any_unlocked:
 		_style_open = false
 		style_panel.visible = false
@@ -366,14 +415,16 @@ func _click() -> void:
 func set_status(text: String) -> void:
 	status_label.text = text
 	status_label.visible = text != ""
+	_layout_left_stack()
 
 func set_comfort(info: Dictionary) -> void:
 	if info.is_empty():
 		comfort_label.visible = false
 		return
 	var tier: String = str(info.get("tierEn" if _english else "tier", ""))
-	comfort_label.text = (_texts["comfort"] % [int(info.get("score", 0)), tier]) + "  " + (_texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))])
+	comfort_label.text = "%s\n%s\n%s" % [_texts["comfort"] % int(info.get("score", 0)), tier, _texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))]]
 	comfort_label.visible = true
+	_layout_left_stack()
 
 func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: Array = []) -> void:
 	if state == null:
@@ -389,6 +440,64 @@ func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: A
 	var ev := RoomComfort.evaluate(catalog, places, shop, state.active_room_id)
 	set_comfort(ev)
 	set_status(RoomComfort.status_of(anim, slot, _english))
+
+func set_edit_mode(on: bool) -> void:
+	_edit_mode = on
+	if on:
+		close_style_panel()
+	btn_style.visible = not on and _styles.any(func(s): return typeof(s) == TYPE_DICTIONARY and bool(s.get("unlocked", false)))
+	if _layout != null:
+		apply_layout(_layout)
+
+func apply_presence(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	var tasks: Array = p.get("tasks", [])
+	var done := 0
+	for row in tasks:
+		if typeof(row) == TYPE_DICTIONARY and bool(row.get("done", false)):
+			done += 1
+	if tasks_label != null:
+		if tasks.is_empty():
+			tasks_label.visible = false
+		else:
+			tasks_label.text = _texts["tasks"] % [done, tasks.size()]
+			tasks_label.visible = true
+	var aff: Dictionary = p.get("affection", {})
+	if affection_label != null:
+		if aff.is_empty():
+			affection_label.visible = false
+		else:
+			var lab := str(aff.get("labelEn" if _english else "label", ""))
+			affection_label.text = _texts["affection"] % [int(aff.get("score", 0)), lab]
+			affection_label.visible = true
+	var projects: Array = p.get("projects", [])
+	if project_badge != null:
+		if projects.is_empty():
+			project_badge.visible = false
+		else:
+			var first: Dictionary = projects[0]
+			project_badge.text = _texts["project"] % str(first.get("name", first.get("id", "")))
+			project_badge.visible = true
+	var bits: Array[String] = []
+	var gift: Dictionary = p.get("gift", {})
+	if bool(gift.get("justClaimed", false)):
+		bits.append(_texts["gift_today"] % int(gift.get("amount", 0)))
+	for row in tasks:
+		if typeof(row) == TYPE_DICTIONARY and bool(row.get("justCompleted", false)):
+			var nm := str(row.get("nameEn" if _english else "name", row.get("id", "")))
+			bits.append("%s: +%d %s" % [nm, int(row.get("reward", 0)), "coins" if _english else "xu"])
+	for row in p.get("achievements", []):
+		if typeof(row) == TYPE_DICTIONARY and bool(row.get("justUnlocked", false)):
+			var nm := str(row.get("nameEn" if _english else "name", row.get("id", "")))
+			bits.append("%s: +%d %s" % [nm, int(row.get("reward", 0)), "coins" if _english else "xu"])
+	_layout_left_stack()
+	if not bits.is_empty():
+		var msg := " · ".join(bits)
+		if tip_panel != null and tip_panel.visible:
+			_pending_presence_toast = msg
+		else:
+			toast(msg)
 
 func toast(text: String, seconds := 2.4) -> void:
 	toast_label.text = text
@@ -480,4 +589,7 @@ func _finish_tips() -> void:
 	var p := get_parent()
 	if p != null and p.has_method("greet_asa"):
 		p.greet_asa()
+	if _pending_presence_toast != "":
+		toast(_pending_presence_toast)
+		_pending_presence_toast = ""
 

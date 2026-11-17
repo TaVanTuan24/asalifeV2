@@ -22,6 +22,7 @@ import io.github.tavantuan24.asalife.asahome.data.room.RoomAsaHomeIntegrityCheck
 import io.github.tavantuan24.asalife.asahome.data.room.RoomFurnitureRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomePurchaseRepository
 import io.github.tavantuan24.asalife.asahome.data.room.RoomHomeRepository
+import io.github.tavantuan24.asalife.asahome.economy.AsaHomeDailyRewards
 import io.github.tavantuan24.asalife.asahome.economy.AsaHomeDebugCoinGrant
 import io.github.tavantuan24.asalife.asahome.economy.BuyFurnitureUseCase
 import io.github.tavantuan24.asalife.asahome.economy.BuyHouseUseCase
@@ -59,6 +60,8 @@ class AsaHomeFeature(
     private val starterFurniture: Boolean = true,
     /** Debug-only "+coins" cheat. Null in tests that construct the feature without a database. */
     private val debugCoinGrant: AsaHomeDebugCoinGrant? = null,
+    /** Daily gift / tasks / achievements. Null only when a test builds the feature without a database. */
+    val dailyRewards: AsaHomeDailyRewards? = null,
 ) {
     val geometry: RoomGeometryProvider = ExpansionRoomGeometry(catalog)
     val rules = HomeEconomyRules(catalog)
@@ -151,6 +154,7 @@ class AsaHomeFeature(
         },
         shopCatalog = { AsaHomeHostSession.shopPayload(rules.furnitureOffers(stateLoader.load(userId())), furniture.inventory(userId())) },
         catalog = catalog,
+        dailyRewards = dailyRewards,
         log = log,
     )
 
@@ -161,11 +165,14 @@ class AsaHomeFeature(
             wallet: WalletRepository,
             starterFurniture: Boolean = true,
             userId: suspend () -> String,
-        ) =
-            AsaHomeFeature(
-                catalogRepository = RoomAsaHomeCatalogRepository(database),
-                home = RoomHomeRepository(database, time),
-                furniture = RoomFurnitureRepository(database, time),
+        ): AsaHomeFeature {
+            val catalogRepository = RoomAsaHomeCatalogRepository(database)
+            val home = RoomHomeRepository(database, time)
+            val furniture = RoomFurnitureRepository(database, time)
+            return AsaHomeFeature(
+                catalogRepository = catalogRepository,
+                home = home,
+                furniture = furniture,
                 purchases = RoomHomePurchaseRepository(database, time),
                 integrity = RoomAsaHomeIntegrityChecker(database),
                 wallet = wallet,
@@ -174,7 +181,9 @@ class AsaHomeFeature(
                 debugCoinGrant = AsaHomeDebugCoinGrant(database) {
                     time.snapshot().instant.toEpochMilliseconds()
                 },
+                dailyRewards = AsaHomeDailyRewards(database, time, home, furniture),
             )
+        }
     }
 }
 
