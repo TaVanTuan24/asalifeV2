@@ -6,6 +6,7 @@ import android.util.Log
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.BuildConfig
 import io.github.tavantuan24.asalife.MainActivity
+import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeAmbient
 import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeOutfit
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeEngineActivity
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeHostHandler
@@ -14,6 +15,7 @@ import io.github.tavantuan24.asalife.asahome.engine.BridgeEnvelope
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.FloatingAsaScheduleMonitor
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -37,30 +39,39 @@ internal object AsaHomeEngineEntry {
             val owned = asaApp.ownedContainer
             // Same schedule rule as the floating bubble. scene.load reads it once; a watch then
             // pushes SET_OUTFIT if the block changes while the room is open (not persisted by the engine).
-            var lastPushedOutfit: String? = null
+            var lastPushed: Triple<String, String, String>? = null
+            val timeEnv = owned.timeEnvironment
+            fun clockHour(): Int = timeEnv.clock.now().toLocalDateTime(timeEnv.timeZoneProvider.current()).hour
             val schedule = FloatingAsaScheduleMonitor(
                 schedule = owned.container.scheduleRepository,
                 equipment = owned.companionRepository,
                 alarms = owned.alarmRepository,
-                time = owned.timeEnvironment,
+                time = timeEnv,
                 onAppearance = { appearance ->
-                    val next = AsaHomeOutfit.fromSchedule(appearance.outfit)
-                    // First tick only records the outfit already sent in scene.load, so a debug
-                    // preview is not overwritten until the schedule block actually changes.
-                    if (lastPushedOutfit == null) {
-                        lastPushedOutfit = next
-                    } else if (next != lastPushedOutfit) {
+                    val nextOutfit = AsaHomeOutfit.fromSchedule(appearance.outfit)
+                    val nextSlot = AsaHomeAmbient.slotWire(appearance.slot)
+                    val hour = clockHour()
+                    val nextLight = AsaHomeAmbient.lighting(hour)
+                    val snap = Triple(nextOutfit, nextSlot, nextLight)
+                    // First tick only records what scene.load already sent, so a debug
+                    // preview is not overwritten until the schedule or lighting actually changes.
+                    if (lastPushed == null) {
+                        lastPushed = snap
+                    } else if (snap != lastPushed) {
                         val sent = service.pushToEngine(
                             BridgeEnvelope(
                                 id = UUID.randomUUID().toString(),
                                 type = "asa.command",
                                 payload = buildJsonObject {
                                     put("command", "SET_OUTFIT")
-                                    put("outfit", next)
+                                    put("outfit", nextOutfit)
+                                    put("scheduleSlot", nextSlot)
+                                    put("clockHour", hour)
+                                    put("lighting", nextLight)
                                 },
                             ),
                         )
-                        if (sent) lastPushedOutfit = next
+                        if (sent) lastPushed = snap
                     }
                 },
             )
@@ -71,6 +82,12 @@ internal object AsaHomeEngineEntry {
                         .onFailure { if (it is CancellationException) throw it }
                         .getOrDefault(AsaHomeOutfit.DEFAULT)
                 },
+                scheduleSlot = {
+                    runCatching { AsaHomeAmbient.slotWire(schedule.current(feature.userId()).slot) }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault("")
+                },
+                clockHour = { runCatching { clockHour() }.getOrNull() },
                 appDebug = { BuildConfig.DEBUG },
                 takePendingFurnitureId = { pendingFurniture.getAndSet(null) },
                 onUiAction = { action, _ -> if (action == "OPEN_SHOP") openShop(appContext) },

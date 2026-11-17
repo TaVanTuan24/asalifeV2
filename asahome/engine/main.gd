@@ -33,6 +33,7 @@ var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
 var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
+var room_ambient: RoomAmbient = null # day/night tint + lamp glow
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -81,6 +82,17 @@ func _ready() -> void:
 	add_child(room_shop)
 	room_shop.buy_pressed.connect(request_buy_furniture)
 	room_shop.closed.connect(func(): pass)
+	room_ambient = RoomAmbient.new()
+	room_ambient.name = "RoomAmbient"
+	room_ambient.room = room
+	add_child(room_ambient)
+	room.scene_loaded.connect(func(_h, _r):
+		if room_ambient != null:
+			room_ambient.room = room
+			room_ambient._rebuild_glows())
+	room.scene_patched.connect(func(_r, _u, _x):
+		if room_ambient != null:
+			room_ambient._rebuild_glows())
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
 	room_hud.room_pressed.connect(func(room_id): send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
@@ -113,6 +125,8 @@ func handle_message(env: Dictionary) -> void:
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
+			if room_ambient != null:
+				room_ambient.reduced_motion = reduced_motion
 			app_debug = bool(p.get("appDebug", false))
 			room_hud.set_app_debug(app_debug)
 			var loc := str(p.get("locale", "vi"))
@@ -155,6 +169,7 @@ func _on_scene_load(env: Dictionary) -> void:
 	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
 	room.scene_loaded.emit(state.house_id, state.revision)
 	room.layout_changed.emit()
+	_take_ambient(env["payload"])
 
 func _on_scene_patch(p: Dictionary) -> void:
 	var res := state.apply_patch(p)
@@ -178,6 +193,8 @@ func apply_screen_layout() -> void:
 	room_hud.apply_layout(layout)
 	if room_shop != null:
 		room_shop.apply_layout(layout)
+	if room_ambient != null:
+		room_ambient.apply_layout(layout)
 	if editor != null:
 		editor.hud.apply_layout(layout)
 	camera.inset_lt = layout.camera_inset_lt()
@@ -196,6 +213,18 @@ func _take_rooms_and_styles(p: Dictionary) -> void:
 	room_hud.set_styles(p.get("styles", []))
 	if room_shop != null:
 		room_shop.set_items(p.get("shop", []))
+
+func _take_ambient(p: Dictionary) -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl != null:
+		ctl.apply_ambient(p)
+	elif room_ambient != null:
+		var hour := int(p.get("clockHour", -1))
+		var lighting := str(p.get("lighting", "")).to_upper()
+		if lighting == "" and hour >= 0:
+			lighting = RoomAmbient.lighting_of(hour)
+		if lighting != "":
+			room_ambient.set_lighting(lighting)
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 func request_exit() -> void:

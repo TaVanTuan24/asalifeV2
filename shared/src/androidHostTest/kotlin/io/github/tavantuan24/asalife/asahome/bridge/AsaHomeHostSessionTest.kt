@@ -66,6 +66,8 @@ class AsaHomeHostSessionTest {
         userId: String,
         pending: String? = null,
         outfit: (suspend () -> String)? = null,
+        scheduleSlot: suspend () -> String = { "" },
+        clockHour: suspend () -> Int? = { null },
         appDebug: suspend () -> Boolean = { false },
     ): Env {
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
@@ -75,6 +77,8 @@ class AsaHomeHostSessionTest {
             takePendingFurnitureId = { pendingId.also { pendingId = null } },
             onUiAction = { action, _ -> ui += action },
             outfit = outfit ?: { AsaHomeOutfit.DEFAULT },
+            scheduleSlot = scheduleSlot,
+            clockHour = clockHour,
             appDebug = appDebug,
         )
         return Env(db, userId, feature, ui, session)
@@ -448,5 +452,29 @@ class AsaHomeHostSessionTest {
         assertEquals(listOf("shop.result"), out.map { it.type })
         assertFalse(out.single().payload.getValue("accepted").jsonPrimitive.boolean)
         assertEquals("invalid_operation", out.single().payload.getValue("reason").jsonPrimitive.content)
+    }
+
+    @Test
+    fun helloAndSceneLoad_includeScheduleSlotAndDeviceClockLighting() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val e = env(db, userId, scheduleSlot = { "NIGHT" }, clockHour = { 22 })
+        val out = e.ready()
+        val hello = out.single { it.type == "host.hello" }.payload
+        assertEquals("NIGHT", hello.getValue("scheduleSlot").jsonPrimitive.content)
+        assertEquals(22, hello.getValue("clockHour").jsonPrimitive.int)
+        assertEquals("NIGHT", hello.getValue("lighting").jsonPrimitive.content)
+        val load = out.single { it.type == "scene.load" }.payload
+        assertEquals("NIGHT", load.getValue("scheduleSlot").jsonPrimitive.content)
+        assertEquals(22, load.getValue("clockHour").jsonPrimitive.int)
+        assertEquals("NIGHT", load.getValue("lighting").jsonPrimitive.content)
+    }
+
+    @Test
+    fun lightingFollowsDeviceClockIndependentOfScheduleSlot() {
+        assertEquals("DAWN", AsaHomeAmbient.lighting(5))
+        assertEquals("DAY", AsaHomeAmbient.lighting(12))
+        assertEquals("DUSK", AsaHomeAmbient.lighting(18))
+        assertEquals("NIGHT", AsaHomeAmbient.lighting(22))
+        assertEquals("NIGHT", AsaHomeAmbient.lighting(3))
     }
 }

@@ -1,6 +1,6 @@
 ## Wires AsaCharacter into AsaHomeMain: taps, asa.command, scene load/patch, lifecycle, reduced
-## motion, edit mode, idle behaviour, and the contract events event.asa_state (<= 2 Hz) and
-## event.interaction. Installed by one line in main.gd (AsaController.install(self)).
+## motion, edit mode, idle behaviour, schedule-driven routine, tap-to-talk, and the contract
+## events event.asa_state (<= 2 Hz) and event.interaction. Installed by one line in main.gd (AsaController.install(self)).
 class_name AsaController
 extends Node
 
@@ -15,6 +15,11 @@ var paused := false
 var edit_mode := false
 var reduced_motion := false
 var idle_enabled := true
+var routine_enabled := true           # follow the app schedule (sleep / read / sit) when set
+var schedule_slot := ""               # FloatingAsaSlot wire name; empty = no routine
+var clock_hour := -1
+var locale := "vi"
+var speech: AsaSpeech = null
 var rng := RandomNumberGenerator.new()
 var clock := 0.0                      # simulation seconds (stops while paused)
 
@@ -25,6 +30,9 @@ var _state_extra := {}
 var _idle_t := 0.0
 var _idle_next := 8.0
 var _last_sent := {}
+var _user_override_t := 0.0
+var _last_vp := Vector2.ZERO
+var _highlighted := ""
 
 static func install(p_main) -> AsaController:
 	var c := AsaController.new()
@@ -50,8 +58,12 @@ func attach(sprites: AsaSpriteSet = null) -> void:
 	asa.walk_planned.connect(_on_walk_planned)
 	room.tile_tapped.connect(_on_tile_tapped)
 	room.placement_tapped.connect(_on_placement_tapped)
+	room.pointer_pressed.connect(func(_t, vp): _last_vp = vp)
 	room.layout_changed.connect(_on_layout_changed)
 	room.scene_loaded.connect(_on_scene_loaded)
+	speech = AsaSpeech.new()
+	speech.name = "AsaSpeech"
+	add_child(speech)
 	main.asa_command.connect(handle_command)
 	main.lifecycle_changed.connect(_on_lifecycle)
 	main.host_hello.connect(_on_hello)
@@ -76,31 +88,52 @@ func tick(delta: float) -> void:
 		return
 	clock += delta
 	asa.tick(delta)
+	_tick_routine(delta)
 	_tick_idle(delta)
 	_flush_state()
+	if main != null and main.room_ambient != null:
+		main.room_ambient.set_sleeping(asa.sheet_state() == "sleep")
 
 # ---------------------------------------------------------------- input
 
-func _on_placement_tapped(placement_id: String, _tile: Vector2i) -> void:
+func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.ZERO) -> void:
+	if vp != Vector2.ZERO:
+		_last_vp = vp
 	if edit_mode or paused:
 		return
+	# Tapping the furniture Asa is already using still toggles her off it (contract).
+	# A hit on Asa otherwise is a speech bubble, not a new walk.
+	var posing_here := asa.mode == AsaCharacter.Mode.POSE and asa.interaction_placement() == placement_id
+	if _asa_hit(_last_vp) and not posing_here:
+		_on_asa_tapped()
+		_swallow_tap = true
+		return
 	_idle_t = 0.0
+	_user_override_t = USER_OVERRIDE
 	if asa.interact(placement_id):
 		_swallow_tap = true   # AsaRoom emits tile_tapped right after placement_tapped
 
-func _on_tile_tapped(t: Vector2i, _vp: Vector2) -> void:
+func _on_tile_tapped(t: Vector2i, vp: Vector2) -> void:
+	_last_vp = vp
 	if _swallow_tap:
 		_swallow_tap = false
 		return
 	if edit_mode or paused:
 		return
+	if _asa_hit(vp):
+		_on_asa_tapped()
+		return
 	_idle_t = 0.0
+	_user_override_t = USER_OVERRIDE
 	asa.walk_to(t)
 
 ## asa.command {command: WALK_TO|INTERACT|IDLE|SET_OUTFIT, target?, placementId?, outfit?}
 func handle_command(p: Dictionary) -> void:
 	_idle_t = 0.0
-	match str(p.get("command", "")):
+	var cmd := str(p.get("command", ""))
+	if cmd in ["WALK_TO", "INTERACT", "IDLE"]:
+		_user_override_t = USER_OVERRIDE
+	match cmd:
 		"WALK_TO":
 			asa.walk_to(Iso.parse_grid(p.get("target"), asa.tile))
 		"INTERACT":
@@ -111,6 +144,10 @@ func handle_command(p: Dictionary) -> void:
 			asa.stop()
 		"SET_OUTFIT":
 			asa.set_outfit(str(p.get("outfit", "")))
+			apply_ambient(p)
+			_queue_state({})
+		"SET_AMBIENT":
+			apply_ambient(p)
 			_queue_state({})
 		_:
 			_send("engine.error", {"code": "invalid_command", "detail": str(p.get("command", ""))})
@@ -130,7 +167,11 @@ func _on_scene_loaded(_house: String, _rev: int) -> void:
 		t = room.size / 2
 	asa.place_at(t, str(a.get("facing", "S")))
 	_idle_t = 0.0
+	_user_override_t = 0.0
+	if a.has("scheduleSlot") or a.has("clockHour"):
+		apply_ambient(a)
 	_queue_state({})
+	_try_routine(true)
 
 func _on_layout_changed() -> void:
 	asa.on_layout_changed()
@@ -146,10 +187,19 @@ func _on_lifecycle(s: String) -> void:
 func _on_hello(p: Dictionary) -> void:
 	reduced_motion = bool(p.get("reducedMotion", false))
 	asa.set_reduced_motion(reduced_motion)
+	locale = str(p.get("locale", "vi"))
+	if main != null and main.room_ambient != null:
+		main.room_ambient.reduced_motion = reduced_motion
+	apply_ambient(p)
 
 func _on_edit_mode(p: Dictionary) -> void:
 	edit_mode = bool(p.get("enabled", false))
 	_idle_t = 0.0
+	if edit_mode:
+		_user_override_t = 0.0
+		_clear_highlight()
+		if speech != null:
+			speech.clear()
 
 # ---------------------------------------------------------------- idle behaviour
 
@@ -176,7 +226,190 @@ func _tick_idle(delta: float) -> void:
 			return
 	asa._set_facing(AsaFacing.rotate(asa.facing, 1 if rng.randf() < 0.5 else -1))
 
+
+# ---------------------------------------------------------------- schedule routine + speech
+
+const USER_OVERRIDE := 20.0
+const LINES_VI := {
+	"SLEEP": ["Ngủ ngon…", "Đừng đánh thức mình nha…"],
+	"SIT": ["Mình ngồi nghỉ một chút.", "Ghế này êm thật."],
+	"READ": ["Cuốn này hay nè.", "Mình đọc thêm một chút nhé."],
+	"WALK": ["Mình đang đi đây!", "Chờ mình một tí nha."],
+	"NIGHT": ["Buồn ngủ quá…", "Mình muốn lên giường rồi."],
+	"WAKE": ["Chào buổi sáng!", "Mình mới thức dậy."],
+	"WORK": ["Mình đang trong giờ làm việc.", "Lát nữa mình nghỉ nha."],
+	"MEAL_EAT": ["Đến giờ ăn rồi.", "Mình đói quá!"],
+	"MEAL_NAP": ["Ăn xong mình tranh thủ ngủ một chút."],
+	"EVENING": ["Buổi tối rồi, mình thư giãn chút.", "Một buổi tối yên tĩnh quá."],
+	"REST_DAY": ["Hôm nay mình được nghỉ.", "Mình ngồi đọc sách chút nhé."],
+	"REST_NIGHT": ["Đêm nay mình nghỉ sớm.", "Mình đi ngủ đây."],
+	"HEALTH": ["Mình đang chăm sóc sức khoẻ.", "Mình nghỉ ngơi một tẹo."],
+	"IDLE": ["Chào bạn!", "Có gì không?", "Mình ở đây nè."],
+}
+const LINES_EN := {
+	"SLEEP": ["Night night…", "Don't wake me, okay?"],
+	"SIT": ["Just sitting for a bit.", "This seat is comfy."],
+	"READ": ["This one is good.", "I'll read a little more."],
+	"WALK": ["On my way!", "Wait for me."],
+	"NIGHT": ["So sleepy…", "I want to go to bed."],
+	"WAKE": ["Good morning!", "I just woke up."],
+	"WORK": ["I'm in work hours.", "I'll rest later."],
+	"MEAL_EAT": ["It's meal time.", "I'm hungry!"],
+	"MEAL_NAP": ["A short nap after eating."],
+	"EVENING": ["Evening already — time to unwind.", "Such a quiet evening."],
+	"REST_DAY": ["It's a rest day.", "I'll read for a bit."],
+	"REST_NIGHT": ["I'll turn in early tonight.", "Going to sleep now."],
+	"HEALTH": ["Taking care of myself.", "A little rest."],
+	"IDLE": ["Hi there!", "Need something?", "I'm right here."],
+}
+
+func apply_ambient(p: Dictionary) -> void:
+	if p.has("scheduleSlot") or p.has("slot"):
+		schedule_slot = str(p.get("scheduleSlot", p.get("slot", ""))).to_upper()
+	if p.has("clockHour"):
+		clock_hour = int(p["clockHour"])
+	var lighting := str(p.get("lighting", "")).to_upper()
+	if lighting == "" and clock_hour >= 0:
+		lighting = RoomAmbient.lighting_of(clock_hour)
+	if lighting != "" and main != null and main.room_ambient != null:
+		main.room_ambient.set_lighting(lighting, asa != null and asa.sheet_state() == "sleep")
+	_try_routine(true)
+
+func set_schedule(slot: String, hour: int = -1) -> void:
+	schedule_slot = slot.to_upper()
+	if hour >= 0:
+		clock_hour = hour
+	_try_routine(true)
+
+func _asa_hit(vp: Vector2) -> bool:
+	return asa != null and vp != Vector2.ZERO and asa.hits(vp)
+
+func _on_asa_tapped() -> void:
+	_idle_t = 0.0
+	_user_override_t = USER_OVERRIDE
+	if speech != null:
+		speech.say(_speech_line(), asa)
+
+func _speech_line() -> String:
+	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
+	var keys: Array = []
+	var st := asa.sheet_state() if asa != null else "idle"
+	if st in ["sleep", "sit", "read"]:
+		keys.append(st.to_upper())
+	elif asa != null and asa.mode == AsaCharacter.Mode.WALK:
+		keys.append("WALK")
+	if schedule_slot != "":
+		keys.append(schedule_slot)
+	keys.append("IDLE")
+	for k in keys:
+		if table.has(k) and not (table[k] as Array).is_empty():
+			var opts: Array = table[k]
+			return str(opts[rng.randi_range(0, opts.size() - 1)])
+	return "Chào bạn!" if not locale.begins_with("en") else "Hi there!"
+
+func _tick_routine(delta: float) -> void:
+	if _user_override_t > 0.0:
+		_user_override_t = maxf(0.0, _user_override_t - delta)
+	_try_routine(false)
+
+func _try_routine(force: bool) -> void:
+	if not routine_enabled or edit_mode or paused or asa == null or schedule_slot == "":
+		return
+	if _user_override_t > 0.0 and not force:
+		return
+	# force=true is used on schedule changes: still honour a live user override
+	if _user_override_t > 0.0:
+		return
+	var want := _desired_activity()
+	if want == "WAKE":
+		if asa.mode == AsaCharacter.Mode.POSE and asa.sheet_state() == "sleep":
+			asa.stop()
+		return
+	if want == "":
+		return
+	if _already_doing(want):
+		return
+	var pid := _pick_placement(want)
+	if pid != "":
+		asa.interact(pid)
+
+func _desired_activity() -> String:
+	match schedule_slot:
+		"NIGHT", "REST_NIGHT":
+			return "SLEEP"
+		"MEAL_NAP":
+			return "SLEEP" if _first_kind("SLEEP") != "" else "SIT"
+		"WAKE":
+			return "WAKE"
+		"EVENING", "REST_DAY", "HEALTH":
+			if _first_kind("READ") != "":
+				return "READ"
+			return "SIT" if _first_kind("SIT") != "" else ""
+		"WORK":
+			return "SIT_DESK" if _first_desk_chair() != "" else ""
+		"MEAL_EAT":
+			return "SIT" if _first_kind("SIT") != "" else ""
+		_:
+			return ""
+
+func _already_doing(want: String) -> bool:
+	var pid := asa.interaction_placement()
+	if want == "SIT_DESK":
+		var desk := _first_desk_chair()
+		return desk != "" and pid == desk and (asa.sheet_state() == "sit" or asa.mode == AsaCharacter.Mode.WALK)
+	if pid == "":
+		return false
+	if asa.sheet_state() == want.to_lower():
+		return true
+	if asa.mode == AsaCharacter.Mode.WALK:
+		return str(asa._ix.get("kind", "")) == want
+	return false
+
+func _pick_placement(want: String) -> String:
+	if want == "SIT_DESK":
+		return _first_desk_chair()
+	return _first_kind(want)
+
+func _first_kind(kind: String) -> String:
+	if room == null:
+		return ""
+	for n in room.placement_nodes():
+		if n == null:
+			continue
+		var spots := AsaSpots.world_spots(n.placement, n.def, n.meta)
+		if not spots.is_empty() and str(spots[0]["kind"]) == kind:
+			return str(n.placement_id)
+	return ""
+
+func _first_desk_chair() -> String:
+	if room == null:
+		return ""
+	for n in room.placement_nodes():
+		if n == null:
+			continue
+		var id := str(n.furniture_id)
+		if id.begins_with("chair_desk") or id.begins_with("chair_office"):
+			var spots := AsaSpots.world_spots(n.placement, n.def, n.meta)
+			if not spots.is_empty():
+				return str(n.placement_id)
+	return ""
+
+func _highlight(pid: String) -> void:
+	_clear_highlight()
+	var n = room.placement_node(pid) if room != null else null
+	if n != null and n.has_method("set_highlight"):
+		n.set_highlight("selected")
+		_highlighted = pid
+
+func _clear_highlight() -> void:
+	if _highlighted != "" and room != null:
+		var n = room.placement_node(_highlighted)
+		if n != null and n.has_method("set_highlight"):
+			n.set_highlight("")
+	_highlighted = ""
+
 # ---------------------------------------------------------------- events
+
 
 func _on_state_changed(_anim: String, _facing: String, _tile: Vector2i) -> void:
 	_queue_state({})
@@ -192,6 +425,10 @@ func _on_interaction(pid: String, kind: String, phase: String, reason: String) -
 	if reason != "":
 		p["reason"] = reason   # additive optional field
 	_send("event.interaction", p)
+	if phase == "STARTED":
+		_highlight(pid)
+	elif phase in ["FINISHED", "CANCELLED"]:
+		_clear_highlight()
 	_queue_state({})
 
 func _queue_state(extra: Dictionary) -> void:

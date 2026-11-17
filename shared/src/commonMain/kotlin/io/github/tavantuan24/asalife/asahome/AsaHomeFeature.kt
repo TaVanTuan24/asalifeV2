@@ -114,6 +114,8 @@ class AsaHomeFeature(
     fun hostSession(
         reducedMotion: suspend () -> Boolean = { false },
         outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
+        scheduleSlot: suspend () -> String = { "" },
+        clockHour: suspend () -> Int? = { null },
         appDebug: suspend () -> Boolean = { false },
         takePendingFurnitureId: () -> String? = { null },
         onUiAction: (String, String?) -> Unit = { _, _ -> },
@@ -127,6 +129,8 @@ class AsaHomeFeature(
         coins = { wallet.observeBalance(userId()).first() },
         reducedMotion = reducedMotion,
         outfit = outfit,
+        scheduleSlot = scheduleSlot,
+        clockHour = clockHour,
         appDebug = appDebug,
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,

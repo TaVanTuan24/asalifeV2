@@ -8,7 +8,7 @@ signal scene_patched(revision: int, upserts: Array, removals: Array)
 signal layout_changed()
 signal active_room_changed(room_id: String)
 signal tile_tapped(tile: Vector2i, viewport_pos: Vector2)
-signal placement_tapped(placement_id: String, tile: Vector2i)
+signal placement_tapped(placement_id: String, tile: Vector2i, viewport_pos: Vector2)
 signal pointer_pressed(tile: Vector2i, viewport_pos: Vector2)
 signal pointer_dragged(tile: Vector2i, viewport_pos: Vector2)
 signal pointer_released(tile: Vector2i, viewport_pos: Vector2)
@@ -302,7 +302,7 @@ func handle_tap(viewport_pos: Vector2) -> void:
 	if id == "":
 		id = _wall_item_at(viewport_pos)
 	if id != "":
-		placement_tapped.emit(id, t)
+		placement_tapped.emit(id, t, viewport_pos)
 	tile_tapped.emit(t, viewport_pos)
 
 func _wall_item_at(viewport_pos: Vector2) -> String:

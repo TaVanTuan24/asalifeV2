@@ -54,6 +54,10 @@ class AsaHomeHostSession(
     private val reducedMotion: suspend () -> Boolean = { false },
     /** Asa's outfit for `scene.load.asa.outfit` (DEFAULT | PAJAMA | OFFICE), read on every scene.load. */
     private val outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
+    /** App schedule slot (FloatingAsaSlot name) so Asa can follow the day autonomously. */
+    private val scheduleSlot: suspend () -> String = { "" },
+    /** Device-clock hour in the user's zone (0–23), used for day/night lighting. */
+    private val clockHour: suspend () -> Int? = { null },
     /**
      * vc21: whether the in-room debug HUD (FPS + "Đổi đồ") should show. Comes from the app's
      * `BuildConfig.DEBUG`, not from Godot's `OS.is_debug_build()` (the embedded pack is a release
@@ -189,6 +193,7 @@ class AsaHomeHostSession(
             put("appDebug", appDebug())
             put("authoritative", "kotlin")
             coins()?.let { put("coins", it) }
+            putAmbient(this)
         },
         replyTo,
     )
@@ -205,6 +210,7 @@ class AsaHomeHostSession(
             put("styles", styles)
             put("shop", shopCatalog())
             coins()?.let { put("coins", JsonPrimitive(it)) }
+            putAmbientInto(this)
         }
         return HostMessage("scene.load", JsonObject(payload + extra))
     }
@@ -317,6 +323,28 @@ class AsaHomeHostSession(
                 coins()?.let { put("coins", it) }
             },
         )
+
+    private suspend fun putAmbient(builder: kotlinx.serialization.json.JsonObjectBuilder) {
+        val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
+        if (slot.isNotEmpty()) builder.put("scheduleSlot", slot)
+        val hour = clockHour()
+        if (hour != null) {
+            val h = AsaHomeAmbient.normalizeHour(hour)
+            builder.put("clockHour", h)
+            builder.put("lighting", AsaHomeAmbient.lighting(h))
+        }
+    }
+
+    private suspend fun putAmbientInto(map: MutableMap<String, kotlinx.serialization.json.JsonElement>) {
+        val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
+        if (slot.isNotEmpty()) map["scheduleSlot"] = JsonPrimitive(slot)
+        val hour = clockHour()
+        if (hour != null) {
+            val h = AsaHomeAmbient.normalizeHour(hour)
+            map["clockHour"] = JsonPrimitive(h)
+            map["lighting"] = JsonPrimitive(AsaHomeAmbient.lighting(h))
+        }
+    }
 
     private suspend fun stylePayload(userId: String, houseId: String, roomId: String?): JsonArray {
         val completed = home.projects(userId).filter { it.status == HomeProjectStatus.COMPLETED }.map { it.projectDefId }.toSet()

@@ -104,7 +104,19 @@ func sit_offset() -> Vector2:
 	return Vector2(0, -(seat_height() - ART_SEAT_PX)) + Vector2(_ix.get("seatNudge", Vector2.ZERO))
 
 ## Sprite-sheet state for the current mode: idle | walk | sleep | sit | read.
+## True when [viewport_pos] hits Asa's body. Uses a tight torso box, not the 144 px cell
+## (that cell is mostly padding and would swallow taps on neighbouring furniture).
+func hits(viewport_pos: Vector2) -> bool:
+	var local := get_global_transform_with_canvas().affine_inverse() * viewport_pos
+	var body := Rect2(Vector2(-28, -108), Vector2(56, 116))  # idle / walk / read, feet at origin
+	if mode == Mode.POSE and str(_ix.get("pose", "")) == "SLEEP":
+		body = Rect2(Vector2(-52, -36), Vector2(104, 70))
+	elif mode == Mode.POSE and str(_ix.get("pose", "")) == "SIT":
+		body = Rect2(Vector2(-32, -86) + sit_offset(), Vector2(64, 90))
+	return body.has_point(local)
+
 func sheet_state() -> String:
+
 	match mode:
 		Mode.WALK:
 			return "walk"
