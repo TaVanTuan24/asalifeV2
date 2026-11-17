@@ -294,7 +294,7 @@ func _speech_line() -> String:
 	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
 	var keys: Array = []
 	var st := asa.sheet_state() if asa != null else "idle"
-	if st in ["sleep", "sit", "read"]:
+	if st in ["sleep", "sit", "read", "work"]:
 		keys.append(st.to_upper())
 	elif asa != null and asa.mode == AsaCharacter.Mode.WALK:
 		keys.append("WALK")
@@ -346,6 +346,8 @@ func _desired_activity() -> String:
 				return "READ"
 			return "SIT" if _first_kind("SIT") != "" else ""
 		"WORK":
+			if _first_work_desk_chair() != "":
+				return "WORK"
 			return "SIT_DESK" if _first_desk_chair() != "" else ""
 		"MEAL_EAT":
 			return "SIT" if _first_kind("SIT") != "" else ""
@@ -354,6 +356,9 @@ func _desired_activity() -> String:
 
 func _already_doing(want: String) -> bool:
 	var pid := asa.interaction_placement()
+	if want == "WORK":
+		var chair := _first_work_desk_chair()
+		return chair != "" and pid == chair and (asa.sheet_state() == "work" or asa.mode == AsaCharacter.Mode.WALK)
 	if want == "SIT_DESK":
 		var desk := _first_desk_chair()
 		return desk != "" and pid == desk and (asa.sheet_state() == "sit" or asa.mode == AsaCharacter.Mode.WALK)
@@ -366,6 +371,8 @@ func _already_doing(want: String) -> bool:
 	return false
 
 func _pick_placement(want: String) -> String:
+	if want == "WORK":
+		return _first_work_desk_chair()
 	if want == "SIT_DESK":
 		return _first_desk_chair()
 	return _first_kind(want)
@@ -378,6 +385,14 @@ func _first_kind(kind: String) -> String:
 			continue
 		var spots := AsaSpots.world_spots(n.placement, n.def, n.meta)
 		if not spots.is_empty() and str(spots[0]["kind"]) == kind:
+			return str(n.placement_id)
+	return ""
+
+func _first_work_desk_chair() -> String:
+	if room == null:
+		return ""
+	for n in room.placement_nodes():
+		if n != null and AsaWork.can_work(room, n):
 			return str(n.placement_id)
 	return ""
 

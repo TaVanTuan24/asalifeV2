@@ -19,6 +19,8 @@ var frame := {}
 var color := Color.WHITE
 var box_height := 40.0
 var highlight := ""
+var _base_position := Vector2.ZERO
+var _visual_offset_tiles := Vector2.ZERO
 
 func setup(p_placement: Dictionary, p_def: Dictionary, p_meta: Dictionary, p_frame: Dictionary) -> void:
 	placement = p_placement
@@ -39,8 +41,19 @@ func setup(p_placement: Dictionary, p_def: Dictionary, p_meta: Dictionary, p_fra
 	box_height = DEFAULT_HEIGHT.get(cat, 44.0)
 	if is_walkable():
 		box_height = 2.0
-	position = Iso.tile_top(pos)
+	_base_position = Iso.tile_top(pos)
+	_apply_position()
 	queue_redraw()
+
+func set_visual_offset_tiles(off: Vector2) -> void:
+	_visual_offset_tiles = off
+	_apply_position()
+
+func visual_offset_tiles() -> Vector2:
+	return _visual_offset_tiles
+
+func _apply_position() -> void:
+	position = _base_position + Iso.grid_to_local(_visual_offset_tiles)
 
 func is_walkable() -> bool:
 	return bool(def.get("walkable", meta.get("walkable", false)))

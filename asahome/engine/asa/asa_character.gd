@@ -3,7 +3,7 @@
 ## this node never writes persistent data, it only emits signals that the controller turns
 ## into contract events (event.asa_state / event.interaction).
 ##
-## Modes: IDLE -> WALK (path) -> IDLE, or WALK toward an interaction spot -> POSE (SLEEP/SIT/READ).
+## Modes: IDLE -> WALK (path) -> IDLE, or WALK toward an interaction spot -> POSE (SLEEP/SIT/READ/WORK).
 ## Time only advances through tick(delta) (called by the controller's _process, or by tests).
 class_name AsaCharacter
 extends Node2D
@@ -17,8 +17,8 @@ enum Mode { IDLE, WALK, POSE }
 
 const SPEED := 1.2                 # tiles per second, constant along the path (user decision 2026-11-16, was 2.2)
 const FEET_HALF := 0.3             # feet box half-size in tiles (scene API §4)
-const POSE_TIMEOUT := {"SIT": 45.0, "READ": 45.0, "SLEEP": 0.0}   # 0 = until interrupted
-const ON_FURNITURE := ["SIT", "SLEEP"]  # poses drawn on the furniture (depth = furniture rect + bias)
+const POSE_TIMEOUT := {"SIT": 45.0, "READ": 45.0, "WORK": 45.0, "SLEEP": 0.0}   # 0 = until interrupted
+const ON_FURNITURE := ["SIT", "SLEEP", "WORK"]  # poses drawn on the furniture (depth = furniture rect + bias)
 const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only (no sleep clip); SIT uses the seat height
 ## Sit art draws the seat surface ART_SEAT_PX above the seat-cell centre; each seat shifts the sprite
 ## by -(seatHeightPx - ART_SEAT_PX) (manifest furniture `seatHeightPx`, sprite spec §1.4).
@@ -87,6 +87,8 @@ func depth_rect() -> Rect2:
 	return Rect2(pos_g - Vector2(FEET_HALF, FEET_HALF), Vector2(FEET_HALF * 2.0, FEET_HALF * 2.0))
 
 func depth_bias() -> int:
+	if mode == Mode.POSE and str(_ix.get("pose", "")) == "WORK":
+		return 0  # explicit chair/desk order in depth_order() overrides sortBias
 	if mode == Mode.POSE and str(_ix.get("pose", "")) == "READ":
 		return 1  # always in front of the shelf, every rotation
 	if not (mode == Mode.POSE and _ix.get("onFurniture", false)):
@@ -107,7 +109,7 @@ func seat_height() -> float:
 
 ## Draw offset of the sit sprite: seat height correction plus the per-seat nudge (narrow seats).
 func sit_offset() -> Vector2:
-	if not (mode == Mode.POSE and _ix.get("onFurniture", false) and str(_ix.get("pose", "")) == "SIT"):
+	if not (mode == Mode.POSE and _ix.get("onFurniture", false) and str(_ix.get("pose", "")) in ["SIT", "WORK"]):
 		return Vector2.ZERO
 	return Vector2(0, -(seat_height() - ART_SEAT_PX)) + Vector2(_ix.get("seatNudge", Vector2.ZERO))
 
@@ -117,7 +119,6 @@ func sleep_offset() -> Vector2:
 		return Vector2.ZERO
 	return Vector2(_ix.get("sleepNudge", Vector2.ZERO))
 
-## Sprite-sheet state for the current mode: idle | walk | sleep | sit | read.
 ## True when [viewport_pos] hits Asa's body. Uses a tight torso box, not the 144 px cell
 ## (that cell is mostly padding and would swallow taps on neighbouring furniture).
 func hits(viewport_pos: Vector2) -> bool:
@@ -125,7 +126,7 @@ func hits(viewport_pos: Vector2) -> bool:
 	var body := Rect2(Vector2(-28, -108), Vector2(56, 116))  # idle / walk / read, feet at origin
 	if mode == Mode.POSE and str(_ix.get("pose", "")) == "SLEEP":
 		body = Rect2(Vector2(-52, -36), Vector2(104, 70))
-	elif mode == Mode.POSE and str(_ix.get("pose", "")) == "SIT":
+	elif mode == Mode.POSE and str(_ix.get("pose", "")) in ["SIT", "WORK"]:
 		body = Rect2(Vector2(-32, -86) + sit_offset(), Vector2(64, 90))
 	return body.has_point(local)
 
@@ -154,7 +155,7 @@ func place_at(t: Vector2i, f := "") -> void:
 	if AsaFacing.is_valid(f):
 		facing = f
 	mode = Mode.IDLE
-	position = Iso.grid_to_local(pos_g)
+	position = Iso.grid_to_local(pos_g + work_visual_shift())
 	_set_anim("IDLE", true)
 	_update_depth(true)
 
@@ -179,6 +180,8 @@ func interact(placement_id: String) -> bool:
 	if node == null:
 		return false
 	var spots := AsaSpots.world_spots(node.placement, node.def, node.meta)
+	if AsaWork.can_work(room, node):
+		spots = AsaWork.work_spots(room, node)
 	if spots.is_empty():
 		return false
 	var kind := str(spots[0]["kind"])
@@ -279,7 +282,9 @@ func tick(delta: float) -> void:
 			var limit := float(pose_timeout.get(str(_ix.get("pose", "")), 0.0))
 			if limit > 0.0 and _pose_t >= limit:
 				_end_interaction("timeout")
-	position = Iso.grid_to_local(pos_g)
+			elif str(_ix.get("pose", "")) == "WORK":
+				_apply_work_visuals()
+	position = Iso.grid_to_local(pos_g + work_visual_shift())
 	_update_depth()
 	_update_frame()
 
@@ -332,23 +337,34 @@ func _enter_pose() -> void:
 	var spot: Dictionary = _ix["spot"]
 	var pose := str(_ix["pose"])
 	var seat: Vector2i = spot["tile"] + AsaFacing.vec(spot["facing"])
+	if pose == "WORK":
+		var chair0 = room.placement_node(interaction_placement())
+		seat = AsaWork.seat_tile_of(chair0)
 	var on_furn: bool = pose in ON_FURNITURE and (_ix["rect"] as Rect2i).has_point(seat)
 	_ix["onFurniture"] = on_furn
 	mode = Mode.POSE
 	_pose_t = 0.0
 	if on_furn:
 		var r := Rect2(_ix["rect"])
-		# SLEEP lies centred on the bed along its long axis; SIT uses the seat cell next to the spot
+		# SLEEP lies centred on the bed along its long axis; SIT / WORK use the seat cell
 		pos_g = r.get_center() if pose == "SLEEP" else Vector2(seat) + Vector2(0.5, 0.5)
 		_ix["axis"] = Vector2(1, 0) if r.size.x >= r.size.y else Vector2(0, 1)
-		if pose == "SLEEP" and _ix.has("sleepFacing"):
+		if pose == "WORK":
+			var chair = room.placement_node(interaction_placement())
+			seat = AsaWork.seat_tile_of(chair)
+			pos_g = Vector2(seat) + Vector2(0.5, 0.5)
+			_set_facing(AsaWork.sit_facing_of(chair))     # always faces the desk, not the approach
+			_prepare_work(chair)
+		elif pose == "SLEEP" and _ix.has("sleepFacing"):
 			_set_facing(_ix["sleepFacing"])               # head on the painted pillow (manifest)
 		else:
 			_set_facing(AsaFacing.opposite(spot["facing"]))  # turns around and sits / lies down
 	else:
 		_set_facing(spot["facing"])                       # faces the furniture (READ, others)
-	position = Iso.grid_to_local(pos_g)
-	_set_anim(pose if pose in AsaSpots.POSE_KINDS else "USE")
+	position = Iso.grid_to_local(pos_g + work_visual_shift())
+	_set_anim(pose if pose in AsaSpots.POSE_KINDS or pose == "WORK" else "USE")
+	if pose == "WORK":
+		_apply_work_visuals()
 	_update_depth(true)
 	interaction.emit(_ix["placementId"], _ix["kind"], "STARTED", "")
 
@@ -360,6 +376,8 @@ func _end_interaction(reason: String) -> void:
 		_cancel_approach(reason)
 		return
 	var ix := _ix
+	if str(ix.get("pose", "")) == "WORK":
+		_clear_work_visuals(ix)
 	_ix = {}
 	var spot_tile: Vector2i = ix["spot"]["tile"]
 	var back := spot_tile if pathfinder.walkable(spot_tile) else pathfinder.nearest_walkable(spot_tile)
@@ -367,7 +385,7 @@ func _end_interaction(reason: String) -> void:
 		back = tile
 	tile = back
 	pos_g = Vector2(back) + Vector2(0.5, 0.5)
-	position = Iso.grid_to_local(pos_g)
+	position = Iso.grid_to_local(pos_g + work_visual_shift())
 	mode = Mode.IDLE
 	_set_facing(ix["spot"]["facing"])
 	_set_anim("IDLE", true)
@@ -475,6 +493,69 @@ func _update_depth(force := false) -> void:
 		_depth_sig = sig
 		room.update_entity_rect(self, r, b)
 
+## Tile-space shift toward the desk while working (visual only; pos_g / tile stay on the seat).
+func work_visual_shift() -> Vector2:
+	if mode != Mode.POSE or str(_ix.get("pose", "")) != "WORK":
+		return Vector2.ZERO
+	return Vector2(AsaFacing.vec(facing)) * float(_ix.get("workOffsetTiles", AsaWork.OFFSET_DEFAULT))
+
+## Explicit painter's order vs the chair she sits on and the desk she faces (overrides sortBias).
+func depth_order() -> Dictionary:
+	if mode != Mode.POSE or str(_ix.get("pose", "")) != "WORK" or room == null:
+		return {}
+	var depth: Dictionary = _ix.get("workDepth", AsaWork.default_depth(facing))
+	var chair = room.placement_node(interaction_placement())
+	var desk = room.placement_node(str(_ix.get("deskId", "")))
+	var after := []
+	var before := []
+	for token in depth.get("after", []):
+		if str(token) == "chair" and chair != null:
+			after.append(chair)
+		elif str(token) == "desk" and desk != null:
+			after.append(desk)
+	for token in depth.get("before", []):
+		if str(token) == "chair" and chair != null:
+			before.append(chair)
+		elif str(token) == "desk" and desk != null:
+			before.append(desk)
+	if after.is_empty() and before.is_empty():
+		return {}
+	return {"after": after, "before": before}
+
+func _prepare_work(chair) -> void:
+	var desk = AsaWork.desk_at(room, AsaWork.front_tile_of(chair))
+	if desk != null:
+		_ix["deskId"] = str(desk.placement_id)
+	var wc := sprites.exact_clip(outfit, "work", facing) if sprites != null and sprites.ok else {}
+	_ix["workOffsetTiles"] = float(wc.get("workOffsetTiles", AsaWork.OFFSET_DEFAULT))
+	_ix["workDepth"] = (wc["depth"] as Dictionary).duplicate(true) if wc.has("depth") else AsaWork.default_depth(facing)
+
+func _apply_work_visuals() -> void:
+	if room == null:
+		return
+	var chair = room.placement_node(interaction_placement())
+	if chair != null and chair.has_method("set_visual_offset_tiles"):
+		chair.set_visual_offset_tiles(work_visual_shift())
+	var hidden: Array = _ix.get("hiddenLaptops", [])
+	var desk = room.placement_node(str(_ix.get("deskId", "")))
+	for n in AsaWork.laptops_on_desk(room, desk):
+		n.visible = false
+		var pid := str(n.placement_id)
+		if pid not in hidden:
+			hidden.append(pid)
+	_ix["hiddenLaptops"] = hidden
+
+func _clear_work_visuals(ix: Dictionary) -> void:
+	if room == null:
+		return
+	var chair = room.placement_node(str(ix.get("placementId", "")))
+	if chair != null and chair.has_method("set_visual_offset_tiles"):
+		chair.set_visual_offset_tiles(Vector2.ZERO)
+	for pid in ix.get("hiddenLaptops", []):
+		var n = room.placement_node(str(pid))
+		if n != null:
+			n.visible = true
+
 func current_clip() -> Dictionary:
 	return sprites.clip(outfit, sheet_state(), facing) if sprites != null and sprites.ok else {}
 
@@ -498,7 +579,7 @@ func _draw() -> void:
 		var i := frame_index()
 		var s := sprites.display_scale
 		var reg := AsaSpriteSet.frame_region(c, i)
-		var off := sit_offset() if str(c.get("state", "")) == "sit" else (sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
+		var off := sit_offset() if str(c.get("state", "")) in ["sit", "work"] else (sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
 		draw_texture_rect_region(c["texture"], Rect2(off - c["anchor"] * s, reg.size * s), reg)
 		return
 	_draw_placeholder()
@@ -513,7 +594,7 @@ func _draw_placeholder() -> void:
 	var on_furn: bool = mode == Mode.POSE and _ix.get("onFurniture", false)
 	var lift := 0.0
 	if on_furn:
-		lift = seat_height() if str(_ix.get("pose", "")) == "SIT" else float(PLACEHOLDER_LIFT.get(str(_ix.get("pose", "")), 0.0))
+		lift = seat_height() if str(_ix.get("pose", "")) in ["SIT", "WORK"] else float(PLACEHOLDER_LIFT.get(str(_ix.get("pose", "")), 0.0))
 	_ellipse(Vector2(0, 0), Vector2(22, 9), Color(0.35, 0.25, 0.35, 0.22))
 	if st == "sleep":
 		var axis := Iso.grid_to_local(_ix.get("axis", Vector2(1, 0))).normalized()
@@ -528,7 +609,7 @@ func _draw_placeholder() -> void:
 	if mode == Mode.WALK and not reduced_motion:
 		bob = -absf(sin(_anim_t * TAU * 1.6)) * 4.0
 	var foot := Vector2(0, -lift + bob)
-	var body_h := 52.0 if st == "sit" else 88.0
+	var body_h := 52.0 if st in ["sit", "work"] else 88.0
 	var top := foot + Vector2(0, -body_h)
 	_capsule(foot + Vector2(0, -16), top, 19.0, body)
 	var head_c := top + Vector2(0, -22)

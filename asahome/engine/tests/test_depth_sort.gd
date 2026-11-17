@@ -68,6 +68,18 @@ func run(t) -> void:
 	print("  depth sort of %d entities: %.3f ms" % [big.size(), ms])
 	t.check(ms < 16.0, "sorting %d entities takes %.2f ms (< 16 ms, re-sort only when dirty)" % [big.size(), ms])
 
+	# Explicit work-pose insertion (overrides bias / geometry)
+	var base := ["lamp", "desk", "chair", "asa"]
+	var es := DepthSort.apply_explicit(base, "asa", ["chair", "desk"], [])
+	t.check(es == ["lamp", "desk", "chair", "asa"], "E/S: Asa inserted after chair and desk %s" % str(es))
+	es = DepthSort.apply_explicit(["asa", "lamp", "chair", "desk"], "asa", ["chair", "desk"], [])
+	t.check(es == ["lamp", "chair", "desk", "asa"], "E/S: Asa pulled after the later of chair/desk %s" % str(es))
+	var wn := DepthSort.apply_explicit(["desk", "lamp", "chair", "asa"], "asa", ["desk"], ["chair"])
+	t.check(wn == ["desk", "asa", "lamp", "chair"], "W/N: Asa after desk and before chair %s" % str(wn))
+	wn = DepthSort.apply_explicit(["chair", "lamp", "desk", "asa"], "asa", ["desk"], ["chair"])
+	t.check(wn == ["lamp", "desk", "asa", "chair"], "W/N: chair moved after the desk, Asa in between %s" % str(wn))
+	t.check(DepthSort.apply_explicit(base, "ghost", ["desk"], []) == base, "unknown subject leaves the order unchanged")
+
 func _valid(order: Array, items: Array) -> bool:
 	for a in items:
 		for b in items:

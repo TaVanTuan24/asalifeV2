@@ -1,5 +1,5 @@
 ## Asa sprite-sheet abstraction (spec: docs/asahome/ASAHOME_ASA_SPRITE_SPEC.md).
-## Clips are keyed by outfit + state + facing: "<state>_<F>", state in idle|walk|sleep|sit|read,
+## Clips are keyed by outfit + state + facing: "<state>_<F>", state in idle|walk|sleep|sit|read|work,
 ## F in E|S|W|N (ADR-014 letters = the direction Asa's body faces). Each clip is one horizontal
 ## strip of `frames` cells of `cell` px; the feet ground point is `footAnchor` inside a cell.
 ## No art ships with the engine: without a descriptor every lookup misses and AsaCharacter draws
@@ -9,8 +9,8 @@ extends RefCounted
 
 const SPEC := "asahome-asa-sheets/1"
 const DEFAULT_PATH := "res://assets/asa/asa_sheets.json"
-const STATES := ["idle", "walk", "sleep", "sit", "read"]
-const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0}
+const STATES := ["idle", "walk", "sleep", "sit", "read", "work"]
+const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0, "work": 4.0}
 
 var ok := false
 var error := ""
@@ -18,7 +18,7 @@ var source := ""
 var cell := Vector2i(144, 144)
 var foot := Vector2(72, 128)
 var display_scale := 1.0
-## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i, state, [sortBias]}
+## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i, state, [sortBias], [workOffsetTiles], [depth]}
 var outfits := {}
 
 static func outfit_key(o: String) -> String:
@@ -71,6 +71,10 @@ func apply(data: Dictionary, base_dir: String) -> void:
 				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
 			if c.get("sortBias") != null:
 				clip_d["sortBias"] = int(c["sortBias"])   # pose clips: depth tie-break vs the furniture
+			if c.get("workOffsetTiles") != null:
+				clip_d["workOffsetTiles"] = float(c["workOffsetTiles"])
+			if typeof(c.get("depth")) == TYPE_DICTIONARY:
+				clip_d["depth"] = (c["depth"] as Dictionary).duplicate(true)
 			clips[str(key)] = clip_d
 		outfits[outfit_key(str(o))] = clips
 	ok = not outfits.is_empty()
@@ -89,11 +93,26 @@ static func _load_texture(path: String) -> Texture2D:
 		return null
 	return ImageTexture.create_from_image(img)
 
-## Clip lookup with fallbacks: outfit state_F -> default state_F -> outfit idle_F -> default idle_F.
-## Returns {} when nothing matches (caller draws the placeholder).
-func clip(outfit: String, state: String, facing: String) -> Dictionary:
+## Exact clip: outfit state_F, then default state_F. No sit/idle fallback.
+func exact_clip(outfit: String, state: String, facing: String) -> Dictionary:
 	var o := outfit_key(outfit)
-	for k in [clip_key(state, facing), clip_key("idle", facing)]:
+	var k := clip_key(state, facing)
+	for oo in [o, "default"]:
+		var clips: Dictionary = outfits.get(oo, {})
+		if clips.has(k):
+			return clips[k]
+	return {}
+
+## Clip lookup with fallbacks: outfit state_F -> default state_F, then (for work) sit_F,
+## then outfit idle_F -> default idle_F. Returns {} when nothing matches (placeholder).
+func clip(outfit: String, state: String, facing: String) -> Dictionary:
+	var states: Array[String] = [state.to_lower()]
+	if state.to_lower() == "work":
+		states.append("sit")
+	states.append("idle")
+	var o := outfit_key(outfit)
+	for st in states:
+		var k := clip_key(st, facing)
 		for oo in [o, "default"]:
 			var clips: Dictionary = outfits.get(oo, {})
 			if clips.has(k):

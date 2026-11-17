@@ -41,6 +41,8 @@ func run(t) -> void:
 	t.check(s.clip("PAJAMA", "walk", "E")["texture"] != w["texture"], "outfit-specific clip preferred")
 	t.check(s.clip("PAJAMA", "idle", "S")["frames"] == 4, "missing outfit clip falls back to default outfit")
 	t.check(s.clip("DEFAULT", "sleep", "S")["frames"] == 4, "missing pose clip falls back to idle of the same facing")
+	t.check(s.clip("DEFAULT", "work", "E")["texture"] == sit["texture"] and s.clip("DEFAULT", "work", "E")["state"] == "sit", "missing work clip falls back to sit of the same facing")
+	t.check(s.exact_clip("DEFAULT", "work", "E").is_empty(), "exact_clip does not sit-fallback")
 	t.check(s.clip("DEFAULT", "walk", "W").is_empty(), "missing facing never mirrors another facing (placeholder instead)")
 	t.check(s.clip("DEFAULT", "read", "W").is_empty() or s.clip("DEFAULT", "read", "W")["frames"] != 2, "clip with a missing file is skipped")
 	var bad := AsaSpriteSet.new()

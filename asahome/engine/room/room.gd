@@ -243,6 +243,24 @@ func resort_now() -> Array:
 		items.append(info)
 		by_id[info["id"]] = node
 	var order := DepthSort.order(items)
+	var id_of := {}
+	for id in by_id:
+		id_of[by_id[id]] = id
+	for node in by_id.values():
+		if node == null or not node.has_method("depth_order"):
+			continue
+		var spec = node.depth_order()
+		if typeof(spec) != TYPE_DICTIONARY or spec.is_empty():
+			continue
+		var after_ids := []
+		var before_ids := []
+		for n in spec.get("after", []):
+			if n != null and id_of.has(n):
+				after_ids.append(id_of[n])
+		for n in spec.get("before", []):
+			if n != null and id_of.has(n):
+				before_ids.append(id_of[n])
+		order = DepthSort.apply_explicit(order, id_of[node], after_ids, before_ids)
 	for i in order.size():
 		(by_id[order[i]] as Node2D).z_index = i
 	_sort_dirty = false

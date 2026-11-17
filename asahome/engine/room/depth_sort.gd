@@ -60,6 +60,64 @@ static func compare(a: Rect2, b: Rect2, ka: Array, kb: Array) -> int:
 		return 0 # diagonal neighbours: screen footprints do not overlap, any order is correct
 	return -1 if _key_less(ka, kb) else 1
 
+## Place `subject` after every id in `after_ids` and before every id in `before_ids`.
+## Overrides the geometric/bias order. If a "before" id currently sits at or before the
+## last "after" id, it is moved just after that after-id, then subject is inserted
+## immediately after the last after-id (desk, then Asa, then chair for W/N).
+static func apply_explicit(order: Array, subject: String, after_ids: Array, before_ids: Array) -> Array:
+	var ids := []
+	var seen := false
+	for id in order:
+		if str(id) == subject:
+			seen = true
+			continue
+		ids.append(id)
+	if not seen:
+		return order.duplicate()
+	var afters := []
+	for a in after_ids:
+		if ids.has(a):
+			afters.append(a)
+	var befores := []
+	for b in before_ids:
+		if ids.has(b):
+			befores.append(b)
+	if afters.is_empty() and befores.is_empty():
+		return order.duplicate()
+	if not afters.is_empty() and not befores.is_empty():
+		var last_after := 0
+		for a in afters:
+			last_after = maxi(last_after, ids.find(a))
+		var to_move := []
+		for b in befores:
+			if ids.find(b) <= last_after:
+				to_move.append(b)
+		for b in to_move:
+			ids.erase(b)
+		last_after = 0
+		for a in afters:
+			last_after = maxi(last_after, ids.find(a))
+		for i in to_move.size():
+			ids.insert(last_after + 1 + i, to_move[i])
+		last_after = 0
+		for a in afters:
+			last_after = maxi(last_after, ids.find(a))
+		ids.insert(last_after + 1, subject)
+		return ids
+	if not afters.is_empty():
+		var idx := 0
+		for a in afters:
+			idx = maxi(idx, ids.find(a))
+		ids.insert(idx + 1, subject)
+		return ids
+	var idx := ids.size()
+	for b in befores:
+		var f: int = ids.find(b)
+		if f >= 0:
+			idx = mini(idx, f)
+	ids.insert(idx, subject)
+	return ids
+
 static func _key_less(a: Array, b: Array) -> bool:
 	if absf(a[0] - b[0]) > EPS:
 		return a[0] < b[0]
