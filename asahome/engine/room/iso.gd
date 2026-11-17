@@ -54,6 +54,15 @@ static func room_bounds(size: Vector2i) -> Rect2:
 	var bottom := grid_to_local(Vector2(size.x, size.y)).y
 	return Rect2(left, -WALL_H, right - left, bottom + WALL_H)
 
+## Screen (room-local) silhouette of the floor diamond plus the two back walls.
+static func floor_wall_polygon(size: Vector2i) -> PackedVector2Array:
+	var n := grid_to_local(Vector2(0, 0))
+	var e := grid_to_local(Vector2(size.x, 0))
+	var s := grid_to_local(Vector2(size.x, size.y))
+	var w := grid_to_local(Vector2(0, size.y))
+	var up := Vector2(0, -WALL_H)
+	return PackedVector2Array([w + up, n + up, e + up, e, s, w])
+
 static func parse_grid(v, fallback := Vector2i.ZERO) -> Vector2i:
 	if typeof(v) == TYPE_DICTIONARY:
 		return Vector2i(int(v.get("x", fallback.x)), int(v.get("y", fallback.y)))

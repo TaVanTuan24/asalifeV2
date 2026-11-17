@@ -1,4 +1,4 @@
-## vc21 outdoor surround previews (leftover pass): starter + villa + town, day/night, plus one rotated edge view.
+## vc21 outdoor surround previews (no-overlap pass): starter + villa + town, day/night, plus one rotated edge view.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 \
 ##     --path asahome/engine --script res://tests/capture_vc21_bg.gd -- --out=/abs/dir
 extends SceneTree
@@ -30,9 +30,20 @@ func _rotated_edge() -> Dictionary:
 	p["placements"].append(DemoScene._pl("p-plant-edge", "plant_potted", 4, 5, 1, "FLOOR", "", "starter_main"))
 	return p
 
+func _rotated_town() -> Dictionary:
+	# Town living with the front-edge plant rotated, plus a second plant on the
+	# right-front edge, to review fence z-order at r1/r2.
+	var p: Dictionary = DemoScene.town(75)
+	for pl in p["placements"]:
+		if str(pl.get("furnitureId", "")) == "plant_potted":
+			pl["rotation"] = 2
+	p["placements"].append(DemoScene._pl("t-plant-edge", "plant_potted", 10, 9, 1, "FLOOR", "", "town_living"))
+	return p
+
 func _run() -> void:
 
-	var out := "/tmp/vc21_bg3"
+
+	var out := "/tmp/vc21_bg4"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -49,6 +60,7 @@ func _run() -> void:
 		["town", "DAY", 12, DemoScene.town(70), ""],
 		["town", "NIGHT", 22, DemoScene.town(72), ""],
 		["starter", "DAY", 12, _rotated_edge(), "rot"],
+		["town", "DAY", 12, _rotated_town(), "rot"],
 	]
 	for job in jobs:
 		var tag: String = job[0]
@@ -71,9 +83,9 @@ func _run() -> void:
 				ctl.asa.speed = 0.0
 		for k in 8:
 			await process_frame
-		var name := "vc21_bg3_%s_%s" % [tag, lighting.to_lower()]
+		var name := "vc21_bg4_%s_%s" % [tag, lighting.to_lower()]
 		if suffix != "":
-			name = "vc21_bg3_%s_%s_%s" % [tag, lighting.to_lower(), suffix]
+			name = "vc21_bg4_%s_%s_%s" % [tag, lighting.to_lower(), suffix]
 		await _shot(name, out)
-	print("VC21 bg3 done")
+	print("VC21 bg4 done")
 	quit(0)

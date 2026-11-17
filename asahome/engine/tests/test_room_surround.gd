@@ -159,5 +159,38 @@ func run(t) -> void:
 	t.check(sur.garden.props_clear_left_hud(), "town standing props also stay out of the left HUD")
 	t.check(main.room_hud.layer > sur.sky.layer, "loading town does not promote the sky over the HUD")
 
+	# Hard rule: tall props never overlap the floor+wall silhouette; low front
+	# props stay within a few px of the floor edge. Checked for every house and
+	# all 4 room-footprint rotations (w×h and h×w, twice to cover 0..3).
+	var houses := [
+		["cottage", Vector2i(6, 6)],
+		["villa", Vector2i(16, 12)],
+		["town", Vector2i(12, 10)],
+	]
+	for h in houses:
+		for rot in [0, 1, 2, 3]:
+			var sz: Vector2i = h[1]
+			if (rot & 1) == 1:
+				sz = Vector2i(sz.y, sz.x)
+			var g := RoomGarden.new()
+			g.size = sz
+			g.theme = str(h[0])
+			var tag := "%s rot%d %dx%d" % [h[0], rot, sz.x, sz.y]
+			t.check(g.props_clear_room(), "surround props clear the room silhouette (%s)" % tag)
+			t.check(g.props_clear_left_hud(), "surround props stay out of the left HUD (%s)" % tag)
+			for it in g.standing_props():
+				var name := str(it["n"])
+				if RoomGarden.is_tall_prop(name):
+					t.check((it["g"] as Vector2).y < float(sz.y) or (it["g"] as Vector2).x >= float(sz.x),
+						"tall prop %s is not planted on the front lip (%s)" % [name, tag])
+			g.free()
+	# Regression: a tree on the front-left (the vc21_bg3 leftover) must fail.
+	var bad := {"n": "tree_b", "g": Vector2(3.72, 7.4), "s": 0.86}
+	t.check(not RoomGarden.prop_clears_room_at(bad, Vector2i(6, 6)),
+		"a front-left tree overlapping the sofa/door is rejected")
+	var bad_fence := {"n": "fence_se", "g": Vector2(4.0, 6.4), "s": 1.0}
+	t.check(not RoomGarden.prop_clears_room_at(bad_fence, Vector2i(6, 6)),
+		"a front fence sitting on the floor edge is rejected")
+
 	main.queue_free()
 	await t.process_frame

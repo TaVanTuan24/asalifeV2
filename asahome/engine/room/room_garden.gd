@@ -4,6 +4,9 @@
 ## The grass plate sits at z below the floor. Fence segments and standing props are
 ## registered in the room entity depth-sort so they paint correctly against furniture
 ## hanging over a floor edge (any edge tile, any rotation).
+## Tall props (trees, bushes, pots, hedges) sit beside or behind the back walls so
+## their full sprite never overlaps the room silhouette. Front-side props are low
+## (flowers, fence, stones) and stay at or below the floor edge.
 ## Layout is per-house theme; fireflies (night) and a few falling leaves (day/dusk)
 ## pause when reducedMotion is set.
 class_name RoomGarden
@@ -11,7 +14,7 @@ extends Node2D
 
 const ATLAS_PATH := "res://assets/surround/surround_atlas.webp"
 const Z := -400
-const MARGIN_TILES := 1.75
+const MARGIN_TILES := 2.6
 const SLAB := 20.0
 const SOIL_INSET := 0.14
 const FENCE_STEP := 2.22
@@ -38,6 +41,36 @@ const REG := {
 	"stone_c": Rect2(184, 710, 80, 50),
 	"pebble": Rect2(264, 710, 44, 32),
 }
+
+# Tight content rects inside each REG frame (alpha >= 16), atlas px.
+const TIGHT := {
+	"tree_a": Rect2(48, 80, 214, 315),
+	"tree_b": Rect2(28, 73, 255, 342),
+	"bush_a": Rect2(22, 45, 155, 90),
+	"bush_b": Rect2(22, 48, 155, 100),
+	"fence_se": Rect2(24, 18, 152, 91),
+	"fence_sw": Rect2(24, 18, 152, 91),
+	"hedge": Rect2(0, 53, 240, 50),
+	"flowers_a": Rect2(17, 40, 122, 46),
+	"flowers_b": Rect2(17, 36, 124, 50),
+	"pot": Rect2(30, 15, 52, 122),
+	"stone_a": Rect2(3, 7, 91, 47),
+	"stone_b": Rect2(3, 6, 83, 45),
+	"stone_c": Rect2(2, 6, 76, 41),
+	"pebble": Rect2(12, 11, 21, 12),
+}
+
+# Tall surround props may only sit behind / beside the room, never overlapping
+# the floor+wall silhouette. Front-side props must be low.
+const TALL_PROPS := {
+	"tree_a": true, "tree_b": true, "bush_a": true, "bush_b": true,
+	"pot": true, "hedge": true,
+}
+const LOW_FRONT_PROPS := {
+	"fence_se": true, "fence_sw": true, "flowers_a": true, "flowers_b": true,
+	"stone_a": true, "stone_b": true, "stone_c": true, "pebble": true,
+}
+const LOW_OVERLAP_PX := 4.0
 
 var size := Vector2i(6, 6)
 var theme := "cottage"
@@ -318,21 +351,29 @@ func _prop(name: String, grid: Vector2, scale := 1.0, flip := false, modulate :=
 	draw_texture_rect_region(atlas, dest, r, modulate)
 
 func fence_plan() -> Array:
-	# Continuous low fence along the front edges, away from the door path.
+	# Continuous low fence along the front / right lips, far enough out that the
+	# sprite stays at or below the floor edge (and right of the left HUD).
 	var m := MARGIN_TILES
 	var sx := float(size.x)
 	var sy := float(size.y)
+	var se_scale := 0.95 if theme == "town" else 1.0
+	var se_y := _min_front_y("fence_se", se_scale, sx * 0.5)
+	var se_x0 := _hud_min_x("fence_se", se_scale, se_y)
+	var se_x1 := sx + m - 0.4
 	var plan := []
 	match theme:
 		"town":
-			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.4, sy + m), FENCE_STEP, 0.95))
-			plan.append_array(_tile_along("hedge", Vector2(sx + m, -m + 0.7), Vector2(sx + m, sy * 0.55), 2.3, 1.0))
+			plan.append_array(_tile_along("fence_se", Vector2(se_x0, se_y), Vector2(se_x1, se_y), FENCE_STEP, se_scale))
+			var hx := _min_side_x("hedge", 1.0, clampf(sy * 0.3, 0.6, sy - 0.4), false)
+			plan.append_array(_tile_along("hedge", Vector2(hx, 0.5), Vector2(hx, sy * 0.5), 2.3, 1.0))
 		"villa":
-			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
-			plan.append_array(_tile_along("fence_sw", Vector2(sx + m, -m + 0.6), Vector2(sx + m, sy + m - 0.5), FENCE_STEP, 1.0))
+			plan.append_array(_tile_along("fence_se", Vector2(se_x0, se_y), Vector2(se_x1, se_y), FENCE_STEP, se_scale))
+			var sw_x := _min_side_x("fence_sw", 1.0, sy * 0.5)
+			plan.append_array(_tile_along("fence_sw", Vector2(sw_x, -m + 0.6), Vector2(sw_x, sy + m - 0.5), FENCE_STEP, 1.0))
 		_:
-			plan.append_array(_tile_along("fence_se", Vector2(_front_fence_start_x(), sy + m), Vector2(sx + m - 0.45, sy + m), FENCE_STEP, 1.0))
-			plan.append_array(_tile_along("fence_sw", Vector2(sx + m, 0.35), Vector2(sx + m, sy + m - 0.5), FENCE_STEP, 0.95))
+			plan.append_array(_tile_along("fence_se", Vector2(se_x0, se_y), Vector2(se_x1, se_y), FENCE_STEP, se_scale))
+			var sw_x := _min_side_x("fence_sw", 0.95, sy * 0.5)
+			plan.append_array(_tile_along("fence_sw", Vector2(sw_x, 0.35), Vector2(sw_x, sy + m - 0.5), FENCE_STEP, 0.95))
 	return plan
 
 func _tile_along(name: String, a: Vector2, b: Vector2, step: float, scale: float) -> Array:
@@ -358,8 +399,7 @@ func _rebuild_sorted_props() -> void:
 	var room := _room()
 	if room == null or atlas == null:
 		return
-	var items: Array = fence_plan()
-	items.append_array(_layout())
+	var items: Array = standing_props()
 	for it in items:
 		var spr := PropSprite.new()
 		spr.name = "Garden_%s" % str(it["n"])
@@ -407,16 +447,108 @@ static func depth_rect_for(g: Vector2, room_size: Vector2i) -> Rect2:
 		h = maxf(0.2, minf(0.8, -y0))
 	return Rect2(x0, y0, w, h)
 
-func sprite_left_local(it: Dictionary) -> float:
-	var foot := Iso.grid_to_local(it["g"])
-	var half: float = REG[str(it["n"])].size.x * float(it.get("s", 1.0)) * 0.5
-	return foot.x - half
+func standing_props() -> Array:
+	var items: Array = fence_plan()
+	items.append_array(_layout())
+	return items
 
-## True when no standing prop's sprite extends left of the room's left edge
-## (the camera already places that edge just right of the left HUD column).
+static func is_tall_prop(name: String) -> bool:
+	return TALL_PROPS.has(name)
+
+static func is_low_front_prop(name: String) -> bool:
+	return LOW_FRONT_PROPS.has(name)
+
+## Full sprite dest (including transparent pad) in room-local px, foot-anchored.
+static func dest_rect_local(it: Dictionary) -> Rect2:
+	var r: Rect2 = REG[str(it["n"])]
+	var scale := float(it.get("s", 1.0))
+	var sz := r.size * scale
+	var foot := Iso.grid_to_local(it["g"])
+	return Rect2(foot - Vector2(sz.x * 0.5, sz.y - 8.0), sz)
+
+## Visible (tight-alpha) sprite rect in room-local px.
+static func content_rect_local(it: Dictionary) -> Rect2:
+	var dest := dest_rect_local(it)
+	var name := str(it["n"])
+	var scale := float(it.get("s", 1.0))
+	var frame: Rect2 = REG[name]
+	var tight: Rect2 = TIGHT[name] if TIGHT.has(name) else Rect2(Vector2.ZERO, frame.size)
+	var pos := dest.position + tight.position * scale
+	if bool(it.get("flip", false)):
+		var rpad: float = frame.size.x - tight.position.x - tight.size.x
+		pos.x = dest.position.x + rpad * scale
+	return Rect2(pos, tight.size * scale)
+
+static func rect_to_poly(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([
+		r.position,
+		r.position + Vector2(r.size.x, 0.0),
+		r.end,
+		r.position + Vector2(0.0, r.size.y),
+	])
+
+static func _poly_aabb(pts: PackedVector2Array) -> Rect2:
+	if pts.is_empty():
+		return Rect2()
+	var lo := pts[0]
+	var hi := pts[0]
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	return Rect2(lo, hi - lo)
+
+## Intersection AABB of two polygons, or a zero-size rect when they miss.
+static func intersection_aabb(a: PackedVector2Array, b: PackedVector2Array) -> Rect2:
+	var parts: Array = Geometry2D.intersect_polygons(a, b)
+	if parts.is_empty():
+		var rev := PackedVector2Array()
+		var i := b.size() - 1
+		while i >= 0:
+			rev.append(b[i])
+			i -= 1
+		parts = Geometry2D.intersect_polygons(a, rev)
+	var any := false
+	var acc := Rect2()
+	for p in parts:
+		var r := _poly_aabb(p)
+		if r.size.x <= 0.01 or r.size.y <= 0.01:
+			continue
+		if not any:
+			acc = r
+			any = true
+		else:
+			acc = acc.merge(r)
+	return acc if any else Rect2()
+
+static func overlap_aabb_vs_room(it: Dictionary, room_size: Vector2i) -> Rect2:
+	return intersection_aabb(rect_to_poly(content_rect_local(it)), Iso.floor_wall_polygon(room_size))
+
+static func prop_clears_room_at(it: Dictionary, room_size: Vector2i) -> bool:
+	var ov := overlap_aabb_vs_room(it, room_size)
+	if ov.size.x <= 0.05 or ov.size.y <= 0.05:
+		return true
+	if is_tall_prop(str(it["n"])):
+		return false
+	# Low front props may clip the floor edge by a few pixels (AA / anchor slop).
+	return maxf(ov.size.x, ov.size.y) <= LOW_OVERLAP_PX
+
+func prop_clears_room(it: Dictionary) -> bool:
+	return prop_clears_room_at(it, size)
+
+func props_clear_room() -> bool:
+	for it in standing_props():
+		if not prop_clears_room(it):
+			return false
+	return true
+
+func sprite_left_local(it: Dictionary) -> float:
+	return content_rect_local(it).position.x
+
+## True when no standing prop's visible sprite extends left of the room's left
+## edge (the camera already places that edge just right of the left HUD column).
 func props_clear_left_hud() -> bool:
 	var limit := Iso.room_bounds(size).position.x
-	for it in _layout():
+	for it in standing_props():
 		if sprite_left_local(it) < limit:
 			return false
 	return true
@@ -440,61 +572,85 @@ class PropSprite extends Node2D:
 			dest.position.x += sz.x
 		draw_texture_rect_region(atlas, dest, region, tint)
 
-func _front_fence_start_x() -> float:
-	# Front-edge posts left of the room's west tip sit under the left HUD.
-	return maxf(-MARGIN_TILES + 0.5, MARGIN_TILES + 0.05)
+func _hud_min_x(name: String, scale: float, gy: float, flip := false) -> float:
+	# Smallest gx whose visible sprite stays right of the room's west tip.
+	var frame: Rect2 = REG[name]
+	var tight: Rect2 = TIGHT[name] if TIGHT.has(name) else Rect2(Vector2.ZERO, frame.size)
+	var inset_l: float = tight.position.x
+	if flip:
+		inset_l = frame.size.x - tight.position.x - tight.size.x
+	var vis: float = (frame.size.x * 0.5 - inset_l) * scale
+	return gy - float(size.y) + vis / Iso.HALF_W + 0.05
 
-func _front_safe_x(name: String, scale: float, desired: float) -> float:
+func _min_front_y(name: String, scale: float, gx: float) -> float:
+	var lo := float(size.y)
+	var hi := float(size.y) + MARGIN_TILES + 0.5
+	for _k in 18:
+		var mid := (lo + hi) * 0.5
+		var it := {"n": name, "g": Vector2(gx, mid), "s": scale}
+		if prop_clears_room_at(it, size):
+			hi = mid
+		else:
+			lo = mid
+	return hi + 0.06
 
-	# Keep the sprite's left edge right of the room's left tip (and therefore
-	# right of the left HUD column at any landscape width).
-	var half: float = REG[name].size.x * scale * 0.5
-	var min_x: float = MARGIN_TILES + half / Iso.HALF_W + 0.15
-	return maxf(desired, min_x)
+func _min_side_x(name: String, scale: float, gy: float, flip := false) -> float:
+	var lo := float(size.x)
+	var hi := float(size.x) + MARGIN_TILES + 2.0
+	for _k in 18:
+		var mid := (lo + hi) * 0.5
+		var it := {"n": name, "g": Vector2(mid, gy), "s": scale, "flip": flip}
+		if prop_clears_room_at(it, size):
+			hi = mid
+		else:
+			lo = mid
+	return hi + 0.06
+
+func _side_prop(name: String, scale: float, gy: float, flip := true) -> Dictionary:
+	var gx := maxf(_min_side_x(name, scale, gy, flip), _hud_min_x(name, scale, gy, flip))
+	return {"n": name, "g": Vector2(gx, gy), "s": scale, "flip": flip}
+
+func _front_prop(name: String, scale: float, desired_x: float) -> Dictionary:
+	var gy_guess := float(size.y) + 2.0
+	var gx := maxf(desired_x, _hud_min_x(name, scale, gy_guess))
+	var gy := _min_front_y(name, scale, gx)
+	gx = maxf(gx, _hud_min_x(name, scale, gy))
+	return {"n": name, "g": Vector2(gx, gy), "s": scale}
 
 func _layout() -> Array:
-
-	# Standing props stay at the visible right / front of the island. Nothing tall
-	# sits at the front-left (screen-left) corner, where the HUD column covers it
-	# at 1280x720 and at narrower landscape aspects.
-	var m := MARGIN_TILES
+	# Tall props (trees, bushes, pots) only on the back-right / right side, far
+	# enough that the full visible sprite misses the floor+wall silhouette.
+	# Nothing tall on the front; front gets flowers only. HUD clearance is
+	# folded into the placement helpers (any landscape width).
 	var sx := float(size.x)
 	var sy := float(size.y)
-	var right_tree := Vector2(sx + m - 0.3, clampf(sy * 0.22, 0.5, sy - 0.4))
-	var front_tree := Vector2(sx * 0.62, sy + m - 0.35)
 	match theme:
 		"villa":
 			return [
-				{"n": "tree_b", "g": right_tree, "s": 1.05, "flip": true},
-				{"n": "tree_a", "g": Vector2(sx + m - 0.35, sy * 0.55), "s": 0.92, "flip": true},
-				{"n": "tree_a", "g": Vector2(_front_safe_x("tree_a", 0.82, front_tree.x), front_tree.y), "s": 0.82},
-				{"n": "bush_a", "g": Vector2(sx + m - 0.4, sy * 0.78), "s": 1.0, "flip": true},
-				{"n": "bush_b", "g": Vector2(_front_safe_x("bush_b", 1.0, sx * 0.42), sy + m - 0.2), "s": 1.0},
-				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 0.95, sx * 0.22), sy + m - 0.18), "s": 0.95},
-				{"n": "flowers_b", "g": Vector2(_front_safe_x("flowers_b", 1.05, sx * 0.52), sy + m - 0.22), "s": 1.05},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.88), "s": 1.0},
-				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.1, sx * 0.30), sy + m - 0.22), "s": 1.1},
-				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.5), "s": 1.05},
+				_side_prop("tree_b", 1.05, 0.35, true),
+				_side_prop("tree_a", 0.92, 1.15, true),
+				_side_prop("bush_a", 1.0, sy * 0.45, true),
+				_side_prop("bush_b", 1.0, sy * 0.72, true),
+				_side_prop("pot", 1.08, sy * 0.28, true),
+				_front_prop("flowers_b", 1.05, sx * 0.45),
+				_front_prop("flowers_a", 1.0, sx * 0.7),
+				_front_prop("flowers_a", 1.0, sx * 0.22),
 			]
 		"town":
 			return [
-				{"n": "tree_a", "g": right_tree, "s": 0.95, "flip": true},
-				{"n": "bush_b", "g": Vector2(sx + m - 0.4, sy * 0.7), "s": 1.0, "flip": true},
-				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 1.0, sx * 0.32), sy + m - 0.2), "s": 1.0},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.5, sy * 0.85), "s": 1.0},
-				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.12, sx * 0.26), sy + m - 0.22), "s": 1.12},
-				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.55), "s": 1.08},
+				_side_prop("tree_a", 0.95, 0.4, true),
+				_side_prop("bush_b", 1.0, sy * 0.62, true),
+				_side_prop("pot", 1.08, sy * 0.32, true),
+				_front_prop("flowers_a", 1.0, sx * 0.4),
+				_front_prop("flowers_b", 1.05, sx * 0.68),
 			]
 		_:
 			return [
-				{"n": "tree_a", "g": right_tree, "s": 1.05, "flip": true},
-				{"n": "tree_b", "g": Vector2(_front_safe_x("tree_b", 0.86, front_tree.x), front_tree.y), "s": 0.86},
-				{"n": "bush_b", "g": Vector2(sx + m - 0.4, sy * 0.62), "s": 1.0, "flip": true},
-				{"n": "bush_a", "g": Vector2(_front_safe_x("bush_a", 1.0, sx * 0.34), sy + m - 0.18), "s": 1.0},
-				{"n": "flowers_a", "g": Vector2(sx + m - 0.55, sy * 0.82), "s": 1.05},
-				{"n": "flowers_b", "g": Vector2(_front_safe_x("flowers_b", 1.05, sx * 0.50), sy + m - 0.2), "s": 1.05},
-				{"n": "pot", "g": Vector2(_front_safe_x("pot", 1.12, sx * 0.26), sy + m - 0.22), "s": 1.12},
-				{"n": "pot", "g": Vector2(sx + m - 0.5, sy + m - 0.5), "s": 1.08},
+				_side_prop("tree_a", 1.05, 0.35, true),
+				_side_prop("bush_b", 1.0, sy * 0.58, true),
+				_side_prop("pot", 1.08, sy * 0.3, true),
+				_front_prop("flowers_b", 1.05, sx * 0.48),
+				_front_prop("flowers_a", 1.0, sx * 0.72),
 			]
 
 func _draw_motion() -> void:
