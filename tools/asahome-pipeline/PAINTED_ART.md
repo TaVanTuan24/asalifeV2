@@ -74,3 +74,30 @@ Atlas: `asahome/assets/atlases/asahome_furniture_painted_a.webp`. Starter floor/
 The approved anime 4-direction Asa (package 1, idle S frame 0, 144×144, foot anchor 72,128, scale 1.0) stands on the rug. She is **preview-only** and is not wired into the app. Walk speed stays 1.2 tiles/s.
 
 She fits reasonably: the shared dusty-pink / cream / honey palette ties her to the room, and her height sits naturally between the chair and the bookshelf. The remaining gap is medium — she is a clean chibi/anime character in a hand-painted room, not a mismatch, but not the same line quality either.
+
+## Fix pass (t262u, 2026-11-17)
+
+User approved the style-B pilot and the anime Asa. This pass fixes the
+pilot flaws; the remaining 44 catalogue items are still Kenney and are
+not in this commit.
+
+| item | change |
+|---|---|
+| desk_wood | Mask restored to **15**. r0 and r2 are painted onto a true ADR-014 1×2 iso box from the r1 wood palette (`paint_iso_desk.py`). They are constructed views (flatter than the generated r1/r3), not 2D-rotated stand-ins and not a footprint change. `demo_scene.gd` rot 0 is now legal; the file was not changed. |
+| bookshelf_open r2/r3 | Regenerated with dressed shelves (books, lower cabinet, plant on top). Geometry-only refs were used so the angle would not lock to r1. r3 is still a slimmer silhouette than the fronts because of the yaw, but it is no longer empty or paper-thin. |
+| bed_single_pink r0 | Slat headboard painted over to a solid panel, matching r1/r2/r3. Slight residual vertical grain on the panel. |
+| bed_single_pink r3 | New generated drawing of the same angle with a complete open foot (two short posts + rail). A faint contact-shadow fringe may remain against dark backgrounds; the foot is no longer a cropped extension. |
+| floor_wood_cream | Six similar-tone narrow planks, irregular widths, staggered end-joints. The 3-band flag is gone. A single repeating diamond still cannot vary per world tile, so a faint tile grid can remain. Catalog `nameVi` kept: “Sàn gỗ kem”. |
+| wall_dots_pink | Pixels unchanged in structure; catalog `nameVi` restored to “Giấy dán chấm bi hồng”. |
+| gouache | A light dry-brush / warm-paper overlay is applied to placed furniture and the floor, nudged toward mockup B without restyling. |
+
+Validator + `test_pipeline.py` pass. Python catalog↔manifest check: 50 ids, nameVi, desk rotations 15, all four desk frames present, starter style names match the catalog. The Kotlin `AsaHomeManifestParityTest` was not run in this pass (no host-test invocation here); it should be run before the full 50-item set is declared done.
+
+### Remaining weak spots (honest, no stand-ins)
+
+- Desk r0/r2 are geometrically correct 1×2 views but flatter / more constructed than the painted r1/r3.
+- Bed r0 panel is a paint-over of slats (slight banding). Bed r3 is a new drawing (complete foot, slightly cleaner/flatter, no peeking pillow).
+- Bookshelf r3 is still slimmer than r0/r1 because of the side yaw.
+- Floor: faint diamond-tile repetition is inherent to one 128×64 sprite.
+- Gouache is subtle; the look is still closer to clean digital painting than loose gouache.
+- 44 catalogue items, the other floor/wall styles, and house thumbnails are still Kenney / procedural. Not started in this pass.

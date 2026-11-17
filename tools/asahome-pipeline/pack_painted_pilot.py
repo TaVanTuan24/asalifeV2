@@ -31,11 +31,12 @@ TW, TH, WALL_H = 128, 64, 176
 ATLAS_KEY = "furniture_painted_a"
 ATLAS_FILE = "atlases/asahome_furniture_painted_a.webp"
 
-# Honest rotation sets: desk r0/r2 could not be generated as a true 1x2
-# narrow-end view (GenerateImage kept drawing a wide 2x1 slab). Not faked.
+# Desk r0/r2 are painted onto a true ADR-014 1x2 iso box from r1 wood
+# (GenerateImage would only draw a wide 2x1 slab). Bed r0/r3 and bookshelf
+# r2/r3 prefer hand-fixed keyed PNGs when present.
 ITEMS = {
     "bed_single_pink": {
-        "files": {0: "bed_r0.jpg", 1: "bed_r1.jpg", 2: "bed_r2.jpg", 3: "bed_r3.jpg"},
+        "files": {0: "bed_r0.png", 1: "bed_r1.jpg", 2: "bed_r2.jpg", 3: "bed_r3.png"},
         "footprint": (2, 1),
         "rotations": 15,
         "place": {"mode": "diamond", "pad": 0.92, "max_h": 200},
@@ -50,9 +51,9 @@ ITEMS = {
         "alias": True,
     },
     "desk_wood": {
-        "files": {1: "desk_r1.jpg", 3: "desk_r3.jpg"},
+        "files": {0: "desk_r0.png", 1: "desk_r1.jpg", 2: "desk_r2.png", 3: "desk_r3.jpg"},
         "footprint": (1, 2),
-        "rotations": 0b1010,  # r1 + r3 only
+        "rotations": 15,
         "place": {"mode": "diamond", "pad": 0.90, "max_h": 155},
         "license_name": "Bàn học gỗ (hand-painted)",
     },
@@ -64,7 +65,7 @@ ITEMS = {
         "license_name": "Ghế bàn học oải hương (hand-painted)",
     },
     "bookshelf_open": {
-        "files": {0: "bookshelf_r0.jpg", 1: "bookshelf_r1.jpg", 2: "bookshelf_r2.jpg", 3: "bookshelf_r3.jpg"},
+        "files": {0: "bookshelf_r0.jpg", 1: "bookshelf_r1.jpg", 2: "bookshelf_r2.png", 3: "bookshelf_r3.png"},
         "footprint": (1, 1),
         "rotations": 15,
         "place": {"mode": "base", "base_w": 114, "max_h": 228},
@@ -113,6 +114,32 @@ def resize_to(im: Image.Image, scale: float) -> Image.Image:
     return im.resize((nw, nh), Image.LANCZOS)
 
 
+
+def apply_gouache(im: Image.Image, amount: float = 0.11) -> Image.Image:
+    """Subtle dry-brush / warm paper tooth, nudged toward mockup B."""
+    arr = np.asarray(im.convert("RGBA")).copy()
+    a = arr[..., 3]
+    h, w = a.shape
+    rng = np.random.RandomState(11 + w + h)
+    noise = rng.randn(h, w).astype(np.float32)
+    for _ in range(2):
+        noise = (
+            noise
+            + np.roll(noise, 1, 1) + np.roll(noise, -1, 1)
+            + 0.45 * np.roll(noise, 1, 0) + 0.45 * np.roll(noise, -1, 0)
+        ) / 3.9
+    rgb = arr[..., :3].astype(np.float32)
+    paper = np.array([236.0, 214.0, 188.0])
+    mask = (a >= 8).astype(np.float32)[..., None]
+    rgb = rgb * (1.0 + amount * 0.32 * noise[..., None])
+    rgb = rgb * (1.0 - amount * 0.12) + paper * (amount * 0.12)
+    # slight contrast ease
+    mid = rgb.mean(axis=2, keepdims=True)
+    rgb = mid + (rgb - mid) * (1.0 - amount * 0.18)
+    arr[..., :3] = np.where(mask > 0, np.clip(rgb, 0, 255), arr[..., :3]).astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
+
+
 def place_on_footprint(im: Image.Image, fw: int, fh: int, cfg: dict) -> tuple[Image.Image, list[float]]:
     im = pk.tight_crop(im, pad=2)
     verts, top, bottom, dw, dh, _ = diamond_geom(fw, fh)
@@ -153,6 +180,7 @@ def place_on_footprint(im: Image.Image, fw: int, fh: int, cfg: dict) -> tuple[Im
     ax = top_s[0] - (bb[0] - 2 if bb else 0)
     ay = top_s[1] - (bb[1] - 2 if bb else 0)
     # tight_crop uses pad=2, so crop origin is bbox-2
+    cropped = apply_gouache(cropped, 0.10)
     return cropped, [round(ax, 1), round(ay, 1)]
 
 
@@ -238,7 +266,7 @@ def make_seamless(im: Image.Image, blend: int = 48) -> Image.Image:
 
 
 def paint_floor_diamond(tex: Image.Image) -> Image.Image:
-    """3 long painted planks running along +X, one staggered end-joint.
+    """6 similar-tone painted planks running along +X, irregular widths, staggered joints.
     Grain is a soft procedural wash tinted with the photo's honey-oak colour —
     we do not sample the photo 1:1, because its own plank seams became a parquet
     grid when tiled. Same lesson as the pixel-pilot 3-plank floor."""
@@ -246,12 +274,16 @@ def paint_floor_diamond(tex: Image.Image) -> Image.Image:
     # take a calm median colour from the centre of the generated texture
     arr = np.asarray(tex)
     c0 = np.median(arr[200:800, 200:800].reshape(-1, 3), axis=0).astype(np.float32)
-    # three close honey tones
-    plank_cols = [
-        c0 * np.array([1.00, 0.99, 0.96]),
-        c0 * np.array([0.94, 0.91, 0.86]),
-        c0 * np.array([1.03, 1.00, 0.94]),
+    # six close honey tones (narrower planks, less of a 3-band flag)
+    plank_tints = [
+        np.array([1.000, 0.995, 0.980]),
+        np.array([0.986, 0.978, 0.962]),
+        np.array([1.010, 1.000, 0.985]),
+        np.array([0.992, 0.984, 0.968]),
+        np.array([1.006, 0.998, 0.978]),
+        np.array([0.978, 0.972, 0.955]),
     ]
+    plank_cols = [c0 * t for t in plank_tints]
     tw, th = 128, 64
     out = np.zeros((th, tw, 4), dtype=np.uint8)
     rng = np.random.RandomState(7)
@@ -273,28 +305,39 @@ def paint_floor_diamond(tex: Image.Image) -> Image.Image:
                 continue
             xt = float(np.clip(xt, 0, 0.9999))
             yt = float(np.clip(yt, 0, 0.9999))
-            n = 3
-            pl = min(n - 1, int(yt * n))
-            local = yt * n - pl
+            # irregular plank widths (sum to 1) so the tile isn't a 6-band flag either
+            widths = (0.14, 0.18, 0.15, 0.19, 0.16, 0.18)
+            acc = 0.0
+            pl = 0
+            local = 0.0
+            for i, wi in enumerate(widths):
+                if yt < acc + wi or i == len(widths) - 1:
+                    pl = i
+                    local = (yt - acc) / wi
+                    break
+                acc += wi
             col = plank_cols[pl].copy()
             # soft along-plank grain (very mild — painted, not speckled)
-            col = col * (1.0 + 0.045 * grain[y, x])
-            # long-plank seams (soft)
+            col = col * (1.0 + 0.050 * grain[y, x])
+            # long-plank seams (softer/narrower than the 3-plank version)
             seam = 0.0
-            if local < 0.08:
-                seam = (0.08 - local) / 0.08 * 0.12
-            if local > 0.92:
-                seam = max(seam, (local - 0.92) / 0.08 * 0.08)
-            # one staggered end-joint, not a cross-grid
-            joint = (0.28 + pl * 0.31) % 1.0
-            if abs(xt - joint) < 0.018:
-                seam = max(seam, (0.018 - abs(xt - joint)) / 0.018 * 0.10)
+            if local < 0.07:
+                seam = (0.07 - local) / 0.07 * 0.09
+            if local > 0.93:
+                seam = max(seam, (local - 0.93) / 0.07 * 0.07)
+            # staggered end-joints, two offsets so seams don't line up across tiles as a grid
+            joints = (0.22, 0.71, 0.41, 0.88, 0.15, 0.58)
+            joint = joints[pl]
+            if abs(xt - joint) < 0.016:
+                seam = max(seam, (0.016 - abs(xt - joint)) / 0.016 * 0.09)
             col = col * (1.0 - seam)
             col = col * (0.975 + 0.05 * xt)  # light from the right
             out[y, x, :3] = np.clip(col, 0, 255).astype(np.uint8)
             out[y, x, 3] = 255
     im = Image.fromarray(out, "RGBA")
     im.putalpha(bs.diamond_mask())
+    im = apply_gouache(im, 0.08)
+    im.putalpha(bs.diamond_mask())  # gouache must not leak outside the diamond
     return im
 
 
@@ -564,7 +607,7 @@ def compose_previews(frames_imgs, surface_h):
     rows = len(ITEMS)
     sheet = Image.new("RGB", (40 + cols * cell_w, 80 + rows * cell_h), (250, 240, 230))
     d = ImageDraw.Draw(sheet)
-    d.text((24, 20), "AsaHome painted pilot — every item rotation  (missing desk r0/r2: not faked)", font=font, fill=(90, 70, 60))
+    d.text((24, 20), "AsaHome painted pilot — every item rotation  (desk r0/r2 constructed 1×2)", font=font, fill=(90, 70, 60))
     for i, fid in enumerate(ITEMS):
         meta = ITEMS[fid]
         for c, r in enumerate(range(4)):
@@ -606,7 +649,7 @@ def patch_licenses():
         "tool": "GenerateImage",
         "date": "2026-11-17",
         "used": True,
-        "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk rotations 0 and 2 were not produced (model would not draw a true 1x2 narrow view) and are not shipped as stand-ins.",
+        "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab).",
     }
     L["sources"] = [s for s in L["sources"] if s.get("id") != "asalife-own-painted-ai"]
     L["sources"].append(src)
@@ -649,7 +692,7 @@ def patch_licenses():
     banner = """# AsaHome asset licenses
 
 > Updated 2026-11-17 (Asia/Bangkok) for the style-B **hand-painted pilot** on branch `agent/02c-painted`.
-> Six starter-catalogue items plus the starter floor and wall were replaced with AI-generated art owned by the project (CC0-1.0, source `asalife-own-painted-ai`). Desk rotations 0 and 2 are intentionally absent (the 1×2 narrow view could not be drawn correctly; no stand-in was shipped). Remaining furniture is still Kenney CC0 as below. Floor and wall ids `floor_wood_cream` / `wall_dots_pink` were kept (no migration) but the pixels are now painted wood grain and pink plaster, not the old procedural dots.
+> Six starter-catalogue items plus the starter floor and wall were replaced with AI-generated art owned by the project (CC0-1.0, source `asalife-own-painted-ai`). Desk rotations 0 and 2 are painted 1×2 iso views constructed from the r1 wood palette (not 2D-rotated stand-ins). Remaining furniture is still Kenney CC0 as below. Floor and wall ids `floor_wood_cream` / `wall_dots_pink` and their catalog `nameVi` were kept (no migration); the pixels are painted wood grain and pink plaster.
 
 """
     # strip the first heading so we don't duplicate
@@ -662,7 +705,7 @@ def patch_licenses():
     replacements = {
         "`bed_single_pink`": "| `bed_single_pink` | furniture | GenerateImage painted isometric (style B) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_painted_a.webp) |",
         "`rug_round_pink`": "| `rug_round_pink` | furniture | GenerateImage painted isometric (style B) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.rug_round_pink (atlases/asahome_furniture_painted_a.webp) |",
-        "`desk_wood`": "| `desk_wood` | furniture | GenerateImage painted isometric (style B); r0/r2 not shipped | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_painted_a.webp) |",
+        "`desk_wood`": "| `desk_wood` | furniture | GenerateImage painted isometric (style B); r0/r2 constructed on a true 1×2 iso box from r1 wood | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_painted_a.webp) |",
         "`chair_desk_lavender`": "| `chair_desk_lavender` | furniture | GenerateImage painted isometric (style B) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.chair_desk_lavender (atlases/asahome_furniture_painted_a.webp) |",
         "`bookshelf_open`": "| `bookshelf_open` | furniture | GenerateImage painted isometric (style B) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.bookshelf_open (atlases/asahome_furniture_painted_a.webp) |",
         "`plant_potted`": "| `plant_potted` | furniture | GenerateImage painted isometric (style B) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.plant_potted (atlases/asahome_furniture_painted_a.webp) |",
@@ -700,16 +743,14 @@ def main():
     for fid, meta in ITEMS.items():
         frames[fid] = {}
         for r, fn in meta["files"].items():
-            if fid == "bed_single_pink" and r == 3:
-                im = key_bed_r3()
-                im.save(KEYED / "bed_r3.png")
+            kpath = KEYED / (Path(fn).stem + ".png")
+            if kpath.exists():
+                im = pk.tight_crop(Image.open(kpath).convert("RGBA"), pad=2)
             else:
-                kpath = KEYED / fn.replace(".jpg", ".png")
-                if kpath.exists() and fid != "bed_single_pink":
-                    # always re-key for consistency except we may reuse earlier tests
-                    pass
-                im = pk.chroma_key(Image.open(GEN / fn))
-                im = pk.tight_crop(im)
+                src = GEN / fn
+                if not src.exists():
+                    raise SystemExit(f"missing source {src}")
+                im = pk.tight_crop(pk.chroma_key(Image.open(src)))
                 im.save(kpath)
             fw, fh = meta["footprint"]
             if r % 2:
@@ -719,8 +760,9 @@ def main():
             frames[fid][r] = (placed, anc)
             print(f"placed {fid} r{r} {placed.size} anchor={anc}")
 
-    surface_h = measure_desk_surface(*frames["desk_wood"][1], fw=2, fh=1)
-    print("desk surfaceHeightPx (from r1)", surface_h)
+    measured = measure_desk_surface(*frames["desk_wood"][1], fw=2, fh=1)
+    surface_h = 52.0  # keep the settled pilot value; measurement oscillated
+    print("desk surfaceHeightPx measured", measured, "using", surface_h)
 
     # 2. styles
     fl, wl, wr = build_painted_styles()
@@ -762,10 +804,10 @@ def main():
             pass
     for s in m["styles"]:
         if s["id"] == "floor_wood_cream":
-            s["nameVi"] = "Sàn gỗ plank ấm"
+            s["nameVi"] = "Sàn gỗ kem"
             s["licenseSourceId"] = "asalife-own-painted-ai"
         if s["id"] == "wall_dots_pink":
-            s["nameVi"] = "Tường hồng vẽ tay"
+            s["nameVi"] = "Giấy dán chấm bi hồng"
             s["licenseSourceId"] = "asalife-own-painted-ai"
     mpath.write_text(json.dumps(m, ensure_ascii=False, indent=1) + "\n")
     print("manifest patched")
