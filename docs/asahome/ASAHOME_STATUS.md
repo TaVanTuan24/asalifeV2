@@ -156,6 +156,8 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V22-22 | Light outdoor rain (~32% of days via date+theme hash, forceable with `set_weather`). Clipped off the room silhouette. Hidden under reduced motion. Motion GIFs with reducedMotion off: curtain sway, lamp flicker, rain | DONE (box) | `room_garden.gd`, `room_surround.gd`, `vc22_rain.png`, `vc22_motion_sway.gif`, `vc22_motion_flicker.gif`, `vc22_motion_rain.gif` |
 | V22-23 | Self-review at 1280×720 and 20:9 (1600×720 = 2400×1080 scaled, plus tight 1280×576). Debug “+500 xu” was clipping off the bottom at 720p when Trang trí + presence filled the left column — footer is now reserved, nav tightens, optional debug FPS may hide so project badge and debug buttons stay on-canvas. Overlap tests cover all three aspect sizes | DONE (box) | `room_hud.gd`, `test_screen_layout.gd`, `vc22_*` and `vc22_20x9_*` previews |
 
+| V22-24 | PCK re-exported (5,799,188 bytes, sha256 `191bca6a…d47f7d`). Pack includes shafts, RoomFade, shop/inventory, rain, HUD footer fix. Tests are not packed. Engine **1060 / 0**, Kotlin AsaHome host **17 classes, 108 / 0**. Previews `/workspace/asahome-int-preview/vc22_*`. No new Asa character art, no APK | DONE (box) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
+
 
 ## Not done / open
 
