@@ -66,6 +66,19 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V18-09 | Reduced motion: Asa never glides without stepping — with `reducedMotion` she jumps to the goal (facing the last segment) instead of walking | DONE | sprite spec §2.4, `test_asa_character.gd` |
 | V18-10 | Device test of vc18 on POCO F5 (rotation in/out, cutout, splash, FPS) | BLOCKED on user | |
 
+## vc19 (2026-11-17, user t264: rotation/cutout/splash OK on device, entry ~2 s; sit pose approved; keep finishing)
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| V19-01 | Asa sit clips (default outfit) E/S (p2) + W/N (v2), 4 frames @ 4 fps, footAnchor [72,128], merged into `asa_sheets.json`; ledger + LICENSES.md 80 rows | DONE | `41e14d0`, `test_asa_art.gd` |
+| V19-02 | Depth while sitting: `depth_bias()` from the clip's `sortBias` (E/S +1, W/N −1), defaults when a sheet has none; 0 when not posing | DONE | `test_asa_sit.gd`, `vc19_sit_*.png` |
+| V19-03 | `seatHeightPx` for the 10 SEATING items measured from the painted art (seat-top above the seat-cell centre); sprite offset −(seatHeightPx − 30); `seatNudgePx` per rotation for the two narrow seats that are off-centre (bench_cushion_butter, chair_cushion_pink); stool_bar_mint is centred (78 px, legs dangle) | DONE | manifest, `validate_manifest.py`, `AsaHomeManifestParityTest`, sprite spec §1.4, scene API |
+| V19-04 | Placeholder lift removed for SIT when a real clip exists; sleep/read still fall back to idle (+30 px lift for SLEEP) | DONE | `test_asa_art.gd` |
+| V19-05 | Entry: atlases decoded lazily on first use (was: all 8 atlases, 23.4 MB RGBA, decoded in `_ready` before `engine.ready`); starter room touches 6 of 8 (18.3 MB). `ASAHOME_ENTRY` marks in the engine, `AsaHomeEntry` logcat tag on the Kotlin side (tap → process start → activity create → Godot created → host connected → engine.ready / host.hello / scene.load / scene_loaded, host build time); host service now bound before Godot's `onCreate` | DONE (box); device timing needs a logcat from the POCO F5 | `0429c9b`, `test_asset_lazy.gd` |
+| V19-06 | Pre-warming `:asahome` | NOT ENABLED (needs user decision). Estimate, not measured: keeping the process alive with Godot initialised costs roughly 80–150 MB PSS (71 MB `libgodot_android.so` file-mapped, GL context, engine heap), plus ~24 MB of textures once a room is loaded (18.3 MB starter atlases + 6 MB Asa sheets); Android may kill it under memory pressure, so the win is not guaranteed | |
+| V19-07 | Door r1 repainted so its panels match r0 (upper panel + porthole, middle rail, lower panel) | DONE | `0429c9b` |
+| V19-08 | Known: 2×2 L-sofas (sofa_long_lavender, sofa_corner_peach) at r2/r3 — painted sprite does not line up with the footprint, Asa looks off/behind; hair/skirt overflow sideways on 1-tile seats | OPEN (art/anchor fix in the painted pipeline) | `capture_vc19_seats.gd` |
+
 ## Not done / open
 
 | ID | Item | State |
