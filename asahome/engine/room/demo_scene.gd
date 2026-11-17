@@ -23,6 +23,17 @@ static func catalog() -> Array:
 		_def("teddy_bear", 1, 1), _def("table_round_wood", 2, 2), _def("armchair_peach", 1, 1),
 	]
 
+
+## In-room shop rows (same shape as Kotlin `scene.load.shop`).
+static func shop(coins := 1250) -> Array:
+	return [
+		{"furnitureId": "plant_small_a", "name": "Cây nhỏ A", "category": "PLANT", "price": 30, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 30},
+		{"furnitureId": "rug_doormat", "name": "Thảm chùi chân", "category": "RUG", "price": 30, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 30},
+		{"furnitureId": "lamp_round_table", "name": "Đèn bàn tròn", "category": "LIGHT", "price": 50, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 50},
+		{"furnitureId": "bed_single_pink", "name": "Giường đơn hồng", "category": "BED", "price": 300, "owned": 1, "stored": 0, "unlocked": true, "canBuy": coins >= 300},
+		{"furnitureId": "sofa_corner_peach", "name": "Sofa góc đào", "category": "SEATING", "price": 600, "owned": 0, "stored": 0, "unlocked": false, "canBuy": false, "reason": "tier_too_low"},
+	]
+
 static func _room(id: String, w: int, h: int, wall: String, floor: String, doors: Array, blocked := [], name := "") -> Dictionary:
 	var d := []
 	for g in doors: d.append({"x": g[0], "y": g[1]})
@@ -37,6 +48,7 @@ static func starter(revision := 7) -> Dictionary:
 		"houseId": "starter_room", "revision": revision, "activeRoomId": r,
 		"rooms": [_room(r, 6, 6, "wall_dots_pink", "floor_wood_cream", [[0, 4]], [], "Phòng chính")],
 		"catalog": catalog(),
+		"shop": shop(),
 		"placements": [
 			_pl("p-bed", "bed_single_pink", 1, 0, 0, "FLOOR", "", r),
 			_pl("p-desk", "desk_wood", 4, 0, 0, "FLOOR", "", r),
@@ -75,6 +87,7 @@ static func villa(revision := 30) -> Dictionary:
 		"rooms": [_room(lv, 16, 12, "wall_stars_lavender", "floor_marble_lavender", [[0, 9], [0, 10]], [[8, 4], [8, 8]], "Đại sảnh"),
 			_room(bd, 12, 10, "wall_stars_lavender", "floor_marble_lavender", [[0, 2]], [], "Phòng ngủ chính")],
 		"catalog": catalog(),
+		"shop": shop(),
 		"placements": [
 			_pl("v-sofa", "sofa_pink", 3, 3, 0, "FLOOR", "", lv),
 			_pl("v-rug", "rug_round_pink", 4, 3, 0, "FLOOR", "", lv),

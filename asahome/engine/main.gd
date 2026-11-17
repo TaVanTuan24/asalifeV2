@@ -10,7 +10,7 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result"]
 
 var client := BridgeClient.new()
 var state := HomeSceneState.new()
@@ -32,6 +32,7 @@ var _crypto := Crypto.new()
 var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
 var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
+var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -70,8 +71,16 @@ func _ready() -> void:
 	room_hud.name = "RoomHud"
 	add_child(room_hud)
 	room_hud.back_pressed.connect(request_exit)
-	room_hud.shop_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_SHOP", "category": "FURNITURE"}))
-	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	room_hud.shop_pressed.connect(toggle_shop)
+	room_hud.inventory_pressed.connect(func():
+		if room_shop != null:
+			room_shop.close()
+		send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	room_shop = RoomShop.new()
+	room_shop.name = "RoomShop"
+	add_child(room_shop)
+	room_shop.buy_pressed.connect(request_buy_furniture)
+	room_shop.closed.connect(func(): pass)
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
 	room_hud.room_pressed.connect(func(room_id): send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
@@ -106,7 +115,9 @@ func handle_message(env: Dictionary) -> void:
 			entry_cover.reduced_motion = reduced_motion
 			app_debug = bool(p.get("appDebug", false))
 			room_hud.set_app_debug(app_debug)
-			room_hud.set_locale(str(p.get("locale", "vi")))
+			var loc := str(p.get("locale", "vi"))
+			room_hud.set_locale(loc)
+			room_shop.set_locale(loc)
 			_take_coins(p)
 			host_hello.emit(p)
 		"scene.load":
@@ -123,6 +134,8 @@ func handle_message(env: Dictionary) -> void:
 			set_lifecycle(str(p.get("state", "")))
 		"camera.set":
 			camera.apply_camera_set(p)
+		"shop.result":
+			_on_shop_result(p)
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
@@ -163,6 +176,8 @@ func apply_screen_layout() -> void:
 	var safe := ScreenLayout.current_safe_insets(get_viewport())
 	layout = ScreenLayout.make(get_viewport().get_visible_rect().size, safe[0], safe[1])
 	room_hud.apply_layout(layout)
+	if room_shop != null:
+		room_shop.apply_layout(layout)
 	if editor != null:
 		editor.hud.apply_layout(layout)
 	camera.inset_lt = layout.camera_inset_lt()
@@ -173,10 +188,14 @@ func _take_coins(p: Dictionary) -> void:
 	if p.has("coins"):
 		coins = int(p["coins"])
 		room_hud.set_coins(coins)
+		if room_shop != null:
+			room_shop.set_coins(coins)
 
 func _take_rooms_and_styles(p: Dictionary) -> void:
 	room_hud.set_rooms(p.get("rooms", []), str(p.get("activeRoomId", "")))
 	room_hud.set_styles(p.get("styles", []))
+	if room_shop != null:
+		room_shop.set_items(p.get("shop", []))
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 func request_exit() -> void:
@@ -257,6 +276,31 @@ func perf_snapshot() -> Dictionary:
 	var p95 := arr[int(n * 0.95)] if n > 0 else 0.0
 	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
 		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
+
+
+## "Cửa hàng" stays in the room (does not send OPEN_SHOP / leave the engine).
+func toggle_shop() -> void:
+	if room_shop == null:
+		return
+	if room_hud != null:
+		room_hud.close_style_panel()
+	room_shop.toggle()
+
+## Ask Kotlin to buy one copy. Purchases go through BuyFurnitureUseCase (wallet + inventory).
+func request_buy_furniture(furniture_id: String) -> void:
+	if furniture_id == "":
+		return
+	send_event("event.ui", {"action": "BUY_FURNITURE", "furnitureId": furniture_id, "quantity": 1, "operationId": uuid_v4()})
+
+func _on_shop_result(p: Dictionary) -> void:
+	if room_shop == null:
+		return
+	if bool(p.get("accepted", false)):
+		room_shop.close()
+	else:
+		room_shop.toast(str(p.get("reason", "invalid_operation")))
+		if p.has("coins"):
+			_take_coins(p)
 
 ## App-debug only (RoomHud "Đổi đồ (debug)"): cycle Asa's outfit DEFAULT -> PAJAMA -> OFFICE -> DEFAULT
 ## locally to preview the art. Gated by host.hello appDebug (Kotlin BuildConfig.DEBUG) or OS.is_debug_build()

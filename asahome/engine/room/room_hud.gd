@@ -213,6 +213,11 @@ func set_styles(styles: Array) -> void:
 	elif _style_open:
 		_rebuild_styles()
 
+func close_style_panel() -> void:
+	_style_open = false
+	if style_panel != null:
+		style_panel.visible = false
+
 func _toggle_style_panel() -> void:
 	_style_open = not _style_open
 	style_panel.visible = _style_open

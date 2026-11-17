@@ -370,4 +370,83 @@ class AsaHomeHostSessionTest {
         assertTrue(grants.all { it.type == AsaHomePrices.DEBUG_TYPE && it.amountSigned == AsaHomePrices.DEBUG_GRANT })
         assertEquals(emptyList(), e.feature.integrityCheck(), "I7 ignores ASAHOME_DEBUG grants")
     }
+
+    @Test
+    fun inRoomShop_isIncludedInSceneLoadAndBuyGoesThroughWallet() = runBlocking<Unit> {
+        val e = env()
+        val load = e.ready().single { it.type == "scene.load" }.payload
+        val shop = load.getValue("shop").jsonArray.map { it.jsonObject }
+        assertTrue(shop.isNotEmpty(), "scene.load includes the in-room shop catalog")
+        val plant = shop.single { it.getValue("furnitureId").jsonPrimitive.content == "plant_small_a" }
+        assertEquals("Chậu cây nhỏ", plant.getValue("name").jsonPrimitive.content)
+        assertEquals("PLANT", plant.getValue("category").jsonPrimitive.content)
+        assertEquals(AsaHomePrices.furniture("plant_small_a"), plant.getValue("price").jsonPrimitive.long)
+        assertTrue(plant.getValue("unlocked").jsonPrimitive.boolean)
+        assertTrue(plant.getValue("canBuy").jsonPrimitive.boolean)
+        val before = load.getValue("coins").jsonPrimitive.long
+        assertTrue(before >= plant.getValue("price").jsonPrimitive.long)
+
+        val op = op()
+        val out = e.send(
+            "event.ui",
+            buildJsonObject {
+                put("action", "BUY_FURNITURE")
+                put("furnitureId", "plant_small_a")
+                put("quantity", 1)
+                put("operationId", op)
+            },
+        )
+        assertEquals(listOf("shop.result", "scene.load", "edit.mode"), out.map { it.type })
+        val result = out[0].payload
+        assertTrue(result.getValue("accepted").jsonPrimitive.boolean)
+        assertEquals("plant_small_a", result.getValue("furnitureId").jsonPrimitive.content)
+        assertEquals(op, result.getValue("operationId").jsonPrimitive.content)
+        val coins = out[1].payload.getValue("coins").jsonPrimitive.long
+        assertEquals(before - AsaHomePrices.furniture("plant_small_a"), coins)
+        assertEquals(coins, result.getValue("coins").jsonPrimitive.long)
+        val plantAfter = out[1].payload.getValue("shop").jsonArray.map { it.jsonObject }
+            .single { it.getValue("furnitureId").jsonPrimitive.content == "plant_small_a" }
+        assertEquals(1L, plantAfter.getValue("owned").jsonPrimitive.long)
+        assertEquals(1L, plantAfter.getValue("stored").jsonPrimitive.long)
+        val edit = out[2].payload
+        assertTrue(edit.getValue("enabled").jsonPrimitive.boolean)
+        assertEquals("plant_small_a", edit.getValue("pendingFurnitureId").jsonPrimitive.content)
+        val inv = edit.getValue("inventory").jsonArray.map { it.jsonObject }
+        assertTrue(inv.any { it.getValue("furnitureId").jsonPrimitive.content == "plant_small_a" && it.getValue("available").jsonPrimitive.long >= 1L })
+        assertEquals(1L, e.feature.furniture.inventory(e.userId).single { it.furnitureId == "plant_small_a" }.quantity)
+        assertEquals(emptyList(), e.feature.integrityCheck())
+    }
+
+    @Test
+    fun inRoomShop_buyFurniture_refusesInsufficientFundsWithoutCharging() = runBlocking<Unit> {
+        val e = env()
+        val before = e.ready().single { it.type == "scene.load" }.payload.getValue("coins").jsonPrimitive.long
+        val expensive = e.feature.catalog.furniture.filter { it.price > before && it.enabled && it.minHouseTier == 0 && it.requiresProjectId == null }.minBy { it.price }
+        val out = e.send(
+            "event.ui",
+            buildJsonObject {
+                put("action", "BUY_FURNITURE")
+                put("furnitureId", expensive.id)
+                put("quantity", 1)
+                put("operationId", op())
+            },
+        )
+        assertEquals(listOf("shop.result"), out.map { it.type })
+        val result = out.single().payload
+        assertFalse(result.getValue("accepted").jsonPrimitive.boolean)
+        assertEquals("insufficient_funds", result.getValue("reason").jsonPrimitive.content)
+        assertEquals(before, result.getValue("coins").jsonPrimitive.long)
+        assertEquals(before, e.db.walletDao().balance(e.userId))
+        assertTrue(e.feature.furniture.inventory(e.userId).none { it.furnitureId == expensive.id && it.quantity > 0L })
+    }
+
+    @Test
+    fun inRoomShop_buyFurniture_malformedRequestIsRejected() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        val out = e.send("event.ui", buildJsonObject { put("action", "BUY_FURNITURE"); put("furnitureId", "plant_small_a") })
+        assertEquals(listOf("shop.result"), out.map { it.type })
+        assertFalse(out.single().payload.getValue("accepted").jsonPrimitive.boolean)
+        assertEquals("invalid_operation", out.single().payload.getValue("reason").jsonPrimitive.content)
+    }
 }

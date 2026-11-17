@@ -1,7 +1,12 @@
 package io.github.tavantuan24.asalife.asahome.bridge
 
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.catalog.FurnitureDef
 import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
+import io.github.tavantuan24.asalife.asahome.data.FurnitureInventoryRecord
+import io.github.tavantuan24.asalife.asahome.economy.HomePurchaseResult
+import io.github.tavantuan24.asalife.asahome.economy.Offer
+import io.github.tavantuan24.asalife.asahome.economy.OfferStatus
 import io.github.tavantuan24.asalife.asahome.data.FurnitureRecord
 import io.github.tavantuan24.asalife.asahome.data.HomeProjectStatus
 import io.github.tavantuan24.asalife.asahome.data.FurnitureRepository
@@ -68,6 +73,14 @@ class AsaHomeHostSession(
     private val selectRoom: suspend (roomId: String) -> Boolean = { false },
     /** Apply an unlocked wall/floor style to the active room; returns false when refused. */
     private val applyRoomStyle: suspend (styleId: String) -> Boolean = { false },
+    /**
+     * In-room shop purchase. Must be the existing wallet/purchase use case; the engine never
+     * spends coins itself. Defaults to a refusal so tests can omit it.
+     */
+    private val buyFurniture: suspend (furnitureId: String, quantity: Long, operationId: String) -> HomePurchaseResult =
+        { _, _, _ -> HomePurchaseResult.InvalidOperation },
+    /** Furniture shop rows for `scene.load.shop` (name, price, lock, owned/stored). */
+    private val shopCatalog: suspend () -> JsonArray = { JsonArray(emptyList()) },
     private val catalog: HomeCatalog = AsaHomeCatalog.default,
     private val log: (String) -> Unit = {},
 ) {
@@ -144,6 +157,7 @@ class AsaHomeHostSession(
                     listOfNotNull(sceneLoad())
                 }
             }
+            "BUY_FURNITURE" -> buyFurnitureEvent(payload)
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
@@ -189,6 +203,7 @@ class AsaHomeHostSession(
         val styles = stylePayload(uid, scene.state.activeHouseId, scene.state.activeRoomId)
         val extra = buildMap {
             put("styles", styles)
+            put("shop", shopCatalog())
             coins()?.let { put("coins", JsonPrimitive(it)) }
         }
         return HostMessage("scene.load", JsonObject(payload + extra))
@@ -271,6 +286,37 @@ class AsaHomeHostSession(
         lastAsa = key
         home.saveAsaPosition(userId(), roomId, x, y, facing)
     }
+
+    private suspend fun buyFurnitureEvent(payload: JsonObject): List<HostMessage> {
+        val furnitureId = payload.str("furnitureId").orEmpty()
+        val operationId = payload.str("operationId").orEmpty()
+        val quantity = (payload["quantity"] as? JsonPrimitive)?.longOrNull ?: 1L
+        if (furnitureId.isBlank() || operationId.isBlank() || quantity <= 0L) {
+            return listOf(shopResult(operationId, furnitureId, HomePurchaseResult.InvalidOperation))
+        }
+        val result = buyFurniture(furnitureId, quantity, operationId)
+        val accepted = result is HomePurchaseResult.Purchased || result is HomePurchaseResult.AlreadyPurchased
+        val out = mutableListOf(shopResult(operationId, furnitureId, result))
+        if (accepted) {
+            trayActive = true
+            sceneLoad()?.let { out += it }
+            out += editMode(enabled = true, pendingFurnitureId = furnitureId)
+        }
+        return out
+    }
+
+    private suspend fun shopResult(operationId: String, furnitureId: String, result: HomePurchaseResult): HostMessage =
+        HostMessage(
+            "shop.result",
+            buildJsonObject {
+                put("operationId", operationId)
+                put("furnitureId", furnitureId)
+                put("accepted", result is HomePurchaseResult.Purchased || result is HomePurchaseResult.AlreadyPurchased)
+                val reason = shopReason(result)
+                if (reason != null) put("reason", reason)
+                coins()?.let { put("coins", it) }
+            },
+        )
 
     private suspend fun stylePayload(userId: String, houseId: String, roomId: String?): JsonArray {
         val completed = home.projects(userId).filter { it.status == HomeProjectStatus.COMPLETED }.map { it.projectDefId }.toSet()
@@ -408,6 +454,52 @@ class AsaHomeHostSession(
             put("rotation", p.rotation)
             put("layer", p.layer)
             p.parentPlacementId?.let { put("parentId", it) }
+        }
+
+        fun shopPayload(offers: List<Offer<FurnitureDef>>, inventory: List<FurnitureInventoryRecord>): JsonArray {
+            val stored = inventory.associate { it.furnitureId to it.stored }
+            return buildJsonArray {
+                offers.forEach { offer ->
+                    add(shopItem(offer, stored[offer.item.id] ?: 0L))
+                }
+            }
+        }
+
+        fun shopItem(offer: Offer<FurnitureDef>, stored: Long): JsonObject {
+            val status = offer.status
+            val unlocked = status !is OfferStatus.Locked
+            val canBuy = status is OfferStatus.Available
+            return buildJsonObject {
+                put("furnitureId", offer.item.id)
+                put("name", offer.item.name)
+                put("category", offer.item.category.name)
+                put("price", offer.price)
+                put("owned", offer.owned)
+                put("stored", stored)
+                put("unlocked", unlocked)
+                put("canBuy", canBuy)
+                offerReason(status)?.let { put("reason", it) }
+            }
+        }
+
+        fun shopReason(result: HomePurchaseResult): String? = when (result) {
+            is HomePurchaseResult.Purchased, is HomePurchaseResult.AlreadyPurchased -> null
+            is HomePurchaseResult.InsufficientFunds -> "insufficient_funds"
+            HomePurchaseResult.AlreadyOwned -> "already_owned"
+            is HomePurchaseResult.QuantityCapReached -> "quantity_cap"
+            is HomePurchaseResult.TierTooLow -> "tier_too_low"
+            is HomePurchaseResult.NeedsProject -> "needs_project"
+            is HomePurchaseResult.Locked -> "locked"
+            HomePurchaseResult.HouseNotOwned -> "house_not_owned"
+            HomePurchaseResult.InvalidItem -> "invalid_item"
+            HomePurchaseResult.InvalidOperation -> "invalid_operation"
+        }
+
+        fun offerReason(status: OfferStatus): String? = when (status) {
+            OfferStatus.Available, OfferStatus.Owned -> null
+            is OfferStatus.TooExpensive -> "insufficient_funds"
+            is OfferStatus.InProgress -> "locked"
+            is OfferStatus.Locked -> shopReason(status.reason)
         }
 
         private fun grid(x: Int, y: Int) = buildJsonObject { put("x", x); put("y", y) }

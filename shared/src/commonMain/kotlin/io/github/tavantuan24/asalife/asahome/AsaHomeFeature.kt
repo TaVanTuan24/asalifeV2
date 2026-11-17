@@ -140,6 +140,10 @@ class AsaHomeFeature(
             val room = state?.activeRoomId
             state != null && room != null && applyStyle(userId(), state.activeHouseId, room, styleId) is ApplyStyleResult.Applied
         },
+        buyFurniture = { furnitureId, quantity, operationId ->
+            buyFurniture(userId(), furnitureId, quantity, operationId)
+        },
+        shopCatalog = { AsaHomeHostSession.shopPayload(rules.furnitureOffers(stateLoader.load(userId())), furniture.inventory(userId())) },
         catalog = catalog,
         log = log,
     )
