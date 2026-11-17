@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only the Room database. Prefs hold device-specific Ami settings; files hold the ~500 MB voice pack. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="database" path="asalife.db" />
-        <exclude domain="database" path="asalife.db-wal" />
-        <exclude domain="database" path="asalife.db-shm" />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="file" path="." />
+        <include domain="database" path="asalife.db" />
+        <include domain="database" path="asalife.db-wal" />
+        <include domain="database" path="asalife.db-shm" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="database" path="asalife.db" />
-        <exclude domain="database" path="asalife.db-wal" />
-        <exclude domain="database" path="asalife.db-shm" />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="file" path="." />
+        <include domain="database" path="asalife.db" />
+        <include domain="database" path="asalife.db-wal" />
+        <include domain="database" path="asalife.db-shm" />
     </device-transfer>
 </data-extraction-rules>

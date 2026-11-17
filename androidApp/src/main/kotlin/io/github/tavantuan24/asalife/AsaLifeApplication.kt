@@ -12,6 +12,7 @@ import io.github.tavantuan24.asalife.alarm.deviceUserUnlocked
 import io.github.tavantuan24.asalife.alarm.mirrorDirectBoot
 import io.github.tavantuan24.asalife.alarm.reconcileHoldingLock
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.backup.RestoreMarker
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
@@ -90,7 +91,10 @@ open class AsaLifeApplication : Application() {
             val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
             val (alarmId, scheduledAt) = AlarmProcessStart.firing()
             val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return
-            AlarmMissAnnouncer.post(this, report, container.timeEnvironment.snapshot().zone)
+            // After a restore the repository still records these misses, so later runs stay quiet too.
+            if (!RestoreMarker.consume(this)) {
+                AlarmMissAnnouncer.post(this, report, container.timeEnvironment.snapshot().zone)
+            }
             val now = container.timeEnvironment.snapshot().instant
             container.alarmRepository?.ringingSessions()?.forEach { session ->
                 if (session.alarmId == alarmId && session.scheduledAt == scheduledAt) return@forEach

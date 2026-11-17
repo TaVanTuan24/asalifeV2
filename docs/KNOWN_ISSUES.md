@@ -253,6 +253,26 @@ Final UI/UX V2 acceptance is **PENDING** until those results exist.
 - **Not tested here:** downloading the 497 MB pack from Google Drive, speech quality and speed, and memory use on a real phone. These come from the PR authors' phone runs and are not re-checked.
 - **Kept from V2:** auto-read is off for new users. The branch's change that turned it on for everyone was not merged.
 
+## Sao lưu dữ liệu (Android Auto Backup, 2026-11-17)
+
+**What is backed up:** only `asalife.db` and its `-wal` and `-shm` files, for both cloud backup and device transfer.
+- Not backed up: shared prefs, which hold the Ami voice choice and the device-specific `ort_provider`.
+- Not backed up: `files/`, which holds the ~500 MB voice pack.
+- Not backed up: device-protected storage. `mirrorDirectBoot` rebuilds the Direct Boot copy on the first launch.
+
+**Alarm misses after a restore:** `AsaBackupAgent.onRestoreFinished` writes `no_backup/restored_from_backup`. On the first reschedule after a restore, past occurrences are recorded in `alarm_misses` without posting "Báo thức bị lỡ". The restored alarms were armed on the other phone, so these are not misses here.
+
+**What carries over:**
+- The chat `installId` moves with the database. The new phone continues the same server history.
+- If the old phone keeps the app after a device transfer, both phones share that id.
+
+**Emulator evidence:** Pixel_7a, API 37, 2026-11-17.
+- **Debuggable builds are refused.** `bmgr backupnow` answers "Backup is not allowed" for a debuggable APK, even with `ALLOW_BACKUP` set. A debug build with `isDebuggable = false` (local only, not committed) backed up 1.6 MB through LocalTransport.
+- **Restore matched.** After `pm clear` and `bmgr restore 1`, the restore brought back only `databases/`. `files/` and `shared_prefs/` stayed empty, and the marker was present. Row counts for wallet, alarms, schedule, inventory and chat matched the pre-backup copy.
+- **After the restore:** the app opened on Hôm nay without the welcome. The marker was consumed and no notification was posted.
+- **Not exercised here:** the profile had no enabled repeating alarm, so the silent-miss path was not exercised on the emulator. `AlarmBootTest.restoredBackup_recordsOldMissesWithoutNotifying` covers it on the host.
+- **Still PENDING:** a real Google account backup and a phone-to-phone transfer.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:

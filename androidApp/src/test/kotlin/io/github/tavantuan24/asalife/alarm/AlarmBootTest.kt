@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.domain.alarm.DirectBootSchedule
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
+import io.github.tavantuan24.asalife.backup.RestoreMarker
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.io.File
 import java.time.Duration
@@ -69,6 +70,35 @@ class AlarmBootTest {
         deliver(app, "android.intent.action.QUICKBOOT_POWERON")
         assertTrue(shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.isNotEmpty())
         assertEquals(null, app.databaseDir)
+    }
+
+    @Test
+    fun restoredBackup_recordsOldMissesWithoutNotifying() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        app.ownedContainer.alarmRepository.upsert(AlarmDraft(hour = 7, minute = 0, weekdays = 127))
+        app.publishReschedule()
+        app.epochMillis += 3 * 24 * 60 * 60 * 1000L
+        RestoreMarker.mark(app)
+        app.publishReschedule()
+        val notifications = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        assertTrue(app.ownedContainer.database.alarmDao().missKeys().isNotEmpty())
+        assertTrue(notifications.allNotifications.isEmpty())
+        assertFalse(RestoreMarker.consume(app))
+        app.publishReschedule()
+        assertTrue(notifications.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun missedWithoutRestore_stillNotifies() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        app.ownedContainer.alarmRepository.upsert(AlarmDraft(hour = 7, minute = 0, weekdays = 127))
+        app.publishReschedule()
+        app.epochMillis += 3 * 24 * 60 * 60 * 1000L
+        app.publishReschedule()
+        val notifications = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        assertTrue(notifications.allNotifications.isNotEmpty())
     }
 
     @Test
