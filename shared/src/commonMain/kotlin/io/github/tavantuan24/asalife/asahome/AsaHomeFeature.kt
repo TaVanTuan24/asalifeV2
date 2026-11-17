@@ -29,6 +29,7 @@ import io.github.tavantuan24.asalife.asahome.economy.CompleteProjectUseCase
 import io.github.tavantuan24.asalife.asahome.economy.HomeEconomyRules
 import io.github.tavantuan24.asalife.asahome.economy.HomeEconomyStateLoader
 import io.github.tavantuan24.asalife.asahome.economy.SelectActiveHouseUseCase
+import io.github.tavantuan24.asalife.asahome.economy.SelectHouseResult
 import io.github.tavantuan24.asalife.asahome.economy.StartProjectUseCase
 import io.github.tavantuan24.asalife.asahome.projects.ExpansionRoomGeometry
 import io.github.tavantuan24.asalife.asahome.projects.HomeUnlocks
@@ -72,16 +73,19 @@ class AsaHomeFeature(
     private val seedLock = Mutex()
     private var seeded: SeedResult.Ready? = null
     val starterFurnishing = StarterFurnishing(home, furniture, geometry)
+    val defaultHouseFurnishing = DefaultHouseFurnishing(home, furniture, geometry)
 
     /** Applies the bundled catalog and grants the Starter Room (idempotent; retried after a failure). */
     suspend fun ensureReady(): SeedResult = seedLock.withLock {
-        seeded ?: seeder.seed(userId(), catalog.toSnapshot(), starterHouseId = AsaHomeCatalog.STARTER_ROOM).also {
-            if (it is SeedResult.Ready) {
-                seeded = it
-                // ADR-016: free starter items, placed if the Starter Room is empty (idempotent per grant id).
-                if (starterFurniture) furnishStarter()
-            }
+        val result = seeded ?: seeder.seed(userId(), catalog.toSnapshot(), starterHouseId = AsaHomeCatalog.STARTER_ROOM).also {
+            if (it is SeedResult.Ready) seeded = it
         }
+        // Idempotent: re-run after a later house purchase so paid houses are never left empty.
+        if (result is SeedResult.Ready && starterFurniture) {
+            furnishStarter()
+            furnishOwnedHouses()
+        }
+        result
     }
 
     private suspend fun furnishStarter() {
@@ -91,6 +95,16 @@ class AsaHomeFeature(
             throw cancelled
         } catch (_: Exception) {
             // Starter items are a convenience; a failure must not block AsaHome.
+        }
+    }
+
+    private suspend fun furnishOwnedHouses() {
+        try {
+            defaultHouseFurnishing.furnishOwned(userId())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Default house furniture is a convenience; a failure must not block AsaHome.
         }
     }
 
@@ -117,6 +131,16 @@ class AsaHomeFeature(
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,
         grantDebugCoins = { debugCoinGrant?.grant(userId()) },
+        selectRoom = { roomId ->
+            val state = home.state(userId())
+            state != null && selectHouse(userId(), state.activeHouseId, roomId) is SelectHouseResult.Selected
+        },
+        applyRoomStyle = { styleId ->
+            val state = home.state(userId())
+            val room = state?.activeRoomId
+            state != null && room != null && applyStyle(userId(), state.activeHouseId, room, styleId) is ApplyStyleResult.Applied
+        },
+        catalog = catalog,
         log = log,
     )
 

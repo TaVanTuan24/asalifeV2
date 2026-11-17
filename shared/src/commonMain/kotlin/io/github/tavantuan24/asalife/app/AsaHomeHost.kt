@@ -64,6 +64,7 @@ internal fun AsaHomeDestination(
                     onRetry = viewModel::refresh,
                     onBuyHouse = viewModel::buyHouse,
                     onSelectHouse = viewModel::selectHouse,
+                    onSelectRoom = viewModel::selectRoom,
                     onBuyFurniture = viewModel::buyFurniture,
                     onStartProject = viewModel::startProject,
                     onCompleteProject = viewModel::completeProject,

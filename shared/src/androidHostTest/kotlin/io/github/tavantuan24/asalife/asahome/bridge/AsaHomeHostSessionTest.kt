@@ -5,6 +5,9 @@ import io.github.tavantuan24.asalife.asahome.AsaHomeFeature
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
 import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 import io.github.tavantuan24.asalife.asahome.data.LayoutChange
+import io.github.tavantuan24.asalife.asahome.data.credit
+import io.github.tavantuan24.asalife.asahome.economy.HomePurchaseResult
+import io.github.tavantuan24.asalife.asahome.economy.SelectHouseResult
 import io.github.tavantuan24.asalife.asahome.data.SeedResult
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
@@ -290,13 +293,57 @@ class AsaHomeHostSessionTest {
     @Test
     fun applyStyle_allowsUnlockedStyles_andRefusesLockedOnes() = runBlocking<Unit> {
         val e = env()
-        e.ready()
+        val first = e.ready()
+        val revision = first.single { it.type == "scene.load" }.payload.getValue("revision").jsonPrimitive.long
         assertEquals(ApplyStyleResult.Applied, e.feature.applyStyle(e.userId, "starter_room", "starter_main", "wall_plain_cream"))
         assertEquals(ApplyStyleResult.StyleLocked, e.feature.applyStyle(e.userId, "starter_room", "starter_main", "wall_brick_peach"))
         assertEquals(ApplyStyleResult.HouseNotOwned, e.feature.applyStyle(e.userId, "dream_villa", "villa_living", "wall_plain_cream"))
-        val room = e.ready()[1].payload.getValue("rooms").jsonArray.single().jsonObject
+        val load = e.ready()[1]
+        val room = load.payload.getValue("rooms").jsonArray.single().jsonObject
         assertEquals("wall_plain_cream", room.getValue("wallStyleId").jsonPrimitive.content)
         assertEquals("floor_wood_cream", room.getValue("floorStyleId").jsonPrimitive.content)
+        assertTrue(load.payload.getValue("revision").jsonPrimitive.long > revision, "style apply bumps layout revision")
+        assertEquals("Phòng chính", room.getValue("name").jsonPrimitive.content)
+        val styles = load.payload.getValue("styles").jsonArray.map { it.jsonObject }
+        assertTrue(styles.any { it.getValue("id").jsonPrimitive.content == "wall_plain_cream" && it.getValue("applied").jsonPrimitive.boolean })
+        assertTrue(styles.any { it.getValue("id").jsonPrimitive.content == "wall_brick_peach" && !it.getValue("unlocked").jsonPrimitive.boolean })
+    }
+
+    @Test
+    fun switchRoom_andApplyStyle_viaEventUi_reloadTheOpenScene() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        // Starter has one room: unknown room is refused, no scene.load.
+        assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "SWITCH_ROOM"); put("roomId", "studio_main") }))
+        assertEquals("starter_main", e.feature.home.state(e.userId)!!.activeRoomId)
+
+        // Unlocked default style can be applied while the room is "open" (scene.load comes back).
+        val out = e.send("event.ui", buildJsonObject { put("action", "APPLY_STYLE"); put("styleId", "floor_wood_cream") })
+        assertEquals(listOf("scene.load"), out.map { it.type })
+        val room = out.single().payload.getValue("rooms").jsonArray.single().jsonObject
+        assertEquals("floor_wood_cream", room.getValue("floorStyleId").jsonPrimitive.content)
+
+        // Locked style is refused (no scene.load).
+        assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "APPLY_STYLE"); put("styleId", "wall_brick_peach") }))
+        assertEquals("wall_dots_pink", e.feature.home.appearances(e.userId, "starter_room").single().wallStyleId)
+
+        // Multi-room house: the apartment has living + bedroom unlocked by default.
+        e.db.credit(e.userId, 10_000L)
+        assertIs<HomePurchaseResult.Purchased>(e.feature.buyHouse(e.userId, "modern_apartment", op()))
+        assertIs<SelectHouseResult.Selected>(e.feature.selectHouse(e.userId, "modern_apartment"))
+        e.feature.ensureReady()
+        val load = e.send("request.resync").single()
+        assertEquals("scene.load", load.type)
+        val roomIds = load.payload.getValue("rooms").jsonArray.map { it.jsonObject.getValue("roomId").jsonPrimitive.content }
+        assertTrue("apt_living" in roomIds && "apt_bedroom" in roomIds, roomIds.toString())
+        assertEquals("apt_living", load.payload.getValue("activeRoomId").jsonPrimitive.content)
+        val switched = e.send("event.ui", buildJsonObject { put("action", "SWITCH_ROOM"); put("roomId", "apt_bedroom") })
+        assertEquals(listOf("scene.load"), switched.map { it.type })
+        assertEquals("apt_bedroom", switched.single().payload.getValue("activeRoomId").jsonPrimitive.content)
+        assertEquals("apt_bedroom", e.feature.home.state(e.userId)!!.activeRoomId)
+        // Locked balcony is refused.
+        assertEquals(emptyList(), e.send("event.ui", buildJsonObject { put("action", "SWITCH_ROOM"); put("roomId", "apt_balcony") }))
+        assertEquals("apt_bedroom", e.feature.home.state(e.userId)!!.activeRoomId)
     }
 
     @Test

@@ -1,6 +1,9 @@
 package io.github.tavantuan24.asalife.asahome.bridge
 
+import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
+import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
 import io.github.tavantuan24.asalife.asahome.data.FurnitureRecord
+import io.github.tavantuan24.asalife.asahome.data.HomeProjectStatus
 import io.github.tavantuan24.asalife.asahome.data.FurnitureRepository
 import io.github.tavantuan24.asalife.asahome.data.HomeRepository
 import io.github.tavantuan24.asalife.asahome.data.HomeSceneRecord
@@ -10,6 +13,7 @@ import io.github.tavantuan24.asalife.asahome.data.LayoutResult
 import io.github.tavantuan24.asalife.asahome.data.PlacementRecord
 import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.asahome.data.RoomRecord
+import io.github.tavantuan24.asalife.asahome.projects.HomeUnlocks
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -60,6 +64,11 @@ class AsaHomeHostSession(
      * otherwise. Returns the new balance (or null if the grant was not wired).
      */
     private val grantDebugCoins: suspend () -> Long? = { null },
+    /** Switch the active room of the current house; returns false when locked or unknown. */
+    private val selectRoom: suspend (roomId: String) -> Boolean = { false },
+    /** Apply an unlocked wall/floor style to the active room; returns false when refused. */
+    private val applyRoomStyle: suspend (styleId: String) -> Boolean = { false },
+    private val catalog: HomeCatalog = AsaHomeCatalog.default,
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -111,6 +120,30 @@ class AsaHomeHostSession(
                     listOfNotNull(sceneLoad())
                 }
             }
+            "SWITCH_ROOM" -> {
+                val roomId = payload.str("roomId")
+                if (roomId.isNullOrBlank()) {
+                    log("SWITCH_ROOM missing roomId")
+                    emptyList()
+                } else if (!selectRoom(roomId)) {
+                    log("SWITCH_ROOM refused ($roomId)")
+                    emptyList()
+                } else {
+                    listOfNotNull(sceneLoad())
+                }
+            }
+            "APPLY_STYLE" -> {
+                val styleId = payload.str("styleId")
+                if (styleId.isNullOrBlank()) {
+                    log("APPLY_STYLE missing styleId")
+                    emptyList()
+                } else if (!applyRoomStyle(styleId)) {
+                    log("APPLY_STYLE refused ($styleId)")
+                    emptyList()
+                } else {
+                    listOfNotNull(sceneLoad())
+                }
+            }
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
@@ -151,9 +184,14 @@ class AsaHomeHostSession(
         val uid = userId()
         val scene = home.loadScene(uid, geometry) ?: return null
         val unlocked = scene.rooms.filter { home.isRoomUnlocked(uid, it.houseId, it.roomId) }
-        val payload = scenePayload(scene, unlocked.ifEmpty { scene.rooms }, AsaHomeOutfit.normalize(outfit()))
-        val balance = coins() ?: return HostMessage("scene.load", payload)
-        return HostMessage("scene.load", JsonObject(payload + ("coins" to JsonPrimitive(balance))))
+        val rooms = unlocked.ifEmpty { scene.rooms }
+        val payload = scenePayload(scene, rooms, AsaHomeOutfit.normalize(outfit()))
+        val styles = stylePayload(uid, scene.state.activeHouseId, scene.state.activeRoomId)
+        val extra = buildMap {
+            put("styles", styles)
+            coins()?.let { put("coins", JsonPrimitive(it)) }
+        }
+        return HostMessage("scene.load", JsonObject(payload + extra))
     }
 
     suspend fun editMode(enabled: Boolean, pendingFurnitureId: String?): HostMessage {
@@ -232,6 +270,26 @@ class AsaHomeHostSession(
         if (key == lastAsa) return
         lastAsa = key
         home.saveAsaPosition(userId(), roomId, x, y, facing)
+    }
+
+    private suspend fun stylePayload(userId: String, houseId: String, roomId: String?): JsonArray {
+        val completed = home.projects(userId).filter { it.status == HomeProjectStatus.COMPLETED }.map { it.projectDefId }.toSet()
+        val unlocks = HomeUnlocks(catalog, completed)
+        val look = home.appearances(userId, houseId).firstOrNull { it.roomId == roomId }
+        val room = catalog.room(houseId, roomId ?: "")
+        val wall = look?.wallStyleId ?: room?.defaultWallStyleId
+        val floor = look?.floorStyleId ?: room?.defaultFloorStyleId
+        return buildJsonArray {
+            catalog.styles.forEach { style ->
+                add(buildJsonObject {
+                    put("id", style.id)
+                    put("name", style.name)
+                    put("surface", style.surface.name)
+                    put("unlocked", unlocks.isStyleUnlocked(houseId, style.id))
+                    put("applied", style.id == wall || style.id == floor)
+                })
+            }
+        }
     }
 
     companion object {
@@ -316,6 +374,7 @@ class AsaHomeHostSession(
 
         fun roomDef(room: RoomRecord, wallStyleId: String, floorStyleId: String): JsonObject = buildJsonObject {
             put("roomId", room.roomId)
+            put("name", room.name)
             put("size", buildJsonObject { put("w", room.gridWidth); put("h", room.gridHeight) })
             put("wallStyleId", wallStyleId)
             put("floorStyleId", floorStyleId)

@@ -122,7 +122,13 @@ class RoomHomeRepository(
         if (wallStyleId.isBlank() || floorStyleId.isBlank()) return@inImmediate false
         stateDao.ownedHouse(userId, houseId) ?: return@inImmediate false
         catalog.room(houseId, roomId) ?: return@inImmediate false
-        stateDao.upsertAppearance(RoomAppearanceEntity(userId, houseId, roomId, wallStyleId, floorStyleId, now()))
+        val now = now()
+        stateDao.upsertAppearance(RoomAppearanceEntity(userId, houseId, roomId, wallStyleId, floorStyleId, now))
+        // Bump the layout revision so an open room can resync / scene.load the new wall and floor.
+        val state = stateDao.state(userId)
+        if (state != null) {
+            check(stateDao.bumpRevision(userId, state.layoutRevision, now) == 1)
+        }
         true
     }
 

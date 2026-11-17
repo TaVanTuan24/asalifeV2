@@ -50,6 +50,7 @@ fun AsaHomeScreen(
     onRetry: () -> Unit,
     onBuyHouse: (String) -> Unit,
     onSelectHouse: (String) -> Unit,
+    onSelectRoom: (String) -> Unit = {},
     onBuyFurniture: (String) -> Unit,
     onStartProject: (String) -> Unit,
     onCompleteProject: (String) -> Unit,
@@ -106,7 +107,15 @@ fun AsaHomeScreen(
                 ) {
                     when (state.tab) {
                         AsaHomeTab.Houses -> items(state.houses, key = { it.item.id }) { offer ->
-                            HouseCard(offer, offer.item.id == state.activeHouseId, state.busy, onBuyHouse, onSelectHouse)
+                            HouseCard(
+                                offer = offer,
+                                active = offer.item.id == state.activeHouseId,
+                                busy = state.busy,
+                                rooms = if (offer.item.id == state.activeHouseId) state.rooms else emptyList(),
+                                onBuy = onBuyHouse,
+                                onSelect = onSelectHouse,
+                                onSelectRoom = onSelectRoom,
+                            )
                         }
                         AsaHomeTab.Shop -> items(state.shop, key = { it.item.id }) { offer ->
                             ItemCard(
@@ -178,8 +187,10 @@ private fun HouseCard(
     offer: Offer<io.github.tavantuan24.asalife.asahome.catalog.HouseDef>,
     active: Boolean,
     busy: Boolean,
+    rooms: List<AsaHomeRoomChoice>,
     onBuy: (String) -> Unit,
     onSelect: (String) -> Unit,
+    onSelectRoom: (String) -> Unit,
 ) {
     AsaCard(Modifier.fillMaxWidth().testTag("asahome_house_${offer.item.id}")) {
         Text(offer.item.name, style = MaterialTheme.typography.titleMedium)
@@ -188,6 +199,19 @@ private fun HouseCard(
         when (val status = offer.status) {
             OfferStatus.Owned -> if (active) {
                 Text(stringResource(Res.string.asahome_house_active), color = MaterialTheme.colorScheme.primary)
+                if (rooms.size > 1) {
+                    Spacer(Modifier.padding(top = 8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rooms.filter { it.unlocked }.forEach { room ->
+                            AsaChoiceChip(
+                                label = room.name,
+                                selected = room.active,
+                                onClick = { if (!room.active && !busy) onSelectRoom(room.roomId) },
+                                modifier = Modifier.testTag("asahome_room_${room.roomId}"),
+                            )
+                        }
+                    }
+                }
             } else {
                 AsaSecondaryButton(label = stringResource(Res.string.asahome_house_select), onClick = { onSelect(offer.item.id) }, enabled = !busy)
             }

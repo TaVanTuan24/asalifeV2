@@ -23,19 +23,19 @@ static func catalog() -> Array:
 		_def("teddy_bear", 1, 1), _def("table_round_wood", 2, 2), _def("armchair_peach", 1, 1),
 	]
 
-static func _room(id: String, w: int, h: int, wall: String, floor: String, doors: Array, blocked := []) -> Dictionary:
+static func _room(id: String, w: int, h: int, wall: String, floor: String, doors: Array, blocked := [], name := "") -> Dictionary:
 	var d := []
 	for g in doors: d.append({"x": g[0], "y": g[1]})
 	var b := []
 	for g in blocked: b.append({"x": g[0], "y": g[1]})
-	return {"roomId": id, "size": {"w": w, "h": h}, "wallStyleId": wall, "floorStyleId": floor, "doors": d, "blocked": b}
+	return {"roomId": id, "name": (name if name != "" else id), "size": {"w": w, "h": h}, "wallStyleId": wall, "floorStyleId": floor, "doors": d, "blocked": b}
 
 ## Catalog room starter_main (Agent 06 catalog @77d2d39 / manifest @b8822ea): 6x6, door (0,4).
 static func starter(revision := 7) -> Dictionary:
 	var r := "starter_main"
 	return {
 		"houseId": "starter_room", "revision": revision, "activeRoomId": r,
-		"rooms": [_room(r, 6, 6, "wall_dots_pink", "floor_wood_cream", [[0, 4]])],
+		"rooms": [_room(r, 6, 6, "wall_dots_pink", "floor_wood_cream", [[0, 4]], [], "Phòng chính")],
 		"catalog": catalog(),
 		"placements": [
 			_pl("p-bed", "bed_single_pink", 1, 0, 0, "FLOOR", "", r),
@@ -72,8 +72,8 @@ static func villa(revision := 30) -> Dictionary:
 	var bd := "villa_bedroom"
 	return {
 		"houseId": "dream_villa", "revision": revision, "activeRoomId": lv,
-		"rooms": [_room(lv, 16, 12, "wall_stars_lavender", "floor_marble_lavender", [[0, 9], [0, 10]], [[8, 4], [8, 8]]),
-			_room(bd, 12, 10, "wall_stars_lavender", "floor_marble_lavender", [[0, 2]])],
+		"rooms": [_room(lv, 16, 12, "wall_stars_lavender", "floor_marble_lavender", [[0, 9], [0, 10]], [[8, 4], [8, 8]], "Đại sảnh"),
+			_room(bd, 12, 10, "wall_stars_lavender", "floor_marble_lavender", [[0, 2]], [], "Phòng ngủ chính")],
 		"catalog": catalog(),
 		"placements": [
 			_pl("v-sofa", "sofa_pink", 3, 3, 0, "FLOOR", "", lv),

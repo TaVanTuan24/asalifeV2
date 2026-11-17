@@ -76,5 +76,26 @@ func run(t) -> void:
 	t.check(_count("request.resync") == before + 1, "resume after pause asks Kotlin for a fresh scene (balance/inventory)")
 	main.set_lifecycle("RESUMED")
 	t.check(_count("request.resync") == before + 1, "a second RESUMED does not resync again")
+
+	# Multi-room house: chips + in-room style panel stay in the room (no hub navigation).
+	var villa := DemoScene.villa(40)
+	villa["rooms"][0]["name"] = "Đại sảnh"
+	villa["rooms"][1]["name"] = "Phòng ngủ chính"
+	villa["styles"] = [
+		{"id": "wall_plain_cream", "name": "Tường kem trơn", "surface": "WALL", "unlocked": true, "applied": false},
+		{"id": "floor_marble_lavender", "name": "Sàn đá oải hương", "surface": "FLOOR", "unlocked": true, "applied": true},
+		{"id": "wall_brick_peach", "name": "Tường gạch đào", "surface": "WALL", "unlocked": false, "applied": false},
+	]
+	_push("scene.load", villa)
+	await t.process_frame
+	t.check(hud.room_bar.visible and hud.room_bar.get_child_count() == 2, "room switcher shows both unlocked rooms")
+	t.check(hud.btn_style.visible and hud.btn_style.text == "Trang trí", "style button visible: %s" % hud.btn_style.text)
+	hud.room_bar.get_child(1).pressed.emit()
+	t.check(_ui_actions().has("SWITCH_ROOM"), "switching rooms stays in-engine: %s" % str(_ui_actions()))
+	hud.btn_style.pressed.emit()
+	await t.process_frame
+	t.check(hud.style_panel.visible and hud.style_panel.get_child_count() == 2, "style panel lists unlocked styles only")
+	hud.style_panel.get_child(0).pressed.emit()
+	t.check(_ui_actions().has("APPLY_STYLE"), "applying a style stays in-engine: %s" % str(_ui_actions()))
 	main.queue_free()
 	await t.process_frame

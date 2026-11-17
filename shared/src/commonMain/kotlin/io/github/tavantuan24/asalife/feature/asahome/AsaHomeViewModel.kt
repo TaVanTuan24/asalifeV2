@@ -49,6 +49,13 @@ sealed interface AsaHomeNotice {
     data object Failed : AsaHomeNotice
 }
 
+data class AsaHomeRoomChoice(
+    val roomId: String,
+    val name: String,
+    val unlocked: Boolean,
+    val active: Boolean,
+)
+
 data class AsaHomeUiState(
     val loading: Boolean = true,
     val failed: Boolean = false,
@@ -56,6 +63,7 @@ data class AsaHomeUiState(
     val balance: Long = 0L,
     val activeHouseId: String? = null,
     val activeRoomId: String? = null,
+    val rooms: List<AsaHomeRoomChoice> = emptyList(),
     val houses: List<Offer<HouseDef>> = emptyList(),
     val shop: List<Offer<FurnitureDef>> = emptyList(),
     val inventory: List<AsaHomeInventoryRow> = emptyList(),
@@ -111,8 +119,11 @@ class AsaHomeViewModel(
                 val remaining = record?.let { ((it.startedAt + offer.item.durationMillis - now()).coerceAtLeast(0L) + 59_999L) / 60_000L } ?: 0L
                 AsaHomeProjectRow(offer, record?.id, remaining)
             }
+            val unlocks = HomeUnlocks(catalog, econ.completedProjectIds)
+            val rooms = if (houseId == null) emptyList() else catalog.rooms(houseId).map { room ->
+                AsaHomeRoomChoice(room.roomId, room.name, unlocks.isRoomUnlocked(room), room.roomId == roomId)
+            }
             val styles = if (houseId == null || roomId == null) emptyList() else {
-                val unlocks = HomeUnlocks(catalog, econ.completedProjectIds)
                 val room = catalog.room(houseId, roomId)
                 val look = feature.home.appearances(uid, houseId).firstOrNull { it.roomId == roomId }
                 val wall = look?.wallStyleId ?: room?.defaultWallStyleId
@@ -129,6 +140,7 @@ class AsaHomeViewModel(
                     balance = econ.balance,
                     activeHouseId = houseId,
                     activeRoomId = roomId,
+                    rooms = rooms,
                     houses = feature.rules.houseOffers(econ),
                     shop = feature.rules.furnitureOffers(econ),
                     inventory = inventory,
@@ -151,6 +163,16 @@ class AsaHomeViewModel(
     fun selectHouse(houseId: String) = act {
         when (feature.selectHouse(feature.userId(), houseId)) {
             is SelectHouseResult.Selected -> AsaHomeNotice.Selected(feature.catalog.house(houseId)?.name.orEmpty())
+            else -> AsaHomeNotice.Failed
+        }
+    }
+
+    fun selectRoom(roomId: String) = act {
+        val houseId = state.value.activeHouseId ?: return@act AsaHomeNotice.Failed
+        val name = feature.catalog.room(houseId, roomId)?.name.orEmpty()
+        when (feature.selectHouse(feature.userId(), houseId, roomId)) {
+            is SelectHouseResult.Selected -> AsaHomeNotice.Selected(name)
+            is SelectHouseResult.RoomLocked -> AsaHomeNotice.Failed
             else -> AsaHomeNotice.Failed
         }
     }

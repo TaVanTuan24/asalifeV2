@@ -74,6 +74,8 @@ func _ready() -> void:
 	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
+	room_hud.room_pressed.connect(func(room_id): send_event("event.ui", {"action": "SWITCH_ROOM", "roomId": room_id}))
+	room_hud.style_pressed.connect(func(style_id): send_event("event.ui", {"action": "APPLY_STYLE", "styleId": style_id}))
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
@@ -133,6 +135,7 @@ func _on_scene_load(env: Dictionary) -> void:
 	room.rebuild(state)
 	entry_mark("scene_built")
 	_take_coins(env["payload"])
+	_take_rooms_and_styles(env["payload"])
 	entry_cover.reveal()
 	if _entry_marks < 12:
 		RenderingServer.frame_post_draw.connect(func(): entry_mark("first_room_frame"), CONNECT_ONE_SHOT)
@@ -170,6 +173,10 @@ func _take_coins(p: Dictionary) -> void:
 	if p.has("coins"):
 		coins = int(p["coins"])
 		room_hud.set_coins(coins)
+
+func _take_rooms_and_styles(p: Dictionary) -> void:
+	room_hud.set_rooms(p.get("rooms", []), str(p.get("activeRoomId", "")))
+	room_hud.set_styles(p.get("styles", []))
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 func request_exit() -> void:

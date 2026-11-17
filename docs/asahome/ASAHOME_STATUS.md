@@ -106,6 +106,7 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-06 | Engine tests 586 passed / 0 failures; 14 AsaHome Kotlin classes 89 tests / 0 failures (incl. new `hello_carriesAppDebug`). No versionCode bump, no APK, no Drive upload this round | DONE | `/workspace/asahome-int-vc21-engine.log`, `/workspace/asahome-int-vc21-ktests.log` |
 | V21-07 | Gap analysis of the MVP vs current code | DONE | `docs/asahome/GAP_vc21.md` |
 | V21-08 | Price rebalance into one table (`AsaHomePrices`, catalog v2). Assumption: 100 coins/day. Houses 0/400/800/1 500/2 100 (free → 3 weeks). Furniture 30–1 000; projects/gates scaled to the same bands. Debug-only “+500 xu” HUD button, gated on `host.hello.appDebug`, writes `GRANT`/`ASAHOME_DEBUG` (not via read-only WalletRepository). | DONE (box) | `docs/asahome/ASAHOME_PRICES.md`, `AsaHomePricesTest`, `AsaHomeHostSessionTest`, `test_room_hud.gd` |
+| V21-09 | Room switcher (hub chips + in-room bar), default furniture for every paid house, live wall/floor apply (`setRoomAppearance` bumps revision; in-room “Trang trí” panel + `APPLY_STYLE` → `scene.load`) | DONE (box) | `DefaultHouseFurnishingTest`, `AsaHomeHostSessionTest`, `test_room_hud.gd` |
 
 ## Not done / open
 
