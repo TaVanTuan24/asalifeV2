@@ -72,6 +72,11 @@ def main():
         if nd is not None and not (f["interaction"] == "SIT" and isinstance(nd, list) and len(nd) == 4
                                    and all(isinstance(v, list) and len(v) == 2 and all(isinstance(c, int) and abs(c) <= 24 for c in v) for v in nd)):
             err.append(f"{fid}: seatNudgePx must be 4 x [dx,dy] ints (|v|<=24) on a SIT item")
+        sf = f.get("sleepFacing")   # vc19: sleep clip facing per rotation (painted beds keep the pillow at the back)
+        if sf is not None and not (f["interaction"] == "SLEEP" and isinstance(sf, list) and len(sf) == 4 and all(v in FACING for v in sf)):
+            err.append(f"{fid}: sleepFacing must be 4 facings on a SLEEP item")
+        fo = f.get("frontOverlay")  # vc19: sprite drawn over Asa (same anchors/frames layout as the item sprite)
+        if fo is not None and fo not in m["sprites"]: err.append(f"{fid}: frontOverlay {fo!r} has no sprite")
         for sp in f["spots"]:
             if sp["facing"] not in FACING: err.append(f"{fid}: spot facing")
         if f["interaction"] and not f["spots"]: err.append(f"{fid}: interaction without spots")

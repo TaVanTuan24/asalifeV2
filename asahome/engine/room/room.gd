@@ -36,6 +36,7 @@ var editor_overlay: Node2D
 var asa_layer: Node2D
 
 var _nodes := {}          # placementId -> FurnitureNode
+var _overlays := {}       # placementId -> FrontOverlay (manifest frontOverlay, vc19)
 var _entity_info := {}    # Node2D -> {rect, bias, id}
 var _sort_dirty := false
 var _blocked := {}        # Vector2i -> placementId | "#blocked"
@@ -139,6 +140,15 @@ func _spawn(pl: Dictionary) -> FurnitureNode:
 	else:
 		entities.add_child(node)
 		_entity_info[node] = {"rect": Rect2(node.tile_rect), "bias": 0, "id": node.placement_id}
+		var fo := str(meta.get("frontOverlay", ""))
+		if fo != "" and node.uses_sprite():
+			var ofr := assets.frame(fo, str(rot))
+			if not ofr.is_empty():
+				var ov := FrontOverlay.new()
+				ov.setup(node, ofr)
+				entities.add_child(ov)
+				_entity_info[ov] = {"rect": Rect2(node.tile_rect), "bias": FrontOverlay.SORT_BIAS, "id": node.placement_id + "#front"}
+				_overlays[node.placement_id] = ov
 	_sort_dirty = true
 	return node
 
@@ -175,6 +185,12 @@ func _free_node(id: String) -> void:
 			_entity_info[c] = {"rect": Rect2(c.tile_rect), "bias": 1, "id": c.placement_id}
 			c.position = Iso.tile_top(c.pos)
 	_entity_info.erase(n)
+	var ov: Node = _overlays.get(id)
+	if ov != null:
+		_overlays.erase(id)
+		_entity_info.erase(ov)
+		ov.get_parent().remove_child(ov)
+		ov.queue_free()
 	n.get_parent().remove_child(n)
 	n.queue_free()
 	_sort_dirty = true

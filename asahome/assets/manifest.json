@@ -87,6 +87,14 @@
     156,
     188
    ]
+  },
+  {
+   "key": "furniture_overlays_a",
+   "file": "atlases/asahome_furniture_overlays_a.webp",
+   "size": [
+    702,
+    216
+   ]
   }
  ],
  "sprites": {
@@ -2967,6 +2975,57 @@
     128,
     216
    ]
+  },
+  "bed_bunk_sky__front": {
+   "atlas": "furniture_overlays_a",
+   "frames": {
+    "0": [
+     1,
+     1,
+     173,
+     209
+    ],
+    "1": [
+     176,
+     1,
+     173,
+     206
+    ],
+    "2": [
+     351,
+     1,
+     173,
+     199
+    ],
+    "3": [
+     526,
+     1,
+     173,
+     214
+    ]
+   },
+   "anchors": {
+    "0": [
+     50,
+     111
+    ],
+    "1": [
+     122,
+     108
+    ],
+    "2": [
+     51,
+     101
+    ],
+    "3": [
+     127,
+     116
+    ]
+   },
+   "anchor": [
+    50,
+    111
+   ]
   }
  },
  "furniture": [
@@ -2999,7 +3058,13 @@
    "license": "CC0-1.0",
    "source": "AI-generated, owned by project",
    "sourceAsset": "painted-style-B",
-   "licenseSourceId": "asalife-own-painted-ai"
+   "licenseSourceId": "asalife-own-painted-ai",
+   "sleepFacing": [
+    "S",
+    "W",
+    "S",
+    "W"
+   ]
   },
   {
    "id": "bed_single_mint",
@@ -3030,7 +3095,13 @@
    "license": "CC0-1.0",
    "source": "AI-generated, owned by project",
    "sourceAsset": "painted-style-B",
-   "licenseSourceId": "asalife-own-painted-ai"
+   "licenseSourceId": "asalife-own-painted-ai",
+   "sleepFacing": [
+    "S",
+    "W",
+    "S",
+    "W"
+   ]
   },
   {
    "id": "bed_double_lavender",
@@ -3061,7 +3132,13 @@
    "license": "CC0-1.0",
    "source": "AI-generated, owned by project",
    "sourceAsset": "painted-style-B",
-   "licenseSourceId": "asalife-own-painted-ai"
+   "licenseSourceId": "asalife-own-painted-ai",
+   "sleepFacing": [
+    "S",
+    "W",
+    "S",
+    "W"
+   ]
   },
   {
    "id": "bed_bunk_sky",
@@ -3092,7 +3169,14 @@
    "license": "CC0-1.0",
    "source": "AI-generated, owned by project",
    "sourceAsset": "painted-style-B",
-   "licenseSourceId": "asalife-own-painted-ai"
+   "licenseSourceId": "asalife-own-painted-ai",
+   "sleepFacing": [
+    "S",
+    "W",
+    "S",
+    "W"
+   ],
+   "frontOverlay": "bed_bunk_sky__front"
   },
   {
    "id": "sofa_pink",

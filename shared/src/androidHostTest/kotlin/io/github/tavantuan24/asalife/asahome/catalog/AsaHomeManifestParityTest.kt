@@ -131,6 +131,27 @@ class AsaHomeManifestParityTest {
         assertEquals(setOf("bench_cushion_butter", "chair_cushion_pink"), nudged)
     }
 
+    /**
+     * vc19 sleep art: every SLEEP item carries `sleepFacing` (the sleep clip facing per rotation; the
+     * painted beds keep the pillow at the back in all four rotations) and only the bunk bed has a
+     * `frontOverlay` sprite (its own front rails, drawn over Asa). Engine-only, pinned here.
+     */
+    @Test
+    fun sleepItems_carrySleepFacing_andOnlyTheBunkHasAFrontOverlay() {
+        val sleepIds = catalog.furniture.filter { it.interaction == InteractionKind.SLEEP }.map { it.id }.toSet()
+        assertEquals(4, sleepIds.size)
+        val sprites = manifest.getValue("sprites").jsonObject
+        val problems = mutableListOf<String>()
+        manifestFurniture.forEach { (id, m) ->
+            val sf = m["sleepFacing"]?.jsonArray?.map { it.jsonPrimitive.content }
+            if (id in sleepIds && sf != listOf("S", "W", "S", "W")) problems += "$id: sleepFacing $sf"
+            if (id !in sleepIds && sf != null) problems += "$id: sleepFacing on a non-SLEEP item"
+            m["frontOverlay"]?.jsonPrimitive?.content?.let { key -> if (key !in sprites) problems += "$id: frontOverlay $key has no sprite" }
+        }
+        assertEquals(emptyList(), problems, "source: $manifestFile")
+        assertEquals(setOf("bed_bunk_sky"), manifestFurniture.filterValues { it.containsKey("frontOverlay") }.keys)
+    }
+
     @Test
     fun doorFixture_isAFreeWallFixture_notACatalogItem() {
         val door = manifest.getValue("fixtures").jsonArray.map { it.jsonObject }.single { it.str("id") == "door_pastel_wood" }

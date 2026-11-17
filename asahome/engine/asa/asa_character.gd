@@ -19,7 +19,7 @@ const SPEED := 1.2                 # tiles per second, constant along the path (
 const FEET_HALF := 0.3             # feet box half-size in tiles (scene API §4)
 const POSE_TIMEOUT := {"SIT": 45.0, "READ": 45.0, "SLEEP": 0.0}   # 0 = until interrupted
 const ON_FURNITURE := ["SIT", "SLEEP"]  # poses drawn on the furniture (depth = furniture rect + bias)
-const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only; SIT uses the seat height
+const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only (no sleep clip); SIT uses the seat height
 ## Sit art draws the seat surface ART_SEAT_PX above the seat-cell centre; each seat shifts the sprite
 ## by -(seatHeightPx - ART_SEAT_PX) (manifest furniture `seatHeightPx`, sprite spec §1.4).
 const ART_SEAT_PX := 30.0
@@ -85,10 +85,11 @@ func depth_rect() -> Rect2:
 func depth_bias() -> int:
 	if not (mode == Mode.POSE and _ix.get("onFurniture", false)):
 		return 0
-	if str(_ix.get("pose", "")) == "SIT":
-		var c := current_clip()
-		if str(c.get("state", "")) == "sit" and c.has("sortBias"):
-			return int(c["sortBias"])
+	var pose := str(_ix.get("pose", ""))
+	var c := current_clip()
+	if str(c.get("state", "")) == pose.to_lower() and c.has("sortBias"):
+		return int(c["sortBias"])       # sit E/S +1, W/N -1; sleep +1 (asa_sheets.json)
+	if pose == "SIT":
 		return int(SIT_BIAS_DEFAULT.get(facing, 1))
 	return 1
 
@@ -171,6 +172,11 @@ func interact(placement_id: String) -> bool:
 	var rot := int(node.placement.get("rotation", 0)) & 3
 	if typeof(nudge) == TYPE_ARRAY and nudge.size() == 4 and typeof(nudge[rot]) == TYPE_ARRAY and nudge[rot].size() == 2:
 		_ix["seatNudge"] = Vector2(float(nudge[rot][0]), float(nudge[rot][1]))
+	# beds: painted r2/r3 keep the pillow at the back like r0/r1, so the sleep clip facing comes
+	# from the manifest per rotation (`sleepFacing`) instead of the approach side
+	var sf = node.meta.get("sleepFacing")
+	if typeof(sf) == TYPE_ARRAY and sf.size() == 4 and AsaFacing.is_valid(str(sf[rot])):
+		_ix["sleepFacing"] = str(sf[rot])
 	_walk_target = spot["tile"]
 	_set_path(best["path"])
 	return true
@@ -303,7 +309,10 @@ func _enter_pose() -> void:
 		# SLEEP lies centred on the bed along its long axis; SIT uses the seat cell next to the spot
 		pos_g = r.get_center() if pose == "SLEEP" else Vector2(seat) + Vector2(0.5, 0.5)
 		_ix["axis"] = Vector2(1, 0) if r.size.x >= r.size.y else Vector2(0, 1)
-		_set_facing(AsaFacing.opposite(spot["facing"]))  # turns around and sits / lies down
+		if pose == "SLEEP" and _ix.has("sleepFacing"):
+			_set_facing(_ix["sleepFacing"])               # head on the painted pillow (manifest)
+		else:
+			_set_facing(AsaFacing.opposite(spot["facing"]))  # turns around and sits / lies down
 	else:
 		_set_facing(spot["facing"])                       # faces the furniture (READ, others)
 	position = Iso.grid_to_local(pos_g)

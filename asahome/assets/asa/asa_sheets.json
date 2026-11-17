@@ -102,10 +102,94 @@
           128
         ],
         "sortBias": -1
+      },
+      "read_E": {
+        "file": "asa_default_read_E_8f_144.webp",
+        "frames": 8,
+        "fps": 4,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ]
+      },
+      "read_S": {
+        "file": "asa_default_read_S_8f_144.webp",
+        "frames": 8,
+        "fps": 4,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ]
+      },
+      "read_W": {
+        "file": "asa_default_read_W_8f_144.webp",
+        "frames": 8,
+        "fps": 4,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ]
+      },
+      "read_N": {
+        "file": "asa_default_read_N_8f_144.webp",
+        "frames": 8,
+        "fps": 4,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ]
+      },
+      "sleep_E": {
+        "file": "asa_default_sleep_E_4f_144_v2.webp",
+        "frames": 4,
+        "fps": 2,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ],
+        "sortBias": 1
+      },
+      "sleep_S": {
+        "file": "asa_default_sleep_S_4f_144_v2.webp",
+        "frames": 4,
+        "fps": 2,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ],
+        "sortBias": 1
+      },
+      "sleep_W": {
+        "file": "asa_default_sleep_W_4f_144_v2.webp",
+        "frames": 4,
+        "fps": 2,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ],
+        "sortBias": 1
+      },
+      "sleep_N": {
+        "file": "asa_default_sleep_N_4f_144.webp",
+        "frames": 4,
+        "fps": 2,
+        "loop": true,
+        "footAnchor": [
+          72,
+          128
+        ],
+        "sortBias": 1
       }
     },
     "pajama": {},
     "office": {}
   },
-  "note": "walk v2: 1.2 tiles/s, 8f @10fps = 0.96 tile/cycle; idle unchanged (v3 files) | vc19: sit_{E,S,W,N} 4f @ 4 fps from asa_sheets_p2_v2.json (approved t264). sit footAnchor [72,128] = seat-cell centre on the floor, seat drawn 30 px above it; engine shifts by -(seatHeightPx-30). sortBias: sit_E/S +1 (after the furniture), sit_W/N -1 (before it; the backrest covers her lower back)."
+  "note": "walk v2: 1.2 tiles/s, 8f @10fps = 0.96 tile/cycle; idle unchanged (v3 files) | vc19: sit_{E,S,W,N} 4f @ 4 fps from asa_sheets_p2_v2.json (approved t264). sit footAnchor [72,128] = seat-cell centre on the floor, seat drawn 30 px above it; engine shifts by -(seatHeightPx-30). sortBias: sit_E/S +1 (after the furniture), sit_W/N -1 (before it; the backrest covers her lower back). | vc19: read_{E,S,W,N} 8f @ 4 fps (standing on the read spot facing the shelf, normal feet box) and sleep_{E,S,W,N} 4f @ 2 fps (E/S/W v2, N v1; footAnchor = bed footprint centre, sortBias +1) from asa_sheets_p2_v5.json (approved by the user 2026-11-17)."
 }
