@@ -11,6 +11,7 @@ const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ"
 const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins"}
 
 var root: Control
+var row: BoxContainer
 var btn_back: Button
 var btn_shop: Button
 var btn_inventory: Button
@@ -26,8 +27,8 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var row := HBoxContainer.new()
-	row.name = "TopRow"
+	row = BoxContainer.new()
+	row.name = "NavRow"
 	row.position = Vector2(16, 24)
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,6 +49,19 @@ func _ready() -> void:
 	fps_label.text = "FPS –"
 	root.add_child(fps_label)
 	_refresh_texts()
+	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
+
+## Landscape: one column at the left (buttons stacked, then balance and FPS). Portrait: top row.
+func apply_layout(l: ScreenLayout) -> void:
+	var widths := {btn_back: 118.0, btn_shop: 160.0, btn_inventory: 150.0}
+	row.vertical = l.landscape
+	for b in [btn_back, btn_shop, btn_inventory]:
+		b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 72) if l.landscape else Vector2(widths[b], 80)
+	row.position = Vector2(l.left_column_x(), l.top_y())
+	row.reset_size()
+	var below := l.top_y() + (3 * 72 + 2 * 10 + 14 if l.landscape else 80 + 12)
+	coins_label.position = Vector2(l.left_column_x() + 8, below)
+	fps_label.position = Vector2(l.left_column_x() + 8, below + 44)
 
 func set_locale(locale: String) -> void:
 	_texts = EN if locale.begins_with("en") else VI

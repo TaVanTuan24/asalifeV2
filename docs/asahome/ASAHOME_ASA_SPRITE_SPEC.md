@@ -104,7 +104,7 @@ Minimum to ship: `default` idle + walk × 4 facings. Lookup fallback per frame: 
 
 - After 6–14 s idle: 60 % wander to a reachable tile 2–4 steps away, 40 % turn left/right. Seeded RNG.
 - `app.lifecycle PAUSED`: the tree is paused (Asa nodes are PAUSABLE) and the controller also stops its clock: no movement, no timers, no events. `RESUMED` continues the walk.
-- `host.hello reducedMotion:true`: no autonomous wander/turns; every clip shows frame 0 (same rule as floating Asa); user-requested walks still glide.
+- `host.hello reducedMotion:true`: no autonomous wander/turns; every clip shows frame 0 (same rule as floating Asa). User-requested walks and interaction approaches do **not** animate (vc18 decision): Asa appears at the goal tile on the next tick, facing along the last path segment, then arrives normally (poses still start). Reason: a held walk frame sliding over the floor reads as gliding, and continuous travel is exactly the motion the setting asks to remove; a teleport keeps the result (where Asa is) without the movement. `event.asa_state` is still sent for the new tile.
 - `edit.mode enabled:true`: taps are left to the editor (Agent 04); no wandering.
 - `scene.load`: Asa goes to `asa.pos/facing/outfit` if `asa.roomId` is the active room, else to the active room's first door tile. A placement covering her tile snaps her to the nearest walkable tile.
 

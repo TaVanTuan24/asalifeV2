@@ -126,8 +126,11 @@ func run(t) -> void:
 	cam.set_zoom_target(cam.max_zoom())
 	cam.target_pos = cam.clamp_pos(Vector2(1e6, 1e6), cam.target_zoom)
 	var half := cam.view_size() / (2.0 * cam.target_zoom)
-	var m := cam.view_size() * IsoCamera.FIT_MARGIN / cam.target_zoom  # clamp allows the fit margin around the room
-	t.check(cam.target_pos.x <= cam.bounds.end.x + m.x - half.x + 0.01 and cam.target_pos.y <= cam.bounds.end.y + m.y - half.y + 0.01, "pan clamped to room bounds (+fit margin)")
+	# room's far corner may not move inside the free area's far edge (minus the fit margin)
+	var fr := cam.free_rect()
+	var far := (cam.bounds.end - cam.target_pos) * cam.target_zoom + cam.view_size() * 0.5
+	var lim := fr.end - fr.size * IsoCamera.FIT_MARGIN
+	t.check(far.x >= lim.x - 0.01 and far.y >= lim.y - 0.01, "pan clamped to room bounds (+fit margin): far=%s lim=%s" % [far, lim])
 	_push("camera.set", {"zoom": 1.0, "focus": {"x": 2, "y": 2}})
 	t.check(is_equal_approx(cam.zoom.x, cam.fit_zoom), "camera.set zoom 1.0 = fit (snapped with reduced motion)")
 

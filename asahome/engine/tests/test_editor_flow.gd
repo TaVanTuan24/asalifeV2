@@ -37,11 +37,11 @@ func run(t) -> void:
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": true, "authoritative": "kotlin"})
 	_push("scene.load", DemoScene.starter(7))
 	var s := ed.session
-	t.check(not s.enabled and not ed.hud.bar.visible, "starts outside edit mode")
+	t.check(not s.enabled and not ed.hud.actions_visible(), "starts outside edit mode")
 
 	_push("edit.mode", {"enabled": true, "pendingFurnitureId": "plant_potted"})
 	t.check(s.enabled and s.has_ghost() and s.ghost["mode"] == "place" and s.validation["ok"], "edit.mode pendingFurnitureId -> green ghost")
-	t.check(ed.hud.bar.visible and not ed.hud.btn_confirm.disabled and ed.hud.status.text == ed.hud.strings.t("ok_here"), "HUD shows buttons + vi status")
+	t.check(ed.hud.actions_visible() and not ed.hud.btn_confirm.disabled and ed.hud.status.text == ed.hud.strings.t("ok_here"), "HUD shows buttons + vi status")
 
 	# drag with snapping; editor claims the gesture from the camera
 	var start: Vector2i = s.ghost["pos"]
@@ -156,7 +156,7 @@ func run(t) -> void:
 	var ui := _last("event.ui")
 	t.check(not ui.is_empty() and ui["payload"]["action"] == "OPEN_INVENTORY", "+ Add -> event.ui OPEN_INVENTORY")
 	_push("edit.mode", {"enabled": false})
-	t.check(not s.enabled and not s.has_ghost() and not ed.hud.bar.visible and ed.hud.btn_toggle.text == ed.hud.strings.t("edit"), "edit.mode enabled:false exits")
+	t.check(not s.enabled and not s.has_ghost() and not ed.hud.actions_visible() and ed.hud.btn_toggle.text == ed.hud.strings.t("edit"), "edit.mode enabled:false exits")
 	var seen_modes := []
 	main.edit_mode_changed.connect(func(p): seen_modes.append(bool(p.get("enabled", false))))
 	ed.hud.btn_toggle.pressed.emit()

@@ -301,11 +301,13 @@ func run(t) -> void:
 	var t0 := asa.tile
 	var still := not _run_until(func(): return asa.mode == AsaCharacter.Mode.WALK or asa.facing != "S" or asa.tile != t0, 40.0)
 	t.check(still and asa.reduced_motion, "reduced motion: no autonomous wander/turns for 40 s")
-	asa.walk_to(Vector2i(3, 7))
-	_tick_for(0.3)
-	t.check(asa.mode == AsaCharacter.Mode.WALK and asa.frame_index() == 0, "reduced motion: requested walks still move, frames held at 0")
+	var rm_plan := asa.walk_to(Vector2i(3, 7))
+	t.check(asa.mode == AsaCharacter.Mode.WALK, "reduced motion: a requested walk is accepted")
+	ctl.tick(DT)
+	t.check(asa.mode == AsaCharacter.Mode.IDLE and asa.tile == rm_plan["goal"] and asa.frame_index() == 0, "reduced motion: Asa appears at the goal on the next tick (no gliding walk), frame 0")
 	_run_until(func(): return asa.mode == AsaCharacter.Mode.IDLE)
 	ctl.idle_enabled = false
+	_push("host.hello", {"protocol": 1, "reducedMotion": false})
 
 	# ---- commands IDLE / SET_OUTFIT / unknown
 	asa.walk_to(Vector2i(7, 0))

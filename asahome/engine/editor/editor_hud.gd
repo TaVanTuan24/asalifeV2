@@ -26,6 +26,9 @@ var btn_toggle: Button
 var btn_add: Button
 var tray_scroll: ScrollContainer
 var tray: HBoxContainer
+var bottom: VBoxContainer
+var grid: GridContainer        # landscape: the 4 action buttons as 2x2 in the right column
+var landscape := false
 
 func _ready() -> void:
 	layer = 11
@@ -46,7 +49,7 @@ func _ready() -> void:
 	btn_add.size = Vector2(212, 80)
 	root.add_child(btn_add)
 
-	var bottom := VBoxContainer.new()
+	bottom = VBoxContainer.new()
 	bottom.name = "Bottom"
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -(BTN_H + 40 + 120 + 48)
@@ -93,6 +96,65 @@ func _ready() -> void:
 	_style(btn_confirm, Color(0.62, 0.86, 0.7))
 	_style(btn_remove, Color(0.98, 0.8, 0.74))
 	bottom.add_child(bar)
+	grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.visible = false
+	bottom.add_child(grid)
+	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
+
+## Landscape: everything in the right column (toggle, + add, tray, status, 2x2 actions) so the
+## controls never cover the room. Portrait: toggle/add top-right, bar + tray along the bottom.
+func apply_layout(l: ScreenLayout) -> void:
+	var shown := bar.visible or grid.visible
+	landscape = l.landscape
+	var right_x := l.right_column_x()
+	if landscape:
+		for b in [btn_toggle, btn_add]:
+			b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			b.size = Vector2(ScreenLayout.RIGHT_W, 72)
+		btn_toggle.position = Vector2(right_x, l.top_y())
+		btn_add.position = Vector2(right_x, l.top_y() + 82)
+		bottom.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		bottom.position = Vector2(right_x, l.top_y() + 164)
+		bottom.size = Vector2(ScreenLayout.RIGHT_W, l.bottom_y() - (l.top_y() + 164))
+		bottom.alignment = BoxContainer.ALIGNMENT_END
+		tray_scroll.custom_minimum_size = Vector2(ScreenLayout.RIGHT_W, 104)
+		_move_actions(grid)
+		for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
+			b.custom_minimum_size = Vector2((ScreenLayout.RIGHT_W - 10) / 2.0, 80)
+			b.add_theme_font_size_override("font_size", 24)
+	else:
+		for b in [btn_toggle, btn_add]:
+			b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			b.size = Vector2(212, 80)
+		btn_toggle.position = Vector2(l.view.x - l.safe_rb.x - 236, l.safe_lt.y + 24)
+		btn_add.position = Vector2(l.view.x - l.safe_rb.x - 236, l.safe_lt.y + 116)
+		bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		bottom.offset_top = -(BTN_H + 40 + 120 + 48) - l.safe_rb.y
+		bottom.offset_bottom = -24 - l.safe_rb.y
+		bottom.offset_left = 16 + l.safe_lt.x
+		bottom.offset_right = -16 - l.safe_rb.x
+		tray_scroll.custom_minimum_size = Vector2(0, 112)
+		_move_actions(bar)
+		for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
+			b.custom_minimum_size = Vector2(150, BTN_H)
+			b.add_theme_font_size_override("font_size", 28)
+	grid.visible = landscape and shown
+	bar.visible = shown and not landscape
+
+func _move_actions(target: Container) -> void:
+	for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
+		if b.get_parent() != target:
+			if b.get_parent() != null:
+				b.get_parent().remove_child(b)
+			target.add_child(b)
+
+## Container currently holding the action buttons (bar in portrait, grid in landscape).
+func actions_visible() -> bool:
+	return grid.visible if landscape else bar.visible
 
 func _button(key: String, sig: Signal) -> Button:
 	var b := Button.new()
@@ -127,13 +189,16 @@ func blocks(viewport_pos: Vector2) -> bool:
 	for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm, btn_toggle, btn_add]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
+	if landscape and bottom.get_global_rect().has_point(viewport_pos) and (tray_scroll.visible or grid.visible or status.text != ""):
+		return true  # the whole right column belongs to the editor in landscape
 	return tray_scroll.is_visible_in_tree() and tray_scroll.get_global_rect().has_point(viewport_pos)
 
 func refresh(s: FurnitureEditorSession, names: Callable) -> void:
 	btn_toggle.text = strings.t("done" if s.enabled else "edit")
 	btn_add.visible = s.enabled
 	var g := s.has_ghost()
-	bar.visible = s.enabled and g
+	bar.visible = s.enabled and g and not landscape
+	grid.visible = s.enabled and g and landscape
 	btn_rotate.disabled = not s.can_rotate()
 	btn_confirm.disabled = not s.can_confirm()
 	btn_cancel.disabled = s.is_pending()

@@ -30,6 +30,7 @@ var _fps_t := 0.0
 var _last_fps := 0
 var _crypto := Crypto.new()
 var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
+var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
@@ -47,12 +48,17 @@ func _ready() -> void:
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud_label.visible = false  # replaced by RoomHud.fps_label (debug builds)
+	entry_cover = EntryCover.new()
+	entry_cover.name = "EntryCover"
+	add_child(entry_cover)
 	room_hud = RoomHud.new()
 	room_hud.name = "RoomHud"
 	add_child(room_hud)
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_SHOP", "category": "FURNITURE"}))
 	room_hud.inventory_pressed.connect(func(): send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	get_viewport().size_changed.connect(apply_screen_layout)
+	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
@@ -75,6 +81,7 @@ func handle_message(env: Dictionary) -> void:
 			hello = p
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
+			entry_cover.reduced_motion = reduced_motion
 			room_hud.set_locale(str(p.get("locale", "vi")))
 			_take_coins(p)
 			host_hello.emit(p)
@@ -102,6 +109,7 @@ func _on_scene_load(env: Dictionary) -> void:
 		return
 	room.rebuild(state)
 	_take_coins(env["payload"])
+	entry_cover.reveal()
 	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
 	room.scene_loaded.emit(state.house_id, state.revision)
 	room.layout_changed.emit()
@@ -118,6 +126,19 @@ func _on_scene_patch(p: Dictionary) -> void:
 	room.apply_patch_nodes(p.get("upserts", []), p.get("removals", []))
 	room.scene_patched.emit(state.revision, p.get("upserts", []), p.get("removals", []))
 	room.layout_changed.emit()
+
+## Landscape columns / portrait rows for the HUDs, camera keep-out insets, safe area (cutout).
+var layout: ScreenLayout = null
+
+func apply_screen_layout() -> void:
+	var safe := ScreenLayout.current_safe_insets(get_viewport())
+	layout = ScreenLayout.make(get_viewport().get_visible_rect().size, safe[0], safe[1])
+	room_hud.apply_layout(layout)
+	if editor != null:
+		editor.hud.apply_layout(layout)
+	camera.inset_lt = layout.camera_inset_lt()
+	camera.inset_rb = layout.camera_inset_rb()
+	camera._refit()
 
 func _take_coins(p: Dictionary) -> void:
 	if p.has("coins"):

@@ -201,7 +201,10 @@ func tick(delta: float) -> void:
 	_anim_t += delta
 	match mode:
 		Mode.WALK:
-			_advance(delta)
+			if reduced_motion:
+				_jump_to_goal()
+			else:
+				_advance(delta)
 		Mode.POSE:
 			_pose_t += delta
 			var limit := float(pose_timeout.get(str(_ix.get("pose", "")), 0.0))
@@ -229,6 +232,20 @@ func _advance(delta: float) -> void:
 			remaining = 0.0
 	if _wp_i >= _wps.size():
 		_on_arrived()
+
+## Reduced motion (a11y, sprite spec §2.2): no walking at all. Asa appears at the goal tile on the next
+## tick, facing along the last path segment, then arrives normally (interaction poses still start).
+## A held walk frame sliding across the floor would read as gliding, so we never show it.
+func _jump_to_goal() -> void:
+	if _wp_i < _wps.size():
+		var last := _wps[-1]
+		var prev := _wps[-2] if _wps.size() >= 2 else pos_g
+		if last.distance_to(prev) > 1e-9:
+			_set_facing(AsaFacing.from_vector(last - prev, facing))
+		pos_g = last
+		_set_tile(Vector2i(floori(last.x), floori(last.y)))
+		_wp_i = _wps.size()
+	_on_arrived()
 
 func _on_arrived() -> void:
 	_wps.clear()

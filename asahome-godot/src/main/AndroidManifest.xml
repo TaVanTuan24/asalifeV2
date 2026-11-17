@@ -12,7 +12,7 @@
             android:process=":asahome"
             android:exported="false"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|locale|layoutDirection"
             android:resizeableActivity="false"
             android:theme="@style/AsaHomeEngineTheme" />

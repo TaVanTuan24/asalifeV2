@@ -34,6 +34,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_refit)
 
 var view_override := Vector2.ZERO   # tests: pretend the viewport has this size
+## Screen areas kept free for the HUD columns / safe area (viewport units), set from ScreenLayout.
+var inset_lt := Vector2.ZERO
+var inset_rb := Vector2.ZERO
 
 func view_size() -> Vector2:
 	if view_override != Vector2.ZERO:
@@ -44,15 +47,21 @@ func fit_to(p_bounds: Rect2) -> void:
 	bounds = p_bounds
 	reset_view()
 
-## Default view: whole room visible with FIT_MARGIN, centred (a bit low in portrait).
+## Default view: whole room visible in the free area with FIT_MARGIN, centred there (a bit low in portrait).
 func reset_view() -> void:
 	auto_fit = true
-	fit_zoom = compute_fit_zoom(view_size(), bounds)
+	fit_zoom = compute_fit_zoom(free_rect().size, bounds)
 	target_zoom = fit_zoom
 	target_pos = home_pos(fit_zoom)
 	_snap()
 	if OS.is_debug_build():
-		print("ASAHOME camera fit view=%s bounds=%s zoom=%.3f" % [view_size(), bounds.size, fit_zoom])
+		print("ASAHOME camera fit view=%s free=%s bounds=%s zoom=%.3f" % [view_size(), free_rect(), bounds.size, fit_zoom])
+
+## Viewport area not covered by HUD columns or the safe-area insets.
+func free_rect() -> Rect2:
+	var vs := view_size()
+	var sz := (vs - inset_lt - inset_rb).max(Vector2(64, 64))
+	return Rect2(inset_lt, sz)
 
 static func compute_fit_zoom(vs: Vector2, b: Rect2) -> float:
 	if b.size.x <= 0.0 or b.size.y <= 0.0:
@@ -60,36 +69,37 @@ static func compute_fit_zoom(vs: Vector2, b: Rect2) -> float:
 	var k := 1.0 - 2.0 * FIT_MARGIN
 	return minf(vs.x * k / b.size.x, vs.y * k / b.size.y)
 
-## Camera centre for the default view at zoom z: room centre, shifted up in portrait so the room
-## appears below the middle of the screen (room for the top HUD).
+## Camera centre that puts the room centre at the centre of the free area (portrait: a bit lower,
+## leaving room for the top HUD row).
 func home_pos(z: float) -> Vector2:
 	var vs := view_size()
-	var c := bounds.get_center()
+	var fr := free_rect()
+	var screen_c := fr.get_center()
 	if vs.y > vs.x:
 		var room_h := bounds.size.y * z
-		var drop := minf(vs.y * PORTRAIT_DROP, maxf(0.0, (vs.y - room_h) * 0.5 - vs.y * FIT_MARGIN))
-		c.y -= drop / z
-	return c
+		screen_c.y += minf(fr.size.y * PORTRAIT_DROP, maxf(0.0, (fr.size.y - room_h) * 0.5 - fr.size.y * FIT_MARGIN))
+	return bounds.get_center() - (screen_c - vs * 0.5) / z
 
 func _refit() -> void:
 	if auto_fit:
 		reset_view()
 		return
-	fit_zoom = compute_fit_zoom(view_size(), bounds)
+	fit_zoom = compute_fit_zoom(free_rect().size, bounds)
 	target_zoom = clampf(target_zoom, min_zoom(), max_zoom())
 	target_pos = clamp_pos(target_pos, target_zoom)
 
 func min_zoom() -> float: return fit_zoom * MIN_ZOOM_FACTOR
 func max_zoom() -> float: return fit_zoom * MAX_ZOOM_FACTOR
 
-## Pan clamp: when zoomed in, the view stays inside the room bounds (plus the fit margin); on an axis
-## where the whole room fits, the camera stays at the default (home) position.
+## Pan clamp: when zoomed in, the room edges may not move further inside than the free area's edges
+## (plus the fit margin); on an axis where the whole room fits, the camera stays at the home position.
 func clamp_pos(p: Vector2, z: float) -> Vector2:
 	var vs := view_size()
-	var half := vs / (2.0 * z)
-	var r := bounds.grow_individual(vs.x * FIT_MARGIN / z, vs.y * FIT_MARGIN / z, vs.x * FIT_MARGIN / z, vs.y * FIT_MARGIN / z)
-	var lo := r.position + half
-	var hi := r.end - half
+	var fr := free_rect()
+	var m := fr.size * FIT_MARGIN
+	var r := bounds
+	var lo := r.position + (vs * 0.5 - fr.position - m) / z
+	var hi := r.end - (fr.end - m - vs * 0.5) / z
 	var home := home_pos(z)
 	var out := p
 	out.x = home.x if lo.x > hi.x else clampf(p.x, lo.x, hi.x)
