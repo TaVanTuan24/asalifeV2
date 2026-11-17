@@ -394,7 +394,7 @@ class ScheduleViewModel(
                     it.copy(
                         asking = false,
                         sheetOpen = false,
-                                preview = SchedulePreview(
+                        preview = SchedulePreview(
                             events = outcome.events,
                             conflicts = conflictingIds(it.rules, outcome.events),
                             note = outcome.note,

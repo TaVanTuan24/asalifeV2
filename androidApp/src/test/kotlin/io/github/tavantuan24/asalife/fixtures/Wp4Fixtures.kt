@@ -48,7 +48,6 @@ import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleEditor
 import io.github.tavantuan24.asalife.feature.schedule.SchedulePreview
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
-import io.github.tavantuan24.asalife.feature.schedule.ScheduleView
 import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 import java.io.File
 import java.util.Locale
@@ -138,8 +137,8 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.rev
             waitForIdle()
         }
         if (wp4FullyInside(tag)) return
-        if (onAllNodes(hasTestTag("schedule_root")).fetchSemanticsNodes().isNotEmpty()) {
-            runCatching { onNodeWithTag("schedule_root").performScrollToNode(matcher) }
+        if (onAllNodes(hasTestTag("schedule_list")).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { onNodeWithTag("schedule_list").performScrollToNode(matcher) }
             waitForIdle()
         }
         if (wp4FullyInside(tag)) return
@@ -197,20 +196,23 @@ fun wp4PopulatedRules() = listOf(
     ScheduleInterval("work-pm", "Công việc", ScheduleCategory.WORK, mask31, 14 * 60, 18 * 60),
     ScheduleInterval("short-a", "Ngắn A", ScheduleCategory.WORK, ScheduleWeekday.WEDNESDAY.bit, 18 * 60, 18 * 60 + 5),
     ScheduleInterval("short-b", "Ngắn B", ScheduleCategory.STUDY, ScheduleWeekday.WEDNESDAY.bit, 18 * 60 + 5, 18 * 60 + 10),
+    ScheduleInterval("gym", "Tập gym", ScheduleCategory.HEALTH, ScheduleWeekday.THURSDAY.bit, 17 * 60, 19 * 60),
+    ScheduleInterval("call", "Gọi nhóm", ScheduleCategory.MEETING, ScheduleWeekday.THURSDAY.bit, 17 * 60 + 30, 18 * 60 + 30),
 )
 
 fun wp4LegacyRules() = wp4PopulatedRules() + listOf(
     ScheduleInterval("late", "Ca đêm", ScheduleCategory.WORK, ScheduleWeekday.SUNDAY.bit, 22 * 60 + 30, 2 * 60, exceptionDates = setOf("2026-11-01")),
     ScheduleInterval("dated", "Khám sức khỏe", ScheduleCategory.HEALTH, 0, 9 * 60, 10 * 60, localDate = "2026-11-12"),
+    ScheduleInterval("swim", "Bơi", ScheduleCategory.HEALTH, ScheduleWeekday.SATURDAY.bit, 8 * 60, 9 * 60),
+    ScheduleInterval("run", "Chạy bộ", ScheduleCategory.HEALTH, mask31, 6 * 60 + 30, 7 * 60 + 30),
 )
 
 fun wp4EmptySchedule() = ScheduleUiState(ready = true, selectedDay = ScheduleWeekday.WEDNESDAY)
 
 fun wp4PopulatedSchedule() = wp4EmptySchedule().copy(rules = wp4PopulatedRules())
 
-fun wp4WeekSchedule() = wp4PopulatedSchedule().copy(view = ScheduleView.Week)
 
-fun wp4LegacySchedule() = ScheduleUiState(ready = true, selectedDay = ScheduleWeekday.WEDNESDAY, view = ScheduleView.Week, rules = wp4LegacyRules())
+fun wp4LegacySchedule() = ScheduleUiState(ready = true, selectedDay = ScheduleWeekday.WEDNESDAY, rules = wp4LegacyRules())
 
 fun wp4EditorError() = ScheduleUiState(
     ready = true,

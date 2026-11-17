@@ -90,8 +90,10 @@ fun ScheduleWeekGrid(
         Column(Modifier.width(GridTimeColumn)) {
             repeat(GRID_HOURS) { hour ->
                 Text(
-                    text = formatMinute(TEMPLATE_START_MINUTE + hour * 60),
+                    text = (TEMPLATE_START_MINUTE / 60 + hour).toString() + "h",
                     style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.height(GridHourHeight),
                 )
@@ -188,7 +190,7 @@ private fun GridBlockView(block: GridBlock, onClick: () -> Unit, modifier: Modif
                 )
                 if (duration >= 45) {
                     Text(
-                        text = formatMinute(block.startMinute) + "–" + formatMinute(block.endMinute),
+                        text = formatMinute(block.startMinute),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.content,
                         maxLines = 1,

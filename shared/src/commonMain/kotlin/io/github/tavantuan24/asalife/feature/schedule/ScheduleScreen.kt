@@ -161,9 +161,6 @@ private fun ScheduleBody(
         modifier = modifier.testTag("schedule_root"),
         backTag = "schedule_back",
         actions = {
-            if (!state.interpretationAvailable) {
-                Text(stringResource(Res.string.wp4_phrase_unavailable), style = MaterialTheme.typography.bodyMedium)
-            }
             AsaPrimaryButton(
                 label = stringResource(Res.string.schedule_ai_fill),
                 onClick = onOpenAi,
@@ -186,6 +183,9 @@ private fun ScheduleBody(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
                     Text(stringResource(Res.string.wp4_window), style = MaterialTheme.typography.bodyMedium)
+                    if (!state.interpretationAvailable) {
+                        Text(stringResource(Res.string.wp4_phrase_unavailable), style = MaterialTheme.typography.bodyMedium)
+                    }
                     if (state.preferenceWarning) {
                         AsaStatusMessage(stringResource(Res.string.wp4_preference_unsaved), AsaMessageTone.Info, announce = true)
                     }

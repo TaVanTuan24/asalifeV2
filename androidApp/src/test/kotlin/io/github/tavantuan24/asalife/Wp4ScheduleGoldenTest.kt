@@ -20,7 +20,6 @@ import io.github.tavantuan24.asalife.fixtures.wp4PopulatedSchedule
 import io.github.tavantuan24.asalife.fixtures.wp4PreviewAmbiguous
 import io.github.tavantuan24.asalife.fixtures.wp4PreviewConflict
 import io.github.tavantuan24.asalife.fixtures.wp4ReplaceConfirm
-import io.github.tavantuan24.asalife.fixtures.wp4WeekSchedule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,18 +35,15 @@ class Wp4ScheduleGoldenTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun dayEmptyAndPopulated_360And411_lightDark_100And200() {
+    fun gridEmptyAndPopulated_360And411_lightDark_100And200() {
         matrix(full = true) { viewport, dark, scale ->
-            shot(viewport, dark, scale, "day_empty", "top", wp4EmptySchedule(), if (scale >= 2f) "schedule_add" else null)
-            shot(viewport, dark, scale, "day_populated", "top", wp4PopulatedSchedule(), if (scale >= 2f) "schedule_add" else null)
+            shot(viewport, dark, scale, "grid_empty", "top", wp4EmptySchedule(), null)
+            shot(viewport, dark, scale, "grid_populated", "top", wp4PopulatedSchedule(), null)
         }
     }
 
     @Test
-    fun weekAndLegacy_360And411_lightDark_100And200() {
-        matrix(full = true) { viewport, dark, scale ->
-            shot(viewport, dark, scale, "week", "top", wp4WeekSchedule(), if (scale >= 2f) "schedule_day_SUNDAY" else null)
-        }
+    fun legacy_360And411_200() {
         matrix(full = false, font200 = true) { viewport, dark, scale ->
             shot(viewport, dark, scale, "legacy", "top", wp4LegacySchedule(), "schedule_legacy_dated")
         }
@@ -69,7 +65,7 @@ class Wp4ScheduleGoldenTest {
     @Test
     fun phraseUnavailableConsentPreviewAndConflict_360And411_200() {
         matrix(full = false, font200 = true) { viewport, dark, scale ->
-            shot(viewport, dark, scale, "add_unavailable", "top", wp4AddUnavailable(), "schedule_manual")
+            shot(viewport, dark, scale, "add_unavailable", "top", wp4AddUnavailable(), null)
             shot(viewport, dark, scale, "phrase_consent", "top", wp4PhraseConsent(), "schedule_phrase_allow")
         }
         listOf(Wp3Compact to false, Wp3Wide to true).forEach { (viewport, dark) ->

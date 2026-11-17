@@ -56,10 +56,10 @@ class ScheduleGoldenTest {
     )
     fun emptyAndPopulatedWeek_largeText() {
         show(empty(), dark = false)
-        composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_grid").assertExists()
         capture(empty(), "s9_schedule_empty_large")
-        show(sample().copy(view = ScheduleView.Week), dark = false)
-        composeRule.onNodeWithTag("schedule_week_list").assertIsDisplayed()
+        show(sample(), dark = false)
+        composeRule.onNodeWithTag("schedule_grid").assertExists()
         capture(sample(), "s9_schedule_week_large")
     }
 

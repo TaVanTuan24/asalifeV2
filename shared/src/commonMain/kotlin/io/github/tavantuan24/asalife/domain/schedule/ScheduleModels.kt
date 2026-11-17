@@ -200,7 +200,7 @@ fun isFixedWeeklyTemplate(interval: ScheduleInterval): Boolean =
 
 /**
  * Reason a new or confirmed block cannot join the fixed week.
- * Dated rows and times outside 06:00–22:00 stay stored; they are not rewritten here.
+ * Dated rows and times outside 07:00–22:00 stay stored; they are not rewritten here.
  */
 fun templateBlockReason(interval: ScheduleInterval): String? {
     validateInterval(interval)?.let { return it }

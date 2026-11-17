@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,6 +76,9 @@ class Wp4ScheduleUiTest {
         composeRule.wp4OpenSchedule()
         composeRule.wp4IdleUntil("schedule_ai_fill")
         composeRule.onNodeWithTag("schedule_ai_fill").assertIsNotEnabled()
+        // The list opens scrolled to the current hour; the notice sits at the top.
+        composeRule.onNodeWithTag("schedule_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Nhập bằng câu cần kết nối máy chủ. Bạn vẫn có thể tự thêm lịch.").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_add_manual").performClick()
         composeRule.wp4IdleUntil("schedule_editor_title")
