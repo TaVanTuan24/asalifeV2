@@ -1,6 +1,6 @@
-## Office desk-work pose (engine-only; no shipped art). Tests offset apply/revert, per-facing
-## depth rules, laptop hide, sit fallback, and the WORK-block routine. Placeholder work
-## strips are generated in this suite only.
+## Office desk-work pose. Tests shipped work_* metadata, offset apply/revert, per-facing
+## depth rules, laptop hide, sit fallback (when work art is absent), and the WORK-block
+## routine. Placeholder work strips still cover custom offset values.
 extends RefCounted
 
 const DT := 1.0 / 60.0
@@ -99,12 +99,27 @@ func run(t) -> void:
 	room = main.room
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": false})
 
-	# Shipping sheet has no office work clips; work falls back to the office sit clip (not default sit).
+	# Shipped office work_* (P1-01 integration, unapproved until merged to feature/asahome).
 	var shipped := AsaSpriteSet.load_descriptor()
-	t.check(shipped.ok and shipped.exact_clip("OFFICE", "work", "E").is_empty(), "no shipped office work art")
-	var fb := shipped.clip("OFFICE", "work", "E")
-	t.check(not fb.is_empty() and fb["state"] == "sit" and fb == shipped.clip("OFFICE", "sit", "E") and fb != shipped.clip("DEFAULT", "sit", "E"), "office work falls back to the office sit clip")
-	t.check(fb != shipped.clip("OFFICE", "idle", "E"), "work fallback is sit, not office idle")
+	t.check(shipped.ok, "descriptor loads: %s" % shipped.error)
+	for f in ["E", "S", "W", "N"]:
+		var wk: Dictionary = shipped.exact_clip("OFFICE", "work", f)
+		t.check(not wk.is_empty() and wk["state"] == "work" and int(wk.get("frames", 0)) == 4 and int(wk.get("fps", 0)) == 8, "shipped work_%s is 4f @ 8fps" % f)
+		t.check(is_equal_approx(float(wk.get("workOffsetTiles", 0)), 0.4) and wk.get("anchor", Vector2.ZERO) == Vector2(72, 128), "shipped work_%s offset 0.4 footAnchor 72,128" % f)
+		var depth: Dictionary = wk.get("depth", {})
+		if f in ["E", "S"]:
+			t.check(depth.get("after", []) == ["chair", "desk"] and not depth.has("before"), "work_%s depth after chair,desk" % f)
+		else:
+			t.check(depth.get("after", []) == ["desk"] and depth.get("before", []) == ["chair"], "work_%s depth after desk before chair" % f)
+	# Sit-fallback coverage uses an in-memory copy with work_* removed (textures for sit stay).
+	var no_work := AsaSpriteSet.load_descriptor()
+	var office_clips: Dictionary = no_work.outfits.get("office", {})
+	for f in ["E", "S", "W", "N"]:
+		office_clips.erase("work_%s" % f)
+	t.check(no_work.exact_clip("OFFICE", "work", "E").is_empty(), "no_work set has no office work art")
+	var fb := no_work.clip("OFFICE", "work", "E")
+	t.check(not fb.is_empty() and fb["state"] == "sit" and fb == no_work.clip("OFFICE", "sit", "E") and fb != no_work.clip("DEFAULT", "sit", "E"), "office work falls back to the office sit clip")
+	t.check(fb != no_work.clip("OFFICE", "idle", "E"), "work fallback is sit, not office idle")
 
 	_work_set = _placeholder_work_set()
 	t.check(_work_set.ok and not _work_set.exact_clip("OFFICE", "work", "E").is_empty(), "test placeholder work strips load")
@@ -150,9 +165,9 @@ func run(t) -> void:
 		t.check(chair.visual_offset_tiles() == Vector2.ZERO and chair.position == Iso.tile_top(chair.pos), "rot %d: chair returns to its original position" % rot)
 		t.check(laptop.visible and asa.work_visual_shift() == Vector2.ZERO and asa.sheet_state() == "idle", "rot %d: laptop shown again after leaving work" % rot)
 
-	# Fallback while in work (no placeholder): still offsets / hides / depth, draws sit
+	# Fallback while in work (work keys stripped): still offsets / hides / depth, draws sit
 	_push("scene.load", _layout(0, true, true))
-	asa.sprites = shipped
+	asa.sprites = no_work
 	asa.set_outfit("OFFICE")
 	t.check(_pose_work() and asa.sheet_state() == "work" and asa.current_clip()["state"] == "sit", "without work art: state is work, clip falls back to sit")
 	chair = room.placement_node("p-chair")

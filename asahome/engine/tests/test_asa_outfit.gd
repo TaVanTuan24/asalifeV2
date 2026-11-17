@@ -54,11 +54,12 @@ func run(t) -> void:
 	var office := _assert_idle_walk(t, ss, "OFFICE")
 	_assert_own_poses(t, ss, "PAJAMA")
 	_assert_own_sit_read(t, ss, "OFFICE")
-	# office sleep still falls back to default; work falls back to office sit (test_asa_work.gd)
+	# office sleep still falls back to default; office work uses the shipped work_* clips (P1-01, pending user approval to merge).
 	for f in ["E", "S", "W", "N"]:
 		var sl = ss.clip("OFFICE", "sleep", f)
 		t.check(not sl.is_empty() and sl["state"] == "sleep" and sl == ss.clip("DEFAULT", "sleep", f), "office sleep_%s -> default sleep clip" % f)
-		t.check(ss.exact_clip("OFFICE", "work", f).is_empty() and ss.clip("OFFICE", "work", f) == ss.clip("OFFICE", "sit", f), "office work_%s falls back to the office sit clip" % f)
+		var wk = ss.exact_clip("OFFICE", "work", f)
+		t.check(not wk.is_empty() and wk["state"] == "work" and int(wk.get("fps", 0)) == 8 and is_equal_approx(float(wk.get("workOffsetTiles", 0)), 0.4), "office work_%s is the shipped 8fps / 0.4-offset clip: %s" % [f, str(wk.get("file", ""))])
 	t.check(pajama.keys().size() == 8 and office.keys().size() == 8, "pajama and office each have 8 idle/walk strips")
 	for tex in office.keys():
 		t.check(not pajama.has(tex), "office idle/walk strips are distinct from pajama")

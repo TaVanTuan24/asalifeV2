@@ -498,6 +498,86 @@
                     72,
                     128
                 ]
+            },
+            "work_E": {
+                "file": "asa_office_work_E_4f_144_v2.webp",
+                "frames": 4,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "workOffsetTiles": 0.4,
+                "depth": {
+                    "after": [
+                        "chair",
+                        "desk"
+                    ]
+                },
+                "furniture": "chair_desk_lavender",
+                "note": "laptop is drawn in the sprite (on the desk top at the desk edge); the engine hides any laptop item on the desk tile in front; v2 typing: KA,K0,KB,K0 (each hand lifted 2-3 px in turn, whole hand)"
+            },
+            "work_S": {
+                "file": "asa_office_work_S_4f_144_v2.webp",
+                "frames": 4,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "workOffsetTiles": 0.4,
+                "depth": {
+                    "after": [
+                        "chair",
+                        "desk"
+                    ]
+                },
+                "furniture": "chair_desk_lavender",
+                "note": "laptop is drawn in the sprite (on the desk top at the desk edge); the engine hides any laptop item on the desk tile in front; v2 typing: KA,K0,KB,K0 (each hand lifted 2-3 px in turn, whole hand)"
+            },
+            "work_W": {
+                "file": "asa_office_work_W_4f_144_v2.webp",
+                "frames": 4,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "workOffsetTiles": 0.4,
+                "depth": {
+                    "after": [
+                        "desk"
+                    ],
+                    "before": [
+                        "chair"
+                    ]
+                },
+                "furniture": "chair_desk_lavender",
+                "note": "laptop is drawn in the sprite (on the desk top at the desk edge); the engine hides any laptop item on the desk tile in front; v2 typing: KA,K0,KB,K0 (each hand lifted 2-3 px in turn, whole hand)"
+            },
+            "work_N": {
+                "file": "asa_office_work_N_4f_144_v2.webp",
+                "frames": 4,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "workOffsetTiles": 0.4,
+                "depth": {
+                    "after": [
+                        "desk"
+                    ],
+                    "before": [
+                        "chair"
+                    ]
+                },
+                "furniture": "chair_desk_lavender",
+                "note": "laptop is drawn in the sprite (on the desk top at the desk edge); the engine hides any laptop item on the desk tile in front; v2 typing: KA,K0,KB,K0 (each hand lifted 2-3 px in turn, whole hand)"
             }
         }
     },
