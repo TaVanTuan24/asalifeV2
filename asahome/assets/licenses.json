@@ -716,7 +716,7 @@
    "assetId": "door_pastel_wood",
    "kind": "fixture",
    "sourceId": "asalife-own-painted-ai",
-   "originalAsset": "GenerateImage painted isometric (style B), r0 and r1 prompted separately",
+   "originalAsset": "GenerateImage painted isometric (style B), r0 and r1 prompted separately; r1 repainted vc19 to match r0's panel layout",
    "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/feature/asahome",
    "author": "AsaLife project (AI-generated, owned by project)",
    "license": "CC0-1.0",

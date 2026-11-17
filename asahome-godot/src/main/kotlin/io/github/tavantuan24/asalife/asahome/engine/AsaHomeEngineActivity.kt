@@ -31,12 +31,16 @@ class AsaHomeEngineActivity : GodotActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var killAfterDestroy = false
     private var lifecycleSeq = 0L
+    private var tracing = true   // until the first scene.load reached the engine
 
     private val replies = Messenger(
         object : Handler(Looper.getMainLooper()) {
             override fun handleMessage(msg: Message) {
                 if (msg.what == BridgeIpc.MSG_ENVELOPE) {
-                    BridgeIpc.jsonOf(msg)?.let { json -> plugin?.postToEngine(json) }
+                    BridgeIpc.jsonOf(msg)?.let { json ->
+                        if (tracing) traceType("host", json)
+                        plugin?.postToEngine(json)
+                    }
                 }
             }
         },
@@ -52,6 +56,7 @@ class AsaHomeEngineActivity : GodotActivity() {
                 host = null
                 return
             }
+            AsaHomeEntryTrace.mark("host_connected")
             while (outbox.isNotEmpty()) deliver(outbox.removeFirst())
         }
 
@@ -61,8 +66,21 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        AsaHomeEntryTrace.begin(intent?.getLongExtra(AsaHomeEntryTrace.EXTRA_TAP_ELAPSED, 0L) ?: 0L)
+        AsaHomeEntryTrace.mark("activity_create")
+        // vc19: bind before Godot's own onCreate so the main-process host connects while the engine
+        // initialises (messages sent before the connection are queued in [outbox] as before).
         bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
+        super.onCreate(savedInstanceState)
+        AsaHomeEntryTrace.mark("godot_created")
+    }
+
+    private fun traceType(from: String, json: String) {
+        val type = AsaHomeEntryTrace.typeOf(json) ?: return
+        if (type == "engine.ready" || type == "host.hello" || type == "scene.load" || type == "engine.scene_loaded") {
+            AsaHomeEntryTrace.mark("$from:$type")
+        }
+        if (type == "engine.scene_loaded") tracing = false
     }
 
     // Contract §4 app.lifecycle: the host side of the engine process tells the engine to pause its
@@ -108,6 +126,7 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     private fun deliver(json: String) {
+        if (tracing) traceType("engine", json)
         val target = host
         if (target == null) {
             if (outbox.size < MAX_QUEUED) outbox.addLast(json)
@@ -147,5 +166,6 @@ class AsaHomeEngineActivity : GodotActivity() {
         private const val MAX_QUEUED = 64
 
         fun intent(context: Context): Intent = Intent(context, AsaHomeEngineActivity::class.java)
+            .putExtra(AsaHomeEntryTrace.EXTRA_TAP_ELAPSED, android.os.SystemClock.elapsedRealtime())
     }
 }

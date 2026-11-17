@@ -34,12 +34,23 @@ var entry_cover: EntryCover = null  # room-coloured cover until the first scene 
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
+var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
+
+## Entry profiling (vc19): a handful of timestamped lines on the first entry only, so a device
+## logcat (tag "godot") shows where the engine side spends the time. ms since engine start.
+func entry_mark(what: String) -> void:
+	if _entry_marks >= 12:
+		return
+	_entry_marks += 1
+	print("ASAHOME_ENTRY %s t=%d ms" % [what, Time.get_ticks_msec()])
 
 func _ready() -> void:
+	entry_mark("ready")
 	_frame_ms.resize(300)
 	room.camera = camera
 	camera.room = room
 	room.assets.load_manifest()
+	entry_mark("manifest")
 	camera.fit_to(Iso.room_bounds(room.size))
 	editor = FurnitureEditor.new()
 	room.editor_overlay.add_child(editor)
@@ -60,6 +71,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	entry_mark("asa")
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
 	client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_READY, {
@@ -67,6 +79,7 @@ func _ready() -> void:
 		"engineVersion": Engine.get_version_info()["string"],
 		"platformBridge": on_android,
 	}))
+	entry_mark("engine_ready_sent")
 
 ## Entry point for every decoded host envelope (also used directly by tests).
 func handle_message(env: Dictionary) -> void:
@@ -78,6 +91,7 @@ func handle_message(env: Dictionary) -> void:
 		"host.ping":
 			pass  # answered by BridgeClient
 		"host.hello":
+			entry_mark("hello_received")
 			hello = p
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
@@ -103,13 +117,17 @@ func handle_message(env: Dictionary) -> void:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
 func _on_scene_load(env: Dictionary) -> void:
+	entry_mark("scene_load_received")
 	var res := state.apply_load(env["payload"])
 	if res != HomeSceneState.OK_:
 		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
 		return
 	room.rebuild(state)
+	entry_mark("scene_built")
 	_take_coins(env["payload"])
 	entry_cover.reveal()
+	if _entry_marks < 12:
+		RenderingServer.frame_post_draw.connect(func(): entry_mark("first_room_frame"), CONNECT_ONE_SHOT)
 	client.send(BridgeProtocol.make("engine.scene_loaded", {"houseId": state.house_id, "revision": state.revision}, env["id"]))
 	room.scene_loaded.emit(state.house_id, state.revision)
 	room.layout_changed.emit()

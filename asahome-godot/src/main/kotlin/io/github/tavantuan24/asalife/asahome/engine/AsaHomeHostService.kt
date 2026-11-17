@@ -58,7 +58,12 @@ class AsaHomeHostService : Service() {
             is DecodeResult.Ok -> scope.launch {
                 ordered.withLock {
                     Log.i(TAG, "engine -> ${decoded.envelope.type}")
-                    handler.onEngineMessage(decoded.envelope).forEach { send(it) }
+                    val t0 = android.os.SystemClock.elapsedRealtime()
+                    val replies = handler.onEngineMessage(decoded.envelope)
+                    if (decoded.envelope.type == "engine.ready") {
+                        Log.i(AsaHomeEntryTrace.TAG, "host built ${replies.map { it.type }} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+                    }
+                    replies.forEach { send(it) }
                 }
             }
         }
