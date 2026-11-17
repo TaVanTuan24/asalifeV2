@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 16:57 (UTC+7), vc21 Wave 4 follow-up: read visibility, style panel, pajama poses, PCK, androidApp unit tests. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-17 17:26 (UTC+7), vc21 office desk-work pose (engine, no art) and PCK. No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -118,6 +118,7 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V21-18 | P4 pajama sit/read/sleep art (approved 2026-11-17 16:38 +07) integrated from `asa_sheets_p4_v3.json`. Pajama uses its own pose clips; office still falls back to default. Art nits (L-sofa, bunk, footboards) checked in pajama. Ledger 119 rows (71 sprites + 48 Asa sheets). | DONE (box) | `test_asa_outfit.gd`, `vc21_pajama_{sit,read,sleep}_*.png` |
 | V21-19 | PCK re-exported (5,334,716 bytes, sha256 `cd835edb…23986628`). Pack contains `furniture_overlays_b`, pajama sit/read/sleep strips, `room_shop.gd`, `asa_speech.gd`, `room_ambient.gd`, updated `asa_character.gd` / `room_hud.gd`. Tests are not packed. Engine 693/0 and BRIDGE 0 at export. | DONE | `asahome-godot/src/main/assets/asahome/asahome.pck` |
 | V21-20 | `:androidApp:testDebugUnitTest` in 7 batches, skipping 12 Alarm* classes (known OOM). **73 classes, 380 / 0** (0 errors, 0 skipped methods). All batches BUILD SUCCESSFUL. Kotlin AsaHome host tests remain **102 / 0**. Door-to-door walking was evaluated and skipped (no door graph; SWITCH_ROOM already works from HUD chips). | DONE | `/tmp/vc21_android_logs/`, `/tmp/vc21_android_xml/` |
+| V21-21 | Engine-only office desk-work pose (`work`): chair + Asa shift `workOffsetTiles` toward an adjacent desk (visual only), explicit E/S and W/N depth vs that chair/desk, hide laptop on the faced desk, WORK-block routine with sit fallback. No art shipped; work clips fall back to office/default sit. Testable via a test-only placeholder strip. PCK re-exported (5,343,412 bytes, sha256 `9a9bbb4c…63a57754`). Engine **756 / 0**, bridge 0. | DONE (box) | `test_asa_work.gd`, `asa_work.gd`, `asahome.pck` |
 
 ## Not done / open
 
