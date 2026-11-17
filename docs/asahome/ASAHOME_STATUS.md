@@ -40,6 +40,17 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | F1-04 | Asa walk speed 2.2 → 1.2 tiles/s (user decision) | DONE | `asa_character.gd`, sprite spec §1.2/§2.2 |
 | F1-05 | Asa preview sprites behind a debug toggle | NOT DONE (skipped; art direction changing, separate pilot) | |
 
+## vc17 (2026-11-17, user approval t262: painted art + anime Asa)
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| V17-01 | Merge `agent/02c-painted` @843d9d4 (50 painted furniture, 12 styles, 5 house thumbs, manifest/licenses) | DONE, no conflicts (branched from 07059ad) | `cd235b6`; `validate_manifest.py` PASS; parity/catalog tests PASS |
+| V17-02 | Approved Asa sprites: idle 6f (v3) + walk v2 8f, E/S/W/N, own strip per facing (no mirroring), 10 fps = 0.12 tile/frame at 1.2 tiles/s | DONE | `asahome/assets/asa/`, `test_asa_art.gd` |
+| V17-03 | sit / sleep / read have no art yet: Asa shows the idle strip of her facing at the interaction spot | KNOWN GAP (art pack 2 pending) | `AsaSpriteSet.clip` fallback |
+| V17-04 | pajama / office outfits: no art, fall back to default | KNOWN GAP | |
+| V17-05 | Asa licenses recorded as project-owned (`licenses.json` source `asalife-own-asa-art`, hand-written section in LICENSES.md; `build_licenses.py` does not generate it yet) | DONE | |
+| V17-06 | Device test of vc17 on POCO F5 | BLOCKED on user | |
+
 ## Not done / open
 
 | ID | Item | State |
