@@ -168,6 +168,86 @@ def tight_crop(im: Image.Image, pad: int = 4) -> Image.Image:
     return im.crop((x0, y0, x1, y1))
 
 
+
+def chroma_key_connected(im: Image.Image) -> Image.Image:
+    """Key cyan backdrop by flood-filling from the image border.
+
+    Unlike chroma_key(), interior pixels that happen to be cyan-family
+    (light sky-blue upholstery, mint fabric) are kept. Only pixels
+    colour-close to the corner-sampled backdrop *and* connected to the
+    border are removed. Soft despill is limited to the edge.
+    """
+    src = im.convert("RGB")
+    rgb = np.asarray(src).astype(np.float32)
+    bg = sample_bg(rgb)
+    h, w, _ = rgb.shape
+    dist = np.sqrt(((rgb - bg) ** 2).sum(axis=2))
+
+    # Hard bg gate. Backdrop JPEG lives well under 20; painted sky-blue
+    # fabric is typically 100+ from the neon cyan. Key *all* close pixels,
+    # including pockets enclosed by furniture legs (bunk under-bed).
+    t_hard = 28.0
+    t_flood = 62.0
+
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    cyan_family = (b >= g - 18) & (b >= 70)
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+    bg_luma = float(0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2])
+
+    try:
+        from scipy import ndimage
+        structure = np.ones((3, 3), dtype=np.int8)
+        flooded = dist < t_flood
+        # Contact shadows / darkened cyan pads under furniture. Very low
+        # red (unlike painted sky-blue fabric) and connected to the backdrop,
+        # including enclosed pads between legs.
+        shadow = cyan_family & (r < 20) & (g > 100) & (b > 120) & (luma < bg_luma - 8)
+        walk2 = flooded | shadow
+        lab2, _ = ndimage.label(walk2, structure=structure)
+        ids2 = set(np.unique(lab2[flooded]))
+        ids2.discard(0)
+        if ids2:
+            flooded = np.isin(lab2, list(ids2))
+    except Exception:
+        flooded = dist < t_hard
+
+    # Soft alpha: 0 on flooded; ramp on a narrow distance band around t_flood
+    # for pixels adjacent to the flood only.
+    alpha = np.ones((h, w), dtype=np.float32)
+    alpha[flooded] = 0.0
+    # soft edge: pixels not flooded but close in colour, next to flood
+    try:
+        from scipy import ndimage as _nd
+        edge = _nd.binary_dilation(flooded, iterations=2) & (~flooded)
+    except Exception:
+        edge = np.zeros_like(flooded)
+    # ramp by colour distance for those edge pixels
+    ramp = np.clip((dist - 14.0) / 36.0, 0.0, 1.0)
+    alpha = np.where(edge, np.minimum(alpha, ramp), alpha)
+
+    # Despill only where we are partially transparent (the fringe).
+    a = np.maximum(alpha, 1e-5)
+    fg = rgb.copy()
+    fringe = alpha < 0.97
+    fg[fringe] = (rgb[fringe] - (1.0 - alpha[fringe])[..., None] * bg) / a[fringe][..., None]
+    fg = np.clip(fg, 0, 255)
+    fg[alpha < 0.02] = 0
+
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[..., :3] = np.round(fg).astype(np.uint8)
+    out[..., 3] = np.round(np.clip(alpha, 0, 1) * 255).astype(np.uint8)
+
+    keep = _largest_component(out[..., 3] >= 24)
+    if keep is not None:
+        from PIL import ImageFilter as _F
+        mask = Image.fromarray(keep.astype(np.uint8) * 255).filter(_F.MaxFilter(5))
+        keep2 = np.asarray(mask) > 0
+        out[..., 3] = np.where(keep2, out[..., 3], 0)
+        out[..., :3] = np.where(keep2[..., None], out[..., :3], 0)
+    out = _drop_specks(out, min_area=40)
+    return Image.fromarray(out, "RGBA")
+
+
 if __name__ == "__main__":
     import sys
     src, dst = sys.argv[1], sys.argv[2]

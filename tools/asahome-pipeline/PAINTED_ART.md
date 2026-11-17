@@ -101,3 +101,26 @@ Validator + `test_pipeline.py` pass. Python catalog↔manifest check: 50 ids, na
 - Floor: faint diamond-tile repetition is inherent to one 128×64 sprite.
 - Gouache is subtle; the look is still closer to clean digital painting than loose gouache.
 - 44 catalogue items, the other floor/wall styles, and house thumbnails are still Kenney / procedural. Not started in this pass.
+
+## Batch 1 (t262u continuation, 2026-11-17)
+
+Ten more catalogue items (all four yaws, mask 15) packed to
+`asahome_furniture_painted_b.webp` (2048×740). Catalog `nameVi`, footprints,
+rotations, layers, spots, and walkable flags were not changed. A new
+`chroma_key_connected` path keys only backdrop-connected (and enclosed)
+cyan, so sky-blue upholstery is not despilled to magenta.
+
+| id | notes |
+|---|---|
+| bed_single_mint / bed_double_lavender | r0/r1 show the head and pillows; r2/r3 show the back of the headboard (180°). Mint r0 has a more open foot than r2's solid footboard. |
+| bed_bunk_sky | r0/r1 have a near-side ladder (r0 also has an arched top rail). r2 is a long-side 180° with the back of the headboard on the right (not a short-end stand-in). r3 has slatted rails and no ladder; pillows still read on the right, so it is a weaker 180° than the single/double beds. |
+| sofa_pink / sofa_mint | Clean front (r0/r1) and back (r2/r3) pair. |
+| sofa_long_lavender | Chaise kept on all four yaws. r3 is a back/chaise view (an earlier equal-arm corner drawing was rejected). |
+| sofa_corner_peach | r1 is the most distinct L / chaise angle. r0, r2 and r3 are similar “looking into the L” views from slightly different yaws. |
+| armchair_peach | Front r0/r1, back r2/r3. |
+| armchair_relax_sky | Re-keyed with the connected keyer (the default excess-cyan key turned r0/r2/r3 magenta). r0 is a slightly deeper/more saturated blue than r1–r3. |
+| chair_cushion_pink | r2 is more of a front three-quarter than a true back view. |
+
+Validator + `test_pipeline.py` pass. Contact sheet:
+`/workspace/asahome-painted/preview/contact_sheet_batch1.png`.
+34 furniture items, 10 styles and 5 house thumbnails remain.
