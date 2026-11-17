@@ -142,3 +142,16 @@ Batch 2 (10 items) packed to `asahome_furniture_painted_c.webp` (2048×416). Hon
 | cabinet_tv | r1 has a door; r0 is all open cubbies. r2/r3 are solid backs. |
 
 Validator + `test_pipeline.py` pass. Contact sheets under `/workspace/asahome-painted/preview/`. 24 furniture items, 10 styles and 5 house thumbs remain.
+
+## Batch 3 (t262u continuation, 2026-11-17)
+
+Eleven items packed to `asahome_furniture_painted_d.webp` (2048×396). `place_on_wall` added for WALL mask-3 items (r0 = y==0 back wall, mount on the left, P just left of the sprite; r1 = x==0 wall, mount on the right). Floor/table lamps and both small plants honestly alias all four yaws (Kenney pixels were identical). Catalog nameVi / footprints / surfaceHeightPx / layers / spots untouched. Validator + `test_pipeline.py` pass.
+
+| id | notes |
+|---|---|
+| kitchen_fridge | r0/r1 doors with freezer seam and handle; r2/r3 are plain backs with a warm-gray service panel. |
+| kitchen_stove | r0/r1 oven door + gas grate; r3 is a matching back with the backsplash on the near-right. r2 is a valid back but the grate is a simpler 4-cross and has no knobs. |
+| kitchen_cabinet | Drawer+door fronts; solid backs. Surface height left at the Kenney 58.8. |
+| kitchen_sink | r1 has a bar handle while r0 uses a round knob. |
+| coffee_machine | Four yaws. r2 tray is wood-slatted rather than the gray grate of r0/r1; r3 is a slightly more front-like 270°. |
+| lamp_wall | Folded cream paper sconce, r0/r1 only. |

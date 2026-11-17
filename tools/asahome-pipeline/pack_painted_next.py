@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack painted batches (rebuild batch 1 onto painted_b, pack batch 2 onto painted_c)."""
+"""Pack painted batches onto furniture_painted_b/c/d atlases."""
 from __future__ import annotations
 
 import json, subprocess, sys
@@ -73,6 +73,98 @@ BATCH2 = {
         "license_name": "Kệ TV (hand-painted)",
     },
 }
+
+
+
+BATCH3 = {
+    "kitchen_fridge": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 95, "max_h": 196},
+        "license_name": "Tủ lạnh (hand-painted)",
+    },
+    "kitchen_stove": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 100, "max_h": 128},
+        "license_name": "Bếp nấu (hand-painted)",
+    },
+    "kitchen_cabinet": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 100, "max_h": 120},
+        "license_name": "Tủ bếp (hand-painted)",
+    },
+    "kitchen_sink": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 100, "max_h": 136},
+        "license_name": "Bồn rửa (hand-painted)",
+    },
+    "coffee_machine": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 64, "max_h": 76},
+        "license_name": "Máy pha cà phê (hand-painted)",
+    },
+    "lamp_round_floor": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 40, "max_h": 196},
+        "alias": {0: 0, 1: 0, 2: 0, 3: 0},
+        "license_name": "Đèn cây tròn (hand-painted)",
+    },
+    "lamp_square_floor": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 36, "max_h": 196},
+        "alias": {0: 0, 1: 0, 2: 0, 3: 0},
+        "license_name": "Đèn cây vuông (hand-painted)",
+    },
+    "lamp_round_table": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 40, "max_h": 82},
+        "alias": {0: 0, 1: 0, 2: 0, 3: 0},
+        "license_name": "Đèn bàn (hand-painted)",
+    },
+    "lamp_wall": {
+        "footprint": (1, 1), "rotations": 3,
+        "place": {"mode": "wall", "max_w": 88, "max_h": 72, "gap": 6, "hang": 72},
+        "license_name": "Đèn tường (hand-painted)",
+    },
+    "plant_small_a": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 36, "max_h": 58},
+        "alias": {0: 0, 1: 0, 2: 0, 3: 0},
+        "license_name": "Chậu cây nhỏ (hand-painted)",
+    },
+    "plant_small_b": {
+        "footprint": (1, 1), "rotations": 15,
+        "place": {"mode": "base", "base_w": 36, "max_h": 54},
+        "alias": {0: 0, 1: 0, 2: 0, 3: 0},
+        "license_name": "Chậu sen đá (hand-painted)",
+    },
+}
+
+
+
+def place_on_wall(im: Image.Image, r: int, cfg: dict) -> tuple[Image.Image, list[float]]:
+    """Scale a wall sconce and set an ADR-014 anchor.
+
+    Position is still P(pos) (top of the origin floor tile). r0 hangs on the
+    y==0 back wall (mount on the left of the sprite, P just left of it);
+    r1 hangs on the x==0 wall (mount on the right, P just right of it).
+    `hang` is how many pixels the mount sits above P, matching Kenney (~71).
+    """
+    im = pk.tight_crop(im, pad=2)
+    max_w, max_h = cfg.get("max_w", 88), cfg.get("max_h", 72)
+    scale = min(max_w / max(1, im.width), max_h / max(1, im.height))
+    spr = im.resize((max(1, int(round(im.width * scale))),
+                     max(1, int(round(im.height * scale)))), Image.Resampling.LANCZOS)
+    spr = pilot.apply_gouache(spr, 0.10)
+    gap = float(cfg.get("gap", 6))
+    hang = float(cfg.get("hang", 72))
+    # Use mid-shade as the mount height reference.
+    mount_y = spr.height * 0.45
+    if r == 0:
+        ax = -gap
+    else:
+        ax = spr.width + gap
+    ay = mount_y + hang
+    return spr, [round(ax, 1), round(ay, 1)]
 
 
 def load_source(fid: str, r: int, meta: dict) -> Image.Image:
@@ -190,7 +282,10 @@ def pack_items(items: dict, atlas_key: str, atlas_file: str, title: str, sheet_n
                 placed, anc = cache[key]
             else:
                 im = load_source(fid, r, meta)
-                placed, anc = pilot.place_on_footprint(im, fw, fh, meta["place"])
+                if meta["place"].get("mode") == "wall":
+                    placed, anc = place_on_wall(im, r, meta["place"])
+                else:
+                    placed, anc = pilot.place_on_footprint(im, fw, fh, meta["place"])
                 cache[key] = (placed, anc)
             placed.save(PLACED / f"{fid}_r{r}.png")
             frames[fid][r] = (placed, anc)
