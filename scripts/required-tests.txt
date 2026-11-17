@@ -905,3 +905,4 @@ app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringInit_do
 app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringSystemVoiceHandoff_doesNotEnqueue
 app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|stop_duringFallbackHandoff_doesNotEnqueue
 app io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayerTest|concurrentWrites_oneWriterAtATime_andStopReturnsBeforeDrain
+app io.github.tavantuan24.asalife.tts.AndroidSpeechEngineTest|rejectedRetiredSpeech_doesNotSuppressReplacement

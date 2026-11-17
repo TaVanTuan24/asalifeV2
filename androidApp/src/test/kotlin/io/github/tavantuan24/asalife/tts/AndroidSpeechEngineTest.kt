@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -66,6 +67,69 @@ class AndroidSpeechEngineTest {
     @Test
     fun stop_duringFallbackHandoff_doesNotEnqueue() {
         assertStopDuringHandoffDropsUtterance(ami = true)
+    }
+
+    @Test
+    fun rejectedRetiredSpeech_doesNotSuppressReplacement() {
+        val retiredEntered = CountDownLatch(1)
+        val releaseRetired = CountDownLatch(1)
+        val opened = CountDownLatch(1)
+        val context = RuntimeEnvironment.getApplication()
+        val tts = TextToSpeech(context, TextToSpeech.OnInitListener { })
+        lateinit var listener: TextToSpeech.OnInitListener
+        val engine = AndroidSpeechEngine(context) { _, ready ->
+            listener = ready
+            opened.countDown()
+            tts
+        }
+        val system = object : SpeechEngine {
+            override suspend fun speak(text: String): SpeechResult {
+                if (text == "Xin chào") {
+                    retiredEntered.countDown()
+                    if (!releaseRetired.await(3, TimeUnit.SECONDS)) error("retired handoff not released")
+                }
+                return engine.speak(text)
+            }
+
+            override fun stop() {
+                engine.stop()
+            }
+        }
+        val selector = SelectingSpeechEngine(
+            system = system,
+            player = object : PcmPlayer {
+                override fun write(samples: FloatArray, sampleRate: Int) = Unit
+                override fun stop() = Unit
+            },
+            voice = { AmiVoiceChoice.AMI },
+            packReady = { true },
+            synthesize = { _, _ -> error("onnx") },
+        )
+        try {
+            runBlocking {
+                var retiredResult: SpeechResult? = null
+                val retired = launch(Dispatchers.Default) {
+                    retiredResult = selector.speak("Xin chào")
+                }
+                assertTrue(retiredEntered.await(3, TimeUnit.SECONDS), "retired speech did not reach the handoff")
+                selector.stop()
+                var replacementResult: SpeechResult? = null
+                val replacement = launch(Dispatchers.Default) {
+                    replacementResult = selector.speak("Tiếp")
+                }
+                assertTrue(opened.await(3, TimeUnit.SECONDS), "replacement did not reach pending init")
+                releaseRetired.countDown()
+                val retiredFinished = withTimeoutOrNull(3_000) { retired.join() }
+                listener.onInit(TextToSpeech.SUCCESS)
+                if (retiredFinished == null) retired.join()
+                replacement.join()
+                assertEquals(SpeechResult.Success, retiredResult)
+                assertEquals(SpeechResult.Success, replacementResult)
+                assertEquals(listOf("Tiếp"), shadowOf(tts).spokenTextList)
+            }
+        } finally {
+            releaseRetired.countDown()
+        }
     }
 
     private fun assertStopDuringHandoffDropsUtterance(ami: Boolean) {

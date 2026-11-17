@@ -54,9 +54,12 @@ class AndroidSpeechEngine internal constructor(
     override suspend fun speak(text: String): SpeechResult {
         val spoken = text.trim()
         if (spoken.isEmpty()) return SpeechResult.Failure("empty")
-        // Taken before init. Stop may already have returned, or it may land before enqueue.
         val stillAdmitted = SpeechAdmission.take()
-        val mine = synchronized(lock) { ++speechEpoch }
+        // Claim an epoch only if this utterance is still admitted. A rejected handoff must not
+        // retire the replacement that already claimed the current epoch while init is pending.
+        val mine = synchronized(lock) {
+            if (stillAdmitted()) ++speechEpoch else null
+        } ?: return SpeechResult.Success
         val tts = engine()
         val status = try {
             withTimeoutOrNull(4_000) { ready.await() }
