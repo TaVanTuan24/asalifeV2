@@ -236,10 +236,15 @@ def write_registry() -> None:
                 "feet": feet,
                 "beret": name.endswith("_beret"),
                 "flags": flags,
+                "columns": int(anim.get("grid_columns") or anim["frames"]),
+                "timeline": [(int(cell), int(ms)) for cell, ms in anim.get("timeline_ms", [])],
             }
         )
-    if len(strips) != 36:
-        raise SystemExit(f"expected 36 strips, found {len(strips)}")
+        timeline = strips[-1]["timeline"]
+        if any(cell < 0 or cell >= int(anim["frames"]) or ms <= 0 for cell, ms in timeline):
+            raise SystemExit(f"{name} timeline points outside its {anim['frames']} cells")
+    if len(strips) != 48:
+        raise SystemExit(f"expected 48 strips, found {len(strips)}")
     body = []
     body.append("package io.github.tavantuan24.asalife.art")
     body.append("")
@@ -248,7 +253,7 @@ def write_registry() -> None:
     body.append("")
     body.append("enum class AsaOutfitId { DEFAULT, PAJAMA, OFFICE }")
     body.append("")
-    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK }")
+    body.append("enum class AsaStripState { IDLE, BLINK, TALKING, WAVE, CELEBRATE, WALK, SLEEPY, TYPING, EATING, SLEEPING, NAP, DRINKING, DRAG, LAND }")
     body.append("")
     body.append("data class SpriteStrip(")
     body.append("    val id: String,")
@@ -261,6 +266,11 @@ def write_registry() -> None:
     body.append("    val feetBaselineY: Int,")
     body.append("    val beret: Boolean,")
     body.append("    val glassesVisible: List<Boolean>,")
+    body.append("    /** Cells per row. Strips without a timeline are one row. */")
+    body.append("    val columns: Int = frames,")
+    body.append("    /** Play order as cell indices, each with its own duration. Empty plays every cell at [fps]. */")
+    body.append("    val timelineCells: List<Int> = emptyList(),")
+    body.append("    val timelineMs: List<Int> = emptyList(),")
     body.append(")")
     body.append("")
     body.append("object AsaSpriteRegistry {")
@@ -276,6 +286,27 @@ def write_registry() -> None:
     body.append("    val strips: List<SpriteStrip> = listOf(")
     for strip in strips:
         flags = kotlin_bools(strip["flags"])
+        if strip["timeline"]:
+            cells = ", ".join(str(cell) for cell, _ms in strip["timeline"])
+            durations = ", ".join(str(ms) for _cell, ms in strip["timeline"])
+            body.append(
+                "        SpriteStrip(\"{id}\", \"{resource}\", {frames}, {width}, {height}, {fps}, {loop}, {feet}, {beret}, {flags}, {columns}, listOf({cells}), listOf({durations})),".format(
+                    id=strip["id"],
+                    resource=strip["resource"],
+                    frames=strip["frames"],
+                    width=strip["width"],
+                    height=strip["height"],
+                    fps=strip["fps"],
+                    loop="true" if strip["loop"] else "false",
+                    feet=strip["feet"],
+                    beret="true" if strip["beret"] else "false",
+                    flags=flags,
+                    columns=strip["columns"],
+                    cells=cells,
+                    durations=durations,
+                )
+            )
+            continue
         body.append(
             "        SpriteStrip(\"{id}\", \"{resource}\", {frames}, {width}, {height}, {fps}, {loop}, {feet}, {beret}, {flags}),".format(
                 id=strip["id"],
@@ -294,14 +325,18 @@ def write_registry() -> None:
     body.append("")
     body.append("    private val byId = strips.associateBy { it.id }")
     body.append("")
+    body.append("    /**")
+    body.append("     * A beret request falls back to the plain strip when the pack has no beret")
+    body.append("     * variant (the approved floating schedule motions are drawn without one).")
+    body.append("     */")
     body.append("    fun strip(outfit: AsaOutfitId, state: AsaStripState, beret: Boolean): SpriteStrip {")
     body.append("        val id = buildString {")
     body.append("            append(\"chibi_\")")
     body.append("            append(outfit.name.lowercase())")
     body.append("            append('_')")
     body.append("            append(state.name.lowercase())")
-    body.append("            if (beret) append(\"_beret\")")
     body.append("        }")
+    body.append("        if (beret) byId[id + \"_beret\"]?.let { return it }")
     body.append("        return byId.getValue(id)")
     body.append("    }")
     body.append("")

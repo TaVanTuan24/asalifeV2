@@ -27,6 +27,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleInsets
 import io.github.tavantuan24.asalife.domain.overlay.BubblePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleScreen
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaBubble
 import kotlin.math.roundToInt
@@ -37,6 +38,7 @@ class BubbleUiController {
     var panelOpen by mutableStateOf(false)
     var line by mutableStateOf<DialogueLineId?>(null)
     var motionAllowed by mutableStateOf(true)
+    var appearance by mutableStateOf<FloatingAsaAppearance?>(null)
 }
 
 class OverlayWindowHost(
@@ -291,6 +293,7 @@ class OverlayWindowHost(
                 onDragEnd = ::finishDrag,
                 onAction = onAction,
                 onGreetingFinished = { ui.line = null },
+                appearance = ui.appearance,
                 onClosePanel = { ui.panelOpen = false },
             )
         }

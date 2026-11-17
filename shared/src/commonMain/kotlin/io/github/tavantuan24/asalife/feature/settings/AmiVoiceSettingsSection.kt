@@ -35,6 +35,7 @@ import io.github.tavantuan24.asalife.resources.ami_error_hash
 import io.github.tavantuan24.asalife.resources.ami_error_html
 import io.github.tavantuan24.asalife.resources.ami_error_network
 import io.github.tavantuan24.asalife.resources.ami_error_space
+import io.github.tavantuan24.asalife.resources.ami_error_storage
 import io.github.tavantuan24.asalife.resources.ami_error_wifi
 import io.github.tavantuan24.asalife.resources.ami_fast_delete
 import io.github.tavantuan24.asalife.resources.ami_fast_download
@@ -288,19 +289,6 @@ private fun AmiQualityChooser(
         style = MaterialTheme.typography.bodySmall,
     )
     if (state.quality != AmiVoiceQuality.FAST) return
-    if (fast.ready) {
-        AsaStatusMessage(
-            text = stringResource(Res.string.ami_quality_fast_ready),
-            tone = AsaMessageTone.Success,
-            modifier = Modifier.testTag("settings_ami_fast_ready"),
-        )
-        AsaTextButton(
-            label = stringResource(Res.string.ami_fast_delete),
-            onClick = onFastDelete,
-            modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_delete"),
-        )
-        return
-    }
     val busy = fast.phase == AmiDownloadPhase.DOWNLOADING || fast.phase == AmiDownloadPhase.VERIFYING
     if (busy) {
         val fraction = if (fast.bytesTotal <= 0L) 0f else (fast.bytesDone.toFloat() / fast.bytesTotal.toFloat()).coerceIn(0f, 1f)
@@ -317,6 +305,39 @@ private fun AmiQualityChooser(
             modifier = Modifier.testTag("settings_ami_fast_progress_label"),
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+    if (fast.ready) {
+        AsaStatusMessage(
+            text = stringResource(Res.string.ami_quality_fast_ready),
+            tone = AsaMessageTone.Success,
+            modifier = Modifier.testTag("settings_ami_fast_ready"),
+        )
+        val problem = fast.problem
+        if (fast.phase == AmiDownloadPhase.FAILED && problem != null) {
+            AsaStatusMessage(
+                text = amiProblemText(problem, fast.approxMegabytes),
+                tone = AsaMessageTone.Error,
+                modifier = Modifier.testTag("settings_ami_fast_message"),
+            )
+            AsaSecondaryButton(
+                label = stringResource(Res.string.ami_fast_download),
+                onClick = onFastDownload,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
+            )
+        }
+        AsaTextButton(
+            label = stringResource(Res.string.ami_fast_delete),
+            onClick = onFastDelete,
+            modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_delete"),
+        )
+        if (busy) {
+            AsaTextButton(
+                label = stringResource(Res.string.ami_cancel),
+                onClick = onFastCancel,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_cancel"),
+            )
+        }
+        return
     }
     fast.problem?.let { problem ->
         AsaStatusMessage(
@@ -352,6 +373,7 @@ private fun amiProblemText(problem: AmiPackProblem, megabytes: Int): String = wh
     AmiPackProblem.SPACE -> stringResource(Res.string.ami_error_space, megabytes)
     AmiPackProblem.WIFI -> stringResource(Res.string.ami_error_wifi)
     AmiPackProblem.CORRUPT -> stringResource(Res.string.ami_error_corrupt)
+    AmiPackProblem.STORAGE -> stringResource(Res.string.ami_error_storage)
 }
 
 internal fun formatPackBytes(bytes: Long): String {

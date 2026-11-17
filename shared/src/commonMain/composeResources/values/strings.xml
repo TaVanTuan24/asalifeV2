@@ -673,6 +673,7 @@
     <string name="ami_error_space">Máy không đủ bộ nhớ trống. Cần khoảng %1$d MB.</string>
     <string name="ami_error_wifi">Đang bật chỉ tải bằng Wi-Fi. Hãy kết nối Wi-Fi hoặc tắt tùy chọn này.</string>
     <string name="ami_error_corrupt">Gói trên máy không đủ file. Asa dùng giọng hệ thống. Hãy xóa và tải lại.</string>
+    <string name="ami_error_storage">Chưa lưu được gói giọng. Kiểm tra dung lượng rồi thử lại.</string>
     <string name="ami_source">Nguồn gói (kiểm thử)</string>
     <string name="ami_source_hint">Để trống nếu dùng Google Drive</string>
     <string name="ami_license">Gói gồm VieNeu-TTS và MOSS Audio Tokenizer theo Apache-2.0. Không gắn watermark.</string>

@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.CompleteProfileApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
@@ -42,7 +41,7 @@ class ScheduleNavigationTest {
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
+        composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_grid_header_MONDAY").assertIsDisplayed()
@@ -60,7 +59,7 @@ class ScheduleNavigationTest {
 
     @Test fun back_closesTheScheduleEditorAndStaysInPlanner() {
         waitForTag("home_greeting")
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
+        composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_add_manual").performClick()
         waitForTag("schedule_editor_title")
@@ -86,7 +85,7 @@ class ScheduleNavigationTest {
     )
     fun largeText_keepsGridAndActionsAccessible() {
         waitForTag("home_greeting")
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().performClick()
+        composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_ai_fill").assertIsDisplayed()
@@ -97,9 +96,13 @@ class ScheduleNavigationTest {
         val deadline = System.nanoTime() + 15_000_000_000L
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            composeRule.waitForIdle()
+            try {
+                composeRule.waitForIdle()
+            } catch (_: androidx.test.espresso.AppNotIdleException) {
+            }
             if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
         }
-        error("Missing tag $tag")
+        val route = composeRule.activity.navController?.currentDestination?.route
+        error("Missing tag $tag (route=$route)")
     }
 }

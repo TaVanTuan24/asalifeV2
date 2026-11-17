@@ -39,6 +39,7 @@ enum class AmiPackProblem {
     SPACE,
     WIFI,
     CORRUPT,
+    STORAGE,
 }
 
 data class AmiVoiceUiState(

@@ -47,7 +47,11 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     val deadline = System.nanoTime() + timeoutMs * 1_000_000L
     while (System.nanoTime() < deadline) {
         ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-        waitForIdle()
+        // Cold start can spend Espresso's whole budget draining the first frames.
+        try {
+            waitForIdle()
+        } catch (_: androidx.test.espresso.AppNotIdleException) {
+        }
         if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return true
     }
     return false
@@ -58,7 +62,9 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     if (onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isEmpty()) wp4GoHome()
     wp4IdleUntil("home_greeting")
     repeat(3) {
-        if (onAllNodesWithTag(entry).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag(entry).performScrollTo().performClick()
+        if (onAllNodesWithTag(entry).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { onNodeWithTag(entry).performScrollTo().performClick() }
+        }
         if (wp4Appears(target, 7_000L)) return
     }
     error("Timed out waiting for " + target)

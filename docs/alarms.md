@@ -25,3 +25,13 @@ Before the first unlock, the next trigger is kept in device-protected storage. T
 The bundled chime is copied from the APK into device-protected storage, so the real alarm sound can play before the first unlock. `AlarmRingingActivity` is `directBootAware` and does not open Room or credential-encrypted storage while the device is locked.
 
 N7: the alarm label stays in credential storage. Before the first unlock, the notification and the ringing UI show only the time and the generic title “Báo thức”. They do not show the alarm label.
+
+## Reaching a ring when its notification is hidden
+
+With exact alarms allowed, the foreground service can still play when notifications are denied. The ring notification is then hidden, so dismiss and snooze have to happen on the ringing screen before the 10-minute timeout.
+
+`AlarmRingingNow` keeps every alarm the service is actually playing. A session is the alarm id plus the scheduled time of that occurrence. The label is not stored there, and this tracker is not written to disk, so before the first unlock the screen still shows only the time and “Báo thức”.
+
+Starting or updating one alarm does not drop the others. The current session is the one most recently started or updated, including when its scheduled time is earlier than another alarm that is still ringing. Clearing an occurrence removes only that id and scheduled time: a stop for an older occurrence cannot hide a newer one, and clearing the current session makes the previous one current. The service records a session when that alarm's playback starts, clears that occurrence when playback stops, and clears every session when the service is destroyed.
+
+The ringing screen also clears its own occurrence as soon as the user dismisses or snoozes, so returning to the app does not reopen a ring that already stopped. While Main is resumed it watches the current session. The open is posted after resume, then it checks that Main is still resumed and not finishing, and the same session is not opened twice during that resume. A ring already playing when the app opens, and a ring that starts while the app is already visible, both open the ringing screen. After Main stops, a new ring does not. Dismissing the newest of two rings leaves the earlier one current, so the next resume opens that ring's controls. Snooze, the wake reward, and the timeout are unchanged.
