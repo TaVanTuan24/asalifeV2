@@ -24,10 +24,19 @@ data class DailyQuest(
     val attempt: QuestAttempt,
     val claimedCount: Int,
     val earnedAmount: Long,
+    /** The user's own wording, shown instead of the generic title. Never sent to chat. */
+    val customTitle: String? = null,
 ) {
     val completedToday: Boolean get() = claimedCount > 0
     val limitReached: Boolean get() = claimedCount >= definition.dailyLimit
     val canComplete: Boolean get() = !limitReached && attempt.status == QuestStatus.AVAILABLE
+}
+
+object PersonalGoal {
+    const val QUEST_ID = "personal_goal"
+    const val MAX_LENGTH = 60
+
+    fun normalize(text: String): String = text.trim().replace(Regex("\\s+"), " ").take(MAX_LENGTH).trim()
 }
 
 object QuestStatus {
