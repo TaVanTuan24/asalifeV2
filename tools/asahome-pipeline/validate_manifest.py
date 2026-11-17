@@ -36,8 +36,15 @@ def main():
         if s["atlas"] not in atl: err.append(f"sprite {key}: unknown atlas {s['atlas']}"); continue
         W, H = atl[s["atlas"]].size
         for fk, (x, y, w, h) in s["frames"].items():
-            if x < 0 or y < 0 or x + w > W or y + h > H or w <= 0 or h <= 0: err.append(f"sprite {key}/{fk}: rect out of atlas")
-            elif atl[s["atlas"]].crop((x, y, x + w, y + h)).getchannel("A").getbbox() is None: err.append(f"sprite {key}/{fk}: empty frame")
+            if w <= 0 or h <= 0:
+                if not str(key).endswith("__front"):
+                    err.append(f"sprite {key}/{fk}: empty frame")
+                continue
+            if x < 0 or y < 0 or x + w > W or y + h > H: err.append(f"sprite {key}/{fk}: rect out of atlas")
+            elif atl[s["atlas"]].crop((x, y, x + w, y + h)).getchannel("A").getbbox() is None:
+                # front overlays may be empty at rotations where nothing sits in front of Asa (bed footboards r0/r1)
+                if not str(key).endswith("__front"):
+                    err.append(f"sprite {key}/{fk}: empty frame")
             if fk not in s.get("anchors", {}): err.append(f"sprite {key}/{fk}: no anchor")
     # furniture
     ids = set(); cats = set(); inter = set()
@@ -70,8 +77,15 @@ def main():
         if f["interaction"] != "SIT" and sh is not None: err.append(f"{fid}: seatHeightPx on a non-SIT item")
         nd = f.get("seatNudgePx")
         if nd is not None and not (f["interaction"] == "SIT" and isinstance(nd, list) and len(nd) == 4
-                                   and all(isinstance(v, list) and len(v) == 2 and all(isinstance(c, int) and abs(c) <= 24 for c in v) for v in nd)):
-            err.append(f"{fid}: seatNudgePx must be 4 x [dx,dy] ints (|v|<=24) on a SIT item")
+                                   and all(isinstance(v, list) and len(v) == 2 and all(isinstance(c, int) and abs(c) <= 80 for c in v) for v in nd)):
+            err.append(f"{fid}: seatNudgePx must be 4 x [dx,dy] ints (|v|<=80) on a SIT item")
+        sb = f.get("sitBias")
+        if sb is not None and not (f["interaction"] == "SIT" and isinstance(sb, list) and len(sb) == 4 and all(isinstance(v, int) and v in (-1, 0, 1) for v in sb)):
+            err.append(f"{fid}: sitBias must be 4 ints in {{-1,0,1}} on a SIT item")
+        sn = f.get("sleepNudgePx")
+        if sn is not None and not (f["interaction"] == "SLEEP" and isinstance(sn, list) and len(sn) == 4
+                                   and all(isinstance(v, list) and len(v) == 2 and all(isinstance(c, int) and abs(c) <= 24 for c in v) for v in sn)):
+            err.append(f"{fid}: sleepNudgePx must be 4 x [dx,dy] ints (|v|<=24) on a SLEEP item")
         sf = f.get("sleepFacing")   # vc19: sleep clip facing per rotation (painted beds keep the pillow at the back)
         if sf is not None and not (f["interaction"] == "SLEEP" and isinstance(sf, list) and len(sf) == 4 and all(v in FACING for v in sf)):
             err.append(f"{fid}: sleepFacing must be 4 facings on a SLEEP item")

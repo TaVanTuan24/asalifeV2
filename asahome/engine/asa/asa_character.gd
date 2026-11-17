@@ -86,6 +86,8 @@ func depth_bias() -> int:
 	if not (mode == Mode.POSE and _ix.get("onFurniture", false)):
 		return 0
 	var pose := str(_ix.get("pose", ""))
+	if pose == "SIT" and _ix.has("sitBias"):
+		return int(_ix["sitBias"])      # per-rotation override (L-sofas at r2/r3 sit in front)
 	var c := current_clip()
 	if str(c.get("state", "")) == pose.to_lower() and c.has("sortBias"):
 		return int(c["sortBias"])       # sit E/S +1, W/N -1; sleep +1 (asa_sheets.json)
@@ -102,6 +104,12 @@ func sit_offset() -> Vector2:
 	if not (mode == Mode.POSE and _ix.get("onFurniture", false) and str(_ix.get("pose", "")) == "SIT"):
 		return Vector2.ZERO
 	return Vector2(0, -(seat_height() - ART_SEAT_PX)) + Vector2(_ix.get("seatNudge", Vector2.ZERO))
+
+## Draw offset of the sleep sprite (bunk hair under the upper-rail, etc.).
+func sleep_offset() -> Vector2:
+	if not (mode == Mode.POSE and _ix.get("onFurniture", false) and str(_ix.get("pose", "")) == "SLEEP"):
+		return Vector2.ZERO
+	return Vector2(_ix.get("sleepNudge", Vector2.ZERO))
 
 ## Sprite-sheet state for the current mode: idle | walk | sleep | sit | read.
 ## True when [viewport_pos] hits Asa's body. Uses a tight torso box, not the 144 px cell
@@ -184,6 +192,12 @@ func interact(placement_id: String) -> bool:
 	var rot := int(node.placement.get("rotation", 0)) & 3
 	if typeof(nudge) == TYPE_ARRAY and nudge.size() == 4 and typeof(nudge[rot]) == TYPE_ARRAY and nudge[rot].size() == 2:
 		_ix["seatNudge"] = Vector2(float(nudge[rot][0]), float(nudge[rot][1]))
+	var sb = node.meta.get("sitBias")
+	if typeof(sb) == TYPE_ARRAY and sb.size() == 4:
+		_ix["sitBias"] = int(sb[rot])
+	var sn = node.meta.get("sleepNudgePx")
+	if typeof(sn) == TYPE_ARRAY and sn.size() == 4 and typeof(sn[rot]) == TYPE_ARRAY and sn[rot].size() == 2:
+		_ix["sleepNudge"] = Vector2(float(sn[rot][0]), float(sn[rot][1]))
 	# beds: painted r2/r3 keep the pillow at the back like r0/r1, so the sleep clip facing comes
 	# from the manifest per rotation (`sleepFacing`) instead of the approach side
 	var sf = node.meta.get("sleepFacing")
@@ -478,7 +492,7 @@ func _draw() -> void:
 		var i := frame_index()
 		var s := sprites.display_scale
 		var reg := AsaSpriteSet.frame_region(c, i)
-		var off := sit_offset() if str(c.get("state", "")) == "sit" else Vector2.ZERO
+		var off := sit_offset() if str(c.get("state", "")) == "sit" else (sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
 		draw_texture_rect_region(c["texture"], Rect2(off - c["anchor"] * s, reg.size * s), reg)
 		return
 	_draw_placeholder()

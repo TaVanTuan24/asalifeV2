@@ -121,14 +121,19 @@ class AsaHomeManifestParityTest {
             if (id !in sitIds && m.containsKey("seatHeightPx")) problems += "$id: seatHeightPx on a non-SIT item"
             m["seatNudgePx"]?.let { n ->
                 val rows = n.jsonArray.map { r -> r.jsonArray.map { it.jsonPrimitive.int } }
-                if (id !in sitIds || rows.size != 4 || rows.any { it.size != 2 || it.any { v -> kotlin.math.abs(v) > 24 } }) {
+                if (id !in sitIds || rows.size != 4 || rows.any { it.size != 2 || it.any { v -> kotlin.math.abs(v) > 80 } }) {
                     problems += "$id: seatNudgePx $rows"
                 }
+            }
+            m["sitBias"]?.let { raw ->
+                val rows = raw.jsonArray.map { it.jsonPrimitive.int }
+                if (id !in sitIds || rows.size != 4 || rows.any { it !in -1..1 }) problems += "$id: sitBias $rows"
             }
         }
         assertEquals(emptyList(), problems, "source: $manifestFile")
         val nudged = manifestFurniture.filterValues { it.containsKey("seatNudgePx") }.keys
-        assertEquals(setOf("bench_cushion_butter", "chair_cushion_pink"), nudged)
+        assertEquals(setOf("bench_cushion_butter", "chair_cushion_pink", "sofa_long_lavender", "sofa_corner_peach"), nudged)
+        assertEquals(setOf("sofa_long_lavender", "sofa_corner_peach"), manifestFurniture.filterValues { it.containsKey("sitBias") }.keys)
     }
 
     /**
@@ -147,9 +152,16 @@ class AsaHomeManifestParityTest {
             if (id in sleepIds && sf != listOf("S", "W", "S", "W")) problems += "$id: sleepFacing $sf"
             if (id !in sleepIds && sf != null) problems += "$id: sleepFacing on a non-SLEEP item"
             m["frontOverlay"]?.jsonPrimitive?.content?.let { key -> if (key !in sprites) problems += "$id: frontOverlay $key has no sprite" }
+            m["sleepNudgePx"]?.let { n ->
+                val rows = n.jsonArray.map { r -> r.jsonArray.map { it.jsonPrimitive.int } }
+                if (id !in sleepIds || rows.size != 4 || rows.any { it.size != 2 || it.any { v -> kotlin.math.abs(v) > 24 } }) {
+                    problems += "$id: sleepNudgePx $rows"
+                }
+            }
         }
         assertEquals(emptyList(), problems, "source: $manifestFile")
-        assertEquals(setOf("bed_bunk_sky"), manifestFurniture.filterValues { it.containsKey("frontOverlay") }.keys)
+        assertEquals(setOf("bed_bunk_sky", "bed_single_pink", "bed_double_lavender"), manifestFurniture.filterValues { it.containsKey("frontOverlay") }.keys)
+        assertEquals(setOf("bed_bunk_sky"), manifestFurniture.filterValues { it.containsKey("sleepNudgePx") }.keys)
     }
 
     @Test

@@ -143,7 +143,8 @@ func _spawn(pl: Dictionary) -> FurnitureNode:
 		var fo := str(meta.get("frontOverlay", ""))
 		if fo != "" and node.uses_sprite():
 			var ofr := assets.frame(fo, str(rot))
-			if not ofr.is_empty():
+			# r0/r1 footboard cuts are reserved empty: skip a zero-area or missing frame.
+			if not ofr.is_empty() and ofr.get("region", Rect2()).has_area():
 				var ov := FrontOverlay.new()
 				ov.setup(node, ofr)
 				entities.add_child(ov)

@@ -173,6 +173,18 @@
    "localPath": "asahome/assets/manifest.json#sprites.bed_double_lavender (atlases/asahome_furniture_painted_b.webp)"
   },
   {
+   "assetId": "bed_double_lavender__front",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "cut of bed_double_lavender (near footboard at r2/r3, no new art)",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_double_lavender__front (atlases/asahome_furniture_overlays_b.webp)"
+  },
+  {
    "assetId": "bed_single_mint",
    "kind": "furniture",
    "sourceId": "asalife-own-painted-ai",
@@ -195,6 +207,18 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink (atlases/asahome_furniture_painted_a.webp)"
+  },
+  {
+   "assetId": "bed_single_pink__front",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "cut of bed_single_pink (near footboard at r2/r3, no new art)",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.bed_single_pink__front (atlases/asahome_furniture_overlays_b.webp)"
   },
   {
    "assetId": "bench_cushion_butter",
