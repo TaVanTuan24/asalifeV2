@@ -79,6 +79,14 @@
     2048,
     396
    ]
+  },
+  {
+   "key": "furniture_painted_e",
+   "file": "atlases/asahome_furniture_painted_e.webp",
+   "size": [
+    2048,
+    364
+   ]
   }
  ],
  "sprites": {
@@ -1950,473 +1958,473 @@
    ]
   },
   "rug_rect_mint": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1372,
-     560,
-     276,
-     140
+     2,
+     2,
+     271,
+     154
     ],
     "1": [
-     1650,
-     560,
-     272,
-     140
+     275,
+     2,
+     258,
+     154
     ],
     "2": [
-     1372,
-     560,
-     276,
-     140
+     2,
+     2,
+     271,
+     154
     ],
     "3": [
-     1650,
-     560,
-     272,
-     140
+     275,
+     2,
+     258,
+     154
     ]
    },
    "anchors": {
     "0": [
-     170.0,
-     -9.2
+     168,
+     -8
     ],
     "1": [
-     104.0,
-     -9.2
+     96,
+     -8
     ],
     "2": [
-     170.0,
-     -9.2
+     168,
+     -8
     ],
     "3": [
-     104.0,
-     -9.2
+     96,
+     -8
     ]
    },
    "anchor": [
-    170.0,
-    -9.2
+    168,
+    -8
    ]
   },
   "rug_rounded_lavender": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     490,
-     1101,
-     215,
-     115
+     535,
+     2,
+     234,
+     132
     ],
     "1": [
-     953,
-     1101,
-     216,
-     114
+     771,
+     2,
+     234,
+     128
     ],
     "2": [
-     490,
-     1101,
-     215,
-     115
+     535,
+     2,
+     234,
+     132
     ],
     "3": [
-     953,
-     1101,
-     216,
-     114
+     771,
+     2,
+     234,
+     128
     ]
    },
    "anchors": {
     "0": [
-     139.0,
-     -22.2
+     144,
+     -30
     ],
     "1": [
-     77.0,
-     -23.2
+     92,
+     -34
     ],
     "2": [
-     139.0,
-     -22.2
+     144,
+     -30
     ],
     "3": [
-     77.0,
-     -23.2
+     92,
+     -34
     ]
    },
    "anchor": [
-    139.0,
-    -22.2
+    144,
+    -30
    ]
   },
   "rug_doormat": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1773,
-     1326,
-     72,
-     43
+     1007,
+     2,
+     81,
+     50
     ],
     "1": [
-     1847,
-     1326,
-     72,
-     43
+     1090,
+     2,
+     81,
+     48
     ],
     "2": [
-     1773,
-     1326,
-     72,
-     43
+     1007,
+     2,
+     81,
+     50
     ],
     "3": [
-     1847,
-     1326,
-     72,
-     43
+     1090,
+     2,
+     81,
+     48
     ]
    },
    "anchors": {
     "0": [
-     36.0,
-     -9.2
+     31,
+     -16
     ],
     "1": [
-     36.0,
-     -9.2
+     51,
+     -18
     ],
     "2": [
-     36.0,
-     -9.2
+     31,
+     -16
     ],
     "3": [
-     36.0,
-     -9.2
+     51,
+     -18
     ]
    },
    "anchor": [
-    36.0,
-    -9.2
+    31,
+    -16
    ]
   },
   "teddy_bear": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1814,
-     1218,
-     120,
-     96
+     1173,
+     2,
+     68,
+     104
     ],
     "1": [
+     1243,
      2,
-     1326,
-     120,
-     96
+     68,
+     104
     ],
     "2": [
-     372,
-     1326,
-     120,
-     94
+     1313,
+     2,
+     75,
+     100
     ],
     "3": [
-     494,
-     1326,
-     120,
-     94
+     1390,
+     2,
+     74,
+     104
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     30.8
+     33,
+     38
     ],
     "1": [
-     60.0,
-     30.8
+     34,
+     38
     ],
     "2": [
-     60.0,
-     28.8
+     42,
+     34
     ],
     "3": [
-     60.0,
-     28.8
+     30,
+     38
     ]
    },
    "anchor": [
-    60.0,
-    30.8
+    33,
+    38
    ]
   },
   "books_stack": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     186,
-     1424,
-     34,
-     30
+     1466,
+     2,
+     57,
+     54
     ],
     "1": [
-     153,
-     1424,
-     31,
-     31
+     1525,
+     2,
+     47,
+     54
     ],
     "2": [
-     86,
-     1424,
-     32,
-     32
+     1574,
+     2,
+     53,
+     54
     ],
     "3": [
-     120,
-     1424,
+     1629,
+     2,
+     53,
+     54
+    ]
+   },
+   "anchors": {
+    "0": [
+     29,
+     -12
+    ],
+    "1": [
+     26,
+     -12
+    ],
+    "2": [
+     22,
+     -12
+    ],
+    "3": [
+     29,
+     -12
+    ]
+   },
+   "anchor": [
+    29,
+    -12
+   ]
+  },
+  "radio_retro": {
+   "atlas": "furniture_painted_e",
+   "frames": {
+    "0": [
+     1684,
+     2,
+     65,
+     76
+    ],
+    "1": [
+     1751,
+     2,
+     67,
+     76
+    ],
+    "2": [
+     1820,
+     2,
+     66,
+     76
+    ],
+    "3": [
+     1888,
+     2,
+     64,
+     76
+    ]
+   },
+   "anchors": {
+    "0": [
+     21,
+     10
+    ],
+    "1": [
+     46,
+     10
+    ],
+    "2": [
+     19,
+     10
+    ],
+    "3": [
+     45,
+     10
+    ]
+   },
+   "anchor": [
+    21,
+    10
+   ]
+  },
+  "tv_modern": {
+   "atlas": "furniture_painted_e",
+   "frames": {
+    "0": [
+     2,
+     158,
+     93,
+     114
+    ],
+    "1": [
+     97,
+     158,
+     92,
+     114
+    ],
+    "2": [
+     191,
+     158,
+     90,
+     114
+    ],
+    "3": [
+     283,
+     158,
+     95,
+     114
+    ]
+   },
+   "anchors": {
+    "0": [
      31,
-     32
+     48
+    ],
+    "1": [
+     61,
+     48
+    ],
+    "2": [
+     35,
+     48
+    ],
+    "3": [
+     57,
+     48
+    ]
+   },
+   "anchor": [
+    31,
+    48
+   ]
+  },
+  "laptop": {
+   "atlas": "furniture_painted_e",
+   "frames": {
+    "0": [
+     380,
+     158,
+     81,
+     76
+    ],
+    "1": [
+     463,
+     158,
+     80,
+     76
+    ],
+    "2": [
+     545,
+     158,
+     94,
+     76
+    ],
+    "3": [
+     641,
+     158,
+     113,
+     76
+    ]
+   },
+   "anchors": {
+    "0": [
+     39,
+     10
+    ],
+    "1": [
+     42,
+     10
+    ],
+    "2": [
+     34,
+     10
+    ],
+    "3": [
+     73,
+     10
+    ]
+   },
+   "anchor": [
+    39,
+    10
+   ]
+  },
+  "window_curtain_pink": {
+   "atlas": "furniture_painted_e",
+   "frames": {
+    "0": [
+     756,
+     158,
+     145,
+     204
+    ],
+    "1": [
+     903,
+     158,
+     132,
+     204
     ]
    },
    "anchors": {
     "0": [
      18.0,
-     -10.2
+     176.0
     ],
     "1": [
-     15.0,
-     -10.2
-    ],
-    "2": [
-     16.0,
-     -10.2
-    ],
-    "3": [
-     16.0,
-     -10.2
+     114.0,
+     176.0
     ]
    },
    "anchor": [
     18.0,
-    -10.2
-   ]
-  },
-  "radio_retro": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     1263,
-     1326,
-     48,
-     56
-    ],
-    "1": [
-     1313,
-     1326,
-     49,
-     56
-    ],
-    "2": [
-     1364,
-     1326,
-     48,
-     56
-    ],
-    "3": [
-     1414,
-     1326,
-     49,
-     56
-    ]
-   },
-   "anchors": {
-    "0": [
-     24.0,
-     10.8
-    ],
-    "1": [
-     24.0,
-     9.8
-    ],
-    "2": [
-     24.0,
-     10.8
-    ],
-    "3": [
-     24.0,
-     9.8
-    ]
-   },
-   "anchor": [
-    24.0,
-    10.8
-   ]
-  },
-  "tv_modern": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     1640,
-     1218,
-     85,
-     97
-    ],
-    "1": [
-     1727,
-     1218,
-     85,
-     97
-    ],
-    "2": [
-     1466,
-     1218,
-     85,
-     99
-    ],
-    "3": [
-     1553,
-     1218,
-     85,
-     99
-    ]
-   },
-   "anchors": {
-    "0": [
-     42.0,
-     48.8
-    ],
-    "1": [
-     43.0,
-     48.8
-    ],
-    "2": [
-     43.0,
-     50.8
-    ],
-    "3": [
-     42.0,
-     50.8
-    ]
-   },
-   "anchor": [
-    42.0,
-    48.8
-   ]
-  },
-  "laptop": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     1527,
-     1326,
-     59,
-     53
-    ],
-    "1": [
-     1465,
-     1326,
-     60,
-     55
-    ],
-    "2": [
-     1921,
-     1326,
-     61,
-     38
-    ],
-    "3": [
-     1984,
-     1326,
-     59,
-     38
-    ]
-   },
-   "anchors": {
-    "0": [
-     30.0,
-     4.8
-    ],
-    "1": [
-     29.0,
-     4.8
-    ],
-    "2": [
-     31.0,
-     -7.2
-    ],
-    "3": [
-     30.0,
-     -7.2
-    ]
-   },
-   "anchor": [
-    30.0,
-    4.8
-   ]
-  },
-  "window_curtain_pink": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     888,
-     2,
-     140,
-     185
-    ],
-    "1": [
-     746,
-     2,
-     140,
-     185
-    ]
-   },
-   "anchors": {
-    "0": [
-     16.0,
-     156.8
-    ],
-    "1": [
-     124.0,
-     156.8
-    ]
-   },
-   "anchor": [
-    16.0,
-    156.8
+    176.0
    ]
   },
   "window_small_mint": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1950,
-     708,
-     74,
-     131
+     1037,
+     158,
+     82,
+     150
     ],
     "1": [
-     1874,
-     708,
-     74,
-     131
+     1121,
+     158,
+     81,
+     150
     ]
    },
    "anchors": {
     "0": [
-     11.0,
-     149.8
+     12.0,
+     169.0
     ],
     "1": [
-     63.0,
-     149.8
+     69.0,
+     169.0
     ]
    },
    "anchor": [
-    11.0,
-    149.8
+    12.0,
+    169.0
    ]
   },
   "door_pastel_wood": {
@@ -2451,96 +2459,96 @@
    ]
   },
   "painting_sakura": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1064,
-     1326,
-     60,
-     80
+     1204,
+     158,
+     67,
+     96
     ],
     "1": [
-     1002,
-     1326,
-     60,
-     80
+     1273,
+     158,
+     68,
+     96
     ]
    },
    "anchors": {
     "0": [
      0.0,
-     127.8
+     144.0
     ],
     "1": [
-     60.0,
-     127.8
+     68.0,
+     144.0
     ]
    },
    "anchor": [
     0.0,
-    127.8
+    144.0
    ]
   },
   "clock_round": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     1211,
-     1326,
-     50,
-     58
+     1343,
+     158,
+     57,
+     68
     ],
     "1": [
-     1162,
-     1326,
-     47,
-     58
+     1402,
+     158,
+     56,
+     68
     ]
    },
    "anchors": {
     "0": [
      -5.0,
-     125.8
+     136.0
     ],
     "1": [
-     53.0,
-     125.8
+     61.0,
+     136.0
     ]
    },
    "anchor": [
     -5.0,
-    125.8
+    136.0
    ]
   },
   "mirror_wall": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_e",
    "frames": {
     "0": [
-     796,
-     1326,
-     56,
-     81
+     1460,
+     158,
+     60,
+     96
     ],
     "1": [
-     738,
-     1326,
-     56,
-     81
+     1522,
+     158,
+     61,
+     96
     ]
    },
    "anchors": {
     "0": [
      3.0,
-     119.8
+     135.0
     ],
     "1": [
-     53.0,
-     120.8
+     58.0,
+     135.0
     ]
    },
    "anchor": [
     3.0,
-    119.8
+    135.0
    ]
   },
   "floor_wood_cream": {
@@ -4001,9 +4009,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "rugRectangle",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "rug_rounded_lavender",
@@ -4025,9 +4033,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "rugRounded",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "rug_doormat",
@@ -4049,9 +4057,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "rugDoormat",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "teddy_bear",
@@ -4073,9 +4081,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "teddy",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "books_stack",
@@ -4097,9 +4105,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "books",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "radio_retro",
@@ -4121,9 +4129,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "radio",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "tv_modern",
@@ -4145,9 +4153,9 @@
    "minHouseTier": 1,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "televisionModern",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "laptop",
@@ -4169,9 +4177,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "laptop",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "window_curtain_pink",
@@ -4193,9 +4201,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "window_curtain",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "window_small_mint",
@@ -4217,9 +4225,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "window_small",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "painting_sakura",
@@ -4241,9 +4249,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "painting_sakura",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "clock_round",
@@ -4265,9 +4273,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02-assets/tools/asahome-pipeline",
-   "sourceAsset": "clock_round",
-   "licenseSourceId": "asalife-own-procedural"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "mirror_wall",
@@ -4289,9 +4297,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "bathroomMirror",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   }
  ],
  "fixtures": [
