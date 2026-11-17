@@ -4749,7 +4749,7 @@
    "nameVi": "Sàn gỗ mật ong",
    "sprite": "floor_wood_honey",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "floor_tile_mint",
@@ -4757,7 +4757,7 @@
    "nameVi": "Sàn gạch bạc hà",
    "sprite": "floor_tile_mint",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "floor_carpet_pink",
@@ -4765,7 +4765,7 @@
    "nameVi": "Thảm trải sàn hồng",
    "sprite": "floor_carpet_pink",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "floor_marble_lavender",
@@ -4773,7 +4773,7 @@
    "nameVi": "Sàn đá oải hương",
    "sprite": "floor_marble_lavender",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "floor_tatami_butter",
@@ -4781,7 +4781,7 @@
    "nameVi": "Sàn chiếu vàng bơ",
    "sprite": "floor_tatami_butter",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "wall_plain_cream",
@@ -4789,7 +4789,7 @@
    "nameVi": "Tường kem trơn",
    "sprite": "wall_plain_cream",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "wall_dots_pink",
@@ -4805,7 +4805,7 @@
    "nameVi": "Giấy dán sọc bạc hà",
    "sprite": "wall_stripe_mint",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "wall_wainscot_sky",
@@ -4813,7 +4813,7 @@
    "nameVi": "Ốp gỗ xanh trời",
    "sprite": "wall_wainscot_sky",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "wall_stars_lavender",
@@ -4821,7 +4821,7 @@
    "nameVi": "Giấy dán sao oải hương",
    "sprite": "wall_stars_lavender",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "wall_brick_peach",
@@ -4829,7 +4829,7 @@
    "nameVi": "Tường gạch đào",
    "sprite": "wall_brick_peach",
    "license": "CC0-1.0",
-   "licenseSourceId": "asalife-own-procedural"
+   "licenseSourceId": "asalife-own-painted-ai"
   }
  ],
  "asaCharacter": {
