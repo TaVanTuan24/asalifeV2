@@ -63,7 +63,7 @@
    "tool": "GenerateImage",
    "date": "2026-11-17",
    "used": true,
-   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk rotations 0 and 2 were not produced (model would not draw a true 1x2 narrow view) and are not shipped as stand-ins."
+   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab)."
   }
  ],
  "evaluated": [

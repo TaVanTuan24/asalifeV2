@@ -53,7 +53,7 @@
    "file": "atlases/asahome_furniture_painted_a.webp",
    "size": [
     2048,
-    364
+    408
    ]
   }
  ],
@@ -83,7 +83,7 @@
      551,
      2,
      181,
-     124
+     115
     ]
    },
    "anchors": {
@@ -100,8 +100,8 @@
      21
     ],
     "3": [
-     149,
-     26
+     154,
+     17
     ]
    },
    "anchor": [
@@ -572,25 +572,25 @@
    "atlas": "furniture_painted_a",
    "frames": {
     "0": [
-     1304,
+     1654,
      2,
      81,
      124
     ],
     "1": [
-     1387,
+     1737,
      2,
      77,
      124
     ],
     "2": [
-     1466,
+     1816,
      2,
      83,
      124
     ],
     "3": [
-     1551,
+     1901,
      2,
      79,
      124
@@ -775,23 +775,43 @@
   "desk_wood": {
    "atlas": "furniture_painted_a",
    "frames": {
-    "1": [
+    "0": [
      970,
+     2,
+     173,
+     133
+    ],
+    "1": [
+     1145,
      2,
      157,
      159
     ],
+    "2": [
+     1304,
+     2,
+     173,
+     133
+    ],
     "3": [
-     1129,
+     1479,
      2,
      173,
      159
     ]
    },
    "anchors": {
+    "0": [
+     121,
+     35
+    ],
     "1": [
      38,
      61
+    ],
+    "2": [
+     121,
+     35
     ],
     "3": [
      50,
@@ -799,8 +819,8 @@
     ]
    },
    "anchor": [
-    38,
-    61
+    121,
+    35
    ]
   },
   "table_round_wood": {
@@ -1062,27 +1082,27 @@
    "atlas": "furniture_painted_a",
    "frames": {
     "0": [
-     1632,
      2,
+     173,
      99,
      232
     ],
     "1": [
-     1733,
-     2,
+     103,
+     173,
      93,
      232
     ],
     "2": [
-     1828,
-     2,
-     87,
+     198,
+     173,
+     93,
      232
     ],
     "3": [
-     1917,
-     2,
-     64,
+     293,
+     173,
+     72,
      232
     ]
    },
@@ -1096,7 +1116,7 @@
      166
     ],
     "2": [
-     34,
+     39,
      166
     ],
     "3": [
@@ -1705,26 +1725,26 @@
    "atlas": "furniture_painted_a",
    "frames": {
     "0": [
-     2,
-     236,
+     367,
+     173,
      69,
      124
     ],
     "1": [
-     73,
-     236,
+     438,
+     173,
      86,
      124
     ],
     "2": [
-     161,
-     236,
+     526,
+     173,
      87,
      124
     ],
     "3": [
-     250,
-     236,
+     615,
+     173,
      89,
      124
     ]
@@ -3363,7 +3383,7 @@
     1,
     2
    ],
-   "rotations": 10,
+   "rotations": 15,
    "layer": "FLOOR",
    "hasSurface": true,
    "surfaceHeightPx": 52.0,
@@ -4686,7 +4706,7 @@
   {
    "id": "floor_wood_cream",
    "kind": "FLOOR",
-   "nameVi": "Sàn gỗ plank ấm",
+   "nameVi": "Sàn gỗ kem",
    "sprite": "floor_wood_cream",
    "license": "CC0-1.0",
    "licenseSourceId": "asalife-own-painted-ai"
@@ -4742,7 +4762,7 @@
   {
    "id": "wall_dots_pink",
    "kind": "WALL",
-   "nameVi": "Tường hồng vẽ tay",
+   "nameVi": "Giấy dán chấm bi hồng",
    "sprite": "wall_dots_pink",
    "license": "CC0-1.0",
    "licenseSourceId": "asalife-own-painted-ai"

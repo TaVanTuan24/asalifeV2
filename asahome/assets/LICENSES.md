@@ -1,6 +1,14 @@
 # AsaHome asset licenses
 
 > Updated 2026-11-17 (Asia/Bangkok) for the style-B **hand-painted pilot** on branch `agent/02c-painted`.
+> Six starter-catalogue items plus the starter floor and wall were replaced with AI-generated art owned by the project (CC0-1.0, source `asalife-own-painted-ai`). Desk rotations 0 and 2 are painted 1×2 iso views constructed from the r1 wood palette (not 2D-rotated stand-ins). Remaining furniture is still Kenney CC0 as below. Floor and wall ids `floor_wood_cream` / `wall_dots_pink` and their catalog `nameVi` were kept (no migration); the pixels are painted wood grain and pink plaster.
+
+
+> Updated 2026-11-17 (Asia/Bangkok) for the style-B **hand-painted pilot** on branch `agent/02c-painted`.
+> Six starter-catalogue items plus the starter floor and wall were replaced with AI-generated art owned by the project (CC0-1.0, source `asalife-own-painted-ai`). Desk rotations 0 and 2 are painted 1×2 iso views constructed from the r1 wood palette (not 2D-rotated stand-ins). Remaining furniture is still Kenney CC0 as below. Floor and wall ids `floor_wood_cream` / `wall_dots_pink` and their catalog `nameVi` were kept (no migration); the pixels are painted wood grain and pink plaster.
+
+
+> Updated 2026-11-17 (Asia/Bangkok) for the style-B **hand-painted pilot** on branch `agent/02c-painted`.
 > Six starter-catalogue items plus the starter floor and wall were replaced with AI-generated art owned by the project (CC0-1.0, source `asalife-own-painted-ai`). Desk rotations 0 and 2 are intentionally absent (the 1×2 narrow view could not be drawn correctly; no stand-in was shipped). Remaining furniture is still Kenney CC0 as below. Floor and wall ids `floor_wood_cream` / `wall_dots_pink` were kept (no migration) but the pixels are now painted wood grain and pink plaster, not the old procedural dots.
 
 
@@ -60,7 +68,7 @@ Machine-readable copy: `asahome/assets/licenses.json`. Verified 2026-11-16 (UTC+
 | `chair_cushion_pink` | furniture | [Models/GLTF format/chairCushion.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.chair_cushion_pink (atlases/asahome_furniture_*.webp) |
 | `stool_bar_mint` | furniture | [Models/GLTF format/stoolBar.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.stool_bar_mint (atlases/asahome_furniture_*.webp) |
 | `bench_cushion_butter` | furniture | [Models/GLTF format/benchCushion.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.bench_cushion_butter (atlases/asahome_furniture_*.webp) |
-| `desk_wood` | furniture | GenerateImage painted isometric (style B); r0/r2 not shipped | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_painted_a.webp) |
+| `desk_wood` | furniture | GenerateImage painted isometric (style B); r0/r2 constructed on a true 1×2 iso box from r1 wood | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.desk_wood (atlases/asahome_furniture_painted_a.webp) |
 | `table_round_wood` | furniture | [Models/GLTF format/tableRound.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.table_round_wood (atlases/asahome_furniture_*.webp) |
 | `table_cloth_pink` | furniture | [Models/GLTF format/tableCloth.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.table_cloth_pink (atlases/asahome_furniture_*.webp) |
 | `table_coffee_wood` | furniture | [Models/GLTF format/tableCoffee.glb](https://kenney.nl/assets/furniture-kit) | Kenney (www.kenney.nl) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.table_coffee_wood (atlases/asahome_furniture_*.webp) |
