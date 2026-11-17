@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.asahome
 
 import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeHostSession
+import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeOutfit
 import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
 import io.github.tavantuan24.asalife.asahome.catalog.HomeCatalog
 import io.github.tavantuan24.asalife.asahome.catalog.StyleSurface
@@ -95,6 +96,7 @@ class AsaHomeFeature(
 
     fun hostSession(
         reducedMotion: suspend () -> Boolean = { false },
+        outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
         takePendingFurnitureId: () -> String? = { null },
         onUiAction: (String, String?) -> Unit = { _, _ -> },
         log: (String) -> Unit = {},
@@ -106,6 +108,7 @@ class AsaHomeFeature(
         prepare = { ensureReady() },
         coins = { wallet.observeBalance(userId()).first() },
         reducedMotion = reducedMotion,
+        outfit = outfit,
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,
         log = log,

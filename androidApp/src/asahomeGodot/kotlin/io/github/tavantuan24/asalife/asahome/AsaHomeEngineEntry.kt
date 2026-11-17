@@ -5,11 +5,13 @@ import android.content.Intent
 import android.util.Log
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.MainActivity
+import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeOutfit
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeEngineActivity
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeHostHandler
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeHostService
 import io.github.tavantuan24.asalife.asahome.engine.BridgeEnvelope
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.overlay.FloatingAsaScheduleMonitor
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
@@ -28,8 +30,22 @@ internal object AsaHomeEngineEntry {
             val feature = asaApp.appContainer.asaHome
                 ?: return@handler AsaHomeHostHandler { emptyList() }
             val appContext = service.applicationContext
+            val owned = asaApp.ownedContainer
+            // vc20: same schedule rule as the floating bubble (pajama at night / wake-up), read once per scene.load
+            val schedule = FloatingAsaScheduleMonitor(
+                schedule = owned.container.scheduleRepository,
+                equipment = owned.companionRepository,
+                alarms = owned.alarmRepository,
+                time = owned.timeEnvironment,
+                onAppearance = {},
+            )
             val session = feature.hostSession(
                 reducedMotion = { reducedMotion(appContext) },
+                outfit = {
+                    runCatching { AsaHomeOutfit.fromSchedule(schedule.current(feature.userId()).outfit) }
+                        .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+                        .getOrDefault(AsaHomeOutfit.DEFAULT)
+                },
                 takePendingFurnitureId = { pendingFurniture.getAndSet(null) },
                 onUiAction = { action, _ -> if (action == "OPEN_SHOP") openShop(appContext) },
                 log = { Log.i(TAG, it) },

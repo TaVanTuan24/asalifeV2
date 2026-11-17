@@ -9,6 +9,7 @@ import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.data.repository.RoomWalletRepository
 import io.github.tavantuan24.asalife.data.repository.seededDatabase
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaOutfit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -56,13 +57,14 @@ class AsaHomeHostSessionTest {
         return env(db, userId, pending)
     }
 
-    private fun env(db: AsaLifeDatabase, userId: String, pending: String? = null): Env {
+    private fun env(db: AsaLifeDatabase, userId: String, pending: String? = null, outfit: (suspend () -> String)? = null): Env {
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
         val ui = mutableListOf<String>()
         var pendingId = pending
         val session = feature.hostSession(
             takePendingFurnitureId = { pendingId.also { pendingId = null } },
             onUiAction = { action, _ -> ui += action },
+            outfit = outfit ?: { AsaHomeOutfit.DEFAULT },
         )
         return Env(db, userId, feature, ui, session)
     }
@@ -108,6 +110,27 @@ class AsaHomeHostSessionTest {
         assertEquals(0, load.getValue("placements").jsonArray.size)
         assertEquals(50L, load.long("coins"))
         assertIs<SeedResult.Ready>(e.feature.ensureReady())
+    }
+
+    @Test
+    fun sceneLoad_carriesKotlinsOutfit_readAgainOnEveryLoad_andUnknownValuesAreDefault() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        var current = AsaHomeOutfit.PAJAMA
+        val e = env(db, userId, outfit = { current })
+        fun List<HostMessage>.outfit() = single { it.type == "scene.load" }.payload.getValue("asa").jsonObject.getValue("outfit").jsonPrimitive.content
+        assertEquals("PAJAMA", e.ready().outfit())
+        current = "office"
+        assertEquals("OFFICE", e.send("request.resync", buildJsonObject { put("reason", "revision_gap") }).outfit())
+        current = "tuxedo"
+        assertEquals("DEFAULT", e.send("request.resync", buildJsonObject { put("reason", "revision_gap") }).outfit())
+        assertEquals("DEFAULT", env().ready().outfit(), "no provider -> DEFAULT")
+    }
+
+    @Test
+    fun scheduleOutfit_mapsLikeTheBubble_pajamaStaysPajama_officeIsDefaultUntilItHasArt() {
+        assertEquals("PAJAMA", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.PAJAMA))
+        assertEquals("DEFAULT", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.DEFAULT))
+        assertEquals("DEFAULT", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.OFFICE))
     }
 
     @Test

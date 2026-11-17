@@ -43,6 +43,8 @@ class AsaHomeHostSession(
     private val coins: suspend () -> Long? = { null },
     private val locale: String = "vi",
     private val reducedMotion: suspend () -> Boolean = { false },
+    /** vc20: Asa's outfit for `scene.load.asa.outfit` (DEFAULT | PAJAMA | OFFICE), read on every scene.load. */
+    private val outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
     /** Inventory item to show as a ghost right after the first `scene.load` (Compose "Đặt vào phòng"); consumed once. */
     private val takePendingFurnitureId: () -> String? = { null },
     /** `event.ui` actions the engine cannot handle itself (`OPEN_SHOP`, `EXIT`). */
@@ -128,7 +130,7 @@ class AsaHomeHostSession(
         val uid = userId()
         val scene = home.loadScene(uid, geometry) ?: return null
         val unlocked = scene.rooms.filter { home.isRoomUnlocked(uid, it.houseId, it.roomId) }
-        val payload = scenePayload(scene, unlocked.ifEmpty { scene.rooms })
+        val payload = scenePayload(scene, unlocked.ifEmpty { scene.rooms }, AsaHomeOutfit.normalize(outfit()))
         val balance = coins() ?: return HostMessage("scene.load", payload)
         return HostMessage("scene.load", JsonObject(payload + ("coins" to JsonPrimitive(balance))))
     }
@@ -250,7 +252,7 @@ class AsaHomeHostSession(
             }
         }
 
-        fun scenePayload(scene: HomeSceneRecord, rooms: List<RoomRecord> = scene.rooms): JsonObject {
+        fun scenePayload(scene: HomeSceneRecord, rooms: List<RoomRecord> = scene.rooms, outfit: String = AsaHomeOutfit.DEFAULT): JsonObject {
             val appearance = scene.appearances.associateBy { it.roomId }
             val roomIds = rooms.map { it.roomId }.toSet()
             val activeRoom = scene.state.activeRoomId.takeIf { it in roomIds } ?: rooms.firstOrNull()?.roomId.orEmpty()
@@ -273,7 +275,7 @@ class AsaHomeHostSession(
                 put(
                     "asa",
                     buildJsonObject {
-                        put("outfit", "DEFAULT")
+                        put("outfit", outfit)
                         val asaRoom = state.asaRoomId?.takeIf { it in roomIds } ?: activeRoom
                         put("roomId", asaRoom)
                         if (state.asaRoomId == asaRoom && state.asaX != null && state.asaY != null) {
