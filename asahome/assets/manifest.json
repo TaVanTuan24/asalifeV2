@@ -3107,6 +3107,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 33,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3138,6 +3139,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 35,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3169,6 +3171,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 36,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3200,6 +3203,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 37,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3231,6 +3235,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 38,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3262,6 +3267,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 29,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3293,6 +3299,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 32,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3324,6 +3331,25 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 28,
+   "seatNudgePx": [
+    [
+     3,
+     0
+    ],
+    [
+     -3,
+     0
+    ],
+    [
+     -3,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3355,6 +3381,7 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 78,
    "walkable": false,
    "interaction": "SIT",
    "spots": [
@@ -3388,6 +3415,25 @@
    "layer": "FLOOR",
    "hasSurface": false,
    "surfaceHeightPx": null,
+   "seatHeightPx": 26,
+   "seatNudgePx": [
+    [
+     10,
+     0
+    ],
+    [
+     -11,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     -12,
+     0
+    ]
+   ],
    "walkable": false,
    "interaction": "SIT",
    "spots": [

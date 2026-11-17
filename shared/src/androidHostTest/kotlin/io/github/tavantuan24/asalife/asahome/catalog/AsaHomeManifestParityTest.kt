@@ -103,6 +103,34 @@ class AsaHomeManifestParityTest {
         }
     }
 
+    /**
+     * vc19 sit art: every SIT item carries `seatHeightPx` (seat surface above the seat-cell centre,
+     * measured from the painted art; the sprite assumes 30 px and the engine shifts by the difference)
+     * and nothing else does. `seatNudgePx` (narrow seats) is 4 x [dx, dy], one per rotation. Engine-only
+     * geometry: the Kotlin catalog does not model it, so this pins the manifest shape the engine reads.
+     */
+    @Test
+    fun sitItems_carrySeatHeight_andNarrowSeatNudges() {
+        val sitIds = catalog.furniture.filter { it.interaction == InteractionKind.SIT }.map { it.id }.toSet()
+        assertEquals(10, sitIds.size)
+        assertEquals(sitIds, catalog.furniture.filter { it.category.name == "SEATING" }.map { it.id }.toSet())
+        val problems = mutableListOf<String>()
+        manifestFurniture.forEach { (id, m) ->
+            val h = m["seatHeightPx"]?.jsonPrimitive?.int
+            if (id in sitIds && (h == null || h !in 1..120)) problems += "$id: seatHeightPx $h"
+            if (id !in sitIds && m.containsKey("seatHeightPx")) problems += "$id: seatHeightPx on a non-SIT item"
+            m["seatNudgePx"]?.let { n ->
+                val rows = n.jsonArray.map { r -> r.jsonArray.map { it.jsonPrimitive.int } }
+                if (id !in sitIds || rows.size != 4 || rows.any { it.size != 2 || it.any { v -> kotlin.math.abs(v) > 24 } }) {
+                    problems += "$id: seatNudgePx $rows"
+                }
+            }
+        }
+        assertEquals(emptyList(), problems, "source: $manifestFile")
+        val nudged = manifestFurniture.filterValues { it.containsKey("seatNudgePx") }.keys
+        assertEquals(setOf("bench_cushion_butter", "chair_cushion_pink"), nudged)
+    }
+
     @Test
     fun doorFixture_isAFreeWallFixture_notACatalogItem() {
         val door = manifest.getValue("fixtures").jsonArray.map { it.jsonObject }.single { it.str("id") == "door_pastel_wood" }

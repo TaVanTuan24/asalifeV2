@@ -18,7 +18,7 @@ var source := ""
 var cell := Vector2i(144, 144)
 var foot := Vector2(72, 128)
 var display_scale := 1.0
-## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i}
+## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i, state, [sortBias]}
 var outfits := {}
 
 static func outfit_key(o: String) -> String:
@@ -66,9 +66,12 @@ func apply(data: Dictionary, base_dir: String) -> void:
 			var frames := maxi(1, int(c.get("frames", 1)))
 			var ccell := Iso.parse_size(c.get("cell"), cell)
 			var an = c.get("footAnchor", null)
-			clips[str(key)] = {"texture": tex, "frames": frames,
+			var clip_d := {"texture": tex, "frames": frames, "state": st,
 				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", true)),
 				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
+			if c.get("sortBias") != null:
+				clip_d["sortBias"] = int(c["sortBias"])   # pose clips: depth tie-break vs the furniture
+			clips[str(key)] = clip_d
 		outfits[outfit_key(str(o))] = clips
 	ok = not outfits.is_empty()
 	if not ok:

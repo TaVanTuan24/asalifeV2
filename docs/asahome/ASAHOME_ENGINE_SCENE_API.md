@@ -71,7 +71,7 @@ API on `AsaRoom`:
 - `room.add_entity(node: Node2D, rect: Rect2, sort_bias := 0)` — re-parents into `Entities`.
 - `room.update_entity_rect(node, rect, sort_bias := 0)` — call when Asa moves (cheap; resort is lazy, once per frame, only when dirty).
 - `room.remove_entity(node)`.
-- `sort_bias`: higher draws later among overlapping rects (Asa sitting on a chair: +1; Asa under a blanket: −1).
+- `sort_bias`: higher draws later among overlapping rects (Asa sitting facing E/S: +1; sitting facing W/N: −1 so the backrest covers her, from the sit clip's `sortBias`; asleep on a bed: +1).
 
 Static layers (`Floor`, `Walls`, `WallItems`, `FloorDecals`) are not sorted.
 
@@ -83,6 +83,7 @@ Spawned by `AsaRoom` from each `PlacementDto` of the active room + its `Furnitur
 - Missing manifest / spriteKey / frame → **placeholder pastel iso box** sized to the footprint (deterministic colour per category/id). Same node API either way.
 - `tile_rect` for `WALL` items (ADR-010/014): footprint is `[width, 1]`; rotation 0 covers `width` cells along +x on `y==0`, rotation 1 along +y on `x==0`.
 - Layer routing: `WALL` → `WallItems` (rotation 0 = on the y==0 wall / screen NE, rotation 1 = on the x==0 wall / screen NW); `FLOOR` + `walkable:true` → `FloorDecals`; `FLOOR` → `Entities` (sorted); `SURFACE` → child of parent node (`parentId`), lifted by the parent's `surfaceHeightPx` (manifest furniture entry; default 40), drawn after the parent. Missing parent → treated as FLOOR.
+- Seats (vc19): SIT items carry manifest `seatHeightPx` (seat-top above the seat-cell centre) and optionally `seatNudgePx` (4 × `[dx, dy]`, per rotation). Engine-only; Kotlin `FurnitureDef` may send `seatHeightPx` to override (optional, ADR-015 style), the manifest is the default. Used only to draw Asa's sit sprite (sprite spec §1.4).
 - `node.set_highlight(mode)` (`""`, `"selected"`, `"invalid"`) and `node.modulate` are free for Agent 04 to use; `AsaRoom` resets highlight only on rebuild.
 
 Lookup: `room.placement_node(placementId) -> FurnitureNode` (or null), `room.placement_at(tile: Vector2i) -> String` (topmost non-wall placement on that tile, "" if none), `room.placement_nodes() -> Array`.

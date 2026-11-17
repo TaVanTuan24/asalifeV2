@@ -64,6 +64,14 @@ def main():
             if not (a0[0] < fr0[2] / 2 + 8 and a1[0] > fr1[2] / 2 - 8): warn.append(f"{fid}: wall anchors look unswapped")
         if f["license"] not in OK_LICENSES: err.append(f"{fid}: license {f['license']}")
         if f["hasSurface"] and not f.get("surfaceHeightPx"): err.append(f"{fid}: hasSurface without surfaceHeightPx")
+        # vc19 sit art: seat surface height above the seat-cell centre (art draws it at 30 px)
+        sh = f.get("seatHeightPx")
+        if f["interaction"] == "SIT" and not (isinstance(sh, int) and 0 < sh <= 120): err.append(f"{fid}: SIT item needs seatHeightPx (int 1..120), got {sh!r}")
+        if f["interaction"] != "SIT" and sh is not None: err.append(f"{fid}: seatHeightPx on a non-SIT item")
+        nd = f.get("seatNudgePx")
+        if nd is not None and not (f["interaction"] == "SIT" and isinstance(nd, list) and len(nd) == 4
+                                   and all(isinstance(v, list) and len(v) == 2 and all(isinstance(c, int) and abs(c) <= 24 for c in v) for v in nd)):
+            err.append(f"{fid}: seatNudgePx must be 4 x [dx,dy] ints (|v|<=24) on a SIT item")
         for sp in f["spots"]:
             if sp["facing"] not in FACING: err.append(f"{fid}: spot facing")
         if f["interaction"] and not f["spots"]: err.append(f"{fid}: interaction without spots")

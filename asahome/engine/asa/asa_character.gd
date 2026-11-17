@@ -18,8 +18,14 @@ enum Mode { IDLE, WALK, POSE }
 const SPEED := 1.2                 # tiles per second, constant along the path (user decision 2026-11-16, was 2.2)
 const FEET_HALF := 0.3             # feet box half-size in tiles (scene API §4)
 const POSE_TIMEOUT := {"SIT": 45.0, "READ": 45.0, "SLEEP": 0.0}   # 0 = until interrupted
-const ON_FURNITURE := ["SIT", "SLEEP"]  # poses drawn on the furniture (depth = furniture rect, bias +1)
-const PLACEHOLDER_LIFT := {"SIT": 26.0, "SLEEP": 30.0}
+const ON_FURNITURE := ["SIT", "SLEEP"]  # poses drawn on the furniture (depth = furniture rect + bias)
+const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only; SIT uses the seat height
+## Sit art draws the seat surface ART_SEAT_PX above the seat-cell centre; each seat shifts the sprite
+## by -(seatHeightPx - ART_SEAT_PX) (manifest furniture `seatHeightPx`, sprite spec §1.4).
+const ART_SEAT_PX := 30.0
+## Sit depth tie-break vs the furniture when the clip has no `sortBias`: E/S are drawn after the
+## seat (+1), W/N before it (-1) so the backrest covers her lower back (sit art v2).
+const SIT_BIAS_DEFAULT := {"E": 1, "S": 1, "W": -1, "N": -1}
 const OUTFIT_COLORS := {"DEFAULT": Color(0.98, 0.66, 0.76), "PAJAMA": Color(0.78, 0.72, 0.96),
 	"OFFICE": Color(0.62, 0.80, 0.95)}
 
@@ -77,7 +83,24 @@ func depth_rect() -> Rect2:
 	return Rect2(pos_g - Vector2(FEET_HALF, FEET_HALF), Vector2(FEET_HALF * 2.0, FEET_HALF * 2.0))
 
 func depth_bias() -> int:
-	return 1 if mode == Mode.POSE and _ix.get("onFurniture", false) else 0
+	if not (mode == Mode.POSE and _ix.get("onFurniture", false)):
+		return 0
+	if str(_ix.get("pose", "")) == "SIT":
+		var c := current_clip()
+		if str(c.get("state", "")) == "sit" and c.has("sortBias"):
+			return int(c["sortBias"])
+		return int(SIT_BIAS_DEFAULT.get(facing, 1))
+	return 1
+
+## Seat surface height of the furniture Asa sits on (px above the seat-cell centre).
+func seat_height() -> float:
+	return float(_ix.get("seatHeightPx", ART_SEAT_PX))
+
+## Draw offset of the sit sprite: seat height correction plus the per-seat nudge (narrow seats).
+func sit_offset() -> Vector2:
+	if not (mode == Mode.POSE and _ix.get("onFurniture", false) and str(_ix.get("pose", "")) == "SIT"):
+		return Vector2.ZERO
+	return Vector2(0, -(seat_height() - ART_SEAT_PX)) + Vector2(_ix.get("seatNudge", Vector2.ZERO))
 
 ## Sprite-sheet state for the current mode: idle | walk | sleep | sit | read.
 func sheet_state() -> String:
@@ -140,6 +163,14 @@ func interact(placement_id: String) -> bool:
 	var spot: Dictionary = best["spot"]
 	_ix = {"placementId": placement_id, "kind": kind, "spot": spot, "pose": str(spot["pose"]),
 		"rect": node.tile_rect, "sig": _placement_sig(node), "onFurniture": false}
+	var sh = node.def.get("seatHeightPx", node.meta.get("seatHeightPx"))
+	if sh != null:
+		_ix["seatHeightPx"] = float(sh)
+	# narrow seats: per-rotation screen-px nudge that centres her hips on the painted cushion
+	var nudge = node.meta.get("seatNudgePx")
+	var rot := int(node.placement.get("rotation", 0)) & 3
+	if typeof(nudge) == TYPE_ARRAY and nudge.size() == 4 and typeof(nudge[rot]) == TYPE_ARRAY and nudge[rot].size() == 2:
+		_ix["seatNudge"] = Vector2(float(nudge[rot][0]), float(nudge[rot][1]))
 	_walk_target = spot["tile"]
 	_set_path(best["path"])
 	return true
@@ -426,7 +457,8 @@ func _draw() -> void:
 		var i := frame_index()
 		var s := sprites.display_scale
 		var reg := AsaSpriteSet.frame_region(c, i)
-		draw_texture_rect_region(c["texture"], Rect2(-c["anchor"] * s, reg.size * s), reg)
+		var off := sit_offset() if str(c.get("state", "")) == "sit" else Vector2.ZERO
+		draw_texture_rect_region(c["texture"], Rect2(off - c["anchor"] * s, reg.size * s), reg)
 		return
 	_draw_placeholder()
 
@@ -437,7 +469,10 @@ func _draw_placeholder() -> void:
 	var ink := Color(0.40, 0.30, 0.40, 0.85)
 	var dir := Iso.grid_to_local(Vector2(AsaFacing.vec(facing))).normalized()
 	var st := sheet_state()
-	var lift: float = PLACEHOLDER_LIFT.get(str(_ix.get("pose", "")), 0.0) if mode == Mode.POSE and _ix.get("onFurniture", false) else 0.0
+	var on_furn: bool = mode == Mode.POSE and _ix.get("onFurniture", false)
+	var lift := 0.0
+	if on_furn:
+		lift = seat_height() if str(_ix.get("pose", "")) == "SIT" else float(PLACEHOLDER_LIFT.get(str(_ix.get("pose", "")), 0.0))
 	_ellipse(Vector2(0, 0), Vector2(22, 9), Color(0.35, 0.25, 0.35, 0.22))
 	if st == "sleep":
 		var axis := Iso.grid_to_local(_ix.get("axis", Vector2(1, 0))).normalized()
