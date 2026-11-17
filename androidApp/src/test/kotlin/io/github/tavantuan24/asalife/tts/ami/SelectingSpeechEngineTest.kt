@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -333,10 +334,10 @@ class SelectingSpeechEngineTest {
 
     @Test
     fun playback_keepsTheGenerationCapturedAtSpeakStart() {
-        val reads = AtomicInteger()
+        val generation = AtomicLong(5L)
         val seen = Collections.synchronizedList(mutableListOf<Long>())
         val player = object : PcmPlayer {
-            override fun generation(): Long = if (reads.incrementAndGet() == 1) 5L else 9L
+            override fun generation(): Long = generation.get()
             override fun write(samples: FloatArray, sampleRate: Int) = error("unbound write")
             override fun write(samples: FloatArray, sampleRate: Int, generation: Long) {
                 seen += generation
@@ -349,12 +350,16 @@ class SelectingSpeechEngineTest {
             player = player,
             voice = { AmiVoiceChoice.AMI },
             packReady = { true },
-            synthesize = { _, _ -> FloatArray(4) { 0.2f } },
+            synthesize = { _, _ ->
+                // Advances while this sentence is synthesized, before its audio is queued.
+                generation.addAndGet(4L)
+                FloatArray(4) { 0.2f }
+            },
         )
         val result = runBlocking { engine.speak("Một. Hai.") }
         assertEquals(SpeechResult.Success, result)
         assertEquals(listOf(5L, 5L), seen.toList())
-        assertEquals(1, reads.get())
+        assertEquals(13L, generation.get())
     }
 
     @Test
