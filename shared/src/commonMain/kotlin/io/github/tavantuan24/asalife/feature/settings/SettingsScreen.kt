@@ -51,6 +51,7 @@ import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
+import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
 import io.github.tavantuan24.asalife.feature.nudge.NudgeToggle
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
@@ -59,6 +60,7 @@ import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.back
+import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.settings_character_model
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_body
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_title
@@ -66,6 +68,9 @@ import io.github.tavantuan24.asalife.resources.wp6_auto_read
 import io.github.tavantuan24.asalife.resources.wp6_chat_mode_body
 import io.github.tavantuan24.asalife.resources.wp6_chat_mode_label
 import io.github.tavantuan24.asalife.resources.wp6_chat_offline_only
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_load_failed
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_loading
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_unsaved
 import io.github.tavantuan24.asalife.resources.wp6_consent_scope
 import io.github.tavantuan24.asalife.resources.wp6_consent_title
 import io.github.tavantuan24.asalife.resources.wp6_consent_summary
@@ -246,6 +251,8 @@ data class SettingsChatState(
     val consentGiven: Boolean,
     val deleteOutcome: ChatDeleteOutcome?,
     val consentPrompt: Boolean = false,
+    val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
+    val onlineSelected: Boolean = mode == ChatMode.ONLINE,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -269,6 +276,7 @@ fun SettingsScreen(
     onChatShareProfile: (Boolean) -> Unit = {},
     onChatAcceptConsent: () -> Unit = {},
     onChatDeclineConsent: () -> Unit = {},
+    onChatRetryPreferences: () -> Unit = {},
     showProfile: Boolean = false,
     displayName: String? = null,
     onOpenProfile: () -> Unit = {},
@@ -429,7 +437,15 @@ fun SettingsScreen(
             }
             if (chat != null) {
                 Group(Res.string.wp6_group_data, "settings_chat_heading") {
-                    ChatDataSection(chat, onChatOnline, onChatShareProfile, onChatDeleteHistory, onChatAcceptConsent, onChatDeclineConsent)
+                    ChatDataSection(
+                        chat,
+                        onChatOnline,
+                        onChatShareProfile,
+                        onChatDeleteHistory,
+                        onChatAcceptConsent,
+                        onChatDeclineConsent,
+                        onChatRetryPreferences,
+                    )
                 }
             }
             Group(Res.string.wp6_group_about, "settings_about_heading") {
@@ -520,6 +536,7 @@ private fun ChatDataSection(
     onDelete: () -> Unit,
     onAcceptConsent: () -> Unit,
     onDeclineConsent: () -> Unit,
+    onRetryPreferences: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     if (chat.consentPrompt) {
@@ -549,16 +566,29 @@ private fun ChatDataSection(
         )
     }
     if (chat.onlineAvailable) {
-        ToggleRow(Res.string.wp6_chat_mode_label, chat.mode == ChatMode.ONLINE, "settings_chat_online", onOnline)
-        Note(Res.string.wp6_chat_mode_body)
-        ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
-        Note(Res.string.wp6_share_profile_body)
-        Text(
-            stringResource(Res.string.wp6_sent_scope_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Note(Res.string.wp6_consent_scope, Modifier.testTag("settings_chat_privacy"))
+        when (chat.preferencesStatus) {
+            ChatPreferencesStatus.LOADING -> {
+                Note(Res.string.wp6_chat_prefs_loading, Modifier.testTag("settings_chat_prefs_loading"))
+            }
+            ChatPreferencesStatus.LOAD_FAILED -> {
+                PreferenceProblem(Res.string.wp6_chat_prefs_load_failed, "settings_chat_prefs_load_failed", onRetryPreferences)
+            }
+            ChatPreferencesStatus.SAVED, ChatPreferencesStatus.SAVING, ChatPreferencesStatus.UNSAVED -> {
+                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline)
+                Note(Res.string.wp6_chat_mode_body)
+                ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
+                Note(Res.string.wp6_share_profile_body)
+                if (chat.preferencesStatus == ChatPreferencesStatus.UNSAVED) {
+                    PreferenceProblem(Res.string.wp6_chat_prefs_unsaved, "settings_chat_prefs_unsaved", onRetryPreferences)
+                }
+                Text(
+                    stringResource(Res.string.wp6_sent_scope_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Note(Res.string.wp6_consent_scope, Modifier.testTag("settings_chat_privacy"))
+            }
+        }
     } else {
         Note(Res.string.wp6_chat_offline_only, Modifier.testTag("settings_chat_privacy"))
     }
@@ -603,6 +633,26 @@ private fun ChatDataSection(
                 ) { Text(stringResource(Res.string.wp6_delete_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun PreferenceProblem(
+    message: org.jetbrains.compose.resources.StringResource,
+    tag: String,
+    onRetry: () -> Unit,
+) {
+    AsaStatusMessage(
+        stringResource(message),
+        AsaMessageTone.Error,
+        announce = true,
+        modifier = Modifier.testTag(tag),
+    )
+    TextButton(
+        onClick = onRetry,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_prefs_retry"),
+    ) {
+        Text(stringResource(Res.string.retry))
     }
 }
 

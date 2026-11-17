@@ -71,6 +71,7 @@ import io.github.tavantuan24.asalife.art.AsaSpritePreview
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
+import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp6_starters
@@ -111,6 +112,9 @@ import io.github.tavantuan24.asalife.resources.chat_privacy_body
 import io.github.tavantuan24.asalife.resources.chat_privacy_later
 import io.github.tavantuan24.asalife.resources.chat_privacy_title
 import io.github.tavantuan24.asalife.resources.chat_retry
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_load_failed
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_loading
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_unsaved
 import io.github.tavantuan24.asalife.resources.chat_send
 import io.github.tavantuan24.asalife.resources.chat_speak
 import io.github.tavantuan24.asalife.resources.chat_stop
@@ -248,8 +252,10 @@ fun ChatSheet(
                             expanded = expanded,
                             mode = state.mode,
                             onlineAvailable = state.onlineAvailable,
+                            preferencesStatus = state.preferencesStatus,
                             onRequestOnline = onRequestOnline,
                             onUseOffline = onUseOffline,
+                            onRetryPreferences = onRetry,
                             onDismiss = onDismiss,
                             onDrag = motion::consume,
                             onDragStopped = { velocity ->
@@ -305,7 +311,9 @@ fun ChatSheet(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                            if (state.canRetry) {
+                            val preferenceAttention = state.preferencesStatus == ChatPreferencesStatus.UNSAVED ||
+                                state.preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
+                            if (state.canRetry && !preferenceAttention) {
                                 TextButton(onClick = onRetry, modifier = Modifier.testTag("chat_retry")) {
                                     Text(stringResource(Res.string.chat_retry))
                                 }
@@ -391,8 +399,10 @@ private fun SheetHeader(
     expanded: Boolean,
     mode: ChatMode,
     onlineAvailable: Boolean,
+    preferencesStatus: ChatPreferencesStatus,
     onRequestOnline: () -> Unit,
     onUseOffline: () -> Unit,
+    onRetryPreferences: () -> Unit,
     onDismiss: () -> Unit,
     onDrag: (Float) -> Float,
     onDragStopped: (Float) -> Unit,
@@ -449,12 +459,40 @@ private fun SheetHeader(
             }
         }
         // The online switch exists only in builds with a server.
-        if (onlineAvailable) {
+        val preferencesReady = preferencesStatus != ChatPreferencesStatus.LOADING &&
+            preferencesStatus != ChatPreferencesStatus.LOAD_FAILED
+        if (onlineAvailable && preferencesStatus == ChatPreferencesStatus.LOADING) {
+            Text(
+                text = stringResource(Res.string.wp6_chat_prefs_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("chat_prefs_loading"),
+            )
+        }
+        if (onlineAvailable && preferencesReady) {
             TextButton(
                 onClick = if (mode == ChatMode.ONLINE) onUseOffline else onRequestOnline,
                 modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp).testTag("chat_mode_switch"),
             ) {
                 Text(stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_go_offline else Res.string.wp6_go_online))
+            }
+        }
+        if (
+            onlineAvailable &&
+            (preferencesStatus == ChatPreferencesStatus.UNSAVED || preferencesStatus == ChatPreferencesStatus.LOAD_FAILED)
+        ) {
+            val failedLoad = preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
+            Text(
+                text = stringResource(if (failedLoad) Res.string.wp6_chat_prefs_load_failed else Res.string.wp6_chat_prefs_unsaved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 20.dp).testTag("chat_prefs_error"),
+            )
+            TextButton(
+                onClick = onRetryPreferences,
+                modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp).testTag("chat_prefs_retry"),
+            ) {
+                Text(stringResource(Res.string.chat_retry))
             }
         }
     }

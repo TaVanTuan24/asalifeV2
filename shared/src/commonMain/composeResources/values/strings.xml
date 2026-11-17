@@ -619,6 +619,9 @@
     <string name="wp6_chat_offline_only">Bản này chỉ trò chuyện ngoại tuyến. Không có tin nhắn nào rời khỏi máy.</string>
     <string name="wp6_share_profile">Kèm thông tin thêm từ hồ sơ</string>
     <string name="wp6_share_profile_body">Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.</string>
+    <string name="wp6_chat_prefs_loading">Đang đọc lựa chọn trò chuyện…</string>
+    <string name="wp6_chat_prefs_load_failed">Chưa đọc được lựa chọn trò chuyện.</string>
+    <string name="wp6_chat_prefs_unsaved">Chưa lưu được lựa chọn trò chuyện.</string>
     <string name="wp6_sent_scope_title">Khi trực tuyến, mỗi tin gửi gồm</string>
     <string name="wp6_delete_history">Xóa lịch sử trò chuyện</string>
     <string name="wp6_version">Phiên bản %1$s</string>
