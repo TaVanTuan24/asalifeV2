@@ -43,8 +43,14 @@ class AsaHomeHostSession(
     private val coins: suspend () -> Long? = { null },
     private val locale: String = "vi",
     private val reducedMotion: suspend () -> Boolean = { false },
-    /** vc20: Asa's outfit for `scene.load.asa.outfit` (DEFAULT | PAJAMA | OFFICE), read on every scene.load. */
+    /** Asa's outfit for `scene.load.asa.outfit` (DEFAULT | PAJAMA | OFFICE), read on every scene.load. */
     private val outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
+    /**
+     * vc21: whether the in-room debug HUD (FPS + "Đổi đồ") should show. Comes from the app's
+     * `BuildConfig.DEBUG`, not from Godot's `OS.is_debug_build()` (the embedded pack is a release
+     * export even inside an app debug APK, so that flag stays false on device).
+     */
+    private val appDebug: suspend () -> Boolean = { false },
     /** Inventory item to show as a ghost right after the first `scene.load` (Compose "Đặt vào phòng"); consumed once. */
     private val takePendingFurnitureId: () -> String? = { null },
     /** `event.ui` actions the engine cannot handle itself (`OPEN_SHOP`, `EXIT`). */
@@ -119,6 +125,7 @@ class AsaHomeHostSession(
             put("protocol", PROTOCOL_VERSION)
             put("locale", locale)
             put("reducedMotion", reducedMotion())
+            put("appDebug", appDebug())
             put("authoritative", "kotlin")
             coins()?.let { put("coins", it) }
         },

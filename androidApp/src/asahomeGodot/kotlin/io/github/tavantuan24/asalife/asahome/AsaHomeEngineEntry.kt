@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import io.github.tavantuan24.asalife.AsaLifeApplication
+import io.github.tavantuan24.asalife.BuildConfig
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeOutfit
 import io.github.tavantuan24.asalife.asahome.engine.AsaHomeEngineActivity
@@ -12,6 +13,9 @@ import io.github.tavantuan24.asalife.asahome.engine.AsaHomeHostService
 import io.github.tavantuan24.asalife.asahome.engine.BridgeEnvelope
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.FloatingAsaScheduleMonitor
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
@@ -31,25 +35,51 @@ internal object AsaHomeEngineEntry {
                 ?: return@handler AsaHomeHostHandler { emptyList() }
             val appContext = service.applicationContext
             val owned = asaApp.ownedContainer
-            // vc20: same schedule rule as the floating bubble (pajama at night / wake-up), read once per scene.load
+            // Same schedule rule as the floating bubble. scene.load reads it once; a watch then
+            // pushes SET_OUTFIT if the block changes while the room is open (not persisted by the engine).
+            var lastPushedOutfit: String? = null
             val schedule = FloatingAsaScheduleMonitor(
                 schedule = owned.container.scheduleRepository,
                 equipment = owned.companionRepository,
                 alarms = owned.alarmRepository,
                 time = owned.timeEnvironment,
-                onAppearance = {},
+                onAppearance = { appearance ->
+                    val next = AsaHomeOutfit.fromSchedule(appearance.outfit)
+                    // First tick only records the outfit already sent in scene.load, so a debug
+                    // preview is not overwritten until the schedule block actually changes.
+                    if (lastPushedOutfit == null) {
+                        lastPushedOutfit = next
+                    } else if (next != lastPushedOutfit) {
+                        val sent = service.pushToEngine(
+                            BridgeEnvelope(
+                                id = UUID.randomUUID().toString(),
+                                type = "asa.command",
+                                payload = buildJsonObject {
+                                    put("command", "SET_OUTFIT")
+                                    put("outfit", next)
+                                },
+                            ),
+                        )
+                        if (sent) lastPushedOutfit = next
+                    }
+                },
             )
             val session = feature.hostSession(
                 reducedMotion = { reducedMotion(appContext) },
                 outfit = {
                     runCatching { AsaHomeOutfit.fromSchedule(schedule.current(feature.userId()).outfit) }
-                        .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+                        .onFailure { if (it is CancellationException) throw it }
                         .getOrDefault(AsaHomeOutfit.DEFAULT)
                 },
+                appDebug = { BuildConfig.DEBUG },
                 takePendingFurnitureId = { pendingFurniture.getAndSet(null) },
                 onUiAction = { action, _ -> if (action == "OPEN_SHOP") openShop(appContext) },
                 log = { Log.i(TAG, it) },
             )
+            service.launchOnHost {
+                runCatching { schedule.run(feature.userId()) }
+                    .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "outfit watch stopped", it) }
+            }
             AsaHomeHostHandler { envelope ->
                 session.onEngineMessage(envelope.type, envelope.id, envelope.payload).map { message ->
                     BridgeEnvelope(UUID.randomUUID().toString(), message.type, message.payload, message.replyTo)

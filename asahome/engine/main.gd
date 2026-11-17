@@ -35,6 +35,7 @@ var room_hud: RoomHud = null         # back / shop / inventory / balance / debug
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
+var app_debug := false               # host.hello appDebug (Kotlin BuildConfig.DEBUG)
 
 ## Entry profiling (vc19): a handful of timestamped lines on the first entry only, so a device
 ## logcat (tag "godot") shows where the engine side spends the time. ms since engine start.
@@ -43,6 +44,9 @@ func entry_mark(what: String) -> void:
 		return
 	_entry_marks += 1
 	print("ASAHOME_ENTRY %s t=%d ms" % [what, Time.get_ticks_msec()])
+
+func is_app_debug() -> bool:
+	return app_debug or OS.is_debug_build()
 
 func _ready() -> void:
 	entry_mark("ready")
@@ -86,7 +90,7 @@ func _ready() -> void:
 func handle_message(env: Dictionary) -> void:
 	var t: String = env["type"]
 	var p: Dictionary = env["payload"]
-	if OS.is_debug_build():
+	if is_app_debug():
 		print("ASAHOME host -> ", t)
 	match t:
 		"host.ping":
@@ -97,6 +101,8 @@ func handle_message(env: Dictionary) -> void:
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
+			app_debug = bool(p.get("appDebug", false))
+			room_hud.set_app_debug(app_debug)
 			room_hud.set_locale(str(p.get("locale", "vi")))
 			_take_coins(p)
 			host_hello.emit(p)
@@ -232,7 +238,7 @@ func _process(delta: float) -> void:
 		_fps_t = 0.0
 		room_hud.set_fps(_last_fps, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_perf_t += delta
-	if _perf_t >= 5.0 and OS.is_debug_build() and client.transport != null:
+	if _perf_t >= 5.0 and is_app_debug() and client.transport != null:
 		_perf_t = 0.0
 		send_event("event.perf", perf_snapshot())
 
@@ -244,11 +250,13 @@ func perf_snapshot() -> Dictionary:
 	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
 		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
 
-## Debug builds only (RoomHud "Đổi đồ (debug)"): cycle Asa's outfit DEFAULT -> PAJAMA -> DEFAULT locally to
-## preview the art. Not persisted and not sent to Kotlin; the next scene.load restores Kotlin's outfit.
+## App-debug only (RoomHud "Đổi đồ (debug)"): cycle Asa's outfit DEFAULT -> PAJAMA -> OFFICE -> DEFAULT
+## locally to preview the art. Gated by host.hello appDebug (Kotlin BuildConfig.DEBUG) or OS.is_debug_build()
+## in the editor. Not persisted and not sent to Kotlin; the next scene.load restores Kotlin's outfit.
 func debug_cycle_outfit() -> void:
 	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
-	if ctl == null or not OS.is_debug_build():
+	if ctl == null or not is_app_debug():
 		return
 	var cur := str(ctl.asa.outfit)
-	ctl.asa.set_outfit("DEFAULT" if cur == "PAJAMA" else "PAJAMA")
+	var nxt := "PAJAMA" if cur == "DEFAULT" else ("OFFICE" if cur == "PAJAMA" else "DEFAULT")
+	ctl.asa.set_outfit(nxt)

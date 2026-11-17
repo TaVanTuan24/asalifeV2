@@ -69,12 +69,20 @@ class AsaHomeHostService : Service() {
         }
     }
 
-    private fun send(envelope: BridgeEnvelope) {
-        val target = engine ?: return
-        try {
+    /** Unsolicited host → engine message (e.g. SET_OUTFIT when the schedule block changes). */
+    fun pushToEngine(envelope: BridgeEnvelope): Boolean = send(envelope)
+
+    /** Work tied to this service's lifetime (cancelled in [onDestroy]). */
+    fun launchOnHost(block: suspend () -> Unit) = scope.launch { block() }
+
+    private fun send(envelope: BridgeEnvelope): Boolean {
+        val target = engine ?: return false
+        return try {
             target.send(BridgeIpc.envelope(envelope.encode()))
+            true
         } catch (_: RemoteException) {
             engine = null
+            false
         }
     }
 

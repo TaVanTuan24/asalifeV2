@@ -6,7 +6,7 @@ extends CanvasLayer
 signal back_pressed()
 signal shop_pressed()
 signal inventory_pressed()
-signal outfit_pressed()   # debug builds only (vc20): preview pajama on demand
+signal outfit_pressed()   # app-debug only (vc21): preview DEFAULT/PAJAMA/OFFICE on demand
 
 const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)"}
 const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)"}
@@ -21,6 +21,7 @@ var fps_label: Label
 var btn_outfit: Button   # debug-only outfit toggle (not persisted; Kotlin sets the real outfit)
 var _texts := VI
 var _coins := -1
+var app_debug := false  # from host.hello appDebug (BuildConfig.DEBUG); OS.is_debug_build() is false in a release Godot pack even inside an app debug APK
 
 func _ready() -> void:
 	layer = 12
@@ -47,12 +48,12 @@ func _ready() -> void:
 	fps_label = _label(20)
 	fps_label.name = "Fps"
 	fps_label.position = Vector2(24, 160)
-	fps_label.visible = OS.is_debug_build()
+	fps_label.visible = debug_enabled()
 	fps_label.text = "FPS –"
 	root.add_child(fps_label)
 	btn_outfit = _button("outfit", outfit_pressed, 200)
 	btn_outfit.add_theme_font_size_override("font_size", 22)
-	btn_outfit.visible = OS.is_debug_build()
+	btn_outfit.visible = debug_enabled()
 	root.add_child(btn_outfit)
 	_refresh_texts()
 	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
@@ -90,6 +91,17 @@ func blocks(viewport_pos: Vector2) -> bool:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	return false
+
+
+## Visible in the Godot editor (OS.is_debug_build) or when Kotlin says the app is a debug build.
+func debug_enabled() -> bool:
+	return app_debug or OS.is_debug_build()
+
+func set_app_debug(on: bool) -> void:
+	app_debug = on
+	var vis := debug_enabled()
+	fps_label.visible = vis
+	btn_outfit.visible = vis
 
 func _refresh_texts() -> void:
 	btn_back.text = _texts["back"]

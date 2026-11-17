@@ -52,12 +52,18 @@ class AsaHomeHostSessionTest {
 
     private class Env(val db: AsaLifeDatabase, val userId: String, val feature: AsaHomeFeature, val uiActions: MutableList<String>, val session: AsaHomeHostSession)
 
-    private suspend fun env(pending: String? = null): Env {
+    private suspend fun env(pending: String? = null, appDebug: suspend () -> Boolean = { false }): Env {
         val (db, userId) = fixture.seededDatabase()
-        return env(db, userId, pending)
+        return env(db, userId, pending, appDebug = appDebug)
     }
 
-    private fun env(db: AsaLifeDatabase, userId: String, pending: String? = null, outfit: (suspend () -> String)? = null): Env {
+    private fun env(
+        db: AsaLifeDatabase,
+        userId: String,
+        pending: String? = null,
+        outfit: (suspend () -> String)? = null,
+        appDebug: suspend () -> Boolean = { false },
+    ): Env {
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
         val ui = mutableListOf<String>()
         var pendingId = pending
@@ -65,6 +71,7 @@ class AsaHomeHostSessionTest {
             takePendingFurnitureId = { pendingId.also { pendingId = null } },
             onUiAction = { action, _ -> ui += action },
             outfit = outfit ?: { AsaHomeOutfit.DEFAULT },
+            appDebug = appDebug,
         )
         return Env(db, userId, feature, ui, session)
     }
@@ -127,10 +134,18 @@ class AsaHomeHostSessionTest {
     }
 
     @Test
-    fun scheduleOutfit_mapsLikeTheBubble_pajamaStaysPajama_officeIsDefaultUntilItHasArt() {
+    fun scheduleOutfit_mapsLikeTheBubble_pajamaAndOfficePassThrough() {
         assertEquals("PAJAMA", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.PAJAMA))
         assertEquals("DEFAULT", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.DEFAULT))
-        assertEquals("DEFAULT", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.OFFICE))
+        assertEquals("OFFICE", AsaHomeOutfit.fromSchedule(FloatingAsaOutfit.OFFICE))
+    }
+
+    @Test
+    fun hello_carriesAppDebugFromTheHost() = runBlocking<Unit> {
+        val on = env(appDebug = { true }).ready().first { it.type == "host.hello" }
+        assertTrue(on.payload.getValue("appDebug").jsonPrimitive.boolean)
+        val off = env().ready().first { it.type == "host.hello" }
+        assertFalse(off.payload.getValue("appDebug").jsonPrimitive.boolean)
     }
 
     @Test
