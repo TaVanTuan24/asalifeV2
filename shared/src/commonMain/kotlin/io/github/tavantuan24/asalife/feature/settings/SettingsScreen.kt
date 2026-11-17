@@ -523,7 +523,7 @@ private fun ChatDataSection(
 ) {
     var confirm by remember { mutableStateOf(false) }
     if (chat.consentPrompt) {
-        // Turning online on from Cài đặt shows the same consent as the chat header.
+        // Enabling online here never sends a draft. This button is only “Đồng ý”.
         AlertDialog(
             onDismissRequest = onDeclineConsent,
             modifier = Modifier.testTag("settings_chat_consent"),

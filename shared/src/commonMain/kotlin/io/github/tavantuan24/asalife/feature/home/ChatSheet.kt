@@ -353,7 +353,11 @@ fun ChatSheet(
                     ) {
                         Text(
                             stringResource(
-                                if (state.pendingSend) Res.string.wp6_consent_accept_send else Res.string.wp6_consent_accept,
+                                if (state.pendingSend && state.draft.isNotBlank()) {
+                                    Res.string.wp6_consent_accept_send
+                                } else {
+                                    Res.string.wp6_consent_accept
+                                },
                             ),
                         )
                     }
