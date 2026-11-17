@@ -186,6 +186,50 @@
                     128
                 ],
                 "sortBias": 1
+            },
+            "wave_E": {
+                "file": "asa_default_wave_E_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to idle_E frame 0, so it starts from and returns to idle"
+            },
+            "wave_S": {
+                "file": "asa_default_wave_S_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to idle_S frame 0, so it starts from and returns to idle"
+            },
+            "wave_W": {
+                "file": "asa_default_wave_W_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to idle_W frame 0, so it starts from and returns to idle"
+            },
+            "wave_N": {
+                "file": "asa_default_wave_N_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to idle_N frame 0, so it starts from and returns to idle"
             }
         },
         "pajama": {

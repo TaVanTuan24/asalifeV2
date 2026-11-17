@@ -138,6 +138,10 @@ Own work of the AsaLife project; Asa is the app's own character. Not licensed fo
 | `asa_default_walk_N` | `asahome/assets/asa/asa_default_walk_N_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
 | `asa_default_walk_S` | `asahome/assets/asa/asa_default_walk_S_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
 | `asa_default_walk_W` | `asahome/assets/asa/asa_default_walk_W_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
+| `asa_default_wave_E` | `asahome/assets/asa/asa_default_wave_E_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_wave_N` | `asahome/assets/asa/asa_default_wave_N_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_wave_S` | `asahome/assets/asa/asa_default_wave_S_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_wave_W` | `asahome/assets/asa/asa_default_wave_W_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
 | `asa_office_idle_E` | `asahome/assets/asa/asa_office_idle_E_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
 | `asa_office_idle_N` | `asahome/assets/asa/asa_office_idle_N_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
 | `asa_office_idle_S` | `asahome/assets/asa/asa_office_idle_S_6f_144.webp` | 6 @ 6 fps | Proprietary (project-owned) |
