@@ -186,3 +186,32 @@ is now 50 / 50.
 
 Contact sheet: `/workspace/asahome-painted/preview/contact_sheet_batch4.png`.
 10 floor/wall styles and 5 house thumbnails remain (still Kenney / procedural).
+
+## Styles + house thumbnails (t262u continuation, 2026-11-17)
+
+The remaining 10 floor/wall styles were painted from GenerateImage style-B
+textures and projected with the existing ADR-014 masks in `build_styles.py`,
+then patched in place in `asahome_styles_a.webp` (1024×512). Frame boxes and
+anchors are unchanged. Catalog `nameVi` is unchanged. `licenseSourceId` moved
+from `asalife-own-procedural` to `asalife-own-painted-ai`.
+
+Honey wood uses the same irregular-plank projector as `floor_wood_cream`
+(photo planks are not sampled 1:1, so tiling does not turn into a parquet
+grid), tinted from the honey texture. Mint is a seamless 2×2 checker rebuilt
+from the painted tile faces. Carpet is the painted pile, nudged slightly
+toward dusty pink and wrap-blended. Marble is wrap-blended with a very faint
+2×2 slab seam. Tatami keeps the two-mat cloth-bound layout.
+
+Walls: R is lit from the right (1.00) and L is slightly darker (0.93), same
+as `wall_dots_pink`. Plain / stripe / star walls share the honey-oak
+baseboard; brick has a thin cream cap; wainscot uses the painted chair rail
+and two large panels per tile. A single 128×64 floor sprite still repeats,
+so a faint tile grid can remain (same limitation as the cream floor).
+
+Five house shop thumbnails were recomposed with the same 4×4 card layouts as
+`build_assets.py`, using the painted styles and furniture, and patched in
+place in `asahome_houses_a.webp` (256×216, anchor [128, 216]).
+
+Validator + `test_pipeline.py` pass. Contact sheets:
+`/workspace/asahome-painted/preview/contact_sheet_styles.png` and
+`contact_sheet_houses.png`.
