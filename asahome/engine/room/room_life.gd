@@ -56,7 +56,8 @@ func rebuild() -> void:
 		if fid.begins_with("clock"):
 			_attach_clock(n)
 		elif fid.begins_with("window"):
-			_attach_shaft(n)
+			if _shafts_enabled():
+				_attach_shaft(n)
 			if fid.begins_with("window_curtain"):
 				_curtains.append(n)
 	_sync_clocks()
@@ -120,14 +121,19 @@ func _sync_clocks() -> void:
 		if is_instance_valid(n):
 			n.queue_redraw()
 
+func shafts_enabled() -> bool:
+	return lighting in ["DAY", "DAWN", "DUSK"]
+
+func _shafts_enabled() -> bool:
+	return shafts_enabled()
+
 func _attach_shaft(furn: FurnitureNode) -> void:
-	if furn.get_node_or_null("LightShaft") != null:
-		furn.get_node("LightShaft").queue_free()
+	var parent: Node2D = room.floor_decals if room != null and room.floor_decals != null else furn
 	var n := Node2D.new()
-	n.name = "LightShaft"
+	n.name = "LightShaft_" + furn.placement_id.validate_node_name()
 	n.z_as_relative = true
-	n.z_index = -1  # sit under the window frame, over the floor/wall
-	furn.add_child(n)
+	n.z_index = 12
+	parent.add_child(n)
 	var life := self
 	var host := furn
 	n.draw.connect(func():
@@ -138,29 +144,46 @@ func _attach_shaft(furn: FurnitureNode) -> void:
 func _shaft_color() -> Color:
 	match lighting:
 		"DAWN":
-			return Color(1.0, 0.82, 0.58, 0.20)
+			return Color(1.0, 0.78, 0.52, 1.0)
 		"DUSK":
-			return Color(1.0, 0.58, 0.28, 0.15)
-		"NIGHT":
-			return Color(0.55, 0.68, 1.0, 0.08)
+			return Color(1.0, 0.55, 0.28, 1.0)
 		_:
-			return Color(1.0, 0.95, 0.72, 0.18)
+			return Color(1.0, 0.93, 0.65, 1.0)
 
 func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
+	if not _shafts_enabled() or not is_instance_valid(furn) or not is_instance_valid(n):
+		return
 	var left := (furn.rotation_q & 1) == 1
-	var dir := Iso.grid_to_local(Vector2(3.6, 0) if left else Vector2(0, 3.6))
-	var side := Iso.grid_to_local(Vector2(0, 0.45) if left else Vector2(0.45, 0))
-	var pulse := 1.0 if reduced_motion else 1.0 + 0.08 * sin(_t * 0.7)
-	var col := _shaft_color()
-	col.a *= pulse
-	# Origin near the painted glass (up from the tile top along the wall).
-	var origin := Vector2(0, -88)
+	var dir := Iso.grid_to_local(Vector2(5.0, 0) if left else Vector2(0, 5.0))
+	var side := Iso.grid_to_local(Vector2(0, 0.55) if left else Vector2(0.55, 0))
+	var pulse := 1.0 if reduced_motion else 1.0 + 0.10 * sin(_t * 0.7)
+	var origin := n.to_local(furn.to_global(Vector2(0, -96)))
 	var tip := origin + dir
-	var pts := PackedVector2Array([origin - side, origin + side, tip + side * 1.6, tip - side * 1.6])
-	n.draw_colored_polygon(pts, col)
+	var mid := origin + dir * 0.72
+	var base := _shaft_color()
+	# Soft volumetric beam (narrow at the glass, wide on the floor).
+	var beam := base
+	beam.a = 0.16 * pulse
+	n.draw_colored_polygon(PackedVector2Array([
+		origin - side * 0.45, origin + side * 0.45,
+		tip + side * 2.1, tip - side * 2.1
+	]), beam)
+	var core := base
+	core.a = 0.22 * pulse
+	n.draw_colored_polygon(PackedVector2Array([
+		origin - side * 0.22, origin + side * 0.22,
+		mid + side * 1.15, mid - side * 1.15
+	]), core)
+	# Floor pool — the clearly visible warm patch in front of the window.
+	var pool := base
+	pool.a = 0.20 * pulse
+	n.draw_colored_polygon(PackedVector2Array([
+		mid - side * 1.5, mid + side * 1.5,
+		tip + side * 2.4, tip - side * 2.4
+	]), pool)
 
 func _sync_curtains() -> void:
-	var sway := 0.0 if reduced_motion else sin(_t * 1.15) * 1.4
+	var sway := 0.0 if reduced_motion else sin(_t * 1.15) * 3.2
 	for n in _curtains:
 		if n is FurnitureNode and is_instance_valid(n):
 			n.life_offset = Vector2(sway, 0)

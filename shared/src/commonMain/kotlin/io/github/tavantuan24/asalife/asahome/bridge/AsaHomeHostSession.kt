@@ -134,6 +134,16 @@ class AsaHomeHostSession(
                 trayActive = true
                 listOf(editMode(enabled = true, pendingFurnitureId = null))
             }
+            "PLACE_FURNITURE" -> {
+                val fid = payload.str("furnitureId").orEmpty()
+                if (fid.isBlank()) {
+                    log("PLACE_FURNITURE missing furnitureId")
+                    emptyList()
+                } else {
+                    trayActive = true
+                    listOf(editMode(enabled = true, pendingFurnitureId = fid))
+                }
+            }
             "DEBUG_GRANT_COINS" -> {
                 if (!appDebug()) {
                     log("DEBUG_GRANT_COINS ignored (appDebug=false)")

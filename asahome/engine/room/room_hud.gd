@@ -146,34 +146,86 @@ func _ready() -> void:
 
 ## Landscape: one column at the left (buttons stacked, then balance and FPS). Portrait: top row.
 
+func _debug_footer_h(btn_h: float) -> float:
+	var n := 0
+	if btn_outfit != null and btn_outfit.visible:
+		n += 1
+	if btn_coins != null and btn_coins.visible:
+		n += 1
+	if n == 0:
+		return 0.0
+	return 8.0 + n * btn_h + (0.0 if n < 2 else 6.0)
+
 func _layout_left_stack() -> void:
 	if _layout == null or coins_label == null:
 		return
 	var l: ScreenLayout = _layout
 	var x := l.left_column_x() + 8.0
-	var y := row.position.y + row.get_combined_minimum_size().y + 14.0
 	var col_w := (ScreenLayout.LEFT_W if l.landscape else 280.0) - 8.0
+	var btn_w := ScreenLayout.LEFT_W if l.landscape else 200.0
+	var short := l.view.y < 640.0
+	var btn_h := 48.0 if short else 60.0
+	var footer := _debug_footer_h(btn_h)
+	var y_limit: float = l.bottom_y() - footer
+	# Optional lines, dropped last-first when the column is short.
+	# Re-show data-backed optional lines, then drop from the end if this height cannot fit them.
+	if tasks_label != null and tasks_label.text != "":
+		tasks_label.visible = true
+	if affection_label != null and affection_label.text != "":
+		affection_label.visible = true
+	if project_badge != null and project_badge.text != "":
+		project_badge.visible = true
+	if fps_label != null and fps_label.text.begins_with("FPS "):
+		fps_label.visible = debug_enabled()
+	# At 720p only FPS may be dropped (debug). On shorter 20:9 also drop project / affection / tasks if needed.
+	var optional: Array = [fps_label] if l.view.y >= 720.0 else [fps_label, project_badge, affection_label, tasks_label]
+	var wanted: Array = []
 	for lab in [coins_label, status_label, comfort_label, tasks_label, affection_label, project_badge, fps_label]:
-		if lab == null or not lab.visible:
+		if lab != null and lab.visible:
+			wanted.append(lab)
+	var placed_y := 0.0
+	while true:
+		var tight := short or footer > 0.0
+		var y: float = row.position.y + row.get_combined_minimum_size().y + (8.0 if tight else 14.0)
+		var overflow := false
+		for lab in wanted:
+			lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lab.custom_minimum_size = Vector2(col_w, 0)
+			lab.size = Vector2(col_w, 0)
+			lab.position = Vector2(x, y)
+			lab.reset_size()
+			var sz: Vector2 = lab.get_combined_minimum_size()
+			lab.size = Vector2(col_w, maxf(sz.y, 8.0))
+			y += lab.size.y + (2.0 if tight else 4.0)
+			if y > y_limit + 0.5:
+				overflow = true
+		placed_y = y
+		if not overflow:
+			break
+		# At 720p, shrink the debug footer before dropping presence lines (project / FPS).
+		if not short and btn_h > 48.0:
+			btn_h = 48.0
+			footer = _debug_footer_h(btn_h)
+			y_limit = l.bottom_y() - footer
 			continue
-		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lab.custom_minimum_size = Vector2(col_w, 0)
-		lab.size = Vector2(col_w, 0)
-		lab.position = Vector2(x, y)
-		lab.reset_size()
-		var sz: Vector2 = lab.get_combined_minimum_size()
-		lab.size = Vector2(col_w, maxf(sz.y, 8.0))
-		y += lab.size.y + 4.0
-	if btn_outfit != null:
-		btn_outfit.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 200.0, 60)
-		btn_outfit.position = Vector2(l.left_column_x(), y + 8.0)
+		var dropped := false
+		for lab in optional:
+			if lab in wanted:
+				wanted.erase(lab)
+				lab.visible = false
+				dropped = true
+				break
+		if not dropped:
+			break
+	if btn_outfit != null and btn_outfit.visible:
+		btn_outfit.custom_minimum_size = Vector2(btn_w, btn_h)
+		btn_outfit.position = Vector2(l.left_column_x(), minf(placed_y + 6.0, l.bottom_y() - footer + 8.0))
 		btn_outfit.reset_size()
-		y = btn_outfit.position.y + btn_outfit.get_combined_minimum_size().y + 8.0
-	if btn_coins != null:
-		btn_coins.custom_minimum_size = Vector2(ScreenLayout.LEFT_W if l.landscape else 220.0, 60)
-		btn_coins.position = Vector2(l.left_column_x(), y)
+		placed_y = btn_outfit.position.y + btn_h + 6.0
+	if btn_coins != null and btn_coins.visible:
+		btn_coins.custom_minimum_size = Vector2(btn_w if l.landscape else 220.0, btn_h)
+		btn_coins.position = Vector2(l.left_column_x(), minf(placed_y, l.bottom_y() - btn_h))
 		btn_coins.reset_size()
-
 
 func _place_toast() -> void:
 	if toast_label == null or _layout == null:
@@ -194,8 +246,13 @@ func _place_toast() -> void:
 func apply_layout(l: ScreenLayout) -> void:
 	var widths := {btn_back: 118.0, btn_shop: 160.0, btn_inventory: 150.0}
 	row.vertical = l.landscape
+	var nav_h := 72.0
+	if l.view.y < 640.0:
+		nav_h = 58.0
+	elif l.landscape and debug_enabled() and l.view.y <= 720.0:
+		nav_h = 64.0
 	for b in [btn_back, btn_shop, btn_inventory]:
-		b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 72) if l.landscape else Vector2(widths[b], 80)
+		b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, nav_h) if l.landscape else Vector2(widths[b], 80)
 	row.position = Vector2(l.left_column_x(), l.top_y())
 	row.reset_size()
 	_layout = l
@@ -211,7 +268,8 @@ func apply_layout(l: ScreenLayout) -> void:
 	var bar_y := l.bottom_y() - 72.0
 	room_bar.position = Vector2(mid_x, bar_y)
 	if l.landscape:
-		btn_style.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 72)
+		var style_h := 58.0 if l.view.y < 640.0 else (64.0 if debug_enabled() and l.view.y <= 720.0 else 72.0)
+		btn_style.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, style_h)
 	else:
 		btn_style.custom_minimum_size = Vector2(160.0, 80)
 	btn_style.reset_size()

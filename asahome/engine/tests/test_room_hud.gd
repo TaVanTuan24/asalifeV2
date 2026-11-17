@@ -58,14 +58,15 @@ func run(t) -> void:
 	t.check(_ui_actions() == [], "opening the shop does not send OPEN_SHOP: %s" % str(_ui_actions()))
 	hud.btn_inventory.pressed.emit()
 	await t.process_frame
-	t.check(not main.room_shop.is_open(), "Kho đồ closes the shop")
+	t.check(main.room_shop.is_inventory_open() and main.room_shop.title_label.text == "Kho đồ", "Kho đồ opens the in-room inventory")
+	t.check(_ui_actions() == [], "opening inventory does not send OPEN_INVENTORY: %s" % str(_ui_actions()))
 	hud.btn_back.pressed.emit()
-	t.check(_ui_actions() == ["OPEN_INVENTORY", "EXIT"], "event.ui actions: %s" % str(_ui_actions()))
+	t.check(_ui_actions() == ["EXIT"], "event.ui actions: %s" % str(_ui_actions()))
 	t.check(hud.btn_coins.visible == hud.debug_enabled(), "+coins button follows debug flag")
 	if hud.debug_enabled():
 		t.check(hud.btn_coins.text == "+500 xu (debug)", "Vietnamese +coins label: %s" % hud.btn_coins.text)
 		hud.btn_coins.pressed.emit()
-		t.check(_ui_actions() == ["OPEN_INVENTORY", "EXIT", "DEBUG_GRANT_COINS"], "debug grant event: %s" % str(_ui_actions()))
+		t.check(_ui_actions() == ["EXIT", "DEBUG_GRANT_COINS"], "debug grant event: %s" % str(_ui_actions()))
 		# hidden when Kotlin says this is not an app-debug session (release pack on device)
 		hud.set_app_debug(false)
 		# in the editor OS.is_debug_build() stays true, so the button remains visible here

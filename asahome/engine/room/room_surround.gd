@@ -60,6 +60,10 @@ func sync() -> void:
 	if garden != null and main.room != null:
 		garden.setup(main.room.size, theme, doors, lighting, reduced)
 
+func set_weather(kind: String) -> void:
+	if garden != null:
+		garden.set_weather(kind)
+
 func set_reduced_motion(on: bool) -> void:
 	if main != null:
 		# main.reduced_motion is the source of truth; sync reads it.

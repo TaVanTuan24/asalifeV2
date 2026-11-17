@@ -48,6 +48,93 @@ func run(t) -> void:
 			c.pressed.emit()
 	await t.process_frame
 	t.check(shop.list.get_child_count() == 1, "plant filter leaves one row")
+	for c in shop.cat_bar.get_children():
+		if c.text == "Tất cả":
+			c.pressed.emit()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 5, "Tất cả restores all demo shop rows")
+
+	var filt := []
+	for c in shop.filter_bar.get_children():
+		filt.append(c.text)
+	t.check("Mua được" in filt and "Đã có" in filt and "Giá ↑" in filt and "Giá ↓" in filt, "filter/sort chips: %s" % str(filt))
+	for c in shop.filter_bar.get_children():
+		if c.text == "Mua được":
+			c.pressed.emit()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 3, "affordable filter hides the 300-xu bed and the locked sofa: %d" % shop.list.get_child_count())
+	for c in shop.filter_bar.get_children():
+		if c.text == "Đã có":
+			c.pressed.emit()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 1, "owned filter shows the starter bed")
+	# clear filters (pressing Đã có again) then sort by price desc
+	for c in shop.filter_bar.get_children():
+		if c.text == "Đã có":
+			c.pressed.emit()
+	await t.process_frame
+	for c in shop.filter_bar.get_children():
+		if c.text == "Giá ↓":
+			c.pressed.emit()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 5, "sort keeps all rows")
+	var first_name: String = shop.list.get_child(0).get_child(0).get_child(1).get_child(0).text
+	t.check(first_name == "Sofa góc đào", "price desc starts with the sofa: %s" % first_name)
+	var thumb = shop.list.get_child(0).get_child(0).get_child(0)
+	t.check(thumb is ColorRect and thumb.custom_minimum_size.x >= 56, "rows have a preview thumbnail")
+	shop.set_coins(0)
+	for c in shop.filter_bar.get_children():
+		if c.text == "Mua được":
+			c.pressed.emit()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 0 and shop.empty_label.visible, "zero coins: affordable filter is empty")
+	t.check(shop.empty_label.text == "Không còn món nào mua được với số xu hiện tại.", "affordable empty copy: %s" % shop.empty_label.text)
+	shop.set_coins(80)
+	# clear leftover filters (Mua được + Giá ↓ may both be on)
+	shop._filter = ""
+	shop._sort = ""
+	shop._rebuild()
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 5, "clearing filters restores the catalog")
+
+	# Inventory: owned-in-room is disabled; stored can be placed; empty state
+	shop.open_inventory()
+	await t.process_frame
+	t.check(shop.is_inventory_open() and shop.title_label.text == "Kho đồ", "inventory title")
+	t.check(shop.list.get_child_count() == 1, "only the owned bed is in the inventory")
+	var place_btn: Button = shop.list.get_child(0).get_child(0).get_child(2)
+	t.check(place_btn.disabled and shop.list.get_child(0).get_child(0).get_child(1).get_child(1).text.contains("Đang trong phòng"), "bed already in the room cannot be placed")
+	var inv_items: Array = DemoScene.shop(80)
+	inv_items[0]["owned"] = 1
+	inv_items[0]["stored"] = 1
+	shop.set_items(inv_items)
+	await t.process_frame
+	t.check(shop.list.get_child_count() == 2, "stored plant + in-room bed")
+	# stored plant is first (catalog order, plant before bed)
+	var plant_place: Button = shop.list.get_child(0).get_child(0).get_child(2)
+	t.check(not plant_place.disabled and plant_place.text == "Đặt", "stored item can be placed")
+	plant_place.pressed.emit()
+	var places := []
+	for ev in _events("event.ui"):
+		if ev.get("action", "") == "PLACE_FURNITURE":
+			places.append(ev)
+	t.check(places.size() == 1 and places[0].get("furnitureId", "") == "plant_small_a", "Đặt gửi PLACE_FURNITURE: %s" % str(places))
+	t.check(not shop.is_open(), "placing closes the inventory")
+	t.check(main.room_hud.toast_label.visible and "đặt" in main.room_hud.toast_label.text.to_lower(), "place confirm toast: %s" % main.room_hud.toast_label.text)
+	# empty inventory
+	var empty_items: Array = DemoScene.shop(80)
+	for it in empty_items:
+		it["owned"] = 0
+		it["stored"] = 0
+	shop.set_items(empty_items)
+	shop.open_inventory()
+	await t.process_frame
+	t.check(shop.empty_label.visible and shop.empty_label.text == "Kho đồ trống. Ghé Cửa hàng để mua nhé.", "empty inventory copy")
+	shop.close()
+	shop.set_items(DemoScene.shop(80))
+	main.room_hud.btn_shop.pressed.emit()
+	await t.process_frame
+	t.check(shop.is_open() and not shop.is_inventory() and shop.list.get_child_count() == 5, "shop reopens with the full catalog")
 
 	# Buy the plant: engine asks Kotlin, does not spend itself
 	var before := _events("event.ui").size()
@@ -79,6 +166,7 @@ func run(t) -> void:
 	_push("edit.mode", {"enabled": true, "pendingFurnitureId": "plant_small_a", "inventory": [{"furnitureId": "rug_doormat", "available": 1}]})
 	await t.process_frame
 	t.check(not shop.is_open(), "successful buy closes the shop")
+	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Đã mua"), "buy confirm toast: %s" % main.room_hud.toast_label.text)
 	t.check(main.coins == 50 and main.room_hud.coins_label.text == "Số dư: 50 xu", "balance refreshed after buy")
 	t.check(main.editor.session.enabled and main.editor.session.has_ghost(), "buy enters edit mode with a ghost")
 	t.check(str(main.editor.session.ghost.get("furnitureId", "")) == "plant_small_a", "ghost is the bought doormat")

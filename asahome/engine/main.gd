@@ -35,6 +35,9 @@ var room_hud: RoomHud = null         # back / shop / inventory / balance / debug
 var home_sfx: HomeSfx = null
 var _pending_hud_toast := ""
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
+var room_fade: RoomFade = null         # short fade on room switch
+var _room_fade_ready := false          # skip the first scene.load emit
+var layout_size_override := Vector2.ZERO  # tests / 20:9 review
 var room_ambient: RoomAmbient = null # day/night tint + lamp glow
 var room_life: RoomLife = null # clock hands, shafts, curtain, taps
 var room_surround: RoomSurround = null # sky + garden island around the room
@@ -90,15 +93,16 @@ func _ready() -> void:
 	add_child(room_hud)
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
-	room_hud.inventory_pressed.connect(func():
-		if room_shop != null:
-			room_shop.close()
-		send_event("event.ui", {"action": "OPEN_INVENTORY", "category": "FURNITURE"}))
+	room_hud.inventory_pressed.connect(toggle_inventory)
 	room_shop = RoomShop.new()
 	room_shop.name = "RoomShop"
 	add_child(room_shop)
 	room_shop.buy_pressed.connect(request_buy_furniture)
+	room_shop.place_pressed.connect(request_place_furniture)
 	room_shop.closed.connect(func(): pass)
+	room_fade = RoomFade.new()
+	room_fade.name = "RoomFade"
+	add_child(room_fade)
 	room_ambient = RoomAmbient.new()
 	room_ambient.name = "RoomAmbient"
 	room_ambient.room = room
@@ -114,7 +118,16 @@ func _ready() -> void:
 			room_ambient.room = room
 			room_ambient._rebuild_glows()
 		if room_life != null:
-			room_life.setup(room))
+			room_life.setup(room)
+		if room_shop != null and room != null:
+			room_shop.set_catalog(room.assets))
+	room.active_room_changed.connect(func(_id):
+		if not _room_fade_ready:
+			_room_fade_ready = true
+			return
+		if room_fade != null:
+			room_fade.reduced_motion = reduced_motion
+			room_fade.play())
 	room.scene_patched.connect(func(_r, _u, _x):
 		if room_ambient != null:
 			room_ambient._rebuild_glows()
@@ -161,6 +174,8 @@ func handle_message(env: Dictionary) -> void:
 			entry_cover.reduced_motion = reduced_motion
 			if room_ambient != null:
 				room_ambient.reduced_motion = reduced_motion
+			if room_fade != null:
+				room_fade.reduced_motion = reduced_motion
 			if room_surround != null:
 				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))
@@ -236,7 +251,10 @@ var layout: ScreenLayout = null
 
 func apply_screen_layout() -> void:
 	var safe := ScreenLayout.current_safe_insets(get_viewport())
-	layout = ScreenLayout.make(get_viewport().get_visible_rect().size, safe[0], safe[1])
+	var vs := get_viewport().get_visible_rect().size
+	if layout_size_override != Vector2.ZERO:
+		vs = layout_size_override
+	layout = ScreenLayout.make(vs, safe[0], safe[1])
 	room_hud.apply_layout(layout)
 	if room_shop != null:
 		room_shop.apply_layout(layout)
@@ -244,6 +262,8 @@ func apply_screen_layout() -> void:
 		room_ambient.apply_layout(layout)
 	if editor != null:
 		editor.hud.apply_layout(layout)
+	if layout_size_override != Vector2.ZERO:
+		camera.view_override = layout_size_override
 	camera.inset_lt = layout.camera_inset_lt()
 	camera.inset_rb = layout.camera_inset_rb()
 	camera._refit()
@@ -364,7 +384,28 @@ func toggle_shop() -> void:
 		return
 	if room_hud != null:
 		room_hud.close_style_panel()
+	if room_shop.is_inventory_open():
+		room_shop.close()
 	room_shop.toggle()
+
+func toggle_inventory() -> void:
+	if room_shop == null:
+		return
+	if room_hud != null:
+		room_hud.close_style_panel()
+	if room_shop.is_open() and not room_shop.is_inventory_open():
+		room_shop.close()
+	room_shop.toggle_inventory()
+
+func request_place_furniture(furniture_id: String) -> void:
+	if furniture_id == "":
+		return
+	if room_shop != null:
+		room_shop.close()
+	if room_hud != null:
+		var hint := "Chọn chỗ đặt trong phòng" if not str(hello.get("locale", "vi")).begins_with("en") else "Choose a spot in the room"
+		room_hud.toast(hint)
+	send_event("event.ui", {"action": "PLACE_FURNITURE", "furnitureId": furniture_id})
 
 ## Ask Kotlin to buy one copy. Purchases go through BuyFurnitureUseCase (wallet + inventory).
 func request_buy_furniture(furniture_id: String) -> void:

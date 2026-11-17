@@ -307,6 +307,20 @@ class AsaHomeHostSessionTest {
     }
 
     @Test
+    fun placeFurniture_opensEditModeWithPendingId() = runBlocking<Unit> {
+        val e = env()
+        e.ready()
+        e.feature.furniture.grantFree(e.userId, "test", mapOf("chair_cushion_pink" to 1L))
+        val out = e.send("event.ui", buildJsonObject { put("action", "PLACE_FURNITURE"); put("furnitureId", "chair_cushion_pink") })
+        val mode = out.single()
+        assertEquals("edit.mode", mode.type)
+        assertTrue(mode.payload.getValue("enabled").jsonPrimitive.boolean)
+        assertEquals("chair_cushion_pink", mode.payload.getValue("pendingFurnitureId").jsonPrimitive.content)
+        val blank = e.send("event.ui", buildJsonObject { put("action", "PLACE_FURNITURE"); put("furnitureId", "") })
+        assertEquals(emptyList(), blank)
+    }
+
+    @Test
     fun pendingFurniture_fromComposeInventory_opensThePlaceGhostAfterTheFirstLoadOnly() = runBlocking<Unit> {
         val e = env(pending = "rug_doormat")
         val first = e.ready()

@@ -88,7 +88,7 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 4. Chờ art: P1-01…04 rồi mới integrate (danh sách mục 3 không đổi).
 5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 ổn.
 
-Cập nhật 17/11/2026 (Asia/Bangkok), chunk 3 @ feature/asahome: night routine + status-clip, L-sofa r2, toast sky, room life (clock/shafts/curtain/season/tap).
+Cập nhật 17/11/2026 (Asia/Bangkok), chunk 4 @ feature/asahome: shafts day/dusk visible, room-switch fade, shop+inventory UX, outdoor rain, motion GIFs, 16:9 / 20:9 self-review (V22-19…23). Chờ art P1-01…04 / P1-09 không đổi. APK + P0-08 chỉ khi user yêu cầu.
 
 ## 5. Ghi chú ràng buộc
 

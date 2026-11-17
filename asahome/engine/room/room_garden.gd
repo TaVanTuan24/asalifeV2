@@ -84,7 +84,9 @@ var dirt_tex: Texture2D
 var _t := 0.0
 var _leaves: Array = []
 var _flies: Array = []
+var _rain: Array = []
 var _seed := 0
+var weather := ""  # "rain" / "clear" / "" = date-hash sometimes
 var prop_nodes: Array = []  # fence + standing props, depth-sorted with furniture
 
 func _ready() -> void:
@@ -133,6 +135,23 @@ func set_ambient(p_lighting: String, p_reduced: bool) -> void:
 	reduced_motion = p_reduced
 	queue_redraw()
 
+func set_weather(kind: String) -> void:
+	weather = kind.to_lower()
+	if _rain.is_empty():
+		_init_motion()
+	queue_redraw()
+
+func is_raining() -> bool:
+	if reduced_motion:
+		return false
+	if weather == "rain":
+		return true
+	if weather == "clear":
+		return false
+	var d: Dictionary = Time.get_date_dict_from_system()
+	var key := "%d-%02d-%02d-%s" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1)), theme]
+	return absi(hash(key)) % 100 < 32
+
 func _process(delta: float) -> void:
 	if not reduced_motion:
 		_t += delta
@@ -158,6 +177,15 @@ func _init_motion() -> void:
 			"ph": rng.randf() * TAU,
 			"r": rng.randf_range(8, 22),
 		})
+	_rain.clear()
+	var b := _island_bounds()
+	for i in 36:
+		_rain.append({
+			"p": Vector2(b.position.x + rng.randf() * b.size.x, b.position.y + rng.randf() * b.size.y),
+			"len": rng.randf_range(10, 18),
+			"sp": rng.randf_range(220, 340),
+			"ph": rng.randf(),
+		})
 
 func _step_motion(delta: float) -> void:
 	var b := _island_bounds()
@@ -167,6 +195,13 @@ func _step_motion(delta: float) -> void:
 		if leaf["p"].y > b.position.y + b.size.y + 20.0:
 			leaf["p"].y = b.position.y - 10.0
 			leaf["p"].x = b.position.x + fposmod(leaf["p"].x - b.position.x, maxf(40.0, b.size.x))
+	if is_raining():
+		for drop in _rain:
+			drop["p"].y += drop["sp"] * delta
+			drop["p"].x += 40.0 * delta
+			if drop["p"].y > b.position.y + b.size.y + 8.0:
+				drop["p"].y = b.position.y - 8.0
+				drop["p"].x = b.position.x + fposmod(drop["p"].x - b.position.x, maxf(40.0, b.size.x))
 
 func _center() -> Vector2:
 	return Iso.grid_to_local(Vector2(size) * 0.5)
@@ -653,6 +688,24 @@ func _layout() -> Array:
 				_front_prop("flowers_a", 1.0, sx * 0.72),
 			]
 
+func _outside_room(p: Vector2) -> bool:
+	# Rain stays on the garden island and must not fall "inside" the room silhouette.
+	var rb := Iso.room_bounds(size)
+	return not rb.grow(8.0).has_point(p)
+
+func _draw_rain() -> void:
+	if not is_raining():
+		return
+	var col := Color(0.72, 0.82, 0.95, 0.42)
+	for drop in _rain:
+		var a: Vector2 = drop["p"]
+		if not _outside_room(a):
+			continue
+		var b: Vector2 = a + Vector2(4.0, drop["len"])
+		if not _outside_room(b):
+			continue
+		draw_line(a, b, col, 1.2, true)
+
 func _draw_motion() -> void:
 	if lighting == "NIGHT":
 		for f in _flies:
@@ -662,6 +715,8 @@ func _draw_motion() -> void:
 			var glow := 0.55 if reduced_motion else 0.4 + 0.35 * sin(_t * 3.0 + f["ph"])
 			draw_circle(p, 5.0, Color(1.0, 0.95, 0.55, 0.16 * glow))
 			draw_circle(p, 1.7, Color(1.0, 0.98, 0.75, 0.8 * glow))
+		_draw_rain()
+		return
 	elif lighting != "NIGHT" and atlas != null:
 		for leaf in _leaves:
 			var r: Rect2 = REG["leaf"]
@@ -670,3 +725,4 @@ func _draw_motion() -> void:
 			draw_set_transform(leaf["p"], ang, Vector2(sc, sc))
 			draw_texture_rect_region(atlas, Rect2(-16, -16, 32, 32), r, Color(1, 1, 1, 0.75))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_rain()

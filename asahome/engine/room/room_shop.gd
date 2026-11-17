@@ -4,12 +4,21 @@ class_name RoomShop
 extends CanvasLayer
 
 signal buy_pressed(furniture_id: String)
+signal place_pressed(furniture_id: String)
 signal closed()
 
 const VI := {
-	"title": "Cửa hàng", "close": "Đóng", "buy": "Mua", "all": "Tất cả",
-	"owned": "Đã có %d", "stored": "trong kho %d", "locked": "Chưa mở khóa",
+	"title": "Cửa hàng", "inv_title": "Kho đồ", "close": "Đóng", "buy": "Mua", "place": "Đặt",
+	"all": "Tất cả", "affordable": "Mua được", "owned_filter": "Đã có",
+	"price_up": "Giá ↑", "price_down": "Giá ↓",
+	"owned": "Đã có %d", "stored": "trong kho %d", "in_room": "Đang trong phòng",
+	"locked": "Chưa mở khóa", "cant_afford": "Không đủ xu",
 	"coins": "%s xu", "empty": "Chưa có món nào.",
+	"empty_cat": "Không có món trong mục này.",
+	"empty_buy": "Không còn món nào mua được với số xu hiện tại.",
+	"empty_owned": "Bạn chưa có món nào trong mục này.",
+	"empty_inv": "Kho đồ trống. Ghé Cửa hàng để mua nhé.",
+	"place_hint": "Chọn chỗ đặt trong phòng",
 	"bought": "Đã mua, hãy đặt vào phòng",
 	"insufficient_funds": "Không đủ xu",
 	"tier_too_low": "Cần nhà lớn hơn",
@@ -21,9 +30,17 @@ const VI := {
 	"house_not_owned": "Chưa mở khóa",
 }
 const EN := {
-	"title": "Shop", "close": "Close", "buy": "Buy", "all": "All",
-	"owned": "Owned %d", "stored": "%d in storage", "locked": "Locked",
+	"title": "Shop", "inv_title": "Inventory", "close": "Close", "buy": "Buy", "place": "Place",
+	"all": "All", "affordable": "Affordable", "owned_filter": "Owned",
+	"price_up": "Price ↑", "price_down": "Price ↓",
+	"owned": "Owned %d", "stored": "%d in storage", "in_room": "In the room",
+	"locked": "Locked", "cant_afford": "Can't afford",
 	"coins": "%s coins", "empty": "Nothing here yet.",
+	"empty_cat": "Nothing in this category.",
+	"empty_buy": "Nothing you can buy with your coins right now.",
+	"empty_owned": "You don't own anything in this category yet.",
+	"empty_inv": "Inventory is empty. Visit the shop to buy something.",
+	"place_hint": "Choose a spot in the room",
 	"bought": "Bought — place it in the room",
 	"insufficient_funds": "Not enough coins",
 	"tier_too_low": "Needs a larger house",
@@ -54,6 +71,7 @@ var title_label: Label
 var btn_close: Button
 var coins_label: Label
 var cat_bar: HBoxContainer
+var filter_bar: HBoxContainer
 var list: VBoxContainer
 var empty_label: Label
 var toast_label: Label
@@ -62,7 +80,11 @@ var _cats := CAT_VI
 var _items: Array = []
 var _coins := -1
 var _category := ""
+var _filter := ""       # "" | "affordable" | "owned"
+var _sort := ""         # "" | "price_asc" | "price_desc"
+var _mode := "shop"     # "shop" | "inventory"
 var _open := false
+var _assets = null      # AssetCatalog, optional thumbnails
 var _toast_t := 0.0
 var _layout: ScreenLayout = null
 
@@ -132,6 +154,15 @@ func _ready() -> void:
 	cat_bar.name = "Categories"
 	cat_bar.add_theme_constant_override("separation", 6)
 	cat_scroll.add_child(cat_bar)
+	var filt_scroll := ScrollContainer.new()
+	filt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	filt_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	filt_scroll.custom_minimum_size = Vector2(0, 48)
+	col.add_child(filt_scroll)
+	filter_bar = HBoxContainer.new()
+	filter_bar.name = "Filters"
+	filter_bar.add_theme_constant_override("separation", 6)
+	filt_scroll.add_child(filter_bar)
 	var list_scroll := ScrollContainer.new()
 	list_scroll.name = "ListScroll"
 	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -169,10 +200,35 @@ func _process(delta: float) -> void:
 func is_open() -> bool:
 	return _open
 
+func set_catalog(assets) -> void:
+	_assets = assets
+	if _open:
+		_rebuild()
+
+func is_inventory() -> bool:
+	return _mode == "inventory"
+
+func is_inventory_open() -> bool:
+	return _open and _mode == "inventory"
+
 func open() -> void:
+	_mode = "shop"
 	_open = true
 	visible = true
 	_rebuild()
+
+func open_inventory() -> void:
+	_mode = "inventory"
+	_filter = ""
+	_open = true
+	visible = true
+	_rebuild()
+
+func toggle_inventory() -> void:
+	if _open and _mode == "inventory":
+		close()
+	else:
+		open_inventory()
 
 func close() -> void:
 	if not _open:
@@ -257,19 +313,59 @@ func blocks(viewport_pos: Vector2) -> bool:
 	return false
 
 func _refresh_texts() -> void:
-	title_label.text = _texts["title"]
+	title_label.text = _texts["inv_title"] if _mode == "inventory" else _texts["title"]
 	btn_close.text = _texts["close"]
-	empty_label.text = _texts["empty"]
+	empty_label.text = _empty_text(0)
 	set_coins(_coins)
+
+func _matches(it: Dictionary) -> bool:
+	if _category != "" and str(it.get("category", "")) != _category:
+		return false
+	if _mode == "inventory":
+		return int(it.get("owned", 0)) > 0 or int(it.get("stored", 0)) > 0
+	if _filter == "affordable":
+		return bool(it.get("unlocked", true)) and _can_buy(it)
+	if _filter == "owned":
+		return int(it.get("owned", 0)) > 0
+	return true
+
+func _can_buy(it: Dictionary) -> bool:
+	if not bool(it.get("unlocked", true)):
+		return false
+	if it.has("canBuy"):
+		var flagged := bool(it.get("canBuy", false))
+		if not flagged:
+			return false
+	if _coins >= 0 and int(it.get("price", 0)) > _coins:
+		return false
+	return true
+
+func _empty_text(shown: int) -> String:
+	if shown > 0:
+		return _texts["empty"]
+	if _mode == "inventory":
+		return _texts["empty_inv"]
+	if _filter == "affordable":
+		return _texts["empty_buy"]
+	if _filter == "owned":
+		return _texts["empty_owned"]
+	if _category != "":
+		return _texts["empty_cat"]
+	return _texts["empty"]
 
 func _rebuild() -> void:
 	for c in cat_bar.get_children():
 		c.queue_free()
+	for c in filter_bar.get_children():
+		c.queue_free()
 	for c in list.get_children():
 		c.queue_free()
+	_refresh_texts()
 	var cats: Array = []
 	for it in _items:
 		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if _mode == "inventory" and int(it.get("owned", 0)) <= 0 and int(it.get("stored", 0)) <= 0:
 			continue
 		var cat := str(it.get("category", ""))
 		if cat != "" and cat not in cats:
@@ -277,16 +373,42 @@ func _rebuild() -> void:
 	_add_cat_chip("", _texts["all"])
 	for cat in cats:
 		_add_cat_chip(cat, str(_cats.get(cat, cat)))
-	var shown := 0
+	if _mode == "shop":
+		_add_filter_chip("affordable", _texts["affordable"], true)
+		_add_filter_chip("owned", _texts["owned_filter"], true)
+	_add_sort_chip("price_asc", _texts["price_up"])
+	_add_sort_chip("price_desc", _texts["price_down"])
+	var rows: Array = []
 	for it in _items:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
-		if _category != "" and str(it.get("category", "")) != _category:
-			continue
+		if _matches(it):
+			rows.append(it)
+	if _sort == "price_asc":
+		rows.sort_custom(func(a, b): return int(a.get("price", 0)) < int(b.get("price", 0)))
+	elif _sort == "price_desc":
+		rows.sort_custom(func(a, b): return int(a.get("price", 0)) > int(b.get("price", 0)))
+	for it in rows:
 		list.add_child(_item_row(it))
-		shown += 1
-	empty_label.visible = shown == 0
-	list.visible = shown > 0
+	empty_label.visible = rows.is_empty()
+	empty_label.text = _empty_text(rows.size())
+	list.visible = not rows.is_empty()
+
+func _add_filter_chip(id: String, label: String, is_filter: bool) -> void:
+	var selected := (_filter == id) if is_filter else (_sort == id)
+	var b := _chip(label, selected)
+	var captured := id
+	b.pressed.connect(func():
+		if is_filter:
+			_filter = "" if _filter == captured else captured
+		else:
+			_sort = "" if _sort == captured else captured
+		_rebuild()
+	)
+	filter_bar.add_child(b)
+
+func _add_sort_chip(id: String, label: String) -> void:
+	_add_filter_chip(id, label, false)
 
 func _add_cat_chip(id: String, label: String) -> void:
 	var b := _chip(label, id == _category)
@@ -297,19 +419,50 @@ func _add_cat_chip(id: String, label: String) -> void:
 	)
 	cat_bar.add_child(b)
 
+func _thumb(it: Dictionary) -> Control:
+	var wrap := ColorRect.new()
+	wrap.custom_minimum_size = Vector2(56, 56)
+	wrap.color = Color(0.96, 0.93, 0.97, 1)
+	var fid := str(it.get("spriteKey", it.get("furnitureId", "")))
+	if _assets != null and fid != "" and _assets.has_method("frame"):
+		var fr: Dictionary = _assets.frame(fid, "0")
+		if not fr.is_empty() and fr.get("texture") != null:
+			var at := AtlasTexture.new()
+			at.atlas = fr["texture"]
+			at.region = fr["region"]
+			var tr := TextureRect.new()
+			tr.texture = at
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			wrap.add_child(tr)
+	return wrap
+
 func _item_row(it: Dictionary) -> Control:
 	var row := PanelContainer.new()
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(1, 1, 1, 0.88)
+	var owned := int(it.get("owned", 0))
+	var stored := int(it.get("stored", 0))
+	var unlocked := bool(it.get("unlocked", true))
+	var afford := _can_buy(it)
+	if _mode == "shop" and not unlocked:
+		bg.bg_color = Color(0.94, 0.92, 0.95, 0.92)
+	elif _mode == "shop" and not afford:
+		bg.bg_color = Color(0.98, 0.93, 0.93, 0.94)
+	elif owned > 0:
+		bg.bg_color = Color(0.93, 0.96, 0.93, 0.95)
+	else:
+		bg.bg_color = Color(1, 1, 1, 0.88)
 	bg.set_corner_radius_all(16)
-	bg.content_margin_left = 12
-	bg.content_margin_right = 12
+	bg.content_margin_left = 10
+	bg.content_margin_right = 10
 	bg.content_margin_top = 8
 	bg.content_margin_bottom = 8
 	row.add_theme_stylebox_override("panel", bg)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	row.add_child(h)
+	h.add_child(_thumb(it))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
@@ -321,23 +474,36 @@ func _item_row(it: Dictionary) -> Control:
 	info.add_child(name_l)
 	var meta := Label.new()
 	var bits: Array = []
-	bits.append(_texts["coins"] % _group(int(it.get("price", 0))))
-	var owned := int(it.get("owned", 0))
-	var stored := int(it.get("stored", 0))
+	if _mode == "shop":
+		bits.append(_texts["coins"] % _group(int(it.get("price", 0))))
 	if owned > 0:
 		bits.append(_texts["owned"] % owned)
 	if stored > 0:
 		bits.append(_texts["stored"] % stored)
-	if not bool(it.get("unlocked", true)):
+	elif _mode == "inventory" and owned > 0 and stored <= 0:
+		bits.append(_texts["in_room"])
+	if not unlocked:
 		bits.append(_texts["locked"])
+	elif _mode == "shop" and not afford:
+		bits.append(_texts["cant_afford"])
 	meta.text = " · ".join(bits)
 	meta.add_theme_font_size_override("font_size", 16)
 	meta.add_theme_color_override("font_color", Color(0.45, 0.32, 0.52))
+	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(meta)
-	if bool(it.get("unlocked", true)):
+	if _mode == "inventory":
+		var place := _chip(_texts["place"], false)
+		place.custom_minimum_size = Vector2(88, 48)
+		place.disabled = stored <= 0
+		if stored <= 0:
+			place.modulate = Color(1, 1, 1, 0.55)
+		var fid_p := str(it.get("furnitureId", ""))
+		place.pressed.connect(func(): place_pressed.emit(fid_p))
+		h.add_child(place)
+	elif unlocked:
 		var buy := _chip(_texts["buy"], false)
 		buy.custom_minimum_size = Vector2(88, 48)
-		if not bool(it.get("canBuy", true)) and str(it.get("reason", "")) == "insufficient_funds":
+		if not afford:
 			buy.modulate = Color(1, 1, 1, 0.7)
 		var fid := str(it.get("furnitureId", ""))
 		buy.pressed.connect(func(): buy_pressed.emit(fid))
