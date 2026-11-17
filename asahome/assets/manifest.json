@@ -71,6 +71,14 @@
     2048,
     416
    ]
+  },
+  {
+   "key": "furniture_painted_d",
+   "file": "atlases/asahome_furniture_painted_d.webp",
+   "size": [
+    2048,
+    396
+   ]
   }
  ],
  "sprites": {
@@ -1299,442 +1307,442 @@
    ]
   },
   "kitchen_fridge": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     234,
-     212,
-     120,
-     176
+     2,
+     2,
+     98,
+     200
     ],
     "1": [
-     356,
-     212,
-     120,
-     176
+     102,
+     2,
+     100,
+     197
     ],
     "2": [
-     478,
-     212,
-     120,
-     174
+     204,
+     2,
+     100,
+     200
     ],
     "3": [
-     600,
-     212,
-     120,
-     174
+     306,
+     2,
+     97,
+     200
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     110.8
+     39,
+     134
     ],
     "1": [
-     60.0,
-     110.8
+     58,
+     131
     ],
     "2": [
-     60.0,
-     108.8
+     50,
+     134
     ],
     "3": [
-     60.0,
-     108.8
+     41,
+     134
     ]
    },
    "anchor": [
-    60.0,
-    110.8
+    39,
+    134
    ]
   },
   "kitchen_stove": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     530,
-     980,
-     120,
-     119
+     405,
+     2,
+     114,
+     132
     ],
     "1": [
-     652,
-     980,
-     120,
-     119
+     521,
+     2,
+     115,
+     132
     ],
     "2": [
-     1750,
-     980,
-     120,
-     115
+     638,
+     2,
+     113,
+     132
     ],
     "3": [
-     1872,
-     980,
-     120,
-     115
+     753,
+     2,
+     110,
+     132
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     53.8
+     54,
+     66
     ],
     "1": [
-     60.0,
-     53.8
+     62,
+     66
     ],
     "2": [
-     60.0,
-     49.8
+     58,
+     66
     ],
     "3": [
-     60.0,
-     49.8
+     56,
+     66
     ]
    },
    "anchor": [
-    60.0,
-    53.8
+    54,
+    66
    ]
   },
   "kitchen_cabinet": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     774,
-     980,
-     120,
-     119
+     865,
+     2,
+     107,
+     124
     ],
     "1": [
-     896,
-     980,
-     120,
-     119
+     974,
+     2,
+     108,
+     124
     ],
     "2": [
+     1084,
      2,
-     1101,
-     120,
-     115
+     105,
+     124
     ],
     "3": [
-     124,
-     1101,
-     120,
-     115
+     1191,
+     2,
+     109,
+     124
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     53.8
+     50,
+     58
     ],
     "1": [
-     60.0,
-     53.8
+     58,
+     58
     ],
     "2": [
-     60.0,
-     49.8
+     51,
+     58
     ],
     "3": [
-     60.0,
-     49.8
+     57,
+     58
     ]
    },
    "anchor": [
-    60.0,
-    53.8
+    50,
+    58
    ]
   },
   "kitchen_sink": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     1018,
-     980,
-     120,
-     119
+     1302,
+     2,
+     112,
+     140
     ],
     "1": [
-     1140,
-     980,
-     120,
-     119
+     1416,
+     2,
+     113,
+     138
     ],
     "2": [
-     246,
-     1101,
-     120,
-     115
+     1531,
+     2,
+     113,
+     140
     ],
     "3": [
-     368,
-     1101,
-     120,
-     115
+     1646,
+     2,
+     113,
+     140
     ]
    },
    "anchors": {
     "0": [
-     60.0,
-     53.8
+     52,
+     74
     ],
     "1": [
-     60.0,
-     53.8
+     61,
+     72
     ],
     "2": [
-     60.0,
-     49.8
+     54,
+     74
     ],
     "3": [
-     60.0,
-     49.8
+     56,
+     74
     ]
    },
    "anchor": [
-    60.0,
-    53.8
+    52,
+    74
    ]
   },
   "coffee_machine": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     1588,
-     1326,
-     45,
-     50
+     1761,
+     2,
+     67,
+     80
     ],
     "1": [
-     1635,
-     1326,
-     44,
-     49
+     1830,
+     2,
+     67,
+     80
     ],
     "2": [
-     1681,
-     1326,
-     44,
-     43
+     1899,
+     2,
+     72,
+     80
     ],
     "3": [
-     1727,
-     1326,
-     44,
-     43
+     1973,
+     2,
+     65,
+     80
     ]
    },
    "anchors": {
     "0": [
-     23.0,
-     3.8
+     41,
+     14
     ],
     "1": [
-     21.0,
-     3.8
+     24,
+     14
     ],
     "2": [
-     21.0,
-     -0.2
+     47,
+     14
     ],
     "3": [
-     23.0,
-     -0.2
+     31,
+     14
     ]
    },
    "anchor": [
-    23.0,
-    3.8
+    41,
+    14
    ]
   },
   "lamp_round_floor": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     821,
-     390,
-     120,
-     153
-    ],
-    "1": [
-     821,
-     390,
-     120,
-     153
-    ],
-    "2": [
-     821,
-     390,
-     120,
-     153
-    ],
-    "3": [
-     821,
-     390,
-     120,
-     153
-    ]
-   },
-   "anchors": {
-    "0": [
-     60.0,
-     87.8
-    ],
-    "1": [
-     60.0,
-     87.8
-    ],
-    "2": [
-     60.0,
-     87.8
-    ],
-    "3": [
-     60.0,
-     87.8
-    ]
-   },
-   "anchor": [
-    60.0,
-    87.8
-   ]
-  },
-  "lamp_square_floor": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     699,
-     390,
-     120,
-     155
-    ],
-    "1": [
-     699,
-     390,
-     120,
-     155
-    ],
-    "2": [
-     699,
-     390,
-     120,
-     155
-    ],
-    "3": [
-     699,
-     390,
-     120,
-     155
-    ]
-   },
-   "anchors": {
-    "0": [
-     60.0,
-     89.8
-    ],
-    "1": [
-     60.0,
-     89.8
-    ],
-    "2": [
-     60.0,
-     89.8
-    ],
-    "3": [
-     60.0,
-     89.8
-    ]
-   },
-   "anchor": [
-    60.0,
-    89.8
-   ]
-  },
-  "lamp_round_table": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
-     1126,
-     1326,
-     34,
-     58
-    ],
-    "1": [
-     1126,
-     1326,
-     34,
-     58
-    ],
-    "2": [
-     1126,
-     1326,
-     34,
-     58
-    ],
-    "3": [
-     1126,
-     1326,
-     34,
-     58
-    ]
-   },
-   "anchors": {
-    "0": [
-     17.0,
-     16.8
-    ],
-    "1": [
-     17.0,
-     16.8
-    ],
-    "2": [
-     17.0,
-     16.8
-    ],
-    "3": [
-     17.0,
-     16.8
-    ]
-   },
-   "anchor": [
-    17.0,
-    16.8
-   ]
-  },
-  "lamp_wall": {
-   "atlas": "furniture_a",
-   "frames": {
-    "0": [
+     2,
+     204,
      45,
-     1424,
-     39,
-     32
+     190
     ],
     "1": [
      2,
-     1424,
-     41,
-     33
+     204,
+     45,
+     190
+    ],
+    "2": [
+     2,
+     204,
+     45,
+     190
+    ],
+    "3": [
+     2,
+     204,
+     45,
+     190
     ]
    },
    "anchors": {
     "0": [
-     -8.0,
-     86.8
+     22,
+     124
     ],
     "1": [
-     48.0,
-     86.8
+     22,
+     124
+    ],
+    "2": [
+     22,
+     124
+    ],
+    "3": [
+     22,
+     124
     ]
    },
    "anchor": [
-    -8.0,
-    86.8
+    22,
+    124
+   ]
+  },
+  "lamp_square_floor": {
+   "atlas": "furniture_painted_d",
+   "frames": {
+    "0": [
+     49,
+     204,
+     41,
+     178
+    ],
+    "1": [
+     49,
+     204,
+     41,
+     178
+    ],
+    "2": [
+     49,
+     204,
+     41,
+     178
+    ],
+    "3": [
+     49,
+     204,
+     41,
+     178
+    ]
+   },
+   "anchors": {
+    "0": [
+     20,
+     112
+    ],
+    "1": [
+     20,
+     112
+    ],
+    "2": [
+     20,
+     112
+    ],
+    "3": [
+     20,
+     112
+    ]
+   },
+   "anchor": [
+    20,
+    112
+   ]
+  },
+  "lamp_round_table": {
+   "atlas": "furniture_painted_d",
+   "frames": {
+    "0": [
+     92,
+     204,
+     45,
+     86
+    ],
+    "1": [
+     92,
+     204,
+     45,
+     86
+    ],
+    "2": [
+     92,
+     204,
+     45,
+     86
+    ],
+    "3": [
+     92,
+     204,
+     45,
+     86
+    ]
+   },
+   "anchors": {
+    "0": [
+     22,
+     20
+    ],
+    "1": [
+     22,
+     20
+    ],
+    "2": [
+     22,
+     20
+    ],
+    "3": [
+     22,
+     20
+    ]
+   },
+   "anchor": [
+    22,
+    20
+   ]
+  },
+  "lamp_wall": {
+   "atlas": "furniture_painted_d",
+   "frames": {
+    "0": [
+     139,
+     204,
+     86,
+     72
+    ],
+    "1": [
+     227,
+     204,
+     80,
+     72
+    ]
+   },
+   "anchors": {
+    "0": [
+     -6.0,
+     104.4
+    ],
+    "1": [
+     86.0,
+     104.4
+    ]
+   },
+   "anchor": [
+    -6.0,
+    104.4
    ]
   },
   "plant_potted": {
@@ -1789,105 +1797,105 @@
    ]
   },
   "plant_small_a": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     247,
-     1424,
-     23,
-     27
+     309,
+     204,
+     46,
+     62
     ],
     "1": [
-     247,
-     1424,
-     23,
-     27
+     309,
+     204,
+     46,
+     62
     ],
     "2": [
-     247,
-     1424,
-     23,
-     27
+     309,
+     204,
+     46,
+     62
     ],
     "3": [
-     247,
-     1424,
-     23,
-     27
+     309,
+     204,
+     46,
+     62
     ]
    },
    "anchors": {
     "0": [
-     12.0,
-     -10.2
+     24,
+     -4
     ],
     "1": [
-     12.0,
-     -10.2
+     24,
+     -4
     ],
     "2": [
-     12.0,
-     -10.2
+     24,
+     -4
     ],
     "3": [
-     12.0,
-     -10.2
+     24,
+     -4
     ]
    },
    "anchor": [
-    12.0,
-    -10.2
+    24,
+    -4
    ]
   },
   "plant_small_b": {
-   "atlas": "furniture_a",
+   "atlas": "furniture_painted_d",
    "frames": {
     "0": [
-     222,
-     1424,
-     23,
-     29
+     357,
+     204,
+     43,
+     58
     ],
     "1": [
-     222,
-     1424,
-     23,
-     29
+     357,
+     204,
+     43,
+     58
     ],
     "2": [
-     222,
-     1424,
-     23,
-     29
+     357,
+     204,
+     43,
+     58
     ],
     "3": [
-     222,
-     1424,
-     23,
-     29
+     357,
+     204,
+     43,
+     58
     ]
    },
    "anchors": {
     "0": [
-     12.0,
-     -8.2
+     21,
+     -8
     ],
     "1": [
-     12.0,
-     -8.2
+     21,
+     -8
     ],
     "2": [
-     12.0,
-     -8.2
+     21,
+     -8
     ],
     "3": [
-     12.0,
-     -8.2
+     21,
+     -8
     ]
    },
    "anchor": [
-    12.0,
-    -8.2
+    21,
+    -8
    ]
   },
   "rug_round_pink": {
@@ -3673,9 +3681,9 @@
     "kitchen"
    ],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "kitchenFridge",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "kitchen_stove",
@@ -3699,9 +3707,9 @@
     "kitchen"
    ],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "kitchenStove",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "kitchen_cabinet",
@@ -3725,9 +3733,9 @@
     "kitchen"
    ],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "kitchenCabinetDrawer",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "kitchen_sink",
@@ -3751,9 +3759,9 @@
     "kitchen"
    ],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "kitchenSink",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "coffee_machine",
@@ -3777,9 +3785,9 @@
     "kitchen"
    ],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "kitchenCoffeeMachine",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "lamp_round_floor",
@@ -3801,9 +3809,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "lampRoundFloor",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "lamp_square_floor",
@@ -3825,9 +3833,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "lampSquareFloor",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "lamp_round_table",
@@ -3849,9 +3857,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "lampRoundTable",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "lamp_wall",
@@ -3873,9 +3881,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "lampWall",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "plant_potted",
@@ -3921,9 +3929,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "plantSmall1",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "plant_small_b",
@@ -3945,9 +3953,9 @@
    "minHouseTier": 0,
    "tags": [],
    "license": "CC0-1.0",
-   "source": "https://kenney.nl/assets/furniture-kit",
-   "sourceAsset": "plantSmall2",
-   "licenseSourceId": "kenney-furniture-kit"
+   "source": "AI-generated, owned by project",
+   "sourceAsset": "painted-style-B",
+   "licenseSourceId": "asalife-own-painted-ai"
   },
   {
    "id": "rug_round_pink",

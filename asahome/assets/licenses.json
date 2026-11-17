@@ -63,7 +63,7 @@
    "tool": "GenerateImage",
    "date": "2026-11-17",
    "used": true,
-   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. bed_bunk_sky r2 is a GenerateImage paint of a constructed short-end iso silhouette (not a long-side stand-in). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. armchair_relax_sky uses a border-connected chroma key so sky-blue upholstery is not despilled to magenta. Batch 1 rebuild 2026-11-17: chair_cushion_pink r2 is a true isometric back; bed_bunk_sky r2/r3 now have ladders. Batch 2 (2026-11-17): ten more catalogue items packed to asahome_furniture_painted_c.webp. Round/symmetric pieces (stool, round table, glass coffee table) honestly alias all four yaws; table_cloth_pink and table_coffee_wood honestly alias 180° (r0=r2, r1=r3)."
+   "modifications": "Chroma-keyed (cyan despill, premultiplied-correct edges), placed on ADR-014 footprints, packed as lossless WebP. Desk r0/r2 were painted onto a true 1x2 iso box from r1 wood (GenerateImage would only draw a wide 2x1 slab). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. bed_bunk_sky r2 is a GenerateImage paint of a constructed short-end iso silhouette (not a long-side stand-in). Batch 1 (2026-11-17): ten more catalogue items (beds, sofas, armchairs, cushion chair) painted in the same style-B set and packed to asahome_furniture_painted_b.webp. armchair_relax_sky uses a border-connected chroma key so sky-blue upholstery is not despilled to magenta. Batch 1 rebuild 2026-11-17: chair_cushion_pink r2 is a true isometric back; bed_bunk_sky r2/r3 now have ladders. Batch 2 (2026-11-17): ten more catalogue items packed to asahome_furniture_painted_c.webp. Round/symmetric pieces (stool, round table, glass coffee table) honestly alias all four yaws; table_cloth_pink and table_coffee_wood honestly alias 180° (r0=r2, r1=r3). Batch 3 (2026-11-17): eleven catalogue items packed to asahome_furniture_painted_d.webp. Floor and table lamps plus both small plants honestly alias all four yaws (Kenney pixels were identical). lamp_wall is WALL mask 3 (r0/r1 only)."
   }
  ],
  "evaluated": [
@@ -99,138 +99,6 @@
   }
  ],
  "assets": [
-  {
-   "assetId": "kitchen_fridge",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/kitchenFridge.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.kitchen_fridge (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "kitchen_stove",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/kitchenStove.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.kitchen_stove (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "kitchen_cabinet",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/kitchenCabinetDrawer.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.kitchen_cabinet (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "kitchen_sink",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/kitchenSink.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.kitchen_sink (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "coffee_machine",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/kitchenCoffeeMachine.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.coffee_machine (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "lamp_round_floor",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/lampRoundFloor.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.lamp_round_floor (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "lamp_square_floor",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/lampSquareFloor.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.lamp_square_floor (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "lamp_round_table",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/lampRoundTable.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.lamp_round_table (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "lamp_wall",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/lampWall.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.lamp_wall (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "plant_small_a",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/plantSmall1.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.plant_small_a (atlases/asahome_furniture_*.webp)"
-  },
-  {
-   "assetId": "plant_small_b",
-   "kind": "furniture",
-   "sourceId": "kenney-furniture-kit",
-   "originalAsset": "Models/GLTF format/plantSmall2.glb",
-   "originalUrl": "https://kenney.nl/assets/furniture-kit",
-   "author": "Kenney (www.kenney.nl)",
-   "license": "CC0-1.0",
-   "commercialUse": true,
-   "attributionRequired": false,
-   "localPath": "asahome/assets/manifest.json#sprites.plant_small_b (atlases/asahome_furniture_*.webp)"
-  },
   {
    "assetId": "rug_rect_mint",
    "kind": "furniture",
@@ -854,6 +722,138 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/manifest.json#sprites.cabinet_tv (atlases/asahome_furniture_painted_c.webp)"
+  },
+  {
+   "assetId": "kitchen_fridge",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.kitchen_fridge (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "kitchen_stove",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.kitchen_stove (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "kitchen_cabinet",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.kitchen_cabinet (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "kitchen_sink",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.kitchen_sink (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "coffee_machine",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.coffee_machine (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "lamp_round_floor",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.lamp_round_floor (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "lamp_square_floor",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.lamp_square_floor (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "lamp_round_table",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.lamp_round_table (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "lamp_wall",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.lamp_wall (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "plant_small_a",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.plant_small_a (atlases/asahome_furniture_painted_d.webp)"
+  },
+  {
+   "assetId": "plant_small_b",
+   "kind": "furniture",
+   "sourceId": "asalife-own-painted-ai",
+   "originalAsset": "GenerateImage painted isometric, owned by project",
+   "originalUrl": "https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted",
+   "author": "AsaLife project (AI-generated, owned by project)",
+   "license": "CC0-1.0",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/manifest.json#sprites.plant_small_b (atlases/asahome_furniture_painted_d.webp)"
   }
  ]
 }
