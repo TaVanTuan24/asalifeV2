@@ -26,12 +26,27 @@ PLACE = {"mode": "wall", "kind": "hung", "max_w": 84, "max_h": 183, "inset": 8, 
 SRC_URL = "https://github.com/TaVanTuan24/asalifeV2/tree/feature/asahome"
 
 
+def defringe(im):
+    """Kill the faint cyan rim left by keying a JPEG: every pixel within 2 px of the
+    transparent edge takes the RGB of the nearest solid interior pixel (alpha kept)."""
+    import numpy as np
+    from PIL import Image
+    from scipy.ndimage import binary_erosion, distance_transform_edt
+    a = np.asarray(im.convert("RGBA")).copy()
+    inner = binary_erosion(a[..., 3] > 128, iterations=2)
+    ring = (a[..., 3] > 0) & ~inner
+    _, (iy, ix) = distance_transform_edt(~inner, return_indices=True)
+    a[ring, :3] = a[iy[ring], ix[ring], :3]
+    return Image.fromarray(a, "RGBA")
+
+
 def main():
     meta = {"rotations": 3, "place": PLACE}
     frames = {FID: {}}
     for r in (0, 1):
         im = nx.load_source(FID, r, meta)
         placed, anc = nx.place_on_wall(im, r, PLACE)
+        placed = defringe(placed)
         nx.PLACED.mkdir(parents=True, exist_ok=True)
         placed.save(nx.PLACED / f"{FID}_r{r}.png")
         frames[FID][r] = (placed, anc)
