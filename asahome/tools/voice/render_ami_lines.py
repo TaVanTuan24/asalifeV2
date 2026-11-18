@@ -107,7 +107,7 @@ def main() -> int:
     for rid in ids:
         text = speakable(lines[rid])
         for k in range(args.takes):
-            take = "ab"[k] if k < 2 else str(k)
+            take = "abcdefgh"[k] if k < 8 else str(k)
             seed = int(sha256(f"{rid}:{take}".encode())[:8], 16)
             random.seed(seed)
             np.random.seed(seed % (2**32))
