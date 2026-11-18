@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife
 import android.provider.Settings
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -47,29 +48,22 @@ class ScheduleNavigationTest {
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").assertIsDisplayed()
         composeRule.wp4OpenSchedule()
-        waitForTag("schedule_day_list")
-        waitForTag("schedule_empty")
+        waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_day_MONDAY").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_day_SUNDAY").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_grid_header_MONDAY").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("schedule_grid_header_SUNDAY").assertCountEquals(0)
         composeRule.onAllNodesWithTag("schedule_previous_week").assertCountEquals(0)
         composeRule.onAllNodesWithTag("schedule_next_week").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        waitForTag("schedule_add_methods")
-        composeRule.onAllNodesWithTag("schedule_phrase_method").assertCountEquals(0)
-        composeRule.onNodeWithTag("schedule_manual").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_ai_cancel").performClick()
-        composeRule.waitForIdle()
-        ShadowLooper.idleMainLooper()
-        composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_ai_fill").assertIsNotEnabled()
+        composeRule.onNodeWithTag("schedule_add_manual").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_back").performClick()
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
     }
 
-    @Test fun back_closesTheScheduleSheetAndStaysInPlanner() {
+    @Test fun back_closesTheScheduleEditorAndStaysInPlanner() {
         check(
             Settings.Global.getFloat(
                 composeRule.activity.contentResolver,
@@ -78,21 +72,20 @@ class ScheduleNavigationTest {
         ) { "character motion was left running" }
         waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
-        waitForTag("schedule_day_list")
-        composeRule.onNodeWithTag("schedule_add").performClick()
-        waitForTag("schedule_add_methods")
+        waitForTag("schedule_grid")
+        composeRule.onNodeWithTag("schedule_add_manual").performClick()
+        waitForTag("schedule_editor_title")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper()
-        composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
-        composeRule.onNodeWithTag("schedule_day_list").assertIsDisplayed()
+        waitForTag("schedule_grid")
+        composeRule.onAllNodesWithTag("schedule_editor_title").assertCountEquals(0)
         composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
         composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_schedule").performClick()
-        waitForTag("schedule_day_list")
-        composeRule.onAllNodesWithTag("schedule_add_methods").assertCountEquals(0)
+        waitForTag("schedule_grid")
     }
 
     @Test
@@ -102,18 +95,13 @@ class ScheduleNavigationTest {
         qualifiers = "w411dp-h1400dp-xxhdpi",
         fontScale = 1.6f,
     )
-    fun largeText_keepsExplicitDayAndWeekListsAccessible() {
+    fun largeText_keepsGridAndActionsAccessible() {
         waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
-        waitForTag("schedule_day_list")
-        composeRule.onNodeWithTag("schedule_view_day").assertIsDisplayed()
-        composeRule.onNodeWithTag("schedule_view_week").performClick()
-        waitForTag("schedule_week_list")
-        composeRule.onNodeWithTag("schedule_view_day").performClick()
-        waitForTag("schedule_day_list")
-        composeRule.onAllNodesWithTag("schedule_grid").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("schedule_ai").assertCountEquals(0)
-        composeRule.onNodeWithTag("schedule_add").assertIsDisplayed()
+        waitForTag("schedule_grid")
+        composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_ai_fill").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_add_manual").assertIsDisplayed()
     }
 
     private fun waitForTag(tag: String) {
