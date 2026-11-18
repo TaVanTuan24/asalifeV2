@@ -45,6 +45,7 @@ var room_life: RoomLife = null # clock hands, shafts, curtain, taps
 var room_surround: RoomSurround = null # sky + garden island around the room
 var room_juice: RoomJuice = null     # place / buy / reward feedback (G3)
 var room_garland: RoomGarland
+var room_visitor: RoomVisitor          # Phase 2 C5: a little bird visits the garden
 var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
@@ -133,6 +134,13 @@ func _ready() -> void:
 	room_garland.ambient = room_ambient
 	room.add_child(room_garland)
 	room_garland.set_effects([])
+	room_visitor = RoomVisitor.new()
+	room_visitor.name = "RoomVisitor"
+	room_visitor.room = room
+	room_visitor.ambient = room_ambient
+	room_visitor.garden = room_surround.garden if room_surround != null else null
+	room_visitor.on_landed = _on_visitor_landed
+	room.add_child(room_visitor)
 	room_juice = RoomJuice.new()
 	room_juice.name = "RoomJuice"
 	add_child(room_juice)
@@ -217,6 +225,8 @@ func handle_message(env: Dictionary) -> void:
 				room_fade.reduced_motion = reduced_motion
 			if room_juice != null:
 				room_juice.reduced_motion = reduced_motion
+			if room_visitor != null:
+				room_visitor.reduced_motion = reduced_motion
 			if room_surround != null:
 				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))
@@ -337,6 +347,17 @@ func _open_companion(which: String) -> void:
 
 ## A1: status chip countdown from AsaController.block_left_s (refreshed once a second).
 ## C2: fairy lights for every completed themed set (presence.sets[].done -> effect).
+## Asa notices the garden visitor at most once per visit, only when she is free to talk.
+func _on_visitor_landed() -> void:
+	if room == null or room.asa_layer == null:
+		return
+	var ctl = room.asa_layer.get_node_or_null("AsaController")
+	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing():
+		return
+	if room_companion != null and room_companion.is_open():
+		return
+	ctl.say_pool("visitor_bird")
+
 func apply_sets(sets: Array) -> void:
 	if room_garland == null:
 		return

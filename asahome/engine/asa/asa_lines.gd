@@ -136,6 +136,10 @@ const POOLS := {
 		["walk_back_1", "Mình về rồi nè, có quà cho bạn!", "I'm back, I brought you something!"],
 		["walk_back_2", "Đi dạo vui ghê, nhặt được món này cho bạn.", "Such a nice walk, I found this for you."],
 	],
+	"visitor_bird": [
+		["visitor_bird_1", "Ơ, có bạn chim ghé vườn mình kìa!", "Oh, a little bird is visiting our garden!"],
+		["visitor_bird_2", "Suỵt, nhẹ thôi, bạn chim đang kiếm ăn đó.", "Shh, the little bird is looking for food."],
+	],
 	"streak": [
 		["streak_1", "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.", "We've met every day lately, I love it."],
 	],

@@ -72,6 +72,27 @@ func _extra(main) -> void:
 		await _tea(main)
 	if _want("p2"):
 		await _p2(main)
+	if _want("visitor"):
+		await _visitor(main)
+
+func _visitor(main) -> void:
+	await _load(main, 16, "DAY", "", fx.presence())
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	await _wait(1.0)
+	var v = main.room_visitor
+	v.garden = null
+	v.arrive()
+	await _wait(1.0)
+	await _shot("visitor_flying")
+	for i in 600:
+		await process_frame
+		if v.phase == "stay":
+			break
+	await _wait(0.8)
+	await _shot("visitor_bird")
 
 func _p2(main) -> void:
 	var ctl = main.room.asa_layer.get_node("AsaController")
