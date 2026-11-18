@@ -148,6 +148,9 @@ private fun QuestContent(
             )
         }
     }
+    if (state.week.isNotEmpty()) {
+        WeekReview(week = state.week, perDay = state.quests.size)
+    }
     Text(
         text = stringResource(Res.string.wp3_self_report),
         style = MaterialTheme.typography.bodyMedium,
