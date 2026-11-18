@@ -110,6 +110,7 @@ func tick(delta: float) -> void:
 	_tick_block(delta)
 	_tick_routine(delta)
 	_tick_tea(delta)
+	_tick_p6(delta)
 	_tick_idle(delta)
 	_flush_state()
 	if emote != null:
@@ -150,6 +151,10 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 				main.home_sfx.play_voice(last_line_id)
 			if fid.begins_with("table_coffee") or fid.begins_with("coffee_machine"):
 				go_have_tea(placement_id)
+			elif fid.begins_with("plant_"):
+				go_water(placement_id, false)
+			elif fid.begins_with("teddy_bear"):
+				go_teddy(placement_id, false)
 			if emote != null and bool(res.get("on", false)):
 				emote.pop("note" if fid.begins_with("radio") else "sparkle")
 			_swallow_tap = true
@@ -184,7 +189,10 @@ func handle_command(p: Dictionary) -> void:
 		"IDLE":
 			asa.stop()
 		"SET_OUTFIT":
+			var was := asa.outfit
 			asa.set_outfit(str(p.get("outfit", "")))
+			if was == "PAJAMA" and asa.outfit == "DEFAULT":
+				_pending_stretch = 0.4   # P6: out of pajamas, a morning stretch
 			apply_ambient(p)
 			_queue_state({})
 		"SET_AMBIENT":
@@ -243,6 +251,8 @@ func _on_edit_mode(p: Dictionary) -> void:
 	_idle_t = 0.0
 	if edit_mode:
 		_user_override_t = 0.0
+		end_teddy()
+		_act_goal = Vector2i(-1, -1)
 		_clear_highlight()
 		if speech != null:
 			speech.clear()
@@ -260,6 +270,9 @@ func _on_edit_mode(p: Dictionary) -> void:
 ## Every 6–14 s of uninterrupted IDLE: wander to a reachable tile within 4 steps (60 %) or look
 ## around (40 %). Off with reduced motion, in edit mode, while paused, posing or walking.
 func _tick_idle(delta: float) -> void:
+	if teddy_on:
+		_idle_t = 0.0
+		return
 	if not idle_enabled or reduced_motion or edit_mode or asa.mode != AsaCharacter.Mode.IDLE:
 		_idle_t = 0.0
 		return
@@ -270,6 +283,12 @@ func _tick_idle(delta: float) -> void:
 	_idle_next = rng.randf_range(IDLE_DELAY.x, IDLE_DELAY.y)
 	if _tea_cool <= 0.0 and schedule_slot in TEA_SLOTS and can_tea() and rng.randf() < TEA_CHANCE:
 		if go_have_tea() or (schedule_slot != "" and sip_tea()):
+			return
+	if _water_cool <= 0.0 and is_morning() and asa.has_own_clip("water", "S") and rng.randf() < WATER_CHANCE:
+		if go_water():
+			return
+	if _teddy_cool <= 0.0 and schedule_slot in TEDDY_SLOTS and asa.has_own_clip("teddy", "S") and rng.randf() < TEDDY_CHANCE:
+		if go_teddy():
 			return
 	if rng.randf() < 0.6:
 		var reach := asa.pathfinder.reachable_from(asa.tile)
@@ -305,6 +324,8 @@ func go_out(instant := false) -> void:
 	away = true
 	walks_out += 1
 	_tea_goal = Vector2i(-1, -1)
+	_act_goal = Vector2i(-1, -1)
+	end_teddy()
 	if speech != null:
 		speech.clear()
 	if emote != null:
@@ -453,6 +474,280 @@ func _tick_tea(delta: float) -> void:
 	if asa.mode == AsaCharacter.Mode.IDLE and asa.tile == goal:
 		sip_tea(room.placement_node(_tea_prop) if room != null else null)
 
+# ---------------------------------------------------------------- P6 stretch / water / teddy (approved t278u)
+
+## Default outfit only; pajama / office have no strips, so they keep the old behaviour
+## (wave at the end of a block, a line when a plant or the teddy is tapped).
+## stretch: 10 f @ 8 fps one-shot (end of a work / health block, after waking, out of pajamas).
+## water:   10 f @ 8 fps one-shot beside a plant (morning idle, tap a plant, a new plant).
+## teddy:   6 f @ 5 fps loop, floor sit hugging the teddy in free time (beside the teddy prop,
+##          which is hidden while she holds it; else on a rug or a quiet floor tile).
+const WATER_CHANCE := 0.4
+const WATER_COOLDOWN := 60.0
+const TEDDY_SLOTS := ["", "REST_DAY", "EVENING", "HEALTH"]
+const TEDDY_CHANCE := 0.25
+const TEDDY_COOLDOWN := 90.0
+const TEDDY_TIME := Vector2(18.0, 30.0)
+var stretch_count := 0
+var water_count := 0
+var teddy_count := 0
+var teddy_on := false
+var teddy_hidden := ""                 # placement id of the teddy prop she picked up
+var _teddy_t := 0.0
+var _teddy_cool := 30.0
+var _water_cool := 10.0
+var _pending_stretch := -1.0
+var _pending_water := ""
+var _pending_water_t := 0.0
+var _act_goal := Vector2i(-1, -1)
+var _act_kind := ""
+var _act_prop := ""
+var _act_face := ""
+var _act_speak := true
+var _act_wait := 0.0
+
+func is_morning() -> bool:
+	return clock_hour >= 5 and clock_hour < 11 and schedule_slot not in ["SLEEP", "NIGHT", "REST_NIGHT", "WORK"]
+
+func stretch() -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or teddy_on:
+		return false
+	if not asa.has_own_clip("stretch") or not asa.play_oneshot("stretch", 0.3):
+		return false
+	stretch_count += 1
+	_idle_t = 0.0
+	if emote != null:
+		emote.pop("sparkle")
+	return true
+
+func plant_props() -> Array:
+	if room == null:
+		return []
+	return room.placement_nodes().filter(func(n): return n is FurnitureNode and str(n.furniture_id).begins_with("plant_") and n.layer != "WALL")
+
+func teddy_props() -> Array:
+	if room == null:
+		return []
+	return room.placement_nodes().filter(func(n): return n is FurnitureNode and str(n.furniture_id).begins_with("teddy_bear") and n.visible)
+
+## Nearest reachable tile beside (not diagonal to) one of [props]. {} when none.
+func _beside(props: Array, placement_id := "") -> Dictionary:
+	if placement_id != "":
+		props = props.filter(func(n): return str(n.placement_id) == placement_id)
+	if props.is_empty() or asa == null:
+		return {}
+	var reach := asa.pathfinder.reachable_from(asa.tile)
+	var best := {}
+	var best_d := 1 << 30
+	for n in props:
+		var r: Rect2i = n.tile_rect
+		for x in range(r.position.x - 1, r.end.x + 1):
+			for y in range(r.position.y - 1, r.end.y + 1):
+				var c := Vector2i(x, y)
+				var side_x := x == r.position.x - 1 or x == r.end.x
+				var side_y := y == r.position.y - 1 or y == r.end.y
+				if r.has_point(c) or side_x == side_y:
+					continue   # inside, or a diagonal corner
+				if reach.has(c) and int(reach[c]) < best_d:
+					best_d = int(reach[c])
+					best = {"tile": c, "node": n}
+	return best
+
+## Water the plant (facing [node]). speak=false when the tap already showed a plant line.
+func water_plant(node = null, speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or teddy_on:
+		return false
+	_face_node(node)
+	if not asa.has_own_clip("water") or not asa.play_oneshot("water", 0.3):
+		return false
+	water_count += 1
+	_water_cool = WATER_COOLDOWN
+	_idle_t = 0.0
+	if emote != null:
+		emote.pop("sparkle")
+	if speak and rng.randf() < 0.5:
+		say_pool("tap_plant")
+	return true
+
+func go_water(placement_id := "", speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not asa.has_own_clip("water", "S") or teddy_on:
+		return false
+	var b := _beside(plant_props(), placement_id)
+	if b.is_empty():
+		return false
+	return _go_act("water", b["tile"], str(b["node"].placement_id), "", speak)
+
+## Floor tiles in front of [c] on screen (+x, +y, +x+y) must be free so no furniture is drawn over
+## her knees and she never sorts behind something she visually sits in front of. Rugs and other
+## walkable floor items are decals under every entity, so they are fine (and preferred).
+func _front_clear(c: Vector2i, ignore: Rect2i = Rect2i()) -> bool:
+	if room == null:
+		return false
+	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var t: Vector2i = c + d
+		if ignore.has_point(t):
+			continue
+		if room.in_bounds(t) and not room.is_walkable(t):
+			return false
+	return true
+
+func _on_rug(c: Vector2i) -> bool:
+	if room == null:
+		return false
+	for n in room.placement_nodes():
+		if n is FurnitureNode and str(n.furniture_id).begins_with("rug_") and n.tile_rect.has_point(c):
+			return true
+	return false
+
+## Where she sits with the teddy: {tile, facing, prop}. Beside the teddy prop when there is one
+## (front tiles may include the prop: it is hidden while she holds it), else a rug tile, else a
+## quiet floor tile away from the door. Faces S or E (the views that read best on the floor).
+func teddy_spot(placement_id := "") -> Dictionary:
+	if room == null or asa == null:
+		return {}
+	var reach := asa.pathfinder.reachable_from(asa.tile)
+	var doors: Array = room.door_tiles()
+	var props := teddy_props()
+	if placement_id != "":
+		props = props.filter(func(n): return str(n.placement_id) == placement_id)
+	var best := {}
+	var best_s := INF
+	for c in reach:
+		if doors.has(c):
+			continue
+		var prop = null
+		var score := float(reach[c]) * 0.15
+		var ignore := Rect2i()
+		if not props.is_empty():
+			var near := false
+			for n in props:
+				var r: Rect2i = n.tile_rect
+				var gx := maxi(maxi(r.position.x - c.x, c.x - (r.end.x - 1)), 0)
+				var gy := maxi(maxi(r.position.y - c.y, c.y - (r.end.y - 1)), 0)
+				if gx + gy == 1:
+					near = true
+					prop = n
+					ignore = r
+					break
+			if not near:
+				score += 10.0
+		if not _front_clear(c, ignore):
+			continue
+		if not _on_rug(c):
+			score += 2.0
+		if score < best_s:
+			best_s = score
+			var f := "S"
+			if prop != null:
+				var d: Vector2 = Vector2(prop.tile_rect.get_center()) - (Vector2(c) + Vector2(0.5, 0.5))
+				f = "E" if d.x > absf(d.y) * 0.5 and d.x > 0.0 else "S"
+			best = {"tile": c, "facing": f, "prop": str(prop.placement_id) if prop != null else ""}
+	return best
+
+func go_teddy(placement_id := "", speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or teddy_on or edit_mode or paused:
+		return false
+	if not asa.has_own_clip("teddy", "S"):
+		return false
+	var spot := teddy_spot(placement_id)
+	if spot.is_empty():
+		return false
+	_act_face = str(spot["facing"])
+	return _go_act("teddy", spot["tile"], str(spot["prop"]), _act_face, speak)
+
+func start_teddy(prop_id := "", f := "S", speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or teddy_on or edit_mode or paused:
+		return false
+	asa._set_facing(f)
+	if not asa.has_own_clip("teddy") or not asa.play_oneshot("teddy", 0.0):
+		return false
+	teddy_on = true
+	teddy_count += 1
+	_teddy_t = rng.randf_range(TEDDY_TIME.x, TEDDY_TIME.y)
+	_teddy_cool = TEDDY_COOLDOWN
+	_idle_t = 0.0
+	_user_override_t = maxf(_user_override_t, _teddy_t)   # the schedule routine lets her sit a while
+	if prop_id != "" and room != null:
+		var n = room.placement_node(prop_id)
+		if n != null:
+			n.visible = false    # she is holding it now
+			teddy_hidden = prop_id
+	if emote != null:
+		emote.pop("heart")
+	if speak:
+		say_pool("tap_teddy")
+	_queue_state({})
+	return true
+
+func end_teddy() -> void:
+	if teddy_hidden != "" and room != null:
+		var n = room.placement_node(teddy_hidden)
+		if n != null:
+			n.visible = true
+	teddy_hidden = ""
+	if not teddy_on:
+		return
+	teddy_on = false
+	if asa != null and asa.oneshot_state() == "teddy":
+		asa.clear_oneshot()
+	_queue_state({})
+
+func _go_act(kind: String, tile: Vector2i, prop: String, f: String, speak: bool) -> bool:
+	_act_kind = kind
+	_act_prop = prop
+	_act_face = f
+	_act_speak = speak
+	if tile == asa.tile:
+		_do_act()
+		return true
+	_act_goal = tile
+	_act_wait = 0.25
+	asa.walk_to(tile)
+	return true
+
+func _do_act() -> void:
+	var node = room.placement_node(_act_prop) if room != null and _act_prop != "" else null
+	match _act_kind:
+		"water":
+			water_plant(node, _act_speak)
+		"teddy":
+			start_teddy(_act_prop, _act_face if _act_face != "" else "S", _act_speak)
+
+func _tick_p6(delta: float) -> void:
+	_water_cool -= delta
+	if not teddy_on:
+		_teddy_cool -= delta
+	if teddy_on:
+		if asa.oneshot_state() != "teddy" or asa.mode != AsaCharacter.Mode.IDLE:
+			end_teddy()          # interrupted (walk, routine, outfit change, relocation)
+		else:
+			_teddy_t -= delta
+			if _teddy_t <= 0.0:
+				end_teddy()
+				stretch()        # getting up from the floor
+	if _pending_stretch >= 0.0:
+		_pending_stretch -= delta
+		if _pending_stretch < 0.0:
+			if asa.mode == AsaCharacter.Mode.WALK:
+				_pending_stretch = 0.1   # still stepping off the bed / chair
+			else:
+				stretch()
+	if _pending_water != "":
+		_pending_water_t -= delta
+		if _pending_water_t <= 0.0:
+			var pid := _pending_water
+			_pending_water = ""
+			go_water(pid, false)
+	if _act_goal.x < 0:
+		return
+	_act_wait -= delta
+	if asa.mode == AsaCharacter.Mode.WALK or _act_wait > 0.0:
+		return
+	var goal := _act_goal
+	_act_goal = Vector2i(-1, -1)
+	if asa.mode == AsaCharacter.Mode.IDLE and asa.tile == goal:
+		_do_act()
+
 # ---------------------------------------------------------------- schedule routine + speech
 
 const USER_OVERRIDE := 20.0
@@ -534,12 +829,25 @@ func _tick_block(delta: float) -> void:
 ## End of a work / health block: Asa waves, sparkles and cheers (no new pose needed).
 func celebrate_block() -> void:
 	blocks_celebrated += 1
-	if asa != null and not edit_mode:
+	var stretched := false
+	if asa != null and not edit_mode and asa.has_own_clip("stretch", "S"):
+		# P6: "Vươn vai chút nào" with the approved stretch (default outfit only)
+		end_teddy()
+		if asa.mode == AsaCharacter.Mode.POSE:
+			asa.stop()
+			_pending_stretch = 0.25
+			stretched = true
+		else:
+			stretched = stretch()
+	if asa != null and not edit_mode and not stretched:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
 	if emote != null:
 		emote.pop("sparkle")
 	if not edit_mode:
-		say_pool("block_done")
+		if stretched:
+			say_line("block_done", "block_done_1")
+		else:
+			say_pool("block_done")
 
 func set_schedule(slot: String, hour: int = -1) -> void:
 	schedule_slot = slot.to_upper()
@@ -553,6 +861,13 @@ func _asa_hit(vp: Vector2) -> bool:
 func _on_asa_tapped() -> void:
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
+	if teddy_on:
+		# she keeps hugging the teddy; a heart and the teddy line instead of getting up
+		if emote != null:
+			emote.pop("heart")
+		say_pool("tap_teddy")
+		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+		return
 	if asa != null:
 		asa.play_oneshot("react") or asa.play_oneshot("wave")
 	if emote != null:
@@ -631,6 +946,7 @@ func _try_routine(force: bool) -> void:
 	if want == "WAKE":
 		if asa.mode == AsaCharacter.Mode.POSE and asa.sheet_state() == "sleep":
 			asa.stop()
+			_pending_stretch = 0.4   # P6: a stretch after waking (only if the outfit has one)
 		return
 	if want == "":
 		return
@@ -751,7 +1067,10 @@ func notice_new_item(node) -> void:
 	if emote != null:
 		emote.pop("sparkle" if str(node.meta.get("category", "")) in ["DECOR", "LIGHT", "PLANT"] else "heart")
 	var cat := str(node.meta.get("category", node.def.get("category", "")))
-	say_pool(AsaLines.new_item_pool(cat))
+	var said := say_pool(AsaLines.new_item_pool(cat))
+	if str(node.furniture_id).begins_with("plant_") and said == "new_plant_1":
+		_pending_water = str(node.placement_id)   # "Mình sẽ tưới mỗi sáng": she waters it right away
+		_pending_water_t = 3.0
 	_user_override_t = maxf(_user_override_t, 4.0)
 	_idle_t = 0.0
 
@@ -800,6 +1119,18 @@ func say_pool(pool_name: String, fmt: Array = []) -> String:
 		if not main.home_sfx.play_voice(last_line_id):
 			main.home_sfx.play("speech")
 	return last_line_id
+
+## Speak one specific line [id] of [pool_name] (falls back to a random line of the pool).
+func say_line(pool_name: String, id: String) -> String:
+	for row in AsaLines.pool(pool_name):
+		if str(row[0]) == id and speech != null:
+			speech.say(AsaLines.text(row, locale.begins_with("en")), asa)
+			last_line_id = id
+			if main != null and main.home_sfx != null:
+				if not main.home_sfx.play_voice(id):
+					main.home_sfx.play("speech")
+			return id
+	return say_pool(pool_name)
 
 func _on_state_changed(_anim: String, _facing: String, _tile: Vector2i) -> void:
 	_queue_state({})

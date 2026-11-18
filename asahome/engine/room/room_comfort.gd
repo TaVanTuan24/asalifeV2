@@ -131,6 +131,14 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 				return "Asa is waving"
 			"react":
 				return "Asa is with you"
+			"tea":
+				return "Asa is having tea"
+			"stretch":
+				return "Asa is stretching"
+			"water":
+				return "Asa is watering the plants"
+			"teddy":
+				return "Asa is hugging her teddy"
 			_:
 				return "Asa is home"
 	match st:
@@ -148,5 +156,13 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 			return "Asa đang vẫy tay"
 		"react":
 			return "Asa đang bên bạn"
+		"tea":
+			return "Asa đang uống trà"
+		"stretch":
+			return "Asa đang vươn vai"
+		"water":
+			return "Asa đang tưới cây"
+		"teddy":
+			return "Asa đang ôm gấu bông"
 		_:
 			return "Asa đang ở nhà"

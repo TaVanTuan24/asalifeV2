@@ -25,6 +25,7 @@ const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only (no sleep 
 const ART_SEAT_PX := 30.0
 ## Sit depth tie-break vs the furniture when the clip has no `sortBias`: E/S are drawn after the
 ## seat (+1), W/N before it (-1) so the backrest covers her lower back (sit art v2).
+const LOOP_ONESHOTS := ["teddy"]  # looping floor poses played through the one-shot slot (P6 teddy)
 const SIT_BIAS_DEFAULT := {"E": 1, "S": 1, "W": -1, "N": -1}
 const OUTFIT_COLORS := {"DEFAULT": Color(0.98, 0.66, 0.76), "PAJAMA": Color(0.78, 0.72, 0.96),
 	"OFFICE": Color(0.62, 0.80, 0.95)}
@@ -123,6 +124,8 @@ func sleep_offset() -> Vector2:
 
 ## Local point just above Asa's head (emote bubbles, juice sparkles). Feet at the origin.
 func head_point() -> Vector2:
+	if _oneshot == "teddy":
+		return Vector2(0, -84)
 	if mode == Mode.POSE and str(_ix.get("pose", "")) == "SLEEP":
 		return Vector2(14, -44) + sleep_offset()
 	if mode == Mode.POSE and str(_ix.get("pose", "")) in ["SIT", "WORK"]:
@@ -138,7 +141,12 @@ func hits(viewport_pos: Vector2) -> bool:
 		body = Rect2(Vector2(-52, -36), Vector2(104, 70))
 	elif mode == Mode.POSE and str(_ix.get("pose", "")) in ["SIT", "WORK"]:
 		body = Rect2(Vector2(-32, -86) + sit_offset(), Vector2(64, 90))
+	elif _oneshot == "teddy":
+		body = Rect2(Vector2(-38, -86), Vector2(76, 96))   # seated on the floor, knees past the feet
 	return body.has_point(local)
+
+func oneshot_state() -> String:
+	return _oneshot
 
 ## Play a one-shot clip (wave/react) if the exact strip exists and Asa is not on furniture.
 ## Returns false when the clip is absent so callers can keep speech-only fallback.
@@ -207,6 +215,8 @@ func place_at(t: Vector2i, f := "") -> void:
 ## Walk toward a tile. Unreachable/blocked targets go to the closest reachable tile
 ## (walk_planned reports reachable=false). Returns the plan dictionary.
 func walk_to(target: Vector2i) -> Dictionary:
+	if _oneshot in LOOP_ONESHOTS:
+		clear_oneshot()   # a looping floor pose (teddy) ends when she gets up to walk
 	_end_interaction("interrupted")
 	_walk_target = target
 	var plan := pathfinder.plan(_replan_start(), target)
@@ -218,6 +228,8 @@ func walk_to(target: Vector2i) -> Dictionary:
 ## is already posing on makes her get up. Returns false when the placement is not interactive
 ## or no spot is reachable (CANCELLED/unreachable is emitted for the latter, ADR-007).
 func interact(placement_id: String) -> bool:
+	if _oneshot in LOOP_ONESHOTS:
+		clear_oneshot()
 	if mode == Mode.POSE and interaction_placement() == placement_id:
 		_end_interaction("toggled")
 		return true
@@ -263,6 +275,8 @@ func interact(placement_id: String) -> bool:
 
 ## Stop: leave a pose (FINISHED) or cancel an approach (CANCELLED) and stop at the next tile centre.
 func stop() -> void:
+	if _oneshot in LOOP_ONESHOTS:
+		clear_oneshot()
 	_end_interaction("stopped")
 	if mode == Mode.WALK and _wp_i < _wps.size():
 		_wps.resize(_wp_i + 1)
@@ -272,8 +286,17 @@ func set_outfit(o: String) -> void:
 	if u == "" or u == outfit:
 		return
 	outfit = u
+	if _oneshot != "" and not has_own_clip(_oneshot):
+		clear_oneshot()   # never borrow another outfit's one-shot strip
 	_frame_key = ""
 	queue_redraw()
+
+## True when the current outfit has its own strip for [state] (no fallback to the default outfit).
+func has_own_clip(state: String, f := "") -> bool:
+	if sprites == null or not sprites.ok:
+		return false
+	var clips: Dictionary = sprites.outfits.get(sprites.outfit_key(outfit), {})
+	return clips.has(sprites.clip_key(state, f if AsaFacing.is_valid(f) else facing))
 
 func set_reduced_motion(on: bool) -> void:
 	reduced_motion = on

@@ -74,6 +74,90 @@ func _extra(main) -> void:
 		await _p2(main)
 	if _want("visitor"):
 		await _visitor(main)
+	if _want("p6"):
+		await _p6(main)
+
+func _facings(main, state: String, name: String, mid: float) -> void:
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	var sheet := Image.create(4 * 300, 320, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(1, 0.97, 0.93))
+	var i := 0
+	for f in ["E", "S", "W", "N"]:
+		ctl.end_teddy()
+		ctl.asa.clear_oneshot()
+		ctl.asa.place_at(Vector2i(2, 4), f)
+		await _wait(0.2)
+		ctl.asa.play_oneshot(state, 0.3)
+		await _wait(mid)
+		await process_frame
+		var img: Image = root.get_texture().get_image()
+		var c := _asa_screen(main)
+		var crop := img.get_region(Rect2i(int(c.x) - 75, int(c.y) - 90, 150, 160))
+		crop.resize(300, 320, Image.INTERPOLATE_NEAREST)
+		sheet.blit_rect(crop, Rect2i(0, 0, 300, 320), Vector2i(i * 300, 0))
+		i += 1
+	ctl.asa.clear_oneshot()
+	sheet.save_png(out.path_join("%s_%s.png" % [prefix, name]))
+	print("P2SHOT ", name)
+
+func _until(ctl, state: String) -> void:
+	for i in 600:
+		await process_frame
+		if ctl.asa.sheet_state() == state:
+			break
+
+func _p6(main) -> void:
+	await _load(main, 9, "DAY", "", fx.presence())
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	await _wait(1.0)
+	# stretch at the end of a block
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(2, 4), "S")
+	await _wait(0.3)
+	ctl._block_slot = "HEALTH"
+	ctl.celebrate_block()
+	main._refresh_status()
+	await _wait(0.6)
+	await _shot("stretch_block")
+	await _wait(1.5)
+	await _facings(main, "stretch", "stretch_facings", 0.62)
+	# water: tap the plant
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(2, 4), "S")
+	await _wait(0.3)
+	ctl._on_placement_tapped("p-plant", Vector2i(5, 5))
+	await _until(ctl, "water")
+	main._refresh_status()
+	await _wait(0.6)
+	await _shot("water_plant")
+	await _wait(1.5)
+	await _facings(main, "water", "water_facings", 0.62)
+	# teddy beside the teddy prop (prop hidden while she holds it)
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(2, 4), "S")
+	await _wait(0.3)
+	ctl.go_teddy()
+	await _until(ctl, "teddy")
+	await _wait(1.3)
+	await _shot("teddy_prop")
+	ctl.end_teddy()
+	# no teddy prop in the room: on the rug
+	var ted = main.room.placement_node("p-teddy")
+	ted.visible = false
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(2, 4), "S")
+	await _wait(0.3)
+	ctl.go_teddy("", false)
+	await _until(ctl, "teddy")
+	await _wait(1.3)
+	await _shot("teddy_rug")
+	ctl.end_teddy()
+	ted.visible = true
+	await _facings(main, "teddy", "teddy_facings", 0.5)
 
 func _visitor(main) -> void:
 	await _load(main, 16, "DAY", "", fx.presence())

@@ -318,6 +318,138 @@
                     128
                 ],
                 "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to idle_N frame 0, so it starts from and returns to idle"
+            },
+            "stretch_E": {
+                "file": "asa_default_stretch_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to idle_E frame 0, so it starts from and returns to idle"
+            },
+            "stretch_S": {
+                "file": "asa_default_stretch_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to idle_S frame 0, so it starts from and returns to idle"
+            },
+            "stretch_W": {
+                "file": "asa_default_stretch_W_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to idle_W frame 0, so it starts from and returns to idle"
+            },
+            "stretch_N": {
+                "file": "asa_default_stretch_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to idle_N frame 0, so it starts from and returns to idle"
+            },
+            "water_E": {
+                "file": "asa_default_water_E_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering; frame 0 and frame 9 are byte-identical to idle_E frame 0, so it starts from and returns to idle"
+            },
+            "water_S": {
+                "file": "asa_default_water_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering; frame 0 and frame 9 are byte-identical to idle_S frame 0, so it starts from and returns to idle"
+            },
+            "water_W": {
+                "file": "asa_default_water_W_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering; frame 0 and frame 9 are byte-identical to idle_W frame 0, so it starts from and returns to idle"
+            },
+            "water_N": {
+                "file": "asa_default_water_N_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering; frame 0 and frame 9 are byte-identical to idle_N frame 0, so it starts from and returns to idle"
+            },
+            "teddy_E": {
+                "file": "asa_default_teddy_E_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_S": {
+                "file": "asa_default_teddy_S_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_W": {
+                "file": "asa_default_teddy_W_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_N": {
+                "file": "asa_default_teddy_N_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
             }
         },
         "pajama": {
