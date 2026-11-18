@@ -102,3 +102,10 @@ Cập nhật 18/11/2026 (Asia/Bangkok), vc22 final @ `e9d84ff`: user duyệt h�
 
 Đã xong (box): ánh sáng ấm, đồ vật sống động, hiệu ứng mua/đặt, biểu cảm, bộ câu thoại viết sẵn, logic Kotlin cho hộp quà, chuỗi ngày mềm, điều ước, mốc thân thiết, nhật ký. Chi tiết: `ASAHOME_STATUS.md` mục P1S.
 Tiếp theo: giao diện engine cho hộp quà, thẻ điều ước, nhật ký, thanh thân thiết; HUD mới (G6); trạng thái lịch còn bao lâu (A1); gói giọng Ami offline theo id câu thoại.
+
+### 6.1 Cập nhật chunk 3 (2026-11-18)
+
+Đã xong trên box: thanh dock một hàng + hũ xu (G6), thẻ hộp quà mở được (OPEN_GIFT), thẻ điều ước, thanh thân thiết, nhật ký, mừng bạn về, thời gian còn lại của lịch (A1), mở khóa theo mức thân thiết, Asa dùng ngay đồ vừa đặt khi điều ước thành sự thật. Giọng Ami: 20 câu x 2 bản ở `/workspace/asahome-int-preview/voice_p1/`, chỉ để nghe duyệt, chưa đóng gói.
+
+Còn lại: kiểm thử trên POCO F5, chọn bản giọng và đóng gói sau khi duyệt, nguồn thời tiết cho câu trời mưa, G4/G5/G7/G8, A5, các mục Phase 2.
+

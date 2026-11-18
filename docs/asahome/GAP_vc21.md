@@ -128,3 +128,10 @@ All pending Asa art was approved (t274u) and is in the PCK and the vc22 APK (`ST
 ## 6. P1 slice progress (2026-11-18, Asia/Bangkok)
 
 Closed on box: warm lighting, living objects, place juice, emotes, dialogue bank, Kotlin companion rewards (gift box, soft streak, wishes, bond, diary). Still open: engine UI for those rewards, HUD redesign, schedule countdown, Ami voice clips, device QA.
+
+### 6.1 Chunk 3 + unlocks (2026-11-18, Asia/Bangkok)
+
+Done on box: G6 dock + coin jar, gift box card with OPEN_GIFT, wish card, friendship bar, diary, welcome back, A1 time left, bond unlocks (hobby L2, diary confidences L4, pet-name greet L5, diary title L7), wish "Asa dùng ngay", grant coin flight. Ami voice: 20 lines x 2 takes rendered for review only, not bundled.
+
+Still open: POCO F5 device QA, voice take selection + bundling, weather source for the rain line, G4/G5/G7/G8, A5, Phase 2 items. Decision: lower FIT_MARGIN so the room also grows at 20:9?
+
