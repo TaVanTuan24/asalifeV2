@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
@@ -337,5 +338,33 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_prefs_retry").performScrollTo().assertTextEquals("Thử lại").performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun savingChatPreference_announcesPendingStatus() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chat = chat(online = true, consent = true).copy(
+                        mode = ChatMode.OFFLINE,
+                        onlineSelected = false,
+                        shareProfile = false,
+                        preferencesStatus = ChatPreferencesStatus.SAVING,
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("settings_chat_prefs_saving").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Đang lưu lựa chọn trò chuyện…").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_prefs_saving").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        )
+        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
+        composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_prefs_unsaved")).fetchSemanticsNodes().isEmpty())
     }
 }

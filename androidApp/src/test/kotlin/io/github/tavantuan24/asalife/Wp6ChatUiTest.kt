@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.width
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
+import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
+import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.resetWp5Environment
 import java.util.Locale
@@ -50,7 +52,11 @@ class Wp6ChatUiTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @After
-    fun reset() = resetWp5Environment()
+    fun reset() {
+        resetWp5Environment()
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
+        RuntimeEnvironment.setFontScale(1f)
+    }
 
     private class Calls {
         var drafts = mutableListOf<String>()
@@ -207,6 +213,106 @@ class Wp6ChatUiTest {
                 assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag small at $qualifiers")
                 assertTrue(b.top >= window.top - 1.dp && b.bottom <= window.bottom + 1.dp, "$tag outside the sheet at $qualifiers")
             }
+        }
+    }
+
+    @Test
+    fun preferenceError_keepsRetryAndSendReachable() {
+        val viewports = listOf(
+            "w360dp-h640dp-mdpi",
+            "w360dp-h640dp-night-mdpi",
+            "w411dp-h891dp-mdpi",
+            "w411dp-h891dp-night-mdpi",
+        )
+        viewports.forEach { qualifiers ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(2f)
+            show(
+                ChatPanelState(
+                    onlineAvailable = true,
+                    preferencesStatus = if (qualifiers.contains("411")) {
+                        ChatPreferencesStatus.LOAD_FAILED
+                    } else {
+                        ChatPreferencesStatus.UNSAVED
+                    },
+                    draft = "xin chào bạn",
+                    lines = listOf(ChatMessage("u1", "user", "đã gửi một câu khá dài để kiểm tra xuống dòng", 1L)),
+                ),
+            )
+            assertPreferenceActionsInside(qualifiers)
+        }
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        show(
+            ChatPanelState(
+                onlineAvailable = true,
+                preferencesStatus = ChatPreferencesStatus.UNSAVED,
+                draft = "xin chào bạn",
+                lines = listOf(ChatMessage("u1", "user", "đã gửi", 1L)),
+            ),
+        )
+        dispatchImeTo(composeRule.activity.window.decorView, 240)
+        composeRule.waitForIdle()
+        assertPreferenceActionsInside("360 compact ime")
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-night-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        show(
+            ChatPanelState(
+                onlineAvailable = true,
+                preferencesStatus = ChatPreferencesStatus.LOAD_FAILED,
+                draft = "xin chào bạn",
+                lines = listOf(ChatMessage("u1", "user", "đã gửi", 1L)),
+            ),
+        )
+        dispatchImeTo(composeRule.activity.window.decorView, 320)
+        composeRule.waitForIdle()
+        assertPreferenceActionsInside("411 dark ime")
+        // Tall enough, and below the large-text threshold, so the sheet stays at its compact fraction.
+        listOf("w411dp-h891dp-mdpi", "w411dp-h891dp-night-mdpi").forEach { qualifiers ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(1f)
+            show(
+                ChatPanelState(
+                    onlineAvailable = true,
+                    preferencesStatus = if (qualifiers.contains("night")) {
+                        ChatPreferencesStatus.LOAD_FAILED
+                    } else {
+                        ChatPreferencesStatus.UNSAVED
+                    },
+                    draft = "xin chào bạn",
+                    lines = listOf(ChatMessage("u1", "user", "đã gửi một câu khá dài để kiểm tra xuống dòng", 1L)),
+                ),
+            )
+            assertPreferenceActionsInside("compact $qualifiers")
+        }
+    }
+
+    private fun assertPreferenceActionsInside(label: String) {
+        val sheet = composeRule.onNodeWithTag("chat_sheet").getUnclippedBoundsInRoot()
+        val error = composeRule.onNodeWithTag("chat_prefs_error").getUnclippedBoundsInRoot()
+        assertTrue(error.left >= sheet.left - 1.dp && error.right <= sheet.right + 1.dp, "error text overflows at $label")
+        assertTrue(error.top >= sheet.top - 1.dp && error.bottom <= sheet.bottom + 1.dp, "error text clipped at $label")
+        assertTrue(error.width > 0.dp && error.height > 0.dp, "error text has no bounds at $label")
+        listOf("chat_prefs_retry", "chat_send").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue(bounds.height >= 48.dp && bounds.width >= 48.dp, "$tag small at $label")
+            assertTrue(
+                bounds.top >= sheet.top - 1.dp && bounds.bottom <= sheet.bottom + 1.dp,
+                "$tag outside the sheet at $label",
+            )
+        }
+    }
+
+    private fun dispatchImeTo(view: android.view.View, imePx: Int) {
+        val insets = android.view.WindowInsets.Builder()
+            .setInsets(
+                android.view.WindowInsets.Type.ime(),
+                android.graphics.Insets.of(0, 0, 0, imePx),
+            )
+            .setVisible(android.view.WindowInsets.Type.ime(), true)
+            .build()
+        composeRule.runOnUiThread {
+            view.dispatchApplyWindowInsets(insets)
         }
     }
 }

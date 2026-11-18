@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -783,6 +784,362 @@ class ChatViewModelTest {
             advanceUntilIdle()
             assertEquals(1, calls)
             assertEquals(2, viewModel.state.value.lines.count { it.role == "assistant" })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun offlineSend_staysOfflineWhenOnlineIsEnabledDuringContextLoad() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val release = CompletableDeferred<Unit>()
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(
+                MemoryChatHistoryStore(),
+                gateway,
+                onlineAvailable = true,
+                contextLoader = ChatContextLoader {
+                    release.await()
+                    context
+                },
+            )
+            advanceUntilIdle()
+            viewModel.onDraftChange("tin ngoại tuyến")
+            viewModel.send()
+            advanceUntilIdle()
+            viewModel.requestOnline()
+            viewModel.acceptOnlineFromSettings()
+            advanceUntilIdle()
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(0, gateway.calls)
+            release.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals(listOf("tin ngoại tuyến"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun onlineSend_narrowsToOfflineWhenPermissionDropsBeforeDispatch() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION, shareProfile = true))
+            val release = CompletableDeferred<Unit>()
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(
+                memory,
+                gateway,
+                onlineAvailable = true,
+                contextLoader = ChatContextLoader {
+                    release.await()
+                    context.copy(gender = "FEMALE", ageYears = 21)
+                },
+            )
+            advanceUntilIdle()
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            viewModel.onDraftChange("đang trực tuyến")
+            viewModel.send()
+            advanceUntilIdle()
+            viewModel.useOffline()
+            advanceUntilIdle()
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            release.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals(listOf("user", "assistant"), viewModel.state.value.lines.map { it.role })
+            assertFalse(memory.chatPreferences().online)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun failedReenable_keepsLastSuccessfulShareAndOnlineChoice() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val full = context.copy(gender = "FEMALE", ageYears = 21, occupation = "sinh viên", workSchedule = "ca sáng")
+            val seen = mutableListOf<CompanionContext>()
+            val gateway = object : CompanionChatGateway {
+                var calls = 0
+                override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                    calls += 1
+                    seen += context
+                    return ChatResult.Success(ChatMessage("a$calls", "assistant", "ok", 2L))
+                }
+            }
+            val shareMemory = MemoryChatHistoryStore()
+            shareMemory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION, shareProfile = true))
+            var failShare = false
+            val shareGates = ArrayDeque<CompletableDeferred<Unit>>()
+            val shareHistory = object : ChatHistoryStore by shareMemory {
+                override suspend fun chatPreferences(): ChatPreferences = shareMemory.chatPreferences()
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    val gate = CompletableDeferred<Unit>()
+                    shareGates += gate
+                    gate.await()
+                    if (failShare) error("disk")
+                    shareMemory.setChatPreferences(preferences)
+                }
+            }
+            val shareModel = model(shareHistory, gateway, onlineAvailable = true, loaded = full)
+            advanceUntilIdle()
+            shareModel.setShareProfile(false)
+            advanceUntilIdle()
+            assertEquals(1, shareGates.size)
+            shareModel.setShareProfile(true)
+            advanceUntilIdle()
+            assertEquals(1, shareGates.size)
+            shareGates.removeAt(0).complete(Unit)
+            advanceUntilIdle()
+            assertFalse(shareMemory.chatPreferences().shareProfile)
+            assertEquals(1, shareGates.size)
+            failShare = true
+            shareGates.removeAt(0).complete(Unit)
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.UNSAVED, shareModel.state.value.preferencesStatus)
+            assertFalse(shareMemory.chatPreferences().shareProfile)
+            shareModel.onDraftChange("hồ sơ")
+            shareModel.send()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+            assertEquals(null, seen.last().gender)
+            assertEquals(null, seen.last().ageYears)
+            assertEquals(null, seen.last().occupation)
+            assertEquals(null, seen.last().workSchedule)
+            assertEquals("Bạn", seen.last().displayName)
+
+            val onlineMemory = MemoryChatHistoryStore()
+            onlineMemory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION, shareProfile = true))
+            var failOnline = false
+            val onlineGates = ArrayDeque<CompletableDeferred<Unit>>()
+            val onlineHistory = object : ChatHistoryStore by onlineMemory {
+                override suspend fun chatPreferences(): ChatPreferences = onlineMemory.chatPreferences()
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    val gate = CompletableDeferred<Unit>()
+                    onlineGates += gate
+                    gate.await()
+                    if (failOnline) error("disk")
+                    onlineMemory.setChatPreferences(preferences)
+                }
+            }
+            val onlineGateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val onlineModel = model(onlineHistory, onlineGateway, onlineAvailable = true, loaded = full)
+            advanceUntilIdle()
+            onlineModel.useOffline()
+            advanceUntilIdle()
+            assertEquals(1, onlineGates.size)
+            onlineModel.requestOnline()
+            advanceUntilIdle()
+            assertEquals(1, onlineGates.size)
+            onlineGates.removeAt(0).complete(Unit)
+            advanceUntilIdle()
+            assertFalse(onlineMemory.chatPreferences().online)
+            assertEquals(1, onlineGates.size)
+            failOnline = true
+            onlineGates.removeAt(0).complete(Unit)
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.UNSAVED, onlineModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.OFFLINE, onlineModel.state.value.mode)
+            assertFalse(onlineMemory.chatPreferences().online)
+            onlineModel.onDraftChange("không gửi")
+            onlineModel.send()
+            advanceUntilIdle()
+            assertEquals(0, onlineGateway.calls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun consentRetry_doesNotSendReplacementDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            var fail = true
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    if (fail) error("disk")
+                    memory.setChatPreferences(preferences)
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("bản đã chấp nhận")
+            viewModel.requestOnline(sendAfterConsent = true)
+            viewModel.acceptPrivacy()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals(ChatPreferencesStatus.UNSAVED, viewModel.state.value.preferencesStatus)
+            viewModel.onDraftChange("bản mới chưa gửi")
+            advanceUntilIdle()
+            fail = false
+            viewModel.retryChatPreferences()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals("bản mới chưa gửi", viewModel.state.value.draft)
+            assertTrue(viewModel.state.value.lines.none { it.content == "bản mới chưa gửi" || it.content == "bản đã chấp nhận" })
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(CHAT_CONSENT_VERSION, memory.chatPreferences().consentVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun heldConsent_doesNotSendUntilSaved() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            val gate = CompletableDeferred<Unit>()
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    gate.await()
+                    memory.setChatPreferences(preferences)
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chờ lưu")
+            viewModel.requestOnline(sendAfterConsent = true)
+            viewModel.acceptPrivacy()
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.SAVING, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertEquals(0, gateway.calls)
+            assertEquals("chờ lưu", viewModel.state.value.draft)
+            assertEquals(0, memory.chatPreferences().consentVersion)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+            assertEquals("", viewModel.state.value.draft)
+            assertEquals(listOf("chờ lưu"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun failedPreferenceLoad_retriesWithoutGoingOnline() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            val stored = ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION, shareProfile = true)
+            memory.setChatPreferences(stored)
+            var fail = true
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun chatPreferences(): ChatPreferences {
+                    if (fail) error("disk")
+                    return memory.chatPreferences()
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.LOAD_FAILED, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertFalse(viewModel.state.value.shareProfile)
+            viewModel.onDraftChange("khi chưa đọc")
+            viewModel.requestOnline(sendAfterConsent = true)
+            assertFalse(viewModel.state.value.privacyPrompt)
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals(listOf("user", "assistant"), viewModel.state.value.lines.map { it.role })
+            fail = false
+            viewModel.retryChatPreferences()
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.SAVED, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertTrue(viewModel.state.value.shareProfile)
+            assertEquals(stored, memory.chatPreferences())
+            assertEquals(0, gateway.calls)
+            viewModel.onDraftChange("sau khi đọc")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun preferenceCancellation_doesNotConfirmOrSend() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val readMemory = MemoryChatHistoryStore()
+            readMemory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION, shareProfile = true))
+            val readGate = CompletableDeferred<Unit>()
+            var readCancelled = false
+            val reading = object : ChatHistoryStore by readMemory {
+                override suspend fun chatPreferences(): ChatPreferences {
+                    try {
+                        readGate.await()
+                    } catch (error: CancellationException) {
+                        readCancelled = true
+                        throw error
+                    }
+                    return readMemory.chatPreferences()
+                }
+            }
+            val readGateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val readingModel = model(reading, readGateway, onlineAvailable = true)
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.LOADING, readingModel.state.value.preferencesStatus)
+            readGate.cancel()
+            advanceUntilIdle()
+            assertTrue(readCancelled)
+            assertEquals(ChatPreferencesStatus.LOADING, readingModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.OFFLINE, readingModel.state.value.mode)
+            assertEquals(0, readGateway.calls)
+
+            val memory = MemoryChatHistoryStore()
+            val writeGate = CompletableDeferred<Unit>()
+            var writeCancelled = false
+            var holdWrite = true
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    if (holdWrite) {
+                        try {
+                            writeGate.await()
+                        } catch (error: CancellationException) {
+                            writeCancelled = true
+                            throw error
+                        }
+                    }
+                    memory.setChatPreferences(preferences)
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("giữ lại")
+            viewModel.requestOnline(sendAfterConsent = true)
+            viewModel.acceptPrivacy()
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.SAVING, viewModel.state.value.preferencesStatus)
+            writeGate.cancel()
+            advanceUntilIdle()
+            assertTrue(writeCancelled)
+            assertEquals(0, gateway.calls)
+            assertEquals("giữ lại", viewModel.state.value.draft)
+            assertEquals(0, memory.chatPreferences().consentVersion)
+            assertFalse(memory.chatPreferences().online)
+            assertEquals(ChatPreferencesStatus.UNSAVED, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            holdWrite = false
+            viewModel.retryChatPreferences()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+            assertEquals(listOf("giữ lại"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+            assertEquals(CHAT_CONSENT_VERSION, memory.chatPreferences().consentVersion)
         } finally {
             Dispatchers.resetMain()
         }
