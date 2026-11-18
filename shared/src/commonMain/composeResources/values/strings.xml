@@ -352,6 +352,19 @@
     <string name="wp3_quest_wake_hint">Đánh dấu khi bạn đã thức dậy.</string>
     <string name="wp3_quest_start_day_hint">Bắt đầu một chút cũng được.</string>
     <string name="wp3_quest_personal_goal_hint">Một mục tiêu do bạn tự chọn.</string>
+    <string name="week_title">7 ngày qua</string>
+    <string name="week_summary">Bạn đã xong %1$s việc nhỏ.</string>
+    <string name="week_empty">Chưa có việc nào. Bắt đầu từ hôm nay cũng được.</string>
+    <string name="week_day_a11y">%1$s: xong %2$s trên %3$s việc</string>
+    <string name="week_today">Nay</string>
+    <string name="goal_custom_hint">Mục tiêu bạn tự đặt.</string>
+    <string name="goal_set">Đặt mục tiêu</string>
+    <string name="goal_change">Đổi mục tiêu</string>
+    <string name="goal_editor_title">Mục tiêu của bạn</string>
+    <string name="goal_editor_label">Ví dụ: Đọc 20 trang sách</string>
+    <string name="goal_editor_help">Để trống để dùng tên chung. Mục tiêu không được gửi khi trò chuyện với Asa.</string>
+    <string name="goal_editor_save">Lưu</string>
+    <string name="goal_editor_cancel">Huỷ</string>
     <string name="wp3_reward">+%1$s xu</string>
     <string name="wp3_saving">Đang lưu…</string>
     <string name="wp3_awarded">Xong rồi · +%1$s xu</string>
@@ -688,6 +701,7 @@
     <string name="ami_quality_fast_ready">Đang dùng Asa nhanh</string>
     <string name="ami_fast_download">Tải bản nhanh</string>
     <string name="ami_fast_delete">Xóa bản nhanh</string>
+    <string name="alarm_trial">Thử báo thức sau 2 phút</string>
     <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="schedule_grid_draft">bản nháp</string>
     <string name="schedule_add_fab">Thêm lịch</string>

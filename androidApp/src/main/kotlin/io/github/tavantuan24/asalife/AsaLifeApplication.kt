@@ -15,6 +15,7 @@ import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.backup.RestoreMarker
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
+import io.github.tavantuan24.asalife.widget.TodayWidgetProvider
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
@@ -108,6 +109,7 @@ open class AsaLifeApplication : Application() {
                 }
             }
             runCatching { mirrorDirectBoot(this, container, keepEvents = !reconciled) }
+            TodayWidgetProvider.refresh(this)
         }
     }
 

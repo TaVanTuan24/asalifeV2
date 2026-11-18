@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
+import io.github.tavantuan24.asalife.domain.model.DayProgress
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
@@ -50,6 +51,7 @@ class QuestsViewModel(
     private var lastZone: String? = null
     private var lastBalance: Long = 0L
     private var lastQuests: List<DailyQuest> = emptyList()
+    private var lastWeek: List<DayProgress> = emptyList()
     private var dayGeneration = 0
 
     init {
@@ -128,6 +130,21 @@ class QuestsViewModel(
         }
     }
 
+    fun onSaveGoal(text: String) {
+        val id = userId ?: return
+        viewModelScope.launch {
+            try {
+                questRepository.setPersonalGoal(id, text)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                message = QuestMessages.ACTION_ERROR
+                actionErrorQuestId = null
+                publish()
+            }
+        }
+    }
+
     private fun loadProfile() {
         profileJob?.cancel()
         _state.value = QuestsUiState.Loading
@@ -156,7 +173,9 @@ class QuestsViewModel(
                     combine(
                         questRepository.observeDay(id, prepared.localDate),
                         observeWallet(id),
-                    ) { quests, balance ->
+                        questRepository.observeWeek(id, prepared.localDate),
+                    ) { quests, balance, week ->
+                        lastWeek = week
                         Triple(prepared, quests, balance)
                     }.collect { (snap, quests, balance) ->
                         if (generation != dayGeneration) return@collect
@@ -205,6 +224,7 @@ class QuestsViewModel(
             actionErrorQuestId = actionErrorQuestId,
             earnedToday = earnedToday,
             maxToday = maxToday,
+            week = lastWeek,
         )
     }
 }

@@ -324,7 +324,7 @@ fun AppNavGraph(
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
                     AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
-                        QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry)
+                        QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry, onSaveGoal = viewModel::onSaveGoal)
                     }
                 }
             }
