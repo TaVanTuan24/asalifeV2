@@ -16,14 +16,27 @@ data class ChatPanelState(
     /** Offline uses the on-device replies only; online exists only with a configured backend. */
     val mode: ChatMode = ChatMode.OFFLINE,
     val onlineAvailable: Boolean = false,
+    /** Desired profile-sharing choice. Effective sharing stays off until that choice is saved. */
     val shareProfile: Boolean = false,
     val consentGiven: Boolean = false,
     val deleteOutcome: ChatDeleteOutcome? = null,
+    /** Desired online switch. Effective [mode] stays offline until an opt-in is saved. */
+    val onlineSelected: Boolean = false,
+    val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
 )
 
 enum class ChatMode { OFFLINE, ONLINE }
 
 enum class ChatDeleteOutcome { LOCAL_ONLY, LOCAL_AND_REMOTE, REMOTE_FAILED }
+
+/** Load and save of the privacy choices. Controls stay off until the first snapshot loads. */
+enum class ChatPreferencesStatus {
+    LOADING,
+    SAVED,
+    SAVING,
+    UNSAVED,
+    LOAD_FAILED,
+}
 
 enum class ChatNotice {
     OFFLINE,

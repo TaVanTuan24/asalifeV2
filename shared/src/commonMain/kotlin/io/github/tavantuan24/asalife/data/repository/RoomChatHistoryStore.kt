@@ -64,21 +64,31 @@ class RoomChatHistoryStore(
 
     override suspend fun chatPreferences(): ChatPreferences {
         val user = userId()
-        val dao = database.settingsDao()
-        return ChatPreferences(
-            online = dao.chatOnline(user) == true,
-            consentVersion = dao.chatConsentVersion(user) ?: 0,
-            shareProfile = dao.chatShareProfile(user) == true,
-        )
+        return database.useWriterConnection { connection ->
+            connection.immediateTransaction { readChatPreferences(user) }
+        }
     }
 
     override suspend fun setChatPreferences(preferences: ChatPreferences) {
-        database.settingsDao().setChatPreferences(
-            userId(),
-            preferences.online,
-            preferences.consentVersion,
-            preferences.shareProfile,
-        )
+        val user = userId()
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                usePrepared(
+                    "UPDATE app_settings SET chatOnline = ?, chatConsentVersion = ?, chatShareProfile = ? WHERE userId = ?",
+                ) { statement ->
+                    statement.bindLong(1, if (preferences.online) 1L else 0L)
+                    statement.bindLong(2, preferences.consentVersion.toLong())
+                    statement.bindLong(3, if (preferences.shareProfile) 1L else 0L)
+                    statement.bindText(4, user)
+                    statement.step()
+                }
+                val changed = usePrepared("SELECT changes()") { statement ->
+                    check(statement.step())
+                    statement.getLong(0).toInt()
+                }
+                if (changed != 1) error("chat_preferences_not_saved")
+            }
+        }
     }
 
     override suspend fun autoRead(): Boolean =
@@ -92,6 +102,22 @@ class RoomChatHistoryStore(
         usePrepared("SELECT installId FROM app_settings WHERE userId = ?") { statement ->
             statement.bindText(1, user)
             if (statement.step()) statement.getText(0).trim() else ""
+        }
+
+    private suspend fun PooledConnection.readChatPreferences(user: String): ChatPreferences =
+        usePrepared(
+            "SELECT chatOnline, chatConsentVersion, chatShareProfile FROM app_settings WHERE userId = ?",
+        ) { statement ->
+            statement.bindText(1, user)
+            if (!statement.step()) {
+                ChatPreferences()
+            } else {
+                ChatPreferences(
+                    online = statement.getLong(0) != 0L,
+                    consentVersion = statement.getLong(1).toInt(),
+                    shareProfile = statement.getLong(2) != 0L,
+                )
+            }
         }
 
     private suspend fun PooledConnection.claimBlankInstallId(user: String, created: String): Int {
