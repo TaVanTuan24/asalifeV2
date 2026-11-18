@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-17 21:08 (UTC+7), vc22 audit + P0-01..05 (comfort HUD, tips, SFX, greet, toasts). No APK this round. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-18 08:45 (UTC+7), vc22 final: all pending Asa art approved (t274u) and integrated, PCK re-exported, vc22 arm64 debug APK on Drive. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -166,12 +166,24 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V22-29 | PCK re-exported (5,799,876 bytes, sha256 `f2ca2072…d880a6`). Pack does **not** include unapproved office-work art. Engine **1067 / 0**, Kotlin AsaHome host **17 classes, 108 / 0**, plus 4 hub golden methods (17 screenshots). Previews `/workspace/asahome-int-preview/vc22_sit_*`. No new Asa character art shipped, no APK | DONE (box) | `asahome-godot/src/main/assets/asahome/asahome.pck` |
 
 
+## vc22 final (2026-11-18, user pt274u “Duyệt hết”: all pending Asa art approved)
+
+| ID | Task | State | Evidence |
+|---|---|---|---|
+| V22-30 | P1-01 office desk-work v2 (`asa_office_work_{E,S,W,N}_4f_144_v2.webp`, 4 f @ 8 fps loop KA,K0,KB,K0, workOffsetTiles 0.4, depth E/S after chair+desk, W/N after desk before chair, rose-gold glasses only in this pose, laptop drawn in the sprite so the laptop item hides) from `asa_sheets_p4_v7.json`. Cherry-picked from `wip/p1-01-office-work` | DONE (box) | `test_asa_outfit.gd`, `test_asa_work.gd`, `vc22_final_desk_work.png` |
+| V22-31 | P1-03 / P1-04 wave 8 f @ 8 fps and react 6 f @ 6 fps one-shots for **default, pajama and office**, all four facings, from `asa_sheets_p5_v7.json`. Lookup = outfit+state+facing, then the default outfit's clip; no mirroring; 144 px cell, foot anchor 72,128. Greet plays wave, tap plays react, last frame holds 0.45 s then idle | DONE (box) | `test_asa_oneshot.gd` (per-outfit strips, play + return to idle, default fallback when an outfit clip is removed), `vc22_final_wave.png`, `vc22_final_react.png` |
+| V22-32 | P1-02 office sleep (`asa_office_sleep_{E,S,W,N}_4f_144.webp`, 4 f @ 2 fps loop, sortBias +1); office no longer falls back to the default sleep clip | DONE (box) | `test_asa_outfit.gd`, `test_asa_oneshot.gd`, `vc22_final_office_sleep.png` |
+| V22-33 | Ledger + LICENSES.md 159 rows (71 sprites + 88 Asa sheets); MD5SUMS updated; source art md5 checked against the Asset MD5SUMS files | DONE | `build_licenses.py` |
+| V22-34 | Tests: engine **1165 / 0**, `test_bridge.gd` failures=0; Kotlin AsaHome host **17 classes, 108 / 0**; `:androidApp:testDebugUnitTest` non-alarm in 7 batches **75 classes, 386 / 0** (13 Alarm classes skipped, known OOM), incl. `AsaHomeHubGoldenTest` 4 / 0 (Roborazzi verify). PCK re-exported **6,646,132 bytes, sha256 `d0b51629109e8a507ad8f98c7662d75e9191ee1eea89e46dcdb0ff38f4ccc970`** | DONE (box) | `/tmp/vc22f-export2.log`, `/tmp/vc22f-kt.log`, `/tmp/vc22f_android/` |
+| V22-35 | vc22 arm64 debug from `e9d84ff` (versionCode 22 temporary, reverted; versionName `0.1.0-e9d84ff`), v2 debug signature verified. APK 150,751,635 bytes sha256 `b5a446bfebd37124f94715dd5d30ca9437fb0c174c6d2e05e22c63abd7153c82`; zip 79,584,843 bytes sha256 `a83ad8da6a9874ee7760e4581f52b50eecb283c93bef28a69b0bff0427d899d1`, Drive id `1Fe8S1KXc6Y5KW2u0BUlT4vxuo_wkRheA` (owner + jl2442468 only, no link) | DONE | `/workspace/asahome-int-out/asalife-asahome-e9d84ff-vc22-arm64-debug.{apk,zip}` |
+| V22-36 | Known leftovers: sparse left garden, starter right tree cut off at the frame edge, garden path subtle, residual hair/skirt spill on 1-tile chairs (no backrest overlay), POCO F5 device QA pending for everything since vc20 | OPEN | `GAP_vc21.md` |
+
 ## Not done / open
 
 | ID | Item | State |
 |---|---|---|
 | D-01 | POCO F5 run of the integrated build (lifecycle, FPS, interactions, persistence on device) | BLOCKED on user |
-| D-02 | Asa 4-direction sprites (idle/walk, sleep/sit/read) | DONE default (vc17–19); pajama idle/walk/sit/read/sleep DONE (V21-18); office idle+walk DONE, office pose clips still default (see GAP G-06) |
+| D-02 | Asa 4-direction sprites (idle/walk, sleep/sit/read, work, wave/react) | DONE (box) — default, pajama and office each have idle/walk/sit/read/sleep + wave/react; office desk-work with glasses (V22-30…32). Device QA pending |
 | D-03 | Performance benchmark (60 FPS mid-range, ≥30 FPS low-end) | NOT_STARTED (no device/emulator on box; no low-end device) |
 | D-04 | Leak check (main + `:asahome`) | PARTIAL — headless engine ObjectDB leak found and fixed (V21-13). Device / process leak still NOT_STARTED |
 | D-05 | Asa outfit in `scene.load.asa.outfit` | DONE vc21 (schedule-driven, office art, live SET_OUTFIT). Device pending next APK |

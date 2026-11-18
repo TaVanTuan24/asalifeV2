@@ -9,7 +9,7 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 ### Đã có (box, device còn pending APK)
 
 - Godot 4.7.2 embedded, Kotlin authoritative, xu AsaLife dùng chung, 5 nhà / 50 món / placement / editor (Sắp xếp, ghost, xoay, collision).
-- Asa: idle/walk 4 hướng (default + pajama + office), sit/read/sleep (default + pajama + office sit/read; office sleep fallback default), routine theo lịch (SLEEP/READ/SIT/WORK/MEAL…), tap-to-talk (vài câu VI/EN), A*, depth sort.
+- Asa: idle/walk 4 hướng (default + pajama + office), sit/read/sleep (default + pajama + office), office desk-work, wave/react cho cả 3 outfit, routine theo lịch (SLEEP/READ/SIT/WORK/MEAL…), tap-to-talk (vài câu VI/EN), A*, depth sort.
 - HUD in-room: Về, Cửa hàng, Kho đồ, số dư, Trang trí (style live), room switcher, Sắp xếp. Shop/inventory có toast + empty state. Hub Compose: mua nhà, project, kho.
 - Ngày/đêm/dusk, surround ngoài phòng (sky, đảo cỏ, hàng rào, cây bên phải — vừa sửa không đè phòng/HUD).
 - Entry cover, reduced motion, debug outfit/grant (appDebug). Bottom tab “Nhà”.
@@ -45,10 +45,10 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 
 | ID | Việc | Effort | Art Asa? |
 |---|---|---|---|
-| P1-01 | Clip `work_*` office (thay fallback sit) | — | **Có** |
-| P1-02 | Office sleep riêng | — | **Có** |
-| P1-03 | Wave/greet 4 hướng cho quà / vào nhà | — | **Có** |
-| P1-04 | Happy/react khi tap hoặc nhận quà | — | **Có** |
+| P1-01 | Clip `work_*` office (thay fallback sit) | **Xong** (V22-30, duyệt t274u) | Không (đã tích hợp) |
+| P1-02 | Office sleep riêng | **Xong** (V22-32, duyệt t274u) | Không (đã tích hợp) |
+| P1-03 | Wave/greet 4 hướng cho quà / vào nhà | **Xong** (V22-31, default + pajama + office) | Không (đã tích hợp) |
+| P1-04 | Happy/react khi tap hoặc nhận quà | **Xong** (V22-31, default + pajama + office) | Không (đã tích hợp) |
 | P1-05 | Sửa art/anchor L-sofa r2/r3 + overflow ghế 1 ô | M + art | Art furniture (pipeline), không phải sheet Asa mới nếu chỉ nudge |
 | P1-06 | Affection/mood nhẹ (tăng khi thăm, chạm, đặt cây) — hiện HUD, cap ngày | M | React art optional |
 | P1-07 | Achievement / “bộ sưu tập” đơn giản (đủ BED+SEAT+PLANT+LIGHT, mua nhà 2, streak 3 ngày) | M | Không |
@@ -60,7 +60,7 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 | ID | Việc | Effort | Art Asa? |
 |---|---|---|---|
 | P2-01 | Meal / tưới cây / nấu ăn | L | **Có** (cook, water, eat) |
-| P2-02 | Glasses cho desk-work (đúng spec) | — | **Có** |
+| P2-02 | Glasses cho desk-work (đúng spec) | **Xong** (có trong work v2) | Không |
 | P2-03 | Outfit thêm, transition sit-down/stand-up | L | **Có** |
 | P2-04 | Punch window glass, thêm life bên trái đảo (chỉ prop thấp) | M | Environment OK |
 | P2-05 | Event mùa / cuối tuần | L | Có thể cần |
@@ -85,10 +85,12 @@ Mục tiêu: một bản cảm giác **đủ, sống, có lý do quay lại mỗ
 1. P0-01 … P0-05 (engine, không art, không migration) — **xong** (V22-01…06).
 2. P0-06 + P0-07 (Kotlin authoritative, ledger idempotent, quest nhẹ) — **xong** (V22-07/08).
 3. P1-06/07/08 (affection, achievement, badge dự án) — **xong** (V22-11). P1-05 L-sofa r2 — **xong** (V22-15, `seatNudgePx` 44,34). Engine đã sẵn one-shot wave/react và office sleep, fallback khi chưa có art (V22-12).
-4. Chờ art: P1-01…04 rồi mới integrate. P1-09 đã xong, không còn chờ duyệt.
-5. APK + P0-08 chỉ khi user yêu cầu sau khi P0 ổn.
+4. P1-01…04 đã duyệt (t274u) và tích hợp (V22-30…32). P1-09 đã xong. Không còn art chờ duyệt.
+5. APK vc22 đã build (V22-35). P0-08 / QA thiết bị: chờ user test trên POCO F5.
 
 Cập nhật 17/11/2026 (Asia/Bangkok), chunk 5 @ feature/asahome: editor “+ Thêm đồ” → Kho đồ in-engine (Kotlin vẫn authoritative), đóng bubble khi mở shop/style, L-sofa r3 + nudges ghế 1 ô, D-09 hub goldens, D-08 ghi nhận đã chốt (V22-25…28). P1-09 pajama sit/read/sleep đã duyệt và tích hợp (V21-18). Chờ art: P1-01 office work (pack sẵn, chưa duyệt — patch local, chưa ship vào app/PCK), P1-02 office sleep, P1-03 wave, P1-04 react. APK + P0-08 chỉ khi user yêu cầu.
+
+Cập nhật 18/11/2026 (Asia/Bangkok), vc22 final @ `e9d84ff`: user duyệt hết art (t274u). Đã tích hợp desk-work v2, office sleep, wave/react cho default/pajama/office; PCK 6,646,132 bytes; APK vc22 arm64 debug trên Drive (không link share). Còn lại: vườn trái thưa, cây phải bị cắt mép, lối đi mờ, tóc/váy tràn ghế 1 ô, QA thiết bị.
 
 ## 5. Ghi chú ràng buộc
 

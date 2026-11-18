@@ -1,5 +1,7 @@
 # P1-01 office work — integration ready, not approved
 
+> **Applied 2026-11-18 (Asia/Bangkok):** art approved by the user (t274u) and integrated on `feature/asahome` (STATUS V22-30…32). The notes below are historical.
+
 Local branch: `wip/p1-01-office-work` (unpushed). Do not merge or pack until the user approves the art.
 
 Source (not in this repo):

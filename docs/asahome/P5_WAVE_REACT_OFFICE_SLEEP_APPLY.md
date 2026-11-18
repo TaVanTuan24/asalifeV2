@@ -1,5 +1,7 @@
 # P5 wave / react / office sleep — integration ready, not approved
 
+> **Applied 2026-11-18 (Asia/Bangkok):** art approved by the user (t274u) and integrated on `feature/asahome` (STATUS V22-30…32). The notes below are historical.
+
 Local branch: `wip/p5-wave-react-officesleep` (unpushed), stacked on `feature/asahome` (`c202b62`).
 Do not merge, push, or pack until the user approves the art.
 

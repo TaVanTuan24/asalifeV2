@@ -15,7 +15,7 @@ Legend: **DONE** (box-tested), **UNTESTED** (coded, not proven on the POCO F5), 
 | Only the starter room is lived in | The engine can render any catalog room (up to 16×16). The user starts in `starter_main` 6×6 with the ADR-016 starter set (bed, lamp, bookshelf, rug, sofa, coffee table, plant). |
 | The 50-item set is not “in the room” | All 50 painted items are in the catalog, shop, and manifest. Buying happens on the Compose **Shop** tab (the in-room “Cửa hàng” button *leaves* the room and opens that hub). Without coins, the room stays at seven items. |
 | Other houses feel unreachable or empty | Five houses exist (0 / 1 500 / 6 000 / 20 000 / 60 000). Quests give ≤ 100 coins/day (Q3: keep `ASAHOME_PRICES.md` defaults), so Studio is ~15 days and Villa ~600 days. Bought houses are **unfurnished**. Multi-room houses have no room picker and no door-to-door travel: `HomeRepository.setActive(..., roomId)` exists, but the hub UI only has `selectHouse`. |
-| Little “life” in the room | Asa already wanders after 6–14 s idle (engine-tested) and will sit / read / sleep if those spots exist. There is no hunger/energy sim (out of MVP), no day/night lighting, no extra interactions (cook, TV, laptop). Pajama has its own sit/read/sleep clips (V21-18); office has its own sit/read clips (V21-22); office sleep still uses the default sleep clip. |
+| Little “life” in the room | Asa already wanders after 6–14 s idle (engine-tested) and will sit / read / sleep if those spots exist. There is no hunger/energy sim (out of MVP), no day/night lighting, no extra interactions (cook, TV, laptop). Pajama has its own sit/read/sleep clips (V21-18); office has its own sit/read/sleep and desk-work clips; every outfit has wave/react one-shots (V22-30…32). |
 | Hub features are easy to miss | Entry is the bottom-nav tab **Nhà** (V21-23, Q4 decided). The old Home-header button still works. The hub tabs are Houses, Shop, Inventory, Projects, Styles — only 2 ViewModel tests, no Compose goldens, never device-tested. |
 
 `ASAHOME_STATUS.md` is stale in a few rows: **D-02** (Asa sprites) and **D-07** (starter furniture) are done; **D-05** is done as of vc21 (office art + live mid-session outfit).
@@ -31,7 +31,7 @@ Do these first. They change what the user sees in the room, or unblock seeing wh
 | 3 | **Furnish paid houses** | NOT DONE (only the Starter Room is auto-furnished) | 1 d | A small default set per house so Studio / Apartment / Townhouse / Villa are not empty boxes. |
 | 4 | **Live wall/floor style while the room is open** | PARTIAL — apply works, shown on next `scene.load` only (D-06) | 0.5–1 d | Bump revision or send a `scene.patch` / reload when `applyStyle` succeeds. |
 | 5 | **Make the shop/inventory loop obvious** | PARTIAL / UNTESTED | 1–2 d | Keep purchases in Kotlin. Options: return automatically to the room after a buy; or an in-room inventory tray that already exists via “Kho đồ”. Short Vietnamese copy on the hub (“mua ở đây, đặt trong phòng”). No new economy. |
-| 6 | **Office/pajama sit, read, sleep art** | PARTIAL — pajama sit/read/sleep integrated (V21-18); office sit/read integrated (V21-22); office sleep still default; desk-work engine ready (V21-21), waiting on approved work art | office work art, after user approval | Engine shifts the chair and Asa, hides the desk laptop, and applies per-facing depth. Placeholder-tested; no unapproved art shipped. |
+| 6 | **Office/pajama sit, read, sleep art** | DONE (box) — pajama sit/read/sleep (V21-18); office sit/read (V21-22), office sleep + desk-work v2 (V22-30/32, approved t274u); wave/react for all outfits (V22-31) | device QA | Engine shifts the chair and Asa, hides the desk laptop, and applies per-facing depth. |
 | 7 | **L-sofa / seat overflow art fixes** (V19-08) | OPEN | 1–2 d art | `sofa_long_lavender` and `sofa_corner_peach` at r2/r3; hair/skirt overflow on 1-tile seats. |
 | 8 | **vc21+ APK device pass** (shop, place, rotate, sit/read/sleep, outfits, debug “Đổi đồ”, cutout, FPS) | UNTESTED | 0.5 d box + user time | This is the Wave 4 gate, not more features. **No APK in this commit.** |
 
@@ -63,7 +63,7 @@ After that APK: only then is it honest to say the *existing* MVP loop has been s
 | G-03 | Wall/floor styles | 12 styles, some locked by projects. In-room “Trang trí” + `APPLY_STYLE` → live `scene.load` (V21-09). Device pending next APK. | — |
 | G-04 | Renovation projects | 20 defs (expand, wallpaper, floor, furniture unlock, extra room, balcony). Hub can start/complete. Requirements (`ActiveDays`, quest counts, durations) may stall users. Expansion geometry is tested. Effect not seen on device. | 1 d UX/copy + device |
 | G-05 | Multi-room houses | In-room room chips switch `activeRoomId` (V21-09). Walking through doors is still later. | 2–4 d door travel (later) |
-| G-06 | Outfit poses | Pajama idle/walk/sit/read/sleep done (V21-18). Office idle/walk/sit/read done (V21-22); office sleep still default. Desk-work engine path is in (V21-21) and falls back to the office sit clip until approved `work_*` art lands. No glasses variant. | office work art (pending approval) |
+| G-06 | Outfit poses | DONE (box). Pajama idle/walk/sit/read/sleep (V21-18); office idle/walk/sit/read/sleep + desk-work v2 with glasses (V22-30/32); wave/react for default/pajama/office (V22-31). | device QA |
 | G-07 | Entry / discoverability (Q4) | DONE (V21-23): bottom-nav tab **Nhà**. Home-header button kept. No pre-warm. | — |
 | G-08 | Seat art (V19-08) | L-sofa r2/r3 sitBias + seat nudge, bunk hair tuck, bed footboard overlays done (V21-12, box). Narrow seats rechecked for `chair_cushion_pink`, `bench_cushion_butter`, and `stool_bar_mint` (V21-17); backless stool now uses `sitBias [1,1,1,1]`. Other chairs not exhaustively rechecked. | residual QA |
 | G-09 | Style/outfit mid-session | Outfit live-switch and live styles both done in vc21 (box only). Device pending next APK. | — |
@@ -90,7 +90,7 @@ The QA plan (`ASAHOME_QA_PLAN.md`, still a Wave 0 plan) calls for a POCO F5 scri
 | G-18 | Asset policy Q5 (CC-BY vs own; AI furniture) | DONE (docs) | Shipped furniture/Asa art is project-owned; new art still needs Asset → Reviewer → user approval |
 | G-19 | Godot ON by default (D-10) | 0.5 d + APK size accept | User decision (+73 MB) |
 | G-20 | Pre-warm `:asahome` (V19-06) | Won't do | User decided: no pre-warm |
-| G-21 | Desk-work pose with glasses | 3–5 d art + integrate | Art approval; locked product rule (glasses only at work/study) |
+| G-21 | Desk-work pose with glasses | DONE (box) V22-30 — glasses only in the work pose | device QA |
 | G-22 | More than the 3 MVP interactions (eat, cook, watch TV, use laptop) | 2–4 d per interaction + art | Scope: master plan only requires sleep / sit / read |
 | G-23 | Day/night or schedule lighting in the room | 1–2 d | Not in the MVP table |
 | G-24 | In-room furniture shop (browse/buy without leaving Godot) | 2–3 d | Not required; purchases must stay in Kotlin |
@@ -114,3 +114,13 @@ The QA plan (`ASAHOME_QA_PLAN.md`, still a Wave 0 plan) calls for a POCO F5 scri
 5. **Polish / close MVP:** hub goldens (D-09) are in. A release-oriented build only when the user asks for an APK. No pre-warm.
 
 If the goal is “the room no longer feels empty,” steps 2 and 3 matter more than more Asa clips. If the goal is “Asa’s day looks complete,” step 4 is the bottleneck (art + approval).
+
+## 5. vc22 final status (2026-11-18, Asia/Bangkok)
+
+All pending Asa art was approved (t274u) and is in the PCK and the vc22 APK (`STATUS` V22-30…36). Known leftovers, not fixed in this build:
+
+- Left side of the garden island is still sparse (only low props allowed in front).
+- The starter house's right tree is cut off at the frame edge.
+- The garden path is subtle and easy to miss.
+- Hair/skirt spill on 1-tile chairs (no backrest overlay; code nudges only).
+- POCO F5 device QA (G-10–G-13, D-01/D-03/D-04) still pending for everything since vc20.
