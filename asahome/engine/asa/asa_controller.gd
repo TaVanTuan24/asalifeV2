@@ -1094,6 +1094,13 @@ func _try_routine(force: bool) -> void:
 		return
 	if _already_doing(want):
 		return
+	if want == "SIT":
+		# leisure / meal sit: best seat first (dining chair, sofa, armchair; desk chair last and
+		# never as desk work), falling back to the next one when a seat is unreachable
+		for seat in seat_candidates():
+			if asa.interact(seat, false):
+				return
+		return
 	var pid := _pick_placement(want)
 	if pid != "":
 		asa.interact(pid)
@@ -1137,7 +1144,52 @@ func _already_doing(want: String) -> bool:
 		return str(asa._ix.get("kind", "")) == want
 	return false
 
+const DINING_TABLES := ["table_round", "table_cloth", "table_dining"]
+
+## SIT seats ranked for a meal / free-time sit: a chair beside a dining table (0), a sofa / armchair /
+## bench (1, 0.5 with a coffee table in front), other chairs (2), desk chairs last (3).
+## Unreachable seats are skipped by the caller (interact returns false), so order is only a preference.
+func seat_candidates() -> Array:
+	if room == null:
+		return []
+	var tables: Array = room.placement_nodes().filter(func(m): return m is FurnitureNode and m.layer == "FLOOR" and DINING_TABLES.any(func(t): return str(m.furniture_id).begins_with(t)))
+	var scored: Array = []
+	for n in room.placement_nodes():
+		if n == null or not (n is FurnitureNode):
+			continue
+		var spots := AsaSpots.world_spots(n.placement, n.def, n.meta)
+		if spots.is_empty() or str(spots[0]["kind"]) != "SIT":
+			continue
+		var fid := str(n.furniture_id)
+		var ft := AsaWork.front_tile_of(n)
+		var front_fid := ""
+		for m in room.placement_nodes():
+			if m != n and m is FurnitureNode and m.layer == "FLOOR" and m.tile_rect.has_point(ft):
+				front_fid = str(m.furniture_id)
+		var score := 2.0
+		if AsaWork.is_desk_chair(fid):
+			score = 3.0
+		elif fid.begins_with("sofa") or fid.begins_with("armchair") or fid.begins_with("bench"):
+			score = 0.5 if front_fid.begins_with("table_coffee") else 1.0
+		elif tables.any(func(tb): return _touches(n.tile_rect, tb.tile_rect)):
+			score = 0.0
+		scored.append([score, str(n.placement_id)])
+	scored.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return scored.map(func(x): return x[1])
+
+static func _touches(a: Rect2i, b: Rect2i) -> bool:
+	var gx := maxi(maxi(b.position.x - a.end.x, a.position.x - b.end.x), 0)
+	var gy := maxi(maxi(b.position.y - a.end.y, a.position.y - b.end.y), 0)
+	if gx + gy != 0 or a.intersects(b):
+		return false
+	var edge_x := b.position.x == a.end.x or a.position.x == b.end.x
+	var edge_y := b.position.y == a.end.y or a.position.y == b.end.y
+	return not (edge_x and edge_y)   # side by side, not corner to corner
+
 func _pick_placement(want: String) -> String:
+	if want == "SIT":
+		var seats := seat_candidates()
+		return str(seats[0]) if not seats.is_empty() else ""
 	if want == "WORK":
 		return _first_work_desk_chair()
 	if want == "SIT_DESK":

@@ -227,7 +227,8 @@ func walk_to(target: Vector2i) -> Dictionary:
 ## Walk to a placement's (rotated) approach spot and play its pose. Tapping the furniture Asa
 ## is already posing on makes her get up. Returns false when the placement is not interactive
 ## or no spot is reachable (CANCELLED/unreachable is emitted for the latter, ADR-007).
-func interact(placement_id: String) -> bool:
+## [allow_work] false: a desk chair is just a seat (meal / evening sit), not the desk-work pose.
+func interact(placement_id: String, allow_work := true) -> bool:
 	if _oneshot in LOOP_ONESHOTS:
 		clear_oneshot()
 	if mode == Mode.POSE and interaction_placement() == placement_id:
@@ -239,6 +240,16 @@ func interact(placement_id: String) -> bool:
 	var spots := AsaSpots.world_spots(node.placement, node.def, node.meta)
 	if AsaWork.can_work(room, node):
 		spots = AsaWork.work_spots(room, node)
+		if not allow_work:
+			# a desk chair used as a plain seat: same side / back approach (its default
+			# approach tile is the desk), but the SIT pose facing the desk, no desk work
+			var plain := []
+			for sp in spots:
+				var d: Dictionary = (sp as Dictionary).duplicate()
+				d["pose"] = "SIT"
+				d["deskSeat"] = true
+				plain.append(d)
+			spots = plain
 	if spots.is_empty():
 		return false
 	var kind := str(spots[0]["kind"])
@@ -407,7 +418,7 @@ func _enter_pose() -> void:
 	var spot: Dictionary = _ix["spot"]
 	var pose := str(_ix["pose"])
 	var seat: Vector2i = spot["tile"] + AsaFacing.vec(spot["facing"])
-	if pose == "WORK":
+	if pose == "WORK" or bool(spot.get("deskSeat", false)):
 		var chair0 = room.placement_node(interaction_placement())
 		seat = AsaWork.seat_tile_of(chair0)
 	var on_furn: bool = pose in ON_FURNITURE and (_ix["rect"] as Rect2i).has_point(seat)
@@ -425,6 +436,8 @@ func _enter_pose() -> void:
 			pos_g = Vector2(seat) + Vector2(0.5, 0.5)
 			_set_facing(AsaWork.sit_facing_of(chair))     # always faces the desk, not the approach
 			_prepare_work(chair)
+		elif bool(spot.get("deskSeat", false)):
+			_set_facing(AsaWork.sit_facing_of(room.placement_node(interaction_placement())))
 		elif pose == "SLEEP" and _ix.has("sleepFacing"):
 			_set_facing(_ix["sleepFacing"])               # head on the painted pillow (manifest)
 		else:

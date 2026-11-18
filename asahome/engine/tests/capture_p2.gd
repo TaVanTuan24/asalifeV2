@@ -78,6 +78,102 @@ func _extra(main) -> void:
 		await _p6(main)
 	if _want("cook"):
 		await _cook(main)
+	if _want("cookrot"):
+		await _cook_rotations(main)
+	if _want("meal"):
+		await _meal(main)
+
+## Stove / counter at all 4 rotations with Asa cooking at the inferred front (one panel each).
+func _cook_rotations(main) -> void:
+	var K = load("res://tests/test_p6_cook.gd")
+	for prop in ["kitchen_stove", "kitchen_cabinet"]:
+		var sheet := Image.create(4 * 360, 380, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color(1, 0.97, 0.93))
+		for r in 4:
+			var p: Dictionary = K.kitchen_scene(0, false)
+			p["revision"] = 200 + r + (10 if prop == "kitchen_cabinet" else 0)
+			p["placements"] = [{"placementId": "p-k", "furnitureId": prop, "roomId": "starter_main", "pos": {"x": 2, "y": 2}, "rotation": r, "layer": "FLOOR"}]
+			p["clockHour"] = 12
+			p["lighting"] = "DAY"
+			p["scheduleSlot"] = ""
+			p["presence"] = fx.presence()
+			_msg(main, "scene.load", p)
+			await process_frame
+			var ctl = main.room.asa_layer.get_node("AsaController")
+			ctl.idle_enabled = false
+			ctl.routine_enabled = false
+			main.room_companion.close()
+			main.room_companion._queue.clear()
+			ctl.speech.clear()
+			ctl.asa.place_at(Vector2i(4, 4), "S")
+			await _wait(0.3)
+			ctl.go_cook("p-k", false)
+			await _until(ctl, "cook")
+			await _wait(0.9)
+			ctl.speech.clear()
+			await process_frame
+			var img: Image = root.get_texture().get_image()
+			var k = main.room.placement_node("p-k")
+			var kc: Vector2 = k.get_global_transform_with_canvas() * Iso.grid_to_local(Vector2(0.5, 0.5))
+			var ac: Vector2 = ctl.asa.get_global_transform_with_canvas() * Vector2(0, -50)
+			var c: Vector2 = (kc + ac) * 0.5
+			var crop := img.get_region(Rect2i(int(c.x) - 120, int(c.y) - 110, 240, 253))
+			crop.resize(360, 380, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(crop, Rect2i(0, 0, 360, 380), Vector2i(r * 360, 0))
+			print("P2COOKROT ", prop, " rot=", r, " front=", AsaController.cook_front(k), " asa=", ctl.asa.tile, " facing=", ctl.asa.facing, " cooking=", ctl.cook_on)
+			ctl.end_cook()
+		var nm := "cook_rot_stove" if prop == "kitchen_stove" else "cook_rot_counter"
+		sheet.save_png(out.path_join("%s_%s.png" % [prefix, nm]))
+		print("P2SHOT ", nm)
+
+## Meal slot: she sits on the sofa (not desk work), and on a desk chair as a plain SIT.
+func _meal(main) -> void:
+	var p: Dictionary = DemoScene.starter(300)
+	p["coins"] = 1250
+	p["clockHour"] = 12
+	p["lighting"] = "DAY"
+	p["scheduleSlot"] = ""
+	p["presence"] = fx.presence()
+	_msg(main, "scene.load", p)
+	await process_frame
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = true
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	ctl.asa.place_at(Vector2i(2, 2), "S")
+	ctl._user_override_t = 0.0
+	ctl.set_schedule("MEAL_EAT", 12)
+	for i in 900:
+		await process_frame
+		if ctl.asa.sheet_state() == "sit":
+			break
+	main._refresh_status()
+	await _wait(1.0)
+	await _shot("meal_sofa")
+	var q: Dictionary = DemoScene.starter(301)
+	q["placements"] = q["placements"].filter(func(x): return str(x["placementId"]) != "p-sofa")
+	q["clockHour"] = 12
+	q["lighting"] = "DAY"
+	q["scheduleSlot"] = ""
+	q["presence"] = fx.presence()
+	_msg(main, "scene.load", q)
+	await process_frame
+	ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = true
+	main.room_companion.close()
+	ctl.asa.place_at(Vector2i(2, 2), "S")
+	ctl._user_override_t = 0.0
+	ctl.set_schedule("MEAL_EAT", 12)
+	for i in 900:
+		await process_frame
+		if ctl.asa.sheet_state() == "sit":
+			break
+	main._refresh_status()
+	await _wait(1.0)
+	await _shot("meal_deskchair")
+	ctl.set_schedule("", 12)
 
 func _cook(main) -> void:
 	var K = load("res://tests/test_p6_cook.gd")
