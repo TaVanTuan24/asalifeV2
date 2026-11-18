@@ -86,4 +86,16 @@ class AsaHomeCompanionTest {
         assertEquals(1, back.size)
         assertTrue(back.single().vi.startsWith("Bạn về nhà rồi"))
     }
+
+    @Test
+    fun bond4_addsOnePersonalNote_perWrittenDay_neverOnAnEmptyDay() {
+        val base = AsaHomeCompanion.DayFacts(today, visited = true)
+        assertEquals(1, AsaHomeCompanion.diaryLines(base.copy(bondNow = 3)).size)
+        val close = AsaHomeCompanion.diaryLines(base.copy(bondNow = 4))
+        assertEquals(2, close.size)
+        assertTrue(close.last() in AsaHomeCompanion.CONFIDENCES)
+        assertEquals(close, AsaHomeCompanion.diaryLines(base.copy(bondNow = 4)), "stable for the same day")
+        assertTrue(AsaHomeCompanion.diaryLines(AsaHomeCompanion.DayFacts(today, bondNow = 7)).isEmpty())
+        assertTrue(AsaHomeCompanion.CONFIDENCES.none { it.vi.contains("—") || it.vi.contains("–") })
+    }
 }

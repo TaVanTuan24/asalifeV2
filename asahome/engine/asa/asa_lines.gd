@@ -113,6 +113,19 @@ const POOLS := {
 		["diary_open_1", "Đừng đọc to nha, ngại lắm.", "Don't read it out loud, it's embarrassing."],
 		["diary_open_2", "Mình ghi lại những ngày bên bạn đó.", "I write down our days together."],
 	],
+	"hobby": [
+		["hobby_1", "Kể bạn nghe nè, mình mê màu bạc hà lắm.", "Fun fact: I love mint green."],
+		["hobby_2", "Mình đang đọc dở một bộ truyện, hay cực.", "I'm halfway through a comic series, it's so good."],
+		["hobby_3", "Cây trong phòng là bạn của mình đó, mình đặt tên hết rồi.", "The plants here are my friends, I've named them all."],
+		["hobby_4", "Trời sấm là mình trốn vào chăn liền.", "When it thunders I hide under the blanket."],
+	],
+	"greet_close": [
+		["greet_close_1", "Bạn thân yêu về rồi! Mình nhớ bạn ghê.", "My dearest friend is back! I missed you."],
+		["greet_close_2", "A, bạn thân của mình đây rồi.", "Ah, there's my best friend."],
+	],
+	"use_new": [
+		["use_new_1", "Để mình thử liền nha!", "Let me try it right away!"],
+	],
 	"streak": [
 		["streak_1", "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.", "We've met every day lately, I love it."],
 	],

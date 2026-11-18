@@ -500,7 +500,7 @@ func _on_shop_result(p: Dictionary) -> void:
 		room_shop.close()
 		if home_sfx != null:
 			home_sfx.play("buy", 16)
-		var bought := "Đã mua, hãy đặt vào phòng" if not str(hello.get("locale", "vi")).begins_with("en") else "Purchased — place it in the room"
+		var bought := "Đã mua, hãy đặt vào phòng" if not str(hello.get("locale", "vi")).begins_with("en") else "Purchased, place it in the room"
 		room_hud.toast(bought)
 	else:
 		room_shop.toast(str(p.get("reason", "invalid_operation")))

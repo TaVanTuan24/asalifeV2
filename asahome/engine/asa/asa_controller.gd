@@ -27,6 +27,7 @@ var last_line_id := ""                # AsaLines id of the last spoken line (voi
 var block_left_s := -1.0              # A1: seconds left in the current schedule block (-1 = unknown)
 var _block_slot := ""
 var blocks_celebrated := 0
+var bond_level := 1                   # P1 friendship level from presence (unlocks hobby lines, pet-name greeting)
 var rng := RandomNumberGenerator.new()
 var clock := 0.0                      # simulation seconds (stops while paused)
 
@@ -376,9 +377,12 @@ func _on_asa_tapped() -> void:
 	if emote != null:
 		emote.pop("heart")
 	if speech != null:
-		speech.say(_speech_line(), asa)
-	if main != null and main.home_sfx != null:
-		main.home_sfx.play("speech", 10)
+		if bond_level >= 2 and rng.randf() < 0.35:
+			say_pool("hobby")
+		else:
+			speech.say(_speech_line(), asa)
+			if main != null and main.home_sfx != null:
+				main.home_sfx.play("speech", 10)
 	_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
 
 func maybe_greet() -> void:
@@ -389,6 +393,9 @@ func maybe_greet() -> void:
 	_greeted = true
 	if asa != null:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
+	if bond_level >= 5:
+		say_pool("greet_close")
+		return
 	speech.say(_greet_line(), asa)
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("speech")
@@ -559,6 +566,37 @@ func notice_new_item(node) -> void:
 	say_pool(AsaLines.new_item_pool(cat))
 	_user_override_t = maxf(_user_override_t, 4.0)
 	_idle_t = 0.0
+
+## C1 "Asa dùng ngay": after a wish comes true, Asa goes to the newest matching item and uses it
+## (sit / read / sleep when it is interactive), otherwise turns to it with a sparkle.
+const WISH_CATEGORIES := {"add_plant": ["PLANT"], "add_light": ["LIGHT"], "add_seat": ["SEATING"], "add_decor": ["DECOR", "WALL"],
+	"add_rug": ["RUG"], "add_storage": ["STORAGE"], "add_table": ["TABLE"]}
+
+func use_wished_item(wish_id: String) -> String:
+	if asa == null or room == null or edit_mode or main == null or main.room_juice == null:
+		return ""
+	var cats: Array = WISH_CATEGORIES.get(wish_id, [])
+	if cats.is_empty():
+		return ""
+	var ids: Array = main.room_juice.recent_new.duplicate()
+	ids.reverse()
+	for pid in ids:
+		var node = room.placement_node(str(pid))
+		if node == null:
+			continue
+		var cat := str(node.meta.get("category", node.def.get("category", "")))
+		var lay := str(node.layer)
+		if cat in cats or (lay in cats):
+			_user_override_t = USER_OVERRIDE
+			if asa.interact(str(pid)):
+				return str(pid)
+			var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+			if d.length() > 0.1 and asa.mode != AsaCharacter.Mode.POSE:
+				asa._set_facing(AsaFacing.from_vector(d, asa.facing))
+			if emote != null:
+				emote.pop("sparkle")
+			return str(pid)
+	return ""
 
 ## Speak a line from an AsaLines pool (speech bubble + optional Ami voice clip). Returns the id.
 func say_pool(pool_name: String, fmt: Array = []) -> String:

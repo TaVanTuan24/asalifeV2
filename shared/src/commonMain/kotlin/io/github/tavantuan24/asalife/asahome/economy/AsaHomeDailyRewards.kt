@@ -277,6 +277,7 @@ class AsaHomeDailyRewards(
                 boughtFurniture = l.furnitureBought[d] ?: 0,
                 bondLevel = l.bondLevels.filterValues { it == d }.keys.maxOrNull(),
                 welcomeBack = d in l.welcome,
+                bondNow = l.bondLevels.filterValues { it <= d }.keys.maxOrNull() ?: 1,
             )
             val lines = AsaHomeCompanion.diaryLines(facts)
             if (lines.isNotEmpty()) out += AsaHomeDiaryDay(d.toString(), lines)

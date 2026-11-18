@@ -15,14 +15,14 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"wish_title": "Điều ước của Asa", "wish_hint": "Bày đồ hợp ý hoặc làm cùng Asa để điều ước thành sự thật. Không có hạn chót.",
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
-	"diary_title": "Nhật ký của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
+	"diary_title": "Nhật ký của Asa", "diary_title_7": "Nhật ký Mãi bên nhau của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
 	"gift_opening": "Opening…", "gift_done": "You opened today's gift: +%d coins.\nCome back tomorrow for a new one.", "close": "Close",
 	"wish_title": "Asa's wishes", "wish_hint": "Place something she'd like or spend time with her. No deadline.",
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
-	"diary_title": "Asa's diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
+	"diary_title": "Asa's diary", "diary_title_7": "Asa's Always Together diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
 
 var main
@@ -48,6 +48,8 @@ var _said := {}                    # once-per-session reactions
 var _opening := false
 var last_reveal := {}              # tests: {amount, rarity}
 var _place_again := false
+var last_used := ""                # placement Asa went to after a wish came true (tests)
+var coin_flights := 0
 
 func _t() -> Dictionary:
 	return T_EN if english else T_VI
@@ -145,6 +147,9 @@ func apply_presence(p: Dictionary, first := false) -> void:
 			open_wish = true
 	if ctl != null:
 		ctl.wish_open = open_wish
+		var bnd: Dictionary = p.get("bond", {})
+		if not bnd.is_empty():
+			ctl.bond_level = int(bnd.get("level", 1))
 	var gift: Dictionary = p.get("gift", {})
 	var streak: Dictionary = p.get("streak", {})
 	var bond: Dictionary = p.get("bond", {})
@@ -165,6 +170,11 @@ func apply_presence(p: Dictionary, first := false) -> void:
 	for w in wishes:
 		if typeof(w) == TYPE_DICTIONARY and bool(w.get("justDone", false)):
 			_queue_line("wish_done", [], "heart")
+			if ctl != null:
+				last_used = ctl.use_wished_item(str(w.get("id", "")))
+	# coins Kotlin granted while the room was open fly into the jar (the gift has its own burst)
+	if not first and int(p.get("coinsGranted", 0)) > 0 and not bool(gift.get("justClaimed", false)):
+		_fly_coins_from_asa(int(p.get("coinsGranted", 0)))
 	if bond.has("justLeveled"):
 		_queue_line("bond_up", [], "heart")
 	if is_open():
@@ -337,6 +347,17 @@ func _reveal(amount: int, rarity: String) -> void:
 	_queue.push_front(["gift_open", [], "sparkle"])
 	_line_t = 0.6
 
+func _fly_coins_from_asa(amount: int) -> void:
+	coin_flights += 1
+	var ctl = _ctl()
+	if main == null or main.room_juice == null or ctl == null or ctl.asa == null:
+		return
+	var from: Vector2 = ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point() if ctl.asa.has_method("head_point") else Vector2(400, 300)
+	var to := Vector2(40, 30)
+	if main.room_hud != null and main.room_hud.jar_chip != null:
+		to = main.room_hud.jar_chip.get_global_rect().get_center()
+	main.room_juice.coins(from, to, clampi(amount / 3, 4, 12))
+
 func _render_wish(t: Dictionary) -> void:
 	title_label.text = t["wish_title"]
 	for w in presence.get("wishes", []):
@@ -410,7 +431,7 @@ func _turn(step: int) -> void:
 	_render()
 
 func _render_diary(t: Dictionary) -> void:
-	title_label.text = t["diary_title"]
+	title_label.text = t["diary_title_7"] if int((presence.get("bond", {}) as Dictionary).get("level", 1)) >= 7 else t["diary_title"]
 	var days := diary_days()
 	btn_prev.disabled = diary_page >= days.size() - 1
 	btn_next.disabled = diary_page <= 0

@@ -171,6 +171,39 @@ func run(t) -> void:
 	t.check(not dash, "companion and HUD Vietnamese strings use no dashes")
 	t.check(AsaLines.pool("block_done").size() >= 2 and AsaLines.pool("diary_open").size() >= 1, "new dialogue pools present")
 
+	# --- bond unlocks (P1): hobby lines from level 2, pet-name greeting from level 5, diary title at 7
+	t.check(ctl.bond_level == 3, "presence bond level reaches Asa: %d" % ctl.bond_level)
+	ctl.rng.seed = 7
+	var hobby := 0
+	for i in 30:
+		ctl._on_asa_tapped()
+		if ctl.last_line_id.begins_with("hobby"):
+			hobby += 1
+	t.check(hobby > 0 and hobby < 30, "level 2+: some taps share a hobby (%d/30)" % hobby)
+	ctl.bond_level = 5
+	ctl._greeted = false
+	ctl.maybe_greet()
+	t.check(ctl.last_line_id.begins_with("greet_close"), "level 5+: greeting with a pet name (%s)" % ctl.last_line_id)
+	var top := fx.presence()
+	top["bond"] = {"level": 7, "name": "Mãi bên nhau", "nameEn": "Always together", "points": 130}
+	comp.presence = top
+	comp.open_card("diary")
+	t.check(comp.title_label.text == "Nhật ký Mãi bên nhau của Asa", "level 7: special diary title")
+	comp.close()
+	# --- wish fulfilled: Asa uses the new item; granted coins fly to the jar
+	_push("scene.patch", {"revision": main.state.revision + 1, "upserts": [DemoScene._pl("p-wish-plant", "plant_small_b", 2, 5, 0, "FLOOR", "", "starter_main")], "removals": []})
+	await t.process_frame
+	t.check(main.room_juice.recent_new.has("p-wish-plant"), "juice remembers the newest placement")
+	var wp := fx.presence(false, true)
+	wp["wishes"][0]["justDone"] = true
+	wp["coinsGranted"] = 10
+	var flights: int = comp.coin_flights
+	_push("host.presence", wp)
+	await t.process_frame
+	t.check(comp.last_used == "p-wish-plant", "after the plant wish Asa goes to the new plant (%s)" % comp.last_used)
+	t.check(comp.coin_flights == flights + 1, "granted coins fly into the jar")
+	t.check(ctl.use_wished_item("chat") == "", "non-placement wishes do not move Asa")
+
 	# --- edit mode hides the dock
 	_push("edit.mode", {"enabled": true})
 	await t.process_frame

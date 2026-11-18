@@ -143,6 +143,18 @@ object AsaHomeCompanion {
         val boughtFurniture: Int = 0,
         val bondLevel: Int? = null,
         val welcomeBack: Boolean = false,
+        /** Friendship level reached by the end of that day (level 4 unlocks personal diary notes). */
+        val bondNow: Int = 1,
+    )
+
+    /** Bond 4 "Nhật ký của Asa có thêm tâm sự": one small confidence per written day, stable by date. */
+    val CONFIDENCES = listOf(
+        DiaryLine("Mình kể nhỏ nè: mình thích màu bạc hà nhất.", "A little secret: mint is my favourite colour."),
+        DiaryLine("Thật ra mình hơi sợ sấm, có bạn ở đây thấy yên tâm hơn.", "Honestly I'm a bit scared of thunder, I feel safer with you here."),
+        DiaryLine("Mình đang đọc lại bộ truyện cũ, đọc mãi vẫn thấy hay.", "I'm rereading an old comic series, it never gets old."),
+        DiaryLine("Mình hay nói chuyện với mấy chậu cây, chắc tụi nó hiểu.", "I talk to the plants a lot, I think they understand."),
+        DiaryLine("Ước gì ngày nào cũng có bạn ghé như hôm nay.", "I wish you'd drop by every day like today."),
+        DiaryLine("Mình thích nghe tiếng bạn làm việc, nghe chăm chỉ ghê.", "I like hearing you work, it sounds so diligent."),
     )
 
     data class DiaryLine(val vi: String, val en: String)
@@ -163,6 +175,9 @@ object AsaHomeCompanion {
         f.bondLevel?.let { lv ->
             val b = BOND_LEVELS.firstOrNull { it.level == lv }
             if (b != null) add(DiaryLine("Tụi mình đã thành \"${b.name}\".", "We became \"${b.nameEn}\"."))
+        }
+        if (f.bondNow >= 4 && isNotEmpty()) {
+            add(CONFIDENCES[(stableHash(f.date.toString()) % CONFIDENCES.size.toUInt()).toInt()])
         }
     }
 }

@@ -22,6 +22,7 @@ var _room_id := ""
 var _react_cd := 0.0
 var bounces := 0            # tests: number of place/move bounces started
 var last_new_ids: Array = []
+var recent_new: Array = []             # newest last, survives patches (wish "Asa uses it now")
 
 func _ready() -> void:
 	layer = 17
@@ -69,6 +70,9 @@ func _on_patched(_rev: int, upserts: Array, removals: Array) -> void:
 			continue
 		if fresh:
 			last_new_ids.append(id)
+			recent_new.append(id)
+			if recent_new.size() > 8:
+				recent_new.pop_front()
 			place(node)
 		else:
 			settle(node)
