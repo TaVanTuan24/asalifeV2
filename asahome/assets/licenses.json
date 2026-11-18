@@ -1349,6 +1349,54 @@
    "localPath": "asahome/assets/asa/asa_office_idle_W_6f_144.webp"
   },
   {
+   "assetId": "asa_office_react_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_react_E_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_react_E_6f_144.webp"
+  },
+  {
+   "assetId": "asa_office_react_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_react_N_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_react_N_6f_144.webp"
+  },
+  {
+   "assetId": "asa_office_react_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_react_S_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_react_S_6f_144.webp"
+  },
+  {
+   "assetId": "asa_office_react_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_react_W_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_react_W_6f_144.webp"
+  },
+  {
    "assetId": "asa_office_read_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",
@@ -1541,6 +1589,54 @@
    "localPath": "asahome/assets/asa/asa_office_walk_W_8f_144.webp"
   },
   {
+   "assetId": "asa_office_wave_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_wave_E_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_wave_E_8f_144.webp"
+  },
+  {
+   "assetId": "asa_office_wave_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_wave_N_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_wave_N_8f_144.webp"
+  },
+  {
+   "assetId": "asa_office_wave_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_wave_S_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_wave_S_8f_144.webp"
+  },
+  {
+   "assetId": "asa_office_wave_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_office_wave_W_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_office_wave_W_8f_144.webp"
+  },
+  {
    "assetId": "asa_office_work_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",
@@ -1635,6 +1731,54 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/asa/asa_pajama_idle_W_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_react_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_react_E_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_react_E_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_react_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_react_N_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_react_N_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_react_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_react_S_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_react_S_6f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_react_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_react_W_6f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_react_W_6f_144.webp"
   },
   {
    "assetId": "asa_pajama_read_E",
@@ -1827,6 +1971,54 @@
    "commercialUse": true,
    "attributionRequired": false,
    "localPath": "asahome/assets/asa/asa_pajama_walk_W_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_wave_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_wave_E_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_wave_E_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_wave_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_wave_N_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_wave_N_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_wave_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_wave_S_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_wave_S_8f_144.webp"
+  },
+  {
+   "assetId": "asa_pajama_wave_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_pajama_wave_W_8f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_pajama_wave_W_8f_144.webp"
   }
  ]
 }

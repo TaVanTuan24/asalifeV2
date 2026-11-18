@@ -452,6 +452,94 @@
                     128
                 ],
                 "sortBias": 1
+            },
+            "wave_E": {
+                "file": "asa_pajama_wave_E_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to pajama idle_E frame 0, so it starts from and returns to idle"
+            },
+            "wave_S": {
+                "file": "asa_pajama_wave_S_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to pajama idle_S frame 0, so it starts from and returns to idle"
+            },
+            "wave_W": {
+                "file": "asa_pajama_wave_W_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to pajama idle_W frame 0, so it starts from and returns to idle"
+            },
+            "wave_N": {
+                "file": "asa_pajama_wave_N_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to pajama idle_N frame 0, so it starts from and returns to idle"
+            },
+            "react_E": {
+                "file": "asa_pajama_react_E_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to pajama idle_E frame 0"
+            },
+            "react_S": {
+                "file": "asa_pajama_react_S_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to pajama idle_S frame 0"
+            },
+            "react_W": {
+                "file": "asa_pajama_react_W_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to pajama idle_W frame 0"
+            },
+            "react_N": {
+                "file": "asa_pajama_react_N_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to pajama idle_N frame 0"
             }
         },
         "office": {
@@ -710,6 +798,94 @@
                     128
                 ],
                 "sortBias": 1
+            },
+            "wave_E": {
+                "file": "asa_office_wave_E_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to office idle_E frame 0, so it starts from and returns to idle"
+            },
+            "wave_S": {
+                "file": "asa_office_wave_S_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to office idle_S frame 0, so it starts from and returns to idle"
+            },
+            "wave_W": {
+                "file": "asa_office_wave_W_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to office idle_W frame 0, so it starts from and returns to idle"
+            },
+            "wave_N": {
+                "file": "asa_office_wave_N_8f_144.webp",
+                "frames": 8,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot wave; frame 0 and frame 7 are byte-identical to office idle_N frame 0, so it starts from and returns to idle"
+            },
+            "react_E": {
+                "file": "asa_office_react_E_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to office idle_E frame 0"
+            },
+            "react_S": {
+                "file": "asa_office_react_S_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to office idle_S frame 0"
+            },
+            "react_W": {
+                "file": "asa_office_react_W_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to office idle_W frame 0"
+            },
+            "react_N": {
+                "file": "asa_office_react_N_6f_144.webp",
+                "frames": 6,
+                "fps": 6,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to office idle_N frame 0"
             }
         }
     },
