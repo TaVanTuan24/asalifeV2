@@ -334,7 +334,10 @@ fun ChatSheet(
                                 )
                             }
                             if (state.canRetry && !preferenceAttention) {
-                                TextButton(onClick = onRetry, modifier = Modifier.testTag("chat_retry")) {
+                                TextButton(
+                                    onClick = onRetry,
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("chat_retry"),
+                                ) {
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }

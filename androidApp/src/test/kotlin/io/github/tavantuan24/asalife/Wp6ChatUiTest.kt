@@ -15,8 +15,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -327,6 +329,63 @@ class Wp6ChatUiTest {
             .build()
         composeRule.runOnUiThread {
             view.dispatchApplyWindowInsets(insets)
+        }
+    }
+
+    @Test
+    fun onlineFallback_retryAndSendStayInside() {
+        val state = ChatPanelState(
+            lines = listOf(
+                ChatMessage("u1", "user", "Hôm nay mình hơi mệt.", 1L),
+                ChatMessage("a1", "assistant", "Mình hiểu mà. Nghỉ một chút rồi làm tiếp từng việc nhỏ nhé.", 2L),
+            ),
+            onlineAvailable = true,
+            mode = ChatMode.ONLINE,
+            consentGiven = true,
+            notice = ChatNotice.OFFLINE,
+            canRetry = true,
+            draft = "câu sau",
+        )
+        listOf(
+            "w360dp-h640dp-mdpi",
+            "w360dp-h640dp-night-mdpi",
+            "w411dp-h891dp-mdpi",
+            "w411dp-h891dp-night-mdpi",
+        ).forEach { qualifiers ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(2f)
+            show(state)
+            assertRetryAndSendInside(qualifiers)
+        }
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        show(state)
+        dispatchImeTo(composeRule.activity.window.decorView, 240)
+        composeRule.waitForIdle()
+        assertRetryAndSendInside("360 ime")
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-night-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        show(state)
+        dispatchImeTo(composeRule.activity.window.decorView, 320)
+        composeRule.waitForIdle()
+        assertRetryAndSendInside("411 dark ime")
+    }
+
+    private fun assertRetryAndSendInside(label: String) {
+        val sheet = composeRule.onNodeWithTag("chat_sheet").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithTag("chat_retry").assertTextContains("Thử lại")
+        composeRule.onNodeWithTag("chat_send").assert(hasContentDescription("Gửi"))
+        listOf("chat_retry", "chat_send").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue(bounds.height >= 48.dp && bounds.width >= 48.dp, "$tag small at $label: $bounds")
+            assertTrue(
+                bounds.left >= sheet.left - 1.dp && bounds.right <= sheet.right + 1.dp,
+                "$tag overflows at $label: $bounds sheet $sheet",
+            )
+            assertTrue(
+                bounds.top >= sheet.top - 1.dp && bounds.bottom <= sheet.bottom + 1.dp,
+                "$tag outside the sheet at $label: $bounds sheet $sheet",
+            )
         }
     }
 
