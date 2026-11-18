@@ -36,7 +36,7 @@ class AsaHomeDailyRewardsTest {
         val first = rewards.onEnter(userId)
         assertFalse(first.gift.justClaimed, "the gift box waits for the user to open it")
         assertTrue(first.tasks.single { it.id == "visit" }.justCompleted)
-        assertEquals(AsaHomePrices.TASK_VISIT, first.coinsGranted, "DBG wishes=${first.wishes} bond=${first.bond} walk=${first.walk} sets=${first.sets.map { it.set.id to it.justDone }} ach=${first.achievements.filter { it.justUnlocked }} rows=${db.walletDao().history(userId).map { it.idempotencyKey + "=" + it.amountSigned }}")
+        assertEquals(AsaHomePrices.TASK_VISIT, first.coinsGranted)
         val afterVisit = db.walletDao().balance(userId)
         assertEquals(before + AsaHomePrices.TASK_VISIT, afterVisit)
         val box = rewards.openGift(userId)
@@ -53,7 +53,11 @@ class AsaHomeDailyRewardsTest {
 
         val talk = rewards.onTalk(userId)
         assertTrue(talk.tasks.single { it.id == "talk" }.justCompleted)
-        assertEquals(AsaHomePrices.TASK_TALK, talk.coinsGranted)
+        // Today's wish is a per-user stable pick and the seeded userId is random: about 1 run in 9
+        // the wish is "chat", so talking also fulfils it (+10) and that lifts the bond to level 2 (+10).
+        val talkWish = talk.wishes.count { it.justDone } * AsaHomePrices.WISH_REWARD
+        val talkBond = talk.bond?.justLeveled?.let { lv -> AsaHomeCompanion.BOND_LEVELS.first { it.level == lv }.reward } ?: 0L
+        assertEquals(AsaHomePrices.TASK_TALK + talkWish + talkBond, talk.coinsGranted)
         assertEquals(0L, rewards.onTalk(userId).coinsGranted)
 
         val place = rewards.onPlace(userId)
@@ -63,7 +67,7 @@ class AsaHomeDailyRewardsTest {
 
         val rows = db.walletDao().history(userId).filter { it.sourceType == AsaHomeDailyRewards.SOURCE }
         assertTrue(rows.all { it.type == AsaHomeDailyRewards.TYPE })
-        val wishCoins = rows.filter { it.idempotencyKey.startsWith("asahome:wish:") }.sumOf { it.amountSigned }
+        val wishCoins = rows.filter { it.idempotencyKey.startsWith("asahome:wish:") || it.idempotencyKey.startsWith("asahome:bond:") }.sumOf { it.amountSigned }
         assertEquals(box.gift.amount + AsaHomePrices.TASK_VISIT + AsaHomePrices.TASK_TALK + AsaHomePrices.TASK_PLACE + wishCoins, rows.sumOf { it.amountSigned })
         assertEquals(afterEnter + AsaHomePrices.TASK_TALK + AsaHomePrices.TASK_PLACE + wishCoins, db.walletDao().balance(userId))
         assertTrue(place.affection.score >= 55)
