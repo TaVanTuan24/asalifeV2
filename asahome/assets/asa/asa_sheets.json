@@ -760,6 +760,226 @@
                     128
                 ],
                 "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to pajama idle_N frame 0"
+            },
+            "tea_E": {
+                "file": "asa_pajama_tea_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to pajama idle_E frame 0, so it starts from and returns to idle"
+            },
+            "tea_S": {
+                "file": "asa_pajama_tea_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to pajama idle_S frame 0, so it starts from and returns to idle"
+            },
+            "tea_W": {
+                "file": "asa_pajama_tea_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to pajama idle_W frame 0, so it starts from and returns to idle"
+            },
+            "tea_N": {
+                "file": "asa_pajama_tea_N_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to pajama idle_N frame 0, so it starts from and returns to idle"
+            },
+            "stretch_E": {
+                "file": "asa_pajama_stretch_E_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to pajama idle_E frame 0, so it starts from and returns to idle"
+            },
+            "stretch_S": {
+                "file": "asa_pajama_stretch_S_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to pajama idle_S frame 0, so it starts from and returns to idle"
+            },
+            "stretch_W": {
+                "file": "asa_pajama_stretch_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to pajama idle_W frame 0, so it starts from and returns to idle"
+            },
+            "stretch_N": {
+                "file": "asa_pajama_stretch_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to pajama idle_N frame 0, so it starts from and returns to idle"
+            },
+            "water_E": {
+                "file": "asa_pajama_water_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; f0 = f9 = pajama idle f0 (idle E v2); mint can, true direction, no mirror"
+            },
+            "water_S": {
+                "file": "asa_pajama_water_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; f0 = f9 = pajama idle f0; mint can, true direction, no mirror"
+            },
+            "water_W": {
+                "file": "asa_pajama_water_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; f0 = f9 = pajama idle f0; mint can, true direction, no mirror"
+            },
+            "water_N": {
+                "file": "asa_pajama_water_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; f0 = f9 = pajama idle f0; mint can, true direction, no mirror"
+            },
+            "teddy_E": {
+                "file": "asa_pajama_teddy_E_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_S": {
+                "file": "asa_pajama_teddy_S_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_W": {
+                "file": "asa_pajama_teddy_W_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_N": {
+                "file": "asa_pajama_teddy_N_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "cook_E": {
+                "file": "asa_pajama_cook_E_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, standing, frying an egg (loop, = default cook v2/v3 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
+            },
+            "cook_S": {
+                "file": "asa_pajama_cook_S_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, standing, frying an egg (loop, = default cook v2/v3 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
+            },
+            "cook_W": {
+                "file": "asa_pajama_cook_W_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, standing, frying an egg (loop, = default cook v2/v3 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
+            },
+            "cook_N": {
+                "file": "asa_pajama_cook_N_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "pajamas, standing, frying an egg (loop, = default cook v2/v3 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
             }
         },
         "office": {
@@ -1106,6 +1326,226 @@
                     128
                 ],
                 "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to office idle_N frame 0"
+            },
+            "tea_E": {
+                "file": "asa_office_tea_E_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to office idle_E frame 0, so it starts from and returns to idle"
+            },
+            "tea_S": {
+                "file": "asa_office_tea_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to office idle_S frame 0, so it starts from and returns to idle"
+            },
+            "tea_W": {
+                "file": "asa_office_tea_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to office idle_W frame 0, so it starts from and returns to idle"
+            },
+            "tea_N": {
+                "file": "asa_office_tea_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to office idle_N frame 0, so it starts from and returns to idle"
+            },
+            "stretch_E": {
+                "file": "asa_office_stretch_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to office idle_E frame 0, so it starts from and returns to idle"
+            },
+            "stretch_S": {
+                "file": "asa_office_stretch_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to office idle_S frame 0, so it starts from and returns to idle"
+            },
+            "stretch_W": {
+                "file": "asa_office_stretch_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to office idle_W frame 0, so it starts from and returns to idle"
+            },
+            "stretch_N": {
+                "file": "asa_office_stretch_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot stretch; frame 0 and frame 9 are byte-identical to office idle_N frame 0, so it starts from and returns to idle"
+            },
+            "water_E": {
+                "file": "asa_office_water_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; frame 0 and frame 9 are byte-identical to office idle_E frame 0; mint can, true direction, no mirror"
+            },
+            "water_S": {
+                "file": "asa_office_water_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; frame 0 and frame 9 are byte-identical to office idle_S frame 0; mint can, true direction, no mirror"
+            },
+            "water_W": {
+                "file": "asa_office_water_W_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; frame 0 and frame 9 are byte-identical to office idle_W frame 0; mint can, true direction, no mirror"
+            },
+            "water_N": {
+                "file": "asa_office_water_N_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot watering: F0 K1 Kh K2 Kd1 Kd2 Kd3 Kh K1 F0; frame 0 and frame 9 are byte-identical to office idle_N frame 0; mint can, true direction, no mirror"
+            },
+            "teddy_E": {
+                "file": "asa_office_teddy_E_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_S": {
+                "file": "asa_office_teddy_S_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_W": {
+                "file": "asa_office_teddy_W_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "teddy_N": {
+                "file": "asa_office_teddy_N_6f_144.webp",
+                "frames": 6,
+                "fps": 5,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "cook_E": {
+                "file": "asa_office_cook_E_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, standing, frying an egg (loop, = default cook v2/v3 / pajama cook timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; 2 steam states (E/S on the black blazer above the pan, W/N over the background); no counter/stove in the sprite"
+            },
+            "cook_S": {
+                "file": "asa_office_cook_S_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, standing, frying an egg (loop, = default cook v2/v3 / pajama cook timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; 2 steam states (E/S on the black blazer above the pan, W/N over the background); no counter/stove in the sprite"
+            },
+            "cook_W": {
+                "file": "asa_office_cook_W_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, standing, frying an egg (loop, = default cook v2/v3 / pajama cook timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; 2 steam states (E/S on the black blazer above the pan, W/N over the background); no counter/stove in the sprite"
+            },
+            "cook_N": {
+                "file": "asa_office_cook_N_12f_144.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "office outfit, standing, frying an egg (loop, = default cook v2/v3 / pajama cook timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss on the stir pose (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; 2 steam states (E/S on the black blazer above the pan, W/N over the background); no counter/stove in the sprite"
             }
         }
     },
