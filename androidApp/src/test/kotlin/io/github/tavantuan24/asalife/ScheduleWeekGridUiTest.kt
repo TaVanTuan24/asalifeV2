@@ -39,12 +39,11 @@ class ScheduleWeekGridUiTest {
     private val study = block("s1_MONDAY", "s1", null, ScheduleWeekday.MONDAY, 8 * 60, 11 * 60 + 30, "Học")
 
     @Test
-    fun grid_showsFiveDayHeaders_andNoWeekend() {
+    fun grid_showsAllSevenDayHeaders() {
         show(listOf(study))
-        listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY").forEach {
+        listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY").forEach {
             composeRule.onNodeWithTag("schedule_grid_header_$it").assertExists()
         }
-        composeRule.onNodeWithTag("schedule_grid_header_SATURDAY").assertDoesNotExist()
     }
 
     @Test
