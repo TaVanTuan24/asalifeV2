@@ -50,7 +50,7 @@ class OnboardingNavigationTest {
     @Test
     fun freshInstall_backFromCollapsedWelcome_exitsWithoutCompleting() {
         waitForTag("welcome_continue")
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
@@ -66,7 +66,7 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun completedIncompleteProfile_visitsTabsAndSettingsWithoutRedirect() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_quests").performClick()
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
@@ -83,7 +83,7 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = Room12UnfinishedApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun room12User_withUnfinishedOldWizard_opensHomeDirectly() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         val stored = runBlocking {
             ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().ownedContainer.database.profileDao().findProfile()
@@ -96,9 +96,9 @@ class OnboardingNavigationTest {
     fun welcomeCompletionAndRecreation_doNotDuplicateHomeOrRestoreWelcome() {
         waitForTag("welcome_continue")
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.activityRule.scenario.recreate()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
         assertEquals(1, giftCount())
     }
@@ -106,7 +106,7 @@ class OnboardingNavigationTest {
     @Test
     @Config(sdk = [36], application = MissingAgeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
     fun profileWizardCompatibilityRoute_opensOptionalEditorAndReturns() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.runOnUiThread {
             composeRule.activity.navController?.navigate(ProfileWizard)
         }
@@ -115,7 +115,7 @@ class OnboardingNavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onAllNodesWithTag("onboarding_save").assertCountEquals(0)
     }
 
@@ -143,7 +143,7 @@ class OnboardingNavigationTest {
         app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         waitForTag("chat_sheet")
         assertEquals(null, app.appContainer.chatOpens.value)
         assertDestination<Home>()
@@ -174,7 +174,7 @@ class OnboardingNavigationTest {
         composeRule.onAllNodesWithTag("chat_sheet").assertCountEquals(0)
         assertEquals("kept until Home can show it", 11L, app.appContainer.chatOpens.value?.token)
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         waitForTag("chat_sheet")
         composeRule.onNodeWithTag("chat_input").assertTextContains("Uống nước nhé")
         assertEquals(null, app.appContainer.chatOpens.value)

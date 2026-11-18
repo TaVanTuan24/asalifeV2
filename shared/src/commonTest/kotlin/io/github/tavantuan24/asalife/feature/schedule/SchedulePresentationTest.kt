@@ -6,7 +6,10 @@ import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import kotlin.test.Test
+import io.github.tavantuan24.asalife.domain.schedule.fitsTemplateWindow
+import io.github.tavantuan24.asalife.domain.schedule.templateBlockReason
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -85,6 +88,13 @@ class SchedulePresentationTest {
         rule("late", "Ca đêm", ScheduleCategory.WORK, ScheduleWeekday.SUNDAY.bit, 22 * 60 + 30, 2 * 60),
         ScheduleInterval("dated", "Khám sức khỏe", ScheduleCategory.HEALTH, 0, 9 * 60, 10 * 60, localDate = "2026-11-12"),
     )
+
+    @Test
+    fun templateWindow_startsAt7() {
+        assertFalse(fitsTemplateWindow(6 * 60 + 30, 8 * 60))
+        assertTrue(fitsTemplateWindow(7 * 60, 8 * 60))
+        assertEquals("window", templateBlockReason(rule("early", "Chạy", ScheduleCategory.HEALTH, 1, 6 * 60, 7 * 60)))
+    }
 
     private fun rule(
         id: String,

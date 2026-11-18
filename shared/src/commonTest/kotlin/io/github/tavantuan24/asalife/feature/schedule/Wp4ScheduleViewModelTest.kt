@@ -250,12 +250,57 @@ class Wp4ScheduleViewModelTest {
             val calls = CountingInterpreter()
             val viewModel = model(MemoryScheduleRepository(), calls, available = true)
             advanceUntilIdle()
-            viewModel.openPhraseComposer()
+            viewModel.openAi()
             viewModel.setPhrase("Học từ thứ Hai đến thứ Sáu, 08:30–11:30.")
             viewModel.interpret()
             advanceUntilIdle()
             assertEquals(0, calls.calls)
             assertEquals(true, viewModel.state.value.phraseConsentOpen)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun beginAdd_fromGridSlot_prefillsDayAndHour() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = model(MemoryScheduleRepository())
+            advanceUntilIdle()
+            viewModel.beginAdd(ScheduleWeekday.WEDNESDAY, 1260, 1320)
+            val editor = viewModel.state.value.editor!!
+            assertEquals(ScheduleWeekday.WEDNESDAY.bit, editor.weekdaysMask)
+            assertEquals("21:00", editor.start)
+            assertEquals("22:00", editor.end)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun beginAdd_withoutSlot_keepsWeekdayDefault() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = model(MemoryScheduleRepository())
+            advanceUntilIdle()
+            viewModel.beginAdd()
+            val editor = viewModel.state.value.editor!!
+            assertEquals(31, editor.weekdaysMask)
+            assertEquals("08:30", editor.start)
+            assertEquals("12:00", editor.end)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun setPhrase_keepsUpTo1000Chars() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = model(MemoryScheduleRepository(), available = true)
+            advanceUntilIdle()
+            viewModel.setPhrase("x".repeat(1200))
+            assertEquals(1000, viewModel.state.value.phrase.length)
         } finally {
             Dispatchers.resetMain()
         }

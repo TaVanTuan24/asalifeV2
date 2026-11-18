@@ -70,7 +70,7 @@ class Sprint2RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showHome(true, 1.5f)
-        composeRule.onNodeWithTag("open_schedule").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_home_bubble_dark_large_font.png")
     }
@@ -144,9 +144,7 @@ class Sprint2RenderTest {
                             equippedAccessoryAssetKey = "accessory.beret.v1",
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
-                        onOpenInventory = {},
                         onTapAsa = {},
                         character = presentation(AsaExpression.HAPPY, AsaReactionPhase.TAP_HAPPY, DialogueLineId.TAP_1, null),
                         motionAllowed = false,
@@ -171,7 +169,6 @@ class Sprint2RenderTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 50L, equippedOutfitName = "Bộ đồ ngủ", equippedOutfitAssetKey = "outfit.pajama.v1", equippedAccessoryName = "Mũ beret", equippedAccessoryAssetKey = "accessory.beret.v1"),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(expression, phase, null, null),
                         motionAllowed = false,

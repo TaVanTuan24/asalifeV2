@@ -48,7 +48,7 @@ class Wp8RestoreUiTest {
 
     @Test fun savedStateRestore_withNewOwnerAndViewModels_keepsCornerShopAndScroll() {
         controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")

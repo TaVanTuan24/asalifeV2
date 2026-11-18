@@ -132,7 +132,7 @@ class Wp4AlarmGoldenTest {
                 composeRule.captureWp4(viewport, dark, 2f, "schedule_editor_ime", "top", "schedule_save", ime = true, useSystemFont = false) {
                     io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
                         state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
-                        onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
+                        onBack = {}, onBeginAdd = { _, _, _ -> }, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
                         onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -141,7 +141,7 @@ class Wp4AlarmGoldenTest {
             composeRule.captureWp4(Wp3Compact, dark, 2f, "system_font_editor", "top", "schedule_save", useSystemFont = true) {
                 io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
                     state = io.github.tavantuan24.asalife.fixtures.wp4EditorError().copy(editor = io.github.tavantuan24.asalife.fixtures.wp4EditorError().editor?.copy(error = null)),
-                    onBack = {}, onBeginAdd = {}, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
+                    onBack = {}, onBeginAdd = { _, _, _ -> }, onBeginEdit = {}, onEdit = {}, onDismissEditor = {}, onSaveEditor = {}, onDelete = {},
                     onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {}, onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},
                     modifier = Modifier.fillMaxSize(),
                 )

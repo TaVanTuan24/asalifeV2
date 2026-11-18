@@ -44,11 +44,11 @@ class StartupUiTest {
     fun loading_doesNotFlashWelcomeOrHome() {
         waitForTag("startup_loading")
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         StartupLoadGate.release()
         waitForTag("welcome_continue")
         composeRule.onNodeWithTag("welcome_continue").assertExists()
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onAllNodesWithTag("startup_loading").assertCountEquals(0)
     }
 
@@ -57,7 +57,7 @@ class StartupUiTest {
         waitForTag("startup_error")
         composeRule.onNodeWithTag("startup_retry").assertExists()
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("startup_retry").performClick()
         waitForSettledStartupError()
         composeRule.onAllNodesWithTag("welcome_root").assertCountEquals(0)
@@ -71,9 +71,9 @@ class StartupUiTest {
         sql("DROP TRIGGER wp2_abort_init")
         composeRule.onNodeWithTag("startup_retry").performClick()
         waitForTag("welcome_continue")
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals(1, giftCount())
     }
 

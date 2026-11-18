@@ -61,7 +61,7 @@ class HomeLive2DSlotUiTest {
     fun live2dBranch_keepsLabelledActionsAndBoundedCharacter() {
         var taps = 0
         show(live2d = true, onTap = { taps += 1 })
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onNodeWithTag("live2d_stage").assertIsDisplayed()
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed().performClick()
@@ -81,7 +81,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -129,7 +128,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -188,7 +186,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = presentation(now),
                         motionAllowed = false,
@@ -234,7 +231,7 @@ class HomeLive2DSlotUiTest {
         show(live2d = false, onTap = {})
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
         composeRule.onAllNodesWithTag("live2d_stage").assertCountEquals(0)
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
     }
 
     private fun show(live2d: Boolean, onTap: () -> Unit) {
@@ -245,7 +242,6 @@ class HomeLive2DSlotUiTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         onTapAsa = onTap,
                         character = presentation(now),

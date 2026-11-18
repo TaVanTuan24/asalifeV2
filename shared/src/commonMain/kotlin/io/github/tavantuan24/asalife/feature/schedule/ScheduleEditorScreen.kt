@@ -114,7 +114,7 @@ internal fun ScheduleEditorScreen(
                 .padding(AsaSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
-            Text(stringResource(Res.string.wp4_repeat_weekly) + " · 06:00–22:00", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.wp4_repeat_weekly) + " · 07:00–22:00", style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(Res.string.wp4_window), style = MaterialTheme.typography.bodyMedium)
             if (legacy != null || editor.originalStart != null) {
                 Text(stringResource(Res.string.wp4_legacy_keep), style = MaterialTheme.typography.bodyMedium)
@@ -225,7 +225,7 @@ internal fun ScheduleEditorScreen(
 }
 
 internal fun scheduleMessage(code: String): String = when (code) {
-    "window" -> "Hiện lịch hỗ trợ từ 06:00 đến 22:00."
+    "window" -> "Hiện lịch hỗ trợ từ 07:00 đến 22:00."
     "dated" -> "Việc theo một ngày cụ thể không được ghi thành lịch lặp. Dữ liệu cũ vẫn giữ nguyên."
     "time" -> "Nhập giờ theo dạng 08:30."
     "reversed" -> "Giờ kết thúc cần sau giờ bắt đầu."

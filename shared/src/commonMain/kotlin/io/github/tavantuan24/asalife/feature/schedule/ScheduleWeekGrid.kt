@@ -1,0 +1,203 @@
+package io.github.tavantuan24.asalife.feature.schedule
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
+import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_END_MINUTE
+import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_START_MINUTE
+import io.github.tavantuan24.asalife.domain.schedule.formatMinute
+import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.schedule_grid_block_desc
+import io.github.tavantuan24.asalife.resources.schedule_grid_draft
+import org.jetbrains.compose.resources.stringResource
+
+internal val GridHourHeight = 56.dp
+private val GridTimeColumn = 40.dp
+private val GridMinTouch = 48.dp
+private const val GRID_HOURS = (TEMPLATE_END_MINUTE - TEMPLATE_START_MINUTE) / 60
+
+private fun minutesToDp(minutes: Int): Dp = GridHourHeight * minutes / 60
+
+@Composable
+fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp),
+    ) {
+        Spacer(Modifier.width(GridTimeColumn))
+        GRID_DAYS.forEach { day ->
+            Text(
+                text = scheduleWeekdayShort(day),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal,
+                color = if (day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading(); contentDescription = scheduleWeekdayLong(day) }
+                    .testTag("schedule_grid_header_" + day.name),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+fun ScheduleWeekGrid(
+    blocks: List<GridBlock>,
+    today: ScheduleWeekday?,
+    onBlock: (GridBlock) -> Unit,
+    onEmpty: ((ScheduleWeekday, Int, Int) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val lanes = gridLanes(blocks)
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
+    val todayColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+    Row(modifier.fillMaxWidth().height(GridHourHeight * GRID_HOURS).testTag("schedule_grid")) {
+        Column(Modifier.width(GridTimeColumn)) {
+            repeat(GRID_HOURS) { hour ->
+                Text(
+                    text = (TEMPLATE_START_MINUTE / 60 + hour).toString() + "h",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.height(GridHourHeight),
+                )
+            }
+        }
+        GRID_DAYS.forEach { day ->
+            BoxWithConstraints(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (day == today) todayColor else Color.Transparent)
+                    .drawBehind {
+                        val step = GridHourHeight.toPx()
+                        repeat(GRID_HOURS + 1) { drawLine(lineColor, Offset(0f, it * step), Offset(size.width, it * step)) }
+                        drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height))
+                    }
+                    .pointerInput(day, onEmpty) {
+                        val callback = onEmpty ?: return@pointerInput
+                        detectTapGestures { tap ->
+                            val (start, end) = gridSlot((tap.y / GridHourHeight.toPx() * 60).toInt())
+                            callback(day, start, end)
+                        }
+                    }
+                    .testTag("schedule_grid_day_" + day.name),
+            ) {
+                blocks.filter { it.day == day }.forEach { block ->
+                    val lane = lanes[block.key] ?: GridLane(0, 1)
+                    val laneWidth = maxWidth / lane.count
+                    GridBlockView(
+                        block = block,
+                        onClick = { onBlock(block) },
+                        modifier = Modifier
+                            .offset(x = laneWidth * lane.index, y = minutesToDp(block.startMinute - TEMPLATE_START_MINUTE))
+                            .width(laneWidth),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridBlockView(block: GridBlock, onClick: () -> Unit, modifier: Modifier) {
+    val duration = block.endMinute - block.startMinute
+    val height = minutesToDp(duration)
+    val colors = scheduleCategoryColors(block.category)
+    val draft = block.draftIndex != null
+    val description = stringResource(
+        Res.string.schedule_grid_block_desc,
+        scheduleWeekdayLong(block.day),
+        formatMinute(block.startMinute),
+        formatMinute(block.endMinute),
+        block.title,
+    ) + if (draft) ", " + stringResource(Res.string.schedule_grid_draft) else ""
+    val outline = when (block.style) {
+        GridBlockStyle.DraftConflict -> MaterialTheme.colorScheme.error
+        else -> colors.content
+    }
+    val tag = if (draft) "schedule_draft_${block.draftIndex}_${block.day.name}" else "schedule_event_${block.key}"
+    // The touch area is at least 48dp tall even when the block is drawn shorter.
+    Box(
+        modifier
+            .height(maxOf(height, GridMinTouch))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(height)
+                .padding(1.dp)
+                .alpha(if (block.style == GridBlockStyle.Faded) 0.4f else 1f)
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.container)
+                .drawBehind {
+                    if (draft) {
+                        drawRoundRect(
+                            color = outline,
+                            cornerRadius = CornerRadius(6.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
+                        )
+                    }
+                }
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+        ) {
+            Column {
+                Text(
+                    text = (if (block.ambiguous) "? " else "") + block.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.content,
+                    maxLines = if (duration >= 45) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (duration >= 45) {
+                    Text(
+                        text = formatMinute(block.startMinute),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

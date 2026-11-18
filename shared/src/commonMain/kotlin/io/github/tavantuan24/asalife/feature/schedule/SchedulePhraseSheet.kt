@@ -43,54 +43,6 @@ import io.github.tavantuan24.asalife.resources.wp4_preview_action
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ScheduleAddMethodSheet(
-    interpretationAvailable: Boolean,
-    onManual: () -> Unit,
-    onPhrase: () -> Unit,
-    onClose: () -> Unit,
-) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(AsaDesign.colors.scrim)
-            .testTag("schedule_add_methods"),
-    ) {
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .padding(Wp4Layout.rowPadding),
-            verticalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap),
-        ) {
-            Text(stringResource(Res.string.wp4_manual), style = MaterialTheme.typography.headlineLarge)
-            AsaPrimaryButton(
-                label = stringResource(Res.string.wp4_manual),
-                onClick = onManual,
-                modifier = Modifier.fillMaxWidth().testTag("schedule_manual"),
-            )
-            if (interpretationAvailable) {
-                AsaSecondaryButton(
-                    label = stringResource(Res.string.wp4_phrase),
-                    onClick = onPhrase,
-                    modifier = Modifier.fillMaxWidth().testTag("schedule_phrase_method"),
-                )
-            } else {
-                AsaStatusMessage(
-                    text = stringResource(Res.string.wp4_phrase_unavailable),
-                    tone = AsaMessageTone.Info,
-                )
-            }
-            AsaTextButton(
-                label = stringResource(Res.string.wp4_close),
-                onClick = onClose,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("schedule_ai_cancel"),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun SchedulePhraseSheet(
     phrase: String,
     asking: Boolean,
@@ -128,7 +80,8 @@ internal fun SchedulePhraseSheet(
                         .heightIn(min = Wp4Layout.phraseMinHeight)
                         .testTag("schedule_phrase"),
                     label = { Text(stringResource(Res.string.wp4_phrase_hint)) },
-                    minLines = 3,
+                    minLines = 4,
+                    maxLines = 8,
                 )
                 AsaTextButton(
                     label = example,

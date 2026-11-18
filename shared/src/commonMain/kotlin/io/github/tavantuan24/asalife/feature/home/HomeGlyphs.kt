@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -251,5 +252,23 @@ fun CheckGlyph(color: Color, modifier: Modifier = Modifier) {
             stroke,
             StrokeCap.Round,
         )
+    }
+}
+
+@Composable
+fun GearGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val tooth = Size(size.width * 0.16f, size.height * 0.2f)
+        repeat(8) { i ->
+            rotate(i * 45f) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(center.x - tooth.width / 2, size.height * 0.06f),
+                    size = tooth,
+                    cornerRadius = CornerRadius(tooth.width * 0.3f),
+                )
+            }
+        }
+        drawCircle(color, radius = size.minDimension * 0.3f, style = Stroke(width = size.minDimension * 0.13f))
     }
 }
