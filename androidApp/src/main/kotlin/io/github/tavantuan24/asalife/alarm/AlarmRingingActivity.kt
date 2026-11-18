@@ -51,12 +51,12 @@ class AlarmRingingActivity : ComponentActivity() {
                     state = state,
                     onDismiss = {
                         // Cleared now, not when the service gets the command, so returning to the app does not reopen this screen.
-                        alarmId?.let(AlarmRingingNow::clear)
+                        clearThisOccurrence(alarmId, scheduledAt)
                         command(AlarmIntents.ACTION_DISMISS, alarmId, scheduledAt)
                         finish()
                     },
                     onSnooze = {
-                        alarmId?.let(AlarmRingingNow::clear)
+                        clearThisOccurrence(alarmId, scheduledAt)
                         command(AlarmIntents.ACTION_SNOOZE, alarmId, scheduledAt)
                         finish()
                     },
@@ -109,6 +109,11 @@ class AlarmRingingActivity : ComponentActivity() {
                 empty = false,
             )
         }
+    }
+
+    private fun clearThisOccurrence(alarmId: String?, scheduledAt: Long) {
+        if (alarmId.isNullOrBlank() || scheduledAt <= 0L) return
+        AlarmRingingNow.clear(alarmId, scheduledAt)
     }
 
     private fun command(action: String, alarmId: String?, scheduledAt: Long) {

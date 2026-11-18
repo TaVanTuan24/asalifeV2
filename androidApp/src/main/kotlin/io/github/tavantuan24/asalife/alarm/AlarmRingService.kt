@@ -158,25 +158,25 @@ class AlarmRingService : Service() {
         AlarmRingingNow.set(alarmId, scheduledAt)
         play(alarmId)
         if (started.waitMillis > 0L) delay(started.waitMillis)
-        stopRinger(alarmId)
+        stopRinger(alarmId, scheduledAt)
         finishTimeout(alarmId, scheduledAt)
     }
 
     private suspend fun finishTimeout(alarmId: String, scheduledAt: Long) {
-        stopRinger(alarmId)
+        stopRinger(alarmId, scheduledAt)
         AlarmActions.timeout(this, alarmId, scheduledAt)
         notifier.cancel(alarmId)
         notifier.notifyTimeout(alarmId, notifier.timedOut(AlarmActions.GENERIC_TITLE))
     }
 
     private suspend fun dismiss(alarmId: String, scheduledAt: Long) {
-        stopRinger(alarmId)
+        stopRinger(alarmId, scheduledAt)
         AlarmActions.dismiss(this, alarmId, scheduledAt)
         notifier.cancel(alarmId)
     }
 
     private suspend fun snooze(alarmId: String, scheduledAt: Long) {
-        stopRinger(alarmId)
+        stopRinger(alarmId, scheduledAt)
         AlarmActions.snooze(this, alarmId, scheduledAt)
         notifier.cancel(alarmId)
     }
@@ -191,8 +191,8 @@ class AlarmRingService : Service() {
         if (generations[alarmId] != generation) created.stop()
     }
 
-    private fun stopRinger(alarmId: String) {
-        AlarmRingingNow.clear(alarmId)
+    private fun stopRinger(alarmId: String, scheduledAt: Long) {
+        AlarmRingingNow.clear(alarmId, scheduledAt)
         generations[alarmId] = (generations[alarmId] ?: 0) + 1
         ringers.remove(alarmId)?.stop()
     }

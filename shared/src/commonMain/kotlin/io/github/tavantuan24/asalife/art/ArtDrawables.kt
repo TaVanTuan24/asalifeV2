@@ -11,8 +11,11 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_default_blink_beret_4f_384" -> Res.drawable.chibi_default_blink_beret_4f_384
     "chibi_default_celebrate_6f_384" -> Res.drawable.chibi_default_celebrate_6f_384
     "chibi_default_celebrate_beret_6f_384" -> Res.drawable.chibi_default_celebrate_beret_6f_384
+    "chibi_default_drag_8f_384" -> Res.drawable.chibi_default_drag_8f_384
+    "chibi_default_drinking_5f_384" -> Res.drawable.chibi_default_drinking_5f_384
     "chibi_default_idle_6f_384" -> Res.drawable.chibi_default_idle_6f_384
     "chibi_default_idle_beret_6f_384" -> Res.drawable.chibi_default_idle_beret_6f_384
+    "chibi_default_land_4f_384" -> Res.drawable.chibi_default_land_4f_384
     "chibi_default_talking_6f_384" -> Res.drawable.chibi_default_talking_6f_384
     "chibi_default_talking_beret_6f_384" -> Res.drawable.chibi_default_talking_beret_6f_384
     "chibi_default_walk_8f_384" -> Res.drawable.chibi_default_walk_8f_384
@@ -23,10 +26,15 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_office_blink_beret_4f_384" -> Res.drawable.chibi_office_blink_beret_4f_384
     "chibi_office_celebrate_6f_384" -> Res.drawable.chibi_office_celebrate_6f_384
     "chibi_office_celebrate_beret_6f_384" -> Res.drawable.chibi_office_celebrate_beret_6f_384
+    "chibi_office_drag_8f_384" -> Res.drawable.chibi_office_drag_8f_384
+    "chibi_office_eating_8f_384" -> Res.drawable.chibi_office_eating_8f_384
     "chibi_office_idle_6f_384" -> Res.drawable.chibi_office_idle_6f_384
     "chibi_office_idle_beret_6f_384" -> Res.drawable.chibi_office_idle_beret_6f_384
+    "chibi_office_land_4f_384" -> Res.drawable.chibi_office_land_4f_384
+    "chibi_office_nap_28f_384" -> Res.drawable.chibi_office_nap_28f_384
     "chibi_office_talking_6f_384" -> Res.drawable.chibi_office_talking_6f_384
     "chibi_office_talking_beret_6f_384" -> Res.drawable.chibi_office_talking_beret_6f_384
+    "chibi_office_typing_72f_384" -> Res.drawable.chibi_office_typing_72f_384
     "chibi_office_walk_8f_384" -> Res.drawable.chibi_office_walk_8f_384
     "chibi_office_walk_beret_8f_384" -> Res.drawable.chibi_office_walk_beret_8f_384
     "chibi_office_wave_6f_384" -> Res.drawable.chibi_office_wave_6f_384
@@ -35,8 +43,12 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_pajama_blink_beret_4f_384" -> Res.drawable.chibi_pajama_blink_beret_4f_384
     "chibi_pajama_celebrate_6f_384" -> Res.drawable.chibi_pajama_celebrate_6f_384
     "chibi_pajama_celebrate_beret_6f_384" -> Res.drawable.chibi_pajama_celebrate_beret_6f_384
+    "chibi_pajama_drag_8f_384" -> Res.drawable.chibi_pajama_drag_8f_384
     "chibi_pajama_idle_6f_384" -> Res.drawable.chibi_pajama_idle_6f_384
     "chibi_pajama_idle_beret_6f_384" -> Res.drawable.chibi_pajama_idle_beret_6f_384
+    "chibi_pajama_land_4f_384" -> Res.drawable.chibi_pajama_land_4f_384
+    "chibi_pajama_sleeping_28f_384" -> Res.drawable.chibi_pajama_sleeping_28f_384
+    "chibi_pajama_sleepy_17f_384" -> Res.drawable.chibi_pajama_sleepy_17f_384
     "chibi_pajama_talking_6f_384" -> Res.drawable.chibi_pajama_talking_6f_384
     "chibi_pajama_talking_beret_6f_384" -> Res.drawable.chibi_pajama_talking_beret_6f_384
     "chibi_pajama_walk_8f_384" -> Res.drawable.chibi_pajama_walk_8f_384
