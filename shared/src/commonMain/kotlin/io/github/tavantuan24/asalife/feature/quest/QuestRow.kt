@@ -18,6 +18,7 @@ import io.github.tavantuan24.asalife.app.components.AsaCard
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
@@ -27,6 +28,8 @@ import io.github.tavantuan24.asalife.feature.home.SunGlyph
 import io.github.tavantuan24.asalife.feature.home.TargetGlyph
 import io.github.tavantuan24.asalife.feature.home.TomatoGlyph
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.goal_change
+import io.github.tavantuan24.asalife.resources.goal_set
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.wp3_complete
 import io.github.tavantuan24.asalife.resources.wp3_done
@@ -43,9 +46,10 @@ internal fun QuestRow(
     errorMessage: String?,
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    onEditGoal: (() -> Unit)? = null,
 ) {
-    val title = questDisplayTitle(quest.definition)
-    val hint = questDisplayHint(quest.definition)
+    val title = questDisplayTitle(quest)
+    val hint = questDisplayHint(quest)
     val completed = quest.completedToday
     val blocked = !completed && !quest.canComplete && !busy
     AsaCard(modifier = modifier.fillMaxWidth().testTag("quest_" + quest.definition.id)) {
@@ -62,6 +66,13 @@ internal fun QuestRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (onEditGoal != null) {
+            AsaTextButton(
+                label = stringResource(if (quest.customTitle == null) Res.string.goal_set else Res.string.goal_change),
+                onClick = onEditGoal,
+                modifier = Modifier.testTag("edit_goal"),
+            )
         }
         when {
             // The success pair is the one AsaColorContrastTest checks for "task done".

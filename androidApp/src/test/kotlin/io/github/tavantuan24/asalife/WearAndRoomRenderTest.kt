@@ -80,9 +80,7 @@ class WearAndRoomRenderTest {
                             equippedEyewearAssetKey = if (eyewear) AssetCatalog.GLASSES_ACCESSORY else null,
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
-                        onOpenInventory = {},
                         onTapAsa = {},
                         character = AsaPresentationState(
                             AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),
@@ -110,9 +108,7 @@ class WearAndRoomRenderTest {
                             equippedDecorations = decor,
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
-                        onOpenInventory = {},
                         onTapAsa = {},
                         character = AsaPresentationState(
                             AsaAnimationState(AsaExpression.IDLE, AsaReactionPhase.REST, now, now, null, now, now, null, now),

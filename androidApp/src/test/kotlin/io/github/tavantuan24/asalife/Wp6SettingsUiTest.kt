@@ -126,7 +126,7 @@ class Wp6SettingsUiTest {
 
     @Test
     fun themeChoice_appliesDarkAppWide() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_theme_DARK")
         composeRule.onNodeWithTag("settings_theme_SYSTEM").assertIsSelected()
@@ -207,7 +207,7 @@ class Wp6SettingsUiTest {
 
     @Test
     fun nudges_offByDefault_withVoluntaryCopy() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_nudges")
         // The label is part of the switch, so TalkBack reads "Lời nhắn từ Asa" with its state.
@@ -257,8 +257,8 @@ class Wp6SettingsUiTest {
         val draft = "nháp giữ"
         try {
             Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-            composeRule.wp5WaitForTag("home_greeting")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").performTextInput(draft)
             composeRule.onNodeWithTag("chat_sheet_close").performClick()
@@ -295,8 +295,8 @@ class Wp6SettingsUiTest {
             assertEquals(CHAT_CONSENT_VERSION, storedVersion)
             assertTrue(app.calls.none { it == "chat.reply" })
             composeRule.onNodeWithTag("settings_back").performClick()
-            composeRule.wp5WaitForTag("home_greeting")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").assertTextEquals(draft)
             composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()

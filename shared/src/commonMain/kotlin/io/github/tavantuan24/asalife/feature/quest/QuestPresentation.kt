@@ -2,8 +2,8 @@ package io.github.tavantuan24.asalife.feature.quest
 
 import androidx.compose.runtime.Composable
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
-import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.goal_custom_hint
 import io.github.tavantuan24.asalife.resources.wp3_quest_personal_goal
 import io.github.tavantuan24.asalife.resources.wp3_quest_personal_goal_hint
 import io.github.tavantuan24.asalife.resources.wp3_quest_start_day
@@ -30,14 +30,16 @@ internal fun questHintResource(questId: String): StringResource? = when (questId
 }
 
 @Composable
-internal fun questDisplayTitle(definition: QuestDefinition): String {
-    val resource = questTitleResource(definition.id)
-    return if (resource == null) definition.title else stringResource(resource)
+internal fun questDisplayTitle(quest: DailyQuest): String {
+    quest.customTitle?.let { return it }
+    val resource = questTitleResource(quest.definition.id)
+    return if (resource == null) quest.definition.title else stringResource(resource)
 }
 
 @Composable
-internal fun questDisplayHint(definition: QuestDefinition): String? {
-    val resource = questHintResource(definition.id)
+internal fun questDisplayHint(quest: DailyQuest): String? {
+    if (quest.customTitle != null) return stringResource(Res.string.goal_custom_hint)
+    val resource = questHintResource(quest.definition.id)
     return if (resource == null) null else stringResource(resource)
 }
 

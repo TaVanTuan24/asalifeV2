@@ -41,7 +41,7 @@ class ScheduleHandler(
         val parsed = request ?: return bad(400, "body")
         if (!validInstallId(parsed.installId)) return bad(400, "installId")
         val text = parsed.text.replace("\u0000", "").trim()
-        if (text.isEmpty() || text.length > 500) return bad(400, "text")
+        if (text.isEmpty() || text.length > SCHEDULE_TEXT_MAX) return bad(400, "text")
         when (val decision = limiter.acquire(parsed.installId, ip)) {
             is RateDecision.Blocked -> return ScheduleOutcome.Rejected(
                 429,
@@ -58,6 +58,7 @@ class ScheduleHandler(
                         LlmTurn("system", SCHEDULE_PROMPT),
                         LlmTurn("user", text),
                     ),
+                    maxTokens = SCHEDULE_MAX_TOKENS,
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -78,7 +79,13 @@ class ScheduleHandler(
 private const val SCHEDULE_PROMPT =
     "Return JSON only. Interpret 'to Nh' as clock hour N, using the afternoon when that hour is not after the start. " +
         "Do not treat Nh as a duration. Split work around an explicit lunch. " +
-        "Never add alternate readings such as 08:30-14:30 or 12:45-14:45."
+        "Never add alternate readings such as 08:30-14:30 or 12:45-14:45. " +
+        "Merge blocks with the same title and times on several days into one event listing all those weekdays."
+
+const val SCHEDULE_TEXT_MAX = 1000
+
+// A whole-week draft (up to 32 events) does not fit the 256-token chat cap.
+const val SCHEDULE_MAX_TOKENS = 2048
 
 internal sealed interface ResolvedSchedule {
     data class Ready(val response: ScheduleInterpretResponse) : ResolvedSchedule

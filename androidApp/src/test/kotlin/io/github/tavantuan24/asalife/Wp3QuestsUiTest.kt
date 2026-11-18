@@ -130,7 +130,7 @@ class Wp3QuestsUiTest {
         waitForText("Thứ Tư, 4 tháng 11")
         composeRule.onNodeWithTag("complete_wake").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("complete_wake")
+        waitForTag("open_settings")
         assertEquals(1, rewardCount())
         composeRule.runOnUiThread {
             app.zoneId = "America/Los_Angeles"
@@ -140,7 +140,7 @@ class Wp3QuestsUiTest {
         waitForText("Thứ Ba, 3 tháng 11")
         composeRule.onNodeWithTag("quest_done_wake").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertEquals(1, rewardCount())
     }
 

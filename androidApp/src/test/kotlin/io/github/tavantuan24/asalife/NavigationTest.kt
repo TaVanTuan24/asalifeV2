@@ -74,7 +74,7 @@ class NavigationTest {
         assertEquals(1, routeCount<Planner>())
         assertEquals(0, routeCount<io.github.tavantuan24.asalife.app.House>())
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
     }
@@ -155,13 +155,13 @@ class NavigationTest {
         composeRule.onNodeWithTag("planner_alarms").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         openHomeDestination("open_alarms")
         waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         pressSystemBack()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         assertFalse(composeRule.activity.isFinishing)
     }
@@ -175,13 +175,13 @@ class NavigationTest {
         assertTrue(composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         openHomeDestination("open_settings")
         waitUntilText("Cài đặt")
         pressSystemBack()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         assertFalse(composeRule.activity.isFinishing)
     }
@@ -193,7 +193,7 @@ class NavigationTest {
         waitUntilText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertFalse(composeRule.activity.isFinishing)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
@@ -219,7 +219,7 @@ class NavigationTest {
         org.junit.Assert.assertTrue(withInset >= 48f)
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
     }
 
     @Test
@@ -297,7 +297,14 @@ class NavigationTest {
     }
 
     private fun openHomeDestination(tag: String) {
-        composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        if (tag != "open_alarms") {
+            composeRule.onNodeWithTag(tag).performClick()
+            return
+        }
+        // Alarms now live only in the Lịch tab.
+        composeRule.onNodeWithTag("tab_schedule").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("planner_alarms").performClick()
     }
 
     private fun openTab(tag: String, body: String, action: String) {
@@ -330,10 +337,10 @@ class NavigationTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty() &&
+            if (composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithTag("asa_character").fetchSemanticsNodes().isNotEmpty()
             ) {
-                composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+                composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
                 return
             }
         }

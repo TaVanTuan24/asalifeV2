@@ -87,7 +87,7 @@ class Sprint2CoreLoopComposeTest {
         scenario.close()
         app.closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         val after = runBlocking { snapshotFood(app) }

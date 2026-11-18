@@ -42,7 +42,7 @@ class ShopNoEquipUiTest {
 
     @Test
     fun buyWearableAndDecor_shopHasNoEquip_inventoryStillEquips() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         grantCoins(200L)
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         composeRule.wp5Balance("Số dư: 250 xu")

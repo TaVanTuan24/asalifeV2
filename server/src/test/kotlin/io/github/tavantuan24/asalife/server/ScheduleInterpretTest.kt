@@ -53,6 +53,51 @@ class ScheduleInterpretTest {
         assertTrue(database.recent("install-0001", 20).isEmpty())
     }
 
+    @Test
+    fun weekLongSentence_upTo1000Chars_isAccepted() = testApplication {
+        val provider = RecordingScheduleProvider(VALID_REPLY)
+        val database = tempDatabase()
+        application { installChat(chatHandler(database, provider), providerConfigured = true, schedule = scheduleHandler(database, provider)) }
+        val response = postText("a".repeat(1000))
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun sentenceOver1000Chars_isRejected() = testApplication {
+        val provider = RecordingScheduleProvider(VALID_REPLY)
+        val database = tempDatabase()
+        application { installChat(chatHandler(database, provider), providerConfigured = true, schedule = scheduleHandler(database, provider)) }
+        val response = postText("a".repeat(1001))
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(provider.prompts.isEmpty())
+    }
+
+    @Test
+    fun scheduleCall_asksFor2048Tokens() = testApplication {
+        val provider = RecordingScheduleProvider(VALID_REPLY)
+        val database = tempDatabase()
+        application { installChat(chatHandler(database, provider), providerConfigured = true, schedule = scheduleHandler(database, provider)) }
+        postText("work Mon-Fri 8:30 to 11:30")
+        assertEquals(listOf(2048), provider.maxTokens)
+    }
+
+    @Test
+    fun schedulePrompt_asksToGroupSameBlocksAcrossDays() = testApplication {
+        val provider = RecordingScheduleProvider(VALID_REPLY)
+        val database = tempDatabase()
+        application { installChat(chatHandler(database, provider), providerConfigured = true, schedule = scheduleHandler(database, provider)) }
+        postText("work Mon-Fri 8:30 to 11:30")
+        val system = provider.prompts.single().first { it.role == "system" }.content
+        assertTrue(system.contains("one event"))
+        assertTrue(system.contains("weekdays"))
+    }
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.postText(text: String) =
+        client.post("/v1/schedule/interpret") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"installId":"install-0001","text":"$text"}""")
+        }
+
     private fun scheduleHandler(database: ChatDatabase, provider: LlmProvider) =
         ScheduleHandler(RateLimiter(database, 10, 10), provider, testConfig())
 
@@ -82,9 +127,14 @@ class ScheduleInterpretTest {
 
 private class RecordingScheduleProvider(private val reply: String) : LlmProvider {
     val prompts = mutableListOf<List<LlmTurn>>()
+    val maxTokens = mutableListOf<Int>()
 
-    override suspend fun complete(messages: List<LlmTurn>): String {
+    override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         prompts += messages
+        this.maxTokens += maxTokens
         return reply
     }
 }
+
+private const val VALID_REPLY =
+    """{"events":[{"title":"Work","category":"WORK","weekdays":["MONDAY"],"start":"08:30","end":"11:30"}]}"""

@@ -8,4 +8,15 @@
     <string name="nudge_lunch_body">Bấm để kể Asa bạn ăn gì trưa nay.</string>
     <string name="nudge_eod_title">Hôm nay của bạn</string>
     <string name="nudge_eod_body">Bấm để kể Asa một chút về hôm nay.</string>
+    <string name="widget_label">Asa hôm nay</string>
+    <string name="widget_description">Việc nhỏ hôm nay, báo thức tiếp theo và số xu.</string>
+    <string name="widget_title">Asa hôm nay</string>
+    <string name="widget_open_app">Mở AsaLife để bắt đầu</string>
+    <string name="widget_tasks">Việc nhỏ: xong %1$d/%2$d</string>
+    <string name="widget_tasks_all_done">Xong cả %1$d việc nhỏ rồi!</string>
+    <string name="widget_alarm_today">Báo thức %1$s hôm nay</string>
+    <string name="widget_alarm_tomorrow">Báo thức %1$s ngày mai</string>
+    <string name="widget_alarm_later">Báo thức %1$s, %2$s</string>
+    <string name="widget_alarm_none">Chưa có báo thức</string>
+    <string name="widget_coins">%1$d xu</string>
 </resources>

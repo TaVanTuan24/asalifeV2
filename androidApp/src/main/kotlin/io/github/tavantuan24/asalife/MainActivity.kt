@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import io.github.tavantuan24.asalife.widget.TodayWidgetProvider
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -167,6 +168,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         timeChanges?.unregister()
         (application as? AsaLifeApplication)?.realContainerOrNull()?.releaseAmiSessions()
+        // Tasks, xu and alarms only change inside the app, so leaving it is the moment to redraw.
+        TodayWidgetProvider.refresh(this)
         super.onStop()
     }
 }

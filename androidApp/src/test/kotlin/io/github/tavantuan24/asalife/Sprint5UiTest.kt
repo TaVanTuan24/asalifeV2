@@ -62,8 +62,8 @@ class Sprint5UiTest {
 
     @Test
     fun home_hasGreetingAndLabelledChat_andOpensTheExistingSheet() {
-        waitForTag("home_greeting")
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        waitForTag("open_settings")
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithTag("chat_sheet_title").assertIsDisplayed().assertTextEquals("Asa")
@@ -121,7 +121,7 @@ class Sprint5UiTest {
 
     @Test
     fun settings_holdsAutoReadAndClearHistory() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Xóa lịch sử trò chuyện").performScrollTo().assertIsDisplayed()
@@ -137,7 +137,7 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
         composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").assertIsDisplayed()
@@ -176,19 +176,21 @@ class Sprint5UiTest {
 
     @Test
     fun homeLabelledActions_openPlannerCornerAndSettings() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_alarms").performScrollTo().performClick()
+        composeRule.onNodeWithTag("tab_schedule").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("planner_alarms").performClick()
         waitForText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         waitForText("Đồ của mình")
     }
 
     @Test
     fun balance_isOnCornerContent_andAbsentFromTodayAndSmallTasks() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Bắt đầu ngày mới")

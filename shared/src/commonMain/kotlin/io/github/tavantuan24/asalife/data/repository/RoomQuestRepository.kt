@@ -9,6 +9,8 @@ import io.github.tavantuan24.asalife.data.local.inImmediate
 import io.github.tavantuan24.asalife.data.local.isUniqueConstraint
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.DayProgress
+import io.github.tavantuan24.asalife.domain.model.PersonalGoal
 import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
@@ -20,7 +22,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import kotlinx.datetime.LocalDate
 
 class RoomQuestRepository(
@@ -61,10 +66,28 @@ class RoomQuestRepository(
         }
 
     override fun observeDay(userId: String, date: LocalDate): Flow<List<DailyQuest>> =
-        database.questDao().observeDay(userId, date.toString()).map { rows ->
-            rows.map { it.toDailyQuest() }
-                .sortedBy { DailyQuestPolicy.displayOrder(it.definition.id) }
+        combine(
+            database.questDao().observeDay(userId, date.toString()),
+            database.settingsDao().observePersonalGoal(userId),
+        ) { rows, goal ->
+            val custom = goal?.takeIf { it.isNotBlank() }
+            rows.map { row ->
+                val quest = row.toDailyQuest()
+                if (quest.definition.id == PersonalGoal.QUEST_ID) quest.copy(customTitle = custom) else quest
+            }.sortedBy { DailyQuestPolicy.displayOrder(it.definition.id) }
         }
+
+    override fun observeWeek(userId: String, today: LocalDate): Flow<List<DayProgress>> {
+        val days = (6 downTo 0).map { today.minus(it, DateTimeUnit.DAY) }
+        return database.questDao().observeClaimedByDay(userId, days.first().toString(), today.toString()).map { rows ->
+            val done = rows.associate { it.localDate to it.done }
+            days.map { DayProgress(it, done[it.toString()] ?: 0) }
+        }
+    }
+
+    override suspend fun setPersonalGoal(userId: String, goal: String) {
+        database.settingsDao().setPersonalGoal(userId, PersonalGoal.normalize(goal))
+    }
 
     override suspend fun complete(
         userId: String,

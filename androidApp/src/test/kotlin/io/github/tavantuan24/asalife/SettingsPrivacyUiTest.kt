@@ -32,7 +32,7 @@ class SettingsPrivacyUiTest {
 
     @Test
     fun settings_showsUpdatedPrivacyCopy() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_profile").performScrollTo().assertIsDisplayed()
