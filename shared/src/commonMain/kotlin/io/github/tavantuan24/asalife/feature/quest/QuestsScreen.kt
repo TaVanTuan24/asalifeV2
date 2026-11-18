@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.tavantuan24.asalife.domain.model.PersonalGoal
+import io.github.tavantuan24.asalife.feature.focus.FocusAction
+import io.github.tavantuan24.asalife.feature.focus.FocusCardState
 import io.github.tavantuan24.asalife.resources.goal_editor_cancel
 import io.github.tavantuan24.asalife.resources.goal_editor_help
 import io.github.tavantuan24.asalife.resources.goal_editor_label
@@ -56,6 +58,8 @@ fun QuestsScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onSaveGoal: ((String) -> Unit)? = null,
+    focus: FocusCardState? = null,
+    onFocus: (FocusAction) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -83,7 +87,7 @@ fun QuestsScreen(
                 AsaStatusMessage(text = stringResource(Res.string.wp3_tasks_load_error), tone = AsaMessageTone.Error, announce = true)
                 AsaSecondaryButton(label = stringResource(Res.string.retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
-            is QuestsUiState.Content -> QuestContent(state, onComplete, onSaveGoal)
+            is QuestsUiState.Content -> QuestContent(state, onComplete, onSaveGoal, focus, onFocus)
         }
     }
 }
@@ -93,6 +97,8 @@ private fun QuestContent(
     state: QuestsUiState.Content,
     onComplete: (questId: String, attemptId: String, displayedDate: LocalDate) -> Unit,
     onSaveGoal: ((String) -> Unit)?,
+    focus: FocusCardState?,
+    onFocus: (FocusAction) -> Unit,
 ) {
     var editingGoal by rememberSaveable { mutableStateOf<String?>(null) }
     val done = state.quests.count { it.completedToday }
@@ -134,6 +140,7 @@ private fun QuestContent(
             } else {
                 null
             },
+            focusControls = focus?.let { card -> { FocusControls(card, onFocus) } },
         )
         val draft = editingGoal
         if (draft != null && onSaveGoal != null && id == PersonalGoal.QUEST_ID) {

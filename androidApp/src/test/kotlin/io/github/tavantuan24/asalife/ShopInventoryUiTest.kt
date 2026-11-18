@@ -165,7 +165,7 @@ class ShopInventoryUiTest {
         clickTab("tab_quests")
         waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Hôm nay đã nhận 30/100 xu")
+        waitForText("Hôm nay đã nhận 30/140 xu")
         sql("CREATE TRIGGER abort_purchase BEFORE INSERT ON wallet_transactions BEGIN SELECT RAISE(ABORT, 'purchase blocked'); END")
         openShop()
         composeRule.wp5Balance("Số dư: 80 xu")

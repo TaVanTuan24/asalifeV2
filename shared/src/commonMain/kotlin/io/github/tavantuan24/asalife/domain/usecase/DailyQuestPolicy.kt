@@ -9,7 +9,7 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 
 object DailyQuestPolicy {
-    const val DAILY_REWARD_BUDGET = 100L
+    const val DAILY_REWARD_BUDGET = 140L
     const val FUTURE_FIVE_QUEST_DAILY_BUDGET = 240L
     const val ATTEMPT = 1
 
@@ -17,6 +17,7 @@ object DailyQuestPolicy {
         QuestDefinition("wake", "Thức dậy", "WAKE", 30L, 1, true),
         QuestDefinition("start_day", "Bắt đầu ngày làm việc hoặc học tập", "START_DAY", 20L, 1, true),
         QuestDefinition("personal_goal", "Hoàn thành mục tiêu cá nhân", "PERSONAL_GOAL", 50L, 1, true),
+        QuestDefinition("focus", "Tập trung 25 phút", "FOCUS", 40L, 1, true),
     )
 
     fun rewardKey(userId: String, questId: String, localDate: LocalDate, attempt: Int): String =
@@ -32,6 +33,7 @@ object DailyQuestPolicy {
         "wake" -> 0
         "start_day" -> 1
         "personal_goal" -> 2
+        "focus" -> 3
         else -> 100
     }
 }

@@ -65,7 +65,7 @@ class CatalogSeedTest {
         assertEquals(1, database.walletDao().count())
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
-        assertEquals(3, database.questDao().definitionCount())
+        assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
         assertEquals(0, database.inventoryDao().countForUser(profiles.first().id))
         assertEquals(50L, database.walletDao().balance(profiles.first().id))

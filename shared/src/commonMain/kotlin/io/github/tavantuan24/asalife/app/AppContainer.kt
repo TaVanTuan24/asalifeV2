@@ -88,6 +88,7 @@ class AppContainer(
     val notificationConsent: NotificationConsent = UnavailableNotificationConsent,
     val nudgeScheduler: NudgeScheduler = NoOpNudgeScheduler,
     val nudgeSettings: NudgeSettingsController? = null,
+    val focus: io.github.tavantuan24.asalife.feature.focus.FocusController? = null,
     val createChatViewModel: () -> ChatViewModel = {
         ChatViewModel(
             history = MemoryChatHistoryStore(),
