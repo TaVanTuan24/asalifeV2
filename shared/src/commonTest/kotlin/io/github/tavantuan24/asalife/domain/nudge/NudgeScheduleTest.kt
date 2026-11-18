@@ -83,6 +83,33 @@ class NudgeScheduleTest {
     }
 }
 
+class NudgeFrequencyTest {
+    private val hour = 60L * 60L * 1000L
+    private val now = 1_700_000_000_000L
+
+    @Test
+    fun daily_plansAbout20To28HoursAhead_andAllowsSevenAWeek() {
+        val soon = NudgeSchedule.plan(now, NudgeMemory(), FixedRandom(0L, 0), NudgeFrequency.DAILY)
+        val late = NudgeSchedule.plan(now, NudgeMemory(), FixedRandom(Long.MAX_VALUE, 0), NudgeFrequency.DAILY)
+        assertEquals(20L * hour, soon.delayMillis)
+        assertEquals(28L * hour, late.delayMillis)
+        val busyWeek = NudgeMemory(weekWindowStartMillis = now - hour, weekCount = 3)
+        assertFalse(NudgeSchedule.canPost(busyWeek, NudgeKind.WATER, now))
+        assertTrue(NudgeSchedule.canPost(busyWeek, NudgeKind.WATER, now, NudgeFrequency.DAILY))
+        assertFalse(NudgeSchedule.canPost(busyWeek.copy(weekCount = 7), NudgeKind.WATER, now, NudgeFrequency.DAILY))
+    }
+
+    @Test
+    fun unknownStoredValue_fallsBackToTheOriginalPace() {
+        assertEquals(NudgeFrequency.RARE, NudgeFrequency.fromStored(null))
+        assertEquals(NudgeFrequency.RARE, NudgeFrequency.fromStored("HOURLY"))
+        assertEquals(NudgeFrequency.DAILY, NudgeFrequency.fromStored("DAILY"))
+        assertEquals(NudgeSchedule.MIN_GAP_MILLIS, NudgeFrequency.RARE.minGapMillis)
+        assertEquals(NudgeSchedule.MAX_GAP_MILLIS, NudgeFrequency.RARE.maxGapMillis)
+        assertEquals(NudgeSchedule.MAX_PER_WEEK, NudgeFrequency.RARE.maxPerWeek)
+    }
+}
+
 private class FixedRandom(
     private val longValue: Long,
     private val intValue: Int,

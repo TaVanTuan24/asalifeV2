@@ -91,6 +91,15 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET nudgesEnabled = :enabled WHERE userId = :userId")
     suspend fun setNudgesEnabled(userId: String, enabled: Boolean)
 
+    @Query("SELECT nudgeFrequency FROM app_settings WHERE userId = :userId")
+    suspend fun nudgeFrequency(userId: String): String?
+
+    @Query("SELECT nudgeFrequency FROM app_settings WHERE userId = :userId")
+    fun observeNudgeFrequency(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET nudgeFrequency = :frequency WHERE userId = :userId")
+    suspend fun setNudgeFrequency(userId: String, frequency: String)
+
     @Query("SELECT plannerSection FROM app_settings WHERE userId = :userId")
     fun observePlannerSection(userId: String): Flow<String?>
 

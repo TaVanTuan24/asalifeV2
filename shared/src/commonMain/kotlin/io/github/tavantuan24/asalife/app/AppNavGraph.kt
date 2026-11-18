@@ -477,6 +477,7 @@ fun AppNavGraph(
                     val characterMode by viewModel.renderMode.collectAsStateWithLifecycle()
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
+                    val nudgeFrequency by viewModel.nudgeFrequency.collectAsStateWithLifecycle()
                     val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
                     val displayName by viewModel.displayName.collectAsStateWithLifecycle()
                     val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
@@ -508,6 +509,8 @@ fun AppNavGraph(
                         nudgesEnabled = nudgesEnabled,
                         onNudgesChange = viewModel::setNudges,
                         nudgePermissionDenied = nudgeDenied,
+                        nudgeFrequency = nudgeFrequency,
+                        onNudgeFrequency = viewModel::setNudgeFrequency,
                         themeChoice = themeChoice,
                         onThemeChoice = viewModel::setThemeChoice,
                         saveFailed = saveFailed,
