@@ -425,6 +425,8 @@ func sip_tea(node = null) -> bool:
 	if not can_tea() or not asa.play_oneshot("tea", 0.3):
 		return false
 	tea_count += 1
+	if main != null and main.get("room_traces") != null:
+		main.room_traces.on_tea(node)   # G4: a cup stays on the table
 	_tea_cool = TEA_COOLDOWN
 	_idle_t = 0.0
 	if emote != null:
@@ -1026,6 +1028,10 @@ func maybe_greet() -> void:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
 	if bond_level >= 5:
 		say_pool("greet_close")
+		return
+	# G5: the garden's in-game rain (no real weather source on device) gets a rain line
+	if main != null and main.room_life != null and main.room_life.raining() and schedule_slot not in ["SLEEP"]:
+		say_pool("rain")
 		return
 	# A6: morning / evening greetings come from the voiced AsaLines pools
 	if clock_hour >= 5 and clock_hour < 11 and schedule_slot not in ["SLEEP"]:

@@ -46,7 +46,11 @@ var room_surround: RoomSurround = null # sky + garden island around the room
 var room_juice: RoomJuice = null     # place / buy / reward feedback (G3)
 var room_garland: RoomGarland
 var room_visitor: RoomVisitor          # Phase 2 C5: a little bird visits the garden
+var photo_mode: RoomPhotoMode = null  # G7 photo mode (saves inside the app only)
+var room_guests: RoomGuests            # C5: a cat (rug + cushion seat) and a rabbit (3+ plants)
 var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
+var room_traces: RoomTraces = null   # G4 lived-in details (book, blanket, cup, slippers)
+var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (procedural)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -101,6 +105,10 @@ func _ready() -> void:
 	room_companion.name = "RoomCompanion"
 	add_child(room_companion)
 	room_companion.setup(self)
+	photo_mode = RoomPhotoMode.new()
+	photo_mode.name = "RoomPhotoMode"
+	photo_mode.main = self
+	add_child(photo_mode)
 	room_companion.open_gift.connect(func(): send_event("event.ui", {"action": "OPEN_GIFT"}))
 	room_hud.gift_pressed.connect(func(): _open_companion("gift"))
 	room_hud.wish_pressed.connect(func(): _open_companion("wish"))
@@ -128,6 +136,12 @@ func _ready() -> void:
 	room_life.setup(room)
 	room_surround = RoomSurround.new()
 	room_surround.setup(self)
+	room_life.garden = room_surround.garden
+	soundscape = RoomSoundscape.new()
+	soundscape.name = "RoomSoundscape"
+	soundscape.sfx = home_sfx
+	soundscape.life = room_life
+	add_child(soundscape)
 	room_garland = RoomGarland.new()
 	room_garland.name = "RoomGarland"
 	room_garland.room = room
@@ -141,6 +155,13 @@ func _ready() -> void:
 	room_visitor.garden = room_surround.garden if room_surround != null else null
 	room_visitor.on_landed = _on_visitor_landed
 	room.add_child(room_visitor)
+	room_guests = RoomGuests.new()
+	room_guests.name = "RoomGuests"
+	room_guests.room = room
+	room_guests.ambient = room_ambient
+	room_guests.garden = room_surround.garden if room_surround != null else null
+	room_guests.on_arrived = _on_guest_arrived
+	room.add_child(room_guests)
 	room_juice = RoomJuice.new()
 	room_juice.name = "RoomJuice"
 	add_child(room_juice)
@@ -187,7 +208,14 @@ func _ready() -> void:
 		send_event("event.ui", {"action": "APPLY_STYLE", "styleId": style_id}))
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
-	AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	var asa_ctl := AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	room_traces = RoomTraces.new()
+	room_traces.name = "RoomTraces"
+	add_child(room_traces)
+	room_traces.setup(room, asa_ctl)
+	room.scene_patched.connect(func(_r, _u, _x):
+		if room_traces != null:
+			room_traces.rebuild(int(asa_ctl.clock_hour)))
 	entry_mark("asa")
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
@@ -227,6 +255,8 @@ func handle_message(env: Dictionary) -> void:
 				room_juice.reduced_motion = reduced_motion
 			if room_visitor != null:
 				room_visitor.reduced_motion = reduced_motion
+			if room_guests != null:
+				room_guests.reduced_motion = reduced_motion
 			if room_surround != null:
 				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))
@@ -283,6 +313,8 @@ func _on_scene_load(env: Dictionary) -> void:
 	_take_ambient(env["payload"])
 	if room_surround != null:
 		room_surround.sync()
+	if room_traces != null and room_traces.ctl != null:
+		room_traces.rebuild(int(room_traces.ctl.clock_hour))
 	_refresh_presence()
 	room_hud.maybe_show_tips()
 	if env["payload"].has("presence"):
@@ -338,6 +370,17 @@ func room_screen_polygon() -> PackedVector2Array:
 		out.append((pt - camera.position) * camera.zoom.x + vs * 0.5)
 	return out
 
+func enter_photo_mode() -> void:
+	if room_companion != null and room_companion.is_open():
+		room_companion.close()
+	if room_shop != null and room_shop.is_open():
+		room_shop.close()
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null and room.asa_layer != null else null
+	if ctl != null and ctl.edit_mode:
+		return
+	photo_mode.english = room_companion != null and room_companion.english
+	photo_mode.enter()
+
 func _open_companion(which: String) -> void:
 	if room_shop != null and room_shop.is_open():
 		room_shop.close()
@@ -351,12 +394,28 @@ func _open_companion(which: String) -> void:
 func _on_visitor_landed() -> void:
 	if room == null or room.asa_layer == null:
 		return
+	if room_guests != null and room_guests.mark_seen("bird") and room_companion != null:
+		room_companion.queue_guest_photo("bird", room_visitor)
 	var ctl = room.asa_layer.get_node_or_null("AsaController")
 	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing():
 		return
 	if room_companion != null and room_companion.is_open():
 		return
 	ctl.say_pool("visitor_bird")
+
+## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
+## visit ever is photographed for the album's guest row (on device only).
+func _on_guest_arrived(kind: String, first: bool) -> void:
+	if first and room_companion != null:
+		room_companion.queue_guest_photo(kind, room_guests)
+	if room == null or room.asa_layer == null:
+		return
+	var ctl = room.asa_layer.get_node_or_null("AsaController")
+	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing():
+		return
+	if room_companion != null and room_companion.is_open():
+		return
+	ctl.say_pool("visitor_" + kind)
 
 func apply_sets(sets: Array) -> void:
 	if room_garland == null:
@@ -424,10 +483,14 @@ func set_lifecycle(s: String) -> void:
 			paused = true
 			get_tree().paused = true
 			OS.low_processor_usage_mode = true
+			if soundscape != null:
+				soundscape.set_paused(true)
 		"RESUMED":
 			paused = false
 			get_tree().paused = false
 			OS.low_processor_usage_mode = false
+			if soundscape != null:
+				soundscape.set_paused(false)
 			if _was_paused and client.transport != null:
 				# back from the AsaLife shop: refresh balance, inventory and layout from Kotlin
 				client.send(BridgeProtocol.make("request.resync", {"reason": "resumed"}))
@@ -477,6 +540,8 @@ func _process(delta: float) -> void:
 	if _status_t >= 1.0:
 		_status_t = 0.0
 		_refresh_status()
+		if soundscape != null and room_life != null:
+			soundscape.set_time(room_life.lighting, room_life.clock_hour)
 	if _fps_t >= 1.0:
 		_last_fps = _fps_frames
 		_fps_frames = 0

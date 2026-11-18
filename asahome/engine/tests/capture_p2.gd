@@ -84,6 +84,16 @@ func _extra(main) -> void:
 		await _meal(main)
 	if _want("p7"):
 		await _p7(main)
+	if _want("window"):
+		await _window(main)
+	if _want("traces"):
+		await _traces(main)
+	if _want("guests"):
+		await _guests(main)
+	if _want("mood"):
+		await _mood(main)
+	if _want("photo"):
+		await _photo(main)
 
 ## Stove / counter at all 4 rotations with Asa cooking at the inferred front (one panel each).
 func _cook_rotations(main) -> void:
@@ -212,6 +222,87 @@ func _cook(main) -> void:
 	await _shot("cook_counter")
 	ctl.end_cook()
 	await _facings(main, "cook", "cook_facings", 0.9)
+
+## G4: blanket after the night, slippers by the bed, a book where she read / on the sofa, a cup.
+func _traces(main) -> void:
+	var p: Dictionary = DemoScene.starter(500)
+	p["placements"].append({"placementId": "p-rtable", "furnitureId": "table_round_wood", "roomId": "starter_main", "pos": {"x": 3, "y": 4}, "rotation": 0, "layer": "FLOOR"})
+	p["coins"] = 1250
+	p["clockHour"] = 8
+	p["lighting"] = "DAY"
+	p["scheduleSlot"] = ""
+	p["presence"] = fx.presence()
+	_msg(main, "scene.load", p)
+	await process_frame
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	ctl.speech.clear()
+	var tr = main.room_traces
+	tr.add_book_floor(main.room.placement_node("p-shelf"))
+	tr.add_book_seat(main.room.placement_node("p-sofa"))
+	tr.on_tea(main.room.placement_node("p-rtable"))
+	ctl.asa.place_at(Vector2i(1, 2), "S")
+	await _wait(0.8)
+	ctl.speech.clear()
+	print("P2TRACES ", tr.traces.keys(), " slippers=", tr.slippers_visible())
+	await _shot("traces_morning")
+
+## G5: the window panes at dawn / day / dusk / night / rain, plus the hour-following sunbeam.
+func _window(main) -> void:
+	var sheet := Image.create(5 * 320, 300, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(1, 0.97, 0.93))
+	var i := 0
+	for v in [["DAWN", 7, "clear"], ["DAY", 12, "clear"], ["DUSK", 17, "clear"], ["NIGHT", 21, "clear"], ["DAY", 10, "rain"]]:
+		main.room_surround.garden.set_weather(v[2])
+		await _load(main, v[1], v[0], "", fx.presence())
+		var ctl = main.room.asa_layer.get_node("AsaController")
+		ctl.idle_enabled = false
+		ctl.routine_enabled = false
+		main.room_companion.close()
+		main.room_companion._queue.clear()
+		ctl.speech.clear()
+		await _wait(0.6)
+		ctl.speech.clear()
+		await process_frame
+		var img: Image = root.get_texture().get_image()
+		var w = main.room.placement_node("p-window")
+		var c: Vector2 = w.get_global_transform_with_canvas() * Vector2(55, -75)
+		var crop := img.get_region(Rect2i(int(c.x) - 160, int(c.y) - 110, 320, 300))
+		sheet.blit_rect(crop, Rect2i(0, 0, 320, 300), Vector2i(i * 320, 0))
+		if i == 0 or i == 4:
+			await _shot("window_room_%s" % ("dawn" if i == 0 else "rain"))
+		i += 1
+	main.room_surround.garden.set_weather("")
+	sheet.save_png(out.path_join("%s_window_times.png" % prefix))
+	print("P2SHOT window_times")
+	# beam at 8 h, 12 h, 16 h
+	var beams := Image.create(3 * 420, 320, false, Image.FORMAT_RGBA8)
+	i = 0
+	for hr in [8, 12, 16]:
+		main.room_surround.garden.set_weather("clear")
+		await _load(main, hr, "DAY", "", fx.presence())
+		var ctl = main.room.asa_layer.get_node("AsaController")
+		ctl.idle_enabled = false
+		ctl.asa.place_at(Vector2i(5, 5), "S")
+		main.room_companion.close()
+		ctl.speech.clear()
+		await _wait(0.5)
+		ctl.speech.clear()
+		await process_frame
+		var img: Image = root.get_texture().get_image()
+		var w = main.room.placement_node("p-window")
+		var c: Vector2 = w.get_global_transform_with_canvas() * Vector2(20, 40)
+		beams.blit_rect(img.get_region(Rect2i(int(c.x) - 150, int(c.y) - 130, 420, 320)), Rect2i(0, 0, 420, 320), Vector2i(i * 420, 0))
+		print("P2BEAM ", hr, " shafts=", main.room_life._shafts.size(), " shape=", main.room_life.beam_shape(), " lighting=", main.room_life.lighting, " hour=", main.room_life.clock_hour)
+		if hr != 12:
+			await _shot("window_beam_%d" % hr)
+		i += 1
+	main.room_surround.garden.set_weather("")
+	beams.save_png(out.path_join("%s_window_beam_8_12_16.png" % prefix))
+	print("P2SHOT window_beam")
 
 ## P7: pajama / office tea, stretch, water, teddy, cook. Per outfit: the five behaviours in the
 ## room (one crop each, plus full shots of the teddy and the stove) and every state at E/S/W/N.
@@ -488,3 +579,91 @@ func _tea(main) -> void:
 		i += 1
 	sheet.save_png(out.path_join("%s_tea_facings.png" % prefix))
 	print("P2SHOT tea_facings")
+
+func _guest_room(main, hour: int, lighting: String) -> void:
+	var p: Dictionary = DemoScene.starter(700 + hour)
+	p["placements"].append({"placementId": "p-rug", "furnitureId": "rug_round_pink", "roomId": "starter_main", "pos": {"x": 2, "y": 3}, "rotation": 0, "layer": "FLOOR"})
+	p["placements"].append({"placementId": "p-pl2", "furnitureId": "plant_potted", "roomId": "starter_main", "pos": {"x": 5, "y": 0}, "rotation": 0, "layer": "FLOOR"})
+	p["placements"].append({"placementId": "p-pl3", "furnitureId": "plant_small_b", "roomId": "starter_main", "pos": {"x": 0, "y": 5}, "rotation": 0, "layer": "FLOOR"})
+	p["coins"] = 1250
+	p["clockHour"] = hour
+	p["lighting"] = lighting
+	p["scheduleSlot"] = ""
+	p["presence"] = fx.presence()
+	_msg(main, "scene.load", p)
+	await process_frame
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	ctl.speech.clear()
+
+## C5: the cat napping and the rabbit nibbling on the front-left grass, then the album guest row.
+func _guests(main) -> void:
+	var g = main.room_guests
+	g.seen_path = "user://p8_guests_preview.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.seen_path))
+	g.reload_seen()
+	main.room_companion.album_dir = "user://p8_album_preview/"
+	await _guest_room(main, 15, "DAY")
+	print("P2GUESTS eligible=", g.eligible())
+	for k in ["cat", "rabbit"]:
+		g.phase = "idle"
+		g.arrive(k)
+		g.step(RoomGuests.WALK_TIME + 0.05)
+		g.step(0.4)
+		await _wait(0.4)
+		main.room.asa_layer.get_node("AsaController").speech.clear()
+		await _shot("guest_%s" % k)
+		if k == "cat":
+			g.phase = "in"
+			g._t = RoomGuests.WALK_TIME * 0.5
+			g._from = g.spot("cat") + Vector2(-170, -85)
+			g._to = g.spot("cat")
+			g.step(0.0)
+			g.pos = g._from.lerp(g._to, 0.5)
+			g.queue_redraw()
+			await _shot("guest_cat_walk")
+	g.leave()
+	g.step(RoomGuests.WALK_TIME + 0.1)
+	main.room_companion.open_card("album")
+	await _wait(0.3)
+	await _shot("album_guests")
+	main.room_companion.close()
+
+## A5: the mood chips on today's diary page; "Mệt" dims the room warmly with the lamps on.
+func _mood(main) -> void:
+	var comp = main.room_companion
+	comp.mood_path = "user://p8_mood_preview.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(comp.mood_path))
+	await _guest_room(main, 14, "DAY")
+	await _shot("mood_before")
+	comp.open_card("diary")
+	await _wait(0.3)
+	await _shot("mood_card")
+	comp.set_mood("tired")
+	await _wait(0.3)
+	await _shot("mood_card_tired")
+	comp.close()
+	await _wait(0.5)
+	await _shot("mood_tired_room")
+	comp.set_mood("happy")
+	comp.close()
+
+## G7: photo mode UI (HUD hidden, zoomed toward Asa) and right after the shutter.
+func _photo(main) -> void:
+	await _guest_room(main, 10, "DAY")
+	var pm = main.photo_mode
+	pm.photo_dir = "user://p8_photos_preview/"
+	main.enter_photo_mode()
+	await _wait(1.0)
+	await _shot("photo_mode")
+	var path: String = await pm.shoot()
+	await _wait(0.1)
+	await _shot("photo_mode_saved")
+	print("P2PHOTO saved=", path, " exists=", FileAccess.file_exists(path))
+	if path != "":
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		img.save_png(out.path_join("%s_photo_saved_file.png" % prefix))
+	pm.exit()

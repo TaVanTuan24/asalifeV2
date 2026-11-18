@@ -1,0 +1,305 @@
+## C5 visitors tied to items (procedural, no Asa art, no art files). A cat comes to nap on the
+## front-left grass when the room has a rug and a cushioned seat; a rabbit comes to nibble the
+## grass when there are 3 or more plants. Never in the rain; not at all with reduced motion.
+## Purely decorative: no coins, no ledger, nothing sent to Kotlin. The first visit of each guest
+## is remembered on device (user://guests.json) for the album's "Khách ghé chơi" row.
+class_name RoomGuests
+extends Node2D
+
+const KINDS := ["cat", "rabbit"]
+const ALBUM_KINDS := ["bird", "cat", "rabbit"]   # the bird (RoomVisitor) is remembered here too
+const FIRST_DELAY := Vector2(40.0, 70.0)
+const GAP := Vector2(240.0, 360.0)
+const STAY := {"cat": Vector2(45.0, 70.0), "rabbit": Vector2(22.0, 32.0)}
+const WALK_TIME := 3.2
+const SCALE := 1.4
+const SEEN_PATH := "user://guests.json"
+const RUG_PREFIX := "rug_"
+const CUSHION := ["sofa_", "armchair_", "bench_cushion", "chair_cushion"]
+const NOT_RUG := ["rug_doormat"]   # a doormat is not a rug to nap on
+const PLANT_PREFIX := "plant_"
+const CAT_FUR := Color(0.96, 0.7, 0.42)
+const CAT_STRIPE := Color(0.86, 0.54, 0.3)
+const RABBIT_FUR := Color(0.97, 0.95, 0.93)
+const PINK := Color(1.0, 0.72, 0.76)
+const INK := Color(0.22, 0.16, 0.18)
+
+var room                    # AsaRoom
+var garden                  # RoomGarden (weather)
+var ambient                 # RoomAmbient (lighting)
+var reduced_motion := false
+var on_arrived: Callable    # f(kind, first_time) -> Asa notices it, album photo (optional)
+var seen_path := SEEN_PATH  # tests point this at a scratch file
+
+var kind := ""              # guest on screen now
+var phase := "idle"         # idle | in | stay | out
+var visits := {"cat": 0, "rabbit": 0}
+var seen := {}              # kind -> first date (YYYY-MM-DD)
+var _wait := 0.0
+var _t := 0.0
+var _anim := 0.0
+var _stay := 30.0
+var _hop := 0.0
+var _face := 1.0
+var pos := Vector2.ZERO
+var _from := Vector2.ZERO
+var _to := Vector2.ZERO
+var _next := 0              # alternates kinds when both qualify
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	z_index = AsaRoom.Z_ENTITIES + 5
+	z_as_relative = true
+	rng.randomize()
+	_wait = rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
+	visible = false
+	_load_seen()
+
+# ---------------------------------------------------------------- who may come
+
+static func _starts(pid: String, prefixes: Array) -> bool:
+	for p in prefixes:
+		if pid.begins_with(p):
+			return true
+	return false
+
+func placed_ids() -> Array:
+	var out: Array = []
+	if room == null:
+		return out
+	for n in room.placement_nodes():
+		if n is FurnitureNode and is_instance_valid(n) and not n.is_queued_for_deletion():
+			out.append(str(n.furniture_id))
+	return out
+
+## Kinds whose items are in the room right now.
+func eligible() -> Array:
+	var ids := placed_ids()
+	var rug := false
+	var seat := false
+	var plants := 0
+	for pid in ids:
+		if pid.begins_with(RUG_PREFIX) and not pid in NOT_RUG:
+			rug = true
+		if _starts(pid, CUSHION):
+			seat = true
+		if pid.begins_with(PLANT_PREFIX):
+			plants += 1
+	var out: Array = []
+	if rug and seat:
+		out.append("cat")
+	if plants >= 3:
+		out.append("rabbit")
+	return out
+
+func weather_ok() -> bool:
+	if reduced_motion or room == null:
+		return false
+	if garden != null and garden.has_method("is_raining") and garden.is_raining():
+		return false
+	return true
+
+## Rabbits keep to daylight; the cat also comes in the evening.
+func time_ok(k: String) -> bool:
+	var l := "DAY"
+	if ambient != null:
+		l = str(ambient.lighting).to_upper()
+	if k == "rabbit":
+		return l == "DAY" or l == "DAWN" or l == "MORNING"
+	return not l.begins_with("NIGHT")
+
+func allowed(k: String) -> bool:
+	return weather_ok() and time_ok(k) and k in eligible()
+
+# ---------------------------------------------------------------- where
+
+func spot(k: String) -> Vector2:
+	var s: Vector2 = Vector2(room.size) if room != null else Vector2(6, 6)
+	if k == "cat":
+		return Iso.grid_to_local(Vector2(-0.55, s.y + 0.75))
+	return Iso.grid_to_local(Vector2(1.1, s.y + 1.05))
+
+func arrive(k: String) -> void:
+	if room == null:
+		return
+	kind = k
+	_to = spot(k)
+	_from = _to + Vector2(-170.0, -85.0)
+	pos = _from
+	_face = 1.0
+	phase = "in"
+	_t = 0.0
+	var st: Vector2 = STAY[k]
+	_stay = rng.randf_range(st.x, st.y)
+	visits[k] = int(visits[k]) + 1
+	visible = true
+
+func leave() -> void:
+	if phase == "idle" or phase == "out":
+		return
+	_from = pos
+	_to = pos + Vector2(-170.0, -85.0)
+	_face = -1.0
+	phase = "out"
+	_t = 0.0
+
+func _process(delta: float) -> void:
+	step(delta)
+
+func step(delta: float) -> void:
+	_anim += delta
+	match phase:
+		"idle":
+			if not weather_ok():
+				return
+			_wait -= delta
+			if _wait > 0.0:
+				return
+			var opts := (eligible() as Array).filter(func(k): return time_ok(k))
+			if opts.is_empty():
+				_wait = 20.0
+				return
+			arrive(opts[_next % opts.size()])
+			_next += 1
+		"in":
+			_t += delta
+			var u := clampf(_t / WALK_TIME, 0.0, 1.0)
+			pos = _from.lerp(_to, u)
+			if u >= 1.0:
+				pos = _to
+				phase = "stay"
+				_t = 0.0
+				var first := mark_seen(kind)
+				if on_arrived.is_valid():
+					on_arrived.call(kind, first)
+		"stay":
+			_t += delta
+			_hop = maxf(0.0, _hop - delta)
+			if kind == "rabbit" and _hop <= 0.0 and rng.randf() < delta * 0.5:
+				_hop = 0.4
+				_face = -_face if rng.randf() < 0.4 else _face
+				var home := spot("rabbit")
+				var nx := clampf(pos.x + _face * 12.0, home.x - 36.0, home.x + 36.0)
+				pos = Vector2(nx, home.y - (nx - home.x) * 0.5)
+			if _t >= _stay or not allowed(kind):
+				leave()
+		"out":
+			_t += delta
+			var u := clampf(_t / WALK_TIME, 0.0, 1.0)
+			pos = _from.lerp(_to, u)
+			if u >= 1.0:
+				phase = "idle"
+				kind = ""
+				visible = false
+				_wait = rng.randf_range(GAP.x, GAP.y)
+	queue_redraw()
+
+func walking() -> bool:
+	return phase == "in" or phase == "out"
+
+# ---------------------------------------------------------------- remembered on device
+
+func _load_seen() -> void:
+	seen = {}
+	if not FileAccess.file_exists(seen_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(seen_path))
+	if typeof(d) == TYPE_DICTIONARY:
+		for k in ALBUM_KINDS:
+			if d.has(k):
+				seen[k] = str(d[k])
+
+func reload_seen() -> void:
+	_load_seen()
+
+func has_seen(k: String) -> bool:
+	return seen.has(k)
+
+## Returns true the first time this guest is ever seen on this device.
+func mark_seen(k: String) -> bool:
+	if seen.has(k):
+		return false
+	_mark_seen(k)
+	return true
+
+func _mark_seen(k: String) -> void:
+	if seen.has(k):
+		return
+	seen[k] = Time.get_date_string_from_system()
+	var f := FileAccess.open(seen_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(seen))
+		f.close()
+
+# ---------------------------------------------------------------- drawing
+
+func _draw() -> void:
+	if phase == "idle" or kind == "":
+		return
+	draw_set_transform(pos + Vector2(0, 2), 0.0, Vector2(1.0, 0.32))
+	draw_circle(Vector2.ZERO, 14.0 * SCALE, Color(0, 0, 0, 0.16))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "cat":
+		_draw_cat()
+	else:
+		_draw_rabbit()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _oval(c: Vector2, r: Vector2, col: Color, rot := 0.0) -> void:
+	var pts := PackedVector2Array()
+	for i in 20:
+		var a := TAU * float(i) / 20.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y).rotated(rot))
+	draw_colored_polygon(pts, col)
+
+func _draw_cat() -> void:
+	var step_b := sin(_anim * 10.0) * 1.5 if walking() else 0.0
+	draw_set_transform(pos, 0.0, Vector2(_face, 1.0) * SCALE)
+	if phase == "stay":
+		# curled up napping: body loaf, tail wrapped, slow breathing, ear twitch now and then
+		var br := 1.0 + sin(_anim * 1.6) * 0.03
+		var tail := sin(_anim * 0.9) * 0.25
+		draw_set_transform(pos, 0.0, Vector2(_face * br, br) * SCALE)
+		_oval(Vector2(0, -8), Vector2(14, 8), CAT_FUR)
+		_oval(Vector2(-3, -10), Vector2(3, 6), CAT_STRIPE, 0.2)
+		_oval(Vector2(4, -10), Vector2(3, 6), CAT_STRIPE, 0.2)
+		_oval(Vector2(-2, -2), Vector2(13, 3), CAT_FUR.darkened(0.08), tail)
+		_oval(Vector2(11, -10), Vector2(7, 6), CAT_FUR)
+		var tw := -2.0 if fmod(_anim, 6.0) < 0.25 else 0.0
+		draw_colored_polygon(PackedVector2Array([Vector2(7, -14), Vector2(8, -20 + tw), Vector2(11, -15)]), CAT_FUR)
+		draw_colored_polygon(PackedVector2Array([Vector2(12, -15), Vector2(15, -20), Vector2(16, -13)]), CAT_FUR)
+		draw_line(Vector2(10, -10), Vector2(12, -9.4), INK, 1.0)
+		draw_line(Vector2(14, -10), Vector2(16, -9.4), INK, 1.0)
+		draw_circle(Vector2(14, -7.5), 0.9, PINK)
+		return
+	# walking: body, head, legs, raised tail
+	_oval(Vector2(0, -12), Vector2(12, 6.5), CAT_FUR)
+	for lx in [-8.0, -4.0, 5.0, 9.0]:
+		var o: float = step_b if int(lx) % 2 == 0 else -step_b
+		draw_line(Vector2(lx, -8), Vector2(lx + o, 0), CAT_FUR.darkened(0.1), 2.6)
+	draw_line(Vector2(-11, -13), Vector2(-16, -24), CAT_FUR.darkened(0.05), 3.0)
+	_oval(Vector2(-3, -13), Vector2(2.5, 5), CAT_STRIPE, 0.2)
+	_oval(Vector2(13, -17), Vector2(6.5, 5.5), CAT_FUR)
+	draw_colored_polygon(PackedVector2Array([Vector2(9, -21), Vector2(10, -27), Vector2(13, -22)]), CAT_FUR)
+	draw_colored_polygon(PackedVector2Array([Vector2(14, -22), Vector2(17, -27), Vector2(18, -20)]), CAT_FUR)
+	draw_circle(Vector2(16, -17), 1.1, INK)
+	draw_circle(Vector2(19, -15), 0.9, PINK)
+
+func _draw_rabbit() -> void:
+	var p := pos
+	if _hop > 0.0:
+		p.y -= sin(_hop / 0.4 * PI) * 7.0
+	elif walking():
+		p.y -= absf(sin(_anim * 7.0)) * 6.0
+	draw_set_transform(p, 0.0, Vector2(_face, 1.0) * SCALE)
+	_oval(Vector2(0, -8), Vector2(10, 7.5), RABBIT_FUR)
+	draw_circle(Vector2(-10, -8), 3.2, Color.WHITE)
+	var nib := sin(_anim * 14.0) * 0.6 if phase == "stay" and _hop <= 0.0 else 0.0
+	var hy := -2.0 if phase == "stay" and _hop <= 0.0 else 0.0
+	_oval(Vector2(8, -14 - hy), Vector2(6, 5.2), RABBIT_FUR)
+	_oval(Vector2(5, -24 - hy), Vector2(2.2, 7), RABBIT_FUR, -0.25)
+	_oval(Vector2(9, -24 - hy), Vector2(2.2, 7), RABBIT_FUR, 0.2)
+	_oval(Vector2(5, -24 - hy), Vector2(1.0, 5), PINK, -0.25)
+	_oval(Vector2(9, -24 - hy), Vector2(1.0, 5), PINK, 0.2)
+	draw_circle(Vector2(11, -15 - hy), 1.1, INK)
+	draw_circle(Vector2(13.6, -13 - hy + nib), 0.9, PINK)

@@ -24,6 +24,8 @@ var _glows: Array = []  # {node: Node2D, furniture: FurnitureNode}
 var season_overlay: ColorRect
 var season_month := 0
 var vignette: ColorRect             # G1 warm vignette (strength follows the time of day)
+var cozy := false                   # A5: user said tired/sad/stressed today -> warm, dimmer room, lamps on
+const COZY_TINT := Color(1.0, 0.62, 0.38, 0.14)
 var lamps_off := {}                 # placementId -> true when the user tapped a lamp off (session only)
 const VIGNETTE := {"DAWN": 0.26, "DAY": 0.20, "DUSK": 0.34, "NIGHT": 0.50}
 const VIGNETTE_SHADER := """
@@ -100,16 +102,34 @@ func set_sleeping(on: bool) -> void:
 func is_nightish() -> bool:
 	return lighting == "NIGHT" or lighting == "DUSK"
 
+## A5 mood check-in: dim the room warmly and light the lamps (no score, local only).
+func set_cozy(on: bool) -> void:
+	if cozy == on:
+		return
+	cozy = on
+	_apply_tint()
+	_rebuild_glows()
+
+func lamps_lit() -> bool:
+	return is_nightish() or cozy
+
 func _apply_tint() -> void:
 	var key := lighting
 	if key == "NIGHT" and sleeping:
 		key = "NIGHT_SLEEP"
-	overlay.color = TINTS.get(key, TINTS["DAY"])
+	var c: Color = TINTS.get(key, TINTS["DAY"])
+	if cozy:
+		var a := c.a
+		c = c.lerp(COZY_TINT, 0.6) if a > 0.0 else COZY_TINT
+		c.a = maxf(a, 0.0) + COZY_TINT.a * 0.8
+	overlay.color = c
 	_apply_vignette()
 
 func vignette_strength() -> float:
 	var v: float = VIGNETTE.get(lighting, 0.2)
 	if lighting == "NIGHT" and sleeping:
+		v += 0.08
+	if cozy:
 		v += 0.08
 	return v
 
@@ -148,7 +168,7 @@ func _rebuild_glows() -> void:
 		if is_instance_valid(g["node"]):
 			g["node"].queue_free()
 	_glows.clear()
-	if room == null or not is_nightish():
+	if room == null or not lamps_lit():
 		return
 	for n in room.placement_nodes():
 		if n is FurnitureNode and _is_lamp(n) and lamp_on(str(n.placement_id)):

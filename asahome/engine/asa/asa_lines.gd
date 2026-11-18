@@ -140,6 +140,29 @@ const POOLS := {
 		["cook_1", "Để mình chiên trứng cho bữa này nha!", "Let me fry an egg for this meal!"],
 		["cook_2", "Thơm quá, sắp chín rồi nè.", "Smells so good, almost done."],
 	],
+	"mood_happy": [
+		["mood_happy_1", "Bạn vui là mình vui lây luôn á!", "If you're happy, I'm happy too!"],
+	],
+	"mood_ok": [
+		["mood_ok_1", "Một ngày bình thường cũng dễ thương mà, mình ở đây nè.", "An ordinary day is nice too, I'm right here."],
+	],
+	"mood_tired": [
+		["mood_tired_1", "Mệt rồi thì nghỉ chút nha, mình bật đèn ấm cho bạn.", "If you're tired, rest a bit, I'll turn on the warm lights."],
+	],
+	"mood_sad": [
+		["mood_sad_1", "Mình ở đây với bạn nè, không cần nói gì cũng được.", "I'm here with you, you don't have to say anything."],
+	],
+	"mood_stressed": [
+		["mood_stressed_1", "Hít thở sâu với mình nha, từ từ thôi.", "Take a deep breath with me, slowly."],
+	],
+	"visitor_cat": [
+		["visitor_cat_1", "Ơ, bé mèo ghé vườn mình ngủ trưa kìa, nhẹ thôi nha.", "Oh, a kitty came to nap in our garden, let's be quiet."],
+		["visitor_cat_2", "Bé mèo thích tấm thảm với ghế êm nhà mình đó.", "The kitty likes our rug and comfy seat."],
+	],
+	"visitor_rabbit": [
+		["visitor_rabbit_1", "Có bé thỏ ghé ăn cỏ nè, chắc tại vườn mình nhiều cây.", "A bunny came to nibble the grass, it must like our plants."],
+		["visitor_rabbit_2", "Bé thỏ dễ thương quá, bạn thân yêu nhìn kìa!", "The bunny is so cute, look, dear!"],
+	],
 	"visitor_bird": [
 		["visitor_bird_1", "Ơ, có bạn chim ghé vườn mình kìa!", "Oh, a little bird is visiting our garden!"],
 		["visitor_bird_2", "Suỵt, nhẹ thôi, bạn chim đang kiếm ăn đó.", "Shh, the little bird is looking for food."],

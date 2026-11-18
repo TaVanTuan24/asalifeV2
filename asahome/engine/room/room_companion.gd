@@ -17,7 +17,7 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
 	"diary_title": "Nhật ký của Asa", "diary_title_7": "Nhật ký Mãi bên nhau của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
-	"tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc",
+	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh bạn chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
 	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
 	"walk_title": "Asa đi dạo về", "walk_body": "Asa mang về %s cho bạn.", "walk_away": "Asa đi dạo · khoảng %d phút nữa về", "today_pick": "Hôm nay"}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
@@ -27,7 +27,7 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
 	"diary_title": "Asa's diary", "diary_title_7": "Asa's Always Together diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-	"tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments",
+	"mood_q": "How are you feeling today?", "mood_hint": "Saved on this device only, no score. Skipping is fine.", "mood_happy": "Happy", "mood_ok": "Okay", "mood_tired": "Tired", "mood_sad": "Sad", "mood_stressed": "Stressed", "tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments", "photo_btn": "Take a photo", "photos_count": "Your photos: %d (saved in the app)", "guests_title": "Garden guests", "guest_bird": "Little bird", "guest_cat": "Kitty", "guest_rabbit": "Bunny", "guests_hint": "Cats like a rug and a comfy seat, bunnies like 3 or more plants.",
 	"sets_title": "Themed sets", "set_done": "Complete", "set_missing": "Missing: %s", "sets_hint": "A full set gives +%d coins and fairy lights in the room.",
 	"walk_title": "Asa is back from her walk", "walk_body": "Asa brought you %s.", "walk_away": "Asa is out for a walk · back in about %d min", "today_pick": "Today"}
 
@@ -67,6 +67,11 @@ var _walk_fly := 0
 var photos_taken: Array = []
 var _photo_queue: Array = []
 var _photo_t := 0.0
+const MOODS := ["happy", "ok", "tired", "sad", "stressed"]
+const COZY_MOODS := ["tired", "sad", "stressed"]
+const MOOD_PATH := "user://mood.json"
+var mood_path := MOOD_PATH         # A5: {date: mood}, last 14 days, on device only
+var _guest_shots: Array = []       # [id, node] first visit of a garden guest, photographed once
 
 func _t() -> Dictionary:
 	return T_EN if english else T_VI
@@ -156,6 +161,7 @@ func apply_presence(p: Dictionary, first := false) -> void:
 	if p.is_empty():
 		return
 	presence = p
+	apply_mood()
 	var ctl = _ctl()
 	var wishes: Array = p.get("wishes", [])
 	var open_wish := false
@@ -278,7 +284,25 @@ func photo_path(id: String) -> String:
 func has_photo(id: String) -> bool:
 	return FileAccess.file_exists(photo_path(id))
 
+## First visit of a garden guest: take its photo for the album (on device only).
+func queue_guest_photo(kind: String, node: Node2D) -> void:
+	var id := "guest_" + kind
+	if has_photo(id):
+		return
+	_guest_shots.append([id, node])
+
+func _tick_guest_shots() -> void:
+	if _guest_shots.is_empty() or is_open():
+		return
+	var it: Array = _guest_shots.pop_front()
+	var node = it[1]
+	var at = null
+	if is_instance_valid(node) and node.visible and "pos" in node:
+		at = Vector2i(node.get_global_transform_with_canvas() * (node.pos + Vector2(0, -20)))
+	take_photo(str(it[0]), at)
+
 func _tick_photos(delta: float) -> void:
+	_tick_guest_shots()
 	if _photo_queue.is_empty():
 		return
 	_photo_t -= delta
@@ -290,7 +314,7 @@ func _tick_photos(delta: float) -> void:
 	take_photo(_photo_queue.pop_front())
 	_photo_t = 0.6
 
-func take_photo(id: String) -> bool:
+func take_photo(id: String, at = null) -> bool:
 	if get_viewport() == null or DisplayServer.get_name() == "headless":
 		photos_taken.append(id)
 		return false
@@ -299,7 +323,9 @@ func take_photo(id: String) -> bool:
 		return false
 	var ctl = _ctl()
 	var c := img.get_size() / 2
-	if ctl != null and ctl.asa != null and ctl.asa.visible:
+	if at is Vector2i:
+		c = at
+	elif ctl != null and ctl.asa != null and ctl.asa.visible:
 		c = Vector2i(ctl.asa.get_global_transform_with_canvas() * Vector2(0, -70))
 	var w := mini(img.get_width(), 520)
 	var h := mini(img.get_height(), 390)
@@ -460,6 +486,10 @@ func _rarity(r: String) -> String:
 	return (RARITY_EN if english else RARITY_VI).get(r, "")
 
 func _on_action() -> void:
+	if mode == "album":
+		if main != null and main.has_method("enter_photo_mode"):
+			main.enter_photo_mode()
+		return
 	if mode == "gift" and not _opening:
 		_opening = true
 		btn_action.disabled = true
@@ -601,6 +631,52 @@ func _render_album(t: Dictionary) -> void:
 		if typeof(a) == TYPE_DICTIONARY:
 			grid.add_child(_album_tile(a, t))
 	body.add_child(grid)
+	_render_guests(t)
+	if main != null and "photo_mode" in main and main.photo_mode != null:
+		var pc := _label(13)
+		pc.name = "PhotoCount"
+		pc.text = t["photos_count"] % main.photo_mode.photos().size()
+		pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pc.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		body.add_child(pc)
+		btn_action.visible = true
+		btn_action.disabled = false
+		btn_action.text = t["photo_btn"]
+
+## C5: the garden guests row. Seen = remembered on device the first time it visited.
+func guest_slots() -> Array:
+	var g = main.room_guests if main != null and "room_guests" in main else null
+	var out: Array = []
+	for k in RoomGuests.ALBUM_KINDS:
+		var d := ""
+		if g != null and g.seen.has(k):
+			d = str(g.seen[k])
+		out.append({"id": "guest_" + k, "kind": k, "date": d, "icon": "heart"})
+	return out
+
+func _render_guests(t: Dictionary) -> void:
+	var h := _label(16)
+	h.name = "GuestsTitle"
+	h.text = t["guests_title"]
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.5, 0.4, 0.3))
+	body.add_child(h)
+	var row := HBoxContainer.new()
+	row.name = "GuestRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	for a in guest_slots():
+		var slot: Dictionary = a.duplicate()
+		slot["title"] = t["guest_" + str(a["kind"])]
+		slot["titleEn"] = slot["title"]
+		row.add_child(_album_tile(slot, t))
+	body.add_child(row)
+	var hint := _label(12)
+	hint.text = t["guests_hint"]
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+	body.add_child(hint)
 
 func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	var done := str(a.get("date", "")) != ""
@@ -744,6 +820,87 @@ func _turn(step: int) -> void:
 	diary_page = clampi(diary_page + step, 0, maxi(0, n - 1))
 	_render()
 
+# ---------------------------------------------------------------- A5 mood check-in
+
+func _today() -> String:
+	var d := str(presence.get("date", ""))
+	return d if d != "" else Time.get_date_string_from_system()
+
+func _moods() -> Dictionary:
+	if not FileAccess.file_exists(mood_path):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(mood_path))
+	return d if typeof(d) == TYPE_DICTIONARY else {}
+
+func mood_today() -> String:
+	return str(_moods().get(_today(), ""))
+
+## Local only, no score, no coins: Asa answers with a prewritten line, and on a hard day the
+## room dims warmly with the lamps on.
+func set_mood(m: String) -> void:
+	if not m in MOODS:
+		return
+	var all := _moods()
+	all[_today()] = m
+	var keys := all.keys()
+	keys.sort()
+	while keys.size() > 14:
+		all.erase(keys.pop_front())
+	var f := FileAccess.open(mood_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(all))
+		f.close()
+	apply_mood()
+	_queue.push_front(["mood_" + m, [], "heart" if m in ["happy", "ok"] else ""])
+	_line_t = 0.0
+	if mode == "diary":
+		_render()
+
+func apply_mood() -> void:
+	if main != null and main.room_ambient != null:
+		main.room_ambient.set_cozy(mood_today() in COZY_MOODS)
+
+func _render_mood(t: Dictionary) -> void:
+	var box := VBoxContainer.new()
+	box.name = "MoodCheck"
+	box.add_theme_constant_override("separation", 4)
+	var q := _label(18)
+	q.text = t["mood_q"]
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	box.add_child(q)
+	var row := HBoxContainer.new()
+	row.name = "MoodRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	var cur := mood_today()
+	for m in MOODS:
+		var b := Button.new()
+		b.name = "Mood_" + m
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = t["mood_" + m]
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_color_override("font_color", RoomHud.INK)
+		for st in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(1, 0.8, 0.86) if m == cur else Color(1, 0.95, 0.96)
+			sb.border_color = Color(0.9, 0.62, 0.72) if m == cur else Color(0.9, 0.82, 0.85)
+			sb.set_border_width_all(2 if m == cur else 1)
+			sb.set_corner_radius_all(22)
+			sb.content_margin_left = 12
+			sb.content_margin_right = 12
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(set_mood.bind(m))
+		row.add_child(b)
+	box.add_child(row)
+	var h := _label(12)
+	h.text = t["mood_hint"]
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+	box.add_child(h)
+	body.add_child(box)
+
 func _render_diary(t: Dictionary) -> void:
 	title_label.text = t["diary_title_7"] if int((presence.get("bond", {}) as Dictionary).get("level", 1)) >= 7 else t["diary_title"]
 	var days := diary_days()
@@ -755,6 +912,7 @@ func _render_diary(t: Dictionary) -> void:
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.custom_minimum_size = Vector2(TEXT_W, 0)
 		body.add_child(e)
+		_render_mood(t)
 		return
 	var day: Dictionary = days[diary_page]
 	var head := _label(20)
@@ -782,6 +940,8 @@ func _render_diary(t: Dictionary) -> void:
 		l.custom_minimum_size = Vector2(TEXT_W - 34.0, 0)
 		lines.add_child(l)
 	body.add_child(page)
+	if diary_page == 0:
+		_render_mood(t)
 
 ## "Hôm nay", "Hôm qua", else "Thứ Hai, 16/11".
 func date_heading(date: String, today: String) -> String:

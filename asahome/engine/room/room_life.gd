@@ -25,6 +25,8 @@ var _screens: Array = []   # {node, furniture} TV glow
 var _radios: Array = []    # {node, furniture} floating notes
 var on_state := {}         # placementId -> bool for TV / radio (session only)
 var ambient = null         # RoomAmbient (lamp toggles); set by main
+var garden = null          # RoomGarden (in-game rain); set by main
+var _glass: Array = []     # G5 {node, furniture} sky / rain painted into the window panes
 
 func setup(p_room: AsaRoom) -> void:
 	room = p_room
@@ -54,6 +56,10 @@ func _process(delta: float) -> void:
 		var n: Node2D = s.get("node")
 		if is_instance_valid(n):
 			n.queue_redraw()
+	for g in _glass:
+		var gn: Node2D = g.get("node")
+		if is_instance_valid(gn):
+			gn.queue_redraw()
 
 func rebuild() -> void:
 	_clear(_clocks)
@@ -61,6 +67,7 @@ func rebuild() -> void:
 	_clear(_steam)
 	_clear(_screens)
 	_clear(_radios)
+	_clear(_glass)
 	for pn in _plants:
 		if is_instance_valid(pn):
 			pn.skew = 0.0
@@ -89,6 +96,7 @@ func rebuild() -> void:
 		if fid.begins_with("clock"):
 			_attach_clock(n)
 		elif fid.begins_with("window"):
+			_attach_glass(n)
 			if _shafts_enabled():
 				_attach_shaft(n)
 			if fid.begins_with("window_curtain"):
@@ -155,7 +163,131 @@ func _sync_clocks() -> void:
 			n.queue_redraw()
 
 func shafts_enabled() -> bool:
-	return lighting in ["DAY", "DAWN", "DUSK"]
+	return lighting in ["DAY", "DAWN", "DUSK"] and not raining()
+
+## In-game rain of the garden (the island weather; there is no real weather source on device).
+func raining() -> bool:
+	return garden != null and garden.has_method("is_raining") and garden.is_raining()
+
+# ---------------------------------------------------------------- G5 window view
+
+## Sky colours seen through the glass: [top, bottom] per lighting; rain greys them.
+const SKY := {
+	"DAWN": [Color(0.98, 0.74, 0.62), Color(1.0, 0.88, 0.70)],
+	"DAY": [Color(0.55, 0.78, 0.98), Color(0.82, 0.93, 1.0)],
+	"DUSK": [Color(0.86, 0.48, 0.42), Color(1.0, 0.72, 0.46)],
+	"NIGHT": [Color(0.10, 0.13, 0.30), Color(0.20, 0.22, 0.42)],
+}
+const SKY_RAIN := [Color(0.52, 0.58, 0.66), Color(0.70, 0.74, 0.80)]
+const GLASS_ALPHA := 0.62
+
+func glass_count() -> int:
+	return _glass.size()
+
+## Panes of [furn] in its own local space (sprite frame minus anchor, plus the curtain sway).
+static func glass_panes(furn: FurnitureNode) -> Array:
+	if furn == null or not furn.uses_sprite():
+		return []
+	var key := str(furn.meta.get("sprite", furn.furniture_id))
+	if not WindowGlass.PANES.has(key):
+		key = str(furn.furniture_id)
+	if not WindowGlass.PANES.has(key):
+		return []
+	var frames: Dictionary = WindowGlass.PANES[key]
+	var fk := str(furn.rotation_q)
+	if not frames.has(fk):
+		fk = "0"
+	var off: Vector2 = -Vector2(furn.frame["anchor"]) + furn.life_offset
+	var out: Array = []
+	for pane in frames[fk]:
+		var pts := PackedVector2Array()
+		for v in pane:
+			pts.append(Vector2(v) + off)
+		out.append(pts)
+	return out
+
+func sky_colors() -> Array:
+	if raining():
+		return SKY_RAIN
+	var l := lighting if SKY.has(lighting) else ("NIGHT" if lighting.begins_with("NIGHT") else "DAY")
+	return SKY[l]
+
+func _attach_glass(furn: FurnitureNode) -> void:
+	if glass_panes(furn).is_empty():
+		return
+	var n := Node2D.new()
+	n.name = "Glass"
+	furn.add_child(n)   # drawn right after the window sprite, under the frame-free panes only
+	var life := self
+	var host := furn
+	n.draw.connect(func():
+		life._draw_glass(n, host))
+	n.queue_redraw()
+	_glass.append({"node": n, "furniture": furn})
+
+func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
+	if not is_instance_valid(furn):
+		return
+	var cols := sky_colors()
+	var rain := raining()
+	var night := lighting.begins_with("NIGHT")
+	for pts in glass_panes(furn):
+		var top := INF
+		var bot := -INF
+		var left := INF
+		var right := -INF
+		for v in pts:
+			top = minf(top, v.y)
+			bot = maxf(bot, v.y)
+			left = minf(left, v.x)
+			right = maxf(right, v.x)
+		var vc := PackedColorArray()
+		for v in pts:
+			var k := clampf((v.y - top) / maxf(1.0, bot - top), 0.0, 1.0)
+			var c: Color = (cols[0] as Color).lerp(cols[1], k)
+			c.a = GLASS_ALPHA
+			vc.append(c)
+		n.draw_polygon(pts, vc)
+		var w := right - left
+		var h := bot - top
+		if night and not rain:
+			# two tiny stars per pane
+			for i in 2:
+				var sp := Vector2(left + w * (0.3 + 0.4 * i), top + h * (0.25 + 0.2 * i))
+				if Geometry2D.is_point_in_polygon(sp, pts):
+					n.draw_circle(sp, 0.9, Color(1, 0.96, 0.8, 0.85))
+		elif not rain:
+			# a soft cloud drifting across the pane (clipped to the pane by sampling)
+			var drift := 0.0 if reduced_motion else fmod(_t * 3.0, w + 30.0)
+			var cc := Vector2(left - 15.0 + drift, top + h * 0.3)
+			for o in [Vector2(-5, 0), Vector2(0, -3), Vector2(5, 0)]:
+				var q: Vector2 = cc + o
+				if Geometry2D.is_point_in_polygon(q, pts):
+					n.draw_circle(q, 4.0, Color(1, 1, 1, 0.45))
+		if rain:
+			# drops on the glass and short streaks sliding down
+			for i in 7:
+				var fx := fmod(i * 0.377 + 0.11, 1.0)
+				var fy := fmod(i * 0.613 + (0.0 if reduced_motion else _t * (0.18 + 0.05 * (i % 3))), 1.0)
+				var d := Vector2(left + w * fx, top + h * fy)
+				if not Geometry2D.is_point_in_polygon(d, pts):
+					continue
+				var tail := Vector2(0, -minf(5.0, d.y - top))
+				n.draw_line(d + tail, d, Color(0.92, 0.96, 1.0, 0.55), 0.8)
+				n.draw_circle(d, 1.1, Color(0.95, 0.98, 1.0, 0.8))
+		# glint
+		var g0 := Vector2(left + w * 0.18, top + h * 0.15)
+		var g1 := Vector2(left + w * 0.42, top + h * 0.05)
+		if Geometry2D.is_point_in_polygon(g0, pts) and Geometry2D.is_point_in_polygon(g1, pts):
+			n.draw_line(g0, g1, Color(1, 1, 1, 0.35), 1.4)
+
+## G5 sunbeam that follows the hour: long and slanted in the morning and late afternoon,
+## short around noon (k = 0 at 12 h, 1 at 6 h / 18 h); skew sign flips after noon.
+func beam_shape(hour := clock_hour) -> Vector2:
+	var k := clampf(absf(float(hour) - 12.0) / 6.0, 0.0, 1.0)
+	var length := lerpf(1.9, 3.6, k)
+	var skew := clampf((float(hour) - 12.0) / 6.0, -1.0, 1.0) * 1.3
+	return Vector2(length, skew)
 
 func _shafts_enabled() -> bool:
 	return shafts_enabled()
@@ -187,11 +319,12 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 	if not _shafts_enabled() or not is_instance_valid(furn) or not is_instance_valid(n):
 		return
 	var left := (furn.rotation_q & 1) == 1
-	var dir := Iso.grid_to_local(Vector2(5.0, 0) if left else Vector2(0, 5.0))
+	var bs := beam_shape()
+	var dir := Iso.grid_to_local(Vector2(bs.x, bs.y) if left else Vector2(bs.y, bs.x))
 	var side := Iso.grid_to_local(Vector2(0, 0.55) if left else Vector2(0.55, 0))
 	var pulse := 1.0 if reduced_motion else 1.0 + 0.10 * sin(_t * 0.7)
 	var origin := n.to_local(furn.to_global(Vector2(0, -96)))
-	var tip := origin + dir
+	var tip := n.to_local(furn.to_global(dir))   # G5: the beam lands on the floor, length / slant follow the hour
 	var mid := origin + dir * 0.72
 	var base := _shaft_color()
 	# Soft volumetric beam (narrow at the glass, wide on the floor).
@@ -207,13 +340,20 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 		origin - side * 0.22, origin + side * 0.22,
 		mid + side * 1.15, mid - side * 1.15
 	]), core)
-	# Floor pool — the clearly visible warm patch in front of the window.
+	# Floor pool — the clearly visible warm patch in front of the window (window-shaped, on the floor).
 	var pool := base
 	pool.a = 0.20 * pulse
 	n.draw_colored_polygon(PackedVector2Array([
 		mid - side * 1.5, mid + side * 1.5,
 		tip + side * 2.4, tip - side * 2.4
 	]), pool)
+	var spot := base
+	spot.a = 0.18 * pulse
+	var along := (tip - mid) * 0.5
+	n.draw_colored_polygon(PackedVector2Array([
+		tip - side * 1.6 - along, tip + side * 1.6 - along,
+		tip + side * 1.6 + along, tip - side * 1.6 + along
+	]), spot)
 	# Dust motes drifting in the beam (G2); still with reduced motion.
 	for i in 9:
 		var k := fmod(i * 0.137 + (0.0 if reduced_motion else _t * 0.04), 1.0)
