@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.feature.nudge
 
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
+import io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency
 import io.github.tavantuan24.asalife.domain.nudge.NudgeKind
 import io.github.tavantuan24.asalife.domain.nudge.NudgeMemory
 import io.github.tavantuan24.asalife.domain.nudge.NudgeRandom
@@ -46,6 +47,20 @@ class NudgeSettingsControllerTest {
         assertEquals(NudgeToggle.Disabled, disabled)
         assertFalse(harness.settings.enabled)
         assertTrue(harness.scheduler.cancelled >= 1)
+    }
+
+    @Test
+    fun frequency_isSaved_andReplansOnlyWhileOn() = runTest {
+        val harness = Harness(granted = true)
+        harness.controller.setFrequency(NudgeFrequency.DAILY)
+        assertEquals("DAILY", harness.settings.frequency)
+        assertEquals(0, harness.scheduler.enqueued)
+        harness.controller.setEnabled(true)
+        assertEquals(NudgeFrequency.DAILY.minGapMillis, harness.scheduler.lastDelay)
+        harness.controller.setFrequency(NudgeFrequency.RARE)
+        assertEquals(2, harness.scheduler.enqueued)
+        assertEquals(NudgeEnqueue.REPLACE, harness.scheduler.lastPolicy)
+        assertEquals(NudgeSchedule.MIN_GAP_MILLIS, harness.scheduler.lastDelay)
     }
 
     @Test
@@ -96,6 +111,11 @@ private class MemorySettings : SettingsRepository {
         flow.value = enabled
     }
     override fun observeNudgesEnabled(userId: String) = flow
+    var frequency: String? = null
+    override suspend fun nudgeFrequency(userId: String) = frequency
+    override suspend fun setNudgeFrequency(userId: String, frequency: String) {
+        this.frequency = frequency
+    }
 }
 
 private class RecordingScheduler : NudgeScheduler {

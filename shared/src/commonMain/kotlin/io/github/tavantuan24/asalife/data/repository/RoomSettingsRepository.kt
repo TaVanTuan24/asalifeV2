@@ -44,6 +44,16 @@ class RoomSettingsRepository(
         database.settingsDao().setNudgesEnabled(userId, enabled)
     }
 
+    override fun observeNudgeFrequency(userId: String): Flow<String?> =
+        database.settingsDao().observeNudgeFrequency(userId)
+
+    override suspend fun nudgeFrequency(userId: String): String? =
+        database.settingsDao().nudgeFrequency(userId)
+
+    override suspend fun setNudgeFrequency(userId: String, frequency: String) {
+        database.settingsDao().setNudgeFrequency(userId, frequency)
+    }
+
     override fun observePlannerSection(userId: String) = database.settingsDao().observePlannerSection(userId)
 
     override suspend fun setPlannerSection(userId: String, section: String) {

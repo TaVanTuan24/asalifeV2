@@ -10,6 +10,19 @@ enum class NudgeKind {
     EOD_SHARE,
 }
 
+/** How often Asa may send a note. RARE is the original pace and the default. */
+enum class NudgeFrequency(val minGapMillis: Long, val maxGapMillis: Long, val maxPerWeek: Int) {
+    RARE(18L * HOUR_MILLIS, 72L * HOUR_MILLIS, 3),
+    DAILY(20L * HOUR_MILLIS, 28L * HOUR_MILLIS, 7),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): NudgeFrequency = entries.firstOrNull { it.name == value } ?: RARE
+    }
+}
+
+private const val HOUR_MILLIS: Long = 60L * 60L * 1000L
+
 data class NudgeMemory(
     val lastWaterAtMillis: Long = 0L,
     val lastLunchAtMillis: Long = 0L,
@@ -52,10 +65,15 @@ object NudgeSchedule {
     const val WEEK_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
     const val MAX_PER_WEEK = 3
 
-    fun plan(nowMillis: Long, memory: NudgeMemory, random: NudgeRandom): NudgePlan {
-        val gap = random.nextLong(MIN_GAP_MILLIS, MAX_GAP_MILLIS + 1L)
+    fun plan(
+        nowMillis: Long,
+        memory: NudgeMemory,
+        random: NudgeRandom,
+        frequency: NudgeFrequency = NudgeFrequency.RARE,
+    ): NudgePlan {
+        val gap = random.nextLong(frequency.minGapMillis, frequency.maxGapMillis + 1L)
         var fireAt = nowMillis + gap
-        fireAt = pushForWeekCap(memory, fireAt)
+        fireAt = pushForWeekCap(memory, fireAt, frequency.maxPerWeek)
         val eligible = NudgeKind.entries.filter { ready(memory, it, fireAt) }
         val kind = if (eligible.isNotEmpty()) {
             eligible[random.nextInt(eligible.size)]
@@ -65,14 +83,19 @@ object NudgeSchedule {
             )
             val readyAt = lastOf(memory, soonest) + cooldown(soonest)
             if (readyAt > fireAt) fireAt = readyAt
-            fireAt = pushForWeekCap(memory, fireAt)
+            fireAt = pushForWeekCap(memory, fireAt, frequency.maxPerWeek)
             soonest
         }
         return NudgePlan(kind = kind, delayMillis = fireAt - nowMillis, fireAtMillis = fireAt)
     }
 
-    fun canPost(memory: NudgeMemory, kind: NudgeKind, nowMillis: Long): Boolean {
-        if (weekOpen(memory, nowMillis) && memory.weekCount >= MAX_PER_WEEK) return false
+    fun canPost(
+        memory: NudgeMemory,
+        kind: NudgeKind,
+        nowMillis: Long,
+        frequency: NudgeFrequency = NudgeFrequency.RARE,
+    ): Boolean {
+        if (weekOpen(memory, nowMillis) && memory.weekCount >= frequency.maxPerWeek) return false
         return ready(memory, kind, nowMillis)
     }
 
@@ -90,9 +113,9 @@ object NudgeSchedule {
         }
     }
 
-    private fun pushForWeekCap(memory: NudgeMemory, fireAt: Long): Long {
+    private fun pushForWeekCap(memory: NudgeMemory, fireAt: Long, maxPerWeek: Int): Long {
         if (memory.weekWindowStartMillis > 0L &&
-            memory.weekCount >= MAX_PER_WEEK &&
+            memory.weekCount >= maxPerWeek &&
             fireAt < memory.weekWindowStartMillis + WEEK_MILLIS
         ) {
             return memory.weekWindowStartMillis + WEEK_MILLIS
