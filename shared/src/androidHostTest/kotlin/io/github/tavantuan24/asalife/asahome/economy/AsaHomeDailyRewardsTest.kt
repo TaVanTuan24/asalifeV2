@@ -36,7 +36,7 @@ class AsaHomeDailyRewardsTest {
         val first = rewards.onEnter(userId)
         assertFalse(first.gift.justClaimed, "the gift box waits for the user to open it")
         assertTrue(first.tasks.single { it.id == "visit" }.justCompleted)
-        assertEquals(AsaHomePrices.TASK_VISIT, first.coinsGranted)
+        assertEquals(AsaHomePrices.TASK_VISIT, first.coinsGranted, "DBG wishes=${first.wishes} bond=${first.bond} walk=${first.walk} sets=${first.sets.map { it.set.id to it.justDone }} ach=${first.achievements.filter { it.justUnlocked }} rows=${db.walletDao().history(userId).map { it.idempotencyKey + "=" + it.amountSigned }}")
         val afterVisit = db.walletDao().balance(userId)
         assertEquals(before + AsaHomePrices.TASK_VISIT, afterVisit)
         val box = rewards.openGift(userId)
@@ -101,8 +101,8 @@ class AsaHomeDailyRewardsTest {
         val wish = first.wishes.single()
         assertFalse(wish.done)
         val cat = when (wish.id) {
-            "add_plant" -> "plant_small_a"
-            "add_light" -> "lamp_round_table"
+            "add_plant" -> "plant_potted"
+            "add_light" -> "lamp_round_floor"
             "add_seat" -> "chair_cushion_pink"
             "add_decor" -> "teddy_bear"
             "add_rug" -> "rug_doormat"
@@ -196,5 +196,88 @@ class AsaHomeDailyRewardsTest {
         assertEquals(AsaHomeCompanion.BOND_LEVELS[1].reward, grants.single().amountSigned)
         assertTrue(leveled == null || leveled!! >= 2)
         assertEquals(AsaHomeCompanion.BOND_LEVELS[2].at, bond.nextAt)
+    }
+
+    private suspend fun questDone(db: io.github.tavantuan24.asalife.data.local.AsaLifeDatabase, userId: String, tag: String) {
+        val snap = fixture.time.snapshot()
+        db.walletDao().insertIgnore(
+            io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity(
+                id = Uuid.random().toString(),
+                userId = userId,
+                type = AsaHomeDailyRewards.REWARD_TYPE,
+                amountSigned = 10L,
+                sourceType = AsaHomeDailyRewards.QUEST_SOURCE,
+                sourceId = "quest-$tag",
+                createdAt = snap.instant.toEpochMilliseconds(),
+                idempotencyKey = "test:quest:$userId:$tag",
+                localDate = snap.localDate.toString(),
+                zoneAtAward = snap.zone.id,
+            ),
+        )
+    }
+
+    @Test
+    fun walk_firstAsaLifeTaskSendsAsaOut_andSheComesBackOnceWithASouvenir() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
+        feature.ensureReady()
+        val rewards = feature.dailyRewards!!
+        val idle = rewards.onEnter(userId)
+        assertEquals("none", idle.walk!!.state, "nothing done in AsaLife yet: Asa stays home")
+        questDone(db, userId, "a")
+        fixture.epochMillis += 10 * 60_000L
+        questDone(db, userId, "b") // a second task does not restart the walk
+        val away = rewards.snapshot(userId)
+        assertEquals("away", away.walk!!.state)
+        assertEquals(AsaHomePhase2.WALK_MINUTES - 10, away.walk!!.minutesLeft)
+        assertFalse(away.walk!!.justBack)
+        fixture.epochMillis += (AsaHomePhase2.WALK_MINUTES - 10) * 60_000L
+        val balance = db.walletDao().balance(userId)
+        val back = rewards.snapshot(userId)
+        assertEquals("back", back.walk!!.state)
+        assertTrue(back.walk!!.justBack && back.hasNews())
+        assertEquals(AsaHomePrices.WALK_SOUVENIR, back.coinsGranted - back.wishes.count { it.justDone } * AsaHomePrices.WISH_REWARD)
+        assertEquals(balance + back.coinsGranted, db.walletDao().balance(userId))
+        assertEquals(AsaHomePhase2.souvenir(userId, back.date), back.walk!!.souvenir, "souvenir stable per user and day")
+        val again = rewards.snapshot(userId)
+        assertFalse(again.walk!!.justBack, "one souvenir a day")
+        assertTrue(again.album.single { it.slot.id == "first_walk" }.date == back.date)
+        assertTrue(again.diary.first().lines.any { it.vi.startsWith("Mình đi dạo về, mang theo") })
+        assertEquals(1, db.walletDao().history(userId).count { it.idempotencyKey == AsaHomeDailyRewards.Keys.walk(userId, back.date) })
+    }
+
+    @Test
+    fun themedSet_completesOnceWhenEveryItemIsOwned_andShowsInAlbumAndDiary() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
+        feature.ensureReady()
+        val rewards = feature.dailyRewards!!
+        val first = rewards.onEnter(userId)
+        val reading = first.sets.single { it.set.id == "reading" }
+        assertEquals(0, reading.owned)
+        assertFalse(reading.done)
+        assertEquals(4, first.featured.size, "four shop picks today")
+        assertEquals(first.featured, rewards.snapshot(userId).featured, "picks stable within the day")
+        val set = AsaHomePhase2.set("reading")!!
+        assertTrue(feature.furniture.grantFree(userId, "set-test-1", mapOf(set.items[0] to 1L, set.items[1] to 1L)))
+        val half = rewards.snapshot(userId).sets.single { it.set.id == "reading" }
+        assertEquals(2, half.owned)
+        assertFalse(half.justDone)
+        assertTrue(rewards.snapshot(userId).featured.none { it in set.items.take(2) }, "owned items are never featured")
+        assertTrue(feature.furniture.grantFree(userId, "set-test-2", set.items.drop(2).associateWith { 1L }))
+        val before = db.walletDao().balance(userId)
+        val done = rewards.snapshot(userId)
+        val s = done.sets.single { it.set.id == "reading" }
+        assertTrue(s.done && s.justDone)
+        assertEquals(AsaHomePrices.SET_COMPLETE, done.coinsGranted - done.wishes.count { it.justDone } * AsaHomePrices.WISH_REWARD)
+        assertEquals(before + done.coinsGranted, db.walletDao().balance(userId))
+        val again = rewards.snapshot(userId)
+        assertFalse(again.sets.single { it.set.id == "reading" }.justDone)
+        assertEquals(done.date, again.album.single { it.slot.id == "set_reading" }.date)
+        assertEquals(done.date, again.album.single { it.slot.id == "first_day" }.date)
+        assertEquals(null, again.album.single { it.slot.id == "bond_7" }.date, "locked slots stay empty")
+        assertTrue(again.diary.first().lines.any { it.vi.contains("Góc đọc sách") })
+        val json = again.toJson().toString()
+        assertTrue(json.contains("\"sets\"") && json.contains("\"album\"") && json.contains("\"featured\"") && json.contains("\"walk\""))
     }
 }

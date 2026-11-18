@@ -38,6 +38,10 @@ object AsaHomePrices {
     const val WISH_REWARD = 10L
     /** Back after >= 3 days away (R2 soft streak): once per return. */
     const val WELCOME_BACK = 30L
+    /** Phase 2 C4/R4: Asa's walk souvenir, once a day after the first AsaLife task. */
+    const val WALK_SOUVENIR = 15L
+    /** Phase 2 C2: one-time bonus for completing a themed furniture set. */
+    const val SET_COMPLETE = 40L
     const val TASK_VISIT = 10L
     const val TASK_TALK = 10L
     const val TASK_PLACE = 15L

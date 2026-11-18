@@ -16,14 +16,20 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
 	"diary_title": "Nhật ký của Asa", "diary_title_7": "Nhật ký Mãi bên nhau của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
-	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]}
+	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
+	"tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc",
+	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
+	"walk_title": "Asa đi dạo về", "walk_body": "Asa mang về %s cho bạn.", "walk_away": "Asa đi dạo · khoảng %d phút nữa về", "today_pick": "Hôm nay"}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
 	"gift_opening": "Opening…", "gift_done": "You opened today's gift: +%d coins.\nCome back tomorrow for a new one.", "close": "Close",
 	"wish_title": "Asa's wishes", "wish_hint": "Place something she'd like or spend time with her. No deadline.",
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
 	"diary_title": "Asa's diary", "diary_title_7": "Asa's Always Together diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
-	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+	"tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments",
+	"sets_title": "Themed sets", "set_done": "Complete", "set_missing": "Missing: %s", "sets_hint": "A full set gives +%d coins and fairy lights in the room.",
+	"walk_title": "Asa is back from her walk", "walk_body": "Asa brought you %s.", "walk_away": "Asa is out for a walk · back in about %d min", "today_pick": "Today"}
 
 var main
 var english := false
@@ -50,6 +56,17 @@ var last_reveal := {}              # tests: {amount, rarity}
 var _place_again := false
 var last_used := ""                # placement Asa went to after a wish came true (tests)
 var coin_flights := 0
+const BOOK_MODES := ["diary", "album", "sets"]
+const ALBUM_DIR := "user://album/"
+var album_dir := ALBUM_DIR        # tests point this at a scratch folder
+var walk_left_s := -1.0            # seconds until Asa should be back (Kotlin decides; we only ask)
+var walk_checks := 0
+var _walk_check_t := 0.0
+var _walk_card_t := -1.0
+var _walk_fly := 0
+var photos_taken: Array = []
+var _photo_queue: Array = []
+var _photo_t := 0.0
 
 func _t() -> Dictionary:
 	return T_EN if english else T_VI
@@ -177,8 +194,123 @@ func apply_presence(p: Dictionary, first := false) -> void:
 		_fly_coins_from_asa(int(p.get("coinsGranted", 0)))
 	if bond.has("justLeveled"):
 		_queue_line("bond_up", [], "heart")
+	_apply_walk(p.get("walk", {}), first)
+	for s in p.get("sets", []):
+		if typeof(s) == TYPE_DICTIONARY and bool(s.get("justDone", false)):
+			_queue_line("set_done", [str(s.get("nameEn" if english else "name", ""))], "sparkle")
+	_queue_photos(p)
+	if main != null and main.has_method("apply_sets"):
+		main.apply_sets(p.get("sets", []))
+	if main != null and main.room_shop != null and p.has("featured"):
+		main.room_shop.set_featured(p.get("featured", []))
 	if is_open():
 		_render()
+
+# ---------------------------------------------------------------- phase 2: walk (C4 + R4)
+
+func _apply_walk(w: Dictionary, first: bool) -> void:
+	var ctl = _ctl()
+	if w.is_empty() or ctl == null:
+		return
+	var st := str(w.get("state", "none"))
+	if st == "away":
+		walk_left_s = float(maxi(1, int(w.get("minutesLeft", 1)))) * 60.0
+		_walk_check_t = 0.0
+		ctl.go_out(first)
+	else:
+		walk_left_s = -1.0
+		if ctl.away:
+			ctl.come_back(first)
+	if bool(w.get("justBack", false)):
+		if ctl.away:
+			ctl.come_back(first)
+		_queue_line("walk_back", [], "heart")
+		_walk_card_t = 2.2 if not reduced_motion else 0.2
+		_walk_fly = int(w.get("reward", 0)) if first else 0
+
+func walk_status() -> String:
+	var ctl = _ctl()
+	if ctl == null or not ctl.away:
+		return ""
+	return _t()["walk_away"] % maxi(1, int(ceil(maxf(walk_left_s, 0.0) / 60.0)))
+
+func _tick_walk(delta: float) -> void:
+	if _walk_card_t >= 0.0:
+		_walk_card_t -= delta
+		var ctl = _ctl()
+		if _walk_card_t < 0.0:
+			if is_open() or (ctl != null and ctl.walk_phase == "returning"):
+				_walk_card_t = 0.5
+			else:
+				open_card("walk")
+				if _walk_fly > 0:
+					_fly_coins_from_asa(_walk_fly)
+					_walk_fly = 0
+	if walk_left_s < 0.0:
+		return
+	walk_left_s -= delta
+	if walk_left_s <= 0.0:
+		_walk_check_t -= delta
+		if _walk_check_t <= 0.0:
+			_walk_check_t = 60.0
+			walk_checks += 1
+			if main != null and main.has_method("send_event"):
+				main.send_event("event.ui", {"action": "WALK_CHECK"})
+
+# ---------------------------------------------------------------- phase 2: album photos (P2)
+
+## A moment that happened today and has no photo yet is captured from the room (on device only,
+## user://album/<id>.png, never uploaded).
+func _queue_photos(p: Dictionary) -> void:
+	var today := str(p.get("date", ""))
+	for a in p.get("album", []):
+		if typeof(a) != TYPE_DICTIONARY or str(a.get("date", "")) != today or today == "":
+			continue
+		var id := str(a.get("id", ""))
+		if id == "" or has_photo(id) or id in _photo_queue:
+			continue
+		_photo_queue.append(id)
+		_photo_t = 2.6
+
+func photo_path(id: String) -> String:
+	return album_dir + id + ".png"
+
+func has_photo(id: String) -> bool:
+	return FileAccess.file_exists(photo_path(id))
+
+func _tick_photos(delta: float) -> void:
+	if _photo_queue.is_empty():
+		return
+	_photo_t -= delta
+	if _photo_t > 0.0 or is_open():
+		return
+	var ctl = _ctl()
+	if ctl != null and (ctl.edit_mode or ctl.walk_phase != ""):
+		return
+	take_photo(_photo_queue.pop_front())
+	_photo_t = 0.6
+
+func take_photo(id: String) -> bool:
+	if get_viewport() == null or DisplayServer.get_name() == "headless":
+		photos_taken.append(id)
+		return false
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return false
+	var ctl = _ctl()
+	var c := img.get_size() / 2
+	if ctl != null and ctl.asa != null and ctl.asa.visible:
+		c = Vector2i(ctl.asa.get_global_transform_with_canvas() * Vector2(0, -70))
+	var w := mini(img.get_width(), 520)
+	var h := mini(img.get_height(), 390)
+	var r := Rect2i(clampi(c.x - w / 2, 0, img.get_width() - w), clampi(c.y - h / 2, 0, img.get_height() - h), w, h)
+	var crop := img.get_region(r)
+	crop.resize(240, 180, Image.INTERPOLATE_BILINEAR)
+	DirAccess.make_dir_recursive_absolute(album_dir)
+	var ok := crop.save_png(photo_path(id)) == OK
+	if ok:
+		photos_taken.append(id)
+	return ok
 
 func _once(key: String, pool: String, fmt: Array = []) -> void:
 	if _said.has(key):
@@ -193,13 +325,15 @@ func pending_lines() -> Array:
 	return _queue.map(func(q): return q[0])
 
 func _process(delta: float) -> void:
+	_tick_walk(delta)
+	_tick_photos(delta)
 	if _line_t > 0.0:
 		_line_t -= delta
 		return
 	if _queue.is_empty():
 		return
 	var ctl = _ctl()
-	if ctl == null or ctl.edit_mode or ctl.paused or ctl.speech == null:
+	if ctl == null or ctl.edit_mode or ctl.paused or ctl.speech == null or ctl.away or ctl.walk_phase != "":
 		return
 	if main != null and main.room_hud != null and main.room_hud.tip_panel.visible:
 		return
@@ -258,6 +392,8 @@ func _render() -> void:
 	btn_prev.visible = mode == "diary"
 	btn_next.visible = mode == "diary"
 	btn_action.visible = false
+	if mode in BOOK_MODES:
+		_render_tabs(t)
 	match mode:
 		"gift":
 			_render_gift(t)
@@ -265,6 +401,12 @@ func _render() -> void:
 			_render_wish(t)
 		"diary":
 			_render_diary(t)
+		"album":
+			_render_album(t)
+		"sets":
+			_render_sets(t)
+		"walk":
+			_render_walk(t)
 	card.reset_size()
 	_place()
 
@@ -417,6 +559,178 @@ func _render_wish(t: Dictionary) -> void:
 			bar.value = 1.0
 			nl.text = t["bond_max"]
 		body.add_child(nl)
+
+func _render_tabs(t: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.name = "Tabs"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	for m in BOOK_MODES:
+		var b := _button(t["tab_" + m], 130)
+		b.name = "Tab_" + m
+		b.custom_minimum_size.y = 44
+		b.add_theme_font_size_override("font_size", 19)
+		b.disabled = m == mode
+		var target: String = m
+		b.pressed.connect(func(): switch_tab(target))
+		row.add_child(b)
+	body.add_child(row)
+
+func switch_tab(m: String) -> void:
+	if not (m in BOOK_MODES):
+		return
+	mode = m
+	diary_page = 0
+	_render()
+
+func _render_album(t: Dictionary) -> void:
+	title_label.text = t["album_title"]
+	var slots: Array = presence.get("album", [])
+	var have := slots.filter(func(a): return typeof(a) == TYPE_DICTIONARY and str(a.get("date", "")) != "").size()
+	var c := _label(18)
+	c.text = t["album_count"] % [have, slots.size()]
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	body.add_child(c)
+	var grid := GridContainer.new()
+	grid.name = "AlbumGrid"
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for a in slots:
+		if typeof(a) == TYPE_DICTIONARY:
+			grid.add_child(_album_tile(a, t))
+	body.add_child(grid)
+
+func _album_tile(a: Dictionary, t: Dictionary) -> Control:
+	var done := str(a.get("date", "")) != ""
+	var tile := PanelContainer.new()
+	tile.name = "Slot_" + str(a.get("id", ""))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.99, 0.95) if done else Color(0.95, 0.93, 0.94)
+	sb.set_corner_radius_all(12)
+	sb.border_color = Color(0.9, 0.8, 0.7) if done else Color(0.85, 0.82, 0.86)
+	sb.set_border_width_all(1)
+	for side in ["left", "right", "top", "bottom"]:
+		sb.set("content_margin_" + side, 4)
+	tile.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	tile.add_child(col)
+	var id := str(a.get("id", ""))
+	if done and has_photo(id):
+		var tex := TextureRect.new()
+		tex.name = "Photo"
+		var img := Image.load_from_file(ProjectSettings.globalize_path(photo_path(id)))
+		tex.texture = ImageTexture.create_from_image(img) if img != null else null
+		tex.custom_minimum_size = Vector2(84, 63)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		col.add_child(tex)
+	else:
+		var ic := HudIcon.make(str(a.get("icon", "heart")) if done else "lock", 44)
+		ic.custom_minimum_size = Vector2(84, 63)
+		ic.dim = not done
+		col.add_child(ic)
+	var l := _label(13)
+	l.text = str(a.get("titleEn" if english else "title", "")) if done else "???"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(84, 0)
+	col.add_child(l)
+	var s := _label(12)
+	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.custom_minimum_size = Vector2(84, 0)
+	s.add_theme_color_override("font_color", Color(RoomHud.INK, 0.6))
+	col.add_child(s)
+	return tile
+
+func _short_date(d: String) -> String:
+	var parts := d.split("-")
+	if parts.size() != 3:
+		return d
+	return ("%d/%d" % [int(parts[1]), int(parts[2])]) if english else ("%d/%d" % [int(parts[2]), int(parts[1])])
+
+func _render_sets(t: Dictionary) -> void:
+	title_label.text = t["sets_title"]
+	var sets: Array = presence.get("sets", [])
+	var reward := 40
+	for s in sets:
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		reward = int(s.get("reward", reward))
+		var row := VBoxContainer.new()
+		row.name = "Set_" + str(s.get("id", ""))
+		row.add_theme_constant_override("separation", 2)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		var ic := HudIcon.make("star" if bool(s.get("done", false)) else "box", 26)
+		head.add_child(ic)
+		var name := _label(18)
+		name.text = str(s.get("nameEn" if english else "name", ""))
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(name)
+		var cnt := _label(16)
+		cnt.text = t["set_done"] if bool(s.get("done", false)) else "%d/%d" % [int(s.get("owned", 0)), int(s.get("total", 0))]
+		head.add_child(cnt)
+		row.add_child(head)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(TEXT_W, 8)
+		bar.max_value = maxf(1.0, float(s.get("total", 1)))
+		bar.value = float(s.get("owned", 0))
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color(0.98, 0.72, 0.78) if not bool(s.get("done", false)) else Color(0.70, 0.86, 0.72)
+		fill.set_corner_radius_all(4)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.93, 0.9, 0.92)
+		bg.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("fill", fill)
+		bar.add_theme_stylebox_override("background", bg)
+		row.add_child(bar)
+		if not bool(s.get("done", false)):
+			var miss: Array = []
+			for it in s.get("items", []):
+				if typeof(it) == TYPE_DICTIONARY and not bool(it.get("owned", false)):
+					miss.append(str(it.get("name", "")))
+			var m := _label(14)
+			m.text = t["set_missing"] % ", ".join(miss)
+			m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			m.custom_minimum_size = Vector2(TEXT_W, 0)
+			m.add_theme_color_override("font_color", Color(RoomHud.INK, 0.65))
+			row.add_child(m)
+		body.add_child(row)
+	var hint := _label(14)
+	hint.text = t["sets_hint"] % reward
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(TEXT_W, 0)
+	body.add_child(hint)
+
+var last_walk_card := {}
+
+func _render_walk(t: Dictionary) -> void:
+	var w: Dictionary = presence.get("walk", {})
+	var sv: Dictionary = w.get("souvenir", {})
+	title_label.text = t["walk_title"]
+	var ic := HudIcon.make(str(sv.get("icon", "leaf")), 120)
+	ic.name = "Souvenir"
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(ic)
+	var l := _label(22)
+	l.text = t["walk_body"] % str(sv.get("nameEn" if english else "name", ""))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(TEXT_W, 0)
+	body.add_child(l)
+	var r := _label(26)
+	r.text = t["reward"] % int(w.get("reward", 0))
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	r.add_theme_color_override("font_color", Color(0.72, 0.5, 0.12))
+	body.add_child(r)
+	last_walk_card = {"souvenir": str(sv.get("id", "")), "reward": int(w.get("reward", 0))}
 
 func diary_days() -> Array:
 	var out: Array = []

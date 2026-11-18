@@ -44,6 +44,7 @@ var room_ambient: RoomAmbient = null # day/night tint + lamp glow
 var room_life: RoomLife = null # clock hands, shafts, curtain, taps
 var room_surround: RoomSurround = null # sky + garden island around the room
 var room_juice: RoomJuice = null     # place / buy / reward feedback (G3)
+var room_garland: RoomGarland
 var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
@@ -126,6 +127,12 @@ func _ready() -> void:
 	room_life.setup(room)
 	room_surround = RoomSurround.new()
 	room_surround.setup(self)
+	room_garland = RoomGarland.new()
+	room_garland.name = "RoomGarland"
+	room_garland.room = room
+	room_garland.ambient = room_ambient
+	room.add_child(room_garland)
+	room_garland.set_effects([])
 	room_juice = RoomJuice.new()
 	room_juice.name = "RoomJuice"
 	add_child(room_juice)
@@ -329,6 +336,17 @@ func _open_companion(which: String) -> void:
 	room_companion.open_card(which)
 
 ## A1: status chip countdown from AsaController.block_left_s (refreshed once a second).
+## C2: fairy lights for every completed themed set (presence.sets[].done -> effect).
+func apply_sets(sets: Array) -> void:
+	if room_garland == null:
+		return
+	var fx: Array = []
+	for s in sets:
+		if typeof(s) == TYPE_DICTIONARY and bool(s.get("done", false)):
+			fx.append(str(s.get("effect", "")))
+	room_garland.reduced_motion = reduced_motion
+	room_garland.set_effects(fx)
+
 func _refresh_status() -> void:
 	if room_hud == null or room == null:
 		return
@@ -336,6 +354,10 @@ func _refresh_status() -> void:
 	if ctl == null:
 		return
 	var anim: String = ctl.asa.sheet_state() if ctl.asa != null else "idle"
+	if room_companion != null and ctl.away:
+		room_hud.set_status(room_companion.walk_status())
+		room_hud.set_time_left(-1, false)
+		return
 	room_hud.set_status(RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en")))
 	room_hud.set_time_left(ctl.block_minutes_left(), str(ctl.schedule_slot) == "WORK" and anim == "work")
 

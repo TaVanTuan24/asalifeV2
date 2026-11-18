@@ -126,6 +126,16 @@ const POOLS := {
 	"use_new": [
 		["use_new_1", "Để mình thử liền nha!", "Let me try it right away!"],
 	],
+	"set_done": [
+		["set_done_1", "Đủ bộ %s rồi! Phòng mình lung linh quá.", "The %s set is complete! The room is sparkling."],
+	],
+	"walk_out": [
+		["walk_out_1", "Bạn xong việc rồi! Mình đi dạo một vòng nha.", "You finished something! I'll go for a little walk."],
+	],
+	"walk_back": [
+		["walk_back_1", "Mình về rồi nè, có quà cho bạn!", "I'm back, I brought you something!"],
+		["walk_back_2", "Đi dạo vui ghê, nhặt được món này cho bạn.", "Such a nice walk, I found this for you."],
+	],
 	"streak": [
 		["streak_1", "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.", "We've met every day lately, I love it."],
 	],

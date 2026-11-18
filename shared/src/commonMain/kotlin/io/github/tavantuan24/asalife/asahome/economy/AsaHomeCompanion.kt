@@ -145,6 +145,8 @@ object AsaHomeCompanion {
         val welcomeBack: Boolean = false,
         /** Friendship level reached by the end of that day (level 4 unlocks personal diary notes). */
         val bondNow: Int = 1,
+        val walkSouvenir: AsaHomePhase2.Souvenir? = null,
+        val setsDone: List<AsaHomePhase2.ThemeSet> = emptyList(),
     )
 
     /** Bond 4 "Nhật ký của Asa có thêm tâm sự": one small confidence per written day, stable by date. */
@@ -172,6 +174,10 @@ object AsaHomeCompanion {
         }
         if (f.boughtFurniture > 0) add(DiaryLine("Nhà có thêm ${f.boughtFurniture} món đồ mới.", "${f.boughtFurniture} new things for the home."))
         if (f.placed) add(DiaryLine("Bạn sắp xếp lại phòng cho mình.", "You rearranged the room for me."))
+        f.walkSouvenir?.let { sv ->
+            add(DiaryLine("Mình đi dạo về, mang theo ${sv.name}.", "I went for a walk and brought back ${sv.nameEn}."))
+        }
+        for (st in f.setsDone) add(DiaryLine("Nhà mình đã đủ bộ \"${st.name}\".", "Our home has the full \"${st.nameEn}\" set."))
         f.bondLevel?.let { lv ->
             val b = BOND_LEVELS.firstOrNull { it.level == lv }
             if (b != null) add(DiaryLine("Tụi mình đã thành \"${b.name}\".", "We became \"${b.nameEn}\"."))

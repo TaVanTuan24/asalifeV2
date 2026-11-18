@@ -103,6 +103,10 @@ func tick(delta: float) -> void:
 		return
 	clock += delta
 	asa.tick(delta)
+	_tick_walk()
+	if away:
+		_flush_state()
+		return
 	_tick_block(delta)
 	_tick_routine(delta)
 	_tick_tea(delta)
@@ -279,6 +283,71 @@ func _tick_idle(delta: float) -> void:
 			return
 	asa._set_facing(AsaFacing.rotate(asa.facing, 1 if rng.randf() < 0.5 else -1))
 
+
+# ---------------------------------------------------------------- Phase 2 walk (C4 + R4)
+
+## Kotlin says Asa is out for a walk (the first AsaLife task of the day). She walks to the door and
+## disappears with the existing walk clip; when Kotlin says she is back she steps in from the door.
+var away := false
+var walk_phase := ""                  # "", leaving, out, returning
+var walks_out := 0
+var walks_back := 0
+
+func door_tile() -> Vector2i:
+	var doors: Array = room.door_tiles() if room != null else []
+	if not doors.is_empty():
+		return doors[0]
+	return Vector2i(0, 0)
+
+func go_out(instant := false) -> void:
+	if away or asa == null:
+		return
+	away = true
+	walks_out += 1
+	_tea_goal = Vector2i(-1, -1)
+	if speech != null:
+		speech.clear()
+	if emote != null:
+		emote.clear()
+	if instant or reduced_motion or edit_mode:
+		asa.walk_to(asa.tile)   # ends any pose
+		asa.visible = false
+		walk_phase = "out"
+		return
+	say_pool("walk_out")
+	asa.walk_to(door_tile())
+	walk_phase = "leaving"
+
+func come_back(instant := false) -> void:
+	if not away or asa == null:
+		return
+	away = false
+	walks_back += 1
+	var d := door_tile()
+	asa.walk_to(asa.tile)
+	asa.place_at(d, "S")
+	asa.visible = true
+	_greeted = true   # the souvenir moment replaces the greeting
+	_user_override_t = USER_OVERRIDE   # the schedule routine waits until the souvenir moment is over
+	if instant or reduced_motion:
+		walk_phase = ""
+		return
+	var inside := Vector2i(clampi(d.x + 2, 0, room.size.x - 1), clampi(d.y, 0, room.size.y - 1)) if room != null else d
+	asa.walk_to(inside)
+	walk_phase = "returning"
+
+func _tick_walk() -> void:
+	match walk_phase:
+		"leaving":
+			if asa.mode != AsaCharacter.Mode.WALK:
+				asa.visible = false
+				walk_phase = "out"
+		"returning":
+			if asa.mode != AsaCharacter.Mode.WALK:
+				walk_phase = ""
+				asa.play_oneshot("wave") or asa.play_oneshot("react")
+				if emote != null:
+					emote.pop("heart")
 
 # ---------------------------------------------------------------- P6 tea (approved t277u)
 
@@ -479,7 +548,7 @@ func set_schedule(slot: String, hour: int = -1) -> void:
 	_try_routine(true)
 
 func _asa_hit(vp: Vector2) -> bool:
-	return asa != null and vp != Vector2.ZERO and asa.hits(vp)
+	return asa != null and not away and vp != Vector2.ZERO and asa.hits(vp)
 
 func _on_asa_tapped() -> void:
 	_idle_t = 0.0
@@ -498,7 +567,7 @@ func _on_asa_tapped() -> void:
 	_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
 
 func maybe_greet() -> void:
-	if _greeted or edit_mode or paused or speech == null or asa == null:
+	if _greeted or edit_mode or paused or speech == null or asa == null or away:
 		return
 	if main != null and main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
 		return

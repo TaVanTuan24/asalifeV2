@@ -95,6 +95,9 @@ class AsaHomeDailyRewards(
         // Wishes before bond (a fulfilled wish adds bond points), then bond milestones.
         val wishesNow = evaluateWishes(userId, date, talkDone)
         val bondUp = claimBondLevels(userId)
+        val walk = walkOf(userId, date)
+        val owned = ownedFurniture(userId)
+        val setsNow = evaluateSets(userId, owned)
         val led = ledger(userId)
         val unlockedNow = unlockAchievements(userId, date) + justAchievements
         val achievements = ACHIEVEMENTS.map { def ->
@@ -120,7 +123,10 @@ class AsaHomeDailyRewards(
                 unlockedNow.sumOf { achReward(it) } +
                 wishesNow.count { it.justDone } * AsaHomePrices.WISH_REWARD +
                 bondUp.sumOf { lv -> AsaHomeCompanion.BOND_LEVELS.first { it.level == lv }.reward } +
-                (if (justWelcome) AsaHomePrices.WELCOME_BACK else 0L)
+                (if (justWelcome) AsaHomePrices.WELCOME_BACK else 0L) +
+                (if (walk.justBack) walk.reward else 0L) +
+                setsNow.count { it.justDone } * AsaHomePrices.SET_COMPLETE
+        val albumDates = AsaHomePhase2.albumDates(led.visits, led.gifts.keys, led.wishes.keys, led.walks.keys, led.welcome, led.bondLevels, led.sets)
         return AsaHomePresence(
             date = date,
             gift = AsaHomeGift(giftAmount, claimedToday = giftDone, justClaimed = justGift, rarity = AsaHomeCompanion.giftRarity(giftAmount)),
@@ -149,7 +155,58 @@ class AsaHomeDailyRewards(
             streak = AsaHomeStreak(streak.days, streak.daysAway, justWelcome, if (justWelcome) AsaHomePrices.WELCOME_BACK else 0L),
             lifeDoneToday = led.lifeDone[localToday] ?: 0,
             diary = diaryOf(led, localToday),
+            walk = walk,
+            sets = setsNow,
+            album = AsaHomePhase2.ALBUM.map { s -> AsaHomeAlbumEntry(s, albumDates[s.id]?.toString()) },
+            featured = featuredOf(userId, date, owned),
         )
+    }
+
+    // ------------------------------------------------------------------ phase 2 helpers
+
+    /** C4 + R4: today's first AsaLife task sends Asa out; after WALK_MINUTES she is back with a souvenir. */
+    private suspend fun walkOf(userId: String, date: String): AsaHomeWalk {
+        val snap = time.snapshot()
+        val firstLife = database.walletDao().history(userId)
+            .filter { it.type == REWARD_TYPE && it.sourceType == QUEST_SOURCE && it.localDate == date }
+            .minOfOrNull { it.createdAt }
+        val (state, minutes) = AsaHomePhase2.walkState(firstLife, snap.instant.toEpochMilliseconds())
+        val souvenir = AsaHomePhase2.souvenir(userId, date)
+        var just = false
+        if (state == AsaHomePhase2.WalkState.BACK) {
+            just = claim(userId, Keys.walk(userId, date), AsaHomePrices.WALK_SOUVENIR, "walk_${souvenir.id}")
+        }
+        return AsaHomeWalk(state.name.lowercase(), minutes, souvenir, AsaHomePrices.WALK_SOUVENIR, justBack = just)
+    }
+
+    /** Furniture ids the user owns (placed or stored). */
+    private suspend fun ownedFurniture(userId: String): Set<String> {
+        val out = furniture.inventory(userId).filter { it.quantity > 0L }.map { it.furnitureId }.toMutableSet()
+        for (h in home.ownedHouses(userId)) furniture.placements(userId, h.houseId).forEach { out += it.furnitureId }
+        return out
+    }
+
+    /** C2 + P3: set progress; a set completed for the first time grants its bonus once. */
+    private suspend fun evaluateSets(userId: String, owned: Set<String>): List<AsaHomeSetProgress> =
+        AsaHomePhase2.SETS.map { s ->
+            val have = s.items.filter { it in owned }
+            val done = have.size == s.items.size
+            val already = has(Keys.set(userId, s.id))
+            val just = done && !already && claim(userId, Keys.set(userId, s.id), AsaHomePrices.SET_COMPLETE, "set_${s.id}")
+            AsaHomeSetProgress(
+                set = s,
+                items = s.items.map { id -> Triple(id, catalog.furniture(id)?.name ?: id, id in owned) },
+                done = done || already,
+                justDone = just,
+                reward = AsaHomePrices.SET_COMPLETE,
+            )
+        }
+
+    /** P4: four stable picks for today among what the user can buy and does not own yet. */
+    private suspend fun featuredOf(userId: String, date: String, owned: Set<String>): List<String> {
+        val tier = home.ownedHouses(userId).maxOfOrNull { catalog.houses.firstOrNull { h -> h.id == it.houseId }?.tier ?: 0 } ?: 0
+        val buyable = catalog.furniture.filter { it.price > 0L && it.requiresProjectId == null && it.minHouseTier <= tier }.map { it.id }
+        return AsaHomePhase2.featured(userId, date, buyable, owned)
     }
 
     // ------------------------------------------------------------------ phase 1 helpers
@@ -165,6 +222,8 @@ class AsaHomeDailyRewards(
         val welcome: Set<LocalDate>,
         val lifeDone: Map<LocalDate, Int>,
         val furnitureBought: Map<LocalDate, Int>,
+        val walks: Map<LocalDate, String> = emptyMap(),
+        val sets: Map<String, LocalDate> = emptyMap(),
     )
 
     private suspend fun ledger(userId: String): Ledger {
@@ -179,6 +238,8 @@ class AsaHomeDailyRewards(
         val welcome = mutableSetOf<LocalDate>()
         val life = mutableMapOf<LocalDate, Int>()
         val bought = mutableMapOf<LocalDate, Int>()
+        val walks = mutableMapOf<LocalDate, String>()
+        val sets = mutableMapOf<String, LocalDate>()
         val taskPrefix = "asahome:daily_task:$userId:"
         for (r in rows) {
             val key = r.idempotencyKey
@@ -206,11 +267,16 @@ class AsaHomeDailyRewards(
                 }
                 key.startsWith("asahome:bond:$userId:") -> key.substringAfterLast(':').toIntOrNull()?.let { bond[it] = rowDate }
                 key.startsWith("asahome:welcome_back:$userId:") -> welcome += rowDate
+                key.startsWith("asahome:walk:$userId:") -> {
+                    val d = runCatching { LocalDate.parse(key.substringAfterLast(':')) }.getOrNull() ?: rowDate
+                    walks[d] = r.sourceId?.removePrefix("walk_") ?: ""
+                }
+                key.startsWith("asahome:set:$userId:") -> sets[key.substringAfterLast(':')] = rowDate
                 r.type == REWARD_TYPE && r.sourceType == QUEST_SOURCE -> life[rowDate] = (life[rowDate] ?: 0) + 1
                 r.sourceType == FURNITURE_SOURCE && r.amountSigned < 0L -> bought[rowDate] = (bought[rowDate] ?: 0) + 1
             }
         }
-        return Ledger(visits, talks, places, gifts, wishes, bond, welcome, life, bought)
+        return Ledger(visits, talks, places, gifts, wishes, bond, welcome, life, bought, walks, sets)
     }
 
     private fun bondPointsOf(l: Ledger): Int =
@@ -278,6 +344,8 @@ class AsaHomeDailyRewards(
                 bondLevel = l.bondLevels.filterValues { it == d }.keys.maxOrNull(),
                 welcomeBack = d in l.welcome,
                 bondNow = l.bondLevels.filterValues { it <= d }.keys.maxOrNull() ?: 1,
+                walkSouvenir = l.walks[d]?.let { AsaHomePhase2.souvenirById(it) },
+                setsDone = l.sets.filterValues { it == d }.keys.mapNotNull { AsaHomePhase2.set(it) },
             )
             val lines = AsaHomeCompanion.diaryLines(facts)
             if (lines.isNotEmpty()) out += AsaHomeDiaryDay(d.toString(), lines)
@@ -449,6 +517,8 @@ class AsaHomeDailyRewards(
         fun wish(userId: String, date: String, id: String) = "asahome:wish:$userId:$date:$id"
         fun bond(userId: String, level: Int) = "asahome:bond:$userId:$level"
         fun welcomeBack(userId: String, date: String) = "asahome:welcome_back:$userId:$date"
+        fun walk(userId: String, date: String) = "asahome:walk:$userId:$date"
+        fun set(userId: String, setId: String) = "asahome:set:$userId:$setId"
     }
 }
 
@@ -475,6 +545,23 @@ data class AsaHomeBond(
     val unlockedNow: String?,
 )
 data class AsaHomeStreak(val days: Int, val daysAway: Int, val welcomeBack: Boolean, val welcomeAmount: Long)
+data class AsaHomeWalk(
+    val state: String,          // none | away | back
+    val minutesLeft: Int,
+    val souvenir: AsaHomePhase2.Souvenir,
+    val reward: Long,
+    val justBack: Boolean,
+)
+data class AsaHomeSetProgress(
+    val set: AsaHomePhase2.ThemeSet,
+    val items: List<Triple<String, String, Boolean>>,  // furnitureId, name, owned
+    val done: Boolean,
+    val justDone: Boolean,
+    val reward: Long,
+) {
+    val owned: Int get() = items.count { it.third }
+}
+data class AsaHomeAlbumEntry(val slot: AsaHomePhase2.AlbumSlot, val date: String?)
 data class AsaHomeDiaryDay(val date: String, val lines: List<AsaHomeCompanion.DiaryLine>)
 data class AsaHomeDailyTask(
     val id: String,
@@ -507,10 +594,15 @@ data class AsaHomePresence(
     val streak: AsaHomeStreak? = null,
     val lifeDoneToday: Int = 0,
     val diary: List<AsaHomeDiaryDay> = emptyList(),
+    val walk: AsaHomeWalk? = null,
+    val sets: List<AsaHomeSetProgress> = emptyList(),
+    val album: List<AsaHomeAlbumEntry> = emptyList(),
+    val featured: List<String> = emptyList(),
 ) {
     fun hasNews(): Boolean = gift.justClaimed || coinsGranted > 0L ||
         tasks.any { it.justCompleted } || achievements.any { it.justUnlocked } ||
-        wishes.any { it.justDone } || bond?.justLeveled != null || streak?.welcomeBack == true
+        wishes.any { it.justDone } || bond?.justLeveled != null || streak?.welcomeBack == true ||
+        walk?.justBack == true || sets.any { it.justDone }
 
     fun toJson(): JsonObject = buildJsonObject {
         put("date", date)
@@ -644,6 +736,73 @@ data class AsaHomePresence(
                 }
             },
         )
+        walk?.let { w ->
+            put(
+                "walk",
+                buildJsonObject {
+                    put("state", w.state)
+                    put("minutesLeft", w.minutesLeft)
+                    put("reward", w.reward)
+                    put("justBack", w.justBack)
+                    put(
+                        "souvenir",
+                        buildJsonObject {
+                            put("id", w.souvenir.id)
+                            put("name", w.souvenir.name)
+                            put("nameEn", w.souvenir.nameEn)
+                            put("icon", w.souvenir.icon)
+                        },
+                    )
+                },
+            )
+        }
+        put(
+            "sets",
+            buildJsonArray {
+                sets.forEach { s ->
+                    add(
+                        buildJsonObject {
+                            put("id", s.set.id)
+                            put("name", s.set.name)
+                            put("nameEn", s.set.nameEn)
+                            put("effect", s.set.effect)
+                            put("owned", s.owned)
+                            put("total", s.items.size)
+                            put("done", s.done)
+                            put("justDone", s.justDone)
+                            put("reward", s.reward)
+                            put(
+                                "items",
+                                buildJsonArray {
+                                    s.items.forEach { (id, name, own) ->
+                                        add(buildJsonObject { put("id", id); put("name", name); put("owned", own) })
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "album",
+            buildJsonArray {
+                album.forEach { a ->
+                    add(
+                        buildJsonObject {
+                            put("id", a.slot.id)
+                            put("title", a.slot.title)
+                            put("titleEn", a.slot.titleEn)
+                            put("hint", a.slot.hint)
+                            put("hintEn", a.slot.hintEn)
+                            put("icon", a.slot.icon)
+                            a.date?.let { put("date", it) }
+                        },
+                    )
+                }
+            },
+        )
+        put("featured", buildJsonArray { featured.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("coinsGranted", coinsGranted)
     }
 

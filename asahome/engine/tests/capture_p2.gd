@@ -70,6 +70,69 @@ func _asa_screen(main) -> Vector2:
 func _extra(main) -> void:
 	if _want("tea"):
 		await _tea(main)
+	if _want("p2"):
+		await _p2(main)
+
+func _p2(main) -> void:
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	var comp = main.room_companion
+	comp.close()
+	comp._queue.clear()
+	ctl.idle_enabled = false
+	# a moment photo for the album (on-device user://album)
+	ctl.asa.place_at(Vector2i(3, 4), "S")
+	await _wait(0.6)
+	comp.take_photo("first_day")
+	comp.take_photo("bond_3")
+	# Asa leaves for a walk after the first AsaLife task
+	_msg(main, "host.presence", fx.p2("away", 60))
+	await _wait(1.4)
+	await _shot("walk_leaving")
+	await _wait(6.0)
+	main._refresh_status()
+	await _shot("walk_away")
+	# back with a souvenir
+	_msg(main, "host.presence", fx.p2("back", 0, true))
+	await _wait(1.2)
+	await _shot("walk_return")
+	for i in 600:
+		await process_frame
+		if comp.mode == "walk":
+			break
+	await _wait(0.8)
+	await _shot("walk_souvenir")
+	comp.close()
+	comp._queue.clear()
+	# album + sets tabs
+	comp.open_card("diary")
+	comp.switch_tab("album")
+	await _wait(0.4)
+	await _shot("album")
+	comp.switch_tab("sets")
+	await _wait(0.4)
+	await _shot("sets")
+	comp.close()
+	# set complete -> fairy lights, at night
+	await _load(main, 21, "NIGHT", "EVENING", fx.p2("none", 0, false, true))
+	ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	await _wait(3.0)
+	main.room_companion.close()
+	await _shot("garland_night")
+	# today's picks in the shop
+	var items: Array = main.room_shop._items
+	var ids: Array = []
+	for it in items:
+		if typeof(it) == TYPE_DICTIONARY and int(it.get("owned", 0)) == 0 and bool(it.get("unlocked", true)):
+			ids.append(str(it.get("furnitureId", "")))
+	var fp := fx.p2("none", 0, false, true)
+	fp["featured"] = ids.slice(0, 4)
+	_msg(main, "host.presence", fp)
+	await _wait(0.3)
+	main.room_shop.open()
+	await _wait(0.6)
+	await _shot("shop_today")
+	main.room_shop.close()
 
 func _tea(main) -> void:
 	var ctl = main.room.asa_layer.get_node("AsaController")

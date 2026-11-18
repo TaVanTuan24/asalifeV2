@@ -28,6 +28,7 @@ const VI := {
 	"invalid_item": "Không mua được món này",
 	"invalid_operation": "Không mua được, thử lại",
 	"house_not_owned": "Chưa mở khóa",
+	"today": "Hôm nay",
 }
 const EN := {
 	"title": "Shop", "inv_title": "Inventory", "close": "Close", "buy": "Buy", "place": "Place",
@@ -41,7 +42,7 @@ const EN := {
 	"empty_owned": "You don't own anything in this category yet.",
 	"empty_inv": "Inventory is empty. Visit the shop to buy something.",
 	"place_hint": "Choose a spot in the room",
-	"bought": "Bought — place it in the room",
+	"bought": "Bought, place it in the room",
 	"insufficient_funds": "Not enough coins",
 	"tier_too_low": "Needs a larger house",
 	"needs_project": "Locked",
@@ -50,6 +51,7 @@ const EN := {
 	"invalid_item": "Can't buy this",
 	"invalid_operation": "Can't buy, try again",
 	"house_not_owned": "Locked",
+	"today": "Today",
 }
 const CAT_VI := {
 	"BED": "Giường", "SEATING": "Ghế", "TABLE": "Bàn", "STORAGE": "Tủ",
@@ -87,6 +89,20 @@ var _open := false
 var _assets = null      # AssetCatalog, optional thumbnails
 var _toast_t := 0.0
 var _layout: ScreenLayout = null
+var featured: Array = []   # P4: today's picks (presence.featured), shown first with a "Hôm nay" tag
+
+func set_featured(ids: Array) -> void:
+	var clean: Array = []
+	for x in ids:
+		clean.append(str(x))
+	if clean == featured:
+		return
+	featured = clean
+	if _open:
+		_rebuild()
+
+func is_featured(it: Dictionary) -> bool:
+	return _mode == "shop" and str(it.get("furnitureId", "")) in featured
 
 func _ready() -> void:
 	layer = 13
@@ -388,6 +404,10 @@ func _rebuild() -> void:
 		rows.sort_custom(func(a, b): return int(a.get("price", 0)) < int(b.get("price", 0)))
 	elif _sort == "price_desc":
 		rows.sort_custom(func(a, b): return int(a.get("price", 0)) > int(b.get("price", 0)))
+	if _mode == "shop" and _sort == "" and not featured.is_empty():
+		var top: Array = rows.filter(func(r): return is_featured(r))
+		top.sort_custom(func(a, b): return featured.find(str(a.get("furnitureId", ""))) < featured.find(str(b.get("furnitureId", ""))))
+		rows = top + rows.filter(func(r): return not is_featured(r))
 	for it in rows:
 		list.add_child(_item_row(it))
 	empty_label.visible = rows.is_empty()
@@ -451,6 +471,8 @@ func _item_row(it: Dictionary) -> Control:
 		bg.bg_color = Color(0.98, 0.93, 0.93, 0.94)
 	elif owned > 0:
 		bg.bg_color = Color(0.93, 0.96, 0.93, 0.95)
+	elif is_featured(it):
+		bg.bg_color = Color(1.0, 0.95, 0.82, 0.97)
 	else:
 		bg.bg_color = Color(1, 1, 1, 0.88)
 	bg.set_corner_radius_all(16)
@@ -468,6 +490,9 @@ func _item_row(it: Dictionary) -> Control:
 	h.add_child(info)
 	var name_l := Label.new()
 	name_l.text = str(it.get("name", it.get("furnitureId", "")))
+	if is_featured(it):
+		name_l.text = "★ %s · %s" % [_texts["today"], name_l.text]
+	row.name = "Item_" + str(it.get("furnitureId", ""))
 	name_l.add_theme_font_size_override("font_size", 22)
 	name_l.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -182,6 +182,8 @@ class AsaHomeHostSession(
             "BUY_FURNITURE" -> buyFurnitureEvent(payload)
             // Phase 1 gift box (R1): Kotlin rolls and grants; the engine only animates the result.
             "OPEN_GIFT" -> listOfNotNull(dailyRewards?.openGift(userId())?.let { presenceMessage(it) })
+            // Phase 2 walk (C4): the engine's "back in N minutes" countdown ran out; Kotlin decides and grants.
+            "WALK_CHECK" -> listOfNotNull(dailyRewards?.snapshot(userId())?.let { presenceMessage(it) })
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
