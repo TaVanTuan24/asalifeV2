@@ -318,7 +318,7 @@ private fun ScheduleSample(state: ScheduleUiState = defaultSchedule()) {
     ScheduleScreen(
         state = state,
         onBack = {},
-        onBeginAdd = {},
+        onBeginAdd = { _, _, _ -> },
         onBeginEdit = {},
         onEdit = {},
         onDismissEditor = {},

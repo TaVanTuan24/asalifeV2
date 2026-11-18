@@ -22,6 +22,8 @@ import io.github.tavantuan24.asalife.data.local.entity.AlarmEntity
 import io.github.tavantuan24.asalife.data.local.entity.ScheduleRuleEntity
 import io.github.tavantuan24.asalife.domain.alarm.AlarmLimits
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -32,6 +34,13 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4IdleUntil(tag: String) {
     if (!wp4Appears(tag, 20_000L)) error("Timed out waiting for " + tag)
+}
+
+/** Rows below the grid are lazy, so scroll the schedule list until the tagged row exists. */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ScrollScheduleTo(tag: String) {
+    wp4IdleUntil("schedule_list")
+    onNodeWithTag("schedule_list").performScrollToNode(androidx.compose.ui.test.hasTestTag(tag))
+    wp4IdleUntil(tag)
 }
 
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Appears(tag: String, timeoutMs: Long): Boolean {

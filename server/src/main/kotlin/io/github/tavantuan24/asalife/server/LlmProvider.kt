@@ -23,7 +23,7 @@ data class LlmTurn(
 )
 
 interface LlmProvider {
-    suspend fun complete(messages: List<LlmTurn>): String
+    suspend fun complete(messages: List<LlmTurn>, maxTokens: Int = OpenAiCompatibleClient.MAX_COMPLETION_TOKENS): String
 }
 
 class ProviderUnconfigured : Exception("provider_unconfigured")
@@ -36,14 +36,14 @@ class OpenAiCompatibleClient(
     private val model: String,
     private val apiKey: String,
 ) : LlmProvider {
-    override suspend fun complete(messages: List<LlmTurn>): String {
+    override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         if (apiKey.isBlank()) throw ProviderUnconfigured()
         val root = baseUrl.trim().trimEnd('/')
         val response = try {
             http.post("$root/chat/completions") {
                 header(HttpHeaders.Authorization, "Bearer $apiKey")
                 contentType(ContentType.Application.Json)
-                setBody(completionRequest(model, messages))
+                setBody(completionRequest(model, messages, maxTokens))
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -87,16 +87,16 @@ class OpenAiCompatibleClient(
     }
 }
 
-private fun completionRequest(model: String, messages: List<LlmTurn>): CompletionRequest =
+private fun completionRequest(model: String, messages: List<LlmTurn>, maxTokens: Int): CompletionRequest =
     CompletionRequest(
         model = model,
         messages = messages.map { CompletionMessage(it.role, it.content) },
         stream = false,
-        maxTokens = OpenAiCompatibleClient.MAX_COMPLETION_TOKENS,
+        maxTokens = maxTokens,
     )
 
 internal fun completionRequestJson(model: String, messages: List<LlmTurn>): String =
-    Json.encodeToString(completionRequest(model, messages))
+    Json.encodeToString(completionRequest(model, messages, OpenAiCompatibleClient.MAX_COMPLETION_TOKENS))
 
 @Serializable
 private data class CompletionRequest(

@@ -9,6 +9,9 @@ import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
+import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_PHRASE_MAX
+import io.github.tavantuan24.asalife.domain.schedule.formatMinute
+import kotlinx.datetime.toLocalDateTime
 import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_TITLE_MAX
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
@@ -79,10 +82,11 @@ data class ScheduleUiState(
     val saving: Boolean = false,
     val deleting: Boolean = false,
     val interpretationAvailable: Boolean = false,
-    val addMethodsOpen: Boolean = false,
     val phraseConsentOpen: Boolean = false,
     val replaceConfirmationOpen: Boolean = false,
     val preferenceWarning: Boolean = false,
+    /** Minute of day when the screen opened, used to scroll the grid to now. */
+    val nowMinute: Int? = null,
 )
 
 class ScheduleViewModel(
@@ -127,6 +131,7 @@ class ScheduleViewModel(
         }
     }
 
+    // shortcut: Day/Week view left in the VM after the grid replaced it; drop with the stored preference in a settings cleanup.
     fun setView(view: ScheduleView) {
         savedStateHandle[KEY_VIEW] = view.name
         _state.update { it.copy(view = view) }
@@ -166,29 +171,24 @@ class ScheduleViewModel(
         _state.update { it.copy(selectedDay = day) }
     }
 
-    fun showAddMethods() {
-        _state.update { it.copy(addMethodsOpen = true, message = null) }
-    }
-
-    fun closeAddMethods() {
-        invalidateNetwork()
-        _state.update { it.copy(addMethodsOpen = false, asking = false) }
-    }
-
-    fun openPhraseComposer() {
-        if (!_state.value.interpretationAvailable) return
-        _state.update { it.copy(addMethodsOpen = false, sheetOpen = true, phraseConsentOpen = false, message = null) }
-    }
-
-    fun beginAdd() {
+    fun beginAdd(day: ScheduleWeekday? = null, startMinute: Int? = null, endMinute: Int? = null) {
         if (editorBusy()) return
         invalidateNetwork()
-        val editor = ScheduleEditor(id = ChatIds.new(), creating = true)
+        val blank = ScheduleEditor(id = ChatIds.new(), creating = true)
+        val editor = if (day == null || startMinute == null || endMinute == null) {
+            blank
+        } else {
+            ScheduleEditor(
+                id = blank.id,
+                weekdaysMask = day.bit,
+                start = formatMinute(startMinute),
+                end = formatMinute(endMinute),
+            )
+        }
         persistEditor(editor)
         _state.update {
             it.copy(
                 editor = editor,
-                addMethodsOpen = false,
                 sheetOpen = false,
                 phraseConsentOpen = false,
                 preview = null,
@@ -209,12 +209,12 @@ class ScheduleViewModel(
             legacyDate = rule.localDate,
             originalStart = rule.startMinute,
             originalEnd = rule.endMinute,
-            start = io.github.tavantuan24.asalife.domain.schedule.formatMinute(rule.startMinute),
-            end = io.github.tavantuan24.asalife.domain.schedule.formatMinute(rule.endMinute),
+            start = formatMinute(rule.startMinute),
+            end = formatMinute(rule.endMinute),
             creating = false,
         )
         persistEditor(editor)
-        _state.update { it.copy(editor = editor, message = null, addMethodsOpen = false) }
+        _state.update { it.copy(editor = editor, message = null) }
     }
 
     fun edit(editor: ScheduleEditor) {
@@ -339,11 +339,8 @@ class ScheduleViewModel(
     }
 
     fun openAi() {
-        if (!_state.value.interpretationAvailable) {
-            _state.update { it.copy(addMethodsOpen = true, message = null) }
-            return
-        }
-        _state.update { it.copy(sheetOpen = true, addMethodsOpen = false, message = null, asking = false) }
+        if (!_state.value.interpretationAvailable) return
+        _state.update { it.copy(sheetOpen = true, message = null, asking = false) }
     }
 
     fun closeAi() {
@@ -353,7 +350,7 @@ class ScheduleViewModel(
 
     fun setPhrase(value: String) {
         invalidateNetwork()
-        val phrase = value.take(500)
+        val phrase = value.take(SCHEDULE_PHRASE_MAX)
         savedStateHandle[KEY_PHRASE] = phrase
         _state.update { it.copy(phrase = phrase, message = null, phraseConsentOpen = false, asking = false) }
     }
@@ -397,7 +394,6 @@ class ScheduleViewModel(
                     it.copy(
                         asking = false,
                         sheetOpen = false,
-                        addMethodsOpen = false,
                         preview = SchedulePreview(
                             events = outcome.events,
                             conflicts = conflictingIds(it.rules, outcome.events),
@@ -657,7 +653,9 @@ class ScheduleViewModel(
     private fun initialState(interpretationAvailable: Boolean): ScheduleUiState {
         val follow = savedStateHandle.get<Boolean>(KEY_FOLLOW)
         val savedDay = savedStateHandle.get<String>(KEY_DAY)?.let { runCatching { ScheduleWeekday.valueOf(it) }.getOrNull() }
-        val today = scheduleDayFor(time.snapshot().localDate)
+        val snapshot = time.snapshot()
+        val today = scheduleDayFor(snapshot.localDate)
+        val clock = snapshot.instant.toLocalDateTime(snapshot.zone)
         val day = if (follow == false && savedDay != null) savedDay else today
         val view = savedStateHandle.get<String>(KEY_VIEW)?.let { runCatching { ScheduleView.valueOf(it) }.getOrNull() } ?: ScheduleView.Day
         if (follow != false) savedStateHandle[KEY_DAY] = day.name
@@ -667,6 +665,7 @@ class ScheduleViewModel(
             view = view,
             selectedDay = day,
             interpretationAvailable = interpretationAvailable,
+            nowMinute = clock.hour * 60 + clock.minute,
         )
     }
 
