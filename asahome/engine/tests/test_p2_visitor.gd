@@ -43,7 +43,7 @@ func run(t) -> void:
 	_run(v, 0.2)
 	t.check(v.phase == "in" and v.visible and v.visits == 1, "day: the bird flies in")
 	_run(v, RoomVisitor.FLY_TIME + 0.1)
-	t.check(v.phase == "stay" and v.pos.distance_to(v.landing()) < 0.5, "lands on the grass")
+	t.check(v.phase == "stay" and v.pos.distance_to(v.landing()) < 11.5, "lands on the grass (%s %.1f)" % [v.phase, v.pos.distance_to(v.landing())])  # one hop (10 px along the slope, 11.2 px) may already start in the extra 0.1 s
 	t.check(ctl.last_line_id.begins_with("visitor_bird"), "Asa notices it (%s)" % ctl.last_line_id)
 	_run(v, 3.0)
 	t.check(absf(v.pos.x - v.landing().x) <= 30.5, "hops stay near the landing spot")
@@ -51,7 +51,10 @@ func run(t) -> void:
 	t.check(v.phase == "out" or v.phase == "idle", "leaves on its own after a short stay")
 	_run(v, RoomVisitor.FLY_TIME + 0.2)
 	t.check(v.phase == "idle" and not v.visible, "gone again")
-	t.check(v._wait >= RoomVisitor.GAP.x - 3.0 and v._wait <= RoomVisitor.GAP.y, "next visit 3-5 min later")
+	# the stay is random (STAY.x..STAY.y) and the run above always covers the longest one,
+	# so the idle countdown may already have ticked up to (STAY.y - STAY.x) + 3.4 s
+	var slack := RoomVisitor.STAY.y - RoomVisitor.STAY.x + 4.0
+	t.check(v._wait >= RoomVisitor.GAP.x - slack and v._wait <= RoomVisitor.GAP.y, "next visit 3-5 min later (%.1f)" % v._wait)
 	# night: never comes; dusk is fine
 	v.lighting = "NIGHT"
 	t.check(not v.allowed(), "no bird at night")
