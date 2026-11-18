@@ -305,7 +305,7 @@ fun AppNavGraph(
                     onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
-                    onChatRequestOnline = chatViewModel::requestOnline,
+                    onChatRequestOnline = { chatViewModel.requestOnline(sendAfterConsent = true) },
                     onChatUseOffline = chatViewModel::useOffline,
                     chatLaunchToken = chatLaunch?.token ?: 0L,
                     onChatLaunch = {
@@ -423,7 +423,9 @@ fun AppNavGraph(
                 val chatSettingsCallbacks = SettingsChatCallbacks(
                     onAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
                     onDelete = { chatViewModel?.deleteHistory() },
-                    onOnline = { on -> if (on) chatViewModel?.requestOnline() else chatViewModel?.useOffline() },
+                    onOnline = { on ->
+                        if (on) chatViewModel?.requestOnline(sendAfterConsent = false) else chatViewModel?.useOffline()
+                    },
                     onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
                 )
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
@@ -443,7 +445,7 @@ fun AppNavGraph(
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
-                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         appVersion = container.appVersion,
                         ami = amiState,
@@ -494,7 +496,7 @@ fun AppNavGraph(
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
-                        onChatAcceptConsent = { chatViewModel?.acceptPrivacy() },
+                        onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         showProfile = true,
                         displayName = displayName,

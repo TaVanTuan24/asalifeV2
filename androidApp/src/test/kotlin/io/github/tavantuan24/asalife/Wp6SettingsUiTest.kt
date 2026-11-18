@@ -8,7 +8,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -18,16 +20,19 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
+import io.github.tavantuan24.asalife.fixtures.RecordingHomeApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.fixtures.wp5WaitForTag
 import java.util.Locale
@@ -243,5 +248,65 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("settings_chat_consent_accept").performClick()
         assertEquals(1, declined)
         assertEquals(1, accepted)
+    }
+
+    @Test
+    @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun onlineConsent_withRetainedChatDraft_doesNotSend() {
+        val app = ApplicationProvider.getApplicationContext<RecordingHomeApplication>()
+        val draft = "nháp giữ"
+        try {
+            Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("chat_input")
+            composeRule.onNodeWithTag("chat_input").performTextInput(draft)
+            composeRule.onNodeWithTag("chat_sheet_close").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag("chat_sheet")).fetchSemanticsNodes().isEmpty()
+            }
+            composeRule.onNodeWithTag("open_settings").performClick()
+            composeRule.wp5WaitForTag("settings_chat_online")
+            composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff().performClick()
+            composeRule.wp5WaitForTag("settings_chat_consent_accept")
+            composeRule.onNodeWithTag("settings_chat_consent_accept").assertTextEquals("Đồng ý")
+            assertTrue(composeRule.onAllNodes(hasText("Đồng ý và gửi")).fetchSemanticsNodes().isEmpty())
+            composeRule.onNodeWithTag("settings_chat_consent_accept").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty()
+            }
+            composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOn()
+            val deadline = System.nanoTime() + 10_000_000_000L
+            var storedOnline = false
+            var storedVersion = 0
+            while (System.nanoTime() < deadline) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+                composeRule.waitForIdle()
+                val stored = runBlocking {
+                    val database = app.ownedContainer.database
+                    val id = database.profileDao().findProfile()!!.id
+                    database.settingsDao().chatOnline(id) to database.settingsDao().chatConsentVersion(id)
+                }
+                storedOnline = stored.first == true
+                storedVersion = stored.second ?: 0
+                if (storedOnline && storedVersion == CHAT_CONSENT_VERSION) break
+            }
+            assertTrue(storedOnline)
+            assertEquals(CHAT_CONSENT_VERSION, storedVersion)
+            assertTrue(app.calls.none { it == "chat.reply" })
+            composeRule.onNodeWithTag("settings_back").performClick()
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("chat_input")
+            composeRule.onNodeWithTag("chat_input").assertTextEquals(draft)
+            composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()
+            composeRule.onNodeWithTag("chat_mode").assertTextContains("Trực tuyến")
+            assertTrue(composeRule.onAllNodes(hasTestTag("chat_typing")).fetchSemanticsNodes().isEmpty())
+            val lines = runBlocking { app.ownedContainer.database.chatDao().all() }
+            assertEquals(emptyList(), lines.map { it.content })
+            assertTrue(app.calls.none { it == "chat.reply" })
+        } finally {
+            app.restoreNetwork()
+        }
     }
 }
