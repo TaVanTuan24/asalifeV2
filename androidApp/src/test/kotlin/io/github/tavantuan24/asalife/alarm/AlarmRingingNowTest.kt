@@ -3,12 +3,14 @@ package io.github.tavantuan24.asalife.alarm
 import android.content.Intent
 import android.os.Looper
 import io.github.tavantuan24.asalife.MainActivity
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.resetWp5Environment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -19,6 +21,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h891dp-mdpi")
 class AlarmRingingNowTest {
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
+
     @After
     fun reset() {
         AlarmRingingNow.clearAll()

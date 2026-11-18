@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.AsaCorner
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -34,6 +35,9 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class Wp8RestoreUiTest {
     @get:Rule val composeRule = createEmptyComposeRule()
+
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
 
     private var controller: ActivityController<MainActivity>? = null
 

@@ -7,6 +7,7 @@ data class ChatPanelState(
     val draft: String = "",
     val sending: Boolean = false,
     val privacyPrompt: Boolean = false,
+    /** Chat asked to send the current draft with consent. Settings never sets this. */
     val pendingSend: Boolean = false,
     val autoRead: Boolean = false,
     val speakingId: String? = null,

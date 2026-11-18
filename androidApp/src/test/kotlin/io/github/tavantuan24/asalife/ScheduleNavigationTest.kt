@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import android.provider.Settings
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.CompleteProfileApplication
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -26,6 +28,10 @@ import org.robolectric.shadows.ShadowLooper
 class ScheduleNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    /** Outer rule: scale is 0 before MainActivity composes the character. */
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
 
     @After
     fun tearDown() {
@@ -58,6 +64,12 @@ class ScheduleNavigationTest {
     }
 
     @Test fun back_closesTheScheduleEditorAndStaysInPlanner() {
+        check(
+            Settings.Global.getFloat(
+                composeRule.activity.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+            ) == 0f,
+        ) { "character motion was left running" }
         waitForTag("home_greeting")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
