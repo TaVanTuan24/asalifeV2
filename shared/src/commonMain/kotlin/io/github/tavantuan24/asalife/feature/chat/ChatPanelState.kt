@@ -20,6 +20,11 @@ data class ChatPanelState(
     val shareProfile: Boolean = false,
     val consentGiven: Boolean = false,
     val deleteOutcome: ChatDeleteOutcome? = null,
+    /**
+     * A configured backend, plus legacy acceptance or any stored consent version.
+     * This never enables sending.
+     */
+    val serverHistoryMayExist: Boolean = false,
     /** Desired online switch. Effective [mode] stays offline until an opt-in is saved. */
     val onlineSelected: Boolean = false,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,

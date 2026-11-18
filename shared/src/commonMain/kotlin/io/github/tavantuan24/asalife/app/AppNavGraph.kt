@@ -431,6 +431,7 @@ fun AppNavGraph(
                         consentPrompt = state.privacyPrompt,
                         preferencesStatus = state.preferencesStatus,
                         onlineSelected = state.onlineSelected,
+                        serverHistoryMayExist = state.serverHistoryMayExist,
                     )
                 }
                 val chatSettingsCallbacks = SettingsChatCallbacks(

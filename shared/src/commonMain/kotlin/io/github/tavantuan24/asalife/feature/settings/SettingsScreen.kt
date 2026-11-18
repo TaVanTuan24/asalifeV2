@@ -272,6 +272,8 @@ data class SettingsChatState(
     val consentPrompt: Boolean = false,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
     val onlineSelected: Boolean = mode == ChatMode.ONLINE,
+    /** Server history may exist even when the current mode is offline and send consent is absent. */
+    val serverHistoryMayExist: Boolean = false,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -655,7 +657,8 @@ private fun ChatDataSection(
         AsaStatusMessage(stringResource(text), tone, announce = true, modifier = Modifier.testTag("settings_chat_notice"))
     }
     if (confirm) {
-        val remote = chat.onlineAvailable && chat.consentGiven
+        // Offline-only builds cannot reach a server, so the copy stays local even for old installs.
+        val remote = chat.onlineAvailable && chat.serverHistoryMayExist
         AlertDialog(
             onDismissRequest = { confirm = false },
             modifier = Modifier.testTag("settings_chat_delete_dialog"),

@@ -19,6 +19,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 const val HomeChatViewModelKey = "home-chat"
 
@@ -68,6 +70,12 @@ class ChatViewModel(
 
     /** Cleared by an explicit stop (stop button, closing chat, leaving Home) so a late reply stays quiet. */
     private var autoSpeakArmed = false
+    /** Assistant fallback a retry replaces. Null when the failed turn has no reply yet. */
+    private var retryFallbackId: String? = null
+    /** One send or retry at a time, including another tap while the first attempt is still failing. */
+    private var turnActive = false
+    /** Legacy privacy flag. It never authorizes a send; it only means older server history may exist. */
+    private var legacyPrivacyAccepted = false
 
     init {
         viewModelScope.launch {
@@ -110,10 +118,17 @@ class ChatViewModel(
 
     fun send() {
         val text = _state.value.draft.trim()
-        if (text.isEmpty() || _state.value.sending) return
+        if (text.isEmpty() || _state.value.sending || turnActive) return
         // Online permission is captured here. A later opt-in must not upgrade this turn.
         val onlineAtInvoke = _state.value.mode == ChatMode.ONLINE
-        turn = viewModelScope.launch { deliver(text, onlineAtInvoke) }
+        turnActive = true
+        turn = viewModelScope.launch {
+            try {
+                deliver(text, onlineAtInvoke)
+            } finally {
+                turnActive = false
+            }
+        }
     }
 
     /**
@@ -230,12 +245,19 @@ class ChatViewModel(
             return
         }
         val snapshot = _state.value
-        if (!snapshot.canRetry || snapshot.sending) return
+        if (!snapshot.canRetry || snapshot.sending || turnActive) return
         val onlineAtInvoke = snapshot.mode == ChatMode.ONLINE
+        val replaceFallbackId = retryFallbackId
         autoSpeakArmed = true
+        speech.stop()
+        turnActive = true
         turn = viewModelScope.launch {
-            _state.update { it.copy(sending = true, canRetry = false, notice = null) }
-            finish(snapshot.lines, onlineAtInvoke)
+            try {
+                _state.update { it.copy(sending = true, canRetry = false, notice = null, speakingId = null) }
+                finish(snapshot.lines, onlineAtInvoke, replaceFallbackId)
+            } finally {
+                turnActive = false
+            }
         }
     }
 
@@ -276,19 +298,27 @@ class ChatViewModel(
             }
             running?.cancel()
             running?.join()
-            val consentVersion = preferenceGate.withLock { confirmed.consentVersion }
+            retryFallbackId = null
+            val mayExist = remoteHistoryMayExist()
             history.clear()
             speech.stop()
             _state.update {
                 it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false)
             }
-            // Only a build with a server, used after consent, can hold server-side history.
-            val outcome = if (!onlineAvailable || consentVersion <= 0) {
+            // Legacy acceptance and older consent versions are not permission to send,
+            // but a configured backend may still be holding that install's history.
+            // An offline-only build cannot delete it, so the result stays local.
+            val outcome = if (!mayExist) {
                 ChatDeleteOutcome.LOCAL_ONLY
             } else {
-                val installId = runCatching { history.installId() }.getOrDefault("")
-                val remoteOk = installId.isNotBlank() &&
-                    runCatching { deleteRemote(installId) }.getOrDefault(false)
+                val installId = try {
+                    history.installId()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    ""
+                }
+                val remoteOk = installId.isNotBlank() && deleteRemoteSafely(installId)
                 if (remoteOk) ChatDeleteOutcome.LOCAL_AND_REMOTE else ChatDeleteOutcome.REMOTE_FAILED
             }
             _state.update {
@@ -307,6 +337,7 @@ class ChatViewModel(
 
     private suspend fun deliver(text: String, onlineAtInvoke: Boolean) {
         if (_state.value.draft.trim() != text) return
+        retryFallbackId = null
         val user = ChatMessage(ids(), "user", text, clock())
         val soFar = _state.value.lines + user
         // A new message interrupts whatever Asa is still reading.
@@ -319,33 +350,67 @@ class ChatViewModel(
         finish(soFar, onlineAtInvoke)
     }
 
-    private suspend fun finish(soFar: List<ChatMessage>, onlineAtInvoke: Boolean) {
+    private suspend fun finish(
+        soFar: List<ChatMessage>,
+        onlineAtInvoke: Boolean,
+        replaceFallbackId: String? = null,
+    ) {
+        val transcript = if (replaceFallbackId == null) {
+            soFar
+        } else {
+            soFar.filterNot { it.id == replaceFallbackId }
+        }
         val raw = loadRawContext()
         // Current permissions may only narrow the authorization captured at Send or Retry.
-        val result = if (onlineAtInvoke && onlineNow()) reply(soFar, raw) else offlineReply(soFar, raw)
+        val result = if (onlineAtInvoke && onlineNow()) reply(transcript, raw) else offlineReply(transcript, raw)
         when (result) {
-            is ChatResult.Success -> appendAssistant(result.message, offline = false)
-            is ChatResult.OfflineFallback -> appendAssistant(result.message, offline = true)
+            is ChatResult.Success -> publishAssistant(result.message, offline = false, replaceFallbackId, allowRetry = false)
+            is ChatResult.OfflineFallback -> publishAssistant(result.message, offline = true, replaceFallbackId, allowRetry = true)
             is ChatResult.Failure, is ChatResult.Unsupported -> {
                 _state.update { it.copy(sending = false, notice = ChatNotice.SEND_FAILED, canRetry = true) }
             }
         }
     }
 
-    private suspend fun appendAssistant(message: ChatMessage, offline: Boolean) {
+    private suspend fun publishAssistant(
+        message: ChatMessage,
+        offline: Boolean,
+        replaceFallbackId: String?,
+        allowRetry: Boolean,
+    ) {
         if (!coroutineContext.isActive) return
-        history.append(message)
+        val shown = if (replaceFallbackId != null && allowRetry) message.copy(id = replaceFallbackId) else message
+        val next = _state.value.lines.let { lines ->
+            if (replaceFallbackId == null) {
+                lines + shown
+            } else {
+                val index = lines.indexOfFirst { it.id == replaceFallbackId }
+                if (index < 0) lines + shown else lines.toMutableList().apply { this[index] = shown }
+            }
+        }
+        if (replaceFallbackId == null) {
+            history.append(shown)
+        } else {
+            // The store can only append, so a replaced fallback rewrites the transcript.
+            // Keep the rewrite together: a cancel between clear and append would drop the turn.
+            val replacement = next
+            withContext(NonCancellable) {
+                history.clear()
+                for (line in replacement) history.append(line)
+            }
+        }
         if (!coroutineContext.isActive) return
+        retryFallbackId = if (allowRetry) shown.id else null
         val auto = _state.value.autoRead
         _state.update {
             it.copy(
-                lines = it.lines + message,
+                lines = next,
                 sending = false,
                 notice = if (offline) ChatNotice.OFFLINE else null,
-                canRetry = false,
+                canRetry = allowRetry,
             )
         }
-        if (auto && autoSpeakArmed) speakLine(message)
+        if (auto && autoSpeakArmed) speakLine(shown)
     }
 
     private suspend fun speakLine(message: ChatMessage) {
@@ -433,6 +498,7 @@ class ChatViewModel(
                 shareProfile = desired.shareProfile,
                 consentGiven = confirmed.consented,
                 onlineSelected = desired.online && desired.consented,
+                serverHistoryMayExist = onlineAvailable && (legacyPrivacyAccepted || confirmed.consentVersion > 0),
                 preferencesStatus = when {
                     !preferencesLoaded && preferenceLoadFailed -> ChatPreferencesStatus.LOAD_FAILED
                     !preferencesLoaded -> ChatPreferencesStatus.LOADING
@@ -488,7 +554,9 @@ class ChatViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            val legacy = readLegacyPrivacy()
             preferenceGate.withLock {
+                if (legacy) legacyPrivacyAccepted = true
                 if (!preferencesLoaded) {
                     preferenceLoadFailed = true
                     publishPreferencesLocked()
@@ -496,7 +564,9 @@ class ChatViewModel(
             }
             return
         }
+        val legacy = readLegacyPrivacy()
         val persistNow = preferenceGate.withLock {
+            legacyPrivacyAccepted = legacy
             preferencesLoaded = true
             preferenceLoadFailed = false
             var next = snapshot
@@ -575,8 +645,51 @@ class ChatViewModel(
     /** Sends only the text accepted with consent, and only if that text is still the draft. */
     private fun sendAccepted(text: String) {
         val state = _state.value
-        if (state.sending || state.mode != ChatMode.ONLINE || state.draft.trim() != text) return
-        turn = viewModelScope.launch { deliver(text, onlineAtInvoke = true) }
+        if (state.sending || state.mode != ChatMode.ONLINE || state.draft.trim() != text || turnActive) return
+        turnActive = true
+        turn = viewModelScope.launch {
+            try {
+                deliver(text, onlineAtInvoke = true)
+            } finally {
+                turnActive = false
+            }
+        }
+    }
+
+    /** Stored legacy acceptance or any consent version. Current send consent is not required. */
+    private suspend fun remoteHistoryMayExist(): Boolean {
+        if (!onlineAvailable) return false
+        val legacy = try {
+            history.privacyAccepted()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            preferenceGate.withLock { legacyPrivacyAccepted }
+        }
+        val version = try {
+            history.chatPreferences().consentVersion
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            preferenceGate.withLock { confirmed.consentVersion }
+        }
+        return legacy || version > 0
+    }
+
+    private suspend fun readLegacyPrivacy(): Boolean = try {
+        history.privacyAccepted()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun deleteRemoteSafely(installId: String): Boolean = try {
+        deleteRemote(installId)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
     }
 
     private companion object {
