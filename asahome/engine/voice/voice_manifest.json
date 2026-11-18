@@ -1,0 +1,191 @@
+{
+ "schema": "asahome-voice/1",
+ "status": "BUNDLED_APPROVED",
+ "approvedBy": "user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped",
+ "voice": "Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the box by asahome/tools/voice/render_ami_lines.py",
+ "license": "Proprietary (project-owned). On-device asset only; never link-shared.",
+ "playback": "AsaLines id -> res://voice/<id>.ogg; plays only with locale vi and app setting soundEnabled (Settings > Hiệu ứng âm thanh, wp6_sound_effects)",
+ "format": "Ogg Vorbis q5, 48 kHz mono, c4_final_process post-processing",
+ "items": [
+  {
+   "id": "new_item_1",
+   "file": "new_item_1.ogg",
+   "take": "a",
+   "text": "Ôi, đồ mới! Mình thích quá.",
+   "durS": 2.08,
+   "sha256": "117992c247ec97c26422870d37a43be269036123949af2babacc44760a1bcb37",
+   "bytes": 20235
+  },
+  {
+   "id": "new_item_2",
+   "file": "new_item_2.ogg",
+   "take": "a",
+   "text": "Phòng mình xinh thêm một chút rồi.",
+   "durS": 1.68,
+   "sha256": "f5cf41e5591d86b7c8608e7e0840cce89e13e77758eae03e0d5d8d2ded70ceef",
+   "bytes": 17583
+  },
+  {
+   "id": "new_plant_1",
+   "file": "new_plant_1.ogg",
+   "take": "a",
+   "text": "Cây xanh! Mình sẽ tưới mỗi sáng.",
+   "durS": 2.16,
+   "sha256": "5ebeba89dd46a504b088c0f91d941601523ac36d620c276ffdc1cc71bd6e78d4",
+   "bytes": 22455
+  },
+  {
+   "id": "new_light_1",
+   "file": "new_light_1.ogg",
+   "take": "a",
+   "text": "Đèn ấm quá, tối nay phòng sẽ đẹp lắm.",
+   "durS": 2.72,
+   "sha256": "5ff13b6f7048cd305a71e3eeb5c58b13aefaa3648dff9a03d9d02f6cf7b4c65c",
+   "bytes": 25984
+  },
+  {
+   "id": "morning_1",
+   "file": "morning_1.ogg",
+   "take": "a",
+   "text": "Chào buổi sáng! Hôm nay mình cùng cố gắng nhé.",
+   "durS": 2.56,
+   "sha256": "c434b3e1b18264ca46f0d2dbb27d16dd02f63c20615c4696543a942590a416aa",
+   "bytes": 24031
+  },
+  {
+   "id": "evening_1",
+   "file": "evening_1.ogg",
+   "take": "a",
+   "text": "Hôm nay bạn vất vả rồi.",
+   "durS": 1.68,
+   "sha256": "1c12d502d00e2aad2c6c2e828f6a0d66030600a58d2e65696d242600eab803a7",
+   "bytes": 15879
+  },
+  {
+   "id": "lamp_on_1",
+   "file": "lamp_on_1.ogg",
+   "take": "a",
+   "text": "Bật đèn lên, ấm hẳn.",
+   "durS": 1.68,
+   "sha256": "09b2a56768896d862a4edef2d0ddfadcd5a54ec9c9c7ac138b6de249669445da",
+   "bytes": 16993
+  },
+  {
+   "id": "tea_1",
+   "file": "tea_1.ogg",
+   "take": "a",
+   "text": "Trà còn nóng nè, thơm ghê.",
+   "durS": 1.92,
+   "sha256": "0b8f540d4c2060512e2236bc44899af1e93214bb8e7f415136d47cbf352195f1",
+   "bytes": 19056
+  },
+  {
+   "id": "teddy_1",
+   "file": "teddy_1.ogg",
+   "take": "a",
+   "text": "Gấu bông là bạn thân của mình.",
+   "durS": 1.92,
+   "sha256": "b7763a00ab2862a79d55ec36f1f6afea280a21c848da318d6d9ba6bf1d9d25bd",
+   "bytes": 18810
+  },
+  {
+   "id": "welcome_back_1",
+   "file": "welcome_back_1.ogg",
+   "take": "a",
+   "text": "Bạn về rồi! Mình nhớ bạn lắm.",
+   "durS": 2.08,
+   "sha256": "7fb5ff6d19209494c927af4a7454d0b8a4731436a6a557271665726efe9eaa4b",
+   "bytes": 21267
+  },
+  {
+   "id": "welcome_back_2",
+   "file": "welcome_back_2.ogg",
+   "take": "a",
+   "text": "Lâu rồi mới gặp, mình có quà cho bạn nè.",
+   "durS": 2.8,
+   "sha256": "2578204224497b2d4db9bae7335380c4df46aeeeee58cb7e1a14f7b5544f2d92",
+   "bytes": 26071
+  },
+  {
+   "id": "gift_box_1",
+   "file": "gift_box_1.ogg",
+   "take": "a",
+   "text": "Có hộp quà nè, mở thử đi!",
+   "durS": 2.0,
+   "sha256": "5e370375dd7b5257743871ac65b94799810cf4b181914ead641695432d09b37b",
+   "bytes": 19243
+  },
+  {
+   "id": "gift_open_1",
+   "file": "gift_open_1.ogg",
+   "take": "a",
+   "text": "Quà hôm nay đây, mong bạn thích.",
+   "durS": 1.92,
+   "sha256": "033ab3e3692c112a311b708819a5a18802acb65cfd357dc5007ae77d82a291d1",
+   "bytes": 19651
+  },
+  {
+   "id": "gift_open_2",
+   "file": "gift_open_2.ogg",
+   "take": "a",
+   "text": "Tèn ten! Bất ngờ chưa.",
+   "durS": 1.6,
+   "sha256": "eddf7540215ca9b1a4f4125cb7fb97fa9c26bb0d4bd7aa7460030e1545c99585",
+   "bytes": 17122
+  },
+  {
+   "id": "wish_new_1",
+   "file": "wish_new_1.ogg",
+   "take": "a",
+   "text": "Mình có một điều ước nhỏ…",
+   "durS": 1.68,
+   "sha256": "8d402d7462d4983b251c68a027ed05b863357105dd4f77dd6bb476bc7d1f99ec",
+   "bytes": 17235
+  },
+  {
+   "id": "wish_done_1",
+   "file": "wish_done_1.ogg",
+   "take": "a",
+   "text": "Điều ước thành sự thật rồi! Cảm ơn bạn nhiều.",
+   "durS": 2.8,
+   "sha256": "030053680acf9be6e3190ed9b8429a270a910aef872a741bd88dc0379c134b2c",
+   "bytes": 27418
+  },
+  {
+   "id": "bond_up_1",
+   "file": "bond_up_1.ogg",
+   "take": "a",
+   "text": "Mình thấy tụi mình thân hơn rồi đó.",
+   "durS": 2.0,
+   "sha256": "9380e57b9c72cb2b37c7a526fb0accb8b0c27f28800c14706fa551ead9700727",
+   "bytes": 19708
+  },
+  {
+   "id": "block_done_1",
+   "file": "block_done_1.ogg",
+   "take": "a",
+   "text": "Xong một chặng rồi! Vươn vai chút nào.",
+   "durS": 2.48,
+   "sha256": "613c259014ff51654f9ea653bd8c5d51b4089b003bd875239f02bc80a8816eaa",
+   "bytes": 23718
+  },
+  {
+   "id": "block_done_2",
+   "file": "block_done_2.ogg",
+   "take": "a",
+   "text": "Bạn làm tốt lắm, nghỉ tay xíu nhé.",
+   "durS": 2.24,
+   "sha256": "d605a477c3d1f568c696e201975b54eb7ba016f5ccd5a1b3d339372a070c199e",
+   "bytes": 22208
+  },
+  {
+   "id": "streak_1",
+   "file": "streak_1.ogg",
+   "take": "a",
+   "text": "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.",
+   "durS": 2.48,
+   "sha256": "47699b2595517adb1dc98cfaa37500adec5956a5ea42ac28f228cd4842b390b6",
+   "bytes": 24200
+  }
+ ]
+}

@@ -1205,6 +1205,54 @@
    "localPath": "asahome/assets/asa/asa_default_sleep_W_4f_144_v2.webp"
   },
   {
+   "assetId": "asa_default_tea_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_tea_E_10f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_tea_E_10f_144.webp"
+  },
+  {
+   "assetId": "asa_default_tea_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_tea_N_10f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_tea_N_10f_144_v2.webp"
+  },
+  {
+   "assetId": "asa_default_tea_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_tea_S_10f_144.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_tea_S_10f_144.webp"
+  },
+  {
+   "assetId": "asa_default_tea_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_tea_W_10f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_tea_W_10f_144_v2.webp"
+  },
+  {
    "assetId": "asa_default_walk_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",

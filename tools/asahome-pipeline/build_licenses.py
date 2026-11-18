@@ -125,6 +125,14 @@ def main() -> int:
             _, outfit, st = a["assetId"].split("_", 2)
             sh = sheets[outfit][st]
             md.append(f"| `{a['assetId']}` | `{a['localPath']}` | {sh['frames']} @ {sh['fps']} fps | {a['license']} |")
+    voice = ROOT / "asahome" / "engine" / "voice" / "voice_manifest.json"
+    if voice.exists():
+        vm = json.loads(voice.read_text())
+        md += ["", f"## Asa voice clips ({len(vm['items'])} lines, project-owned)", "",
+               f"{vm['voice']}. {vm['license']} Status {vm['status']}: {vm['approvedBy']}.", "",
+               "| id | file | seconds | sha256 |", "|---|---|---|---|"]
+        for it in vm["items"]:
+            md.append(f"| `{it['id']}` | `asahome/engine/voice/{it['file']}` | {it['durS']:.2f} | `{it['sha256'][:12]}…` |")
     (ASSETS / "LICENSES.md").write_text("\n".join(md) + "\n")
     print(f"{len(assets)} ledger rows ({len(non_asa)} sprites + {len(asa)} Asa sheets); used sources: "
           + ", ".join(s["id"] for s in L["sources"] if s["used"]))

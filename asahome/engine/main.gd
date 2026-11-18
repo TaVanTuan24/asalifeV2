@@ -217,6 +217,8 @@ func handle_message(env: Dictionary) -> void:
 			if home_sfx != null:
 				home_sfx.set_enabled(bool(p.get("soundEnabled", true)))
 			var loc := str(p.get("locale", "vi"))
+			if home_sfx != null:
+				home_sfx.set_locale(loc)
 			room_hud.set_locale(loc)
 			room_shop.set_locale(loc)
 			if room_companion != null:

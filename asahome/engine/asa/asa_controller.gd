@@ -105,6 +105,7 @@ func tick(delta: float) -> void:
 	asa.tick(delta)
 	_tick_block(delta)
 	_tick_routine(delta)
+	_tick_tea(delta)
 	_tick_idle(delta)
 	_flush_state()
 	if emote != null:
@@ -141,6 +142,10 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 				main.room_hud.toast(line)
 			if main.home_sfx != null:
 				main.home_sfx.play("toggle" if bool(res.get("toggled", false)) else "click")
+				last_line_id = str(res.get("id", ""))
+				main.home_sfx.play_voice(last_line_id)
+			if fid.begins_with("table_coffee") or fid.begins_with("coffee_machine"):
+				go_have_tea(placement_id)
 			if emote != null and bool(res.get("on", false)):
 				emote.pop("note" if fid.begins_with("radio") else "sparkle")
 			_swallow_tap = true
@@ -259,6 +264,9 @@ func _tick_idle(delta: float) -> void:
 		return
 	_idle_t = 0.0
 	_idle_next = rng.randf_range(IDLE_DELAY.x, IDLE_DELAY.y)
+	if _tea_cool <= 0.0 and schedule_slot in TEA_SLOTS and can_tea() and rng.randf() < TEA_CHANCE:
+		if go_have_tea() or (schedule_slot != "" and sip_tea()):
+			return
 	if rng.randf() < 0.6:
 		var reach := asa.pathfinder.reachable_from(asa.tile)
 		var options: Array[Vector2i] = []
@@ -271,6 +279,110 @@ func _tick_idle(delta: float) -> void:
 			return
 	asa._set_facing(AsaFacing.rotate(asa.facing, 1 if rng.randf() < 0.5 else -1))
 
+
+# ---------------------------------------------------------------- P6 tea (approved t277u)
+
+## Default outfit only (10 f @ 8 fps one-shot, E/S/W/N, no mirror). At idle in a free / break slot
+## Asa walks next to a tea prop and sips; without a prop she sips where she stands during a break.
+## Tapping a tea table sends her there too.
+const TEA_PROPS := ["table_coffee", "coffee_machine", "table_round", "table_cloth"]
+const TEA_SLOTS := ["", "REST_DAY", "EVENING", "MEAL_EAT", "HEALTH"]
+const TEA_COOLDOWN := 45.0
+const TEA_CHANCE := 0.35
+var tea_count := 0
+var _tea_cool := 15.0
+var _tea_goal := Vector2i(-1, -1)
+var _tea_prop := ""
+var _tea_wait := 0.0
+
+func can_tea() -> bool:
+	if asa == null or asa.sprites == null or not asa.sprites.ok:
+		return false
+	var clips: Dictionary = asa.sprites.outfits.get(asa.sprites.outfit_key(asa.outfit), {})
+	return clips.has(asa.sprites.clip_key("tea", asa.facing))
+
+func tea_props() -> Array:
+	if room == null:
+		return []
+	return room.placement_nodes().filter(func(n):
+		if not (n is FurnitureNode):
+			return false
+		var fid := str(n.furniture_id)
+		for p in TEA_PROPS:
+			if fid.begins_with(p):
+				return true
+		return false)
+
+func _face_node(node) -> void:
+	if node == null or asa == null:
+		return
+	var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+	if d.length() > 0.1:
+		asa._set_facing(AsaFacing.from_vector(d, asa.facing))
+
+## Sip in place (facing [node] when given). Returns false when not possible right now.
+func sip_tea(node = null) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused:
+		return false
+	_face_node(node)
+	if not can_tea() or not asa.play_oneshot("tea", 0.3):
+		return false
+	tea_count += 1
+	_tea_cool = TEA_COOLDOWN
+	_idle_t = 0.0
+	if emote != null:
+		emote.pop("heart")
+	if rng.randf() < 0.4:
+		say_pool("tap_tea")
+	return true
+
+## Walk next to the nearest reachable tea prop ([placement_id] forces one) and sip there.
+func go_have_tea(placement_id := "") -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not can_tea():
+		return false
+	var props := tea_props()
+	if placement_id != "":
+		props = props.filter(func(n): return str(n.placement_id) == placement_id)
+	if props.is_empty():
+		return false
+	var reach := asa.pathfinder.reachable_from(asa.tile)
+	var best := Vector2i(-1, -1)
+	var best_node = null
+	var best_d := 1 << 30
+	for n in props:
+		var r: Rect2i = n.tile_rect
+		for x in range(r.position.x - 1, r.end.x + 1):
+			for y in range(r.position.y - 1, r.end.y + 1):
+				var c := Vector2i(x, y)
+				if r.has_point(c) or (x != r.position.x - 1 and x != r.end.x and y != r.position.y - 1 and y != r.end.y):
+					continue
+				if (x == r.position.x - 1 or x == r.end.x) and (y == r.position.y - 1 or y == r.end.y):
+					continue   # no diagonal corners: she should stand beside it
+				if reach.has(c) and int(reach[c]) < best_d:
+					best_d = int(reach[c])
+					best = c
+					best_node = n
+	if best_node == null:
+		return false
+	_tea_prop = str(best_node.placement_id)
+	if best == asa.tile:
+		return sip_tea(best_node)
+	_tea_goal = best
+	_tea_wait = 0.25
+	asa.walk_to(best)
+	return true
+
+func _tick_tea(delta: float) -> void:
+	_tea_cool -= delta
+	if _tea_goal.x < 0 or asa == null:
+		return
+	_tea_wait -= delta
+	if asa.mode == AsaCharacter.Mode.WALK or _tea_wait > 0.0:
+		return
+	var goal := _tea_goal
+	_tea_goal = Vector2i(-1, -1)
+	if asa.mode == AsaCharacter.Mode.IDLE and asa.tile == goal:
+		sip_tea(room.placement_node(_tea_prop) if room != null else null)
 
 # ---------------------------------------------------------------- schedule routine + speech
 
@@ -395,6 +507,13 @@ func maybe_greet() -> void:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
 	if bond_level >= 5:
 		say_pool("greet_close")
+		return
+	# A6: morning / evening greetings come from the voiced AsaLines pools
+	if clock_hour >= 5 and clock_hour < 11 and schedule_slot not in ["SLEEP"]:
+		say_pool("morning")
+		return
+	if clock_hour >= 17 and clock_hour < 22 and schedule_slot not in ["SLEEP", "REST_NIGHT"]:
+		say_pool("evening")
 		return
 	speech.say(_greet_line(), asa)
 	if main != null and main.home_sfx != null:

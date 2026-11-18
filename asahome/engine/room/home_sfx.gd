@@ -9,6 +9,8 @@ var _player: AudioStreamPlayer
 var _streams := {}
 var _voice: AudioStreamPlayer
 var last_voice := ""
+var voice_locale_ok := true   # clips are Vietnamese (Ami); English UI stays on the speech blip
+var voice_plays := 0
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
@@ -34,6 +36,11 @@ func set_enabled(on: bool) -> void:
 	enabled = on
 	if not on and _player != null and _player.playing:
 		_player.stop()
+	if not on and _voice != null and _voice.playing:
+		_voice.stop()
+
+func set_locale(loc: String) -> void:
+	voice_locale_ok = not loc.begins_with("en")
 
 func play(kind: String, buzz_ms := 0) -> void:
 	if not enabled:
@@ -47,7 +54,7 @@ func play(kind: String, buzz_ms := 0) -> void:
 ## Pre-rendered offline Ami voice clip for an AsaLines id (res://voice/<id>.ogg). Returns false
 ## when sound is off or the clip is not shipped yet (callers then play the speech blip).
 func play_voice(line_id: String) -> bool:
-	if not enabled or line_id == "" or not AsaLines.has_voice(line_id):
+	if not enabled or not voice_locale_ok or line_id == "" or not AsaLines.has_voice(line_id):
 		return false
 	var st = load(AsaLines.voice_path(line_id))
 	if st == null or _voice == null:
@@ -55,6 +62,7 @@ func play_voice(line_id: String) -> bool:
 	_voice.stream = st
 	_voice.play()
 	last_voice = line_id
+	voice_plays += 1
 	return true
 
 func haptic(ms: int = 14) -> void:

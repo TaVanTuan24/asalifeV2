@@ -6,7 +6,7 @@ Verified 2026-11-17 (Asia/Bangkok, UTC+7). No asset was purchased; no paid tier 
 ## What ships
 
 - **AsaHome hand-painted art (style B, GenerateImage): furniture, door, floors/wallpapers, house cards** — AsaLife project (AI-generated, owned by project) — CC0-1.0 — 71 assets.
-- **Asa character sprites (default outfit: idle 6f, walk v2 8f, sit 4f; E/S/W/N)** — AsaLife project (AI-assisted, owned by project; Asa Asset pipeline /workspace/asa-iso) — Proprietary (project-owned) — 88 assets.
+- **Asa character sprites (default outfit: idle 6f, walk v2 8f, sit 4f; E/S/W/N)** — AsaLife project (AI-assisted, owned by project; Asa Asset pipeline /workspace/asa-iso) — Proprietary (project-owned) — 92 assets.
 
 Every furniture item, the door fixture, all floors/wallpapers and all house cards are style-B hand-painted art (AI-generated with GenerateImage, owned by the project, CC0-1.0). Asa is project-owned and not CC0.
 
@@ -112,7 +112,7 @@ Every furniture item, the door fixture, all floors/wallpapers and all house card
 | `house_starter_room` | house | [Composed 4x4 shop card from painted styles + furniture](https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_starter_room (atlases/asahome_houses_a.webp) |
 | `house_townhouse` | house | [Composed 4x4 shop card from painted styles + furniture](https://github.com/TaVanTuan24/asalifeV2/tree/agent/02c-painted) | AsaLife project (AI-generated, owned by project) | CC0-1.0 | yes | not required | asahome/assets/manifest.json#sprites.house_townhouse (atlases/asahome_houses_a.webp) |
 
-## Asa character art (88 sheets, project-owned)
+## Asa character art (92 sheets, project-owned)
 
 Own work of the AsaLife project; Asa is the app's own character. Not licensed for reuse outside AsaLife. Source `asalife-own-asa-art`: Built 2026-11-16 from project-owned base art (GenerateImage per facing, rigged by tools in /workspace/asa-iso/tools); approved by the user 2026-11-17 (t262). md5 in asahome/assets/asa/MD5SUMS.txt; sit E/S (p2) + W/N v2 approved by the user 2026-11-17 (t264), md5 in MD5SUMS.txt
 
@@ -138,6 +138,10 @@ Own work of the AsaLife project; Asa is the app's own character. Not licensed fo
 | `asa_default_sleep_N` | `asahome/assets/asa/asa_default_sleep_N_4f_144.webp` | 4 @ 2 fps | Proprietary (project-owned) |
 | `asa_default_sleep_S` | `asahome/assets/asa/asa_default_sleep_S_4f_144_v2.webp` | 4 @ 2 fps | Proprietary (project-owned) |
 | `asa_default_sleep_W` | `asahome/assets/asa/asa_default_sleep_W_4f_144_v2.webp` | 4 @ 2 fps | Proprietary (project-owned) |
+| `asa_default_tea_E` | `asahome/assets/asa/asa_default_tea_E_10f_144.webp` | 10 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_tea_N` | `asahome/assets/asa/asa_default_tea_N_10f_144_v2.webp` | 10 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_tea_S` | `asahome/assets/asa/asa_default_tea_S_10f_144.webp` | 10 @ 8 fps | Proprietary (project-owned) |
+| `asa_default_tea_W` | `asahome/assets/asa/asa_default_tea_W_10f_144_v2.webp` | 10 @ 8 fps | Proprietary (project-owned) |
 | `asa_default_walk_E` | `asahome/assets/asa/asa_default_walk_E_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
 | `asa_default_walk_N` | `asahome/assets/asa/asa_default_walk_N_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
 | `asa_default_walk_S` | `asahome/assets/asa/asa_default_walk_S_8f_144_v2.webp` | 8 @ 10 fps | Proprietary (project-owned) |
@@ -206,3 +210,30 @@ Own work of the AsaLife project; Asa is the app's own character. Not licensed fo
 | `asa_pajama_wave_N` | `asahome/assets/asa/asa_pajama_wave_N_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
 | `asa_pajama_wave_S` | `asahome/assets/asa/asa_pajama_wave_S_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
 | `asa_pajama_wave_W` | `asahome/assets/asa/asa_pajama_wave_W_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
+
+## Asa voice clips (20 lines, project-owned)
+
+Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the box by asahome/tools/voice/render_ami_lines.py. Proprietary (project-owned). On-device asset only; never link-shared. Status BUNDLED_APPROVED: user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped.
+
+| id | file | seconds | sha256 |
+|---|---|---|---|
+| `new_item_1` | `asahome/engine/voice/new_item_1.ogg` | 2.08 | `117992c247ec…` |
+| `new_item_2` | `asahome/engine/voice/new_item_2.ogg` | 1.68 | `f5cf41e5591d…` |
+| `new_plant_1` | `asahome/engine/voice/new_plant_1.ogg` | 2.16 | `5ebeba89dd46…` |
+| `new_light_1` | `asahome/engine/voice/new_light_1.ogg` | 2.72 | `5ff13b6f7048…` |
+| `morning_1` | `asahome/engine/voice/morning_1.ogg` | 2.56 | `c434b3e1b182…` |
+| `evening_1` | `asahome/engine/voice/evening_1.ogg` | 1.68 | `1c12d502d00e…` |
+| `lamp_on_1` | `asahome/engine/voice/lamp_on_1.ogg` | 1.68 | `09b2a5676889…` |
+| `tea_1` | `asahome/engine/voice/tea_1.ogg` | 1.92 | `0b8f540d4c20…` |
+| `teddy_1` | `asahome/engine/voice/teddy_1.ogg` | 1.92 | `b7763a00ab28…` |
+| `welcome_back_1` | `asahome/engine/voice/welcome_back_1.ogg` | 2.08 | `7fb5ff6d1920…` |
+| `welcome_back_2` | `asahome/engine/voice/welcome_back_2.ogg` | 2.80 | `257820422449…` |
+| `gift_box_1` | `asahome/engine/voice/gift_box_1.ogg` | 2.00 | `5e370375dd7b…` |
+| `gift_open_1` | `asahome/engine/voice/gift_open_1.ogg` | 1.92 | `033ab3e3692c…` |
+| `gift_open_2` | `asahome/engine/voice/gift_open_2.ogg` | 1.60 | `eddf7540215c…` |
+| `wish_new_1` | `asahome/engine/voice/wish_new_1.ogg` | 1.68 | `8d402d7462d4…` |
+| `wish_done_1` | `asahome/engine/voice/wish_done_1.ogg` | 2.80 | `030053680acf…` |
+| `bond_up_1` | `asahome/engine/voice/bond_up_1.ogg` | 2.00 | `9380e57b9c72…` |
+| `block_done_1` | `asahome/engine/voice/block_done_1.ogg` | 2.48 | `613c259014ff…` |
+| `block_done_2` | `asahome/engine/voice/block_done_2.ogg` | 2.24 | `d605a477c3d1…` |
+| `streak_1` | `asahome/engine/voice/streak_1.ogg` | 2.48 | `47699b259551…` |

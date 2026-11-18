@@ -274,6 +274,50 @@
                     128
                 ],
                 "note": "one-shot touch reaction; frame 0 and frame 5 are byte-identical to idle_N frame 0"
+            },
+            "tea_E": {
+                "file": "asa_default_tea_E_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to idle_E frame 0, so it starts from and returns to idle"
+            },
+            "tea_S": {
+                "file": "asa_default_tea_S_10f_144.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to idle_S frame 0, so it starts from and returns to idle"
+            },
+            "tea_W": {
+                "file": "asa_default_tea_W_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to idle_W frame 0, so it starts from and returns to idle"
+            },
+            "tea_N": {
+                "file": "asa_default_tea_N_10f_144_v2.webp",
+                "frames": 10,
+                "fps": 8,
+                "loop": false,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "one-shot tea sip; frame 0 and frame 9 are byte-identical to idle_N frame 0, so it starts from and returns to idle"
             }
         },
         "pajama": {
