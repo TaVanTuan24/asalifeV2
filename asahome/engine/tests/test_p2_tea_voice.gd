@@ -7,6 +7,8 @@ var tr
 func _push(type: String, payload: Dictionary) -> void:
 	tr.push(JSON.stringify({"v": 1, "id": "t-%d" % randi(), "type": type, "payload": payload}))
 
+const PICKED := {"cook_1": "a", "cook_2": "c"}  # user picks 2026-11-18 14:54 +07; every other line take a
+
 func run(t) -> void:
 	var ss := AsaSpriteSet.load_descriptor()
 	for f in ["E", "S", "W", "N"]:
@@ -21,15 +23,15 @@ func run(t) -> void:
 	# --- voice: 20 approved clips, one per voiced line id, all known AsaLines ids
 	var vm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://voice/voice_manifest.json"))
 	var items: Array = vm.get("items", [])
-	t.check(items.size() == 20 and str(vm.get("status", "")) == "BUNDLED_APPROVED", "voice manifest: 20 approved take-a clips")
+	t.check(items.size() == 22 and str(vm.get("status", "")) == "BUNDLED_APPROVED", "voice manifest: 22 approved clips (20 P1 take a, cook_1 a, cook_2 c)")
 	var ids := AsaLines.all_ids()
 	var all_ok := true
 	for it in items:
 		var id := str(it["id"])
-		if not (id in ids) or not AsaLines.has_voice(id) or str(it.get("take", "")) != "a":
+		if not (id in ids) or not AsaLines.has_voice(id) or str(it.get("take", "")) != str(PICKED.get(id, "a")):
 			all_ok = false
 			t.check(false, "voice clip %s maps to a line id and loads" % id)
-	t.check(all_ok, "every clip is take a, loads as res://voice/<id>.ogg and maps to an AsaLines id")
+	t.check(all_ok, "every clip is the approved take, loads as res://voice/<id>.ogg and maps to an AsaLines id")
 	t.check(load(AsaLines.voice_path("tea_1")) is AudioStreamOggVorbis, "clips import as Ogg Vorbis streams")
 	t.check(not AsaLines.has_voice("hobby_1"), "unvoiced lines stay silent (speech blip)")
 

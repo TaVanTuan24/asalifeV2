@@ -227,9 +227,9 @@ Own work of the AsaLife project; Asa is the app's own character. Not licensed fo
 | `asa_pajama_wave_S` | `asahome/assets/asa/asa_pajama_wave_S_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
 | `asa_pajama_wave_W` | `asahome/assets/asa/asa_pajama_wave_W_8f_144.webp` | 8 @ 8 fps | Proprietary (project-owned) |
 
-## Asa voice clips (20 lines, project-owned)
+## Asa voice clips (22 lines, project-owned)
 
-Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the box by asahome/tools/voice/render_ami_lines.py. Proprietary (project-owned). On-device asset only; never link-shared. Status BUNDLED_APPROVED: user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped.
+Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the box by asahome/tools/voice/render_ami_lines.py. Proprietary (project-owned). On-device asset only; never link-shared. Status BUNDLED_APPROVED: user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped; cook_1 (take a) and cook_2 (take c) added 2026-11-18 14:54 (Asia/Bangkok, UTC+7).
 
 | id | file | seconds | sha256 |
 |---|---|---|---|
@@ -253,3 +253,5 @@ Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the
 | `block_done_1` | `asahome/engine/voice/block_done_1.ogg` | 2.48 | `613c259014ff…` |
 | `block_done_2` | `asahome/engine/voice/block_done_2.ogg` | 2.24 | `d605a477c3d1…` |
 | `streak_1` | `asahome/engine/voice/streak_1.ogg` | 2.48 | `47699b259551…` |
+| `cook_1` | `asahome/engine/voice/cook_1.ogg` | 2.00 | `32293dc75ed3…` |
+| `cook_2` | `asahome/engine/voice/cook_2.ogg` | 1.92 | `ab45fde3b977…` |

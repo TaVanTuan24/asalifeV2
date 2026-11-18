@@ -1,7 +1,7 @@
 {
  "schema": "asahome-voice/1",
  "status": "BUNDLED_APPROVED",
- "approvedBy": "user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped",
+ "approvedBy": "user t277u, 2026-11-18 10:25 (Asia/Bangkok, UTC+7): take a for every line, take b dropped; cook_1 (take a) and cook_2 (take c) added 2026-11-18 14:54 (Asia/Bangkok, UTC+7)",
  "voice": "Ami, C4 final centroid, VieNeu-TTS v3 Turbo ONNX (offline, CPU), rendered on the box by asahome/tools/voice/render_ami_lines.py",
  "license": "Proprietary (project-owned). On-device asset only; never link-shared.",
  "playback": "AsaLines id -> res://voice/<id>.ogg; plays only with locale vi and app setting soundEnabled (Settings > Hiệu ứng âm thanh, wp6_sound_effects)",
@@ -186,6 +186,26 @@
    "durS": 2.48,
    "sha256": "47699b2595517adb1dc98cfaa37500adec5956a5ea42ac28f228cd4842b390b6",
    "bytes": 24200
+  },
+  {
+   "id": "cook_1",
+   "file": "cook_1.ogg",
+   "take": "a",
+   "text": "Để mình chiên trứng cho bữa này nha!",
+   "durS": 2.0,
+   "sha256": "32293dc75ed3f6297d2d33ec55788c6fe9b8ec6cd8a044a6f0d14254f3d320df",
+   "bytes": 19981,
+   "approvedBy": "user, 2026-11-18 14:54 (Asia/Bangkok, UTC+7): cook_1 take a, cook_2 take c (3 takes rendered, review dir voice_cook)"
+  },
+  {
+   "id": "cook_2",
+   "file": "cook_2.ogg",
+   "take": "c",
+   "text": "Thơm quá, sắp chín rồi nè.",
+   "durS": 1.92,
+   "sha256": "ab45fde3b97705e467ccd2e9ba362dfc98cd0aa8dfab69b3fef20b726194ddc9",
+   "bytes": 19418,
+   "approvedBy": "user, 2026-11-18 14:54 (Asia/Bangkok, UTC+7): cook_1 take a, cook_2 take c (3 takes rendered, review dir voice_cook)"
   }
  ]
 }

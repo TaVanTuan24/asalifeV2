@@ -32,7 +32,8 @@ func run(t) -> void:
 		if f != "E":
 			t.check(c["texture"] != ss.exact_clip("DEFAULT", "cook", "E")["texture"], "cook_%s is its own strip" % f)
 	t.check(not ss.outfits.get("pajama", {}).has("cook_S") and not ss.outfits.get("office", {}).has("cook_S"), "cook is default-outfit only")
-	t.check(AsaLines.pool("cook").size() == 2 and not AsaLines.has_voice("cook_1"), "two new cooking lines, text only (no voice clip)")
+	t.check(AsaLines.pool("cook").size() == 2 and AsaLines.has_voice("cook_1") and AsaLines.has_voice("cook_2"), "two cooking lines, both voiced (Ami clips approved 14:54 +07)")
+	t.check(load(AsaLines.voice_path("cook_2")) is AudioStreamOggVorbis, "cook_2 clip imports as Ogg Vorbis")
 
 	var main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
