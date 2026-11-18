@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.home
 
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
@@ -22,13 +23,16 @@ suspend fun loadTodayGlance(container: AppContainer): TodayGlance? {
     val userId = home.profile.id
     val snapshot = container.questRepository.prepareDay(userId)
     val quests = container.questRepository.observeDay(userId, snapshot.localDate).first()
-    val next = container.alarmRepository?.let { nextHomeAlarm(it.list(), container.timeEnvironment.snapshot()) }
+    val now = container.timeEnvironment.snapshot()
+    val next = container.alarmRepository?.list()?.mapNotNull {
+        NextTriggerCalculator.nextTrigger(it.hour, it.minute, it.weekdays, it.enabled, now.instant, now.zone)
+    }?.minOrNull()
     return TodayGlance(
         today = snapshot.localDate,
         zone = snapshot.zone,
         tasksDone = quests.count { it.completedToday },
         tasksTotal = quests.size,
         coins = home.coinBalance,
-        nextAlarmAt = next?.triggerAt,
+        nextAlarmAt = next,
     )
 }
