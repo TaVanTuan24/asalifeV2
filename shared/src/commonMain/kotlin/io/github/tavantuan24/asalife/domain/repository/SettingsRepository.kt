@@ -26,6 +26,12 @@ interface SettingsRepository {
 
     suspend fun setNudgesEnabled(userId: String, enabled: Boolean) = Unit
 
+    fun observeNudgeFrequency(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun nudgeFrequency(userId: String): String? = null
+
+    suspend fun setNudgeFrequency(userId: String, frequency: String) = Unit
+
     fun observePlannerSection(userId: String): Flow<String?> = flowOf(null)
 
     suspend fun setPlannerSection(userId: String, section: String) = Unit

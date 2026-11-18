@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.nudge
 
+import io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency
 import io.github.tavantuan24.asalife.domain.nudge.NudgeKind
 import io.github.tavantuan24.asalife.domain.nudge.NudgeSchedule
 import io.github.tavantuan24.asalife.domain.nudge.NudgeRandom
@@ -47,6 +48,15 @@ class NudgeSettingsController(
         return NudgeToggle.Enabled
     }
 
+    /** Saves the pace; a pending note is re-planned so a slower pace takes effect now. */
+    suspend fun setFrequency(frequency: NudgeFrequency) {
+        val userId = profiles.initialize().id
+        settings.setNudgeFrequency(userId, frequency.name)
+        if (settings.nudgesEnabled(userId) && consent.granted()) {
+            scheduleNext(userId, NudgeEnqueue.REPLACE)
+        }
+    }
+
     suspend fun ensureScheduled() {
         val userId = profiles.initialize().id
         if (!settings.nudgesEnabled(userId)) return
@@ -68,7 +78,7 @@ class NudgeSettingsController(
         val kind = runCatching { NudgeKind.valueOf(kindName) }.getOrNull() ?: return
         val at = now()
         val memory = nudges.memory(userId)
-        if (NudgeSchedule.canPost(memory, kind, at) && post(kind)) {
+        if (NudgeSchedule.canPost(memory, kind, at, frequency(userId)) && post(kind)) {
             nudges.save(userId, NudgeSchedule.record(memory, kind, at))
         }
         if (settings.nudgesEnabled(userId)) {
@@ -77,9 +87,11 @@ class NudgeSettingsController(
     }
 
     private suspend fun scheduleNext(userId: String, policy: NudgeEnqueue) {
-        val plan = NudgeSchedule.plan(now(), nudges.memory(userId), random)
+        val plan = NudgeSchedule.plan(now(), nudges.memory(userId), random, frequency(userId))
         scheduler.enqueue(plan.delayMillis, plan.kind.name, policy)
     }
+
+    private suspend fun frequency(userId: String) = NudgeFrequency.fromStored(settings.nudgeFrequency(userId))
 
     private suspend fun requestConsent(): Boolean = suspendCancellableCoroutine { continuation ->
         consent.request { granted ->

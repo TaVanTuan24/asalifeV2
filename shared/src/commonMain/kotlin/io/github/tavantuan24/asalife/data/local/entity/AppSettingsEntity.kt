@@ -56,4 +56,6 @@ data class AppSettingsEntity(
     val chatShareProfile: Boolean = false,
     @ColumnInfo(defaultValue = "''")
     val personalGoal: String = "",
+    @ColumnInfo(defaultValue = "'RARE'")
+    val nudgeFrequency: String = "RARE",
 )

@@ -217,6 +217,34 @@ class Wp6SettingsUiTest {
     }
 
     @Test
+    fun nudgeFrequency_showsOnlyWhileOn_andReportsTheChoice() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        var enabled by mutableStateOf(false)
+        val picked = mutableListOf<io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency>()
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    nudgesEnabled = enabled,
+                    nudgeFrequency = io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency.RARE,
+                    onNudgeFrequency = { picked += it },
+                    floating = null,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_nudge_frequency_RARE")).fetchSemanticsNodes().isEmpty())
+        enabled = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_nudge_frequency_RARE").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText("Thỉnh thoảng (tối đa 3 lần/tuần)").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_nudge_frequency_DAILY").performScrollTo().assertTextContains("Mỗi ngày một lần").performClick()
+        assertEquals(listOf(io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency.DAILY), picked)
+    }
+
+    @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
