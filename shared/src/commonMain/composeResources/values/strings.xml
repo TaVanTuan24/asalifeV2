@@ -622,6 +622,7 @@
     <string name="wp6_chat_prefs_loading">Đang đọc lựa chọn trò chuyện…</string>
     <string name="wp6_chat_prefs_load_failed">Chưa đọc được lựa chọn trò chuyện.</string>
     <string name="wp6_chat_prefs_unsaved">Chưa lưu được lựa chọn trò chuyện.</string>
+    <string name="wp6_chat_prefs_saving">Đang lưu lựa chọn trò chuyện…</string>
     <string name="wp6_sent_scope_title">Khi trực tuyến, mỗi tin gửi gồm</string>
     <string name="wp6_delete_history">Xóa lịch sử trò chuyện</string>
     <string name="wp6_version">Phiên bản %1$s</string>

@@ -63,6 +63,8 @@ class ChatViewModel(
     private var preferenceSaving = false
     /** Set only by chat's "Đồng ý và gửi". Cleared once that send is released or dropped. */
     private var sendAfterPersist = false
+    /** Draft accepted with that consent. A later edit drops the deferred send. */
+    private var pendingSendText: String? = null
 
     /** Cleared by an explicit stop (stop button, closing chat, leaving Home) so a late reply stays quiet. */
     private var autoSpeakArmed = false
@@ -82,7 +84,16 @@ class ChatViewModel(
             confirmed.online && confirmed.consented
 
     fun onDraftChange(value: String) {
-        _state.update { it.copy(draft = value.take(MAX_DRAFT)) }
+        val next = value.take(MAX_DRAFT)
+        _state.update { it.copy(draft = next) }
+        if (pendingSendText != null && next.trim() != pendingSendText) {
+            pendingSendText = null
+            viewModelScope.launch {
+                preferenceGate.withLock {
+                    if (pendingSendText == null) sendAfterPersist = false
+                }
+            }
+        }
     }
 
     /**
@@ -100,7 +111,9 @@ class ChatViewModel(
     fun send() {
         val text = _state.value.draft.trim()
         if (text.isEmpty() || _state.value.sending) return
-        turn = viewModelScope.launch { deliver(text) }
+        // Online permission is captured here. A later opt-in must not upgrade this turn.
+        val onlineAtInvoke = _state.value.mode == ChatMode.ONLINE
+        turn = viewModelScope.launch { deliver(text, onlineAtInvoke) }
     }
 
     /**
@@ -131,15 +144,21 @@ class ChatViewModel(
             dismissPrivacy()
             return
         }
+        val accepted = _state.value.draft.trim().takeIf { send && it.isNotEmpty() }
         _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
-        updatePreferences(sendAfter = send) { it.copy(online = true, consentVersion = CHAT_CONSENT_VERSION) }
+        updatePreferences(sendAfter = accepted != null, acceptedText = accepted) {
+            it.copy(online = true, consentVersion = CHAT_CONSENT_VERSION)
+        }
     }
 
     /** “Dùng ngoại tuyến”: nothing is stored and chat stays on the phone. */
     fun dismissPrivacy() {
         _state.update { it.copy(privacyPrompt = false, pendingSend = false) }
         viewModelScope.launch {
-            preferenceGate.withLock { sendAfterPersist = false }
+            preferenceGate.withLock {
+                sendAfterPersist = false
+                pendingSendText = null
+            }
         }
     }
 
@@ -212,10 +231,11 @@ class ChatViewModel(
         }
         val snapshot = _state.value
         if (!snapshot.canRetry || snapshot.sending) return
+        val onlineAtInvoke = snapshot.mode == ChatMode.ONLINE
         autoSpeakArmed = true
         turn = viewModelScope.launch {
             _state.update { it.copy(sending = true, canRetry = false, notice = null) }
-            finish(snapshot.lines)
+            finish(snapshot.lines, onlineAtInvoke)
         }
     }
 
@@ -278,7 +298,8 @@ class ChatViewModel(
         speech.stop()
     }
 
-    private suspend fun deliver(text: String) {
+    private suspend fun deliver(text: String, onlineAtInvoke: Boolean) {
+        if (_state.value.draft.trim() != text) return
         val user = ChatMessage(ids(), "user", text, clock())
         val soFar = _state.value.lines + user
         // A new message interrupts whatever Asa is still reading.
@@ -288,12 +309,13 @@ class ChatViewModel(
             it.copy(speakingId = null, draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
         }
         history.append(user)
-        finish(soFar)
+        finish(soFar, onlineAtInvoke)
     }
 
-    private suspend fun finish(soFar: List<ChatMessage>) {
+    private suspend fun finish(soFar: List<ChatMessage>, onlineAtInvoke: Boolean) {
         val raw = loadRawContext()
-        val result = if (onlineNow()) reply(soFar, raw) else offlineReply(soFar, raw)
+        // Current permissions may only narrow the authorization captured at Send or Retry.
+        val result = if (onlineAtInvoke && onlineNow()) reply(soFar, raw) else offlineReply(soFar, raw)
         when (result) {
             is ChatResult.Success -> appendAssistant(result.message, offline = false)
             is ChatResult.OfflineFallback -> appendAssistant(result.message, offline = true)
@@ -407,8 +429,8 @@ class ChatViewModel(
                 preferencesStatus = when {
                     !preferencesLoaded && preferenceLoadFailed -> ChatPreferencesStatus.LOAD_FAILED
                     !preferencesLoaded -> ChatPreferencesStatus.LOADING
-                    preferenceSaveFailed -> ChatPreferencesStatus.UNSAVED
                     preferenceSaving -> ChatPreferencesStatus.SAVING
+                    preferenceSaveFailed || desired != confirmed -> ChatPreferencesStatus.UNSAVED
                     else -> ChatPreferencesStatus.SAVED
                 },
             )
@@ -418,12 +440,19 @@ class ChatViewModel(
     private fun updatePreferences(
         sendAfter: Boolean = false,
         clearSend: Boolean = false,
+        acceptedText: String? = null,
         change: (ChatPreferences) -> ChatPreferences,
     ) {
         viewModelScope.launch {
             val persistNow = preferenceGate.withLock {
-                if (clearSend) sendAfterPersist = false
-                if (sendAfter) sendAfterPersist = true
+                if (clearSend) {
+                    sendAfterPersist = false
+                    pendingSendText = null
+                }
+                if (sendAfter && !acceptedText.isNullOrBlank()) {
+                    sendAfterPersist = true
+                    pendingSendText = acceptedText
+                }
                 if (!preferencesLoaded) {
                     pendingPreferenceChanges.add(change)
                     desired = change(desired)
@@ -491,6 +520,10 @@ class ChatViewModel(
             try {
                 history.setChatPreferences(snapshot)
             } catch (cancelled: CancellationException) {
+                preferenceGate.withLock {
+                    preferenceSaving = false
+                    publishPreferencesLocked()
+                }
                 throw cancelled
             } catch (_: Exception) {
                 preferenceGate.withLock {
@@ -500,28 +533,43 @@ class ChatViewModel(
                 }
                 return
             }
-            val send = preferenceGate.withLock {
+            var accepted: String? = null
+            val action = preferenceGate.withLock {
+                // Every successful write is the new confirmation, even if a newer desire is queued.
+                confirmed = snapshot
                 if (desired != snapshot) {
-                    null
+                    publishPreferencesLocked()
+                    PreferenceWriteResult.AGAIN
                 } else {
-                    confirmed = snapshot
                     preferenceSaving = false
                     preferenceSaveFailed = false
-                    val shouldSend = sendAfterPersist
+                    val text = pendingSendText
+                    val shouldSend = sendAfterPersist &&
+                        !text.isNullOrEmpty() &&
+                        _state.value.draft.trim() == text
                     sendAfterPersist = false
+                    pendingSendText = null
                     publishPreferencesLocked()
-                    shouldSend
+                    accepted = if (shouldSend) text else null
+                    if (shouldSend) PreferenceWriteResult.SEND else PreferenceWriteResult.STOP
                 }
             }
-            if (send == null) continue
-            if (send) sendSavedDraft()
-            return
+            when (action) {
+                PreferenceWriteResult.AGAIN -> continue
+                PreferenceWriteResult.STOP -> return
+                PreferenceWriteResult.SEND -> {
+                    sendAccepted(accepted!!)
+                    return
+                }
+            }
         }
     }
 
-    private fun sendSavedDraft() {
-        val text = _state.value.draft.trim()
-        if (text.isNotEmpty() && !_state.value.sending && _state.value.mode == ChatMode.ONLINE) send()
+    /** Sends only the text accepted with consent, and only if that text is still the draft. */
+    private fun sendAccepted(text: String) {
+        val state = _state.value
+        if (state.sending || state.mode != ChatMode.ONLINE || state.draft.trim() != text) return
+        turn = viewModelScope.launch { deliver(text, onlineAtInvoke = true) }
     }
 
     private companion object {
@@ -530,3 +578,5 @@ class ChatViewModel(
 }
 
 private enum class PreferenceFollowUp { LOAD, SAVE, NONE }
+
+private enum class PreferenceWriteResult { AGAIN, STOP, SEND }

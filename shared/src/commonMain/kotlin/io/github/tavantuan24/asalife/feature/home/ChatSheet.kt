@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -248,54 +249,56 @@ fun ChatSheet(
                             .nestedScroll(connection),
                     ) {
                         val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
-                        SheetHeader(
-                            expanded = expanded,
-                            mode = state.mode,
-                            onlineAvailable = state.onlineAvailable,
-                            preferencesStatus = state.preferencesStatus,
-                            onRequestOnline = onRequestOnline,
-                            onUseOffline = onUseOffline,
-                            onRetryPreferences = onRetry,
-                            onDismiss = onDismiss,
-                            onDrag = motion::consume,
-                            onDragStopped = { velocity ->
-                                motion.settle(scope, velocity) { dismiss.value.invoke() }
-                            },
-                        )
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .testTag("chat_transcript"),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (state.lines.isEmpty()) {
-                                item(key = "empty") {
-                                    Text(
-                                        text = stringResource(Res.string.wp6_greeting),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.testTag("chat_greeting"),
+                        // Header can shrink when the keyboard is up. Retry and Send stay in the footer.
+                        Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                            SheetHeader(
+                                expanded = expanded,
+                                mode = state.mode,
+                                onlineAvailable = state.onlineAvailable,
+                                preferencesStatus = state.preferencesStatus,
+                                onRequestOnline = onRequestOnline,
+                                onUseOffline = onUseOffline,
+                                onDismiss = onDismiss,
+                                onDrag = motion::consume,
+                                onDragStopped = { velocity ->
+                                    motion.settle(scope, velocity) { dismiss.value.invoke() }
+                                },
+                            )
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .testTag("chat_transcript"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (state.lines.isEmpty()) {
+                                    item(key = "empty") {
+                                        Text(
+                                            text = stringResource(Res.string.wp6_greeting),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.testTag("chat_greeting"),
+                                        )
+                                    }
+                                }
+                                items(state.lines, key = { it.id }) { line ->
+                                    MessageRow(
+                                        line = line,
+                                        speaking = state.speakingId == line.id,
+                                        onSpeak = onSpeak,
+                                        onStopSpeech = onStopSpeech,
                                     )
                                 }
-                            }
-                            items(state.lines, key = { it.id }) { line ->
-                                MessageRow(
-                                    line = line,
-                                    speaking = state.speakingId == line.id,
-                                    onSpeak = onSpeak,
-                                    onStopSpeech = onStopSpeech,
-                                )
-                            }
-                            if (state.sending) {
-                                item(key = "typing") {
-                                    Text(
-                                        stringResource(Res.string.wp6_waiting),
-                                        modifier = Modifier.testTag("chat_typing"),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                if (state.sending) {
+                                    item(key = "typing") {
+                                        Text(
+                                            stringResource(Res.string.wp6_waiting),
+                                            modifier = Modifier.testTag("chat_typing"),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -303,6 +306,25 @@ fun ChatSheet(
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            val preferenceAttention = state.preferencesStatus == ChatPreferencesStatus.UNSAVED ||
+                                state.preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
+                            if (state.onlineAvailable && preferenceAttention) {
+                                val failedLoad = state.preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
+                                Text(
+                                    text = stringResource(
+                                        if (failedLoad) Res.string.wp6_chat_prefs_load_failed else Res.string.wp6_chat_prefs_unsaved,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.fillMaxWidth().testTag("chat_prefs_error"),
+                                )
+                                TextButton(
+                                    onClick = onRetry,
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("chat_prefs_retry"),
+                                ) {
+                                    Text(stringResource(Res.string.chat_retry))
+                                }
+                            }
                             state.notice?.let { notice ->
                                 Text(
                                     text = chatNoticeMessage(notice),
@@ -311,8 +333,6 @@ fun ChatSheet(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                            val preferenceAttention = state.preferencesStatus == ChatPreferencesStatus.UNSAVED ||
-                                state.preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
                             if (state.canRetry && !preferenceAttention) {
                                 TextButton(onClick = onRetry, modifier = Modifier.testTag("chat_retry")) {
                                     Text(stringResource(Res.string.chat_retry))
@@ -402,7 +422,6 @@ private fun SheetHeader(
     preferencesStatus: ChatPreferencesStatus,
     onRequestOnline: () -> Unit,
     onUseOffline: () -> Unit,
-    onRetryPreferences: () -> Unit,
     onDismiss: () -> Unit,
     onDrag: (Float) -> Float,
     onDragStopped: (Float) -> Unit,
@@ -475,24 +494,6 @@ private fun SheetHeader(
                 modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp).testTag("chat_mode_switch"),
             ) {
                 Text(stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_go_offline else Res.string.wp6_go_online))
-            }
-        }
-        if (
-            onlineAvailable &&
-            (preferencesStatus == ChatPreferencesStatus.UNSAVED || preferencesStatus == ChatPreferencesStatus.LOAD_FAILED)
-        ) {
-            val failedLoad = preferencesStatus == ChatPreferencesStatus.LOAD_FAILED
-            Text(
-                text = stringResource(if (failedLoad) Res.string.wp6_chat_prefs_load_failed else Res.string.wp6_chat_prefs_unsaved),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp).testTag("chat_prefs_error"),
-            )
-            TextButton(
-                onClick = onRetryPreferences,
-                modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp).testTag("chat_prefs_retry"),
-            ) {
-                Text(stringResource(Res.string.chat_retry))
             }
         }
     }

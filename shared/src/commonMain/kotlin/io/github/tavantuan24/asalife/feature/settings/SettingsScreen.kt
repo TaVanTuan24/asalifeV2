@@ -70,6 +70,7 @@ import io.github.tavantuan24.asalife.resources.wp6_chat_mode_label
 import io.github.tavantuan24.asalife.resources.wp6_chat_offline_only
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_load_failed
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_loading
+import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_saving
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_unsaved
 import io.github.tavantuan24.asalife.resources.wp6_consent_scope
 import io.github.tavantuan24.asalife.resources.wp6_consent_title
@@ -574,6 +575,14 @@ private fun ChatDataSection(
                 PreferenceProblem(Res.string.wp6_chat_prefs_load_failed, "settings_chat_prefs_load_failed", onRetryPreferences)
             }
             ChatPreferencesStatus.SAVED, ChatPreferencesStatus.SAVING, ChatPreferencesStatus.UNSAVED -> {
+                if (chat.preferencesStatus == ChatPreferencesStatus.SAVING) {
+                    AsaStatusMessage(
+                        stringResource(Res.string.wp6_chat_prefs_saving),
+                        AsaMessageTone.Info,
+                        announce = true,
+                        modifier = Modifier.testTag("settings_chat_prefs_saving"),
+                    )
+                }
                 ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline)
                 Note(Res.string.wp6_chat_mode_body)
                 ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
