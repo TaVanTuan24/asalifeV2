@@ -690,5 +690,5 @@
     <string name="ami_fast_delete">Xóa bản nhanh</string>
     <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="schedule_grid_draft">bản nháp</string>
-    <string name="schedule_ai_fill">AI điền lịch</string>
+    <string name="schedule_add_fab">Thêm lịch</string>
 </resources>

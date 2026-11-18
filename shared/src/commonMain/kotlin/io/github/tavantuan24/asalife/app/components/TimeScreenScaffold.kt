@@ -49,7 +49,7 @@ internal fun TimeScreenScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     backTag: String = "time_back",
-    actions: @Composable ColumnScope.() -> Unit,
+    actions: (@Composable ColumnScope.() -> Unit)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -84,7 +84,7 @@ internal fun TimeScreenScaffold(
                         content(PaddingValues())
                     }
                 }
-                TimeScreenActions(actions, onHeight = { actionPx = it })
+                actions?.let { TimeScreenActions(it, onHeight = { actionPx = it }) }
             }
         } else {
             Box(Modifier.fillMaxSize()) {
@@ -96,11 +96,13 @@ internal fun TimeScreenScaffold(
                     Modifier.align(Alignment.TopCenter),
                     onHeight = { headerPx = it },
                 )
-                TimeScreenActions(
-                    actions,
-                    Modifier.align(Alignment.BottomCenter),
-                    onHeight = { actionPx = it },
-                )
+                actions?.let {
+                    TimeScreenActions(
+                        it,
+                        Modifier.align(Alignment.BottomCenter),
+                        onHeight = { actionPx = it },
+                    )
+                }
             }
         }
     }

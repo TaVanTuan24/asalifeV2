@@ -23,16 +23,13 @@ internal fun scheduleContent(rules: List<ScheduleInterval>): ScheduleContentUi {
         ScheduleDayUi(day, templateSegments(day, rules))
     }
     val outside = rules
-        .filter { it.localDate.isNullOrBlank() && (!isFixedWeeklyTemplate(it) || it.weekdaysMask and WEEKEND_BITS != 0) }
+        .filter { it.localDate.isNullOrBlank() && !isFixedWeeklyTemplate(it) }
         .sortedWith(compareBy({ it.startMinute }, { it.title }, { it.id }))
     val dated = rules
         .filter { !it.localDate.isNullOrBlank() }
         .sortedWith(compareBy({ it.localDate.orEmpty() }, { it.startMinute }, { it.title }, { it.id }))
     return ScheduleContentUi(days, outside, dated)
 }
-
-// The grid shows Monday–Friday only, so weekend days are also listed below it.
-private val WEEKEND_BITS = ScheduleWeekday.SATURDAY.bit or ScheduleWeekday.SUNDAY.bit
 
 internal fun scheduleDayFor(date: LocalDate): ScheduleWeekday = ScheduleWeekday.fromIso(date.dayOfWeek)
 

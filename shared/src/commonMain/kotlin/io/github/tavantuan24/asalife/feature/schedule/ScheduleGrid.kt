@@ -9,7 +9,7 @@ import io.github.tavantuan24.asalife.domain.schedule.conflictingIds
 import io.github.tavantuan24.asalife.domain.schedule.isFixedWeeklyTemplate
 import io.github.tavantuan24.asalife.domain.schedule.templateSegments
 
-internal val GRID_DAYS: List<ScheduleWeekday> = ScheduleWeekday.entries.take(5)
+internal val GRID_DAYS: List<ScheduleWeekday> = ScheduleWeekday.entries
 
 enum class GridBlockStyle { Saved, Faded, Draft, DraftConflict }
 

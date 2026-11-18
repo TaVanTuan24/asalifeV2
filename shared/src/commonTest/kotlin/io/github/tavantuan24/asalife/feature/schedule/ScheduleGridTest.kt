@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class ScheduleGridTest {
     @Test
-    fun gridBlocks_onlyWeekdaysInsideWindow() {
+    fun gridBlocks_allSevenDaysInsideWindow() {
         val blocks = gridBlocks(
             listOf(
                 rule("mixed", MONDAY.bit or SATURDAY.bit, 8 * 60, 9 * 60),
@@ -21,14 +21,13 @@ class ScheduleGridTest {
                 ScheduleInterval("dated", "Khám", ScheduleCategory.HEALTH, 0, 9 * 60, 10 * 60, localDate = "2026-11-18"),
             ),
         )
-        assertEquals(listOf("mixed_MONDAY"), blocks.map { it.key })
-        assertEquals(MONDAY, blocks.single().day)
-        assertEquals(GridBlockStyle.Saved, blocks.single().style)
-        assertEquals(null, blocks.single().draftIndex)
+        assertEquals(listOf("mixed_MONDAY", "mixed_SATURDAY"), blocks.map { it.key })
+        assertEquals(listOf(MONDAY, SATURDAY), blocks.map { it.day })
+        assertTrue(blocks.all { it.style == GridBlockStyle.Saved && it.draftIndex == null })
     }
 
     @Test
-    fun scheduleContent_listsWeekendAndEarlyRulesOutsideTheGrid() {
+    fun scheduleContent_listsOnlyRulesOutsideTheWindowBelowTheGrid() {
         val outside = scheduleContent(
             listOf(
                 rule("mixed", MONDAY.bit or SATURDAY.bit, 8 * 60, 9 * 60),
@@ -36,9 +35,24 @@ class ScheduleGridTest {
                 rule("weekday", MONDAY.bit or FRIDAY.bit, 8 * 60, 9 * 60),
             ),
         ).outsideWindow.map { it.id }
-        assertTrue("mixed" in outside)
+        assertFalse("mixed" in outside)
         assertTrue("early" in outside)
         assertFalse("weekday" in outside)
+    }
+
+    @Test
+    fun scheduleTimeInput_splitsHourAndMinute_andKeepsHalfTypedValues() {
+        assertEquals(io.github.tavantuan24.asalife.feature.alarm.AlarmTimeInput("08", "30"), scheduleTimeInput("08:30"))
+        assertEquals(io.github.tavantuan24.asalife.feature.alarm.AlarmTimeInput("8", ""), scheduleTimeInput("8:"))
+        assertEquals(io.github.tavantuan24.asalife.feature.alarm.AlarmTimeInput("", ""), scheduleTimeInput(""))
+    }
+
+    @Test
+    fun gridTitleLines_growWithBlockHeight() {
+        assertEquals(1, gridTitleLines(15))
+        assertEquals(1, gridTitleLines(30))
+        assertEquals(5, gridTitleLines(90))
+        assertEquals(6, gridTitleLines(240))
     }
 
     @Test
