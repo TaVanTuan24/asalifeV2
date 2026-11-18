@@ -99,6 +99,21 @@ func run(t) -> void:
 	t.check(not tr4.has_trace("cup"), "G4: the cup is gone later")
 	t.check(tr4.ctl == ctl, "G4: traces follow Asa's real interactions only (no score)")
 
+	# ---------------------------------------------------------------- C3 plant-side seat
+	_push("scene.load", _scene([["p-zarm", "armchair_peach", 5, 2]], 15, "DAY"))
+	await t.process_frame
+	await t.process_frame
+	var before: Array = ctl.seat_candidates()
+	var arm_i := before.find("p-zarm")
+	_push("scene.load", _scene([["p-zarm", "armchair_peach", 5, 2], ["p-plx", "plant_small_b", 5, 1]], 15, "DAY"))
+	await t.process_frame
+	await t.process_frame
+	var after: Array = ctl.seat_candidates()
+	t.check(arm_i > before.find("p-sofa") and after.find("p-zarm") < after.find("p-sofa"), "C3: a plant beside the armchair makes it her preferred comfy seat (%s -> %s)" % [str(before), str(after)])
+	_push("scene.load", _scene([], 15, "DAY"))
+	await t.process_frame
+	await t.process_frame
+
 	# ---------------------------------------------------------------- G8 ambient sound
 	var ss: RoomSoundscape = main.soundscape
 	t.check(ss != null and ss.sfx == main.home_sfx, "G8: ambient sound installed and follows the sound setting")

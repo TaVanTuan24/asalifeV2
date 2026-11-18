@@ -1182,11 +1182,18 @@ func seat_candidates() -> Array:
 			score = 3.0
 		elif fid.begins_with("sofa") or fid.begins_with("armchair") or fid.begins_with("bench"):
 			score = 0.5 if front_fid.begins_with("table_coffee") else 1.0
+			# C3: among comfy seats she likes the one next to a plant (Asa loves plants)
+			if room.placement_nodes().any(func(m): return m is FurnitureNode and str(m.furniture_id).begins_with("plant_") and _near(n.tile_rect, m.tile_rect)):
+				score -= 0.25
 		elif tables.any(func(tb): return _touches(n.tile_rect, tb.tile_rect)):
 			score = 0.0
 		scored.append([score, str(n.placement_id)])
 	scored.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	return scored.map(func(x): return x[1])
+
+## Within one tile of each other (corners count), not overlapping.
+static func _near(a: Rect2i, b: Rect2i) -> bool:
+	return not a.intersects(b) and a.grow(1).intersects(b)
 
 static func _touches(a: Rect2i, b: Rect2i) -> bool:
 	var gx := maxi(maxi(b.position.x - a.end.x, a.position.x - b.end.x), 0)
