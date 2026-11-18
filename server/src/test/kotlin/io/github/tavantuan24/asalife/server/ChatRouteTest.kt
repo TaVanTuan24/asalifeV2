@@ -57,7 +57,7 @@ class ChatRouteTest {
         val prompt = provider.prompts.last()
         assertTrue(prompt.any { it.role == "user" && it.content == "xin chào" })
         assertTrue(prompt.any { it.role == "assistant" && it.content == "Chào bạn" })
-        assertTrue(prompt.any { it.role == "system" && it.content.contains("Asa Coin: 40") })
+        assertTrue(prompt.any { it.role == "system" && it.content.contains("Số xu: 40") })
         val deleted = client.delete("/v1/chat/history") {
             contentType(ContentType.Application.Json)
             setBody("""{"installId":"install-0001"}""")
@@ -245,7 +245,7 @@ private class RecordingProvider(
 ) : LlmProvider {
     val prompts = mutableListOf<List<LlmTurn>>()
 
-    override suspend fun complete(messages: List<LlmTurn>): String {
+    override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         prompts += messages
         return reply
     }

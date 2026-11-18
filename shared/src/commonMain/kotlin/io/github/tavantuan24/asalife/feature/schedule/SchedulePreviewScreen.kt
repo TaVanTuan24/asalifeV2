@@ -1,5 +1,11 @@
 package io.github.tavantuan24.asalife.feature.schedule
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +48,7 @@ import io.github.tavantuan24.asalife.resources.wp4_replace_confirm
 import io.github.tavantuan24.asalife.resources.wp4_review_replace
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SchedulePreviewScreen(
     preview: SchedulePreview,
@@ -63,6 +70,8 @@ internal fun SchedulePreviewScreen(
         event.ambiguous && index !in preview.confirmedAmbiguities
     }
     val canWrite = !blocked && !ambiguous && !saving
+    val scope = rememberCoroutineScope()
+    val rowRequesters = remember(preview.events.size) { List(preview.events.size) { BringIntoViewRequester() } }
     TimeScreenScaffold(
         title = stringResource(Res.string.wp4_preview_title),
         onBack = onBack,
@@ -98,6 +107,16 @@ internal fun SchedulePreviewScreen(
             if (error != null) {
                 AsaStatusMessage(scheduleMessage(error), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("schedule_preview_blocked"))
             }
+            ScheduleWeekHeader(today = null)
+            ScheduleWeekGrid(
+                blocks = previewGridBlocks(existingRules, preview),
+                today = null,
+                onBlock = { block ->
+                    val index = block.draftIndex ?: return@ScheduleWeekGrid
+                    scope.launch { rowRequesters.getOrNull(index)?.bringIntoView() }
+                },
+                onEmpty = null,
+            )
             preview.events.forEachIndexed { index, event ->
                 PreviewRow(
                     index,
@@ -109,6 +128,7 @@ internal fun SchedulePreviewScreen(
                         val key = index.toString() + ":" + field
                         invalidFields = if (valid) invalidFields - key else invalidFields + key
                     },
+                    modifier = Modifier.bringIntoViewRequester(rowRequesters[index]),
                 )
             }
             if (preview.conflicts.isNotEmpty()) {
@@ -129,6 +149,7 @@ private fun PreviewRow(
     onEdit: (Int, ScheduleInterval) -> Unit,
     onConfirmAmbiguity: (Int) -> Unit,
     onRawValidity: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var startText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.startMinute)) }
     var endText by rememberSaveable(index, event.id) { mutableStateOf(formatMinute(event.endMinute)) }
@@ -137,7 +158,7 @@ private fun PreviewRow(
         onRawValidity("start", parseMinute(startText) != null)
         onRawValidity("end", parseMinute(endText) != null)
     }
-    Column(Modifier.fillMaxWidth().testTag("schedule_preview_" + index), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+    Column(modifier.fillMaxWidth().testTag("schedule_preview_" + index), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
         Text(event.title, style = MaterialTheme.typography.titleMedium)
         Text(ruleSummary(event), style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(

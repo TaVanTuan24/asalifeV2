@@ -60,6 +60,30 @@ class AlarmsViewModelTest {
     }
 
     @Test
+    fun trial_opensAOneTimeAlarmTwoMinutesAhead_andSavesNothingYet() = runTest {
+        val harness = harness()
+        // 06:58:40 in Saigon: the trial rings at 07:00, 80 seconds later.
+        harness.clock.instant = Instant.parse("2026-11-10T23:58:40Z")
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            viewModel.startTrial()
+            val state = viewModel.state.value
+            assertEquals(AlarmPage.EDIT, state.page)
+            assertEquals("Báo thức thử", state.draft.label)
+            assertEquals(0, state.draft.weekdays)
+            assertEquals(AlarmTimeInput("07", "00"), state.timeInput)
+            assertEquals(0, harness.repo.upserts)
+            // Saving still asks for exact-alarm consent like any other alarm.
+            viewModel.save()
+            assertEquals(AlarmPage.EXACT_CONSENT, viewModel.state.value.page)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun declineExact_returnsToEditorAndExplicitSaveUsesFallback() = runTest {
         val harness = harness()
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))

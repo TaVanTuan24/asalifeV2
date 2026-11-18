@@ -29,8 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaBottomBar
-import io.github.tavantuan24.asalife.app.AsaCornerHost
-import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.app.PlannerHost
 import io.github.tavantuan24.asalife.app.PlannerSection
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
@@ -39,15 +37,9 @@ import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.UserProfile
-import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
-import io.github.tavantuan24.asalife.feature.home.HomeSummaryState
 import io.github.tavantuan24.asalife.feature.home.HomeUiState
-import io.github.tavantuan24.asalife.feature.home.HomeUtilityState
-import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
@@ -86,41 +78,21 @@ class Wp3TodayUiTest {
         app.deleteDatabaseDir()
     }
 
-    @Test fun sharedTaskCommand_blocksRapidHomeAndListClaims() {
-        waitForHome()
-        waitForTag("complete_wake")
-        val release = holdWriter()
-        try {
-            composeRule.onNodeWithTag("complete_wake").performScrollTo().performClick()
-            idle()
-            composeRule.onNodeWithTag("tab_quests").performClick()
-            idle()
-            composeRule.onNodeWithTag("complete_start_day").performScrollTo().performClick()
-            idle()
-            assertEquals(0, rewardCount())
-            assertEquals(
-                1,
-                composeRule.onAllNodes(
-                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang lưu…"),
-                    useUnmergedTree = true,
-                ).fetchSemanticsNodes().size,
-            )
-        } finally {
-            release.countDown()
+    @Test fun today_showsOnlyAsaAndTwoIcons() {
+        waitForTag("home_character_region")
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed().assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed().assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        listOf("home_alarm_summary", "home_schedule_summary", "home_task_result", "home_greeting", "complete_wake").forEach {
+            composeRule.onAllNodesWithTag(it).assertCountEquals(0)
         }
-        waitForTag("quest_done_wake")
-        composeRule.onNodeWithTag("quest_done_wake").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("quest_done_start_day").assertCountEquals(0)
-        assertEquals(1, rewardCount())
-        composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_task_result")
-        composeRule.onNodeWithText("Xong rồi", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("home_task_result").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite),
-        )
+        val root = composeRule.onNodeWithTag("home_root").getUnclippedBoundsInRoot()
+        val region = composeRule.onNodeWithTag("home_character_region").getUnclippedBoundsInRoot()
+        assertTrue("character fills Home", region.bottom - region.top >= (root.bottom - root.top) * 0.9f)
+        composeRule.onNodeWithTag("home_chat").performClick()
+        composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
     }
 
-    @Test fun utilityFailure_keepsOtherCardsAndCharacterUsable() {
+    @Test fun brokenAlarmTable_keepsCharacterAndChatUsable() {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
         runBlocking {
             app.ownedContainer.database.useWriterConnection {
@@ -130,54 +102,14 @@ class Wp3TodayUiTest {
         }
         composeRule.activityRule.scenario.recreate()
         waitForHome()
-        composeRule.onNodeWithText("Chưa đọc được báo thức trên máy.", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("retry_alarms").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_schedule_summary").performScrollTo().assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithText("Chưa đọc được lịch trên máy.").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("asa_character").assertIsDisplayed()
         composeRule.onNodeWithTag("asa_character").performClick()
         composeRule.onNodeWithText("Mình ở đây", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithTag("chat_input").assertIsDisplayed()
     }
 
-    @Test fun loadingAndAllDone_doNotInventRewardsOrTimes() {
-        assertEquals(0, rewardCount())
-        val release = holdWriter()
-        try {
-            composeRule.activityRule.scenario.recreate()
-            waitForText("Đang tải dữ liệu")
-            composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
-            composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
-            composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
-            composeRule.onAllNodesWithTag("open_corner").assertCountEquals(0)
-            assertTrue(composeRule.onAllNodesWithText("Đã đặt chính xác", substring = true).fetchSemanticsNodes().isEmpty())
-            assertTrue(composeRule.onAllNodesWithText("Xong rồi", substring = true).fetchSemanticsNodes().isEmpty())
-        } finally {
-            release.countDown()
-        }
-        assertEquals(0, rewardCount())
-        waitForHome()
-        waitForTag("complete_wake")
-        composeRule.onNodeWithTag("complete_wake").performScrollTo().performClick()
-        waitForTag("complete_start_day")
-        composeRule.onNodeWithTag("complete_start_day").performScrollTo().performClick()
-        waitForTag("complete_personal_goal")
-        composeRule.onNodeWithTag("complete_personal_goal").performScrollTo().performClick()
-        waitForTag("home_all_done")
-        composeRule.onNodeWithText("Hôm nay xong rồi", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("open_corner").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("complete_start_day").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("complete_personal_goal").assertCountEquals(0)
-        assertEquals(3, rewardCount())
-        assertEquals(100L, rewardTotal())
-        composeRule.onNodeWithTag("home_alarm_summary").performScrollTo()
-        assertTrue(composeRule.onAllNodesWithText("Đã đặt chính xác", substring = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithText("Chưa có báo thức", substring = true).assertIsDisplayed()
-    }
-
-    @Test fun fontScalesAndLongNames_keepActionsInsideViewport() {
+    @Test fun fontScales_keepIconsInsideViewport() {
         try {
             listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi", "w360dp-h640dp-night-mdpi", "w411dp-h891dp-night-mdpi").forEach { qualifiers ->
                 listOf(1f, 1.3f, 1.6f, 2f).forEach { scale ->
@@ -186,27 +118,18 @@ class Wp3TodayUiTest {
                     composeRule.activityRule.scenario.recreate()
                     assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
                     waitForHome()
-                    listOf("Chào", "Cài đặt", "Nhắn Asa").forEach { label ->
-                        if (composeRule.onAllNodesWithText(label, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
-                            assertTextIntact(label)
-                        }
-                    }
-                    val settings = composeRule.onNodeWithTag("open_settings").performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
-                    val chat = composeRule.onNodeWithTag("home_chat").performScrollTo().getUnclippedBoundsInRoot()
-                    val alarms = composeRule.onNodeWithTag("open_alarms").performScrollTo().getUnclippedBoundsInRoot()
+                    val settings = composeRule.onNodeWithTag("open_settings").assertIsDisplayed().getUnclippedBoundsInRoot()
+                    val chat = composeRule.onNodeWithTag("home_chat").getUnclippedBoundsInRoot()
                     val bar = composeRule.onNodeWithTag("tab_home").getUnclippedBoundsInRoot()
                     val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-                    listOf(settings, chat, alarms).forEach { bounds ->
+                    listOf(settings, chat).forEach { bounds ->
                         assertTrue(bounds.bottom <= bar.top + 1.dp)
                         assertTrue(bounds.left >= root.left && bounds.right <= root.right + 1.dp)
                     }
-                    composeRule.onNodeWithTag("home_greeting").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
                     composeRule.onNodeWithTag("tab_home").assertIsSelected()
                     composeRule.onNodeWithTag("tab_home").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
                 }
             }
-            assertLongNames("Nguyễn Thảo Uyên · Design review")
-            assertLongNames("Nguye\u0302\u0303n Tha\u0309o Uye\u0302n")
         } finally {
             RuntimeEnvironment.setFontScale(1f)
             RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
@@ -229,7 +152,7 @@ class Wp3TodayUiTest {
                     val height = if (qualifiers.contains("h640dp")) 640 else 891
                     showTouchHost(width, height, night) { TouchHome() }
                     val tabs = listOf("tab_home", "tab_quests", "tab_schedule", "tab_corner")
-                    val homeActions = listOf("complete_wake", "home_chat", "open_alarms", "open_schedule", "retry_alarms")
+                    val homeActions = listOf("open_settings", "home_chat")
                     assertSeparate(homeActions)
                     assertSeparate(tabs)
                     homeActions.forEach { assertClearsBar(it) }
@@ -253,7 +176,7 @@ class Wp3TodayUiTest {
         }
     }
 
-    @Test fun reducedMotionOffscreenAndChat_pauseCharacterButKeepFeedback() {
+    @Test fun reducedMotionAndChat_pauseCharacterButKeepFeedback() {
         try {
             setDurationScale(1f)
             composeRule.activityRule.scenario.recreate()
@@ -261,19 +184,8 @@ class Wp3TodayUiTest {
             assertEquals("running", motionGate())
             composeRule.onNodeWithTag("asa_character").performClick()
             composeRule.onNodeWithText("Mình ở đây", substring = true).assertIsDisplayed()
-            RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
-            composeRule.activityRule.scenario.recreate()
-            waitForHome()
-            val hidden = composeRule.onNodeWithTag("home_character_region").getUnclippedBoundsInRoot()
-            val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-            assertTrue(hidden.top >= root.bottom - 1.dp || hidden.bottom <= root.top + 1.dp)
-            assertEquals("paused", motionGate())
-            assertEquals(AsaMotionFrame.Still.encodedSample(), motionSample())
-            composeRule.onNodeWithTag("home_character_region").performScrollTo()
-            assertEquals("running", motionGate())
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
-            composeRule.onNodeWithTag("home_greeting").performScrollTo().assertIsDisplayed()
             assertEquals("paused", motionGate())
             composeRule.activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
@@ -299,7 +211,7 @@ class Wp3TodayUiTest {
         waitForHome()
         app.calls.clear()
         app.network.clear()
-        composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home_chat").performClick()
         idle()
         val permissionCalls = app.calls.filter {
             it.startsWith("alarm.") || it.startsWith("overlay.") || it.startsWith("consent.") || it == "chat.reply"
@@ -311,7 +223,7 @@ class Wp3TodayUiTest {
     }
 
     private fun waitForHome() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
     }
 
     private fun showTouchHost(width: Int, height: Int, night: Boolean, content: @Composable () -> Unit) {
@@ -328,33 +240,10 @@ class Wp3TodayUiTest {
 
     @Composable
     private fun TouchHome() {
-        val date = LocalDate(2026, 11, 11)
-        val quest = DailyQuest(
-            QuestDefinition("wake", "Thức dậy", "DAILY", 30, 1, true),
-            QuestAttempt("wake-1", "wake", date, 1, QuestStatus.AVAILABLE),
-            0,
-            0L,
-        )
         HomeScreen(
             state = HomeUiState.Content(UserProfile("touch", "Bạn", "UNSET", 0L), 50L),
             onRetry = {},
-            onOpenAlarms = {},
             onOpenSettings = {},
-            questsState = QuestsUiState.Content(
-                date = date,
-                zoneId = "Asia/Saigon",
-                balance = 50L,
-                dailyEarned = 0L,
-                dailyMaximum = 100L,
-                quests = listOf(quest),
-                busyQuestId = null,
-                message = null,
-            ),
-            summaryState = HomeSummaryState(
-                snapshot = TimeSnapshot(Instant.parse("2026-11-11T00:00:00Z"), TimeZone.of("Asia/Saigon"), date),
-                alarm = HomeUtilityState.Error,
-                schedule = HomeUtilityState.Ready(null),
-            ),
         )
     }
 
@@ -389,25 +278,6 @@ class Wp3TodayUiTest {
         for (line in 0 until layout.lineCount) {
             assertFalse(layout.isLineEllipsized(line))
             assertTrue(layout.getLineRight(line) <= limit + 1f)
-        }
-    }
-
-    private fun assertLongNames(name: String) {
-        setDisplayName(name)
-        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
-        RuntimeEnvironment.setFontScale(2f)
-        composeRule.activityRule.scenario.recreate()
-        waitForHome()
-        val greeting = "Chào " + name
-        composeRule.onNodeWithText(greeting, substring = true).performScrollTo().assertIsDisplayed()
-        assertTextIntact(greeting)
-        val settings = composeRule.onNodeWithTag("open_settings").performScrollTo().getUnclippedBoundsInRoot()
-        val chat = composeRule.onNodeWithTag("home_chat").performScrollTo().getUnclippedBoundsInRoot()
-        val bar = composeRule.onNodeWithTag("tab_home").getUnclippedBoundsInRoot()
-        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-        listOf(settings, chat).forEach { bounds ->
-            assertTrue(bounds.bottom <= bar.top + 1.dp)
-            assertTrue(bounds.left >= root.left && bounds.right <= root.right + 1.dp)
         }
     }
 
@@ -482,7 +352,7 @@ class Wp3TodayUiTest {
     }
 
     private fun assertClearsBar(tag: String) {
-        val bounds = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
+        val bounds = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
         val bar = composeRule.onNodeWithTag("tab_home").getUnclippedBoundsInRoot()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         assertTrue(tag + " width", bounds.right - bounds.left >= 48.dp)

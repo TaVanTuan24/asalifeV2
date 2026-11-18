@@ -59,7 +59,6 @@ class Sprint6GoldenTest {
                     HomeScreen(
                         state = HomeUiState.Content(UserProfile("p", "Bạn", "UNSET", 0L), 0L),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         character = AsaPresentationState(
                             AsaAnimationState(

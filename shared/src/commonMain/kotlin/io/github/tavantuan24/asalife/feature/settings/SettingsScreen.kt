@@ -52,6 +52,7 @@ import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
+import io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency
 import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
 import io.github.tavantuan24.asalife.feature.nudge.NudgeToggle
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
@@ -105,6 +106,9 @@ import io.github.tavantuan24.asalife.resources.wp6_name_label
 import io.github.tavantuan24.asalife.resources.wp6_name_unset
 import io.github.tavantuan24.asalife.resources.wp6_nudges_denied
 import io.github.tavantuan24.asalife.resources.wp6_nudges_example
+import io.github.tavantuan24.asalife.resources.nudge_frequency_daily
+import io.github.tavantuan24.asalife.resources.nudge_frequency_label
+import io.github.tavantuan24.asalife.resources.nudge_frequency_rare
 import io.github.tavantuan24.asalife.resources.wp6_nudges_intro
 import io.github.tavantuan24.asalife.resources.wp6_nudges_label
 import io.github.tavantuan24.asalife.resources.wp6_nudges_timing
@@ -141,6 +145,8 @@ class SettingsViewModel(
     val profileIncomplete: StateFlow<Boolean> = _profileIncomplete.asStateFlow()
     private val _nudgesEnabled = MutableStateFlow<Boolean?>(if (nudges == null) null else false)
     val nudgesEnabled: StateFlow<Boolean?> = _nudgesEnabled.asStateFlow()
+    private val _nudgeFrequency = MutableStateFlow(if (nudges == null) null else NudgeFrequency.RARE)
+    val nudgeFrequency: StateFlow<NudgeFrequency?> = _nudgeFrequency.asStateFlow()
     private val _nudgeDenied = MutableStateFlow(false)
     val nudgeDenied: StateFlow<Boolean> = _nudgeDenied.asStateFlow()
     private val _themeChoice = MutableStateFlow(AsaThemeChoice.SYSTEM)
@@ -192,6 +198,11 @@ class SettingsViewModel(
                         _nudgesEnabled.value = enabled == true
                     }
                 }
+                launch {
+                    settings.observeNudgeFrequency(profile.id).collect { stored ->
+                        _nudgeFrequency.value = NudgeFrequency.fromStored(stored)
+                    }
+                }
             }
         }
     }
@@ -205,6 +216,13 @@ class SettingsViewModel(
                 NudgeToggle.PermissionDenied -> _nudgeDenied.value = true
             }
         }
+    }
+
+    fun setNudgeFrequency(frequency: NudgeFrequency) {
+        val controller = nudges ?: return
+        val previous = _nudgeFrequency.value
+        _nudgeFrequency.value = frequency
+        save({ controller.setFrequency(frequency) }) { _nudgeFrequency.value = previous }
     }
 
     fun setSound(enabled: Boolean) {
@@ -284,6 +302,8 @@ fun SettingsScreen(
     nudgesEnabled: Boolean? = null,
     onNudgesChange: (Boolean) -> Unit = {},
     nudgePermissionDenied: Boolean = false,
+    nudgeFrequency: NudgeFrequency? = null,
+    onNudgeFrequency: (NudgeFrequency) -> Unit = {},
     themeChoice: AsaThemeChoice? = null,
     onThemeChoice: (AsaThemeChoice) -> Unit = {},
     saveFailed: Boolean = false,
@@ -420,6 +440,26 @@ fun SettingsScreen(
                     Note(Res.string.wp6_nudges_intro)
                     Note(Res.string.wp6_nudges_example)
                     ToggleRow(Res.string.wp6_nudges_label, nudgesEnabled, "settings_nudges", onNudgesChange)
+                    if (nudgesEnabled && nudgeFrequency != null) {
+                        Text(stringResource(Res.string.nudge_frequency_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        FlowRow(
+                            Modifier.fillMaxWidth().selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                        ) {
+                            listOf(
+                                NudgeFrequency.RARE to Res.string.nudge_frequency_rare,
+                                NudgeFrequency.DAILY to Res.string.nudge_frequency_daily,
+                            ).forEach { (choice, label) ->
+                                AsaChoiceChip(
+                                    label = stringResource(label),
+                                    selected = nudgeFrequency == choice,
+                                    onClick = { onNudgeFrequency(choice) },
+                                    modifier = Modifier.testTag("settings_nudge_frequency_" + choice.name),
+                                )
+                            }
+                        }
+                    }
                     Note(Res.string.wp6_nudges_timing)
                     if (nudgePermissionDenied) {
                         AsaStatusMessage(

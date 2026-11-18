@@ -128,7 +128,7 @@ class Wp6SettingsUiTest {
 
     @Test
     fun themeChoice_appliesDarkAppWide() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_theme_DARK")
         composeRule.onNodeWithTag("settings_theme_SYSTEM").assertIsSelected()
@@ -209,13 +209,41 @@ class Wp6SettingsUiTest {
 
     @Test
     fun nudges_offByDefault_withVoluntaryCopy() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_nudges")
         // The label is part of the switch, so TalkBack reads "Lời nhắn từ Asa" with its state.
         composeRule.onNodeWithTag("settings_nudges").performScrollTo().assertIsOff().assertTextContains("Lời nhắn từ Asa")
         composeRule.onNodeWithText("Thỉnh thoảng Asa gửi một lời nhắn ngắn. Bạn có thể tắt bất kỳ lúc nào.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasText("đang đợi bạn", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun nudgeFrequency_showsOnlyWhileOn_andReportsTheChoice() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        var enabled by mutableStateOf(false)
+        val picked = mutableListOf<io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency>()
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    nudgesEnabled = enabled,
+                    nudgeFrequency = io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency.RARE,
+                    onNudgeFrequency = { picked += it },
+                    floating = null,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_nudge_frequency_RARE")).fetchSemanticsNodes().isEmpty())
+        enabled = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_nudge_frequency_RARE").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText("Thỉnh thoảng (tối đa 3 lần/tuần)").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_nudge_frequency_DAILY").performScrollTo().assertTextContains("Mỗi ngày một lần").performClick()
+        assertEquals(listOf(io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency.DAILY), picked)
     }
 
     @Test
@@ -259,8 +287,8 @@ class Wp6SettingsUiTest {
         val draft = "nháp giữ"
         try {
             Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-            composeRule.wp5WaitForTag("home_greeting")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").performTextInput(draft)
             composeRule.onNodeWithTag("chat_sheet_close").performClick()
@@ -297,8 +325,8 @@ class Wp6SettingsUiTest {
             assertEquals(CHAT_CONSENT_VERSION, storedVersion)
             assertTrue(app.calls.none { it == "chat.reply" })
             composeRule.onNodeWithTag("settings_back").performClick()
-            composeRule.wp5WaitForTag("home_greeting")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.wp5WaitForTag("open_settings")
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").assertTextEquals(draft)
             composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()

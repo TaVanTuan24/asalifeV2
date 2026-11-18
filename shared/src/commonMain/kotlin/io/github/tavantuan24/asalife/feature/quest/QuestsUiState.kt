@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.feature.quest
 
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
+import io.github.tavantuan24.asalife.domain.model.DayProgress
 import kotlinx.datetime.LocalDate
 
 sealed interface QuestsUiState {
@@ -23,6 +24,8 @@ sealed interface QuestsUiState {
         val actionErrorQuestId: String? = null,
         val earnedToday: Long = dailyEarned,
         val maxToday: Long = dailyMaximum,
+        /** Last 7 days, oldest first. Empty hides the look-back card. */
+        val week: List<DayProgress> = emptyList(),
     ) : QuestsUiState
 }
 

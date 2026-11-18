@@ -28,7 +28,7 @@ fun ChatFab(
     Box(
         modifier
             .size(64.dp)
-            .testTag("chat_fab")
+            .testTag("home_chat")
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .semantics { contentDescription = label }

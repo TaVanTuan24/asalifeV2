@@ -135,11 +135,11 @@ class ShopInventoryUiTest {
 
     @Test
     fun inventory_showsOwnedWornDecoratedFoodAndEmptyStates() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         openInventory()
         waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -190,7 +190,7 @@ class ShopInventoryUiTest {
 
     @Test
     fun consumeRapidTaps_andPendingRetryUseOnePersistedOperation() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         give("food_bento", 2)
         openInventory()
         waitForText("Số lượng: 2")
@@ -353,10 +353,10 @@ class ShopInventoryUiTest {
 
     @Test
     fun inventoryCategorySelection_exposesSelectedStateAndCheckmark() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         openInventory()
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         give("food_bento", 1)
         give("accessory_beret", 1)
         give("decor_vase", 1)

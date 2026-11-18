@@ -1,0 +1,109 @@
+package io.github.tavantuan24.asalife.feature.schedule
+
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.FRIDAY
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.MONDAY
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.SATURDAY
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.TUESDAY
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ScheduleGridTest {
+    @Test
+    fun gridBlocks_onlyWeekdaysInsideWindow() {
+        val blocks = gridBlocks(
+            listOf(
+                rule("mixed", MONDAY.bit or SATURDAY.bit, 8 * 60, 9 * 60),
+                rule("early", MONDAY.bit, 6 * 60, 8 * 60),
+                ScheduleInterval("dated", "Khám", ScheduleCategory.HEALTH, 0, 9 * 60, 10 * 60, localDate = "2026-11-18"),
+            ),
+        )
+        assertEquals(listOf("mixed_MONDAY"), blocks.map { it.key })
+        assertEquals(MONDAY, blocks.single().day)
+        assertEquals(GridBlockStyle.Saved, blocks.single().style)
+        assertEquals(null, blocks.single().draftIndex)
+    }
+
+    @Test
+    fun scheduleContent_listsWeekendAndEarlyRulesOutsideTheGrid() {
+        val outside = scheduleContent(
+            listOf(
+                rule("mixed", MONDAY.bit or SATURDAY.bit, 8 * 60, 9 * 60),
+                rule("early", MONDAY.bit, 6 * 60, 8 * 60),
+                rule("weekday", MONDAY.bit or FRIDAY.bit, 8 * 60, 9 * 60),
+            ),
+        ).outsideWindow.map { it.id }
+        assertTrue("mixed" in outside)
+        assertTrue("early" in outside)
+        assertFalse("weekday" in outside)
+    }
+
+    @Test
+    fun gridLanes_threeOverlapping_getThreeLanes() {
+        val lanes = gridLanes(
+            gridBlocks(
+                listOf(
+                    rule("a", MONDAY.bit, 8 * 60, 10 * 60),
+                    rule("b", MONDAY.bit, 8 * 60 + 30, 9 * 60 + 30),
+                    rule("c", MONDAY.bit, 9 * 60, 11 * 60),
+                    rule("d", MONDAY.bit, 11 * 60, 12 * 60),
+                ),
+            ),
+        )
+        val cluster = listOf("a_MONDAY", "b_MONDAY", "c_MONDAY").map { lanes.getValue(it) }
+        assertEquals(setOf(0, 1, 2), cluster.map { it.index }.toSet())
+        assertTrue(cluster.all { it.count == 3 })
+        assertEquals(GridLane(0, 1), lanes.getValue("d_MONDAY"))
+    }
+
+    @Test
+    fun gridLanes_touchingEndpoints_doNotOverlap() {
+        val lanes = gridLanes(
+            gridBlocks(listOf(rule("a", MONDAY.bit, 8 * 60, 9 * 60), rule("b", MONDAY.bit, 9 * 60, 10 * 60))),
+        )
+        assertEquals(GridLane(0, 1), lanes.getValue("a_MONDAY"))
+        assertEquals(GridLane(0, 1), lanes.getValue("b_MONDAY"))
+    }
+
+    @Test
+    fun gridLanes_differentDays_areIndependent() {
+        val lanes = gridLanes(
+            gridBlocks(listOf(rule("a", MONDAY.bit, 8 * 60, 10 * 60), rule("b", TUESDAY.bit, 8 * 60, 10 * 60))),
+        )
+        assertEquals(GridLane(0, 1), lanes.getValue("a_MONDAY"))
+        assertEquals(GridLane(0, 1), lanes.getValue("b_TUESDAY"))
+    }
+
+    @Test
+    fun gridSlot_snapsToHourAndClamps() {
+        assertEquals(420 to 480, gridSlot(0))
+        assertEquals(1260 to 1320, gridSlot(14 * 60 + 40))
+        assertEquals(420 to 480, gridSlot(-5))
+        assertEquals(1260 to 1320, gridSlot(15 * 60))
+    }
+
+    @Test
+    fun previewGridBlocks_marksConflictsAndAmbiguity() {
+        val existing = listOf(rule("r1", MONDAY.bit, 8 * 60, 10 * 60))
+        val preview = SchedulePreview(
+            events = listOf(
+                rule("", MONDAY.bit, 9 * 60, 11 * 60),
+                rule("", TUESDAY.bit, 14 * 60, 15 * 60).copy(ambiguous = true),
+            ),
+            conflicts = setOf("r1"),
+            note = null,
+        )
+        val blocks = previewGridBlocks(existing, preview).associateBy { it.key }
+        assertEquals(GridBlockStyle.DraftConflict, blocks.getValue("draft0_MONDAY").style)
+        assertEquals(0, blocks.getValue("draft0_MONDAY").draftIndex)
+        assertEquals(GridBlockStyle.Draft, blocks.getValue("draft1_TUESDAY").style)
+        assertTrue(blocks.getValue("draft1_TUESDAY").ambiguous)
+        assertEquals(GridBlockStyle.Faded, blocks.getValue("r1_MONDAY").style)
+    }
+
+    private fun rule(id: String, mask: Int, start: Int, end: Int) =
+        ScheduleInterval(id, "Học", ScheduleCategory.STUDY, mask, start, end)
+}

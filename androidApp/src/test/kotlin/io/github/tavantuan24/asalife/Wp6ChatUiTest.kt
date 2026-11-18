@@ -179,7 +179,6 @@ class Wp6ChatUiTest {
                             0L,
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         motionAllowed = false,
                         chatState = ChatPanelState(draft = draft, speakingId = "a1"),

@@ -158,7 +158,6 @@ class Sprint1RenderTest {
                             equippedOutfitAssetKey = "outfit.pajama.v1",
                         ),
                         onRetry = {},
-                        onOpenAlarms = {},
                         onOpenSettings = {},
                         modifier = Modifier.fillMaxSize(),
                     )
