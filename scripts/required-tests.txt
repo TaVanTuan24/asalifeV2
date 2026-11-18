@@ -944,3 +944,5 @@ shared io.github.tavantuan24.asalife.data.repository.ChatPreferencesStoreTest|sa
 app io.github.tavantuan24.asalife.Wp6SettingsUiTest|failedChatPreferenceSave_showsUnsavedStateAndRetry
 app io.github.tavantuan24.asalife.Wp6SettingsUiTest|savingChatPreference_announcesPendingStatus
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|preferenceError_keepsRetryAndSendReachable
+shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|failedConsentSave_deleteThenRetry_doesNotSendDraft
+shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|heldConsentSave_deleteThenRelease_doesNotSendDraft

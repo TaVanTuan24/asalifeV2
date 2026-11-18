@@ -1145,6 +1145,96 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun failedConsentSave_deleteThenRetry_doesNotSendDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            var fail = true
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    if (fail) error("disk")
+                    memory.setChatPreferences(preferences)
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("accepted before delete")
+            viewModel.requestOnline(sendAfterConsent = true)
+            viewModel.acceptPrivacy()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertEquals(ChatPreferencesStatus.UNSAVED, viewModel.state.value.preferencesStatus)
+            assertEquals("accepted before delete", viewModel.state.value.draft)
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(memory.lines().isEmpty())
+            fail = false
+            viewModel.retryChatPreferences()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(memory.lines().isEmpty())
+            assertEquals("accepted before delete", viewModel.state.value.draft)
+            assertEquals(ChatPreferencesStatus.SAVED, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(CHAT_CONSENT_VERSION, memory.chatPreferences().consentVersion)
+            assertTrue(memory.chatPreferences().online)
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+            assertEquals(listOf("accepted before delete"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun heldConsentSave_deleteThenRelease_doesNotSendDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore()
+            val gate = CompletableDeferred<Unit>()
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun setChatPreferences(preferences: ChatPreferences) {
+                    gate.await()
+                    memory.setChatPreferences(preferences)
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("held before delete")
+            viewModel.requestOnline(sendAfterConsent = true)
+            viewModel.acceptPrivacy()
+            advanceUntilIdle()
+            assertEquals(ChatPreferencesStatus.SAVING, viewModel.state.value.preferencesStatus)
+            assertEquals(0, gateway.calls)
+            assertEquals("held before delete", viewModel.state.value.draft)
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(memory.lines().isEmpty())
+            assertEquals("held before delete", viewModel.state.value.draft)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(memory.lines().isEmpty())
+            assertEquals("held before delete", viewModel.state.value.draft)
+            assertEquals(ChatPreferencesStatus.SAVED, viewModel.state.value.preferencesStatus)
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(CHAT_CONSENT_VERSION, memory.chatPreferences().consentVersion)
+            assertTrue(memory.chatPreferences().online)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
         history: ChatHistoryStore,
         gateway: CompanionChatGateway,

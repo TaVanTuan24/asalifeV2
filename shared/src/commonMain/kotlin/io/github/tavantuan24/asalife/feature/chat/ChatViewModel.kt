@@ -267,6 +267,13 @@ class ChatViewModel(
         val running = turn
         turn = null
         viewModelScope.launch {
+            // Consent can still be waiting to send the accepted draft. Deletion has
+            // to drop that request before the transcript is cleared, or a later
+            // preference retry / a held write finishing would put the draft back.
+            preferenceGate.withLock {
+                sendAfterPersist = false
+                pendingSendText = null
+            }
             running?.cancel()
             running?.join()
             val consentVersion = preferenceGate.withLock { confirmed.consentVersion }
