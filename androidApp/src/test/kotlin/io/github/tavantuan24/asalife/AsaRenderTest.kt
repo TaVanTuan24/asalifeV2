@@ -81,20 +81,11 @@ class AsaRenderTest {
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         val density = composeRule.density.density
-        val bounds = composeRule.onNodeWithTag("open_alarms").getUnclippedBoundsInRoot()
-        assertTrue(bounds.bottom - bounds.top >= 48.dp)
-        assertTrue(bounds.right - bounds.left >= 48.dp)
-        val schedule = composeRule.onNodeWithTag("open_schedule").getUnclippedBoundsInRoot()
-        val inventory = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
-        val settings = composeRule.onNodeWithTag("open_settings").getUnclippedBoundsInRoot()
-        assertTrue(schedule.bottom - schedule.top >= 48.dp)
-        assertTrue(schedule.right - schedule.left >= 48.dp)
-        assertTrue(inventory.bottom - inventory.top >= 48.dp)
-        assertTrue(settings.bottom - settings.top >= 48.dp)
-        assertTrue(settings.right - settings.left >= 48.dp)
-        assertEquals(bounds.bottom - bounds.top, schedule.bottom - schedule.top)
-        assertEquals(bounds.bottom - bounds.top, inventory.bottom - inventory.top)
-        assertEquals(bounds.bottom - bounds.top, settings.bottom - settings.top)
+        listOf("open_settings", "home_chat").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue(bounds.bottom - bounds.top >= 48.dp)
+            assertTrue(bounds.right - bounds.left >= 48.dp)
+        }
         assertTrue(density > 0f)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_light.png")
     }
@@ -135,16 +126,12 @@ class AsaRenderTest {
     }
 
     private fun assertHomeLabelsFit() {
-        val heights = listOf("open_schedule", "open_alarms", "open_settings", "home_chat").map { tag ->
+        listOf("open_settings", "home_chat").forEach { tag ->
             val node = composeRule.onNodeWithTag(tag)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom - bounds.top >= 48.dp)
             assertTrue(bounds.right - bounds.left >= 48.dp)
-            bounds.bottom - bounds.top
-        }
-        heights.drop(1).forEach { height ->
-            assertEquals(heights[0].value, height.value, 1f)
         }
     }
 
@@ -161,7 +148,6 @@ class AsaRenderTest {
                 io.github.tavantuan24.asalife.feature.home.HomeScreen(
                     state = io.github.tavantuan24.asalife.feature.home.HomeUiState.Content(profile, 50L),
                     onRetry = {},
-                    onOpenAlarms = {},
                     onOpenSettings = {},
                     character = io.github.tavantuan24.asalife.feature.home.AsaPresentationState(
                         io.github.tavantuan24.asalife.art.AsaAnimationState(

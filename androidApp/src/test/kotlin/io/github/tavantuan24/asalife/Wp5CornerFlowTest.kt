@@ -48,7 +48,7 @@ class Wp5CornerFlowTest {
         app().epochMillis = Instant.parse("2026-11-12T05:00:00Z").toEpochMilliseconds()
         app().zoneId = "UTC"
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
     }
 
     @After
@@ -211,7 +211,7 @@ class Wp5CornerFlowTest {
         scenario.close()
         app().closeContainer()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
     }
 
     private fun give(itemId: String, quantity: Long) = runBlocking {

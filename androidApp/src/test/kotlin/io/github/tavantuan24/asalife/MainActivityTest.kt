@@ -43,7 +43,7 @@ class MainActivityTest {
         org.junit.Assert.assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Asa đang mỉm cười nhẹ.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
-        composeRule.onNodeWithTag("open_alarms").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_chat").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
@@ -55,7 +55,7 @@ class MainActivityTest {
         waitForHome()
         composeRule.activityRule.scenario.recreate()
         waitForHome()
-        composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithText("Số dư: 50 xu").assertIsDisplayed()
@@ -79,8 +79,8 @@ class MainActivityTest {
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithTag("home_greeting").assertIsDisplayed()
+            if (composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
                 return
             }
         }

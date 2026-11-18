@@ -42,7 +42,7 @@ class ScheduleNavigationTest {
 
     @Test
     fun homeShortcut_opensScheduleInsideTheLabelledPlannerTab() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
@@ -59,7 +59,7 @@ class ScheduleNavigationTest {
         composeRule.onNodeWithTag("schedule_ai_fill").assertIsNotEnabled()
         composeRule.onNodeWithTag("schedule_add_manual").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_back").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
     }
 
@@ -70,7 +70,7 @@ class ScheduleNavigationTest {
                 Settings.Global.ANIMATOR_DURATION_SCALE,
             ) == 0f,
         ) { "character motion was left running" }
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_add_manual").performClick()
@@ -81,9 +81,9 @@ class ScheduleNavigationTest {
         waitForTag("schedule_grid")
         composeRule.onAllNodesWithTag("schedule_editor_title").assertCountEquals(0)
         composeRule.onNodeWithTag("planner_schedule").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("home_greeting").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("tab_home").performClick()
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_schedule").performClick()
         waitForTag("schedule_grid")
     }
@@ -96,7 +96,7 @@ class ScheduleNavigationTest {
         fontScale = 1.6f,
     )
     fun largeText_keepsGridAndActionsAccessible() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").assertIsDisplayed()

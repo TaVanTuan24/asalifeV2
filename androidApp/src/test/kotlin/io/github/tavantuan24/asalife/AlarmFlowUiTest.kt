@@ -91,9 +91,11 @@ class AlarmFlowUiTest {
                 composeRule.waitForIdle()
             } catch (_: androidx.test.espresso.AppNotIdleException) {
             }
-            if (composeRule.onAllNodesWithTag("home_greeting").fetchSemanticsNodes().isNotEmpty()) {
+            if (composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()) {
                 val opened = runCatching {
-                    composeRule.onNodeWithTag("open_alarms").performClick()
+                    composeRule.onNodeWithTag("tab_schedule").performClick()
+                    composeRule.waitForIdle()
+                    composeRule.onNodeWithTag("planner_alarms").performClick()
                 }.isSuccess
                 if (opened) return
             }

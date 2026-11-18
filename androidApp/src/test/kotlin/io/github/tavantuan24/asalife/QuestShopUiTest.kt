@@ -149,7 +149,7 @@ class QuestShopUiTest {
 
     @Test
     fun dayChangesWhileVisible_refreshQuestRowsWithoutRestart() {
-        waitForTag("home_greeting")
+        waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()

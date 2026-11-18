@@ -48,7 +48,7 @@ class Wp5CornerNavigationTest {
 
     @Test
     fun legacyShopInventoryAndHouse_selectOneCorrectCornerDestination() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.runOnUiThread { composeRule.activity.navController!!.navigate(Shop) }
         composeRule.wp5WaitForTag("shop_list")
         assertEquals(1, routeCount<AsaCorner>())
@@ -68,7 +68,7 @@ class Wp5CornerNavigationTest {
 
     @Test
     fun tabAndCategoryRoundTrip_restoresIndependentListPositions() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.wp5WaitForTag("corner_shop")
         composeRule.onNodeWithTag("corner_shop").performClick()
@@ -103,7 +103,7 @@ class Wp5CornerNavigationTest {
         assertTrue(food >= 0f)
         // Leaving the tab and coming back restores the same list and offset.
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.wp5WaitForTag("shop_list")
         assertEquals(foodAtChips, offset("shop_list"), 1f)
@@ -112,7 +112,7 @@ class Wp5CornerNavigationTest {
 
     @Test
     fun recreation_restoresDetailsPreviewAndBothPendingOperationsWithoutWrites() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.runOnUiThread {
             val nav = composeRule.activity.navController!!
             nav.navigate(Shop)
@@ -147,7 +147,7 @@ class Wp5CornerNavigationTest {
 
     @Test
     fun detailBackThenTabBack_returnsHomeWithoutDuplicateEntries() {
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.wp5WaitForTag("corner_shop")
         composeRule.onNodeWithTag("corner_shop").performClick()
@@ -157,7 +157,7 @@ class Wp5CornerNavigationTest {
         assertTrue(composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isEmpty())
         assertEquals(1, routeCount<AsaCorner>())
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        composeRule.wp5WaitForTag("home_greeting")
+        composeRule.wp5WaitForTag("open_settings")
         assertEquals(1, routeCount<Home>())
         assertEquals(0, routeCount<AsaCorner>())
         assertFalse(composeRule.activity.isFinishing)
