@@ -115,7 +115,7 @@ class AsaHomeHostSessionTest {
         assertEquals("e-${"engine.ready".hashCode()}", out[0].replyTo)
         assertEquals(1, out[0].payload.getValue("protocol").jsonPrimitive.int)
         assertEquals("kotlin", out[0].payload.getValue("authoritative").jsonPrimitive.content)
-        assertEquals(80L, out[0].payload.long("coins"), "daily gift + visit are granted before hello, so the HUD balance is current")
+        assertEquals(60L, out[0].payload.long("coins"), "the visit task is granted before hello, so the HUD balance is current (gift box waits)")
         val load = out[1].payload
         assertEquals("starter_room", load.getValue("houseId").jsonPrimitive.content)
         assertEquals("starter_main", load.getValue("activeRoomId").jsonPrimitive.content)
@@ -129,9 +129,9 @@ class AsaHomeHostSessionTest {
         val wallLamp = catalog.first { it.getValue("furnitureId").jsonPrimitive.content == "lamp_wall" }
         assertEquals(listOf(0, 1), wallLamp.getValue("rotations").jsonArray.map { it.jsonPrimitive.int })
         assertEquals(0, load.getValue("placements").jsonArray.size)
-        assertEquals(80L, load.long("coins"))
+        assertEquals(60L, load.long("coins"))
         val presence = load.getValue("presence").jsonObject
-        assertTrue(presence.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
+        assertFalse(presence.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
         assertIs<SeedResult.Ready>(e.feature.ensureReady())
     }
 
@@ -173,18 +173,32 @@ class AsaHomeHostSessionTest {
     }
 
     @Test
-    fun ready_claimsDailyGiftOnce_andTalkCompletesTheTalkTask() = runBlocking<Unit> {
+    fun ready_offersTheGiftBox_openGiftGrantsOnce_andTalkCompletesTheTalkTask() = runBlocking<Unit> {
         val e = env()
         val ready = e.ready()
         val load = ready.single { it.type == "scene.load" }.payload
         val presence = load.getValue("presence").jsonObject
         val gift = presence.getValue("gift").jsonObject
-        assertTrue(gift.getValue("justClaimed").jsonPrimitive.boolean)
-        assertEquals(AsaHomePrices.DAILY_GIFT, gift.getValue("amount").jsonPrimitive.long)
+        assertFalse(gift.getValue("justClaimed").jsonPrimitive.boolean, "phase 1: entering no longer auto-opens the gift")
+        assertFalse(gift.getValue("claimedToday").jsonPrimitive.boolean)
+        val amount = gift.getValue("amount").jsonPrimitive.long
+        assertTrue(amount in setOf(AsaHomePrices.GIFT_BOX_SMALL, AsaHomePrices.GIFT_BOX_MEDIUM, AsaHomePrices.GIFT_BOX_LARGE, AsaHomePrices.GIFT_BOX_JACKPOT))
+        val beforeOpen = e.db.walletDao().balance(e.userId)
+        val opened = e.send("event.ui", buildJsonObject { put("action", "OPEN_GIFT") })
+        assertEquals(listOf("host.presence"), opened.map { it.type })
+        val og = opened[0].payload.getValue("gift").jsonObject
+        assertTrue(og.getValue("justClaimed").jsonPrimitive.boolean)
+        assertEquals(amount, og.getValue("amount").jsonPrimitive.long, "the box holds what was announced")
+        assertEquals(beforeOpen + amount, e.db.walletDao().balance(e.userId))
+        assertEquals(beforeOpen + amount, opened[0].payload.long("coins"), "presence carries the new balance for the HUD")
         val firstCoins = e.db.walletDao().balance(e.userId)
+        val reopen = e.send("event.ui", buildJsonObject { put("action", "OPEN_GIFT") })
+        assertFalse(reopen.single().payload.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
         val again = e.send("request.resync", buildJsonObject { put("reason", "test") }).single { it.type == "scene.load" }
-        assertFalse(again.payload.getValue("presence").jsonObject.getValue("gift").jsonObject.getValue("justClaimed").jsonPrimitive.boolean)
-        assertEquals(firstCoins, e.db.walletDao().balance(e.userId), "second enter does not re-grant the daily gift")
+        assertTrue(again.payload.getValue("presence").jsonObject.getValue("gift").jsonObject.getValue("claimedToday").jsonPrimitive.boolean)
+        assertEquals(firstCoins, e.db.walletDao().balance(e.userId), "the box opens once per day")
+        val p2 = again.payload.getValue("presence").jsonObject
+        assertTrue(p2.containsKey("wishes") && p2.containsKey("bond") && p2.containsKey("streak") && p2.containsKey("diary"))
 
         val talk = e.send("event.interaction", buildJsonObject { put("kind", "TALK"); put("phase", "STARTED") })
         assertEquals(listOf("host.presence"), talk.map { it.type })

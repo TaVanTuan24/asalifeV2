@@ -29,6 +29,15 @@ object AsaHomePrices {
 
     /** In-room daily bonus (on top of AsaLife's 100-coin quest budget; GRANT/ASAHOME_DAILY). */
     const val DAILY_GIFT = 20L
+    /** Phase 1 gift box (R1): roll 50/30/15/5 % -> 15/20/30/50 xu, expected 20.5 (≈ DAILY_GIFT). */
+    const val GIFT_BOX_SMALL = 15L
+    const val GIFT_BOX_MEDIUM = 20L
+    const val GIFT_BOX_LARGE = 30L
+    const val GIFT_BOX_JACKPOT = 50L
+    /** One fulfilled Asa wish (C1); 1 wish/day, 2 from bond level 3. */
+    const val WISH_REWARD = 10L
+    /** Back after >= 3 days away (R2 soft streak): once per return. */
+    const val WELCOME_BACK = 30L
     const val TASK_VISIT = 10L
     const val TASK_TALK = 10L
     const val TASK_PLACE = 15L

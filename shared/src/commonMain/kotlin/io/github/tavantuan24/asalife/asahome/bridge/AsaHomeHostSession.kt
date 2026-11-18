@@ -178,6 +178,8 @@ class AsaHomeHostSession(
                 }
             }
             "BUY_FURNITURE" -> buyFurnitureEvent(payload)
+            // Phase 1 gift box (R1): Kotlin rolls and grants; the engine only animates the result.
+            "OPEN_GIFT" -> listOfNotNull(dailyRewards?.openGift(userId())?.let { presenceMessage(it) })
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
@@ -355,8 +357,11 @@ class AsaHomeHostSession(
             },
         )
 
-    private fun presenceMessage(presence: AsaHomePresence): HostMessage =
-        HostMessage("host.presence", presence.toJson())
+    private suspend fun presenceMessage(presence: AsaHomePresence): HostMessage {
+        val json = presence.toJson()
+        val balance = coins()
+        return HostMessage("host.presence", if (balance == null) json else JsonObject(json + ("coins" to JsonPrimitive(balance))))
+    }
 
     private suspend fun putAmbient(builder: kotlinx.serialization.json.JsonObjectBuilder) {
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
