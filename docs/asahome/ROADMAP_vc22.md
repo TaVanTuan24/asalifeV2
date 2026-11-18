@@ -119,3 +119,7 @@ Còn lại: kiểm thử trên POCO F5, widget màn hình chính, Floating Asa r
 
 Asa vươn vai khi xong một chặng làm việc hoặc tập, khi vừa ngủ dậy; tưới cây vào buổi sáng hoặc khi bạn chạm vào chậu cây; ngồi ôm gấu bông trên thảm lúc rảnh. Chỉ có ở bộ đồ mặc định. PCK mới ở `7fc6ca5`, chưa build APK.
 
+### 7.2 Pose nấu ăn (2026-11-18, duyệt 14:08)
+
+Asa chiên trứng ở bếp (hoặc tủ bếp nếu bếp bị chắn): đầu giờ ăn trong lịch, lúc rảnh 11 đến 13 giờ và 17 đến 19 giờ, hoặc khi bạn chạm vào bếp. Mỗi lần 16 đến 24 giây. Chỉ bộ đồ mặc định. Hai câu thoại mới chưa có giọng Ami. PCK mới ở `c3999fb`, chưa build APK.
+
