@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife.feature.chat
 
 import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.data.remote.BackendChatGateway
+import io.github.tavantuan24.asalife.data.remote.installChatDefaults
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
@@ -9,8 +11,14 @@ import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.platform.ChatResult
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.CompanionContext
+import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.SpeechResult
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,7 +27,9 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -1235,6 +1245,232 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun legacyConsent_allowsRemoteDeleteWithoutEnablingOnline() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
+            val history = MemoryChatHistoryStore(newId = { "install-lan" })
+            history.setPrivacyAccepted(true)
+            history.setChatPreferences(ChatPreferences(online = false, consentVersion = 0))
+            var deleted = ""
+            val viewModel = model(
+                history,
+                gateway,
+                onlineAvailable = true,
+                deleteRemote = { id ->
+                    deleted = id
+                    true
+                },
+            )
+            advanceUntilIdle()
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertFalse(viewModel.state.value.consentGiven)
+            assertFalse(viewModel.state.value.onlineSelected)
+            assertTrue(viewModel.state.value.serverHistoryMayExist)
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(0, gateway.calls)
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertEquals("install-lan", deleted)
+            assertEquals(ChatDeleteOutcome.LOCAL_AND_REMOTE, viewModel.state.value.deleteOutcome)
+            assertEquals(0, history.chatPreferences().consentVersion)
+            assertFalse(history.chatPreferences().online)
+            assertTrue(history.privacyAccepted())
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertFalse(viewModel.state.value.consentGiven)
+            assertEquals(0, gateway.calls)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+
+            var offlineCalls = 0
+            val offlineHistory = MemoryChatHistoryStore(newId = { "install-off" })
+            offlineHistory.setPrivacyAccepted(true)
+            val offline = model(
+                offlineHistory,
+                gateway,
+                onlineAvailable = false,
+                deleteRemote = {
+                    offlineCalls += 1
+                    true
+                },
+            )
+            advanceUntilIdle()
+            assertFalse(offline.state.value.serverHistoryMayExist)
+            offline.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(0, offlineCalls)
+            assertEquals(ChatDeleteOutcome.LOCAL_ONLY, offline.state.value.deleteOutcome)
+            assertEquals(null, offline.state.value.notice)
+            assertEquals(0, offlineHistory.chatPreferences().consentVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun legacyRemoteDeleteFailure_reportsLocalOnlyCompletionAndRemoteFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-lan" })
+            history.setPrivacyAccepted(true)
+            history.append(ChatMessage("kept", "user", "cũ", 1L))
+            var deleted = ""
+            val viewModel = model(
+                history,
+                CountingGateway(ChatResult.Failure("down")),
+                onlineAvailable = true,
+                deleteRemote = { id ->
+                    deleted = id
+                    error("down")
+                },
+            )
+            advanceUntilIdle()
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertEquals(0, history.chatPreferences().consentVersion)
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertEquals("install-lan", deleted)
+            assertEquals(ChatDeleteOutcome.REMOTE_FAILED, viewModel.state.value.deleteOutcome)
+            assertEquals(ChatNotice.DELETE_FAILED, viewModel.state.value.notice)
+            assertTrue(viewModel.state.value.lines.isEmpty())
+            assertTrue(history.lines().isEmpty())
+            assertEquals(0, history.chatPreferences().consentVersion)
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+            assertFalse(viewModel.state.value.consentGiven)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun onlineFallbackRetry_keepsOneUserTurnAndNextDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val hold = CompletableDeferred<Unit>()
+        var calls = 0
+        val client = HttpClient(
+            MockEngine {
+                calls += 1
+                if (calls >= 2) hold.await()
+                respond(
+                    content = """{"error":"provider_failed"}""",
+                    status = HttpStatusCode.BadGateway,
+                    headers = headersOf("Content-Type", "application/json"),
+                )
+            },
+        ) { installChatDefaults() }
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            var fallbackIds = 0
+            val viewModel = model(
+                history,
+                backendGateway(client) { fallbackIds += 1; "fb-$fallbackIds" },
+                onlineAvailable = true,
+            )
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            settleHttp { calls >= 1 && viewModel.state.value.lines.any { it.role == "assistant" } }
+            val userId = viewModel.state.value.lines.single { it.role == "user" }.id
+            assertEquals(1, calls)
+            assertTrue(viewModel.state.value.canRetry)
+            assertEquals(ChatNotice.OFFLINE, viewModel.state.value.notice)
+            assertTrue(viewModel.state.value.lines.single { it.role == "assistant" }.content.contains("ngoại tuyến"))
+            viewModel.onDraftChange("câu sau")
+            viewModel.retry()
+            viewModel.retry()
+            settleHttp { calls >= 2 }
+            assertEquals(2, calls)
+            hold.complete(Unit)
+            settleHttp { !viewModel.state.value.sending }
+            assertEquals(2, calls)
+            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
+            assertEquals(1, viewModel.state.value.lines.count { it.role == "assistant" })
+            assertEquals(1, history.lines().count { it.role == "user" })
+            assertEquals(1, history.lines().count { it.role == "assistant" })
+            assertEquals(viewModel.state.value.lines.map { it.id }, history.lines().map { it.id })
+            assertEquals("câu sau", viewModel.state.value.draft)
+            assertTrue(viewModel.state.value.canRetry)
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(CHAT_CONSENT_VERSION, history.chatPreferences().consentVersion)
+            viewModel.useOffline()
+            advanceUntilIdle()
+            viewModel.onDraftChange("vẫn giữ")
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(2, calls)
+            assertEquals("vẫn giữ", viewModel.state.value.draft)
+            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
+            assertEquals(1, viewModel.state.value.lines.count { it.role == "assistant" })
+            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
+        } finally {
+            hold.complete(Unit)
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun onlineFallbackRetry_thenSuccess_replacesFallbackForSameTurn() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var calls = 0
+        val client = HttpClient(
+            MockEngine {
+                calls += 1
+                if (calls == 1) {
+                    respond(
+                        content = """{"error":"provider_failed"}""",
+                        status = HttpStatusCode.BadGateway,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                } else {
+                    respond(
+                        content = """{"id":"srv-1","role":"assistant","content":"online lại","createdAtEpochMillis":99}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            },
+        ) { installChatDefaults() }
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            val viewModel = model(
+                history,
+                backendGateway(client) { "fb-1" },
+                onlineAvailable = true,
+            )
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            settleHttp { calls >= 1 && viewModel.state.value.lines.any { it.role == "assistant" } }
+            val userId = viewModel.state.value.lines.single { it.role == "user" }.id
+            val fallbackId = viewModel.state.value.lines.single { it.role == "assistant" }.id
+            assertTrue(viewModel.state.value.canRetry)
+            viewModel.onDraftChange("câu sau")
+            viewModel.retry()
+            viewModel.retry()
+            settleHttp { calls >= 2 && viewModel.state.value.lines.any { it.content == "online lại" } }
+            assertEquals(2, calls)
+            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
+            val assistant = viewModel.state.value.lines.single { it.role == "assistant" }
+            assertEquals("srv-1", assistant.id)
+            assertEquals("online lại", assistant.content)
+            assertTrue(fallbackId != assistant.id)
+            assertEquals(listOf(userId, "srv-1"), history.lines().map { it.id })
+            assertEquals("câu sau", viewModel.state.value.draft)
+            assertFalse(viewModel.state.value.canRetry)
+            assertEquals(null, viewModel.state.value.notice)
+            assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
+            assertEquals(CHAT_CONSENT_VERSION, history.chatPreferences().consentVersion)
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun model(
         history: ChatHistoryStore,
         gateway: CompanionChatGateway,
@@ -1265,7 +1501,24 @@ class ChatViewModelTest {
             clock = { 10L },
         )
     }
+
+    /** Mock HTTP runs on Ktor's IO dispatcher, then resumes on the test scheduler. */
+    private suspend fun TestScope.settleHttp(ready: () -> Boolean) {
+        val start = System.nanoTime()
+        while (!ready()) {
+            withContext(Dispatchers.IO) { }
+            advanceUntilIdle()
+            if (System.nanoTime() - start > 3_000_000_000L) error("http did not settle")
+        }
+    }
 }
+
+private fun backendGateway(client: HttpClient, fallbackIds: () -> String): BackendChatGateway = BackendChatGateway(
+    clientProvider = { client },
+    baseUrl = "http://example.test",
+    fallback = ScriptedCompanionChatGateway(ids = fallbackIds, clock = { 3L }),
+    installId = { "install-0001" },
+)
 
 private class CountingGateway(
     private val result: ChatResult,

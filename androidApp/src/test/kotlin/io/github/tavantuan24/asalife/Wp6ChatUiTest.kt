@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,16 +28,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
+import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
+import io.github.tavantuan24.asalife.domain.repository.MemoryChatHistoryStore
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
+import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
+import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
 import io.github.tavantuan24.asalife.platform.ChatMessage
+import io.github.tavantuan24.asalife.platform.ChatResult
+import io.github.tavantuan24.asalife.platform.CompanionChatGateway
+import io.github.tavantuan24.asalife.platform.CompanionContext
+import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
+import io.github.tavantuan24.asalife.platform.SpeechEngine
+import io.github.tavantuan24.asalife.platform.SpeechResult
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.resetWp5Environment
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.robolectric.shadows.ShadowLooper
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -313,5 +328,87 @@ class Wp6ChatUiTest {
         composeRule.runOnUiThread {
             view.dispatchApplyWindowInsets(insets)
         }
+    }
+
+    @Test
+    fun onlineFallback_showsWorkingRetry() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val history = MemoryChatHistoryStore()
+        runBlocking {
+            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+        }
+        var calls = 0
+        val scripted = ScriptedCompanionChatGateway(ids = { "fb-1" }, clock = { 2L })
+        val gateway = object : CompanionChatGateway {
+            override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                calls += 1
+                return if (calls == 1) {
+                    val local = scripted.reply(messages, context) as ChatResult.Success
+                    ChatResult.OfflineFallback(local.message)
+                } else {
+                    ChatResult.Success(ChatMessage("srv-1", "assistant", "đã nối lại", 3L))
+                }
+            }
+        }
+        val viewModel = ChatViewModel(
+            history = history,
+            contextLoader = ChatContextLoader {
+                CompanionContext("Bạn", 15L, null, "Chưa có tóm tắt nhiệm vụ.")
+            },
+            gateway = gateway,
+            speech = object : SpeechEngine {
+                override suspend fun speak(text: String): SpeechResult = SpeechResult.Success
+                override fun stop() = Unit
+            },
+            deleteRemote = { true },
+            onlineAvailable = true,
+            ids = { "user-1" },
+            clock = { 1L },
+        )
+        composeRule.activity.setContent {
+            val state by viewModel.state.collectAsState()
+            AsaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ChatSheet(
+                        state = state,
+                        onDismiss = {},
+                        onDraftChange = viewModel::onDraftChange,
+                        onSend = viewModel::send,
+                        onRetry = viewModel::retry,
+                        onAcceptPrivacy = {},
+                        onDismissPrivacy = {},
+                        onSpeak = {},
+                        onStopSpeech = viewModel::stopSpeech,
+                        onRequestOnline = {},
+                        onUseOffline = viewModel::useOffline,
+                    )
+                }
+            }
+        }
+        settle { viewModel.state.value.mode == ChatMode.ONLINE && viewModel.state.value.preferencesStatus == ChatPreferencesStatus.SAVED }
+        composeRule.onNodeWithTag("chat_input").performTextInput("chào")
+        composeRule.onNodeWithTag("chat_send").performClick()
+        settle { viewModel.state.value.notice == ChatNotice.OFFLINE && viewModel.state.value.canRetry }
+        composeRule.onNodeWithTag("chat_notice").assertTextContains("Bạn có thể thử lại", substring = true)
+        composeRule.onNodeWithTag("chat_retry").assertTextContains("Thử lại", substring = true)
+        composeRule.onNodeWithTag("chat_input").performTextInput("câu sau")
+        composeRule.onNodeWithTag("chat_retry").performClick()
+        settle { viewModel.state.value.lines.any { it.content == "đã nối lại" } }
+        assertEquals(2, calls)
+        assertEquals(listOf("user-1"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.id })
+        assertEquals(listOf("đã nối lại"), viewModel.state.value.lines.filter { it.role == "assistant" }.map { it.content })
+        assertEquals("câu sau", viewModel.state.value.draft)
+        composeRule.onNodeWithTag("chat_input").assertTextContains("câu sau")
+        assertTrue(composeRule.onAllNodes(hasTestTag("chat_retry")).fetchSemanticsNodes().isEmpty())
+        assertEquals(listOf("user-1", "srv-1"), runBlocking { history.lines().map { it.id } })
+    }
+
+    private fun settle(ready: () -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!ready() && System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+        }
+        assertTrue(ready())
     }
 }

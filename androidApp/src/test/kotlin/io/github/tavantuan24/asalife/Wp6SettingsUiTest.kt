@@ -71,6 +71,7 @@ class Wp6SettingsUiTest {
         shareProfile = false,
         consentGiven = consent,
         deleteOutcome = outcome,
+        serverHistoryMayExist = online && consent,
     )
 
     private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}) {
@@ -394,5 +395,32 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_prefs_unsaved")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun legacyServerHistory_isMentionedAndDeletedWithoutNewConsent() {
+        var deletes = 0
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chat = chat(online = true, consent = false).copy(serverHistoryMayExist = true),
+                    onChatDeleteHistory = { deletes += 1 },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
+        assertEquals(1, deletes)
+        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodes(hasText("Đồng ý và gửi")).fetchSemanticsNodes().isEmpty())
     }
 }

@@ -60,4 +60,37 @@ class Migration14To15Test {
             migrated.close()
         }
     }
+
+    @Test
+    fun legacyChatIdentityAndConsent_surviveWithoutNewSendConsent() {
+        val file = File(fixture.directory, "legacy15.db")
+        SchemaDatabaseFixture.createVersion(file, 14)
+        val seed = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            seed.execSQL("INSERT INTO user_profiles (id, displayName, preferredMode, createdAt, nameProvided) VALUES ('lan', 'Lan', 'UNSET', 1700000000000, 1)")
+            seed.execSQL("INSERT INTO app_settings (userId, onboardingComplete, soundEnabled, themeChoice, installId, chatPrivacyAccepted, ttsAutoRead) VALUES ('lan', 1, 0, 'DARK', 'install-lan', 1, 1)")
+        } finally {
+            seed.close()
+        }
+        val helper = MigrationTestHelper(
+            InstrumentationRegistry.getInstrumentation(),
+            file,
+            BundledSQLiteDriver(),
+            AsaLifeDatabase::class,
+            databaseFactory = { AsaDatabaseConstructor.initialize() },
+        )
+        val migrated = helper.runMigrationsAndValidate(15, listOf<Migration>(Migration14To15))
+        try {
+            fun one(sql: String): String = migrated.prepare(sql).use { statement ->
+                check(statement.step())
+                statement.getText(0)
+            }
+            assertEquals("install-lan", one("SELECT installId FROM app_settings WHERE userId = 'lan'"))
+            assertEquals("1", one("SELECT chatPrivacyAccepted FROM app_settings WHERE userId = 'lan'"))
+            assertEquals("0", one("SELECT chatConsentVersion FROM app_settings WHERE userId = 'lan'"))
+            assertEquals("0", one("SELECT chatOnline FROM app_settings WHERE userId = 'lan'"))
+        } finally {
+            migrated.close()
+        }
+    }
 }
