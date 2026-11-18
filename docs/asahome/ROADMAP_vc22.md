@@ -97,3 +97,8 @@ Cập nhật 18/11/2026 (Asia/Bangkok), vc22 final @ `e9d84ff`: user duyệt h�
 - Xu chỉ từ ledger AsaLife; quà ngày là `GRANT` giống debug grant, có `operationId` theo ngày.
 - Không IAP, không merge main, không force-push, không APK cho tới khi P0 ổn.
 - Camera vẫn fit room bounds (không nới zoom chỉ để thấy cây).
+
+## 6. P1 slice "Một ngày với Asa" (2026-11-18)
+
+Đã xong (box): ánh sáng ấm, đồ vật sống động, hiệu ứng mua/đặt, biểu cảm, bộ câu thoại viết sẵn, logic Kotlin cho hộp quà, chuỗi ngày mềm, điều ước, mốc thân thiết, nhật ký. Chi tiết: `ASAHOME_STATUS.md` mục P1S.
+Tiếp theo: giao diện engine cho hộp quà, thẻ điều ước, nhật ký, thanh thân thiết; HUD mới (G6); trạng thái lịch còn bao lâu (A1); gói giọng Ami offline theo id câu thoại.

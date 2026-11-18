@@ -124,3 +124,7 @@ All pending Asa art was approved (t274u) and is in the PCK and the vc22 APK (`ST
 - The garden path is subtle and easy to miss.
 - Hair/skirt spill on 1-tile chairs (no backrest overlay; code nudges only).
 - POCO F5 device QA (G-10–G-13, D-01/D-03/D-04) still pending for everything since vc20.
+
+## 6. P1 slice progress (2026-11-18, Asia/Bangkok)
+
+Closed on box: warm lighting, living objects, place juice, emotes, dialogue bank, Kotlin companion rewards (gift box, soft streak, wishes, bond, diary). Still open: engine UI for those rewards, HUD redesign, schedule countdown, Ami voice clips, device QA.

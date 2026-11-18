@@ -99,3 +99,14 @@ Amount: `AsaHomePrices.DEBUG_GRANT`.
 2. Bump `CATALOG_VERSION` if any house or furniture price changed.
 3. Run `:shared:testAndroidHostTest` (asahome) and update any assertion that used a literal.
 4. No APK is required just to change the table; the next debug build picks it up.
+
+## P1 companion rewards (2026-11-18, defaults pending user confirmation)
+
+| Source | Amount | Key | Notes |
+|---|---|---|---|
+| Gift box (daily, tap to open) | 15 / 20 / 30 / 50 xu at 50 / 30 / 15 / 5 % | `asahome:daily_gift:{uid}:{date}` | EV about 20.5, replaces the fixed 20 |
+| Wish fulfilled | 10 xu each, 1 a day (2 from bond level 3) | `asahome:wish:{uid}:{date}:{id}` | |
+| Welcome back after 3+ days away | 30 xu once per return | `asahome:welcome_back:{uid}:{date}` | never a penalty |
+| Bond level 2..7 | 10 / 20 / 30 / 40 / 50 / 80 xu, once each | `asahome:bond:{uid}:{level}` | thresholds 5/15/30/50/80/120 points |
+
+Constants: `AsaHomePrices.GIFT_BOX_*`, `WISH_REWARD`, `WELCOME_BACK`, `AsaHomeCompanion.BOND_LEVELS`.

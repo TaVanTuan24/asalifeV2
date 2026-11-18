@@ -178,6 +178,24 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | V22-35 | vc22 arm64 debug from `e9d84ff` (versionCode 22 temporary, reverted; versionName `0.1.0-e9d84ff`), v2 debug signature verified. APK 150,751,635 bytes sha256 `b5a446bfebd37124f94715dd5d30ca9437fb0c174c6d2e05e22c63abd7153c82`; zip 79,584,843 bytes sha256 `a83ad8da6a9874ee7760e4581f52b50eecb283c93bef28a69b0bff0427d899d1`, Drive id `1Fe8S1KXc6Y5KW2u0BUlT4vxuo_wkRheA` (owner + jl2442468 only, no link) | DONE | `/workspace/asahome-int-out/asalife-asahome-e9d84ff-vc22-arm64-debug.{apk,zip}` |
 | V22-36 | Known leftovers: sparse left garden, starter right tree cut off at the frame edge, garden path subtle, residual hair/skirt spill on 1-tile chairs (no backrest overlay), POCO F5 device QA pending for everything since vc20 | OPEN | `GAP_vc21.md` |
 
+## P1 slice "Một ngày với Asa" (2026-11-18, user t276u: hướng A; dialogue = câu viết sẵn tiếng Việt + giọng Ami offline, 09:33 +07). No APK.
+
+| ID | Task | State | Evidence |
+|---|---|---|---|
+| P1S-01 | G1 warm light: vignette per time of day (dawn .26, day .20, dusk .34, night .50), additive lamp halo + floor pool scaled by zoom, soft contact shadows (`room_shadows.gd`) | DONE (box) | `test_p1_feel.gd`, `p1slice_day/dusk/night.png` |
+| P1S-02 | G2 living objects: plant sway, teacup + steam on bare coffee tables, steam on coffee machine/stove, TV glow, radio notes, dust motes; tap lamp/TV/radio toggles with a line + heart | DONE (box) | `p1slice_living_night.png` |
+| P1S-03 | G3 juice: drop-in + squash/stretch + sparkle/dust + pop sfx on place, settle on move, coin flight helper; reduced motion respected; Asa comments on new items (6 s cooldown, after edit mode closes) | DONE (box) | `p1slice_place_juice/after.png` |
+| P1S-04 | A2 emotes (zzz, note, heart, sweat, sparkle, wish, think) tied to Asa state; speech bubble sized to text above the head | DONE (box) | `p1slice_emote_*.png` |
+| P1S-05 | A3 dialogue bank `asa_lines.gd`: 40+ prewritten lines with ids (vi + en), `res://voice/<id>.ogg` hook for offline Ami voice clips (no clips shipped yet) | DONE (box), voice pack OPEN | `test_p1_feel.gd` |
+| P1S-06 | R1 gift box: deterministic roll per user/day 15/20/30/50 xu (50/30/15/5 %, EV about 20.5), opened by `event.ui OPEN_GIFT`, key `asahome:daily_gift:{uid}:{date}`, no longer auto-claimed on enter | DONE (Kotlin) / engine UI OPEN | `AsaHomeCompanionTest`, `AsaHomeHostSessionTest` |
+| P1S-07 | R2 soft streak: one missed day keeps the chain, two restart it, nothing is ever taken away; welcome back +30 xu once after 3+ days away (`asahome:welcome_back:...`) | DONE (Kotlin) / engine UI OPEN | `AsaHomeDailyRewardsTest.welcomeBack_*` |
+| P1S-08 | C1 wishes: 1 a day (2 from bond level 3), stable per user/day, fulfilled by placing a matching category today, talking, or one AsaLife task done today; +10 xu (`asahome:wish:{uid}:{date}:{id}`) | DONE (Kotlin) / engine UI OPEN | `AsaHomeDailyRewardsTest.wish_*` |
+| P1S-09 | P1 bond: points = day tasks + 2 x wishes + gifts, 7 levels (0/5/15/30/50/80/120), one-time grants 10..80 xu (`asahome:bond:{uid}:{level}`); level 6 takes the better of two gift rolls | DONE (Kotlin) / engine UI OPEN | `AsaHomeDailyRewardsTest.bond_*` |
+| P1S-10 | A4 diary: last 7 days written from the ledger (visits, gift, wishes, AsaLife tasks, purchases, bond, welcome back); warm only, empty day writes nothing, no dashes | DONE (Kotlin) / engine UI OPEN | `AsaHomeCompanionTest.diary_*` |
+| P1S-11 | All P1 state derived from `WalletTransactionEntity` + placements; schema v16 unchanged; AsaLife data used for rewards only, on device | DONE | `AsaHomeDailyRewards.kt` |
+| P1S-12 | Tests: engine **1213 / 0** (`test_p1_feel` 48 checks), bridge failures=0; Kotlin AsaHome host **18 classes, 117 / 0** | DONE (box) | commits `30872b7`, `ea83da8` |
+| P1S-13 | Engine UI for gift box / wish card / diary / bond meter, G6 HUD redesign, A1 schedule countdown, Ami voice clips | OPEN (next chunk) | |
+
 ## Not done / open
 
 | ID | Item | State |
