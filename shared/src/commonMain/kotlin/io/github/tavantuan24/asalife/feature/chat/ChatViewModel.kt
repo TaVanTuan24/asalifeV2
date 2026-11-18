@@ -391,12 +391,10 @@ class ChatViewModel(
         if (replaceFallbackId == null) {
             history.append(shown)
         } else {
-            // The store can only append, so a replaced fallback rewrites the transcript.
-            // Keep the rewrite together: a cancel between clear and append would drop the turn.
-            val replacement = next
+            // One row, one transaction. A failed insert or a process death must not wipe the
+            // rest of the transcript the way clear-then-append did.
             withContext(NonCancellable) {
-                history.clear()
-                for (line in replacement) history.append(line)
+                history.replaceLine(replaceFallbackId, shown)
             }
         }
         if (!coroutineContext.isActive) return

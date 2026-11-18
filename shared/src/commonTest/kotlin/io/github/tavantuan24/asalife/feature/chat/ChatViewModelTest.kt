@@ -17,7 +17,10 @@ import io.github.tavantuan24.asalife.platform.SpeechResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +37,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
@@ -1349,8 +1355,10 @@ class ChatViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val hold = CompletableDeferred<Unit>()
         var calls = 0
+        val bodies = mutableListOf<String>()
         val client = HttpClient(
-            MockEngine {
+            MockEngine { request ->
+                bodies += chatRequestText(request)
                 calls += 1
                 if (calls >= 2) hold.await()
                 respond(
@@ -1361,8 +1369,7 @@ class ChatViewModelTest {
             },
         ) { installChatDefaults() }
         try {
-            val history = MemoryChatHistoryStore(newId = { "install-0001" })
-            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            val history = guardedHistory()
             var fallbackIds = 0
             val viewModel = model(
                 history,
@@ -1372,24 +1379,24 @@ class ChatViewModelTest {
             advanceUntilIdle()
             viewModel.onDraftChange("chào")
             viewModel.send()
-            settleHttp { calls >= 1 && viewModel.state.value.lines.any { it.role == "assistant" } }
-            val userId = viewModel.state.value.lines.single { it.role == "user" }.id
+            settleHttp { viewModel.state.value.lines.any { it.id == "fb-1" } }
+            val userId = viewModel.state.value.lines.last { it.role == "user" }.id
             assertEquals(1, calls)
             assertTrue(viewModel.state.value.canRetry)
             assertEquals(ChatNotice.OFFLINE, viewModel.state.value.notice)
-            assertTrue(viewModel.state.value.lines.single { it.role == "assistant" }.content.contains("ngoại tuyến"))
+            assertTrue(viewModel.state.value.lines.last { it.role == "assistant" }.content.contains("ngoại tuyến"))
+            assertEquals(listOf("older", "older-a", userId, "fb-1"), viewModel.state.value.lines.map { it.id })
             viewModel.onDraftChange("câu sau")
             viewModel.retry()
             viewModel.retry()
             settleHttp { calls >= 2 }
             assertEquals(2, calls)
+            assertEquals(2, bodies.size)
+            bodies.forEach(::assertOriginalChatRequest)
             hold.complete(Unit)
             settleHttp { !viewModel.state.value.sending }
             assertEquals(2, calls)
-            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
-            assertEquals(1, viewModel.state.value.lines.count { it.role == "assistant" })
-            assertEquals(1, history.lines().count { it.role == "user" })
-            assertEquals(1, history.lines().count { it.role == "assistant" })
+            assertEquals(listOf("older", "older-a", userId, "fb-1"), viewModel.state.value.lines.map { it.id })
             assertEquals(viewModel.state.value.lines.map { it.id }, history.lines().map { it.id })
             assertEquals("câu sau", viewModel.state.value.draft)
             assertTrue(viewModel.state.value.canRetry)
@@ -1402,8 +1409,12 @@ class ChatViewModelTest {
             advanceUntilIdle()
             assertEquals(2, calls)
             assertEquals("vẫn giữ", viewModel.state.value.draft)
-            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
-            assertEquals(1, viewModel.state.value.lines.count { it.role == "assistant" })
+            val saved = history.lines()
+            assertEquals(listOf("older", "older-a", userId), saved.take(3).map { it.id })
+            assertEquals(listOf("cũ", "ừ", "chào"), saved.take(3).map { it.content })
+            assertEquals(2, saved.count { it.role == "assistant" })
+            assertFalse(saved.any { it.id == "fb-1" })
+            assertEquals(saved.map { it.id }, viewModel.state.value.lines.map { it.id })
             assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
         } finally {
             hold.complete(Unit)
@@ -1416,8 +1427,10 @@ class ChatViewModelTest {
     fun onlineFallbackRetry_thenSuccess_replacesFallbackForSameTurn() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         var calls = 0
+        val bodies = mutableListOf<String>()
         val client = HttpClient(
-            MockEngine {
+            MockEngine { request ->
+                bodies += chatRequestText(request)
                 calls += 1
                 if (calls == 1) {
                     respond(
@@ -1435,8 +1448,7 @@ class ChatViewModelTest {
             },
         ) { installChatDefaults() }
         try {
-            val history = MemoryChatHistoryStore(newId = { "install-0001" })
-            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            val history = guardedHistory()
             val viewModel = model(
                 history,
                 backendGateway(client) { "fb-1" },
@@ -1445,21 +1457,24 @@ class ChatViewModelTest {
             advanceUntilIdle()
             viewModel.onDraftChange("chào")
             viewModel.send()
-            settleHttp { calls >= 1 && viewModel.state.value.lines.any { it.role == "assistant" } }
-            val userId = viewModel.state.value.lines.single { it.role == "user" }.id
-            val fallbackId = viewModel.state.value.lines.single { it.role == "assistant" }.id
+            settleHttp { viewModel.state.value.lines.any { it.id == "fb-1" } }
+            val userId = viewModel.state.value.lines.last { it.role == "user" }.id
+            val fallbackId = viewModel.state.value.lines.last { it.role == "assistant" }.id
             assertTrue(viewModel.state.value.canRetry)
             viewModel.onDraftChange("câu sau")
             viewModel.retry()
             viewModel.retry()
             settleHttp { calls >= 2 && viewModel.state.value.lines.any { it.content == "online lại" } }
             assertEquals(2, calls)
-            assertEquals(userId, viewModel.state.value.lines.single { it.role == "user" }.id)
-            val assistant = viewModel.state.value.lines.single { it.role == "assistant" }
+            assertEquals(2, bodies.size)
+            bodies.forEach(::assertOriginalChatRequest)
+            assertEquals(listOf("older", userId), viewModel.state.value.lines.filter { it.role == "user" }.map { it.id })
+            val assistant = viewModel.state.value.lines.last { it.role == "assistant" }
             assertEquals("srv-1", assistant.id)
             assertEquals("online lại", assistant.content)
             assertTrue(fallbackId != assistant.id)
-            assertEquals(listOf(userId, "srv-1"), history.lines().map { it.id })
+            assertEquals(listOf("older", "older-a", userId, "srv-1"), history.lines().map { it.id })
+            assertEquals(listOf("cũ", "ừ", "chào", "online lại"), history.lines().map { it.content })
             assertEquals("câu sau", viewModel.state.value.draft)
             assertFalse(viewModel.state.value.canRetry)
             assertEquals(null, viewModel.state.value.notice)
@@ -1468,6 +1483,16 @@ class ChatViewModelTest {
         } finally {
             client.close()
             Dispatchers.resetMain()
+        }
+    }
+
+    private suspend fun guardedHistory(): ChatHistoryStore {
+        val memory = MemoryChatHistoryStore(newId = { "install-0001" })
+        memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+        memory.append(ChatMessage("older", "user", "cũ", 1L))
+        memory.append(ChatMessage("older-a", "assistant", "ừ", 2L))
+        return object : ChatHistoryStore by memory {
+            override suspend fun clear() = error("retry must not clear saved chat")
         }
     }
 
@@ -1519,6 +1544,21 @@ private fun backendGateway(client: HttpClient, fallbackIds: () -> String): Backe
     fallback = ScriptedCompanionChatGateway(ids = fallbackIds, clock = { 3L }),
     installId = { "install-0001" },
 )
+
+private fun chatRequestText(request: HttpRequestData): String {
+    val body = request.body
+    return when (body) {
+        is TextContent -> body.text
+        is OutgoingContent.ByteArrayContent -> body.bytes().decodeToString()
+        else -> error("unexpected chat body ${body::class.simpleName}")
+    }
+}
+
+private fun assertOriginalChatRequest(body: String) {
+    val json = Json.parseToJsonElement(body).jsonObject
+    assertEquals("install-0001", json.getValue("installId").jsonPrimitive.content)
+    assertEquals("chào", json.getValue("message").jsonPrimitive.content)
+}
 
 private class CountingGateway(
     private val result: ChatResult,
