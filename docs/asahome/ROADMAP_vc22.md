@@ -115,3 +115,7 @@ Còn lại: kiểm thử trên POCO F5, chọn bản giọng và đóng gói sau
 
 Còn lại: kiểm thử trên POCO F5, widget màn hình chính, Floating Asa rủ ghé nhà, khách ghé theo đồ đặt, câu thời tiết, G4/G5/G7/G8, A5.
 
+### 7.1 Pose P6 mới (2026-11-18, t278u)
+
+Asa vươn vai khi xong một chặng làm việc hoặc tập, khi vừa ngủ dậy; tưới cây vào buổi sáng hoặc khi bạn chạm vào chậu cây; ngồi ôm gấu bông trên thảm lúc rảnh. Chỉ có ở bộ đồ mặc định. PCK mới ở `7fc6ca5`, chưa build APK.
+
