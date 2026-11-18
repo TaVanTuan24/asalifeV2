@@ -155,6 +155,8 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 				go_water(placement_id, false)
 			elif fid.begins_with("teddy_bear"):
 				go_teddy(placement_id, false)
+			elif fid.begins_with("kitchen_stove") or fid.begins_with("kitchen_cabinet"):
+				go_cook(placement_id, false)
 			if emote != null and bool(res.get("on", false)):
 				emote.pop("note" if fid.begins_with("radio") else "sparkle")
 			_swallow_tap = true
@@ -252,6 +254,7 @@ func _on_edit_mode(p: Dictionary) -> void:
 	if edit_mode:
 		_user_override_t = 0.0
 		end_teddy()
+		end_cook()
 		_act_goal = Vector2i(-1, -1)
 		_clear_highlight()
 		if speech != null:
@@ -270,7 +273,7 @@ func _on_edit_mode(p: Dictionary) -> void:
 ## Every 6–14 s of uninterrupted IDLE: wander to a reachable tile within 4 steps (60 %) or look
 ## around (40 %). Off with reduced motion, in edit mode, while paused, posing or walking.
 func _tick_idle(delta: float) -> void:
-	if teddy_on:
+	if busy_loop():
 		_idle_t = 0.0
 		return
 	if not idle_enabled or reduced_motion or edit_mode or asa.mode != AsaCharacter.Mode.IDLE:
@@ -286,6 +289,9 @@ func _tick_idle(delta: float) -> void:
 			return
 	if _water_cool <= 0.0 and is_morning() and asa.has_own_clip("water", "S") and rng.randf() < WATER_CHANCE:
 		if go_water():
+			return
+	if _cook_cool <= 0.0 and is_meal_time() and schedule_slot == "" and asa.has_own_clip("cook", "S") and rng.randf() < COOK_CHANCE:
+		if go_cook():
 			return
 	if _teddy_cool <= 0.0 and schedule_slot in TEDDY_SLOTS and asa.has_own_clip("teddy", "S") and rng.randf() < TEDDY_CHANCE:
 		if go_teddy():
@@ -326,6 +332,7 @@ func go_out(instant := false) -> void:
 	_tea_goal = Vector2i(-1, -1)
 	_act_goal = Vector2i(-1, -1)
 	end_teddy()
+	end_cook()
 	if speech != null:
 		speech.clear()
 	if emote != null:
@@ -510,7 +517,7 @@ func is_morning() -> bool:
 	return clock_hour >= 5 and clock_hour < 11 and schedule_slot not in ["SLEEP", "NIGHT", "REST_NIGHT", "WORK"]
 
 func stretch() -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or teddy_on:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or busy_loop():
 		return false
 	if not asa.has_own_clip("stretch") or not asa.play_oneshot("stretch", 0.3):
 		return false
@@ -555,7 +562,7 @@ func _beside(props: Array, placement_id := "") -> Dictionary:
 
 ## Water the plant (facing [node]). speak=false when the tap already showed a plant line.
 func water_plant(node = null, speak := true) -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or teddy_on:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or busy_loop():
 		return false
 	_face_node(node)
 	if not asa.has_own_clip("water") or not asa.play_oneshot("water", 0.3):
@@ -570,7 +577,7 @@ func water_plant(node = null, speak := true) -> bool:
 	return true
 
 func go_water(placement_id := "", speak := true) -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not asa.has_own_clip("water", "S") or teddy_on:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not asa.has_own_clip("water", "S") or busy_loop():
 		return false
 	var b := _beside(plant_props(), placement_id)
 	if b.is_empty():
@@ -645,7 +652,7 @@ func teddy_spot(placement_id := "") -> Dictionary:
 	return best
 
 func go_teddy(placement_id := "", speak := true) -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or teddy_on or edit_mode or paused:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or busy_loop() or edit_mode or paused:
 		return false
 	if not asa.has_own_clip("teddy", "S"):
 		return false
@@ -656,7 +663,7 @@ func go_teddy(placement_id := "", speak := true) -> bool:
 	return _go_act("teddy", spot["tile"], str(spot["prop"]), _act_face, speak)
 
 func start_teddy(prop_id := "", f := "S", speak := true) -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or teddy_on or edit_mode or paused:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or busy_loop() or edit_mode or paused:
 		return false
 	asa._set_facing(f)
 	if not asa.has_own_clip("teddy") or not asa.play_oneshot("teddy", 0.0):
@@ -712,9 +719,12 @@ func _do_act() -> void:
 			water_plant(node, _act_speak)
 		"teddy":
 			start_teddy(_act_prop, _act_face if _act_face != "" else "S", _act_speak)
+		"cook":
+			start_cook(_act_prop, _act_speak)
 
 func _tick_p6(delta: float) -> void:
 	_water_cool -= delta
+	_tick_cook(delta)
 	if not teddy_on:
 		_teddy_cool -= delta
 	if teddy_on:
@@ -747,6 +757,119 @@ func _tick_p6(delta: float) -> void:
 	_act_goal = Vector2i(-1, -1)
 	if asa.mode == AsaCharacter.Mode.IDLE and asa.tile == goal:
 		_do_act()
+
+# ---------------------------------------------------------------- P6 cook (approved t280u 14:08 +07)
+
+## Default outfit only, 12 f @ 8 fps loop (frying an egg; no stove in the sprite).
+## Where: the free tile in front of a stove (front = E at rotation 0, turning clockwise), else in
+## front of a kitchen cabinet (counter). The tile must be walkable, reachable and not a door.
+## When: the MEAL_EAT schedule slot (once per slot, then she sits to eat as before), free time at
+## meal hours (11-13 h, 17-19 h; 35 % on an idle beat, 3 min cooldown), or a tap on the stove.
+## How long: 16-24 s, then the loop ends on its own. Pajama / office keep the old behaviour.
+const COOK_PROPS := ["kitchen_stove", "kitchen_cabinet"]
+const COOK_FRONT0 := "E"
+const COOK_CHANCE := 0.35
+const COOK_COOLDOWN := 180.0
+const COOK_TIME := Vector2(16.0, 24.0)
+var cook_on := false
+var cook_count := 0
+var cook_prop := ""
+var _cook_t := 0.0
+var _cook_cool := 20.0
+var _meal_cooked := false
+
+func busy_loop() -> bool:
+	return teddy_on or cook_on
+
+func is_meal_time() -> bool:
+	return (clock_hour >= 11 and clock_hour < 13) or (clock_hour >= 17 and clock_hour < 19)
+
+func cook_props() -> Array:
+	if room == null:
+		return []
+	var out: Array = []
+	for pref in COOK_PROPS:   # stoves first, then counters
+		for n in room.placement_nodes():
+			if n is FurnitureNode and n.layer != "WALL" and str(n.furniture_id).begins_with(pref):
+				out.append(n)
+	return out
+
+## Side of the prop she works at (stove door / counter front).
+static func cook_front(node) -> String:
+	return AsaSpots.rotate_facing(COOK_FRONT0, int(node.placement.get("rotation", 0)))
+
+## {tile, facing, prop} for the first prop whose front tile is free and reachable. {} when none.
+func cook_spot(placement_id := "") -> Dictionary:
+	if room == null or asa == null:
+		return {}
+	var reach := asa.pathfinder.reachable_from(asa.tile)
+	var doors: Array = room.door_tiles()
+	for n in cook_props():
+		if placement_id != "" and str(n.placement_id) != placement_id:
+			continue
+		var front := cook_front(n)
+		var r: Rect2i = n.tile_rect
+		var v := AsaFacing.vec(front)
+		var c := Vector2i(r.position.x + (r.size.x if v.x > 0 else (-1 if v.x < 0 else 0)), r.position.y + (r.size.y if v.y > 0 else (-1 if v.y < 0 else 0)))
+		if not room.in_bounds(c) or not room.is_walkable(c) or doors.has(c) or not reach.has(c):
+			continue
+		return {"tile": c, "facing": AsaFacing.opposite(front), "prop": str(n.placement_id)}
+	return {}
+
+func go_cook(placement_id := "", speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or busy_loop() or edit_mode or paused:
+		return false
+	if not asa.has_own_clip("cook", "S"):
+		return false
+	var spot := cook_spot(placement_id)
+	if spot.is_empty():
+		return false
+	return _go_act("cook", spot["tile"], str(spot["prop"]), str(spot["facing"]), speak)
+
+func start_cook(prop_id := "", speak := true) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or busy_loop() or edit_mode or paused:
+		return false
+	var node = room.placement_node(prop_id) if room != null and prop_id != "" else null
+	if node != null:
+		asa._set_facing(AsaFacing.opposite(cook_front(node)))
+	if not asa.has_own_clip("cook") or not asa.play_oneshot("cook", 0.0):
+		return false
+	cook_on = true
+	cook_count += 1
+	cook_prop = prop_id
+	_cook_t = rng.randf_range(COOK_TIME.x, COOK_TIME.y)
+	_cook_cool = COOK_COOLDOWN
+	_idle_t = 0.0
+	_user_override_t = maxf(_user_override_t, _cook_t)
+	if speak:
+		say_pool("cook")
+	_queue_state({})
+	return true
+
+func end_cook() -> void:
+	if not cook_on:
+		return
+	cook_on = false
+	cook_prop = ""
+	if asa != null and asa.oneshot_state() == "cook":
+		asa.clear_oneshot()
+	if schedule_slot == "MEAL_EAT":
+		_meal_cooked = true
+		_user_override_t = 0.0   # the routine takes her to a seat to eat
+	_queue_state({})
+
+func _tick_cook(delta: float) -> void:
+	if not cook_on:
+		_cook_cool -= delta
+		return
+	if asa.oneshot_state() != "cook" or asa.mode != AsaCharacter.Mode.IDLE:
+		end_cook()           # interrupted (walk, tap elsewhere, outfit change, relocation)
+		return
+	_cook_t -= delta
+	if _cook_t <= 0.0:
+		end_cook()
+		if emote != null:
+			emote.pop("heart")
 
 # ---------------------------------------------------------------- schedule routine + speech
 
@@ -833,6 +956,7 @@ func celebrate_block() -> void:
 	if asa != null and not edit_mode and asa.has_own_clip("stretch", "S"):
 		# P6: "Vươn vai chút nào" with the approved stretch (default outfit only)
 		end_teddy()
+		end_cook()
 		if asa.mode == AsaCharacter.Mode.POSE:
 			asa.stop()
 			_pending_stretch = 0.25
@@ -850,6 +974,10 @@ func celebrate_block() -> void:
 			say_pool("block_done")
 
 func set_schedule(slot: String, hour: int = -1) -> void:
+	if slot.to_upper() != schedule_slot:
+		_meal_cooked = false
+		if cook_on and slot.to_upper() != "MEAL_EAT":
+			end_cook()
 	schedule_slot = slot.to_upper()
 	if hour >= 0:
 		clock_hour = hour
@@ -861,6 +989,13 @@ func _asa_hit(vp: Vector2) -> bool:
 func _on_asa_tapped() -> void:
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
+	if cook_on:
+		# she keeps cooking; a heart and a cooking line instead of stopping
+		if emote != null:
+			emote.pop("heart")
+		say_pool("cook")
+		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+		return
 	if teddy_on:
 		# she keeps hugging the teddy; a heart and the teddy line instead of getting up
 		if emote != null:
@@ -943,6 +1078,13 @@ func _try_routine(force: bool) -> void:
 	if _user_override_t > 0.0:
 		return
 	var want := _desired_activity()
+	if want == "COOK":
+		if not cook_on and not (_act_kind == "cook" and _act_goal.x >= 0):
+			if asa.mode == AsaCharacter.Mode.POSE:
+				asa.stop()
+			if asa.mode == AsaCharacter.Mode.IDLE:
+				go_cook()
+		return
 	if want == "WAKE":
 		if asa.mode == AsaCharacter.Mode.POSE and asa.sheet_state() == "sleep":
 			asa.stop()
@@ -973,6 +1115,8 @@ func _desired_activity() -> String:
 				return "WORK"
 			return "SIT_DESK" if _first_desk_chair() != "" else ""
 		"MEAL_EAT":
+			if not _meal_cooked and asa != null and asa.has_own_clip("cook", "S") and not cook_spot().is_empty():
+				return "COOK"     # P6: she fries an egg first, then sits down to eat
 			return "SIT" if _first_kind("SIT") != "" else ""
 		_:
 			return ""

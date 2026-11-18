@@ -450,6 +450,50 @@
                     128
                 ],
                 "note": "sitting on the floor hugging a teddy (loop); footAnchor = floor-contact point of the seated footprint; no furniture, so no sortBias"
+            },
+            "cook_E": {
+                "file": "asa_default_cook_E_12f_144_v2.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "standing, frying an egg (loop, v2 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
+            },
+            "cook_S": {
+                "file": "asa_default_cook_S_12f_144_v3.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "standing, frying an egg (loop, v2 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite; v3: toss frames on the stir pose (spatula stays down while the egg hops)"
+            },
+            "cook_W": {
+                "file": "asa_default_cook_W_12f_144_v2.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "standing, frying an egg (loop, v2 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
+            },
+            "cook_N": {
+                "file": "asa_default_cook_N_12f_144_v2.webp",
+                "frames": 12,
+                "fps": 8,
+                "loop": true,
+                "footAnchor": [
+                    72,
+                    128
+                ],
+                "note": "standing, frying an egg (loop, v2 timing): stir x2, spatula up x2, stir x3 (hold before the toss), toss (egg hops 6 / 11 / 6 px), stir x2; hold frames differ only by the hard-cut steam state; steam 2 states on the pan rim; no counter/stove in the sprite"
             }
         },
         "pajama": {

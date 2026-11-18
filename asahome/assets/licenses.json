@@ -965,6 +965,54 @@
    "localPath": "asahome/assets/manifest.json#sprites.house_townhouse (atlases/asahome_houses_a.webp)"
   },
   {
+   "assetId": "asa_default_cook_E",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_cook_E_12f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_cook_E_12f_144_v2.webp"
+  },
+  {
+   "assetId": "asa_default_cook_N",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_cook_N_12f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_cook_N_12f_144_v2.webp"
+  },
+  {
+   "assetId": "asa_default_cook_S",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_cook_S_12f_144_v3.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_cook_S_12f_144_v3.webp"
+  },
+  {
+   "assetId": "asa_default_cook_W",
+   "kind": "character",
+   "sourceId": "asalife-own-asa-art",
+   "originalAsset": "asa_default_cook_W_12f_144_v2.webp",
+   "originalUrl": "",
+   "author": "AsaLife project",
+   "license": "Proprietary (project-owned)",
+   "commercialUse": true,
+   "attributionRequired": false,
+   "localPath": "asahome/assets/asa/asa_default_cook_W_12f_144_v2.webp"
+  },
+  {
    "assetId": "asa_default_idle_E",
    "kind": "character",
    "sourceId": "asalife-own-asa-art",

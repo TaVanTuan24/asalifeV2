@@ -246,6 +246,8 @@ func tap_placement(n: FurnitureNode) -> Dictionary:
 		return _line("tap_books", en)
 	if fid.begins_with("teddy"):
 		return _line("tap_teddy", en)
+	if fid.begins_with("kitchen_stove") or fid.begins_with("kitchen_cabinet"):
+		return _line("cook", en)
 	var txt := tap(fid)
 	return {"id": "", "text": txt} if txt != "" else {}
 

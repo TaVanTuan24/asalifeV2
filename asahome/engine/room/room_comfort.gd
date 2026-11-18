@@ -139,6 +139,8 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 				return "Asa is watering the plants"
 			"teddy":
 				return "Asa is hugging her teddy"
+			"cook":
+				return "Asa is cooking"
 			_:
 				return "Asa is home"
 	match st:
@@ -164,5 +166,7 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 			return "Asa đang tưới cây"
 		"teddy":
 			return "Asa đang ôm gấu bông"
+		"cook":
+			return "Asa đang nấu ăn"
 		_:
 			return "Asa đang ở nhà"

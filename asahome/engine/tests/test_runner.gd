@@ -3,7 +3,7 @@
 ## Optional: -- --suite=iso   (run one suite)
 extends SceneTree
 
-const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character", "grid_rules", "grid_parity", "editor_session", "editor_flow", "camera_fit", "room_hud", "asa_art", "screen_layout", "asa_sit", "asset_lazy", "asa_sleep_read", "asa_outfit", "room_shop", "asa_routine", "room_ambient", "asa_art_nits", "asa_work", "room_surround", "room_comfort", "asa_oneshot", "room_life", "p1_feel", "p1_companion", "p2_tea_voice", "p2_return", "p2_visitor", "p6_poses"]
+const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character", "grid_rules", "grid_parity", "editor_session", "editor_flow", "camera_fit", "room_hud", "asa_art", "screen_layout", "asa_sit", "asset_lazy", "asa_sleep_read", "asa_outfit", "room_shop", "asa_routine", "room_ambient", "asa_art_nits", "asa_work", "room_surround", "room_comfort", "asa_oneshot", "room_life", "p1_feel", "p1_companion", "p2_tea_voice", "p2_return", "p2_visitor", "p6_poses", "p6_cook"]
 
 var failures := 0
 var passes := 0

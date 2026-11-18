@@ -76,6 +76,44 @@ func _extra(main) -> void:
 		await _visitor(main)
 	if _want("p6"):
 		await _p6(main)
+	if _want("cook"):
+		await _cook(main)
+
+func _cook(main) -> void:
+	var K = load("res://tests/test_p6_cook.gd")
+	var p: Dictionary = K.kitchen_scene(3, true)
+	p["coins"] = 1250
+	p["clockHour"] = 12
+	p["lighting"] = "DAY"
+	p["scheduleSlot"] = ""
+	p["presence"] = fx.presence()
+	_msg(main, "scene.load", p)
+	await process_frame
+	var ctl = main.room.asa_layer.get_node("AsaController")
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	main.room_companion.close()
+	main.room_companion._queue.clear()
+	await _wait(1.0)
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(1, 2), "S")
+	await _wait(0.3)
+	ctl._on_placement_tapped("p-stove", Vector2i(2, 5))
+	await _until(ctl, "cook")
+	main._refresh_status()
+	await _wait(0.9)
+	await _shot("cook_stove")
+	ctl.end_cook()
+	# counter (kitchen cabinet), seen from the other side
+	ctl.speech.clear()
+	ctl.asa.place_at(Vector2i(1, 2), "S")
+	await _wait(0.3)
+	ctl.go_cook("p-cab")
+	await _until(ctl, "cook")
+	await _wait(0.9)
+	await _shot("cook_counter")
+	ctl.end_cook()
+	await _facings(main, "cook", "cook_facings", 0.9)
 
 func _facings(main, state: String, name: String, mid: float) -> void:
 	var ctl = main.room.asa_layer.get_node("AsaController")
@@ -84,6 +122,7 @@ func _facings(main, state: String, name: String, mid: float) -> void:
 	var i := 0
 	for f in ["E", "S", "W", "N"]:
 		ctl.end_teddy()
+		ctl.end_cook()
 		ctl.asa.clear_oneshot()
 		ctl.asa.place_at(Vector2i(2, 4), f)
 		await _wait(0.2)

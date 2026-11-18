@@ -25,7 +25,7 @@ const PLACEHOLDER_LIFT := {"SLEEP": 30.0}  # placeholder capsule only (no sleep 
 const ART_SEAT_PX := 30.0
 ## Sit depth tie-break vs the furniture when the clip has no `sortBias`: E/S are drawn after the
 ## seat (+1), W/N before it (-1) so the backrest covers her lower back (sit art v2).
-const LOOP_ONESHOTS := ["teddy"]  # looping floor poses played through the one-shot slot (P6 teddy)
+const LOOP_ONESHOTS := ["teddy", "cook"]  # looping floor poses played through the one-shot slot (P6 teddy)
 const SIT_BIAS_DEFAULT := {"E": 1, "S": 1, "W": -1, "N": -1}
 const OUTFIT_COLORS := {"DEFAULT": Color(0.98, 0.66, 0.76), "PAJAMA": Color(0.78, 0.72, 0.96),
 	"OFFICE": Color(0.62, 0.80, 0.95)}
