@@ -217,6 +217,20 @@ func run(t) -> void:
 	for f in pm.photos():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(pm.photo_dir + f))
 
+	# G7 double-tap toward Asa and back
+	var cam = main.camera
+	cam.reset_view()
+	cam._note_tap(Vector2(400, 400))
+	cam._note_tap(Vector2(410, 404))
+	t.check(cam.target_zoom > cam.fit_zoom * 1.3, "G7: double-tap eases the camera in toward Asa")
+	cam._last_tap_ms = -100000
+	cam._note_tap(Vector2(400, 400))
+	cam._note_tap(Vector2(402, 400))
+	t.check(is_equal_approx(cam.target_zoom, cam.fit_zoom), "G7: double-tap again shows the whole room")
+	cam._note_tap(Vector2(100, 100))
+	cam._note_tap(Vector2(600, 500))
+	t.check(is_equal_approx(cam.target_zoom, cam.fit_zoom), "G7: two taps far apart are not a double-tap")
+
 	# ---------------------------------------------------------------- A5 mood check-in
 	comp.presence = fx.presence()
 	comp.open_card("diary")
@@ -242,6 +256,23 @@ func run(t) -> void:
 	t.check(not main.room_ambient.cozy, "A5: 'Vui' brings the normal light back")
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(comp.mood_path))
 	t.check(typeof(saved) == TYPE_DICTIONARY and saved.size() == 1 and saved.values()[0] == "happy", "A5: one entry per day, stored locally: %s" % str(saved))
+	# tapping Asa: first tap of the day asks (once), skippable, then taps are normal again
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(comp.mood_path))
+	comp.apply_mood()
+	comp.close()
+	comp.mood_offer = true
+	ctl.speech.clear()
+	ctl._on_asa_tapped()
+	t.check(comp.mood_strip.visible and comp.mood_strip.find_child("Mood_later", true, false) != null, "A5: tapping Asa offers the mood chips with 'Để sau'")
+	t.check(ctl.speech.is_showing() and ctl.speech.label.text.begins_with("Hôm nay bạn thấy thế nào?"), "A5: Asa asks the question: %s" % ctl.speech.label.text)
+	comp.skip_mood()
+	t.check(not comp.mood_strip.visible and comp.mood_today() == "" and not main.room_ambient.cozy, "A5: 'Để sau' just closes it, nothing stored as a mood")
+	ctl.speech.clear()
+	ctl._on_asa_tapped()
+	t.check(not comp.mood_strip.visible, "A5: asked at most once a day")
+	var saved2 = JSON.parse_string(FileAccess.get_file_as_string(comp.mood_path))
+	t.check(typeof(saved2) == TYPE_DICTIONARY and saved2.get("_asked", "") != "" and saved2.size() == 1, "A5: only the 'asked today' mark is kept: %s" % str(saved2))
+	comp.mood_offer = false
 	for m in RoomCompanion.MOODS:
 		t.check(AsaLines.pool("mood_" + m).size() >= 1, "A5: prewritten reply for %s" % m)
 	var dash := false
@@ -249,7 +280,7 @@ func run(t) -> void:
 		for k in d:
 			if typeof(d[k]) == TYPE_STRING and ("—" in d[k] or "–" in d[k]):
 				dash = true
-	for pool in ["visitor_cat", "visitor_rabbit", "mood_happy", "mood_ok", "mood_tired", "mood_sad", "mood_stressed"]:
+	for pool in ["visitor_cat", "visitor_rabbit", "mood_ask", "mood_happy", "mood_ok", "mood_tired", "mood_sad", "mood_stressed"]:
 		for l in AsaLines.pool(pool):
 			if "—" in str(l[1]) or "–" in str(l[1]):
 				dash = true

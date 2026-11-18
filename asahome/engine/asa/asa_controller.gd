@@ -1009,6 +1009,11 @@ func _on_asa_tapped() -> void:
 		asa.play_oneshot("react") or asa.play_oneshot("wave")
 	if emote != null:
 		emote.pop("heart")
+	# A5: the first tap of the day asks how you feel (local, skippable, no score)
+	if speech != null and main != null and main.room_companion != null and main.room_companion.offer_mood():
+		say_pool("mood_ask")
+		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+		return
 	if speech != null:
 		if bond_level >= 2 and rng.randf() < 0.35:
 			say_pool("hobby")

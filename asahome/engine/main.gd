@@ -109,6 +109,7 @@ func _ready() -> void:
 	photo_mode.name = "RoomPhotoMode"
 	photo_mode.main = self
 	add_child(photo_mode)
+	camera.double_tapped.connect(_on_double_tap)
 	room_companion.open_gift.connect(func(): send_event("event.ui", {"action": "OPEN_GIFT"}))
 	room_hud.gift_pressed.connect(func(): _open_companion("gift"))
 	room_hud.wish_pressed.connect(func(): _open_companion("wish"))
@@ -369,6 +370,20 @@ func room_screen_polygon() -> PackedVector2Array:
 	for pt in Iso.floor_wall_polygon(room.size):
 		out.append((pt - camera.position) * camera.zoom.x + vs * 0.5)
 	return out
+
+## G7: double-tap eases the camera in toward Asa; double-tap again (or zoomed in already) goes back.
+func _on_double_tap(_p: Vector2) -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null and room.asa_layer != null else null
+	if ctl == null or ctl.edit_mode or (room_companion != null and room_companion.is_open()):
+		return
+	if camera.target_zoom > camera.fit_zoom * 1.2:
+		camera.reset_view()
+		return
+	camera.set_zoom_target(camera.fit_zoom * RoomPhotoMode.ZOOM_IN)
+	if ctl.asa != null and ctl.asa.visible:
+		camera.target_pos = camera.clamp_pos(ctl.asa.position + Vector2(0, -60), camera.target_zoom)
+	if camera.reduced_motion:
+		camera._snap()
 
 func enter_photo_mode() -> void:
 	if room_companion != null and room_companion.is_open():

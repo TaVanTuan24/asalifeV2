@@ -33,6 +33,11 @@ var _pinching := false
 var _pinch_dist := 0.0
 var _pinch_zoom := 1.0
 var _pinch_mid := Vector2.ZERO
+signal double_tapped(viewport_pos: Vector2)   # G7: main eases the camera in toward Asa / back out
+const DOUBLE_TAP_S := 0.32
+const DOUBLE_TAP_PX := 48.0
+var _last_tap_ms := -100000
+var _last_tap_pos := Vector2(-9999, -9999)
 
 func _ready() -> void:
 	ignore_rotation = true
@@ -225,10 +230,20 @@ func _on_touch(index: int, p: Vector2, pressed: bool) -> void:
 				room.emit_pointer("released", p)
 			elif not _moved and not _pinching:
 				room.handle_tap(p)
+				_note_tap(p)
 			else:
 				room.emit_pointer("released", p)
 		if _touches.is_empty():
 			_pinching = false
+
+func _note_tap(p: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_tap_ms <= int(DOUBLE_TAP_S * 1000.0) and p.distance_to(_last_tap_pos) <= DOUBLE_TAP_PX:
+		_last_tap_ms = -100000
+		double_tapped.emit(p)
+		return
+	_last_tap_ms = now
+	_last_tap_pos = p
 
 func _on_drag(index: int, p: Vector2) -> void:
 	if not _touches.has(index):

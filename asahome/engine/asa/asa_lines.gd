@@ -140,6 +140,9 @@ const POOLS := {
 		["cook_1", "Để mình chiên trứng cho bữa này nha!", "Let me fry an egg for this meal!"],
 		["cook_2", "Thơm quá, sắp chín rồi nè.", "Smells so good, almost done."],
 	],
+	"mood_ask": [
+		["mood_ask_1", "Hôm nay bạn thấy thế nào? Chọn giúp mình nha, bỏ qua cũng được.", "How are you feeling today? Pick one, or skip, that's fine too."],
+	],
 	"mood_happy": [
 		["mood_happy_1", "Bạn vui là mình vui lây luôn á!", "If you're happy, I'm happy too!"],
 	],

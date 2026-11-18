@@ -17,7 +17,7 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
 	"diary_title": "Nhật ký của Asa", "diary_title_7": "Nhật ký Mãi bên nhau của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
-	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh bạn chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
+	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_later": "Để sau", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh bạn chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
 	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
 	"walk_title": "Asa đi dạo về", "walk_body": "Asa mang về %s cho bạn.", "walk_away": "Asa đi dạo · khoảng %d phút nữa về", "today_pick": "Hôm nay"}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
@@ -27,7 +27,7 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
 	"diary_title": "Asa's diary", "diary_title_7": "Asa's Always Together diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-	"mood_q": "How are you feeling today?", "mood_hint": "Saved on this device only, no score. Skipping is fine.", "mood_happy": "Happy", "mood_ok": "Okay", "mood_tired": "Tired", "mood_sad": "Sad", "mood_stressed": "Stressed", "tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments", "photo_btn": "Take a photo", "photos_count": "Your photos: %d (saved in the app)", "guests_title": "Garden guests", "guest_bird": "Little bird", "guest_cat": "Kitty", "guest_rabbit": "Bunny", "guests_hint": "Cats like a rug and a comfy seat, bunnies like 3 or more plants.",
+	"mood_q": "How are you feeling today?", "mood_later": "Later", "mood_hint": "Saved on this device only, no score. Skipping is fine.", "mood_happy": "Happy", "mood_ok": "Okay", "mood_tired": "Tired", "mood_sad": "Sad", "mood_stressed": "Stressed", "tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments", "photo_btn": "Take a photo", "photos_count": "Your photos: %d (saved in the app)", "guests_title": "Garden guests", "guest_bird": "Little bird", "guest_cat": "Kitty", "guest_rabbit": "Bunny", "guests_hint": "Cats like a rug and a comfy seat, bunnies like 3 or more plants.",
 	"sets_title": "Themed sets", "set_done": "Complete", "set_missing": "Missing: %s", "sets_hint": "A full set gives +%d coins and fairy lights in the room.",
 	"walk_title": "Asa is back from her walk", "walk_body": "Asa brought you %s.", "walk_away": "Asa is out for a walk · back in about %d min", "today_pick": "Today"}
 
@@ -71,6 +71,10 @@ const MOODS := ["happy", "ok", "tired", "sad", "stressed"]
 const COZY_MOODS := ["tired", "sad", "stressed"]
 const MOOD_PATH := "user://mood.json"
 var mood_path := MOOD_PATH         # A5: {date: mood}, last 14 days, on device only
+var mood_strip: PanelContainer      # A5: small chooser shown when you tap Asa (once a day)
+var mood_offer := DisplayServer.get_name() != "headless"   # headless suites keep the old tap behaviour unless they opt in
+var _strip_t := 0.0
+const STRIP_TIME := 14.0
 var _guest_shots: Array = []       # [id, node] first visit of a garden guest, photographed once
 
 func _t() -> Dictionary:
@@ -138,6 +142,21 @@ func _ready() -> void:
 	btn_next.pressed.connect(func(): _turn(-1))
 	for b in [btn_prev, btn_action, btn_close, btn_next]:
 		footer.add_child(b)
+	mood_strip = PanelContainer.new()
+	mood_strip.name = "MoodStrip"
+	mood_strip.visible = false
+	mood_strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	var msb := StyleBoxFlat.new()
+	msb.bg_color = Color(1, 0.97, 0.93, 0.97)
+	msb.set_corner_radius_all(22)
+	msb.border_color = Color(0.55, 0.42, 0.62, 0.5)
+	msb.set_border_width_all(2)
+	for side in ["left", "right"]:
+		msb.set("content_margin_" + side, 16)
+	for side in ["top", "bottom"]:
+		msb.set("content_margin_" + side, 10)
+	mood_strip.add_theme_stylebox_override("panel", msb)
+	root.add_child(mood_strip)
 
 func setup(p_main) -> void:
 	main = p_main
@@ -351,6 +370,10 @@ func pending_lines() -> Array:
 	return _queue.map(func(q): return q[0])
 
 func _process(delta: float) -> void:
+	if _strip_t > 0.0:
+		_strip_t -= delta
+		if _strip_t <= 0.0:
+			hide_mood_strip()
 	_tick_walk(delta)
 	_tick_photos(delta)
 	if _line_t > 0.0:
@@ -385,6 +408,7 @@ func flush_lines() -> Array:
 # ---------------------------------------------------------------- cards
 
 func open_card(which: String) -> void:
+	hide_mood_strip()
 	mode = which
 	diary_page = 0
 	card.visible = true
@@ -842,14 +866,12 @@ func set_mood(m: String) -> void:
 		return
 	var all := _moods()
 	all[_today()] = m
-	var keys := all.keys()
+	var keys := all.keys().filter(func(k): return not str(k).begins_with("_"))
 	keys.sort()
 	while keys.size() > 14:
 		all.erase(keys.pop_front())
-	var f := FileAccess.open(mood_path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(all))
-		f.close()
+	_save_moods(all)
+	hide_mood_strip()
 	apply_mood()
 	_queue.push_front(["mood_" + m, [], "heart" if m in ["happy", "ok"] else ""])
 	_line_t = 0.0
@@ -860,7 +882,7 @@ func apply_mood() -> void:
 	if main != null and main.room_ambient != null:
 		main.room_ambient.set_cozy(mood_today() in COZY_MOODS)
 
-func _render_mood(t: Dictionary) -> void:
+func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = "MoodCheck"
 	box.add_theme_constant_override("separation", 4)
@@ -874,14 +896,17 @@ func _render_mood(t: Dictionary) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	var cur := mood_today()
-	for m in MOODS:
+	var keys: Array = MOODS.duplicate()
+	if with_later:
+		keys.append("later")
+	for m in keys:
 		var b := Button.new()
 		b.name = "Mood_" + m
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = t["mood_" + m]
 		b.custom_minimum_size = Vector2(0, 44)
 		b.add_theme_font_size_override("font_size", 17)
-		b.add_theme_color_override("font_color", RoomHud.INK)
+		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else Color(RoomHud.INK, 0.6))
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(1, 0.8, 0.86) if m == cur else Color(1, 0.95, 0.96)
@@ -891,7 +916,10 @@ func _render_mood(t: Dictionary) -> void:
 			sb.content_margin_left = 12
 			sb.content_margin_right = 12
 			b.add_theme_stylebox_override(st, sb)
-		b.pressed.connect(set_mood.bind(m))
+		if m == "later":
+			b.pressed.connect(skip_mood)
+		else:
+			b.pressed.connect(set_mood.bind(m))
 		row.add_child(b)
 	box.add_child(row)
 	var h := _label(12)
@@ -899,7 +927,55 @@ func _render_mood(t: Dictionary) -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
 	box.add_child(h)
-	body.add_child(box)
+	return box
+
+func _render_mood(t: Dictionary) -> void:
+	body.add_child(_mood_box(t, false))
+
+## A5 entry from tapping Asa: once a day, only when nothing was chosen or skipped today.
+## Returns true when the chooser was shown (Asa then asks the question herself).
+func offer_mood() -> bool:
+	if not mood_offer or mood_strip == null or is_open() or mood_strip.visible:
+		return false
+	if mood_today() != "" or _moods().get("_asked", "") == _today():
+		return false
+	for c in mood_strip.get_children():
+		mood_strip.remove_child(c)
+		c.queue_free()
+	mood_strip.add_child(_mood_box(_t(), true))
+	mood_strip.visible = true
+	_strip_t = STRIP_TIME
+	_place_strip()
+	_mark_asked()
+	return true
+
+func _mark_asked() -> void:
+	var all := _moods()
+	all["_asked"] = _today()
+	_save_moods(all)
+
+func _save_moods(all: Dictionary) -> void:
+	var f := FileAccess.open(mood_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(all))
+		f.close()
+
+func skip_mood() -> void:
+	hide_mood_strip()
+
+func hide_mood_strip() -> void:
+	if mood_strip != null:
+		mood_strip.visible = false
+	_strip_t = 0.0
+
+func _place_strip() -> void:
+	var vs: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
+	if main != null and main.layout != null:
+		vs = main.layout.view
+	mood_strip.reset_size()
+	var sz := mood_strip.get_combined_minimum_size()
+	mood_strip.size = sz
+	mood_strip.position = Vector2(floor((vs.x - sz.x) * 0.5), vs.y - sz.y - 120.0).max(Vector2(16, 16))
 
 func _render_diary(t: Dictionary) -> void:
 	title_label.text = t["diary_title_7"] if int((presence.get("bond", {}) as Dictionary).get("level", 1)) >= 7 else t["diary_title"]
