@@ -82,6 +82,8 @@ func _extra(main) -> void:
 		await _cook_rotations(main)
 	if _want("meal"):
 		await _meal(main)
+	if _want("p7"):
+		await _p7(main)
 
 ## Stove / counter at all 4 rotations with Asa cooking at the inferred front (one panel each).
 func _cook_rotations(main) -> void:
@@ -210,6 +212,83 @@ func _cook(main) -> void:
 	await _shot("cook_counter")
 	ctl.end_cook()
 	await _facings(main, "cook", "cook_facings", 0.9)
+
+## P7: pajama / office tea, stretch, water, teddy, cook. Per outfit: the five behaviours in the
+## room (one crop each, plus full shots of the teddy and the stove) and every state at E/S/W/N.
+func _p7(main) -> void:
+	var K = load("res://tests/test_p6_cook.gd")
+	for o in ["PAJAMA", "OFFICE"]:
+		var lo: String = str(o).to_lower()
+		var p: Dictionary = K.kitchen_scene(3, true)
+		p["revision"] = 400 + (0 if o == "PAJAMA" else 10)
+		p["coins"] = 1250
+		p["clockHour"] = 12
+		p["lighting"] = "DAY"
+		p["scheduleSlot"] = ""
+		p["presence"] = fx.presence()
+		p["asa"]["outfit"] = o
+		_msg(main, "scene.load", p)
+		await process_frame
+		var ctl = main.room.asa_layer.get_node("AsaController")
+		ctl.idle_enabled = false
+		ctl.routine_enabled = false
+		main.room_companion.close()
+		main.room_companion._queue.clear()
+		ctl.asa.set_outfit(o)
+		await _wait(1.0)
+		var sheet := Image.create(5 * 300, 320, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color(1, 0.97, 0.93))
+		var i := 0
+		for st in ["stretch", "tea", "water", "teddy", "cook"]:
+			ctl.speech.clear()
+			ctl.asa.place_at(Vector2i(1, 2), "S")
+			await _wait(0.3)
+			var mid := 0.62
+			match st:
+				"stretch":
+					ctl._block_slot = "WORK"
+					ctl.celebrate_block()
+				"tea":
+					ctl.go_have_tea()
+				"water":
+					ctl.go_water("p-plant", false)
+				"teddy":
+					ctl.go_teddy("", false)
+					mid = 1.3
+				"cook":
+					ctl.go_cook()
+					mid = 0.9
+			await _until(ctl, st)
+			main._refresh_status()
+			await _wait(mid)
+			ctl.speech.clear()
+			await process_frame
+			var img: Image = root.get_texture().get_image()
+			var c := _asa_screen(main)
+			var crop := img.get_region(Rect2i(int(c.x) - 100, int(c.y) - 110, 200, 213))
+			crop.resize(300, 320, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(crop, Rect2i(0, 0, 300, 320), Vector2i(i * 300, 0))
+			print("P2P7 ", o, " ", st, " state=", ctl.asa.sheet_state(), " tile=", ctl.asa.tile, " facing=", ctl.asa.facing, " tex=", ctl.asa.current_clip()["texture"].resource_path.get_file())
+			if st in ["teddy", "cook"]:
+				await _shot("p7_%s_%s_room" % [lo, st])
+			ctl.end_teddy()
+			ctl.end_cook()
+			await _wait(1.6)
+			i += 1
+		sheet.save_png(out.path_join("%s_p7_%s_room.png" % [prefix, lo]))
+		print("P2SHOT p7_%s_room" % lo)
+		# facings in the plain starter room (no stove in front of the test tile)
+		await _load(main, 12, "DAY", "", fx.presence())
+		ctl = main.room.asa_layer.get_node("AsaController")
+		ctl.idle_enabled = false
+		ctl.routine_enabled = false
+		main.room_companion.close()
+		main.room_companion._queue.clear()
+		ctl.asa.set_outfit(o)
+		await _wait(0.5)
+		ctl.speech.clear()
+		for st in ["tea", "stretch", "water", "teddy", "cook"]:
+			await _facings(main, st, "p7_%s_%s_facings" % [lo, st], {"teddy": 0.5, "cook": 0.9}.get(st, 0.62))
 
 func _facings(main, state: String, name: String, mid: float) -> void:
 	var ctl = main.room.asa_layer.get_node("AsaController")

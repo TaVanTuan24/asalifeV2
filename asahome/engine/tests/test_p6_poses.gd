@@ -1,5 +1,5 @@
 ## P6 default poses approved t278u: stretch (10f@8fps one-shot), water (10f@8fps one-shot),
-## teddy (6f@5fps loop, floor sit). Default outfit only; pajama / office fall back gracefully.
+## teddy (6f@5fps loop, floor sit). Pajama / office have their own strips since P7 (test_p7_outfits.gd).
 extends RefCounted
 
 var tr
@@ -24,7 +24,7 @@ func run(t) -> void:
 			t.check(not c.has("sortBias"), "%s_%s has no sortBias" % [st, f])
 			if f != "E":
 				t.check(c["texture"] != ss.exact_clip("DEFAULT", st, "E")["texture"], "%s_%s is its own strip (no mirror)" % [st, f])
-		t.check(not ss.outfits.get("pajama", {}).has(st + "_S") and not ss.outfits.get("office", {}).has(st + "_S"), "%s is default-outfit only" % st)
+		t.check(ss.outfits.get("pajama", {}).has(st + "_S") and ss.outfits.get("office", {}).has(st + "_S"), "P7: pajama and office have their own %s strips" % st)
 	var files := {"stretch_W": "asa_default_stretch_W_10f_144_v2.webp", "water_E": "asa_default_water_E_10f_144_v2.webp",
 		"water_S": "asa_default_water_S_10f_144.webp", "teddy_N": "asa_default_teddy_N_6f_144.webp"}
 	var desc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/asa/asa_sheets.json"))
@@ -183,21 +183,21 @@ func run(t) -> void:
 		t.check(str(asa.current_clip().get("state", "")) == "teddy" and asa.current_clip()["texture"] == ss.exact_clip("DEFAULT", "teddy", f)["texture"], "teddy_%s draws its own strip" % f)
 		ctl.end_teddy()
 
-	# --- fallbacks: pajama / office never borrow the default strips
+	# --- P7: pajama / office stretch at block end (no wave fallback); a mid-hug outfit change keeps hugging
 	for o in ["PAJAMA", "OFFICE"]:
 		asa.place_at(Vector2i(1, 2), "S")
 		asa.set_outfit(o)
-		t.check(not ctl.stretch() and not ctl.go_water() and not ctl.go_teddy(), "%s: no stretch / water / teddy" % o)
 		ctl._block_slot = "WORK"
 		n0 = ctl.stretch_count
 		ctl.celebrate_block()
-		t.check(ctl.stretch_count == n0 and asa.sheet_state() in ["wave", "react", "idle"], "%s: block done falls back to wave" % o)
+		t.check(ctl.stretch_count == n0 + 1 and asa.sheet_state() == "stretch", "%s: block done stretches (%s)" % [o, asa.sheet_state()])
 		_step(ctl, 2.0)
 	asa.set_outfit("DEFAULT")
 	ctl.start_teddy("p-teddy", "S", false)
 	asa.set_outfit("PAJAMA")
 	_step(ctl, 0.1)
-	t.check(not ctl.teddy_on and asa.sheet_state() != "teddy" and ted.visible, "outfit change mid-hug: ends cleanly, no borrowed art")
+	t.check(ctl.teddy_on and asa.sheet_state() == "teddy" and asa.current_clip()["texture"] == ss.exact_clip("PAJAMA", "teddy", asa.facing)["texture"] and not ted.visible, "outfit change mid-hug: keeps hugging with the pajama strip")
+	ctl.end_teddy()
 	asa.set_outfit("DEFAULT")
 	main.queue_free()
 	await t.process_frame

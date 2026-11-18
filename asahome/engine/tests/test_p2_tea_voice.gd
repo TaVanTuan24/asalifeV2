@@ -18,7 +18,7 @@ func run(t) -> void:
 		t.check(c["texture"].get_width() == 1440 and c["texture"].get_height() == 144, "tea_%s strip is 10 x 144 px" % f)
 		if f != "E":
 			t.check(c["texture"] != ss.exact_clip("DEFAULT", "tea", "E")["texture"], "tea_%s is its own strip (no mirror)" % f)
-	t.check(not ss.outfits.get("pajama", {}).has("tea_E") and not ss.outfits.get("office", {}).has("tea_E"), "tea is default-outfit only")
+	t.check(ss.outfits.get("pajama", {}).has("tea_E") and ss.outfits.get("office", {}).has("tea_E"), "P7: pajama and office have their own tea strips")
 
 	# --- voice: 20 approved clips, one per voiced line id, all known AsaLines ids
 	var vm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://voice/voice_manifest.json"))
@@ -93,10 +93,10 @@ func run(t) -> void:
 	ctl.tick(0.01)
 	t.check(ctl.tea_count == c2 and ctl._tea_goal.x < 0, "tea cooldown: no new tea right after a sip")
 	ctl.idle_enabled = false
-	# other outfits never borrow the default tea strip
+	# P7: pajama / office sip with their own strips (full per-outfit coverage in test_p7_outfits.gd)
 	ctl.asa.set_outfit("PAJAMA")
 	await t.process_frame
-	t.check(not ctl.can_tea() and not ctl.sip_tea(), "pajama / office: no tea (default-outfit art only)")
+	t.check(ctl.can_tea(), "pajama: tea available with the pajama strip")
 	ctl.asa.set_outfit("DEFAULT")
 	main.queue_free()
 	await t.process_frame

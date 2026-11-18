@@ -193,8 +193,8 @@ func handle_command(p: Dictionary) -> void:
 		"SET_OUTFIT":
 			var was := asa.outfit
 			asa.set_outfit(str(p.get("outfit", "")))
-			if was == "PAJAMA" and asa.outfit == "DEFAULT":
-				_pending_stretch = 0.4   # P6: out of pajamas, a morning stretch
+			if was == "PAJAMA" and asa.outfit != "PAJAMA":
+				_pending_stretch = 0.4   # P6/P7: out of pajamas (into default or office), a morning stretch
 			apply_ambient(p)
 			_queue_state({})
 		"SET_AMBIENT":
@@ -379,7 +379,7 @@ func _tick_walk() -> void:
 
 # ---------------------------------------------------------------- P6 tea (approved t277u)
 
-## Default outfit only (10 f @ 8 fps one-shot, E/S/W/N, no mirror). At idle in a free / break slot
+## Every outfit (default P6; pajama / office P7, 18:11 +07), 10 f @ 8 fps one-shot, E/S/W/N, no mirror. At idle in a free / break slot
 ## Asa walks next to a tea prop and sips; without a prop she sips where she stands during a break.
 ## Tapping a tea table sends her there too.
 const TEA_PROPS := ["table_coffee", "coffee_machine", "table_round", "table_cloth"]
@@ -483,8 +483,8 @@ func _tick_tea(delta: float) -> void:
 
 # ---------------------------------------------------------------- P6 stretch / water / teddy (approved t278u)
 
-## Default outfit only; pajama / office have no strips, so they keep the old behaviour
-## (wave at the end of a block, a line when a plant or the teddy is tapped).
+## Every outfit has its own strips (default P6; pajama / office P7, 18:11 +07). An outfit without a
+## strip would keep the old behaviour (wave at block end, a line on a plant / teddy tap).
 ## stretch: 10 f @ 8 fps one-shot (end of a work / health block, after waking, out of pajamas).
 ## water:   10 f @ 8 fps one-shot beside a plant (morning idle, tap a plant, a new plant).
 ## teddy:   6 f @ 5 fps loop, floor sit hugging the teddy in free time (beside the teddy prop,
@@ -760,7 +760,7 @@ func _tick_p6(delta: float) -> void:
 
 # ---------------------------------------------------------------- P6 cook (approved t280u 14:08 +07)
 
-## Default outfit only, 12 f @ 8 fps loop (frying an egg; no stove in the sprite).
+## Every outfit (default P6; pajama / office P7), 12 f @ 8 fps loop (frying an egg; no stove in the sprite).
 ## Where: the free tile in front of a stove (front = E at rotation 0, turning clockwise), else in
 ## front of a kitchen cabinet (counter). The tile must be walkable, reachable and not a door.
 ## When: the MEAL_EAT schedule slot (once per slot, then she sits to eat as before), free time at
@@ -954,7 +954,7 @@ func celebrate_block() -> void:
 	blocks_celebrated += 1
 	var stretched := false
 	if asa != null and not edit_mode and asa.has_own_clip("stretch", "S"):
-		# P6: "Vươn vai chút nào" with the approved stretch (default outfit only)
+		# P6/P7: "Vươn vai chút nào" with the approved stretch (every outfit has its own strip)
 		end_teddy()
 		end_cook()
 		if asa.mode == AsaCharacter.Mode.POSE:

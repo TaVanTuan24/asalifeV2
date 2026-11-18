@@ -31,7 +31,7 @@ func run(t) -> void:
 		t.check(str(desc["outfits"]["default"]["cook_" + f]["file"]) == files[f], "cook_%s uses %s" % [f, files[f]])
 		if f != "E":
 			t.check(c["texture"] != ss.exact_clip("DEFAULT", "cook", "E")["texture"], "cook_%s is its own strip" % f)
-	t.check(not ss.outfits.get("pajama", {}).has("cook_S") and not ss.outfits.get("office", {}).has("cook_S"), "cook is default-outfit only")
+	t.check(ss.outfits.get("pajama", {}).has("cook_S") and ss.outfits.get("office", {}).has("cook_S"), "P7: pajama and office have their own cook strips")
 	t.check(AsaLines.pool("cook").size() == 2 and AsaLines.has_voice("cook_1") and AsaLines.has_voice("cook_2"), "two cooking lines, both voiced (Ami clips approved 14:54 +07)")
 	t.check(load(AsaLines.voice_path("cook_2")) is AudioStreamOggVorbis, "cook_2 clip imports as Ogg Vorbis")
 
@@ -180,19 +180,19 @@ func n_check(t, ctl: AsaController, asa: AsaCharacter, main) -> void:
 	t.check(not off, "outside meal hours: no idle cooking")
 	ctl.idle_enabled = false
 	ctl.clock_hour = 12
-	# pajama / office: no borrowed strip
+	# P7: pajama / office cook too (own strips); the meal slot cooks first for them as well
 	for o in ["PAJAMA", "OFFICE"]:
 		asa.place_at(Vector2i(1, 2), "S")
 		asa.set_outfit(o)
-		t.check(not ctl.go_cook() and not ctl.start_cook("p-stove"), "%s: no cooking" % o)
 		ctl.schedule_slot = "MEAL_EAT"
 		ctl._meal_cooked = false
-		t.check(ctl._desired_activity() != "COOK", "%s: meal slot sits as before" % o)
+		t.check(ctl._desired_activity() == "COOK", "%s: meal slot cooks first" % o)
 		ctl.schedule_slot = ""
 	asa.set_outfit("DEFAULT")
 	asa.place_at(Vector2i(2, 4), "S")
 	ctl.start_cook("p-stove", false)
 	asa.set_outfit("OFFICE")
 	_step(ctl, 0.1)
-	t.check(not ctl.cook_on and asa.sheet_state() != "cook", "outfit change mid-cook: ends cleanly")
+	t.check(ctl.cook_on and asa.sheet_state() == "cook" and asa.current_clip()["texture"] == AsaSpriteSet.load_descriptor().exact_clip("OFFICE", "cook", asa.facing)["texture"], "outfit change mid-cook: keeps cooking with the office strip")
+	ctl.end_cook()
 	asa.set_outfit("DEFAULT")
