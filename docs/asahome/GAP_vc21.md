@@ -135,3 +135,9 @@ Done on box: G6 dock + coin jar, gift box card with OPEN_GIFT, wish card, friend
 
 Still open: POCO F5 device QA, voice take selection + bundling, weather source for the rain line, G4/G5/G7/G8, A5, Phase 2 items. Decision: lower FIT_MARGIN so the room also grows at 20:9?
 
+## 7. Phase 2 progress (2026-11-18, Asia/Bangkok)
+
+Done on box: room larger at 20:9 (+12%), approved tea pose as an idle/break state, Ami voice take a bundled (20 lines, sound toggle respected), Asa walk + souvenir after the first AsaLife task, memory album, themed sets with fairy lights, today's shop picks, procedural garden bird. PCK re-exported (`d177666`), no APK.
+
+Still open: POCO F5 device QA, S2 widget, S3 floating invite, visitors tied to placed items, weather line, G4/G5/G7/G8, A5.
+

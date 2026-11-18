@@ -203,6 +203,22 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | P1S-19 | Tests: engine **1287 / 0** (`test_p1_companion` 56 checks), bridge failures=0; Kotlin AsaHome host **18 classes, 120 / 0** | DONE (box) | commits `08f21c1`, `46c9333`, `72d12c1` |
 | P1S-20 | Open: device QA on POCO F5, voice bundling after approval, rain line (no weather source), G4/G5/G7/G8 and A5 (need new art or Phase 2) | OPEN | |
 
+## Phase 2 (2026-11-18, user pt276u "làm hết đề xuất", approvals t277u 10:25 +07). No APK.
+
+| ID | Task | State | Evidence |
+|---|---|---|---|
+| P2-01 | Fit at 20:9: per-edge landscape margins (x .02, top .045, bottom .015) and room shifted right (bias .8) so chips (top left) and dock (bottom right) stay clear; zoom at 1600x720 1.08 to 1.209 (+12%) | DONE (box) | `test_camera_fit`, `test_screen_layout`, `p2_fit_20x9.png` |
+| P2-02 | P6 tea pose (approved t277u): default `tea_E/S/W/N` 10f@8fps one-shot, 144 px, foot (72,128); Asa walks to a tea prop (coffee table, coffee machine, round/cloth table) at idle/break slots, 45 s cooldown, only in outfits that have their own tea strip; tapping a tea prop invites her | DONE (box) | `test_p2_tea_voice.gd`, `p2_tea_room.png`, `p2_tea_facings.png`, `LICENSES.md` |
+| P2-03 | A6 Ami voice bundled (take a, 20 lines; the request said 18, the pack has 20): `asahome/engine/voice/<id>.ogg` + `voice_manifest.json` (sha256), on-device only; plays only when "Hiệu ứng âm thanh" (`wp6_sound_effects` / soundEnabled) is on and locale is Vietnamese; object taps and greetings use voiced pools; take b dropped | DONE (box) | `test_p2_tea_voice.gd`, PCK `d177666` |
+| P2-04 | C4 + R4 walk: first AsaLife task reward of the day sends Asa out (walks to the door, hides), status "Asa đi dạo · khoảng N phút nữa về", `event.ui WALK_CHECK` when due, she walks back in from the door with a souvenir card (+15 xu, once a day) | DONE (box) | `AsaHomeDailyRewardsTest.walk_*`, `test_p2_return.gd`, `p2_walk_*.png` |
+| P2-05 | P2 memory album: 14 slots (9 moments + 5 sets) in the diary book tab "Album"; a photo of Asa is cropped on device to `user://album/<id>.png` the first time a moment happens (never uploaded) | DONE (box) | `test_p2_return.gd`, `p2_album.png` |
+| P2-06 | C2 + P3 themed sets: 5 sets (living, reading, kitchen, dreamy, work), progress + "Còn thiếu" in tab "Bộ sưu tập", +40 xu once per set, fairy lights along the back walls per completed set (`room_garland.gd`, procedural) | DONE (box) | `AsaHomeDailyRewardsTest.themedSet_*`, `p2_sets.png`, `p2_garland_night.png` |
+| P2-07 | P4 today's shop picks: 4 a day, missing pieces of the closest set first, listed first with "★ Hôm nay", no discount | DONE (box) | `AsaHomePhase2Test`, `p2_shop_today.png` |
+| P2-08 | C5 garden visitor (partial): a procedural bird flies in by day/dusk (not night, rain or reduced motion), hops on the grass by the right corner, Asa says a line; decorative only. Not yet: visitors attracted by placed items, visitor photo collection | PARTIAL (box) | `test_p2_visitor.gd`, `p2_visitor_*.png` |
+| P2-09 | Tests: engine **1364 / 0**, bridge failures=0; Kotlin AsaHome host **19 classes, 126 / 0** (`enter_isIdempotent` failed twice early in the round, not reproducible in 10+ runs; assert message kept) | DONE (box) | commits `e2c296f`, `7bd8b6c`, `e11232d`, `37435f7`, `d177666` |
+| P2-10 | PCK re-exported: 7,345,076 bytes, sha256 `bed8a905…fe52` | DONE (box) | `d177666` |
+| P2-11 | Skipped: S2 widget (Glance not in the offline dependency cache), S3 floating invite (overlay has no speech bubble yet; needs new overlay UI + device QA), weather line (no on-device weather source) | OPEN | |
+
 ## Not done / open
 
 | ID | Item | State |

@@ -109,3 +109,9 @@ Tiếp theo: giao diện engine cho hộp quà, thẻ điều ước, nhật ký
 
 Còn lại: kiểm thử trên POCO F5, chọn bản giọng và đóng gói sau khi duyệt, nguồn thời tiết cho câu trời mưa, G4/G5/G7/G8, A5, các mục Phase 2.
 
+## 7. Phase 2 (2026-11-18)
+
+Đã xong trên box: phòng to hơn ở màn 20:9 (khoảng 12%), Asa uống trà khi rảnh (pose đã duyệt), giọng Ami bản a cho 20 câu (theo công tắc Hiệu ứng âm thanh), Asa đi dạo sau việc AsaLife đầu tiên trong ngày và mang quà về (+15 xu), album ký ức, bộ sưu tập nội thất có dây đèn (+40 xu mỗi bộ), gợi ý cửa hàng hôm nay, chú chim ghé vườn. PCK mới ở `d177666`, chưa build APK.
+
+Còn lại: kiểm thử trên POCO F5, widget màn hình chính, Floating Asa rủ ghé nhà, khách ghé theo đồ đặt, câu thời tiết, G4/G5/G7/G8, A5.
+

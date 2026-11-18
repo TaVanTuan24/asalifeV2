@@ -110,3 +110,14 @@ Amount: `AsaHomePrices.DEBUG_GRANT`.
 | Bond level 2..7 | 10 / 20 / 30 / 40 / 50 / 80 xu, once each | `asahome:bond:{uid}:{level}` | thresholds 5/15/30/50/80/120 points |
 
 Constants: `AsaHomePrices.GIFT_BOX_*`, `WISH_REWARD`, `WELCOME_BACK`, `AsaHomeCompanion.BOND_LEVELS`.
+
+## Phase 2 rewards (2026-11-18, defaults pending user confirmation)
+
+| Reward | Coins | Rule | Key |
+| --- | ---: | --- | --- |
+| Walk souvenir (C4 + R4) | 15 | First AsaLife task reward of the day sends Asa out for 60 min; she comes back once with one of 7 souvenirs | `asahome:walk:{uid}:{date}` |
+| Themed set complete (C2 + P3) | 40 | Once per set when every item of the set is owned (inventory or placed); also lights fairy lights | `asahome:set:{uid}:{setId}` |
+| Today's shop picks (P4) | 0 | 4 items a day, missing pieces of the closest set first; listed first, prices unchanged (no discount) | none |
+
+Constants: `AsaHomePrices.WALK_SOUVENIR`, `SET_COMPLETE`, `AsaHomePhase2.WALK_MINUTES`. Rewards only, never penalties; derived from the ledger, schema v16 unchanged.
+
