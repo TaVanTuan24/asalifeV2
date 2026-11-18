@@ -258,7 +258,7 @@ class Wp6SettingsUiTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("vi-VN"))
             composeRule.wp5WaitForTag("open_settings")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").performTextInput(draft)
             composeRule.onNodeWithTag("chat_sheet_close").performClick()
@@ -296,7 +296,7 @@ class Wp6SettingsUiTest {
             assertTrue(app.calls.none { it == "chat.reply" })
             composeRule.onNodeWithTag("settings_back").performClick()
             composeRule.wp5WaitForTag("open_settings")
-            composeRule.onNodeWithTag("home_chat").performScrollTo().performClick()
+            composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
             composeRule.onNodeWithTag("chat_input").assertTextEquals(draft)
             composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()
