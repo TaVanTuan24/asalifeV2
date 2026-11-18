@@ -34,13 +34,13 @@ func run(t) -> void:
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": true, "authoritative": "kotlin", "coins": 1250})
 	var p := DemoScene.starter(3)
 	_push("scene.load", p)
-	t.check(hud.btn_back.text == "‹ Về" and hud.btn_shop.text == "Cửa hàng" and hud.btn_inventory.text == "Kho đồ", "Vietnamese buttons: %s / %s / %s" % [hud.btn_back.text, hud.btn_shop.text, hud.btn_inventory.text])
+	t.check(hud.btn_back.text == "Về" and hud.btn_shop.text == "Cửa hàng" and hud.btn_inventory.text == "Kho đồ", "Vietnamese buttons: %s / %s / %s" % [hud.btn_back.text, hud.btn_shop.text, hud.btn_inventory.text])
 	t.check(hud.btn_back.is_visible_in_tree() and hud.btn_shop.is_visible_in_tree() and hud.btn_inventory.is_visible_in_tree(), "buttons visible outside edit mode")
-	t.check(hud.coins_label.visible and hud.coins_label.text == "Số dư: 1.250 xu", "balance from host.hello: %s" % hud.coins_label.text)
+	t.check(hud.coins_label.visible and hud.coins_label.text == "1.250 xu", "balance from host.hello: %s" % hud.coins_label.text)
 	var p2 := DemoScene.starter(4)
 	p2["coins"] = 90
 	_push("scene.load", p2)
-	t.check(hud.coins_label.text == "Số dư: 90 xu", "scene.load refreshes the balance")
+	t.check(hud.coins_label.text == "90 xu", "scene.load refreshes the balance")
 	# buttons must not overlap the editor's Arrange toggle
 	await t.process_frame
 	var toggle: Rect2 = main.editor.hud.btn_toggle.get_global_rect()
@@ -150,10 +150,10 @@ func run(t) -> void:
 	# Left cutout inset (POCO F5 punch-hole ~80 canvas units at 1600x720)
 	var cut := ScreenLayout.make(vs, Vector2(80, 0), Vector2.ZERO)
 	hud.apply_layout(cut)
-	t.check(hud.row.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: nav column is to the right of the inset (row.x=%.1f)" % hud.row.position.x)
+	t.check(hud.dock.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: dock is to the right of the inset (dock.x=%.1f)" % hud.dock.position.x)
 	t.check(hud.btn_style.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset (x=%.1f)" % hud.btn_style.global_position.x)
 	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
-	t.check(hud.coins_label.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: balance is to the right of the inset")
+	t.check(hud.jar_chip.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: coin jar is to the right of the inset (x=%.1f)" % hud.jar_chip.position.x)
 	# Gift / style toasts live in the upper sky, not over the front fence.
 	var lay2 := ScreenLayout.make(Vector2(1280, 720))
 	hud.apply_layout(lay2)

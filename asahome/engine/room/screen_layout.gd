@@ -1,13 +1,13 @@
 ## Screen layout for the room view (vc18: AsaHome runs in sensorLandscape on phones).
-## All values are viewport (canvas) units. Landscape: a left column for navigation (‹ Về, Cửa hàng,
-## Kho đồ, Số dư, FPS) and a right column for the furniture editor; the camera fits the room in the
-## space between them. Portrait (desktop previews, tablets that ignore the lock): top row + bottom bar.
+## All values are viewport (canvas) units. Landscape (G6, P1 slice): no left column any more; the
+## coin jar and info chips float in the top margin, the icon dock sits bottom right under the editor
+## column, and the camera fits the room between the left edge and the editor column. Portrait (desktop previews, tablets that ignore the lock): top row + bottom bar.
 ## Safe-area insets (display cutout, gesture bar) are added on every side.
 class_name ScreenLayout
 extends RefCounted
 
 const PAD := 16.0
-const LEFT_W := 200.0      # navigation column
+const LEFT_W := 200.0      # width of the debug buttons / toast offset (the nav column itself is gone)
 const RIGHT_W := 260.0     # editor column
 
 var view := Vector2(1280, 720)
@@ -41,7 +41,7 @@ static func current_safe_insets(vp: Viewport) -> Array:
 ## Camera keep-out insets: the room is fitted inside view minus these.
 func camera_inset_lt() -> Vector2:
 	if landscape:
-		return safe_lt + Vector2(PAD + LEFT_W + PAD, 0)
+		return safe_lt + Vector2(PAD, 0)
 	return safe_lt
 func camera_inset_rb() -> Vector2:
 	if landscape:

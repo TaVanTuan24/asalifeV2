@@ -27,7 +27,7 @@ func run(t) -> void:
 	cam.fit_to(Iso.room_bounds(Vector2i(6, 6)))
 	var fr := cam.free_rect()
 	var r := _room_rect(cam)
-	t.check(fr.position.x >= ScreenLayout.LEFT_W and fr.end.x <= vs.x - ScreenLayout.RIGHT_W, "free area excludes both HUD columns: %s" % fr)
+	t.check(fr.position.x >= ScreenLayout.PAD - 0.5 and fr.position.x < ScreenLayout.LEFT_W and fr.end.x <= vs.x - ScreenLayout.RIGHT_W, "G6: free area starts at the left edge (no nav column) and excludes the editor column: %s" % fr)
 	t.check(absf(r.size.y / fr.size.y - 0.84) < 0.005 or absf(r.size.x / fr.size.x - 0.84) < 0.005, "room fills the free area with 8%% margin: %s in %s" % [r, fr])
 	t.check(fr.grow(0.5).encloses(r), "room inside the free area")
 	t.check(r.get_center().distance_to(fr.get_center()) < 0.5, "room centred in the free area (landscape: no portrait drop)")
@@ -53,12 +53,14 @@ func run(t) -> void:
 	var room_r := _room_rect(main.camera)
 	var hud := main.room_hud
 	var ok := true
-	for c in [hud.btn_back, hud.btn_shop, hud.btn_inventory, hud.coins_label, main.editor.hud.btn_toggle, main.editor.hud.btn_add]:
-		if c.get_global_rect().intersects(room_r):
+	hud.set_room_shape(main.room_screen_polygon())
+	for c in [hud.dock, hud.jar_chip, hud.status_chip, main.editor.hud.btn_toggle, main.editor.hud.btn_add]:
+		if c.visible and hud.covers_room(c.get_global_rect()):
 			ok = false
-			t.check(false, "%s overlaps the room: %s vs %s" % [c.name, c.get_global_rect(), room_r])
-	t.check(ok, "no HUD control overlaps the room rect %s" % room_r)
-	t.check(hud.btn_shop.get_global_rect().position.y > hud.btn_back.get_global_rect().end.y - 0.5, "landscape: nav buttons stacked vertically")
+			t.check(false, "%s overlaps the room diamond: %s" % [c.name, c.get_global_rect()])
+	t.check(ok, "no HUD control overlaps the room floor and walls (rect %s)" % room_r)
+	t.check(absf(hud.btn_shop.get_global_rect().position.y - hud.btn_back.get_global_rect().position.y) < 0.5 and hud.btn_shop.position.x > hud.btn_back.position.x, "G6: dock buttons in one row")
+	t.check(hud.dock.get_global_rect().end.y >= 720 - ScreenLayout.PAD - 1.0, "G6: dock sits at the bottom")
 	t.check(main.editor.hud.btn_toggle.get_global_rect().position.x >= room_r.end.x, "Sắp xếp in the right column")
 	# edit mode with a ghost: the 2x2 action grid stays in the right column
 	_push("edit.mode", {"enabled": true, "pendingFurnitureId": "plant_potted", "inventory": [{"furnitureId": "plant_potted", "available": 1}]})
@@ -166,16 +168,19 @@ func _review_screens(t, main, vs: Vector2, tag: String) -> void:
 	if main.room_hud.style_panel.visible:
 		main.room_hud._toggle_style_panel()
 	await t.process_frame
-	# left labels must remain inside the column and not hang off the top/bottom
-	var col := Rect2(main.layout.left_column_x() - 1.0, 0, ScreenLayout.LEFT_W + 10.0, vs.y)
-	for b in [main.room_hud.btn_back, main.room_hud.btn_shop, main.room_hud.btn_inventory, main.room_hud.coins_label]:
+	# dock buttons and the coin jar stay on-canvas; chips and the dock never cover the room diamond
+	var on := Rect2(Vector2.ZERO, vs).grow(1.0)
+	main.room_hud.set_room_shape(main.room_screen_polygon())
+	for b in [main.room_hud.btn_back, main.room_hud.btn_shop, main.room_hud.btn_inventory, main.room_hud.jar_chip, main.room_hud.dock]:
 		var r: Rect2 = b.get_global_rect()
-		t.check(col.grow(2).encloses(r) or r.position.x < left_end, "%s: %s stays in the left column %s" % [tag, b.name, r])
+		t.check(on.encloses(r), "%s: %s stays on-canvas %s" % [tag, b.name, r])
+	for b in [main.room_hud.dock, main.room_hud.bond_chip, main.room_hud._chips[main.room_hud.comfort_label], main.room_hud._chips[main.room_hud.tasks_label], main.room_hud._chips[main.room_hud.project_badge]]:
+		if b.visible:
+			t.check(not main.room_hud.covers_room(b.get_global_rect()), "%s: %s does not cover the room diamond %s" % [tag, b.name, b.get_global_rect()])
 	var canvas := Rect2(Vector2.ZERO, vs).grow(1.0)
 	for b in [main.room_hud.btn_outfit, main.room_hud.btn_coins, main.room_hud.btn_style]:
 		if b == null or not b.visible:
 			continue
 		var br: Rect2 = b.get_global_rect()
 		t.check(canvas.encloses(br), "%s: %s stays on-canvas %s in %s" % [tag, b.name, br, vs])
-	if vs.y >= 720.0:
-		t.check(main.room_hud.project_badge.visible and main.room_hud.project_badge.text != "", "%s: project badge stays visible: %s" % [tag, main.room_hud.project_badge.text])
+	t.check(main.room_hud.coins_label.visible and main.room_hud.status_label.visible, "%s: coin jar and status always shown" % tag)

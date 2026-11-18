@@ -231,15 +231,19 @@ class AsaHomeDailyRewards(
         val snap = time.snapshot()
         val today = snap.localDate
         val state = home.state(userId)
-        val placedToday = if (state == null) {
+        val history = database.walletDao().history(userId)
+        // Only what the user placed after arriving today counts: starter / default-house furnishing
+        // runs before the visit is claimed, so it never fulfils a wish by itself.
+        val arrivedAt = history.firstOrNull { it.idempotencyKey == Keys.task(userId, today.toString(), TASK_VISIT) }?.createdAt
+        val placedToday = if (state == null || arrivedAt == null) {
             emptyMap()
         } else {
             furniture.placements(userId, state.activeHouseId)
-                .filter { Instant.fromEpochMilliseconds(it.placedAt).toLocalDateTime(snap.zone).date == today }
+                .filter { it.placedAt > arrivedAt && Instant.fromEpochMilliseconds(it.placedAt).toLocalDateTime(snap.zone).date == today }
                 .mapNotNull { catalog.furniture(it.furnitureId)?.category?.name }
                 .groupingBy { it }.eachCount()
         }
-        val life = database.walletDao().history(userId).count {
+        val life = history.count {
             it.type == REWARD_TYPE && it.sourceType == QUEST_SOURCE && it.localDate == today.toString()
         }
         return AsaHomeCompanion.WishContext(placedToday, talkedToday, life)

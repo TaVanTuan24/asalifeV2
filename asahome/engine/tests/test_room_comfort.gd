@@ -80,7 +80,7 @@ func run(t) -> void:
 	# Auto-greet should have fired once.
 	var ctl = main.room.asa_layer.get_node_or_null("AsaController")
 	t.check(ctl != null and ctl._greeted, "Asa auto-greets on the first scene load")
-	main.room_hud.apply_presence({
+	main.handle_message({"v": 1, "id": "h-pres", "type": "host.presence", "payload": {
 		"gift": {"amount": 20, "claimedToday": true, "justClaimed": true},
 		"tasks": [
 			{"id": "visit", "name": "Ghé nhà", "reward": 10, "done": true, "justCompleted": true},
@@ -91,10 +91,12 @@ func run(t) -> void:
 		"projects": [{"id": "expand_room:starter_main", "name": "Mở rộng phòng", "status": "ACTIVE"}],
 		"achievements": [],
 		"coinsGranted": 30,
-	})
+	}})
 	t.check(main.room_hud.tasks_label.visible and main.room_hud.tasks_label.text.contains("1/3"), "HUD shows daily task progress")
 	t.check(main.room_hud.affection_label.visible and main.room_hud.affection_label.text.contains("Quen dần"), "HUD shows the affection line")
 	t.check(main.room_hud.project_badge.visible and main.room_hud.project_badge.text.contains("Mở rộng phòng"), "HUD shows an in-room project badge")
-	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Quà hôm nay"), "claiming the daily gift shows a toast")
+	t.check(main.room_companion.is_open() and main.room_companion.mode == "gift" and int(main.room_companion.last_reveal.get("amount", 0)) == 20, "a just-claimed daily gift opens the gift card reveal")
+	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Ghé nhà"), "task completion still shows a toast: %s" % main.room_hud.toast_label.text)
+	main.room_companion.close()
 	main.queue_free()
 	await t.process_frame

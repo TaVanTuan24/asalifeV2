@@ -24,6 +24,9 @@ var emote: AsaEmote = null
 var wish_open := false                # an open Asa wish (presence) shows "!" while she idles
 var _pending_notice := ""             # new item placed during edit mode; noticed on exit
 var last_line_id := ""                # AsaLines id of the last spoken line (voice hook / tests)
+var block_left_s := -1.0              # A1: seconds left in the current schedule block (-1 = unknown)
+var _block_slot := ""
+var blocks_celebrated := 0
 var rng := RandomNumberGenerator.new()
 var clock := 0.0                      # simulation seconds (stops while paused)
 
@@ -99,6 +102,7 @@ func tick(delta: float) -> void:
 		return
 	clock += delta
 	asa.tick(delta)
+	_tick_block(delta)
 	_tick_routine(delta)
 	_tick_idle(delta)
 	_flush_state()
@@ -312,6 +316,11 @@ func apply_ambient(p: Dictionary) -> void:
 		schedule_slot = str(p.get("scheduleSlot", p.get("slot", ""))).to_upper()
 	if p.has("clockHour"):
 		clock_hour = int(p["clockHour"])
+	if p.has("scheduleMinutesLeft"):
+		block_left_s = maxf(-1.0, float(p["scheduleMinutesLeft"]) * 60.0)
+		_block_slot = schedule_slot
+	elif _block_slot != schedule_slot:
+		block_left_s = -1.0
 	var lighting := str(p.get("lighting", "")).to_upper()
 	if lighting == "" and clock_hour >= 0:
 		lighting = RoomAmbient.lighting_of(clock_hour)
@@ -323,6 +332,32 @@ func apply_ambient(p: Dictionary) -> void:
 		var loc: String = locale if locale != "" else str(main.hello.get("locale", "vi") if main.hello else "vi")
 		main.room_life.set_ambient(lighting if lighting != "" else (main.room_ambient.lighting if main.room_ambient else "DAY"), clock_hour, reduced_motion, loc)
 	_try_routine(true)
+
+## A1: whole minutes left in the current block (rounded up), -1 when Kotlin did not say.
+func block_minutes_left() -> int:
+	if block_left_s <= 0.0:
+		return -1
+	return int(ceil(block_left_s / 60.0))
+
+func _tick_block(delta: float) -> void:
+	if block_left_s <= 0.0:
+		return
+	block_left_s -= delta
+	if block_left_s > 0.0:
+		return
+	block_left_s = -1.0
+	if _block_slot in ["WORK", "HEALTH"]:
+		celebrate_block()
+
+## End of a work / health block: Asa waves, sparkles and cheers (no new pose needed).
+func celebrate_block() -> void:
+	blocks_celebrated += 1
+	if asa != null and not edit_mode:
+		asa.play_oneshot("wave") or asa.play_oneshot("react")
+	if emote != null:
+		emote.pop("sparkle")
+	if not edit_mode:
+		say_pool("block_done")
 
 func set_schedule(slot: String, hour: int = -1) -> void:
 	schedule_slot = slot.to_upper()

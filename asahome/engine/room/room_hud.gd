@@ -1,5 +1,8 @@
-## Always-on in-room controls (Wave 3 device feedback): back to AsaLife, shop, inventory, coin balance,
-## and a small FPS label in debug builds. Navigation is an `event.ui` request; Kotlin owns all screens.
+## In-room HUD (G6 redesign, P1 slice). One bottom dock of hand-drawn icon buttons (Về, Cửa hàng,
+## Kho đồ, Trang trí, Điều ước, Nhật ký, Quà) sits at the bottom right, under the editor column and
+## clear of the room diamond. The balance is a coin jar at the top left; Asa's status, the friendship
+## bar and small info chips run along the top. The old left column is gone, so the room gets that
+## width back. Navigation is an `event.ui` request; Kotlin owns all screens.
 class_name RoomHud
 extends CanvasLayer
 
@@ -11,33 +14,63 @@ signal coins_pressed()    # app-debug only (vc21): request Kotlin DEBUG_GRANT_CO
 signal room_pressed(room_id: String)
 signal style_pressed(style_id: String)
 signal style_toggle_pressed()
+signal gift_pressed()     # P1 R1: open today's gift box
+signal wish_pressed()     # P1 C1: Asa's wishes card
+signal diary_pressed()    # P1 A4: Asa's diary
 
-const VI := {"back": "‹ Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "Số dư: %s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
+const VI := {"back": "Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
+	"wish": "Điều ước", "diary": "Nhật ký", "gift": "Quà",
 	"comfort": "Mức ấm %d", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
-	"tasks": "Nhiệm vụ %d/%d", "affection": "Thân %d · %s", "project": "Dự án:\n%s",
-	"gift_today": "Quà hôm nay: +%d xu",
+	"tasks": "Nhiệm vụ %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Tối đa", "project": "Dự án: %s",
+	"streak": "%d ngày bên nhau", "gift_today": "Quà hôm nay: +%d xu",
+	"wish_done": "Điều ước thành sự thật: +%d xu", "bond_up": "Thân thiết hơn: %s, +%d xu", "welcome": "Mừng bạn về: +%d xu",
+	"left_min": "còn %d phút", "left_hour": "còn %d giờ %d phút", "left_hour0": "còn %d giờ", "work_with": "Asa đang làm việc cùng bạn",
 	"tip1": "Chạm vào Asa để trò chuyện với cô ấy.",
 	"tip2": "Bấm Sắp xếp (góc phải) để dọn và đặt đồ.",
-	"tip3": "Cửa hàng dùng xu AsaLife — không mua trong ứng dụng."}
-const EN := {"back": "‹ Back", "shop": "Shop", "inventory": "Inventory", "coins": "Balance: %s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
+	"tip3": "Cửa hàng dùng xu AsaLife, không mua trong ứng dụng."}
+const EN := {"back": "Back", "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
+	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
 	"comfort": "Comfort %d", "collection": "Items %d/%d", "got_it": "Got it",
-	"tasks": "Tasks %d/%d", "affection": "Bond %d · %s", "project": "Project:\n%s",
-	"gift_today": "Today's gift: +%d coins",
+	"tasks": "Tasks %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Max", "project": "Project: %s",
+	"streak": "%d days together", "gift_today": "Today's gift: +%d coins",
+	"wish_done": "Wish came true: +%d coins", "bond_up": "Closer now: %s, +%d coins", "welcome": "Welcome back: +%d coins",
+	"left_min": "%d min left", "left_hour": "%d h %d min left", "left_hour0": "%d h left", "work_with": "Asa is working with you",
 	"tip1": "Tap Asa to hear from her.",
 	"tip2": "Use Arrange (right corner) to move and place furniture.",
-	"tip3": "The shop spends your AsaLife coins — no in-app purchases."}
+	"tip3": "The shop spends your AsaLife coins, no in-app purchases."}
+
+const DOCK_BTN := Vector2(78, 70)
+const DOCK_BTN_SHORT := Vector2(70, 60)
+const CHIP_H := 40.0
+const INK := Color(0.3, 0.2, 0.36)
 
 var root: Control
-var row: BoxContainer
+var dock: PanelContainer
+var row: HBoxContainer          # dock buttons (kept as `row` for older tests/tools)
 var btn_back: Button
 var btn_shop: Button
 var btn_inventory: Button
+var btn_style: Button
+var btn_wish: Button
+var btn_diary: Button
+var btn_gift: Button
+var gift_icon: HudIcon
+var wish_icon: HudIcon
+var gift_badge: Label
+var wish_badge: Label
+var jar_chip: PanelContainer
 var coins_label: Label
+var status_chip: PanelContainer
 var status_label: Label
+var bond_chip: PanelContainer
+var affection_label: Label      # bond / affection level name
+var bond_bar: ProgressBar
+var bond_count: Label
+var streak_label: Label
 var comfort_label: Label
 var tasks_label: Label
-var affection_label: Label
 var project_badge: Label
+var _chips := {}                # label -> chip panel
 var tip_panel: PanelContainer
 var tip_label: Label
 var tip_got: Button
@@ -47,10 +80,9 @@ var _toast_t := 0.0
 var _tip_i := 0
 var _english := false
 var fps_label: Label
-var btn_outfit: Button   # debug-only outfit toggle (not persisted; Kotlin sets the real outfit)
-var btn_coins: Button    # debug-only +coins cheat
+var btn_outfit: Button
+var btn_coins: Button
 var room_bar: HBoxContainer
-var btn_style: Button
 var style_panel: VBoxContainer
 var _rooms: Array = []
 var _active_room := ""
@@ -61,7 +93,13 @@ var _style_open := false
 var _texts := VI
 var _coins := -1
 var app_debug := false
-var _layout: ScreenLayout = null  # last apply_layout, used to place the style panel  # from host.hello appDebug (BuildConfig.DEBUG); OS.is_debug_build() is false in a release Godot pack even inside an app debug APK
+var _layout: ScreenLayout = null
+var room_shape := PackedVector2Array()   # room floor+walls in viewport coords (main, after camera fit)
+var status_base := ""
+var minutes_left := -1
+var gift_waiting := false
+var wishes_open := 0
+var _bond := {}
 
 func _ready() -> void:
 	layer = 12
@@ -70,67 +108,104 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	row = BoxContainer.new()
+	# ---- bottom dock
+	dock = PanelContainer.new()
+	dock.name = "Dock"
+	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.97, 0.94, 0.9), 26, 8))
+	root.add_child(dock)
+	row = HBoxContainer.new()
 	row.name = "NavRow"
-	row.position = Vector2(16, 24)
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(row)
-	btn_back = _button("back", back_pressed, 118)
-	btn_shop = _button("shop", shop_pressed, 160)
-	btn_inventory = _button("inventory", inventory_pressed, 150)
-	for b in [btn_back, btn_shop, btn_inventory]:
+	dock.add_child(row)
+	btn_back = _dock_button("back", "home", back_pressed)
+	btn_shop = _dock_button("shop", "bag", shop_pressed)
+	btn_inventory = _dock_button("inventory", "box", inventory_pressed)
+	btn_style = _dock_button("style", "brush", style_toggle_pressed)
+	btn_wish = _dock_button("wish", "star", wish_pressed)
+	btn_diary = _dock_button("diary", "book", diary_pressed)
+	btn_gift = _dock_button("gift", "gift", gift_pressed)
+	gift_icon = btn_gift.get_node("Icon")
+	wish_icon = btn_wish.get_node("Icon")
+	gift_badge = _badge(btn_gift)
+	wish_badge = _badge(btn_wish)
+	style_toggle_pressed.connect(func(): _toggle_style_panel())
+	btn_style.visible = false
+	btn_wish.visible = false
+	btn_diary.visible = false
+	btn_gift.visible = false
+	for b in [btn_back, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift]:
 		row.add_child(b)
+	# ---- top: coin jar, status, bond, info chips
+	jar_chip = _chip_panel("JarChip")
+	var jar_row := HBoxContainer.new()
+	jar_row.add_theme_constant_override("separation", 4)
+	jar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	jar_chip.add_child(jar_row)
+	jar_row.add_child(HudIcon.make("jar", 34))
 	coins_label = _label(22)
 	coins_label.name = "Coins"
-	coins_label.position = Vector2(24, 116)
-	root.add_child(coins_label)
-	status_label = _label(20)
-	status_label.name = "Status"
-	status_label.visible = false
-	root.add_child(status_label)
-	comfort_label = _label(18)
-	comfort_label.name = "Comfort"
-	comfort_label.visible = false
-	comfort_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(comfort_label)
-	tasks_label = _label(18)
-	tasks_label.name = "Tasks"
-	tasks_label.visible = false
-	root.add_child(tasks_label)
-	affection_label = _label(18)
+	coins_label.add_theme_constant_override("outline_size", 0)
+	jar_row.add_child(coins_label)
+	_chips[coins_label] = jar_chip
+	status_label = _chip_label("Status", 18)
+	status_chip = _chips[status_label]
+	bond_chip = _chip_panel("BondChip")
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 6)
+	brow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bond_chip.add_child(brow)
+	brow.add_child(HudIcon.make("heart", 26))
+	var bcol := VBoxContainer.new()
+	bcol.add_theme_constant_override("separation", 0)
+	bcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	brow.add_child(bcol)
+	affection_label = _label(15)
 	affection_label.name = "Affection"
-	affection_label.visible = false
-	root.add_child(affection_label)
-	project_badge = _label(18)
-	project_badge.name = "ProjectBadge"
-	project_badge.visible = false
-	root.add_child(project_badge)
+	affection_label.add_theme_constant_override("outline_size", 0)
+	bcol.add_child(affection_label)
+	bond_bar = ProgressBar.new()
+	bond_bar.name = "BondBar"
+	bond_bar.show_percentage = false
+	bond_bar.custom_minimum_size = Vector2(120, 9)
+	bond_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.93, 0.87, 0.92)
+	bg.set_corner_radius_all(5)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = HudIcon.PINK.darkened(0.05)
+	fill.set_corner_radius_all(5)
+	bond_bar.add_theme_stylebox_override("background", bg)
+	bond_bar.add_theme_stylebox_override("fill", fill)
+	bcol.add_child(bond_bar)
+	bond_count = _label(14)
+	bond_count.add_theme_constant_override("outline_size", 0)
+	brow.add_child(bond_count)
+	_chips[affection_label] = bond_chip
+	streak_label = _chip_label("Streak", 16)
+	comfort_label = _chip_label("Comfort", 16)
+	tasks_label = _chip_label("Tasks", 16)
+	project_badge = _chip_label("ProjectBadge", 16)
+	for lab in [status_label, affection_label, streak_label, comfort_label, tasks_label, project_badge]:
+		_set_shown(lab, false)
 	_make_tip_panel()
 	toast_label = _label(24)
 	toast_label.name = "HudToast"
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.visible = false
 	root.add_child(toast_label)
-	fps_label = _label(16)
+	fps_label = _label(15)
 	fps_label.name = "Fps"
-	fps_label.position = Vector2(24, 160)
 	fps_label.visible = false
 	fps_label.text = ""
 	root.add_child(fps_label)
 	btn_outfit = _button("outfit", outfit_pressed, 200)
-	btn_outfit.add_theme_font_size_override("font_size", 22)
 	btn_outfit.visible = debug_enabled()
 	root.add_child(btn_outfit)
 	btn_coins = _button("grant", coins_pressed, 200)
-	btn_coins.add_theme_font_size_override("font_size", 22)
 	btn_coins.visible = debug_enabled()
 	root.add_child(btn_coins)
-	btn_style = _button("style", style_toggle_pressed, 180)
-	btn_style.add_theme_font_size_override("font_size", 28)
-	style_toggle_pressed.connect(func(): _toggle_style_panel())
-	btn_style.visible = false
-	row.add_child(btn_style)
 	room_bar = HBoxContainer.new()
 	room_bar.name = "RoomBar"
 	room_bar.add_theme_constant_override("separation", 8)
@@ -144,158 +219,253 @@ func _ready() -> void:
 	_refresh_texts()
 	apply_layout(ScreenLayout.make(get_viewport().get_visible_rect().size))
 
-## Landscape: one column at the left (buttons stacked, then balance and FPS). Portrait: top row.
+# ---------------------------------------------------------------- building blocks
 
-func _debug_footer_h(btn_h: float) -> float:
-	var n := 0
-	if btn_outfit != null and btn_outfit.visible:
-		n += 1
-	if btn_coins != null and btn_coins.visible:
-		n += 1
-	if n == 0:
-		return 0.0
-	return 8.0 + n * btn_h + (0.0 if n < 2 else 6.0)
+func _panel_box(c: Color, radius: int, margin: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(radius)
+	sb.border_color = Color(0.55, 0.42, 0.62, 0.55)
+	sb.set_border_width_all(2)
+	sb.content_margin_left = margin + 4
+	sb.content_margin_right = margin + 4
+	sb.content_margin_top = margin * 0.5
+	sb.content_margin_bottom = margin * 0.5
+	sb.shadow_color = Color(0.3, 0.15, 0.3, 0.12)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	return sb
 
-func _layout_left_stack() -> void:
-	if _layout == null or coins_label == null:
+func _chip_panel(nm: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = nm
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.97, 0.95, 0.88), 18, 6))
+	root.add_child(p)
+	return p
+
+func _chip_label(nm: String, fsize: int) -> Label:
+	var p := _chip_panel(nm + "Chip")
+	var l := _label(fsize)
+	l.name = nm
+	l.add_theme_constant_override("outline_size", 0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	_chips[l] = p
+	return l
+
+func _set_shown(lab: Label, on: bool) -> void:
+	if lab == null:
+		return
+	lab.visible = on
+	if _chips.has(lab):
+		_chips[lab].visible = on
+
+func _shown(lab: Label) -> bool:
+	return lab != null and lab.visible and (not _chips.has(lab) or _chips[lab].visible)
+
+func _dock_button(key: String, icon_kind: String, sig: Signal) -> Button:
+	var b := Button.new()
+	b.name = "Btn_" + key
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = DOCK_BTN
+	b.add_theme_font_size_override("font_size", 15)
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.clip_text = false
+	b.pressed.connect(func():
+		_click()
+		sig.emit())
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.0) if st == "normal" else (Color(1, 1, 1, 0.5) if st == "hover" else Color(0.95, 0.88, 0.93, 0.9))
+		sb.set_corner_radius_all(18)
+		sb.content_margin_top = 36
+		sb.content_margin_bottom = 0
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", INK)
+	b.add_theme_color_override("font_pressed_color", INK)
+	b.add_theme_color_override("font_hover_color", INK)
+	var ic := HudIcon.make(icon_kind, 36)
+	ic.name = "Icon"
+	b.add_child(ic)
+	b.resized.connect(func(): ic.position = Vector2((b.size.x - ic.size.x) * 0.5, 4))
+	return b
+
+func _badge(b: Button) -> Label:
+	var l := Label.new()
+	l.name = "Badge"
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color(1, 1, 1))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.92, 0.42, 0.52)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	l.add_theme_stylebox_override("normal", sb)
+	l.text = "!"
+	l.visible = false
+	b.add_child(l)
+	b.resized.connect(func(): l.position = Vector2(b.size.x - 26, 0))
+	return l
+
+func _button(key: String, sig: Signal, w: float) -> Button:
+	var b := Button.new()
+	b.name = "Btn_" + key
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(w, 48)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(func():
+		_click()
+		sig.emit())
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
+		sb.set_corner_radius_all(18)
+		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
+		sb.set_border_width_all(2)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", INK)
+	return b
+
+func _label(fsize: int) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", fsize)
+	l.add_theme_color_override("font_color", INK)
+	l.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+# ---------------------------------------------------------------- layout
+
+## Room diamond (floor + back walls) in viewport coordinates; optional chips that would cover it hide.
+func set_room_shape(poly: PackedVector2Array) -> void:
+	room_shape = poly
+	if _layout != null:
+		_layout_top()
+
+func covers_room(r: Rect2) -> bool:
+	if room_shape.size() < 3:
+		return false
+	var rect := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	return not Geometry2D.intersect_polygons(rect, room_shape).is_empty()
+
+func dock_rect() -> Rect2:
+	return Rect2(dock.position, dock.size) if dock != null else Rect2()
+
+func apply_layout(l: ScreenLayout) -> void:
+	_layout = l
+	var short := l.view.y < 640.0
+	var bsz := DOCK_BTN_SHORT if short else DOCK_BTN
+	for b in [btn_back, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift]:
+		b.custom_minimum_size = bsz
+		b.add_theme_font_size_override("font_size", 13 if short else 15)
+	dock.visible = not _edit_mode
+	dock.reset_size()
+	var dsz := dock.get_combined_minimum_size()
+	var right := l.view.x - l.safe_rb.x - ScreenLayout.PAD
+	dock.size = dsz
+	dock.position = Vector2(maxf(l.left_column_x(), right - dsz.x), l.bottom_y() - dsz.y)
+	room_bar.reset_size()
+	room_bar.position = Vector2(maxf(l.left_column_x(), right - room_bar.get_combined_minimum_size().x), dock.position.y - 64.0)
+	_layout_top()
+	_layout_debug()
+	var free_x := l.left_column_x()
+	var free_w := maxf(280.0, l.right_column_x() - free_x - 16.0)
+	if tip_panel != null:
+		tip_panel.position = Vector2(free_x, l.top_y() + CHIP_H + 16.0)
+		tip_panel.size = Vector2(minf(520.0, free_w), 0)
+		tip_panel.reset_size()
+	_place_toast()
+	_place_style_panel()
+
+## Top strip, row 1: jar, status, bond. Row 2: streak, comfort, tasks, project. A chip is shown only
+## if it fits the width (left of the editor column) and does not cover the room diamond.
+func _layout_top() -> void:
+	if _layout == null:
 		return
 	var l: ScreenLayout = _layout
-	var x := l.left_column_x() + 8.0
-	var col_w := (ScreenLayout.LEFT_W if l.landscape else 280.0) - 8.0
-	var btn_w := ScreenLayout.LEFT_W if l.landscape else 200.0
-	var short := l.view.y < 640.0
-	var btn_h := 48.0 if short else 60.0
-	var footer := _debug_footer_h(btn_h)
-	var y_limit: float = l.bottom_y() - footer
-	# Optional lines, dropped last-first when the column is short.
-	# Re-show data-backed optional lines, then drop from the end if this height cannot fit them.
-	if tasks_label != null and tasks_label.text != "":
-		tasks_label.visible = true
-	if affection_label != null and affection_label.text != "":
-		affection_label.visible = true
-	if project_badge != null and project_badge.text != "":
-		project_badge.visible = true
-	if fps_label != null and fps_label.text.begins_with("FPS "):
-		fps_label.visible = debug_enabled()
-	# At 720p only FPS may be dropped (debug). On shorter 20:9 also drop project / affection / tasks if needed.
-	var optional: Array = [fps_label] if l.view.y >= 720.0 else [fps_label, project_badge, affection_label, tasks_label]
-	var wanted: Array = []
-	for lab in [coins_label, status_label, comfort_label, tasks_label, affection_label, project_badge, fps_label]:
-		if lab != null and lab.visible:
-			wanted.append(lab)
-	var placed_y := 0.0
-	while true:
-		var tight := short or footer > 0.0
-		var y: float = row.position.y + row.get_combined_minimum_size().y + (8.0 if tight else 14.0)
-		var overflow := false
-		for lab in wanted:
-			lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lab.custom_minimum_size = Vector2(col_w, 0)
-			lab.size = Vector2(col_w, 0)
-			lab.position = Vector2(x, y)
-			lab.reset_size()
-			var sz: Vector2 = lab.get_combined_minimum_size()
-			lab.size = Vector2(col_w, maxf(sz.y, 8.0))
-			y += lab.size.y + (2.0 if tight else 4.0)
-			if y > y_limit + 0.5:
-				overflow = true
-		placed_y = y
-		if not overflow:
-			break
-		# At 720p, shrink the debug footer before dropping presence lines (project / FPS).
-		if not short and btn_h > 48.0:
-			btn_h = 48.0
-			footer = _debug_footer_h(btn_h)
-			y_limit = l.bottom_y() - footer
-			continue
-		var dropped := false
-		for lab in optional:
-			if lab in wanted:
-				wanted.erase(lab)
-				lab.visible = false
-				dropped = true
-				break
-		if not dropped:
-			break
-	if btn_outfit != null and btn_outfit.visible:
-		btn_outfit.custom_minimum_size = Vector2(btn_w, btn_h)
-		btn_outfit.position = Vector2(l.left_column_x(), minf(placed_y + 6.0, l.bottom_y() - footer + 8.0))
-		btn_outfit.reset_size()
-		placed_y = btn_outfit.position.y + btn_h + 6.0
-	if btn_coins != null and btn_coins.visible:
-		btn_coins.custom_minimum_size = Vector2(btn_w if l.landscape else 220.0, btn_h)
-		btn_coins.position = Vector2(l.left_column_x(), minf(placed_y, l.bottom_y() - btn_h))
-		btn_coins.reset_size()
+	var x0 := l.left_column_x()
+	var y0 := maxf(l.safe_lt.y + 8.0, 8.0)
+	var x_max := l.right_column_x() - 12.0
+	# data-backed chips come back before each fit pass
+	for lab in [status_label, affection_label, streak_label, comfort_label, tasks_label, project_badge]:
+		_set_shown(lab, lab.text != "" and not _edit_mode)
+	_set_shown(coins_label, _coins >= 0)
+	var rows := [[coins_label, status_label, affection_label], [streak_label, comfort_label, tasks_label, project_badge]]
+	var y := y0
+	for ri in rows.size():
+		var x := x0
+		var any := false
+		for lab in rows[ri]:
+			if not _shown(lab):
+				continue
+			var chip: PanelContainer = _chips[lab]
+			chip.reset_size()
+			var sz := chip.get_combined_minimum_size()
+			sz.y = maxf(sz.y, CHIP_H if ri == 0 else CHIP_H - 6.0)
+			var r := Rect2(Vector2(x, y), sz)
+			var must: bool = lab == coins_label or lab == status_label
+			if not must and (r.end.x > x_max or covers_room(r)):
+				_set_shown(lab, false)
+				continue
+			chip.position = r.position
+			chip.size = sz
+			x = r.end.x + 8.0
+			any = true
+		if any:
+			y += (CHIP_H if ri == 0 else CHIP_H - 6.0) + 6.0
+	if fps_label != null:
+		fps_label.position = Vector2(x0 + 4.0, y)
+
+func _layout_debug() -> void:
+	var l: ScreenLayout = _layout
+	var y := l.bottom_y()
+	for b in [btn_coins, btn_outfit]:
+		if b != null and b.visible:
+			b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 48.0)
+			b.reset_size()
+			y -= 48.0
+			b.position = Vector2(l.left_column_x(), y)
+			y -= 6.0
 
 func _place_toast() -> void:
 	if toast_label == null or _layout == null:
 		return
 	var l: ScreenLayout = _layout
-	var free_x := l.left_column_x() + (ScreenLayout.LEFT_W + 24.0 if l.landscape else 16.0)
-	var free_w := maxf(280.0, l.view.x - free_x - 24.0)
+	var free_x := l.left_column_x() + ScreenLayout.LEFT_W + 24.0
+	var free_w := maxf(280.0, l.right_column_x() - free_x - 24.0)
 	var tw := minf(560.0, free_w)
-	# Keep toasts in the upper sky band — never over the front fence / room floor.
 	var ty := l.top_y() + 100.0
 	if tip_panel != null and tip_panel.visible:
 		ty = maxf(ty, tip_panel.position.y + tip_panel.get_combined_minimum_size().y + 12.0)
-	# Stay above mid-screen (the island + fence live in the lower half).
 	ty = minf(ty, l.view.y * 0.38)
 	toast_label.position = Vector2(free_x, ty)
 	toast_label.size = Vector2(tw, 48)
 
-func apply_layout(l: ScreenLayout) -> void:
-	var widths := {btn_back: 118.0, btn_shop: 160.0, btn_inventory: 150.0}
-	row.vertical = l.landscape
-	var nav_h := 72.0
-	if l.view.y < 640.0:
-		nav_h = 58.0
-	elif l.landscape and debug_enabled() and l.view.y <= 720.0:
-		nav_h = 64.0
-	for b in [btn_back, btn_shop, btn_inventory]:
-		b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, nav_h) if l.landscape else Vector2(widths[b], 80)
-	row.position = Vector2(l.left_column_x(), l.top_y())
-	row.reset_size()
-	_layout = l
-	_layout_left_stack()
-	var free_x := l.left_column_x() + (ScreenLayout.LEFT_W + 24.0 if l.landscape else 16.0)
-	var free_w := maxf(280.0, l.view.x - free_x - 24.0)
-	if tip_panel != null:
-		tip_panel.position = Vector2(free_x, l.top_y())
-		tip_panel.size = Vector2(minf(520.0, free_w), 0)
-		tip_panel.reset_size()
-	_place_toast()
-	var mid_x := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 0.0)
-	var bar_y := l.bottom_y() - 72.0
-	room_bar.position = Vector2(mid_x, bar_y)
-	if l.landscape:
-		var style_h := 58.0 if l.view.y < 640.0 else (64.0 if debug_enabled() and l.view.y <= 720.0 else 72.0)
-		btn_style.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, style_h)
-	else:
-		btn_style.custom_minimum_size = Vector2(160.0, 80)
-	btn_style.reset_size()
-	_place_style_panel()
-
-
-## Sit the style list fully above "Trang trí". apply_layout often runs before the chips exist, so
-## get_combined_minimum_size() is 0 and a downward-growing VBox would clip the last chip; call this
-## again after _rebuild_styles. A left cutout inset is already in ScreenLayout.left_column_x().
+## Style chips open upward from the dock, right-aligned with Trang trí.
 func _place_style_panel() -> void:
 	if style_panel == null:
 		return
 	var l: ScreenLayout = _layout if _layout != null else ScreenLayout.make(Vector2(1280, 720))
 	style_panel.custom_minimum_size.y = 0
 	style_panel.reset_size()
-	var px := l.left_column_x() + (ScreenLayout.LEFT_W + 16.0 if l.landscape else 16.0)
-	var py := btn_style.global_position.y if btn_style != null else l.top_y()
 	var want := style_panel.get_combined_minimum_size()
-	var max_h := maxf(56.0, l.bottom_y() - py - 8.0)
+	var bottom := (dock.position.y if dock != null else l.bottom_y()) - 8.0
+	var max_h := maxf(56.0, bottom - l.top_y() - CHIP_H)
 	if want.y > max_h + 0.5:
 		style_panel.custom_minimum_size.y = max_h
-		style_panel.size = Vector2(want.x, max_h)
-		want = style_panel.get_combined_minimum_size()
-	# Keep the list in the free area, to the right of the left column (never over status/comfort).
+		want.y = max_h
+	var bx := btn_style.global_position.x if btn_style != null and btn_style.visible else l.right_column_x()
 	var max_x := l.view.x - l.safe_rb.x - 16.0 - want.x
-	style_panel.position = Vector2(minf(px, maxf(px, max_x)), py)
+	var px := clampf(bx, l.left_column_x() + ScreenLayout.LEFT_W, maxf(l.left_column_x() + ScreenLayout.LEFT_W, max_x))
+	style_panel.position = Vector2(px, bottom - want.y)
+	style_panel.size = want
+
+# ---------------------------------------------------------------- state
 
 func set_locale(locale: String) -> void:
 	_english = locale.begins_with("en")
@@ -304,20 +474,22 @@ func set_locale(locale: String) -> void:
 
 func set_coins(v: int) -> void:
 	_coins = v
-	coins_label.visible = v >= 0
 	coins_label.text = _texts["coins"] % _group(v)
-	_layout_left_stack()
+	_set_shown(coins_label, v >= 0)
+	if _layout != null:
+		_layout_top()
 
 func set_fps(fps: int, draw_calls: int) -> void:
 	if debug_enabled():
 		fps_label.text = "FPS %d · draw %d" % [fps, draw_calls]
 		fps_label.visible = true
-		_layout_left_stack()
 
 func blocks(viewport_pos: Vector2) -> bool:
-	for b in [btn_back, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style]:
+	for b in [btn_back, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style, btn_wish, btn_diary, btn_gift]:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
+	if dock != null and dock.is_visible_in_tree() and dock.get_global_rect().has_point(viewport_pos):
+		return true
 	if room_bar != null and room_bar.is_visible_in_tree():
 		for c in room_bar.get_children():
 			if c is Control and c.is_visible_in_tree() and c.get_global_rect().has_point(viewport_pos):
@@ -328,8 +500,6 @@ func blocks(viewport_pos: Vector2) -> bool:
 		return true
 	return false
 
-
-## Visible in the Godot editor (OS.is_debug_build) or when Kotlin says the app is a debug build.
 func debug_enabled() -> bool:
 	return app_debug or OS.is_debug_build()
 
@@ -339,6 +509,8 @@ func set_app_debug(on: bool) -> void:
 	fps_label.visible = vis and fps_label.text.begins_with("FPS ") and not fps_label.text.begins_with("FPS –")
 	btn_outfit.visible = vis
 	btn_coins.visible = vis
+	if _layout != null:
+		_layout_debug()
 
 func _refresh_texts() -> void:
 	btn_back.text = _texts["back"]
@@ -347,9 +519,13 @@ func _refresh_texts() -> void:
 	btn_outfit.text = _texts["outfit"]
 	btn_coins.text = _texts["grant"]
 	btn_style.text = _texts["style"]
+	btn_wish.text = _texts["wish"]
+	btn_diary.text = _texts["diary"]
+	btn_gift.text = _texts["gift"]
 	if tip_got != null:
 		tip_got.text = _texts["got_it"]
 	set_coins(_coins)
+	_render_status()
 
 static func _group(v: int) -> String:
 	var s := str(absi(v))
@@ -359,33 +535,183 @@ static func _group(v: int) -> String:
 		s = s.substr(0, s.length() - 3)
 	return ("-" if v < 0 else "") + s + out
 
-func _button(key: String, sig: Signal, w: float) -> Button:
-	var b := Button.new()
-	b.name = "Btn_" + key
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(w, 80)
-	b.add_theme_font_size_override("font_size", 28)
-	b.pressed.connect(func():
-		_click()
-		sig.emit())
-	for st in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
-		sb.set_corner_radius_all(22)
-		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
-		sb.set_border_width_all(2)
-		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
-	return b
+## A1: "còn 25 phút" / "còn 1 giờ 20 phút" (empty when unknown).
+func time_left_text(minutes: int) -> String:
+	if minutes <= 0:
+		return ""
+	if minutes < 60:
+		return _texts["left_min"] % minutes
+	if minutes % 60 == 0:
+		return _texts["left_hour0"] % (minutes / 60)
+	return _texts["left_hour"] % [minutes / 60, minutes % 60]
 
-func _label(size: int) -> Label:
-	var l := Label.new()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
-	l.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
-	l.add_theme_constant_override("outline_size", 6)
-	return l
+func set_status(text: String) -> void:
+	status_base = text
+	_render_status()
+
+## A1: the schedule countdown (whole minutes; <= 0 hides it). `working` swaps in "làm việc cùng bạn".
+func set_time_left(minutes: int, working := false) -> void:
+	minutes_left = minutes
+	if working and minutes > 0:
+		status_base = _texts["work_with"]
+	_render_status()
+
+func _render_status() -> void:
+	if status_label == null:
+		return
+	var t := status_base
+	var left := time_left_text(minutes_left)
+	if t != "" and left != "":
+		t += " · " + left
+	if t == status_label.text:
+		return
+	status_label.text = t
+	_set_shown(status_label, t != "" and not _edit_mode)
+	if _layout != null:
+		_layout_top()
+
+func set_comfort(info: Dictionary) -> void:
+	if info.is_empty():
+		comfort_label.text = ""
+		_set_shown(comfort_label, false)
+		return
+	comfort_label.text = "%s · %s" % [_texts["comfort"] % int(info.get("score", 0)), _texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))]]
+	comfort_label.tooltip_text = str(info.get("tierEn" if _english else "tier", ""))
+	_set_shown(comfort_label, true)
+	if _layout != null:
+		_layout_top()
+
+func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: Array = []) -> void:
+	if state == null:
+		return
+	var catalog: Array = []
+	for id in state.catalog:
+		var d: Dictionary = state.catalog[id].duplicate()
+		d["furnitureId"] = id
+		catalog.append(d)
+	var places: Array = []
+	for id in state.placements:
+		places.append(state.placements[id])
+	var ev := RoomComfort.evaluate(catalog, places, shop, state.active_room_id)
+	set_comfort(ev)
+	set_status(RoomComfort.status_of(anim, slot, _english))
+	if minutes_left > 0 and slot == "WORK" and anim == "work":
+		set_time_left(minutes_left, true)
+
+func set_edit_mode(on: bool) -> void:
+	_edit_mode = on
+	if on:
+		close_style_panel()
+	btn_style.visible = _styles.any(func(s): return typeof(s) == TYPE_DICTIONARY and bool(s.get("unlocked", false)))
+	if _layout != null:
+		apply_layout(_layout)
+
+## Bond (P1) wins over the older affection label; gift and wish buttons light up when waiting.
+func apply_presence(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	var tasks: Array = p.get("tasks", [])
+	var done := 0
+	for r in tasks:
+		if typeof(r) == TYPE_DICTIONARY and bool(r.get("done", false)):
+			done += 1
+	tasks_label.text = "" if tasks.is_empty() else _texts["tasks"] % [done, tasks.size()]
+	_bond = p.get("bond", {})
+	var aff: Dictionary = p.get("affection", {})
+	if not _bond.is_empty():
+		affection_label.text = str(_bond.get("nameEn" if _english else "name", ""))
+		var pts := int(_bond.get("points", 0))
+		if _bond.has("nextAt"):
+			bond_bar.max_value = float(_bond["nextAt"])
+			bond_bar.value = float(pts)
+			bond_count.text = _texts["bond_next"] % [pts, int(_bond["nextAt"])]
+		else:
+			bond_bar.max_value = 1.0
+			bond_bar.value = 1.0
+			bond_count.text = _texts["bond_max"]
+	elif not aff.is_empty():
+		affection_label.text = str(aff.get("labelEn" if _english else "label", ""))
+		bond_bar.max_value = 100.0
+		bond_bar.value = float(int(aff.get("score", 0)))
+		bond_count.text = str(int(aff.get("score", 0)))
+	else:
+		affection_label.text = ""
+	var streak: Dictionary = p.get("streak", {})
+	streak_label.text = _texts["streak"] % int(streak.get("days", 0)) if int(streak.get("days", 0)) >= 2 else ""
+	var projects: Array = p.get("projects", [])
+	if projects.is_empty():
+		project_badge.text = ""
+	else:
+		var first: Dictionary = projects[0]
+		project_badge.text = _texts["project"] % str(first.get("name", first.get("id", "")))
+	var gift: Dictionary = p.get("gift", {})
+	if not gift.is_empty():
+		set_gift_waiting(not bool(gift.get("claimedToday", false)))
+	var wishes: Array = p.get("wishes", [])
+	var open := 0
+	for w in wishes:
+		if typeof(w) == TYPE_DICTIONARY and not bool(w.get("done", false)):
+			open += 1
+	wishes_open = open
+	btn_wish.visible = not wishes.is_empty()
+	wish_badge.visible = open > 0
+	wish_badge.text = str(open)
+	wish_icon.glow = 0.0
+	btn_diary.visible = p.has("diary")
+	# toasts for one-time news (the gift reveal itself is animated by RoomCompanion)
+	var bits: Array[String] = []
+	for r in tasks:
+		if typeof(r) == TYPE_DICTIONARY and bool(r.get("justCompleted", false)):
+			var nm := str(r.get("nameEn" if _english else "name", r.get("id", "")))
+			bits.append("%s: +%d %s" % [nm, int(r.get("reward", 0)), "coins" if _english else "xu"])
+	for r in p.get("achievements", []):
+		if typeof(r) == TYPE_DICTIONARY and bool(r.get("justUnlocked", false)):
+			var nm := str(r.get("nameEn" if _english else "name", r.get("id", "")))
+			bits.append("%s: +%d %s" % [nm, int(r.get("reward", 0)), "coins" if _english else "xu"])
+	for w in wishes:
+		if typeof(w) == TYPE_DICTIONARY and bool(w.get("justDone", false)):
+			bits.append(_texts["wish_done"] % int(w.get("reward", 0)))
+	if _bond.has("justLeveled"):
+		var lv := int(_bond["justLeveled"])
+		bits.append(_texts["bond_up"] % [str(_bond.get("nameEn" if _english else "name", "")), _bond_reward(lv)])
+	if bool(streak.get("welcomeBack", false)):
+		bits.append(_texts["welcome"] % int(streak.get("welcomeAmount", 0)))
+	if _layout != null:
+		apply_layout(_layout)
+	if not bits.is_empty():
+		var msg := " · ".join(bits)
+		if tip_panel != null and tip_panel.visible:
+			_pending_presence_toast = msg
+		else:
+			toast(msg)
+
+## Bond milestone reward table mirrors AsaHomeCompanion.BOND_LEVELS (Kotlin is authoritative; display only).
+static func _bond_reward(level: int) -> int:
+	return {2: 10, 3: 20, 4: 30, 5: 40, 6: 50, 7: 80}.get(level, 0)
+
+func set_gift_waiting(on: bool) -> void:
+	gift_waiting = on
+	btn_gift.visible = true
+	gift_badge.visible = on
+	gift_icon.glow = 1.0 if on else 0.0
+	gift_icon.dim = not on
+	gift_icon.queue_redraw()
+
+func toast(text: String, seconds := 2.4) -> void:
+	toast_label.text = text
+	toast_label.visible = text != ""
+	_toast_t = seconds
+	_place_toast()
+	if sfx != null and text != "":
+		sfx.play("tip")
+
+func _process(delta: float) -> void:
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		if _toast_t <= 0.0:
+			toast_label.visible = false
+
+# ---------------------------------------------------------------- rooms / styles
 
 func set_rooms(rooms: Array, active_id: String) -> void:
 	_rooms = rooms
@@ -399,7 +725,7 @@ func set_styles(styles: Array) -> void:
 		if bool(s.get("unlocked", false)):
 			any_unlocked = true
 			break
-	btn_style.visible = any_unlocked and not _edit_mode
+	btn_style.visible = any_unlocked
 	if _layout != null:
 		apply_layout(_layout)
 	if not any_unlocked:
@@ -443,9 +769,12 @@ func _rebuild_rooms() -> void:
 		)
 		room_bar.add_child(b)
 	room_bar.reset_size()
+	if _layout != null:
+		apply_layout(_layout)
 
 func _rebuild_styles() -> void:
 	for c in style_panel.get_children():
+		style_panel.remove_child(c)
 		c.queue_free()
 	for s in _styles:
 		if typeof(s) != TYPE_DICTIONARY or not bool(s.get("unlocked", false)):
@@ -468,8 +797,8 @@ func _chip(text: String, selected: bool) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 56)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(0, 52)
+	b.add_theme_font_size_override("font_size", 20)
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
@@ -477,10 +806,12 @@ func _chip(text: String, selected: bool) -> Button:
 			b.add_theme_color_override("font_color", Color(1, 1, 1))
 		else:
 			sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
-			b.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
+			b.add_theme_color_override("font_color", INK)
 		sb.set_corner_radius_all(18)
 		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
 		sb.set_border_width_all(2)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
 		b.add_theme_stylebox_override(st, sb)
 	return b
 
@@ -488,106 +819,7 @@ func _click() -> void:
 	if sfx != null:
 		sfx.play("click")
 
-func set_status(text: String) -> void:
-	status_label.text = text
-	status_label.visible = text != ""
-	_layout_left_stack()
-
-func set_comfort(info: Dictionary) -> void:
-	if info.is_empty():
-		comfort_label.visible = false
-		return
-	var tier: String = str(info.get("tierEn" if _english else "tier", ""))
-	comfort_label.text = "%s\n%s\n%s" % [_texts["comfort"] % int(info.get("score", 0)), tier, _texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))]]
-	comfort_label.visible = true
-	_layout_left_stack()
-
-func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: Array = []) -> void:
-	if state == null:
-		return
-	var catalog: Array = []
-	for id in state.catalog:
-		var d: Dictionary = state.catalog[id].duplicate()
-		d["furnitureId"] = id
-		catalog.append(d)
-	var places: Array = []
-	for id in state.placements:
-		places.append(state.placements[id])
-	var ev := RoomComfort.evaluate(catalog, places, shop, state.active_room_id)
-	set_comfort(ev)
-	set_status(RoomComfort.status_of(anim, slot, _english))
-
-func set_edit_mode(on: bool) -> void:
-	_edit_mode = on
-	if on:
-		close_style_panel()
-	btn_style.visible = not on and _styles.any(func(s): return typeof(s) == TYPE_DICTIONARY and bool(s.get("unlocked", false)))
-	if _layout != null:
-		apply_layout(_layout)
-
-func apply_presence(p: Dictionary) -> void:
-	if p.is_empty():
-		return
-	var tasks: Array = p.get("tasks", [])
-	var done := 0
-	for row in tasks:
-		if typeof(row) == TYPE_DICTIONARY and bool(row.get("done", false)):
-			done += 1
-	if tasks_label != null:
-		if tasks.is_empty():
-			tasks_label.visible = false
-		else:
-			tasks_label.text = _texts["tasks"] % [done, tasks.size()]
-			tasks_label.visible = true
-	var aff: Dictionary = p.get("affection", {})
-	if affection_label != null:
-		if aff.is_empty():
-			affection_label.visible = false
-		else:
-			var lab := str(aff.get("labelEn" if _english else "label", ""))
-			affection_label.text = _texts["affection"] % [int(aff.get("score", 0)), lab]
-			affection_label.visible = true
-	var projects: Array = p.get("projects", [])
-	if project_badge != null:
-		if projects.is_empty():
-			project_badge.visible = false
-		else:
-			var first: Dictionary = projects[0]
-			project_badge.text = _texts["project"] % str(first.get("name", first.get("id", "")))
-			project_badge.visible = true
-	var bits: Array[String] = []
-	var gift: Dictionary = p.get("gift", {})
-	if bool(gift.get("justClaimed", false)):
-		bits.append(_texts["gift_today"] % int(gift.get("amount", 0)))
-	for row in tasks:
-		if typeof(row) == TYPE_DICTIONARY and bool(row.get("justCompleted", false)):
-			var nm := str(row.get("nameEn" if _english else "name", row.get("id", "")))
-			bits.append("%s: +%d %s" % [nm, int(row.get("reward", 0)), "coins" if _english else "xu"])
-	for row in p.get("achievements", []):
-		if typeof(row) == TYPE_DICTIONARY and bool(row.get("justUnlocked", false)):
-			var nm := str(row.get("nameEn" if _english else "name", row.get("id", "")))
-			bits.append("%s: +%d %s" % [nm, int(row.get("reward", 0)), "coins" if _english else "xu"])
-	_layout_left_stack()
-	if not bits.is_empty():
-		var msg := " · ".join(bits)
-		if tip_panel != null and tip_panel.visible:
-			_pending_presence_toast = msg
-		else:
-			toast(msg)
-
-func toast(text: String, seconds := 2.4) -> void:
-	toast_label.text = text
-	toast_label.visible = text != ""
-	_toast_t = seconds
-	_place_toast()
-	if sfx != null and text != "":
-		sfx.play("tip")
-
-func _process(delta: float) -> void:
-	if _toast_t > 0.0:
-		_toast_t -= delta
-		if _toast_t <= 0.0:
-			toast_label.visible = false
+# ---------------------------------------------------------------- onboarding tips
 
 func _make_tip_panel() -> void:
 	tip_panel = PanelContainer.new()
@@ -606,7 +838,7 @@ func _make_tip_panel() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	tip_panel.add_child(col)
-	tip_label = _label(24)
+	tip_label = _label(22)
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_label.custom_minimum_size = Vector2(360, 0)
 	col.add_child(tip_label)
@@ -616,7 +848,7 @@ func _make_tip_panel() -> void:
 	tip_got.text = "Đã hiểu"
 	tip_got.custom_minimum_size = Vector2(140, 48)
 	tip_got.add_theme_font_size_override("font_size", 22)
-	tip_got.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
+	tip_got.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed"]:
 		var tsb := StyleBoxFlat.new()
 		tsb.bg_color = Color(1, 1, 1, 0.96) if st != "pressed" else Color(0.9, 0.86, 0.92)
@@ -669,4 +901,3 @@ func _finish_tips() -> void:
 	if _pending_presence_toast != "":
 		toast(_pending_presence_toast)
 		_pending_presence_toast = ""
-

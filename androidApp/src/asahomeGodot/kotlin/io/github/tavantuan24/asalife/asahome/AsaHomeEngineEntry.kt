@@ -48,7 +48,8 @@ internal object AsaHomeEngineEntry {
                 equipment = owned.companionRepository,
                 alarms = owned.alarmRepository,
                 time = timeEnv,
-                onAppearance = { appearance ->
+                onAppearance = {},
+                onTimedAppearance = { appearance, untilChange ->
                     val nextOutfit = AsaHomeOutfit.fromSchedule(appearance.outfit)
                     val nextSlot = AsaHomeAmbient.slotWire(appearance.slot)
                     val hour = clockHour()
@@ -69,6 +70,8 @@ internal object AsaHomeEngineEntry {
                                     put("scheduleSlot", nextSlot)
                                     put("clockHour", hour)
                                     put("lighting", nextLight)
+                                    // A1: a fresh block countdown for the status line (engine ticks it down).
+                                    AsaHomeAmbient.minutesFromMillis(untilChange)?.let { put("scheduleMinutesLeft", it) }
                                 },
                             ),
                         )
@@ -87,6 +90,11 @@ internal object AsaHomeEngineEntry {
                     runCatching { AsaHomeAmbient.slotWire(schedule.current(feature.userId()).slot) }
                         .onFailure { if (it is CancellationException) throw it }
                         .getOrDefault("")
+                },
+                scheduleMinutesLeft = {
+                    runCatching { AsaHomeAmbient.minutesFromMillis(schedule.currentWithRemaining(feature.userId()).second) }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrNull()
                 },
                 clockHour = { runCatching { clockHour() }.getOrNull() },
                 appDebug = { BuildConfig.DEBUG },

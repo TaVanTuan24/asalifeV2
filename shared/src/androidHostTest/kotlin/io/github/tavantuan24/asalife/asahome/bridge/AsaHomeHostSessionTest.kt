@@ -74,6 +74,7 @@ class AsaHomeHostSessionTest {
         clockHour: suspend () -> Int? = { null },
         appDebug: suspend () -> Boolean = { false },
         soundEnabled: suspend () -> Boolean = { true },
+        minutesLeft: suspend () -> Int? = { null },
     ): Env {
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { userId }
         val ui = mutableListOf<String>()
@@ -83,6 +84,7 @@ class AsaHomeHostSessionTest {
             onUiAction = { action, _ -> ui += action },
             outfit = outfit ?: { AsaHomeOutfit.DEFAULT },
             scheduleSlot = scheduleSlot,
+            scheduleMinutesLeft = minutesLeft,
             clockHour = clockHour,
             appDebug = appDebug,
             soundEnabled = soundEnabled,
@@ -534,6 +536,21 @@ class AsaHomeHostSessionTest {
         assertEquals("NIGHT", load.getValue("scheduleSlot").jsonPrimitive.content)
         assertEquals(22, load.getValue("clockHour").jsonPrimitive.int)
         assertEquals("NIGHT", load.getValue("lighting").jsonPrimitive.content)
+    }
+
+    @Test
+    fun a1_sceneLoadCarriesTheBlockCountdown_onlyWhenKnown() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val e = env(db, userId, scheduleSlot = { "WORK" }, clockHour = { 10 }, minutesLeft = { 25 })
+        val out = e.ready()
+        assertEquals(25, out.single { it.type == "host.hello" }.payload.getValue("scheduleMinutesLeft").jsonPrimitive.int)
+        assertEquals(25, out.single { it.type == "scene.load" }.payload.getValue("scheduleMinutesLeft").jsonPrimitive.int)
+        val (db2, user2) = fixture.seededDatabase()
+        val none = env(db2, user2, scheduleSlot = { "WORK" }, minutesLeft = { 0 }).ready()
+        assertFalse(none.single { it.type == "scene.load" }.payload.containsKey("scheduleMinutesLeft"))
+        assertEquals(25, AsaHomeAmbient.minutesFromMillis(24 * 60_000L + 1))
+        assertEquals(null, AsaHomeAmbient.minutesFromMillis(0))
+        assertEquals(null, AsaHomeAmbient.minutesLeft(2000))
     }
 
     @Test

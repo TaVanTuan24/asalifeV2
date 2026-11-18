@@ -58,6 +58,8 @@ class AsaHomeHostSession(
     private val outfit: suspend () -> String = { AsaHomeOutfit.DEFAULT },
     /** App schedule slot (FloatingAsaSlot name) so Asa can follow the day autonomously. */
     private val scheduleSlot: suspend () -> String = { "" },
+    /** A1: minutes until the current schedule block changes (null or <= 0 = unknown); the engine counts down. */
+    private val scheduleMinutesLeft: suspend () -> Int? = { null },
     /** Device-clock hour in the user's zone (0–23), used for day/night lighting. */
     private val clockHour: suspend () -> Int? = { null },
     /**
@@ -366,6 +368,7 @@ class AsaHomeHostSession(
     private suspend fun putAmbient(builder: kotlinx.serialization.json.JsonObjectBuilder) {
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
         if (slot.isNotEmpty()) builder.put("scheduleSlot", slot)
+        AsaHomeAmbient.minutesLeft(scheduleMinutesLeft())?.let { builder.put("scheduleMinutesLeft", it) }
         val hour = clockHour()
         if (hour != null) {
             val h = AsaHomeAmbient.normalizeHour(hour)
@@ -377,6 +380,7 @@ class AsaHomeHostSession(
     private suspend fun putAmbientInto(map: MutableMap<String, kotlinx.serialization.json.JsonElement>) {
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
         if (slot.isNotEmpty()) map["scheduleSlot"] = JsonPrimitive(slot)
+        AsaHomeAmbient.minutesLeft(scheduleMinutesLeft())?.let { map["scheduleMinutesLeft"] = JsonPrimitive(it) }
         val hour = clockHour()
         if (hour != null) {
             val h = AsaHomeAmbient.normalizeHour(hour)

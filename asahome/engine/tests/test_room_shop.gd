@@ -167,7 +167,7 @@ func run(t) -> void:
 	await t.process_frame
 	t.check(not shop.is_open(), "successful buy closes the shop")
 	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Đã mua"), "buy confirm toast: %s" % main.room_hud.toast_label.text)
-	t.check(main.coins == 50 and main.room_hud.coins_label.text == "Số dư: 50 xu", "balance refreshed after buy")
+	t.check(main.coins == 50 and main.room_hud.coins_label.text == "50 xu", "balance refreshed after buy")
 	t.check(main.editor.session.enabled and main.editor.session.has_ghost(), "buy enters edit mode with a ghost")
 	t.check(str(main.editor.session.ghost.get("furnitureId", "")) == "plant_small_a", "ghost is the bought doormat")
 	# valid/invalid tint already used by the editor; ghost validation is present

@@ -33,6 +33,8 @@ class FloatingAsaScheduleMonitor(
     private val alarms: AlarmRepository,
     private val time: TimeEnvironment,
     private val onAppearance: (FloatingAsaAppearance) -> Unit,
+    /** AsaHome A1: same tick plus milliseconds until the appearance changes. */
+    private val onTimedAppearance: ((FloatingAsaAppearance, Long) -> Unit)? = null,
 ) {
     suspend fun run(userId: String) {
         combine(
@@ -44,7 +46,10 @@ class FloatingAsaScheduleMonitor(
         }.collectLatest { (rules, worn, alarmList) ->
             while (coroutineContext.isActive) {
                 val (appearance, untilChange) = resolve(rules, worn, alarmList)
-                withContext(Dispatchers.Main.immediate) { onAppearance(appearance) }
+                withContext(Dispatchers.Main.immediate) {
+                    onAppearance(appearance)
+                    onTimedAppearance?.invoke(appearance, untilChange)
+                }
                 delay(untilChange.coerceIn(1_000L, POLL_MILLIS))
             }
         }
@@ -56,6 +61,10 @@ class FloatingAsaScheduleMonitor(
      */
     suspend fun current(userId: String): FloatingAsaAppearance =
         resolve(schedule.observe(userId).first(), equipment.observeEquipment(userId).first(), alarms.observe().first()).first
+
+    /** AsaHome A1: the appearance now plus milliseconds until it changes (the block's time left). */
+    suspend fun currentWithRemaining(userId: String): Pair<FloatingAsaAppearance, Long> =
+        resolve(schedule.observe(userId).first(), equipment.observeEquipment(userId).first(), alarms.observe().first())
 
     private suspend fun resolve(
         rules: List<ScheduleInterval>,

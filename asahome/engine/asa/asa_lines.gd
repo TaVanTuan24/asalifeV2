@@ -97,6 +97,24 @@ const POOLS := {
 	],
 	"bond_up": [
 		["bond_up_1", "Mình thấy tụi mình thân hơn rồi đó.", "I feel like we're closer now."],
+		["bond_up_2", "Có bạn ở đây, nhà vui hẳn lên.", "With you here, home feels brighter."],
+	],
+	"block_done": [
+		["block_done_1", "Xong một chặng rồi! Vươn vai chút nào.", "One block done! Time for a stretch."],
+		["block_done_2", "Bạn làm tốt lắm, nghỉ tay xíu nhé.", "Great job, take a little break."],
+	],
+	"work_left": [
+		["work_left_1", "Mình làm cùng bạn nha, còn %d phút thôi.", "I'm working with you, only %d minutes left."],
+	],
+	"wish_card": [
+		["wish_card_1", "Nếu có món hợp ý, mình sẽ vui lắm.", "If you find something that fits, I'd be so happy."],
+	],
+	"diary_open": [
+		["diary_open_1", "Đừng đọc to nha, ngại lắm.", "Don't read it out loud, it's embarrassing."],
+		["diary_open_2", "Mình ghi lại những ngày bên bạn đó.", "I write down our days together."],
+	],
+	"streak": [
+		["streak_1", "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.", "We've met every day lately, I love it."],
 	],
 }
 

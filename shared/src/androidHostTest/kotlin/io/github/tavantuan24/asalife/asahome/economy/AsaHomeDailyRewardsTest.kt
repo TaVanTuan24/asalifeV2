@@ -12,6 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import io.github.tavantuan24.asalife.asahome.catalog.AsaHomeCatalog
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -110,6 +111,7 @@ class AsaHomeDailyRewardsTest {
             else -> null
         }
         val after = if (cat != null) {
+            fixture.epochMillis += 60_000L // a minute after arriving
             assertTrue(feature.furniture.grantFree(userId, "wish-test", mapOf(cat to 1L)))
             val state = feature.home.state(userId)!!
             val res = feature.furniture.applyLayoutRequest(
@@ -132,6 +134,17 @@ class AsaHomeDailyRewardsTest {
         val again = rewards.snapshot(userId).wishes.single { it.id == wish.id }
         assertTrue(again.done && !again.justDone)
         assertTrue(after.diary.first().lines.any { it.vi.startsWith("Điều ước thành sự thật") })
+    }
+
+    @Test
+    fun starterFurnishing_neverFulfilsAWishByItself() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = true) { userId }
+        feature.ensureReady()
+        assertTrue(feature.furniture.placements(userId, AsaHomeCatalog.STARTER_ROOM).isNotEmpty(), "starter room is furnished today")
+        val first = feature.dailyRewards!!.onEnter(userId)
+        assertTrue(first.wishes.filter { it.id.startsWith("add_") }.none { it.done }, "starter items placed before the visit do not count: ${first.wishes}")
+        assertEquals(AsaHomePrices.TASK_VISIT, first.coinsGranted)
     }
 
     @Test

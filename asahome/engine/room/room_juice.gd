@@ -24,7 +24,7 @@ var bounces := 0            # tests: number of place/move bounces started
 var last_new_ids: Array = []
 
 func _ready() -> void:
-	layer = 15
+	layer = 17
 	canvas = Node2D.new()
 	canvas.name = "JuiceCanvas"
 	add_child(canvas)

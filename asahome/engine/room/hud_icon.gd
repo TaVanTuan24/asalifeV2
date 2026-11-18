@@ -1,0 +1,110 @@
+## G6: small hand-painted-looking icons drawn procedurally (no new art files). Warm cream fills,
+## plum outline, a soft highlight stroke, matching the painted furniture palette (style B).
+class_name HudIcon
+extends Control
+
+const OUTLINE := Color(0.36, 0.24, 0.40)
+const CREAM := Color(1.0, 0.95, 0.88)
+const PINK := Color(0.98, 0.72, 0.78)
+const MINT := Color(0.70, 0.90, 0.80)
+const BUTTER := Color(1.0, 0.86, 0.52)
+const GOLD := Color(0.98, 0.76, 0.30)
+const LAV := Color(0.80, 0.72, 0.94)
+const WOOD := Color(0.86, 0.66, 0.48)
+const KINDS := ["home", "bag", "box", "brush", "book", "gift", "star", "jar", "heart", "coin", "dots"]
+
+var kind := "home"
+var glow := 0.0        # 0..1, pulsing halo when something is waiting (gift box)
+var dim := false
+var _t := 0.0
+
+static func make(p_kind: String, px := 40.0) -> HudIcon:
+	var i := HudIcon.new()
+	i.kind = p_kind
+	i.custom_minimum_size = Vector2(px, px)
+	i.size = Vector2(px, px)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return i
+
+func _process(delta: float) -> void:
+	if glow > 0.0:
+		_t += delta
+		queue_redraw()
+
+func _draw() -> void:
+	var s := minf(size.x, size.y)
+	var o := (size - Vector2(s, s)) * 0.5
+	var k := s / 40.0
+	draw_set_transform(o, 0.0, Vector2(k, k))
+	if glow > 0.0:
+		var a := 0.22 + 0.18 * sin(_t * 4.0)
+		draw_circle(Vector2(20, 20), 21.0, Color(1.0, 0.86, 0.45, a * glow))
+	var w := 2.4
+	match kind:
+		"home":
+			_poly([Vector2(6, 19), Vector2(20, 7), Vector2(34, 19), Vector2(31, 19), Vector2(31, 34), Vector2(9, 34), Vector2(9, 19)], CREAM, w)
+			_poly([Vector2(16, 34), Vector2(16, 25), Vector2(24, 25), Vector2(24, 34)], WOOD, w)
+			_poly([Vector2(4, 20), Vector2(20, 5), Vector2(36, 20), Vector2(33, 22), Vector2(20, 10), Vector2(7, 22)], PINK, w)
+		"bag":
+			_poly([Vector2(8, 15), Vector2(32, 15), Vector2(34, 35), Vector2(6, 35)], PINK, w)
+			draw_arc(Vector2(20, 15), 7.0, PI, TAU, 14, OUTLINE, w, true)
+			draw_line(Vector2(11, 20), Vector2(29, 20), Color(1, 1, 1, 0.55), 2.0, true)
+		"box":
+			_poly([Vector2(6, 15), Vector2(20, 9), Vector2(34, 15), Vector2(34, 31), Vector2(20, 37), Vector2(6, 31)], WOOD, w)
+			_poly([Vector2(6, 15), Vector2(20, 21), Vector2(34, 15), Vector2(20, 9)], Color(0.94, 0.78, 0.6), w)
+			draw_line(Vector2(20, 21), Vector2(20, 37), OUTLINE, w, true)
+		"brush":
+			_poly([Vector2(24, 6), Vector2(33, 15), Vector2(17, 27), Vector2(13, 23)], WOOD, w)
+			_poly([Vector2(13, 23), Vector2(17, 27), Vector2(12, 34), Vector2(5, 35), Vector2(6, 28)], MINT, w)
+		"book":
+			_poly([Vector2(5, 10), Vector2(19, 12), Vector2(19, 34), Vector2(5, 32)], CREAM, w)
+			_poly([Vector2(21, 12), Vector2(35, 10), Vector2(35, 32), Vector2(21, 34)], CREAM, w)
+			_poly([Vector2(19, 12), Vector2(21, 12), Vector2(21, 34), Vector2(19, 34)], PINK, w)
+			for y in [17.0, 22.0, 27.0]:
+				draw_line(Vector2(9, y), Vector2(16, y + 0.5), Color(OUTLINE, 0.45), 1.4, true)
+				draw_line(Vector2(24, y + 0.5), Vector2(31, y), Color(OUTLINE, 0.45), 1.4, true)
+		"gift":
+			_poly([Vector2(8, 18), Vector2(32, 18), Vector2(32, 35), Vector2(8, 35)], PINK, w)
+			_poly([Vector2(6, 13), Vector2(34, 13), Vector2(34, 19), Vector2(6, 19)], Color(1.0, 0.8, 0.84), w)
+			draw_rect(Rect2(18, 13, 4, 22), BUTTER)
+			draw_line(Vector2(18, 13), Vector2(18, 35), OUTLINE, 1.4, true)
+			draw_line(Vector2(22, 13), Vector2(22, 35), OUTLINE, 1.4, true)
+			_poly([Vector2(20, 13), Vector2(12, 6), Vector2(11, 12)], BUTTER, 1.8)
+			_poly([Vector2(20, 13), Vector2(28, 6), Vector2(29, 12)], BUTTER, 1.8)
+		"star":
+			var pts: Array = []
+			for i in 10:
+				var r := 16.0 if i % 2 == 0 else 7.0
+				var a := -PI / 2.0 + i * PI / 5.0
+				pts.append(Vector2(20, 21) + Vector2(cos(a), sin(a)) * r)
+			_poly(pts, BUTTER, w)
+		"jar":
+			_poly([Vector2(11, 9), Vector2(29, 9), Vector2(29, 13), Vector2(33, 18), Vector2(33, 32), Vector2(29, 36), Vector2(11, 36), Vector2(7, 32), Vector2(7, 18), Vector2(11, 13)], Color(0.86, 0.94, 0.98, 0.9), w)
+			draw_rect(Rect2(10, 6, 20, 5), WOOD)
+			draw_rect(Rect2(10, 6, 20, 5), OUTLINE, false, 1.6)
+			for c in [Vector2(15, 30), Vector2(24, 30), Vector2(19.5, 24), Vector2(27, 23)]:
+				draw_circle(c, 4.2, GOLD)
+				draw_arc(c, 4.2, 0, TAU, 12, OUTLINE, 1.2, true)
+			draw_line(Vector2(11, 17), Vector2(11, 28), Color(1, 1, 1, 0.7), 2.0, true)
+		"heart":
+			var hp: Array = []
+			for i in 24:
+				var t := TAU * i / 24.0
+				hp.append(Vector2(20, 20) + Vector2(16 * pow(sin(t), 3), -(13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))) * 0.95)
+			_poly(hp, PINK, w)
+		"coin":
+			draw_circle(Vector2(20, 20), 14.0, GOLD)
+			draw_arc(Vector2(20, 20), 14.0, 0, TAU, 24, OUTLINE, w, true)
+			draw_arc(Vector2(20, 20), 9.0, 0, TAU, 20, Color(OUTLINE, 0.5), 1.4, true)
+		_:
+			for x in [11.0, 20.0, 29.0]:
+				draw_circle(Vector2(x, 20), 3.4, OUTLINE)
+	if dim:
+		draw_rect(Rect2(0, 0, 40, 40), Color(1, 1, 1, 0.45))
+
+func _poly(pts: Array, fill: Color, w: float) -> void:
+	var p := PackedVector2Array(pts)
+	draw_colored_polygon(p, fill)
+	var closed := p.duplicate()
+	closed.append(p[0])
+	draw_polyline(closed, OUTLINE, w, true)

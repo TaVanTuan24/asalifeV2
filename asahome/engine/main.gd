@@ -32,6 +32,8 @@ var _crypto := Crypto.new()
 var editor: FurnitureEditor = null   # Agent 04, Room/EditorOverlay
 var entry_cover: EntryCover = null  # room-coloured cover until the first scene is drawn
 var room_hud: RoomHud = null         # back / shop / inventory / balance / debug FPS
+var room_companion: RoomCompanion = null   # P1: gift box, wishes, diary, bond reactions
+var _status_t := 0.0
 var home_sfx: HomeSfx = null
 var _pending_hud_toast := ""
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
@@ -93,6 +95,14 @@ func _ready() -> void:
 			room_hud.set_edit_mode(bool(p.get("enabled", false)))
 	)
 	add_child(room_hud)
+	room_companion = RoomCompanion.new()
+	room_companion.name = "RoomCompanion"
+	add_child(room_companion)
+	room_companion.setup(self)
+	room_companion.open_gift.connect(func(): send_event("event.ui", {"action": "OPEN_GIFT"}))
+	room_hud.gift_pressed.connect(func(): _open_companion("gift"))
+	room_hud.wish_pressed.connect(func(): _open_companion("wish"))
+	room_hud.diary_pressed.connect(func(): _open_companion("diary"))
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
 	room_hud.inventory_pressed.connect(toggle_inventory)
@@ -124,6 +134,8 @@ func _ready() -> void:
 	room_shadows.name = "RoomShadows"
 	room_shadows.setup(room)
 	room.scene_loaded.connect(func(_h, _r):
+		if room_hud != null:
+			room_hud.set_room_shape(room_screen_polygon())
 		if room_ambient != null:
 			room_ambient.room = room
 			room_ambient._rebuild_glows()
@@ -134,6 +146,8 @@ func _ready() -> void:
 		if room_shop != null and room != null:
 			room_shop.set_catalog(room.assets))
 	room.active_room_changed.connect(func(_id):
+		if room_hud != null:
+			room_hud.set_room_shape(room_screen_polygon())
 		if not _room_fade_ready:
 			_room_fade_ready = true
 			return
@@ -179,8 +193,11 @@ func handle_message(env: Dictionary) -> void:
 		"host.ping":
 			pass  # answered by BridgeClient
 		"host.presence":
+			_take_coins(p)
 			if room_hud != null:
 				room_hud.apply_presence(p)
+			if room_companion != null:
+				room_companion.apply_presence(p)
 		"host.hello":
 			entry_mark("hello_received")
 			hello = p
@@ -202,6 +219,9 @@ func handle_message(env: Dictionary) -> void:
 			var loc := str(p.get("locale", "vi"))
 			room_hud.set_locale(loc)
 			room_shop.set_locale(loc)
+			if room_companion != null:
+				room_companion.set_locale(loc)
+				room_companion.reduced_motion = reduced_motion
 			_take_coins(p)
 			host_hello.emit(p)
 		"scene.load":
@@ -248,6 +268,9 @@ func _on_scene_load(env: Dictionary) -> void:
 	room_hud.maybe_show_tips()
 	if env["payload"].has("presence"):
 		room_hud.apply_presence(env["payload"]["presence"])
+		if room_companion != null:
+			room_companion.apply_presence(env["payload"]["presence"], true)
+	_refresh_status()
 
 func _on_scene_patch(p: Dictionary) -> void:
 	var res := state.apply_patch(p)
@@ -284,6 +307,35 @@ func apply_screen_layout() -> void:
 	camera.inset_lt = layout.camera_inset_lt()
 	camera.inset_rb = layout.camera_inset_rb()
 	camera._refit()
+	room_hud.set_room_shape(room_screen_polygon())
+
+## Room floor + back walls in viewport coordinates at the current camera (HUD keeps clear of it).
+func room_screen_polygon() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if room == null or camera == null:
+		return out
+	var vs: Vector2 = camera.view_size()
+	for pt in Iso.floor_wall_polygon(room.size):
+		out.append((pt - camera.position) * camera.zoom.x + vs * 0.5)
+	return out
+
+func _open_companion(which: String) -> void:
+	if room_shop != null and room_shop.is_open():
+		room_shop.close()
+	if room_hud != null:
+		room_hud.close_style_panel()
+	room_companion.open_card(which)
+
+## A1: status chip countdown from AsaController.block_left_s (refreshed once a second).
+func _refresh_status() -> void:
+	if room_hud == null or room == null:
+		return
+	var ctl = room.asa_layer.get_node_or_null("AsaController")
+	if ctl == null:
+		return
+	var anim: String = ctl.asa.sheet_state() if ctl.asa != null else "idle"
+	room_hud.set_status(RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en")))
+	room_hud.set_time_left(ctl.block_minutes_left(), str(ctl.schedule_slot) == "WORK" and anim == "work")
 
 func _take_coins(p: Dictionary) -> void:
 	if p.has("coins"):
@@ -376,6 +428,10 @@ func _process(delta: float) -> void:
 	_frame_i += 1
 	_fps_frames += 1
 	_fps_t += delta
+	_status_t += delta
+	if _status_t >= 1.0:
+		_status_t = 0.0
+		_refresh_status()
 	if _fps_t >= 1.0:
 		_last_fps = _fps_frames
 		_fps_frames = 0

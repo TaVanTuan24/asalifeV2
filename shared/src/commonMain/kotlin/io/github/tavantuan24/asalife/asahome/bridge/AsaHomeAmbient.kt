@@ -22,6 +22,14 @@ object AsaHomeAmbient {
 
     fun normalizeHour(value: Int): Int = value.coerceIn(0, 23)
 
+    /** A1: whole minutes left in the current schedule block (rounded up), only within one day. */
+    fun minutesLeft(value: Int?): Int? = value?.takeIf { it in 1..MINUTES_PER_DAY }
+
+    /** Milliseconds until the appearance changes (FloatingAsaScheduleAppearance.millisUntilChange) to whole minutes. */
+    fun minutesFromMillis(millis: Long): Int? = minutesLeft(((millis + 59_999L) / 60_000L).toInt())
+
+    const val MINUTES_PER_DAY = 1440
+
     /** Device-clock lighting: dawn 5–6, day 7–16, dusk 17–18, night otherwise. */
     fun lighting(hour: Int): String = when (normalizeHour(hour)) {
         in 5..6 -> DAWN
