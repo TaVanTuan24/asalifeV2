@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.feature.quest
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DayProgress
@@ -85,6 +86,8 @@ class QuestsViewModel(
         val current = _state.value as? QuestsUiState.Content ?: return
         val id = userId ?: return
         if (current.quests.none { it.definition.id == questId && it.attempt.id == attemptId }) return
+        // Only a finished 25-minute session completes the focus task.
+        if (questId == FocusPolicy.QUEST_ID) return
         actionBusy = true
         busyQuestId = questId
         message = null

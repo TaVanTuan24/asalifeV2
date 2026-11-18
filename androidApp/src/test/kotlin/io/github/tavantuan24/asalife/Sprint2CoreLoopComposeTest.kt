@@ -110,11 +110,11 @@ class Sprint2CoreLoopComposeTest {
         composeRule.onNodeWithTag("tab_quests").performClick()
         waitForText("Bắt đầu ngày mới")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        waitForText("Hôm nay đã nhận 30/100 xu")
+        waitForText("Hôm nay đã nhận 30/140 xu")
         composeRule.onNodeWithTag("complete_start_day").performClick()
-        waitForText("Hôm nay đã nhận 50/100 xu")
+        waitForText("Hôm nay đã nhận 50/140 xu")
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
-        waitForText("Hôm nay đã nhận 100/100 xu")
+        waitForText("Hôm nay đã nhận 100/140 xu")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         composeRule.wp5Balance("Số dư: 150 xu")
         composeRule.wp5Buy("accessory_beret")
@@ -137,7 +137,7 @@ class Sprint2CoreLoopComposeTest {
             if (wakeEnabled) break
         }
         composeRule.onNodeWithTag("complete_wake").assertIsEnabled().performClick()
-        waitForText("Hôm nay đã nhận 30/100 xu")
+        waitForText("Hôm nay đã nhận 30/140 xu")
         composeRule.onNodeWithTag("tab_corner").performClick(); composeRule.onNodeWithTag("corner_shop").performClick()
         composeRule.wp5Balance("Số dư: 100 xu")
         composeRule.wp5Buy("decor_vase")

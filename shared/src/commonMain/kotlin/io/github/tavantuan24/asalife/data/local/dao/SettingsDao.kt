@@ -100,6 +100,15 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET nudgeFrequency = :frequency WHERE userId = :userId")
     suspend fun setNudgeFrequency(userId: String, frequency: String)
 
+    @Query("SELECT focusStartedAt, focusElapsedMs, focusRunning FROM app_settings WHERE userId = :userId")
+    fun observeFocus(userId: String): Flow<FocusRow?>
+
+    @Query("SELECT focusStartedAt, focusElapsedMs, focusRunning FROM app_settings WHERE userId = :userId")
+    suspend fun focus(userId: String): FocusRow?
+
+    @Query("UPDATE app_settings SET focusStartedAt = :startedAt, focusElapsedMs = :elapsedMs, focusRunning = :running WHERE userId = :userId")
+    suspend fun setFocus(userId: String, startedAt: Long?, elapsedMs: Long, running: Boolean)
+
     @Query("SELECT plannerSection FROM app_settings WHERE userId = :userId")
     fun observePlannerSection(userId: String): Flow<String?>
 
@@ -146,3 +155,9 @@ interface SettingsDao {
     )
     suspend fun setBubblePlacement(userId: String, size: String, xFraction: Double, yFraction: Double)
 }
+
+data class FocusRow(
+    val focusStartedAt: Long?,
+    val focusElapsedMs: Long,
+    val focusRunning: Boolean,
+)

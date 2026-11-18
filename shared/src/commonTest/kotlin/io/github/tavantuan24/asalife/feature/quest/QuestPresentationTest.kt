@@ -19,9 +19,9 @@ class QuestPresentationTest {
     @Test
     fun seededIds_showApprovedCopyWithoutChangingDefinitions() {
         val seeded = DailyQuestPolicy.seededQuests
-        assertEquals(listOf("wake", "start_day", "personal_goal"), seeded.map { it.id })
-        assertEquals(listOf("Thức dậy", "Bắt đầu ngày làm việc hoặc học tập", "Hoàn thành mục tiêu cá nhân"), seeded.map { it.title })
-        assertEquals(listOf(30L, 20L, 50L), seeded.map { it.rewardAmount })
+        assertEquals(listOf("wake", "start_day", "personal_goal", "focus"), seeded.map { it.id })
+        assertEquals(listOf("Thức dậy", "Bắt đầu ngày làm việc hoặc học tập", "Hoàn thành mục tiêu cá nhân", "Tập trung 25 phút"), seeded.map { it.title })
+        assertEquals(listOf(30L, 20L, 50L, 40L), seeded.map { it.rewardAmount })
         assertEquals(Res.string.wp3_quest_wake, questTitleResource("wake"))
         assertEquals(Res.string.wp3_quest_start_day, questTitleResource("start_day"))
         assertEquals(Res.string.wp3_quest_personal_goal, questTitleResource("personal_goal"))

@@ -38,6 +38,9 @@ import io.github.tavantuan24.asalife.nudge.AndroidNotificationConsent
 import io.github.tavantuan24.asalife.nudge.AndroidNudgeScheduler
 import io.github.tavantuan24.asalife.nudge.SecureNudgeRandom
 import io.github.tavantuan24.asalife.platform.NudgeScheduler
+import io.github.tavantuan24.asalife.feature.focus.FocusController
+import io.github.tavantuan24.asalife.focus.AndroidFocusScheduler
+import io.github.tavantuan24.asalife.platform.FocusScheduler
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayController
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
@@ -84,6 +87,7 @@ class AndroidAppContainer(
     queryContext: CoroutineContext = Dispatchers.IO,
     hub: FloatingAsaHub? = null,
     scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
+    focusScheduler: FocusScheduler = AndroidFocusScheduler(context.applicationContext),
     chatGatewayOverride: CompanionChatGateway? = null,
     deleteRemoteOverride: (suspend (String) -> Boolean)? = null,
     scheduleInterpreterOverride: ScheduleInterpreter? = null,
@@ -178,6 +182,13 @@ class AndroidAppContainer(
         random = SecureNudgeRandom(),
         now = { timeEnvironment.snapshot().instant.toEpochMilliseconds() },
     )
+    val focus = FocusController(
+        profiles = profileRepository,
+        settings = settingsRepository,
+        quests = questRepository,
+        time = timeEnvironment,
+        scheduler = focusScheduler,
+    )
     val characterRenderer = AndroidCharacterRendererFactory(context)
     val container: AppContainer = AppContainer(
         profileRepository = profileRepository,
@@ -220,6 +231,7 @@ class AndroidAppContainer(
         notificationConsent = consentMonitor,
         nudgeScheduler = nudgeScheduler,
         nudgeSettings = nudgeSettings,
+        focus = focus,
         scheduleRepository = RoomScheduleRepository(database, timeEnvironment),
         scheduleInterpreter = scheduleInterpreterOverride ?: HttpScheduleInterpreter(
             clientProvider = { chatClients.get() },

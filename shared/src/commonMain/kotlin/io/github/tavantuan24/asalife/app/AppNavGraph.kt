@@ -322,9 +322,20 @@ fun AppNavGraph(
                     dailyQuestsViewModel(container)
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val focusViewModel = container.focus?.let { controller ->
+                    viewModel(viewModelStoreOwner = owner, key = "focus") { io.github.tavantuan24.asalife.feature.focus.FocusViewModel(controller) }
+                }
+                val focusState = focusViewModel?.state?.collectAsStateWithLifecycle()?.value
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
                     AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
-                        QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry, onSaveGoal = viewModel::onSaveGoal)
+                        QuestsScreen(
+                            state = state,
+                            onComplete = viewModel::onComplete,
+                            onRetry = viewModel::retry,
+                            onSaveGoal = viewModel::onSaveGoal,
+                            focus = focusState,
+                            onFocus = { focusViewModel?.onAction(it) },
+                        )
                     }
                 }
             }

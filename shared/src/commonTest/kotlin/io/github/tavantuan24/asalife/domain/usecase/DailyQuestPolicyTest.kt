@@ -24,12 +24,12 @@ class DailyQuestPolicyTest {
     @Test
     fun seededQuests_havePrdRewardsAndOneClaimPerDay() {
         val quests = DailyQuestPolicy.seededQuests
-        assertEquals(listOf("wake", "start_day", "personal_goal"), quests.map { it.id })
-        assertEquals(listOf(30L, 20L, 50L), quests.map { it.rewardAmount })
-        assertEquals(listOf(1, 1, 1), quests.map { it.dailyLimit })
+        assertEquals(listOf("wake", "start_day", "personal_goal", "focus"), quests.map { it.id })
+        assertEquals(listOf(30L, 20L, 50L, 40L), quests.map { it.rewardAmount })
+        assertEquals(listOf(1, 1, 1, 1), quests.map { it.dailyLimit })
         assertTrue(quests.all { it.enabled })
-        assertEquals(100L, quests.sumOf { it.rewardAmount * it.dailyLimit })
-        assertEquals(DailyQuestPolicy.DAILY_REWARD_BUDGET, 100L)
+        assertEquals(140L, quests.sumOf { it.rewardAmount * it.dailyLimit })
+        assertEquals(DailyQuestPolicy.DAILY_REWARD_BUDGET, 140L)
         assertEquals(DailyQuestPolicy.FUTURE_FIVE_QUEST_DAILY_BUDGET, 240L)
         assertEquals(240L, 30L + 20L + 40L * 3 + 50L + 20L)
     }
