@@ -121,6 +121,14 @@ func sleep_offset() -> Vector2:
 		return Vector2.ZERO
 	return Vector2(_ix.get("sleepNudge", Vector2.ZERO))
 
+## Local point just above Asa's head (emote bubbles, juice sparkles). Feet at the origin.
+func head_point() -> Vector2:
+	if mode == Mode.POSE and str(_ix.get("pose", "")) == "SLEEP":
+		return Vector2(14, -44) + sleep_offset()
+	if mode == Mode.POSE and str(_ix.get("pose", "")) in ["SIT", "WORK"]:
+		return Vector2(0, -92) + sit_offset()
+	return Vector2(0, -118)
+
 ## True when [viewport_pos] hits Asa's body. Uses a tight torso box, not the 144 px cell
 ## (that cell is mostly padding and would swallow taps on neighbouring furniture).
 func hits(viewport_pos: Vector2) -> bool:

@@ -19,6 +19,12 @@ var _t := 0.0
 var _clocks: Array = []   # {node, furniture}
 var _shafts: Array = []
 var _curtains: Array = []
+var _plants: Array = []    # FurnitureNode, gentle skew sway (G2)
+var _steam: Array = []     # {node, furniture, cup}
+var _screens: Array = []   # {node, furniture} TV glow
+var _radios: Array = []    # {node, furniture} floating notes
+var on_state := {}         # placementId -> bool for TV / radio (session only)
+var ambient = null         # RoomAmbient (lamp toggles); set by main
 
 func setup(p_room: AsaRoom) -> void:
 	room = p_room
@@ -38,6 +44,12 @@ func _process(delta: float) -> void:
 	_t += delta
 	_sync_clocks()
 	_sync_curtains()
+	_sync_plants()
+	for arr in [_steam, _screens, _radios]:
+		for g in arr:
+			var gn: Node2D = g.get("node")
+			if is_instance_valid(gn):
+				gn.queue_redraw()
 	for s in _shafts:
 		var n: Node2D = s.get("node")
 		if is_instance_valid(n):
@@ -46,13 +58,34 @@ func _process(delta: float) -> void:
 func rebuild() -> void:
 	_clear(_clocks)
 	_clear(_shafts)
+	_clear(_steam)
+	_clear(_screens)
+	_clear(_radios)
+	for pn in _plants:
+		if is_instance_valid(pn):
+			pn.skew = 0.0
+	_plants.clear()
 	_curtains.clear()
 	if room == null:
 		return
+	var has_surface := {}
+	for n in room.placement_nodes():
+		if n is FurnitureNode and n.layer == "SURFACE":
+			has_surface[str(n.placement.get("parentId", ""))] = true
 	for n in room.placement_nodes():
 		if not (n is FurnitureNode):
 			continue
 		var fid := str(n.furniture_id)
+		if fid.begins_with("plant"):
+			_plants.append(n)
+		elif fid.begins_with("table_coffee") and not has_surface.has(str(n.placement_id)):
+			_attach_overlay(n, _steam, "TeaCup", true)
+		elif fid.begins_with("coffee_machine") or fid.begins_with("kitchen_stove"):
+			_attach_overlay(n, _steam, "Steam", false)
+		elif fid.begins_with("tv"):
+			_attach_overlay(n, _screens, "Screen", false)
+		elif fid.begins_with("radio"):
+			_attach_overlay(n, _radios, "Notes", false)
 		if fid.begins_with("clock"):
 			_attach_clock(n)
 		elif fid.begins_with("window"):
@@ -181,6 +214,152 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 		mid - side * 1.5, mid + side * 1.5,
 		tip + side * 2.4, tip - side * 2.4
 	]), pool)
+	# Dust motes drifting in the beam (G2); still with reduced motion.
+	for i in 9:
+		var k := fmod(i * 0.137 + (0.0 if reduced_motion else _t * 0.04), 1.0)
+		var w := sin(i * 2.3 + (0.0 if reduced_motion else _t * 0.6)) * (0.4 + k * 1.3)
+		var mp := origin.lerp(tip, k) + side * w + Vector2(0, -6.0 - 10.0 * sin(i * 1.1))
+		n.draw_circle(mp, 1.4 + (i % 3) * 0.5, Color(1, 0.98, 0.88, 0.55 * (1.0 - absf(k - 0.5))))
+
+## Tap on a placement (G2): returns {id, text, toggled?}; lamps / TV / radio toggle.
+func tap_placement(n: FurnitureNode) -> Dictionary:
+	if n == null:
+		return {}
+	var fid := str(n.furniture_id).to_lower()
+	var pid := str(n.placement_id)
+	var en := locale.begins_with("en")
+	if fid.begins_with("lamp"):
+		var now_on := true
+		if ambient != null and ambient.has_method("toggle_lamp"):
+			now_on = ambient.toggle_lamp(pid)
+		return _line("tap_lamp_on" if now_on else "tap_lamp_off", en, {"toggled": true, "on": now_on})
+	if fid.begins_with("tv") or fid.begins_with("radio"):
+		var on := not bool(on_state.get(pid, false))
+		on_state[pid] = on
+		var kind := "tv" if fid.begins_with("tv") else "radio"
+		return _line("tap_%s_%s" % [kind, "on" if on else "off"], en, {"toggled": true, "on": on})
+	if fid.begins_with("table_coffee") or fid.begins_with("coffee_machine"):
+		return _line("tap_tea", en)
+	if fid.begins_with("plant"):
+		return _line("tap_plant", en)
+	if fid.begins_with("books") or fid.begins_with("bookshelf"):
+		return _line("tap_books", en)
+	if fid.begins_with("teddy"):
+		return _line("tap_teddy", en)
+	var txt := tap(fid)
+	return {"id": "", "text": txt} if txt != "" else {}
+
+func _line(pool_name: String, en: bool, extra := {}) -> Dictionary:
+	var l := AsaLines.say(pool_name, en)
+	l.merge(extra, true)
+	return l
+
+func is_on(placement_id: String) -> bool:
+	return bool(on_state.get(placement_id, false))
+
+func _attach_overlay(furn: FurnitureNode, into: Array, kind: String, cup: bool) -> void:
+	var n := Node2D.new()
+	n.name = kind
+	n.z_as_relative = true
+	n.z_index = 0  # child draws after its furniture; never lifts above Asa / neighbours
+	furn.add_child(n)
+	var life := self
+	var host := furn
+	n.draw.connect(func():
+		life._draw_overlay(n, host, kind))
+	n.queue_redraw()
+	into.append({"node": n, "furniture": furn, "cup": cup})
+
+## Sprite-local top-centre of the furniture footprint (surface height from the manifest).
+func _top_center(furn: FurnitureNode, extra_up := 0.0) -> Vector2:
+	var c := Vector2(furn.tile_rect.get_center()) - Vector2(furn.pos)
+	return Iso.grid_to_local(c) - Vector2(0, furn.surface_height() + extra_up)
+
+func _draw_overlay(n: Node2D, furn: FurnitureNode, kind: String) -> void:
+	if not is_instance_valid(furn):
+		return
+	match kind:
+		"TeaCup":
+			var top := _top_center(furn) + Vector2(-4, 34)  # painted table top sits ~1 tile-half below surfaceHeightPx
+			# cream teacup with a pink rim on a saucer (procedural, not Asa art), ~2x tile detail scale
+			_ellipse(n, top + Vector2(0, 3), Vector2(17, 6.5), Color(0.55, 0.36, 0.30, 0.25))
+			_ellipse(n, top + Vector2(0, 1), Vector2(16, 6), Color(0.97, 0.91, 0.87))
+			n.draw_rect(Rect2(top + Vector2(-9, -14), Vector2(18, 14)), Color(1.0, 0.97, 0.94))
+			_ellipse(n, top, Vector2(9, 3.4), Color(1.0, 0.97, 0.94))
+			_ellipse(n, top + Vector2(0, -14), Vector2(9, 3.4), Color(0.92, 0.62, 0.66))
+			_ellipse(n, top + Vector2(0, -14), Vector2(7.4, 2.6), Color(0.66, 0.42, 0.30))
+			n.draw_arc(top + Vector2(10, -8), 4.4, -PI * 0.5, PI * 0.5, 10, Color(0.92, 0.62, 0.66), 2.4)
+			_draw_steam(n, top + Vector2(0, -18), 1.6)
+		"Steam":
+			_draw_steam(n, _top_center(furn, 18.0), 1.2)
+		"Screen":
+			if not is_on(str(furn.placement_id)):
+				return
+			var c := _sprite_center(furn, 0.18)
+			var f := 0.0 if reduced_motion else 0.18 * sin(_t * 9.0) + 0.10 * sin(_t * 23.0)
+			var add := Color(0.62, 0.82, 1.0, 0.34 + f * 0.4)
+			_ellipse(n, c, Vector2(26, 18), add)
+			_ellipse(n, c, Vector2(14, 10), Color(0.85, 0.94, 1.0, 0.30 + f * 0.3))
+			var floor_c := Iso.grid_to_local(Vector2(furn.tile_rect.get_center()) - Vector2(furn.pos) + Vector2(Iso.facing_vector(["E", "S", "W", "N"][furn.rotation_q])) * 0.9)
+			_ellipse(n, floor_c, Vector2(52, 22), Color(0.55, 0.75, 1.0, 0.14 + f * 0.15))
+		"Notes":
+			if not is_on(str(furn.placement_id)):
+				return
+			var base := _sprite_center(furn, 0.0) + Vector2(0, -30)
+			for i in 3:
+				var ph := fmod(_t * 0.45 + i / 3.0, 1.0) if not reduced_motion else i / 3.0
+				var p := base + Vector2(sin(ph * TAU + i) * 10.0 + i * 6.0 - 6.0, -ph * 46.0)
+				var a := 1.0 - ph
+				var col := Color(0.62, 0.40, 0.68, a)
+				n.draw_circle(p, 5.0, col)
+				n.draw_line(p + Vector2(4.4, 0), p + Vector2(4.4, -15), col, 2.4)
+				n.draw_line(p + Vector2(4.4, -15), p + Vector2(10, -12), col, 2.4)
+
+## Centre of the drawn sprite (from the manifest frame), raised by [up] x its height.
+func _sprite_center(furn: FurnitureNode, up := 0.0) -> Vector2:
+	if not furn.uses_sprite():
+		return _top_center(furn)
+	var reg: Rect2 = furn.frame["region"]
+	var tl: Vector2 = -furn.frame["anchor"]
+	return tl + reg.size * 0.5 - Vector2(0, reg.size.y * up)
+
+func _draw_steam(n: Node2D, at: Vector2, scale_k: float) -> void:
+	for i in 3:
+		var ph := fmod(_t * 0.35 + i / 3.0, 1.0) if not reduced_motion else (i + 0.5) / 3.0
+		var pts := PackedVector2Array()
+		for k in 7:
+			var y := -float(k) * 5.0 * scale_k - ph * 16.0 * scale_k
+			var x := sin(float(k) * 0.9 + _t * 2.0 + i * 2.0) * 3.0 * scale_k + (i - 1) * 4.5 * scale_k
+			pts.append(at + Vector2(x, y))
+		var a := 0.55 * (1.0 - ph)
+		n.draw_polyline(pts, Color(1, 1, 1, a), 2.2 * scale_k, true)
+
+func _ellipse(n: Node2D, c: Vector2, r: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 18:
+		var a := TAU * i / 18.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	n.draw_colored_polygon(pts, col)
+
+## Plants sway a little from their pot (skew keeps the pot planted). Frozen with reduced motion.
+func _sync_plants() -> void:
+	for i in _plants.size():
+		var n = _plants[i]
+		if n is FurnitureNode and is_instance_valid(n):
+			n.skew = 0.0 if reduced_motion else sin(_t * 1.3 + i * 1.7) * 0.035
+
+func plant_count() -> int:
+	return _plants.size()
+
+func overlay_count(kind: String) -> int:
+	match kind:
+		"steam":
+			return _steam.size()
+		"screen":
+			return _screens.size()
+		"radio":
+			return _radios.size()
+	return 0
 
 func _sync_curtains() -> void:
 	var sway := 0.0 if reduced_motion else sin(_t * 1.15) * 3.2

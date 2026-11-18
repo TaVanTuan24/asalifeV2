@@ -1,0 +1,141 @@
+## Asa's prewritten dialogue bank (A3 personality, offline only; user decision 18/11 09:33:
+## prewritten Vietnamese lines + offline Ami voice, no chat-server memory dialogue).
+## Every line has a stable id so a pre-rendered Ami voice clip can be attached later as
+## res://voice/<id>.ogg (A6). Missing clips are simply silent.
+##
+## Personality: loves plants and mint green, devours stories, a little scared of thunder,
+## drinks tea, notices small changes in the room, never scolds.
+class_name AsaLines
+extends RefCounted
+
+const VOICE_DIR := "res://voice/"
+
+## pool -> [[id, vi, en], ...]
+const POOLS := {
+	"new_item": [
+		["new_item_1", "Ôi, đồ mới! Mình thích quá.", "Ooh, something new! I love it."],
+		["new_item_2", "Phòng mình xinh thêm một chút rồi.", "The room got a little cuter."],
+		["new_item_3", "Cảm ơn bạn, để mình ngắm kỹ nào.", "Thank you! Let me take a good look."],
+	],
+	"new_PLANT": [
+		["new_plant_1", "Cây xanh! Mình sẽ tưới mỗi sáng.", "A plant! I'll water it every morning."],
+		["new_plant_2", "Màu lá này đúng gu mình luôn.", "This green is so my style."],
+	],
+	"new_SEATING": [
+		["new_seat_1", "Chỗ ngồi mới, mình thử ngay nhé.", "A new seat, I'll try it right away."],
+		["new_seat_2", "Ghế êm thế này đọc truyện là hết ý.", "Perfect seat for a long story."],
+	],
+	"new_LIGHT": [
+		["new_light_1", "Đèn ấm quá, tối nay phòng sẽ đẹp lắm.", "Such warm light, tonight will be lovely."],
+	],
+	"new_STORAGE": [
+		["new_storage_1", "Thêm chỗ cất sách rồi, vui ghê.", "More room for books, yay."],
+	],
+	"new_DECOR": [
+		["new_decor_1", "Món này dễ thương quá trời.", "This is way too cute."],
+	],
+	"new_RUG": [
+		["new_rug_1", "Thảm mềm ghê, mình muốn nằm lăn ra luôn.", "So soft, I want to roll around on it."],
+	],
+	"new_BED": [
+		["new_bed_1", "Giường mới! Tối nay chắc ngủ ngon lắm.", "A new bed! I'll sleep so well tonight."],
+	],
+	"new_TABLE": [
+		["new_table_1", "Có bàn rồi, đặt tách trà ở đây là xinh.", "A table! A teacup would look cute here."],
+	],
+	"new_ELECTRONICS": [
+		["new_elec_1", "Ồ, đồ công nghệ. Bạn chỉ mình dùng nhé.", "Ooh, gadgets. Show me how it works?"],
+	],
+	"rain": [
+		["rain_1", "Trời mưa rồi, ở trong nhà ấm thật.", "It's raining, so cozy inside."],
+		["rain_2", "Mưa thế này hợp đọc truyện ghê.", "Perfect rain for reading."],
+		["rain_3", "Mong là không có sấm… mình hơi sợ.", "Hope there's no thunder… I'm a bit scared."],
+	],
+	"morning": [
+		["morning_1", "Chào buổi sáng! Hôm nay mình cùng cố gắng nhé.", "Good morning! Let's do our best today."],
+		["morning_2", "Sáng rồi, pha trà thôi.", "Morning! Time for tea."],
+	],
+	"evening": [
+		["evening_1", "Hôm nay bạn vất vả rồi.", "You worked hard today."],
+		["evening_2", "Tối rồi, mình bật đèn cho ấm nha.", "It's evening, let me turn on the lamp."],
+	],
+	"tap_lamp_on": [["lamp_on_1", "Bật đèn lên, ấm hẳn.", "Lamp on, so warm."]],
+	"tap_lamp_off": [["lamp_off_1", "Tắt đèn cho dịu mắt nhé.", "Lights off, easy on the eyes."]],
+	"tap_radio_on": [["radio_on_1", "Nhạc nhẹ nào~", "A little music~"]],
+	"tap_radio_off": [["radio_off_1", "Yên tĩnh một chút cũng hay.", "A bit of quiet is nice too."]],
+	"tap_tv_on": [["tv_on_1", "Xem gì đây ta?", "What should we watch?"]],
+	"tap_tv_off": [["tv_off_1", "Thôi, nghỉ mắt chút.", "Okay, eyes need a rest."]],
+	"tap_tea": [["tea_1", "Trà còn nóng nè, thơm ghê.", "The tea is still warm, smells nice."]],
+	"tap_plant": [
+		["plant_1", "Cây xanh tươi quá.", "The plant looks happy."],
+		["plant_2", "Mình nói chuyện với cây mỗi ngày đó.", "I talk to the plants every day."],
+	],
+	"tap_books": [["books_1", "Chồng truyện này mình đọc ba lần rồi.", "I've read this pile three times."]],
+	"tap_teddy": [["teddy_1", "Gấu bông là bạn thân của mình.", "Teddy is my best buddy."]],
+	"tap_bed": [["bed_1", "Giường êm lắm, nhưng chưa tới giờ ngủ.", "Comfy bed, but it's not bedtime yet."]],
+	"life_done": [
+		["life_done_1", "Bạn xong %d việc rồi! Mình tự hào về bạn.", "You finished %d things! I'm proud of you."],
+		["life_done_2", "Hôm nay %d việc xong xuôi, giỏi quá.", "%d things done today, amazing."],
+	],
+	"welcome_back": [
+		["welcome_back_1", "Bạn về rồi! Mình nhớ bạn lắm.", "You're back! I missed you."],
+		["welcome_back_2", "Lâu rồi mới gặp, mình có quà cho bạn nè.", "Long time no see, I have a gift for you."],
+	],
+	"gift_box": [
+		["gift_box_1", "Có hộp quà nè, mở thử đi!", "There's a gift box, open it!"],
+	],
+	"gift_open": [
+		["gift_open_1", "Quà hôm nay đây, mong bạn thích.", "Here's today's gift, hope you like it."],
+		["gift_open_2", "Tèn ten! Bất ngờ chưa.", "Ta-da! Surprise!"],
+	],
+	"wish_new": [
+		["wish_new_1", "Mình có một điều ước nhỏ…", "I have a little wish…"],
+	],
+	"wish_done": [
+		["wish_done_1", "Điều ước thành sự thật rồi! Cảm ơn bạn nhiều.", "My wish came true! Thank you so much."],
+		["wish_done_2", "Đúng thứ mình mong luôn, mình ghi vào nhật ký nha.", "Just what I wanted, I'll write it in my diary."],
+	],
+	"bond_up": [
+		["bond_up_1", "Mình thấy tụi mình thân hơn rồi đó.", "I feel like we're closer now."],
+	],
+}
+
+static func pool(name: String) -> Array:
+	return POOLS.get(name, [])
+
+## Picks a line row [id, vi, en] from a pool (rng optional for determinism in tests).
+static func pick(name: String, rng: RandomNumberGenerator = null) -> Array:
+	var rows: Array = pool(name)
+	if rows.is_empty():
+		return []
+	var i := 0 if rng == null else rng.randi_range(0, rows.size() - 1)
+	return rows[i]
+
+static func text(row: Array, english := false) -> String:
+	if row.size() < 3:
+		return ""
+	return str(row[2] if english else row[1])
+
+static func say(name: String, english := false, rng: RandomNumberGenerator = null) -> Dictionary:
+	var row := pick(name, rng)
+	if row.is_empty():
+		return {}
+	return {"id": str(row[0]), "text": text(row, english)}
+
+static func voice_path(id: String) -> String:
+	return VOICE_DIR + id + ".ogg"
+
+static func has_voice(id: String) -> bool:
+	return id != "" and ResourceLoader.exists(voice_path(id))
+
+static func all_ids() -> Array:
+	var out := []
+	for k in POOLS:
+		for row in POOLS[k]:
+			out.append(str(row[0]))
+	return out
+
+## Pool for a newly placed furniture category (falls back to the generic pool).
+static func new_item_pool(category: String) -> String:
+	var k := "new_" + category.to_upper()
+	return k if POOLS.has(k) else "new_item"

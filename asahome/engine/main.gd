@@ -41,6 +41,8 @@ var layout_size_override := Vector2.ZERO  # tests / 20:9 review
 var room_ambient: RoomAmbient = null # day/night tint + lamp glow
 var room_life: RoomLife = null # clock hands, shafts, curtain, taps
 var room_surround: RoomSurround = null # sky + garden island around the room
+var room_juice: RoomJuice = null     # place / buy / reward feedback (G3)
+var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -110,15 +112,25 @@ func _ready() -> void:
 	room_life = RoomLife.new()
 	room_life.name = "RoomLife"
 	add_child(room_life)
+	room_life.ambient = room_ambient
 	room_life.setup(room)
 	room_surround = RoomSurround.new()
 	room_surround.setup(self)
+	room_juice = RoomJuice.new()
+	room_juice.name = "RoomJuice"
+	add_child(room_juice)
+	room_juice.setup(self)
+	room_shadows = RoomShadows.new()
+	room_shadows.name = "RoomShadows"
+	room_shadows.setup(room)
 	room.scene_loaded.connect(func(_h, _r):
 		if room_ambient != null:
 			room_ambient.room = room
 			room_ambient._rebuild_glows()
 		if room_life != null:
 			room_life.setup(room)
+		if room_shadows != null:
+			room_shadows.rebuild()
 		if room_shop != null and room != null:
 			room_shop.set_catalog(room.assets))
 	room.active_room_changed.connect(func(_id):
@@ -132,7 +144,9 @@ func _ready() -> void:
 		if room_ambient != null:
 			room_ambient._rebuild_glows()
 		if room_life != null:
-			room_life.rebuild())
+			room_life.rebuild()
+		if room_shadows != null:
+			room_shadows.rebuild())
 	room_hud.style_toggle_pressed.connect(func(): hide_asa_speech())
 	room_hud.outfit_pressed.connect(debug_cycle_outfit)
 	room_hud.coins_pressed.connect(debug_grant_coins)
@@ -177,6 +191,8 @@ func handle_message(env: Dictionary) -> void:
 				room_ambient.reduced_motion = reduced_motion
 			if room_fade != null:
 				room_fade.reduced_motion = reduced_motion
+			if room_juice != null:
+				room_juice.reduced_motion = reduced_motion
 			if room_surround != null:
 				room_surround.sync()
 			app_debug = bool(p.get("appDebug", false))

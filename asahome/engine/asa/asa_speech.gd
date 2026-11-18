@@ -43,9 +43,19 @@ func say(text: String, follow: Node2D = null) -> void:
 		return
 	_follow = follow
 	label.text = text
+	label.custom_minimum_size = Vector2(bubble_width(text), 0)
+	label.size = Vector2.ZERO
 	panel.visible = true
 	_t = HOLD
 	_place()
+
+## One line up to MAX_W, then wrap (fixes the one-word-per-line column).
+const MAX_W := 360.0
+func bubble_width(text: String) -> float:
+	var font := label.get_theme_font("font")
+	var fs := label.get_theme_font_size("font_size")
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else text.length() * 12.0
+	return clampf(ceilf(w) + 4.0, 80.0, MAX_W)
 
 func clear() -> void:
 	_t = 0.0
@@ -65,10 +75,12 @@ func _process(delta: float) -> void:
 func _place() -> void:
 	if _follow == null or not is_instance_valid(_follow):
 		return
-	var vp: Vector2 = _follow.get_global_transform_with_canvas().origin
+	var xf: Transform2D = _follow.get_global_transform_with_canvas()
+	var head: Vector2 = _follow.head_point() if _follow.has_method("head_point") else Vector2(0, -118)
+	var vp: Vector2 = xf * head
 	panel.reset_size()
 	var sz := panel.size
-	var pos := vp + Vector2(-sz.x * 0.5, -148.0)
+	var pos := vp + Vector2(-sz.x * 0.5, -sz.y - 34.0 * clampf(xf.get_scale().x, 0.3, 2.0))
 	var view := get_viewport().get_visible_rect().size
 	pos.x = clampf(pos.x, 8.0, maxf(8.0, view.x - sz.x - 8.0))
 	pos.y = clampf(pos.y, 8.0, maxf(8.0, view.y - sz.y - 8.0))

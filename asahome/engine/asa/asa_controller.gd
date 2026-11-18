@@ -20,6 +20,10 @@ var schedule_slot := ""               # FloatingAsaSlot wire name; empty = no ro
 var clock_hour := -1
 var locale := "vi"
 var speech: AsaSpeech = null
+var emote: AsaEmote = null
+var wish_open := false                # an open Asa wish (presence) shows "!" while she idles
+var _pending_notice := ""             # new item placed during edit mode; noticed on exit
+var last_line_id := ""                # AsaLines id of the last spoken line (voice hook / tests)
 var rng := RandomNumberGenerator.new()
 var clock := 0.0                      # simulation seconds (stops while paused)
 
@@ -65,6 +69,12 @@ func attach(sprites: AsaSpriteSet = null) -> void:
 	speech = AsaSpeech.new()
 	speech.name = "AsaSpeech"
 	add_child(speech)
+	emote = AsaEmote.new()
+	emote.name = "AsaEmote"
+	add_child(emote)
+	emote.asa = asa
+	emote.speech = speech
+	emote.reduced_motion = reduced_motion
 	main.asa_command.connect(handle_command)
 	main.lifecycle_changed.connect(_on_lifecycle)
 	main.host_hello.connect(_on_hello)
@@ -92,6 +102,8 @@ func tick(delta: float) -> void:
 	_tick_routine(delta)
 	_tick_idle(delta)
 	_flush_state()
+	if emote != null:
+		emote.set_ambient("" if edit_mode else AsaEmote.ambient_for(asa.sheet_state(), wish_open and asa.mode == AsaCharacter.Mode.IDLE))
 	if main != null and main.room_ambient != null:
 		main.room_ambient.set_sleeping(asa.sheet_state() == "sleep")
 
@@ -117,12 +129,15 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 	var furn = room.placement_nodes().filter(func(n): return n is FurnitureNode and str(n.placement_id) == placement_id)
 	var fid := str(furn[0].furniture_id) if not furn.is_empty() else ""
 	if main != null and main.room_life != null and fid != "":
-		var line: String = main.room_life.tap(fid, clock_hour)
+		var res: Dictionary = main.room_life.tap_placement(furn[0]) if main.room_life.has_method("tap_placement") else {}
+		var line: String = str(res.get("text", "")) if not res.is_empty() else main.room_life.tap(fid, clock_hour)
 		if line != "":
 			if main.room_hud != null:
 				main.room_hud.toast(line)
 			if main.home_sfx != null:
-				main.home_sfx.play("click")
+				main.home_sfx.play("toggle" if bool(res.get("toggled", false)) else "click")
+			if emote != null and bool(res.get("on", false)):
+				emote.pop("note" if fid.begins_with("radio") else "sparkle")
 			_swallow_tap = true
 
 func _on_tile_tapped(t: Vector2i, vp: Vector2) -> void:
@@ -200,6 +215,8 @@ func _on_lifecycle(s: String) -> void:
 func _on_hello(p: Dictionary) -> void:
 	reduced_motion = bool(p.get("reducedMotion", false))
 	asa.set_reduced_motion(reduced_motion)
+	if emote != null:
+		emote.reduced_motion = reduced_motion
 	locale = str(p.get("locale", "vi"))
 	if main != null and main.room_ambient != null:
 		main.room_ambient.reduced_motion = reduced_motion
@@ -215,6 +232,14 @@ func _on_edit_mode(p: Dictionary) -> void:
 		_clear_highlight()
 		if speech != null:
 			speech.clear()
+		if emote != null:
+			emote.clear()
+	elif _pending_notice != "":
+		var pid := _pending_notice
+		_pending_notice = ""
+		var n = room.placement_node(pid) if room != null else null
+		if n != null:
+			call_deferred("notice_new_item", n)
 
 # ---------------------------------------------------------------- idle behaviour
 
@@ -313,6 +338,8 @@ func _on_asa_tapped() -> void:
 	_user_override_t = USER_OVERRIDE
 	if asa != null:
 		asa.play_oneshot("react") or asa.play_oneshot("wave")
+	if emote != null:
+		emote.pop("heart")
 	if speech != null:
 		speech.say(_speech_line(), asa)
 	if main != null and main.home_sfx != null:
@@ -475,6 +502,43 @@ func _clear_highlight() -> void:
 
 # ---------------------------------------------------------------- events
 
+
+## A freshly placed item (RoomJuice): Asa turns toward it, pops an emote and says a
+## category line. During edit mode the reaction waits until the editor closes.
+func notice_new_item(node) -> void:
+	if node == null or not is_instance_valid(node) or asa == null:
+		return
+	if edit_mode:
+		_pending_notice = str(node.placement_id)
+		return
+	if paused:
+		return
+	if asa.mode != AsaCharacter.Mode.POSE:
+		var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+		if d.length() > 0.1:
+			asa._set_facing(AsaFacing.from_vector(d, asa.facing))
+		asa.play_oneshot("react") or asa.play_oneshot("wave")
+	if emote != null:
+		emote.pop("sparkle" if str(node.meta.get("category", "")) in ["DECOR", "LIGHT", "PLANT"] else "heart")
+	var cat := str(node.meta.get("category", node.def.get("category", "")))
+	say_pool(AsaLines.new_item_pool(cat))
+	_user_override_t = maxf(_user_override_t, 4.0)
+	_idle_t = 0.0
+
+## Speak a line from an AsaLines pool (speech bubble + optional Ami voice clip). Returns the id.
+func say_pool(pool_name: String, fmt: Array = []) -> String:
+	var line := AsaLines.say(pool_name, locale.begins_with("en"), rng)
+	if line.is_empty() or speech == null:
+		return ""
+	var text := str(line["text"])
+	if not fmt.is_empty() and "%" in text:
+		text = text % fmt
+	speech.say(text, asa)
+	last_line_id = str(line["id"])
+	if main != null and main.home_sfx != null:
+		if not main.home_sfx.play_voice(last_line_id):
+			main.home_sfx.play("speech")
+	return last_line_id
 
 func _on_state_changed(_anim: String, _facing: String, _tile: Vector2i) -> void:
 	_queue_state({})

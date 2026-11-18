@@ -7,6 +7,8 @@ var enabled := true
 var haptic_enabled := true
 var _player: AudioStreamPlayer
 var _streams := {}
+var _voice: AudioStreamPlayer
+var last_voice := ""
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
@@ -20,6 +22,13 @@ func _ready() -> void:
 	_streams["error"] = _pluck(196.0, 0.16, 0.36)
 	_streams["speech"] = _pluck(784.0, 0.08, 0.22)
 	_streams["tip"] = _chord([523.25, 784.0], 0.16, 0.24)
+	_streams["pop"] = _chord([698.46, 1046.5], 0.10, 0.30)
+	_streams["sparkle"] = _chord([1318.5, 1568.0, 2093.0], 0.24, 0.16)
+	_streams["toggle"] = _pluck(587.33, 0.07, 0.26)
+	_streams["gift"] = _chord([523.25, 659.25, 783.99, 1046.5], 0.42, 0.26)
+	_voice = AudioStreamPlayer.new()
+	_voice.name = "Voice"
+	add_child(_voice)
 
 func set_enabled(on: bool) -> void:
 	enabled = on
@@ -34,6 +43,19 @@ func play(kind: String, buzz_ms := 0) -> void:
 		_player.play()
 	if buzz_ms > 0:
 		haptic(buzz_ms)
+
+## Pre-rendered offline Ami voice clip for an AsaLines id (res://voice/<id>.ogg). Returns false
+## when sound is off or the clip is not shipped yet (callers then play the speech blip).
+func play_voice(line_id: String) -> bool:
+	if not enabled or line_id == "" or not AsaLines.has_voice(line_id):
+		return false
+	var st = load(AsaLines.voice_path(line_id))
+	if st == null or _voice == null:
+		return false
+	_voice.stream = st
+	_voice.play()
+	last_voice = line_id
+	return true
 
 func haptic(ms: int = 14) -> void:
 	if not enabled or not haptic_enabled or ms <= 0:

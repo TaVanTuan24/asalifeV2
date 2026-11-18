@@ -1,0 +1,189 @@
+## Emotion bubbles above Asa's head (A2, no new Asa art): procedural icons drawn in screen space
+## and scaled with the camera zoom. Kinds: zzz, note, heart, sweat, sparkle, wish ("!"), think ("?").
+## A looping "ambient" emote follows Asa's state (sleep -> zzz, work -> sweat, read -> sparkle,
+## sit -> note); a one-shot `pop(kind)` overrides it for ~1.6 s (tap -> heart, new item -> sparkle).
+## Reduced motion: icons still show (they carry meaning) but do not bob or float.
+class_name AsaEmote
+extends CanvasLayer
+
+const KINDS := ["zzz", "note", "heart", "sweat", "sparkle", "wish", "think"]
+const POP_TIME := 1.6
+const AMBIENT_ON := 2.2     # seconds visible
+const AMBIENT_OFF := 4.5    # seconds hidden between ambient emotes (zzz loops without gaps)
+const INK := Color(0.36, 0.24, 0.40, 1.0)
+
+var asa: AsaCharacter = null
+var speech: AsaSpeech = null   # when a bubble is showing, the emote sits at its top-right corner
+var reduced_motion := false
+var ambient := ""           # current state-driven emote ("" = none)
+var current := ""           # what is drawn right now
+var _pop := ""
+var _pop_t := 0.0
+var _amb_t := 0.0
+var _t := 0.0
+var canvas: Node2D
+
+func _ready() -> void:
+	layer = 13
+	canvas = Node2D.new()
+	canvas.name = "EmoteCanvas"
+	add_child(canvas)
+	canvas.draw.connect(_draw_emote)
+
+## Emote for Asa's state: sleep / work / read / sit; wish when a wish is open and she idles.
+static func ambient_for(state: String, wish_open := false) -> String:
+	match state:
+		"sleep":
+			return "zzz"
+		"work":
+			return "sweat"
+		"read":
+			return "sparkle"
+		"sit":
+			return "note"
+	return "wish" if wish_open else ""
+
+func set_ambient(kind: String) -> void:
+	if kind == ambient:
+		return
+	ambient = kind
+	_amb_t = 0.0
+
+func pop(kind: String) -> void:
+	if not kind in KINDS:
+		return
+	_pop = kind
+	_pop_t = POP_TIME
+
+func clear() -> void:
+	_pop = ""
+	_pop_t = 0.0
+	ambient = ""
+	current = ""
+	canvas.queue_redraw()
+
+func is_showing() -> bool:
+	return current != ""
+
+func tick(delta: float) -> void:
+	_t += delta
+	if _pop_t > 0.0:
+		_pop_t -= delta
+		if _pop_t <= 0.0:
+			_pop = ""
+	_amb_t += delta
+	var amb_vis := false
+	if ambient != "":
+		if ambient == "zzz":
+			amb_vis = true
+		else:
+			var cycle := AMBIENT_ON + AMBIENT_OFF
+			amb_vis = fmod(_amb_t, cycle) < AMBIENT_ON
+	current = _pop if _pop != "" else (ambient if amb_vis else "")
+	canvas.queue_redraw()
+
+func _process(delta: float) -> void:
+	tick(delta)
+
+func anchor_screen() -> Vector2:
+	if asa == null or not is_instance_valid(asa):
+		return Vector2(-1000, -1000)
+	var xf := asa.get_global_transform_with_canvas()
+	return xf * asa.head_point()
+
+func zoom() -> float:
+	if asa == null or not is_instance_valid(asa):
+		return 1.0
+	return clampf(asa.get_global_transform_with_canvas().get_scale().x, 0.25, 3.0)
+
+func _draw_emote() -> void:
+	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
+		return
+	var z := zoom() * 1.15
+	var bob := 0.0 if reduced_motion else sin(_t * 3.2) * 3.0
+	var base := anchor_screen() + Vector2(26.0 * z, -18.0 * z + bob)
+	if speech != null and speech.is_showing():
+		var r := speech.panel.get_global_rect()
+		base = Vector2(r.end.x + 6.0 * z, r.position.y + 34.0 * z + bob)
+	match current:
+		"zzz":
+			for i in 3:
+				var ph := fmod(_t * 0.6 + i / 3.0, 1.0) if not reduced_motion else (i / 3.0)
+				var p := base + Vector2(10.0 * i + ph * 10.0, -ph * 34.0 - i * 4.0) * z
+				var a := 1.0 - absf(ph - 0.5) * 1.4
+				_zee(p, (7.0 + i * 2.5) * z, Color(INK.r, INK.g, INK.b, clampf(a, 0.15, 1.0)))
+		"note":
+			_bubble(base, z)
+			_note(base + Vector2(0, -22) * z, z, Color(0.55, 0.36, 0.62))
+		"heart":
+			var s := 1.0 + (0.0 if reduced_motion else 0.12 * sin(_t * 9.0))
+			_bubble(base, z)
+			_heart(base + Vector2(0, -22) * z, 11.0 * z * s, Color(0.93, 0.42, 0.52))
+		"sweat":
+			_drop(base + Vector2(-6, -6) * z, z, Color(0.52, 0.74, 0.93))
+		"sparkle":
+			_bubble(base, z)
+			_star(base + Vector2(-4, -24) * z, 9.0 * z, Color(1.0, 0.80, 0.35))
+			_star(base + Vector2(9, -16) * z, 5.0 * z, Color(1.0, 0.88, 0.55))
+		"wish":
+			_bubble(base, z, Color(1.0, 0.96, 0.80))
+			_bang(base + Vector2(0, -22) * z, z, Color(0.92, 0.55, 0.25))
+		"think":
+			_bubble(base, z)
+			_question(base + Vector2(0, -22) * z, z)
+
+func _bubble(base: Vector2, z: float, fill := Color(1, 1, 1, 0.97)) -> void:
+	var c := base + Vector2(0, -22) * z
+	canvas.draw_circle(c, 19.0 * z, Color(INK.r, INK.g, INK.b, 0.55))
+	canvas.draw_circle(c, 17.0 * z, fill)
+	# tail dots toward Asa's head
+	canvas.draw_circle(base + Vector2(-12, 2) * z, 4.0 * z, fill)
+	canvas.draw_circle(base + Vector2(-19, 9) * z, 2.5 * z, fill)
+
+func _zee(p: Vector2, s: float, col: Color) -> void:
+	var pts := PackedVector2Array([p + Vector2(-s, -s), p + Vector2(s, -s), p + Vector2(-s, s), p + Vector2(s, s)])
+	var out := Color(1, 1, 1, col.a * 0.9)
+	canvas.draw_polyline(pts, out, maxf(s * 0.55, 2.0), true)
+	canvas.draw_polyline(pts, col, maxf(s * 0.28, 1.2), true)
+
+func _heart(c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 28:
+		var t := TAU * i / 28.0
+		var x := 16.0 * pow(sin(t), 3)
+		var y := -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
+		pts.append(c + Vector2(x, y) * (r / 16.0))
+	canvas.draw_colored_polygon(pts, col)
+
+func _note(c: Vector2, z: float, col: Color) -> void:
+	canvas.draw_circle(c + Vector2(-4, 6) * z, 5.0 * z, col)
+	canvas.draw_line(c + Vector2(0.5, 6) * z, c + Vector2(0.5, -10) * z, col, 2.4 * z)
+	canvas.draw_line(c + Vector2(0.5, -10) * z, c + Vector2(8, -6) * z, col, 2.4 * z)
+
+func _drop(c: Vector2, z: float, col: Color) -> void:
+	# teardrop: round bottom, pointed top (convex, so triangulation never fails)
+	var pts := PackedVector2Array()
+	pts.append(c + Vector2(0, -11) * z)
+	for i in 13:
+		var a := -PI * 0.15 + PI * 1.3 * i / 12.0
+		pts.append(c + Vector2(cos(a) * 6.0, sin(a) * 6.0 + 3.0) * z)
+	canvas.draw_colored_polygon(pts, col)
+	canvas.draw_circle(c + Vector2(-2, 4) * z, 1.6 * z, Color(1, 1, 1, 0.8))
+
+func _star(c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 8:
+		var a := TAU * i / 8.0 - PI / 2.0
+		var rr := r if i % 2 == 0 else r * 0.32
+		pts.append(c + Vector2.from_angle(a) * rr)
+	canvas.draw_colored_polygon(pts, col)
+
+func _bang(c: Vector2, z: float, col: Color) -> void:
+	canvas.draw_line(c + Vector2(0, -10) * z, c + Vector2(0, 3) * z, col, 4.0 * z)
+	canvas.draw_circle(c + Vector2(0, 9) * z, 2.4 * z, col)
+
+func _question(c: Vector2, z: float) -> void:
+	var col := Color(0.55, 0.42, 0.62)
+	canvas.draw_arc(c + Vector2(0, -4) * z, 6.0 * z, PI, TAU + PI * 0.5, 12, col, 3.0 * z)
+	canvas.draw_line(c + Vector2(0, 2) * z, c + Vector2(0, 5) * z, col, 3.0 * z)
+	canvas.draw_circle(c + Vector2(0, 10) * z, 2.0 * z, col)
