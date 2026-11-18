@@ -31,8 +31,10 @@ func run(t) -> void:
 	cam.view_override = Vector2(1600, 720)
 	cam._refit()
 	r = _room_rect(cam)
-	t.check(r.size.y <= 720 * 0.84 + 0.5 and absf(r.size.y / 720.0 - 0.84) < 0.005, "landscape: height-limited with 8%% margin")
-	t.check(r.get_center().distance_to(Vector2(800, 360)) < 0.5, "landscape: centred")
+	var ky := 1.0 - IsoCamera.LAND_MARGIN_TOP - IsoCamera.LAND_MARGIN_BOTTOM
+	t.check(absf(r.size.y / 720.0 - ky) < 0.005, "landscape (P2 fit): height-limited, %.0f%% of the height (was 84%%): %.3f" % [ky * 100.0, r.size.y / 720.0])
+	t.check(absf(r.position.y - 720.0 * IsoCamera.LAND_MARGIN_TOP) < 0.5, "landscape: top margin kept for the coin jar row")
+	t.check(r.get_center().x > 800.0 and r.end.x <= 1600.0 * (1.0 - IsoCamera.LAND_MARGIN_X) + 0.5, "landscape: room right of centre, inside the margin")
 
 	# big room still fully visible
 	cam.view_override = vs

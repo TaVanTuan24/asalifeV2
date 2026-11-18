@@ -7,7 +7,13 @@ const SLOP_PX := 14.0
 const MIN_ZOOM_FACTOR := 0.75   # relative to fit zoom
 const MAX_ZOOM_FACTOR := 3.0
 const SMOOTH := 14.0
-const FIT_MARGIN := 0.08        # fraction of the viewport kept free on each side at fit zoom
+const FIT_MARGIN := 0.08        # portrait: fraction of the free area kept free on each side at fit zoom
+## Landscape (P2 fit, POCO F5 20:9): the room is height limited, so the margins shrink and the room sits
+## right of centre, leaving the top-left corner to the coin jar / chips and the bottom right to the dock.
+const LAND_MARGIN_X := 0.02
+const LAND_MARGIN_TOP := 0.045
+const LAND_MARGIN_BOTTOM := 0.015
+const LAND_RIGHT_BIAS := 0.8    # where the room sits in the spare width (0 = left, 0.5 = centre, 1 = right)
 const PORTRAIT_DROP := 0.06     # portrait: room centre sits this fraction of the height below the middle
 
 var room: Node = null           # AsaRoom
@@ -50,7 +56,7 @@ func fit_to(p_bounds: Rect2) -> void:
 ## Default view: whole room visible in the free area with FIT_MARGIN, centred there (a bit low in portrait).
 func reset_view() -> void:
 	auto_fit = true
-	fit_zoom = compute_fit_zoom(free_rect().size, bounds)
+	fit_zoom = compute_fit_zoom(free_rect().size, bounds, _landscape())
 	target_zoom = fit_zoom
 	target_pos = home_pos(fit_zoom)
 	_snap()
@@ -63,11 +69,30 @@ func free_rect() -> Rect2:
 	var sz := (vs - inset_lt - inset_rb).max(Vector2(64, 64))
 	return Rect2(inset_lt, sz)
 
-static func compute_fit_zoom(vs: Vector2, b: Rect2) -> float:
+## Margin fractions of the free area at fit zoom: [left/top, right/bottom].
+static func margins_for(view: Vector2) -> Array:
+	if view.x >= view.y:
+		return [Vector2(LAND_MARGIN_X, LAND_MARGIN_TOP), Vector2(LAND_MARGIN_X, LAND_MARGIN_BOTTOM)]
+	return [Vector2(FIT_MARGIN, FIT_MARGIN), Vector2(FIT_MARGIN, FIT_MARGIN)]
+
+func margins() -> Array:
+	return margins_for(view_size())
+
+## Part of the free area the fitted room may use (free area minus the fit margins).
+func fit_rect() -> Rect2:
+	var fr := free_rect()
+	var m := margins()
+	var lt: Vector2 = fr.size * (m[0] as Vector2)
+	var rb: Vector2 = fr.size * (m[1] as Vector2)
+	return Rect2(fr.position + lt, fr.size - lt - rb)
+
+static func compute_fit_zoom(vs: Vector2, b: Rect2, landscape := false) -> float:
 	if b.size.x <= 0.0 or b.size.y <= 0.0:
 		return 1.0
-	var k := 1.0 - 2.0 * FIT_MARGIN
-	return minf(vs.x * k / b.size.x, vs.y * k / b.size.y)
+	var m := margins_for(Vector2(2, 1) if landscape else Vector2(1, 2))
+	var kx := 1.0 - (m[0] as Vector2).x - (m[1] as Vector2).x
+	var ky := 1.0 - (m[0] as Vector2).y - (m[1] as Vector2).y
+	return minf(vs.x * kx / b.size.x, vs.y * ky / b.size.y)
 
 ## Camera centre that puts the room centre at the centre of the free area (portrait: a bit lower,
 ## leaving room for the top HUD row).
@@ -75,7 +100,12 @@ func home_pos(z: float) -> Vector2:
 	var vs := view_size()
 	var fr := free_rect()
 	var screen_c := fr.get_center()
-	if vs.y > vs.x:
+	if _landscape():
+		var inner := fit_rect()
+		var room_sz := bounds.size * z
+		var spare := (inner.size - room_sz).max(Vector2.ZERO)
+		screen_c = inner.position + Vector2(spare.x * LAND_RIGHT_BIAS, spare.y * 0.5) + room_sz * 0.5
+	elif vs.y > vs.x:
 		var room_h := bounds.size.y * z
 		screen_c.y += minf(fr.size.y * PORTRAIT_DROP, maxf(0.0, (fr.size.y - room_h) * 0.5 - fr.size.y * FIT_MARGIN))
 	return bounds.get_center() - (screen_c - vs * 0.5) / z
@@ -84,9 +114,13 @@ func _refit() -> void:
 	if auto_fit:
 		reset_view()
 		return
-	fit_zoom = compute_fit_zoom(free_rect().size, bounds)
+	fit_zoom = compute_fit_zoom(free_rect().size, bounds, _landscape())
 	target_zoom = clampf(target_zoom, min_zoom(), max_zoom())
 	target_pos = clamp_pos(target_pos, target_zoom)
+
+func _landscape() -> bool:
+	var vs := view_size()
+	return vs.x >= vs.y
 
 func min_zoom() -> float: return fit_zoom * MIN_ZOOM_FACTOR
 func max_zoom() -> float: return fit_zoom * MAX_ZOOM_FACTOR
@@ -96,10 +130,10 @@ func max_zoom() -> float: return fit_zoom * MAX_ZOOM_FACTOR
 func clamp_pos(p: Vector2, z: float) -> Vector2:
 	var vs := view_size()
 	var fr := free_rect()
-	var m := fr.size * FIT_MARGIN
+	var inner := fit_rect()
 	var r := bounds
-	var lo := r.position + (vs * 0.5 - fr.position - m) / z
-	var hi := r.end - (fr.end - m - vs * 0.5) / z
+	var lo := r.position + (vs * 0.5 - inner.position) / z
+	var hi := r.end - (inner.end - vs * 0.5) / z
 	var home := home_pos(z)
 	var out := p
 	out.x = home.x if lo.x > hi.x else clampf(p.x, lo.x, hi.x)
