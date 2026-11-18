@@ -54,4 +54,6 @@ data class AppSettingsEntity(
     val chatConsentVersion: Int = 0,
     @ColumnInfo(defaultValue = "0")
     val chatShareProfile: Boolean = false,
+    @ColumnInfo(defaultValue = "''")
+    val personalGoal: String = "",
 )

@@ -128,6 +128,21 @@ class QuestsViewModel(
         }
     }
 
+    fun onSaveGoal(text: String) {
+        val id = userId ?: return
+        viewModelScope.launch {
+            try {
+                questRepository.setPersonalGoal(id, text)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                message = QuestMessages.ACTION_ERROR
+                actionErrorQuestId = null
+                publish()
+            }
+        }
+    }
+
     private fun loadProfile() {
         profileJob?.cancel()
         _state.value = QuestsUiState.Loading

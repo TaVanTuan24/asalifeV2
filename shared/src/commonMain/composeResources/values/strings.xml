@@ -352,6 +352,14 @@
     <string name="wp3_quest_wake_hint">Đánh dấu khi bạn đã thức dậy.</string>
     <string name="wp3_quest_start_day_hint">Bắt đầu một chút cũng được.</string>
     <string name="wp3_quest_personal_goal_hint">Một mục tiêu do bạn tự chọn.</string>
+    <string name="goal_custom_hint">Mục tiêu bạn tự đặt.</string>
+    <string name="goal_set">Đặt mục tiêu</string>
+    <string name="goal_change">Đổi mục tiêu</string>
+    <string name="goal_editor_title">Mục tiêu của bạn</string>
+    <string name="goal_editor_label">Ví dụ: Đọc 20 trang sách</string>
+    <string name="goal_editor_help">Để trống để dùng tên chung. Mục tiêu không được gửi khi trò chuyện với Asa.</string>
+    <string name="goal_editor_save">Lưu</string>
+    <string name="goal_editor_cancel">Huỷ</string>
     <string name="wp3_reward">+%1$s xu</string>
     <string name="wp3_saving">Đang lưu…</string>
     <string name="wp3_awarded">Xong rồi · +%1$s xu</string>

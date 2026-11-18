@@ -11,6 +11,9 @@ interface QuestRepository {
 
     fun observeDay(userId: String, date: LocalDate): Flow<List<DailyQuest>>
 
+    /** Stores [PersonalGoal.normalize]d text; blank restores the generic title. */
+    suspend fun setPersonalGoal(userId: String, goal: String) = Unit
+
     suspend fun complete(
         userId: String,
         questId: String,

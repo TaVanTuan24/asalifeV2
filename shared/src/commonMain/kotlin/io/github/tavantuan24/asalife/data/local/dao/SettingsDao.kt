@@ -97,6 +97,12 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET plannerSection = :section WHERE userId = :userId")
     suspend fun setPlannerSection(userId: String, section: String): Int
 
+    @Query("SELECT personalGoal FROM app_settings WHERE userId = :userId")
+    fun observePersonalGoal(userId: String): Flow<String?>
+
+    @Query("UPDATE app_settings SET personalGoal = :goal WHERE userId = :userId")
+    suspend fun setPersonalGoal(userId: String, goal: String): Int
+
     @Query("SELECT scheduleView FROM app_settings WHERE userId = :userId")
     fun observeScheduleView(userId: String): Flow<String?>
 
