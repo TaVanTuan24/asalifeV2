@@ -712,7 +712,7 @@
     <string name="alarm_trial">Thử báo thức sau 2 phút</string>
     <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="schedule_grid_draft">bản nháp</string>
-    <string name="schedule_ai_fill">AI điền lịch</string>
+    <string name="schedule_add_fab">Thêm lịch</string>
     <string name="focus_quest_title">Tập trung 25 phút</string>
     <string name="focus_quest_hint">Bắt đầu rồi úp máy xuống. Tắt màn hình vẫn tính giờ.</string>
     <string name="focus_start">Bắt đầu 25 phút</string>

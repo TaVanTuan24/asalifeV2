@@ -47,11 +47,14 @@ import io.github.tavantuan24.asalife.resources.schedule_grid_draft
 import org.jetbrains.compose.resources.stringResource
 
 internal val GridHourHeight = 56.dp
-private val GridTimeColumn = 40.dp
+private val GridTimeColumn = 32.dp
 private val GridMinTouch = 48.dp
 private const val GRID_HOURS = (TEMPLATE_END_MINUTE - TEMPLATE_START_MINUTE) / 60
 
 private fun minutesToDp(minutes: Int): Dp = GridHourHeight * minutes / 60
+
+/** One label line per ~18 minutes of block height (56dp per hour, ~16dp per labelSmall line). */
+internal fun gridTitleLines(durationMinutes: Int): Int = (durationMinutes / 18).coerceIn(1, 6)
 
 @Composable
 fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier) {
@@ -178,26 +181,16 @@ private fun GridBlockView(block: GridBlock, onClick: () -> Unit, modifier: Modif
                         )
                     }
                 }
-                .padding(horizontal = 3.dp, vertical = 2.dp),
+                .padding(horizontal = 2.dp, vertical = 2.dp),
         ) {
-            Column {
-                Text(
-                    text = (if (block.ambiguous) "? " else "") + block.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.content,
-                    maxLines = if (duration >= 45) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (duration >= 45) {
-                    Text(
-                        text = formatMinute(block.startMinute),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            // Seven narrow columns: name only, as many lines as the block is tall. TalkBack still reads the times.
+            Text(
+                text = (if (block.ambiguous) "? " else "") + block.title,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.content,
+                maxLines = gridTitleLines(duration),
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

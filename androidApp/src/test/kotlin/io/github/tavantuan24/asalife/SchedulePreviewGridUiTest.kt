@@ -68,11 +68,11 @@ class SchedulePreviewGridUiTest {
     }
 
     @Test
-    fun saturdayDraft_staysInRowList_andCanStillBeSaved() {
+    fun saturdayDraft_showsOnGrid_andCanStillBeSaved() {
         val saturday = ScheduleInterval("", "Bơi", ScheduleCategory.HEALTH, ScheduleWeekday.SATURDAY.bit, 9 * 60, 10 * 60)
         show(state.copy(preview = state.preview!!.copy(events = state.preview!!.events + saturday)))
         composeRule.onNodeWithTag("schedule_draft_0_MONDAY").assertExists()
-        assertTrue(composeRule.onAllNodesWithTag("schedule_draft_2_SATURDAY").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("schedule_draft_2_SATURDAY").assertExists()
         composeRule.onNodeWithTag("schedule_preview_2").assertExists()
         composeRule.onNodeWithTag("schedule_confirm_add").assertIsEnabled()
     }
