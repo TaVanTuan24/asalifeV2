@@ -50,6 +50,12 @@ class FocusController(
         null
     }
 
+    /** Sets the end alarm again for a running session, e.g. after a reboot or a clock change. */
+    suspend fun reschedule() = lock.withLock {
+        val session = settings.focusSession(profiles.initialize().id)
+        if (session?.running == true) scheduler.schedule(FocusPolicy.remaining(session, now())) else scheduler.cancel()
+    }
+
     /** True when this call finished a session. The reward is claimed for today, at most once. */
     suspend fun settle(): Boolean = lock.withLock {
         val userId = profiles.initialize().id
