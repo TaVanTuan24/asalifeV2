@@ -93,7 +93,7 @@ class AlarmNotifier(private val context: Context) {
             .setContentIntent(content)
         // With the tap challenge the stop lives only on the ringing screen.
         if (dismissAction) builder.addAction(0, "Tắt báo thức", dismiss)
-        if (silent) builder.setSilent(true)
+        // No setSilent(): SystemUI suppresses the full-screen ring screen for it. CHANNEL_ALARM has no sound, the app plays its own.
         if (fullScreen) builder.setFullScreenIntent(content, true)
         if (snoozeAllowed) {
             builder.addAction(0, "Báo lại 5 phút", serviceIntent(AlarmIntents.ACTION_SNOOZE, alarmId, scheduledAt, 2))
