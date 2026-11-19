@@ -67,6 +67,18 @@ class DirectBootPlannerTest {
         assertFalse(unchanged.alarms.single().enabled.not())
     }
 
+    @Test
+    fun challengeFlag_roundTrips_andOldRowsReadAsOneTapStop() {
+        val withChallenge = DirectBootSchedule(listOf(alarm().copy(dismissChallenge = true)), emptyList())
+        assertTrue(DirectBootCodec.decode(DirectBootCodec.encode(withChallenge)).alarms.single().dismissChallenge)
+        // A file written before the challenge existed has no 14th field.
+        val legacy = DirectBootCodec.encode(DirectBootSchedule(listOf(alarm()), emptyList()))
+            .lines().joinToString("\n") { if (it.startsWith("A|")) it.substringBeforeLast('|') else it }
+        val decoded = DirectBootCodec.decode(legacy).alarms.single()
+        assertFalse(decoded.dismissChallenge)
+        assertEquals(alarm().snoozeCount, decoded.snoozeCount)
+    }
+
     private fun alarm() = DirectBootAlarm(
         id = "alarm-1",
         label = "Báo thức",

@@ -92,7 +92,7 @@ class Migration12To13Test {
         assertEquals(true, migrated.settingsDao().find("skip")?.profileIncomplete)
         assertEquals(false, migrated.settingsDao().find("done")?.profileIncomplete)
         assertEquals("DARK", migrated.settingsDao().find("skip")?.themeChoice)
-        assertEquals(18L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(19L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -127,7 +127,14 @@ class Migration12To13Test {
         val after = snapshot(file)
         // Reopening seeds the focus task (added after v13); every other row is unchanged.
         val focusRow = "focus|Tập trung 25 phút|FOCUS|40|1|1"
-        assertEquals(before.minus("app_settings"), after.minus("app_settings").mapValues { (table, rows) -> if (table == "quest_definitions") rows - focusRow else rows })
+        assertEquals(before.minus("app_settings"), after.minus("app_settings").mapValues { (table, rows) ->
+            when (table) {
+                "quest_definitions" -> rows - focusRow
+                // v19 adds alarms.dismissChallenge = 0 at the end of each row.
+                "alarms" -> rows.map { it.removeSuffix("|0") }
+                else -> rows
+            }
+        })
         assertTrue(focusRow in after.getValue("quest_definitions"))
         val settingsBefore = before.getValue("app_settings").single()
         val settingsAfter = after.getValue("app_settings").single()
@@ -181,7 +188,7 @@ class Migration12To13Test {
         assertEquals(false, profile.nameProvided)
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM user_profiles") })
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM wallet_transactions WHERE type = 'GIFT'") })
-        assertEquals(18L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(19L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
         legacy.close()
     }
 
@@ -226,7 +233,7 @@ class Migration12To13Test {
         assertEquals(before, snapshot(file))
         raw(file) { it.execSQL("DROP TRIGGER wp2_abort_welcome") }
         val recovered = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), file, Dispatchers.IO, fixture.time)
-        assertEquals(18L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(19L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         assertEquals(true, recovered.settingsDao().onboardingComplete("lan"))
         assertEquals("Lan", recovered.profileDao().findProfile()?.displayName)
         assertEquals(21, recovered.profileDao().findProfile()?.ageYears)

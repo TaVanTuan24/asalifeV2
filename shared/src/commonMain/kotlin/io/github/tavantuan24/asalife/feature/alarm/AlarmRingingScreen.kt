@@ -1,6 +1,16 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -29,6 +39,7 @@ import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.alarm_challenge_tap
 import io.github.tavantuan24.asalife.resources.alarms_dismiss
 import io.github.tavantuan24.asalife.resources.alarms_snooze
 import io.github.tavantuan24.asalife.resources.alarms_snooze_count
@@ -89,11 +100,15 @@ fun AlarmRingingScreen(
                     softWrap = false,
                     overflow = TextOverflow.Visible,
                 )
-                AsaPrimaryButton(
-                    label = stringResource(Res.string.alarms_dismiss),
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).testTag("dismiss_alarm"),
-                )
+                if (state.challengeTaps > 0) {
+                    ChallengeStop(state.challengeTaps, onDismiss)
+                } else {
+                    AsaPrimaryButton(
+                        label = stringResource(Res.string.alarms_dismiss),
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).testTag("dismiss_alarm"),
+                    )
+                }
                 if (state.snoozeAllowed) {
                     AsaSecondaryButton(
                         label = stringResource(Res.string.alarms_snooze),
@@ -110,5 +125,42 @@ fun AlarmRingingScreen(
                 )
             }
         }
+    }
+}
+
+/** One big button: each tap on Asa counts, the last one stops the alarm. */
+@Composable
+private fun ChallengeStop(taps: Int, onDismiss: () -> Unit) {
+    var left by rememberSaveable(taps) { mutableIntStateOf(taps) }
+    val label = stringResource(Res.string.alarm_challenge_tap, left.toString())
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Wp4Layout.stopMinHeight)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClickLabel = label) {
+                left -= 1
+                if (left <= 0) onDismiss()
+            }
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(12.dp)
+            .testTag("challenge_stop"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AsaCharacter(
+            expression = AsaExpression.HAPPY,
+            modifier = Modifier.size(56.dp),
+            contentDescription = "",
+            motionAllowed = false,
+            decorative = true,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.testTag("challenge_left"),
+        )
     }
 }

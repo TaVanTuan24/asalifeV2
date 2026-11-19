@@ -22,6 +22,7 @@ data class RingStart(
     val showLabel: Boolean,
     val snoozeAllowed: Boolean,
     val waitMillis: Long,
+    val dismissChallenge: Boolean = false,
 )
 
 fun Context.deviceUserUnlocked(): Boolean =
@@ -72,7 +73,8 @@ object AlarmActions {
             scheduler.scheduleTimeout(alarmId, timeoutAt.toEpochMilliseconds(), scheduledAt)
             val zone = container.timeEnvironment.snapshot().zone
             val local = origin.toLocalDateTime(zone)
-            val label = repository.find(alarmId)?.label ?: GENERIC_TITLE
+            val alarm = repository.find(alarmId)
+            val label = alarm?.label ?: GENERIC_TITLE
             val wait = (timeoutAt - container.timeEnvironment.snapshot().instant).inWholeMilliseconds
             RingStart(
                 label = label,
@@ -80,6 +82,7 @@ object AlarmActions {
                 showLabel = true,
                 snoozeAllowed = AlarmSessionStateMachine.canSnooze(session),
                 waitMillis = wait.coerceAtLeast(0L),
+                dismissChallenge = alarm?.dismissChallenge == true,
             )
         }
     }

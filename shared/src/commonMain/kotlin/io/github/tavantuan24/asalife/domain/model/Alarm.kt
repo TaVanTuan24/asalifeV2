@@ -16,6 +16,8 @@ data class Alarm(
     val createdAt: Instant,
     val createdOrEditedAt: Instant,
     val scheduledTriggerAt: Instant?,
+    /** Stop needs three taps on Asa; the ringing notice has no stop action. */
+    val dismissChallenge: Boolean = false,
 ) {
     fun toRule(): AlarmRule = AlarmRule(
         id = id,
@@ -34,6 +36,7 @@ data class AlarmDraft(
     val minute: Int = 0,
     val weekdays: Int = 0,
     val enabled: Boolean = true,
+    val dismissChallenge: Boolean = false,
 )
 
 sealed interface SaveAlarmResult {

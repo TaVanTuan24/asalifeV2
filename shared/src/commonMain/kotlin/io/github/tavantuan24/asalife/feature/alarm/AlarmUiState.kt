@@ -45,6 +45,7 @@ data class AlarmsUiState(
     val baselineMinute: String = "00",
     val baselineLabel: String = "",
     val baselineMask: Int = 0,
+    val baselineChallenge: Boolean = false,
 )
 
 enum class AlarmConsentOrigin { List, Editor }
@@ -56,4 +57,6 @@ data class RingingUiState(
     val snoozeCount: Int,
     val snoozeAllowed: Boolean,
     val empty: Boolean,
+    /** Taps on Asa needed to stop; 0 is the usual one-tap stop. */
+    val challengeTaps: Int = 0,
 )

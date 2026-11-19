@@ -83,4 +83,18 @@ class AlarmRepositoryTest {
         assertEquals(SaveAlarmResult.LimitReached, again.upsert(AlarmDraft(id = "eleventh", label = "nope", hour = 11, minute = 0)))
         assertEquals(AlarmLimits.MAX_ALARMS, again.count())
     }
+
+    @Test
+    fun challengeFlag_isSaved_andSurvivesToggleAndEdit() = runBlocking {
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val saved = assertIs<SaveAlarmResult.Saved>(repository.upsert(AlarmDraft(label = "Dậy", hour = 6, minute = 30, dismissChallenge = true))).alarm
+        assertEquals(true, saved.dismissChallenge)
+        repository.setEnabled(saved.id, false)
+        repository.setEnabled(saved.id, true)
+        assertEquals(true, repository.find(saved.id)?.dismissChallenge)
+        repository.upsert(AlarmDraft(id = saved.id, label = "Dậy", hour = 6, minute = 30, dismissChallenge = false))
+        assertEquals(false, repository.find(saved.id)?.dismissChallenge)
+        assertEquals(false, assertIs<SaveAlarmResult.Saved>(repository.upsert(AlarmDraft(label = "Thuốc", hour = 8, minute = 0))).alarm.dismissChallenge)
+    }
 }

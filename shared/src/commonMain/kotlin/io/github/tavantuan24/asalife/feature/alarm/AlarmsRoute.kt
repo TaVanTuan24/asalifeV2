@@ -98,6 +98,7 @@ fun AlarmsRoute(
             onBack = viewModel::requestBack,
             onDelete = viewModel::requestDelete,
             modifier = modifier,
+            showChallenge = true,
         )
         AlarmPage.EXACT_CONSENT -> ExactAlarmConsentScreen(
             onAllow = viewModel::allowExact,
