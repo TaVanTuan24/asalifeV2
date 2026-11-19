@@ -490,6 +490,7 @@ fun AppNavGraph(
                             repository,
                             container.soundGate,
                             container.nudgeSettings,
+                            container.scheduleReminders,
                         )
                     }
                     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
@@ -497,6 +498,7 @@ fun AppNavGraph(
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
                     val nudgeFrequency by viewModel.nudgeFrequency.collectAsStateWithLifecycle()
+                    val scheduleReminder by viewModel.scheduleReminder.collectAsStateWithLifecycle()
                     val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
                     val displayName by viewModel.displayName.collectAsStateWithLifecycle()
                     val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
@@ -532,6 +534,8 @@ fun AppNavGraph(
                         nudgePermissionDenied = nudgeDenied,
                         nudgeFrequency = nudgeFrequency,
                         onNudgeFrequency = viewModel::setNudgeFrequency,
+                        scheduleReminder = scheduleReminder,
+                        onScheduleReminder = viewModel::setScheduleReminder,
                         themeChoice = themeChoice,
                         onThemeChoice = viewModel::setThemeChoice,
                         saveFailed = saveFailed,

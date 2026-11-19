@@ -89,6 +89,9 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".schedule.ScheduleReminderReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".focus.FocusDoneReceiver"
             android:exported="false" />
         <receiver

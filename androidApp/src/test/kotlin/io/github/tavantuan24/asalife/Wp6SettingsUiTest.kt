@@ -248,6 +248,28 @@ class Wp6SettingsUiTest {
     }
 
     @Test
+    fun scheduleReminder_chipsShowTheChoice_andReportIt() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val picked = mutableListOf<Int>()
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    scheduleReminder = 0,
+                    onScheduleReminder = { picked += it },
+                    floating = null,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_schedule_reminder_0").performScrollTo().assertIsSelected().assertTextContains("Tắt")
+        composeRule.onNodeWithTag("settings_schedule_reminder_10").performScrollTo().assertTextContains("10 phút").performClick()
+        assertEquals(listOf(10), picked)
+    }
+
+    @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()

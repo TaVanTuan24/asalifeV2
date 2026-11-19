@@ -63,4 +63,6 @@ data class AppSettingsEntity(
     val focusElapsedMs: Long = 0L,
     @ColumnInfo(defaultValue = "0")
     val focusRunning: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val scheduleReminderMinutes: Int = 0,
 )

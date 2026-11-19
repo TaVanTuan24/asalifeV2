@@ -33,6 +33,12 @@ interface SettingsRepository {
 
     suspend fun setNudgeFrequency(userId: String, frequency: String) = Unit
 
+    fun observeScheduleReminderMinutes(userId: String): Flow<Int?> = flowOf(0)
+
+    suspend fun scheduleReminderMinutes(userId: String): Int = 0
+
+    suspend fun setScheduleReminderMinutes(userId: String, minutes: Int) = Unit
+
     fun observeFocusSession(userId: String): Flow<FocusSession?> = flowOf(null)
 
     suspend fun focusSession(userId: String): FocusSession? = null

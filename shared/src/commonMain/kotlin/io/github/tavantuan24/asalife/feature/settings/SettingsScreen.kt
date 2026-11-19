@@ -109,6 +109,11 @@ import io.github.tavantuan24.asalife.resources.wp6_name_unset
 import io.github.tavantuan24.asalife.resources.wp6_nudges_denied
 import io.github.tavantuan24.asalife.resources.wp6_nudges_example
 import io.github.tavantuan24.asalife.resources.nudge_frequency_daily
+import io.github.tavantuan24.asalife.resources.schedule_reminder_group
+import io.github.tavantuan24.asalife.resources.schedule_reminder_help
+import io.github.tavantuan24.asalife.resources.schedule_reminder_label
+import io.github.tavantuan24.asalife.resources.schedule_reminder_minutes
+import io.github.tavantuan24.asalife.resources.schedule_reminder_off
 import io.github.tavantuan24.asalife.resources.nudge_frequency_label
 import io.github.tavantuan24.asalife.resources.nudge_frequency_rare
 import io.github.tavantuan24.asalife.resources.wp6_nudges_intro
@@ -138,6 +143,7 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     private val soundGate: SoundGate,
     private val nudges: NudgeSettingsController? = null,
+    private val reminders: io.github.tavantuan24.asalife.feature.schedule.ScheduleReminderController? = null,
 ) : ViewModel() {
     private val _soundEnabled = MutableStateFlow(true)
     val soundEnabled: StateFlow<Boolean> = _soundEnabled.asStateFlow()
@@ -149,6 +155,8 @@ class SettingsViewModel(
     val nudgesEnabled: StateFlow<Boolean?> = _nudgesEnabled.asStateFlow()
     private val _nudgeFrequency = MutableStateFlow(if (nudges == null) null else NudgeFrequency.RARE)
     val nudgeFrequency: StateFlow<NudgeFrequency?> = _nudgeFrequency.asStateFlow()
+    private val _scheduleReminder = MutableStateFlow(if (reminders == null) null else 0)
+    val scheduleReminder: StateFlow<Int?> = _scheduleReminder.asStateFlow()
     private val _nudgeDenied = MutableStateFlow(false)
     val nudgeDenied: StateFlow<Boolean> = _nudgeDenied.asStateFlow()
     private val _themeChoice = MutableStateFlow(AsaThemeChoice.SYSTEM)
@@ -194,6 +202,9 @@ class SettingsViewModel(
                     _displayName.value = p.displayName.takeIf { p.nameProvided && it.isNotBlank() }
                 }
             }
+            if (reminders != null) {
+                launch { reminders.observeLead().collect { _scheduleReminder.value = it } }
+            }
             if (nudges != null) {
                 launch {
                     settings.observeNudgesEnabled(profile.id).collect { enabled ->
@@ -218,6 +229,13 @@ class SettingsViewModel(
                 NudgeToggle.PermissionDenied -> _nudgeDenied.value = true
             }
         }
+    }
+
+    fun setScheduleReminder(minutes: Int) {
+        val controller = reminders ?: return
+        val previous = _scheduleReminder.value
+        _scheduleReminder.value = minutes
+        save({ controller.setLead(minutes) }) { _scheduleReminder.value = previous }
     }
 
     fun setNudgeFrequency(frequency: NudgeFrequency) {
@@ -311,6 +329,8 @@ fun SettingsScreen(
     nudgePermissionDenied: Boolean = false,
     nudgeFrequency: NudgeFrequency? = null,
     onNudgeFrequency: (NudgeFrequency) -> Unit = {},
+    scheduleReminder: Int? = null,
+    onScheduleReminder: (Int) -> Unit = {},
     themeChoice: AsaThemeChoice? = null,
     onThemeChoice: (AsaThemeChoice) -> Unit = {},
     saveFailed: Boolean = false,
@@ -440,6 +460,26 @@ fun SettingsScreen(
                         onFastCancel = onAmiFastCancel,
                         onFastDelete = onAmiFastDelete,
                     )
+                }
+            }
+            if (scheduleReminder != null) {
+                Group(Res.string.schedule_reminder_group, "settings_schedule_heading") {
+                    Text(stringResource(Res.string.schedule_reminder_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    FlowRow(
+                        Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                    ) {
+                        io.github.tavantuan24.asalife.domain.schedule.ScheduleReminderPolicy.CHOICES.forEach { minutes ->
+                            AsaChoiceChip(
+                                label = if (minutes == 0) stringResource(Res.string.schedule_reminder_off) else stringResource(Res.string.schedule_reminder_minutes, minutes.toString()),
+                                selected = scheduleReminder == minutes,
+                                onClick = { onScheduleReminder(minutes) },
+                                modifier = Modifier.testTag("settings_schedule_reminder_$minutes"),
+                            )
+                        }
+                    }
+                    Note(Res.string.schedule_reminder_help)
                 }
             }
             if (nudgesEnabled != null) {

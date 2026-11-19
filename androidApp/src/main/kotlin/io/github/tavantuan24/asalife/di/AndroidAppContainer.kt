@@ -88,6 +88,8 @@ class AndroidAppContainer(
     hub: FloatingAsaHub? = null,
     scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
     focusScheduler: FocusScheduler = AndroidFocusScheduler(context.applicationContext),
+    reminderScheduler: io.github.tavantuan24.asalife.platform.ScheduleReminderScheduler =
+        io.github.tavantuan24.asalife.schedule.AndroidScheduleReminderScheduler(context.applicationContext),
     chatGatewayOverride: CompanionChatGateway? = null,
     deleteRemoteOverride: (suspend (String) -> Boolean)? = null,
     scheduleInterpreterOverride: ScheduleInterpreter? = null,
@@ -182,6 +184,15 @@ class AndroidAppContainer(
         random = SecureNudgeRandom(),
         now = { timeEnvironment.snapshot().instant.toEpochMilliseconds() },
     )
+    val scheduleRepository = RoomScheduleRepository(database, timeEnvironment)
+    val scheduleReminders = io.github.tavantuan24.asalife.feature.schedule.ScheduleReminderController(
+        profiles = profileRepository,
+        settings = settingsRepository,
+        schedule = scheduleRepository,
+        time = timeEnvironment,
+        scheduler = reminderScheduler,
+        consent = consentMonitor,
+    )
     val focus = FocusController(
         profiles = profileRepository,
         settings = settingsRepository,
@@ -232,7 +243,8 @@ class AndroidAppContainer(
         nudgeScheduler = nudgeScheduler,
         nudgeSettings = nudgeSettings,
         focus = focus,
-        scheduleRepository = RoomScheduleRepository(database, timeEnvironment),
+        scheduleRepository = scheduleRepository,
+        scheduleReminders = scheduleReminders,
         scheduleInterpreter = scheduleInterpreterOverride ?: HttpScheduleInterpreter(
             clientProvider = { chatClients.get() },
             baseUrl = BuildConfig.CHAT_BACKEND_URL,
