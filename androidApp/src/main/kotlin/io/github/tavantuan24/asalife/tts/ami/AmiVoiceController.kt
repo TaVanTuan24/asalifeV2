@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.tts.ami
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.StatFs
 import android.util.Log
@@ -91,6 +92,7 @@ class AmiVoiceController(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val fastPack: AmiFastPack? = null,
     private val closeEngines: () -> Unit = { AmiEngines.close() },
+    private val watchNetwork: ((onChange: () -> Unit) -> AutoCloseable)? = null,
 ) : AmiVoiceSettings {
     private val activeManifest: AmiPackManifest get() = manifest
     private val activeInstaller: PackInstaller get() = installer
@@ -105,13 +107,22 @@ class AmiVoiceController(
     private var job: Job? = null
     /** Normal-pack failure kept until retry, cancel, or delete. Settings must not replace it with READY. */
     private var retainedProblem: AmiPackProblem? = null
+    private var networkWatch: AutoCloseable? = null
 
     init {
+        networkWatch = watchNetwork?.invoke { onNetworkChanged() }
         publish()
     }
 
     override fun setWifiOnly(enabled: Boolean) {
         preferences.wifiOnly = enabled
+        _state.value = _state.value.copy(wifiOnly = enabled)
+        val busy = job?.isActive == true || fastJob?.isActive == true
+        if (busy && !transferAllowed()) {
+            pauseForNetwork()
+            return
+        }
+        if (busy) return
         publish()
     }
 
@@ -121,10 +132,14 @@ class AmiVoiceController(
             wifiOnly = preferences.wifiOnly,
             onWifi = onWifi(),
             freeBytes = freeBytes(),
-            packBytes = (activeManifest.uploadBytes - activeInstaller.seedableBytes()).coerceAtLeast(0L),
+            packBytes = runCatching { activeInstaller.remainingContentBytes() }.getOrDefault(activeManifest.uploadBytes),
         )
         if (gate != null) {
-            retainFailure(gate, activeInstaller.incomingBytes())
+            if (gate == AmiPackProblem.WIFI && retainedProblem == null && readableIncoming() > 0L) {
+                _state.value = snapshot(AmiDownloadPhase.PAUSED, AmiPackProblem.WIFI, readableIncoming())
+                return
+            }
+            retainFailure(gate, readableIncoming())
             return
         }
         retainedProblem = null
@@ -141,11 +156,16 @@ class AmiVoiceController(
                     onVerify = {
                         _state.value = snapshot(AmiDownloadPhase.VERIFYING, null, activeManifest.uploadBytes)
                     },
+                    transferAllowed = { transferAllowed() },
                 )
             }
             when (result) {
                 InstallResult.Installed -> publish()
-                InstallResult.Paused -> _state.value = snapshot(AmiDownloadPhase.PAUSED, null, readableIncoming())
+                InstallResult.Paused -> _state.value = snapshot(
+                    AmiDownloadPhase.PAUSED,
+                    if (transferAllowed()) null else AmiPackProblem.WIFI,
+                    readableIncoming(),
+                )
                 InstallResult.Cancelled -> publish()
                 is InstallResult.Failed -> retainFailure(result.problem, readableIncoming())
             }
@@ -233,10 +253,16 @@ class AmiVoiceController(
             wifiOnly = preferences.wifiOnly,
             onWifi = onWifi(),
             freeBytes = freeBytes(),
-            packBytes = delta,
+            packBytes = runCatching { pack.installer.remainingContentBytes() }.getOrDefault(delta),
         )
         if (gate != null) {
-            fastUi = fastSnapshot(AmiDownloadPhase.FAILED, gate, 0L)
+            val resumable = gate == AmiPackProblem.WIFI &&
+                runCatching { pack.installer.incomingBytes() > 0L }.getOrDefault(false)
+            fastUi = if (resumable) {
+                fastSnapshot(AmiDownloadPhase.PAUSED, AmiPackProblem.WIFI, fastUi.bytesDone)
+            } else {
+                fastSnapshot(AmiDownloadPhase.FAILED, gate, 0L)
+            }
             publish()
             return
         }
@@ -254,10 +280,16 @@ class AmiVoiceController(
                     onVerify = {
                         publishFast(fastUi.copy(phase = AmiDownloadPhase.VERIFYING, bytesDone = delta))
                     },
+                    transferAllowed = { transferAllowed() },
                 )
             }
             fastUi = when (result) {
-                InstallResult.Installed, InstallResult.Cancelled, InstallResult.Paused -> fastSnapshot(null, null, 0L)
+                InstallResult.Installed, InstallResult.Cancelled -> fastSnapshot(null, null, 0L)
+                InstallResult.Paused -> fastSnapshot(
+                    AmiDownloadPhase.PAUSED,
+                    if (transferAllowed()) null else AmiPackProblem.WIFI,
+                    fastUi.bytesDone,
+                )
                 is InstallResult.Failed -> fastSnapshot(AmiDownloadPhase.FAILED, result.problem, 0L)
             }
             if (result == InstallResult.Installed && preferences.quality == AmiVoiceQuality.FAST) {
@@ -351,12 +383,38 @@ class AmiVoiceController(
     fun close() {
         control.cancel = true
         fastControl.cancel = true
+        installer.closeActiveTransfer()
+        fastPack?.installer?.closeActiveTransfer()
+        networkWatch?.close()
+        networkWatch = null
         scope.coroutineContext[Job]?.cancel()
     }
 
+    private fun transferAllowed(): Boolean = !preferences.wifiOnly || onWifi()
+
+    private fun onNetworkChanged() {
+        if ((job?.isActive == true || fastJob?.isActive == true) && !transferAllowed()) {
+            pauseForNetwork()
+        }
+    }
+
+    /** Stops both pack jobs without touching any other app connection. */
+    private fun pauseForNetwork() {
+        control.pause = true
+        fastControl.pause = true
+        installer.closeActiveTransfer()
+        fastPack?.installer?.closeActiveTransfer()
+    }
+
     private fun publish() {
-        if (fastPack != null && fastJob?.isActive != true && fastUi.phase != AmiDownloadPhase.FAILED) {
-            fastUi = fastSnapshot(null, null, 0L)
+        if (fastPack != null && fastJob?.isActive != true) {
+            fastUi = when (fastUi.phase) {
+                AmiDownloadPhase.FAILED -> fastUi
+                AmiDownloadPhase.PAUSED -> fastUi.copy(
+                    problem = if (transferAllowed()) null else AmiPackProblem.WIFI,
+                )
+                else -> fastSnapshot(null, null, 0L)
+            }
         }
         retainedProblem?.let { retained ->
             val incoming = readableIncoming()
@@ -391,7 +449,12 @@ class AmiVoiceController(
             corrupt -> AmiDownloadPhase.FAILED
             else -> AmiDownloadPhase.IDLE
         }
-        _state.value = snapshot(phase, if (corrupt && !ready) AmiPackProblem.CORRUPT else null, incoming)
+        val problem = when {
+            corrupt && !ready -> AmiPackProblem.CORRUPT
+            phase == AmiDownloadPhase.PAUSED && !transferAllowed() -> AmiPackProblem.WIFI
+            else -> null
+        }
+        _state.value = snapshot(phase, problem, incoming)
     }
 
     private fun retainFailure(problem: AmiPackProblem, bytesDone: Long) {
@@ -497,6 +560,7 @@ class AmiVoiceController(
                     preloadRun = { AmiEngines.preload(app) },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                     fastPack = fastPack,
+                    watchNetwork = { onChange -> watchWifi(app, onChange) },
                 )
             } catch (error: Exception) {
                 Log.e(TAG, "offline voice pack is unavailable", error)
@@ -535,6 +599,21 @@ internal fun amiQualityFrom(prefs: android.content.SharedPreferences): AmiVoiceQ
     val saved = prefs.getString(KEY_QUALITY, null)
     if (saved != null) return if (saved == QUALITY_FAST) AmiVoiceQuality.FAST else AmiVoiceQuality.NATURAL
     return if (prefs.getString(KEY_LEGACY_VARIANT, null) == "int8_test") AmiVoiceQuality.FAST else AmiVoiceQuality.NATURAL
+}
+
+private fun watchWifi(app: Context, onChange: () -> Unit): AutoCloseable {
+    val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = onChange()
+        override fun onLost(network: Network) = onChange()
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = onChange()
+    }
+    return try {
+        manager.registerDefaultNetworkCallback(callback)
+        AutoCloseable { runCatching { manager.unregisterNetworkCallback(callback) } }
+    } catch (_: RuntimeException) {
+        AutoCloseable { }
+    }
 }
 
 private fun Context.isOnWifi(): Boolean {

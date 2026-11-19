@@ -84,9 +84,14 @@ interface AmiVoiceSettings {
 fun effectiveAmiVoice(selected: AmiVoiceChoice, packReady: Boolean): AmiVoiceChoice =
     if (selected == AmiVoiceChoice.AMI && packReady) AmiVoiceChoice.AMI else AmiVoiceChoice.SYSTEM
 
-/** Bytes to keep free beyond the pack so one backbone part can land beside the install. */
+/** Bytes to keep free beyond remaining content so one part can land beside the assembly. */
 const val AMI_PACK_HEADROOM_BYTES: Long = 96L * 1024L * 1024L
 
+/**
+ * [packBytes] is additional content still to write. Callers subtract valid
+ * partials and hard-linked sibling files first; copies and junk do not count.
+ * This always keeps [AMI_PACK_HEADROOM_BYTES] on top of that remainder.
+ */
 fun canStartAmiDownload(
     wifiOnly: Boolean,
     onWifi: Boolean,

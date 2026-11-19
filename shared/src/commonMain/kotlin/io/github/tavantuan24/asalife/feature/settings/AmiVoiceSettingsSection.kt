@@ -358,7 +358,9 @@ private fun AmiQualityChooser(
         )
     } else {
         AsaSecondaryButton(
-            label = stringResource(Res.string.ami_fast_download),
+            label = stringResource(
+                if (fast.phase == AmiDownloadPhase.PAUSED) Res.string.ami_resume else Res.string.ami_fast_download,
+            ),
             onClick = onFastDownload,
             modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
         )

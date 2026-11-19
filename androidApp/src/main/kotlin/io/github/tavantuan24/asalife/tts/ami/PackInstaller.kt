@@ -36,11 +36,19 @@ class PackInstaller(
     private val beforeLocalWrite: (File) -> Unit = {},
     /** Test seam for a marker or checksum read. chmod cannot fail a read as root. */
     private val beforeLocalRead: (File) -> Unit = {},
+    /**
+     * Null probes whether sibling files can be hard-linked. Tests pass true or
+     * false so the space projection does not depend on the host filesystem.
+     */
+    private val allowHardLink: Boolean? = null,
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
     private val parkedIncoming = File(root, "incoming.bad")
     private val partCountFile = File(root, "backbone.parts")
+    /** One install at a time. The controller does not overlap calls on this instance. */
+    private var transferAllowed: () -> Boolean = { true }
+    @Volatile private var activeBody: TransportBody? = null
 
     fun verifiedInstalled(): Boolean {
         val marker = File(installed, READY)
@@ -69,6 +77,35 @@ class PackInstaller(
         }.sumOf { it.size }
     }
 
+    /**
+     * Additional content bytes still to allocate. Valid partial files and
+     * hard-linked sibling files count. Oversized leftovers, misaligned
+     * assemblies and duplicate part files do not. A sibling that must be
+     * copied is not credited until those bytes are already in incoming.
+     */
+    fun remainingContentBytes(): Long {
+        val hardLink = hardLinks()
+        val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
+        var credit = 0L
+        for (file in manifest.installedFiles) {
+            val parts = partsByTarget[file.name]
+            credit += if (parts == null) creditedWhole(file, hardLink) else creditedSplit(file, parts, hardLink)
+        }
+        return (manifest.uploadBytes - credit).coerceAtLeast(0L)
+    }
+
+    /** [remainingContentBytes] plus the fixed assembly headroom. */
+    fun remainingPeakBytes(): Long =
+        remainingContentBytes() + io.github.tavantuan24.asalife.feature.settings.AMI_PACK_HEADROOM_BYTES
+
+    /** Unblocks a read waiting on the network so a policy pause can finish. */
+    fun closeActiveTransfer() {
+        val body = activeBody
+        activeBody = null
+        runCatching { body?.close() }
+        runCatching { transport.closeActive() }
+    }
+
     fun incomingBytes(): Long {
         if (!incoming.isDirectory) return 0L
         return incoming.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -90,7 +127,9 @@ class PackInstaller(
         control: DownloadControl,
         onProgress: (done: Long, total: Long) -> Unit,
         onVerify: () -> Unit = {},
+        transferAllowed: () -> Boolean = { true },
     ): InstallResult {
+        this.transferAllowed = transferAllowed
         var swapped = false
         try {
             if (control.cancel) {
@@ -102,6 +141,11 @@ class PackInstaller(
             var completed = 0L
             val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
             for (item in manifest.items) {
+                if (control.cancel) {
+                    deleteIncoming()
+                    return InstallResult.Cancelled
+                }
+                if (control.pause || !transferAllowed()) return InstallResult.Paused
                 when (val step = ensureItem(item, partsByTarget, control) { fileDone ->
                     onProgress(completed + fileDone, manifest.uploadBytes)
                 }) {
@@ -132,6 +176,9 @@ class PackInstaller(
             if (swapped) undoSwap() else restoreBackupIfInstallMissing()
             removeIncomingReadyFile()
             return InstallResult.Failed(AmiPackProblem.STORAGE)
+        } finally {
+            this.transferAllowed = { true }
+            activeBody = null
         }
     }
 
@@ -252,7 +299,7 @@ class PackInstaller(
         onFileProgress: (Long) -> Unit,
     ): ItemStep {
         if (control.cancel) return ItemStep.Cancelled
-        if (control.pause) return ItemStep.Paused
+        if (control.pause || !transferAllowed()) return ItemStep.Paused
         if (item is PackWorkItem.Part) {
             val parts = partsByTarget.getValue(item.ofName).sortedBy { it.index }
             val completed = completedPartCount(item.ofName, parts)
@@ -284,7 +331,7 @@ class PackInstaller(
         var lastProblem = AmiPackProblem.NETWORK
         while (attempts < 3) {
             if (control.cancel) return ItemStep.Cancelled
-            if (control.pause) return ItemStep.Paused
+            if (control.pause || !transferAllowed()) return ItemStep.Paused
             attempts += 1
             try {
                 if (dest.isFile && dest.length() > item.size) dest.delete()
@@ -297,14 +344,19 @@ class PackInstaller(
                 }
                 val start = if (dest.isFile) dest.length() else 0L
                 transport.open(urlFor(item.fileId), start).use { response ->
-                    if (response.status != 200 && response.status != 206) {
-                        throw IOException("status ${response.status}")
+                    activeBody = response
+                    try {
+                        if (response.status != 200 && response.status != 206) {
+                            throw IOException("status ${response.status}")
+                        }
+                        val restart = start > 0L && response.status != 206
+                        if (restart) dest.delete()
+                        val base = if (restart || !dest.isFile) 0L else dest.length()
+                        dest.parentFile?.mkdirs()
+                        copyBody(response, dest, append = base > 0L, base = base, expected = item.size, control, onFileProgress)
+                    } finally {
+                        if (activeBody === response) activeBody = null
                     }
-                    val restart = start > 0L && response.status != 206
-                    if (restart) dest.delete()
-                    val base = if (restart || !dest.isFile) 0L else dest.length()
-                    dest.parentFile?.mkdirs()
-                    copyBody(response, dest, append = base > 0L, base = base, expected = item.size, control, onFileProgress)
                 }
                 if (dest.length() != item.size) throw IOException("short ${dest.length()} != ${item.size}")
                 if (hashDownloaded(dest) != item.sha256) {
@@ -320,6 +372,8 @@ class PackInstaller(
             } catch (_: StorageFault) {
                 return ItemStep.Failed(AmiPackProblem.STORAGE)
             } catch (_: IOException) {
+                if (control.cancel) return ItemStep.Cancelled
+                if (control.pause || !transferAllowed()) return ItemStep.Paused
                 lastProblem = AmiPackProblem.NETWORK
             }
         }
@@ -342,7 +396,7 @@ class PackInstaller(
             var written = base
             while (true) {
                 if (control.cancel) throw ControlStop(cancel = true)
-                if (control.pause) throw ControlStop(cancel = false)
+                if (control.pause || !transferAllowed()) throw ControlStop(cancel = false)
                 val read = response.body.read(buffer)
                 if (read < 0) break
                 if (pendingSniff) {
@@ -438,6 +492,73 @@ class PackInstaller(
             if (sum > length) return -1
         }
         return if (sum == length) count else -1
+    }
+
+    private fun hardLinks(): Boolean {
+        allowHardLink?.let { return it }
+        return probeHardLink()
+    }
+
+    private fun probeHardLink(): Boolean {
+        val seed = seedFrom ?: return false
+        if (!File(seed, READY).isFile) return false
+        val source = seed.listFiles()?.firstOrNull { it.isFile } ?: return false
+        root.mkdirs()
+        val probe = File(root, ".ami-link-probe")
+        probe.delete()
+        return try {
+            java.nio.file.Files.createLink(probe.toPath(), source.toPath())
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            probe.delete()
+        }
+    }
+
+    private fun siblingCredit(file: InstalledPackFile, hardLink: Boolean): Long {
+        if (!hardLink) return 0L
+        val seed = seedFrom ?: return 0L
+        if (!File(seed, READY).isFile) return 0L
+        val source = File(seed, file.name)
+        return if (source.isFile && source.length() == file.size) file.size else 0L
+    }
+
+    private fun creditedWhole(file: InstalledPackFile, hardLink: Boolean): Long {
+        val dest = File(incoming, file.name)
+        if (dest.isFile) {
+            val length = dest.length()
+            if (length <= 0L || length > file.size) return 0L
+            return length
+        }
+        return siblingCredit(file, hardLink)
+    }
+
+    /** Assembled bytes that end on a part boundary, plus part files not yet appended. */
+    private fun creditedSplit(
+        file: InstalledPackFile,
+        parts: List<PackWorkItem.Part>,
+        hardLink: Boolean,
+    ): Long {
+        val ordered = parts.sortedBy { it.index }
+        val assembled = File(incoming, file.name)
+        val anyPart = ordered.any { File(incoming, it.name).isFile }
+        if (!assembled.exists() && !anyPart) return siblingCredit(file, hardLink)
+        val length = if (assembled.isFile) assembled.length() else 0L
+        if (length > file.size) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        val completed = if (length == 0L) 0 else completedPartCount(file.name, ordered)
+        if (completed < 0) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        var credit = length
+        ordered.drop(completed).forEach { credit += partCredit(it) }
+        return credit.coerceAtMost(file.size)
+    }
+
+    private fun partCredit(part: PackWorkItem.Part): Long {
+        val file = File(incoming, part.name)
+        if (!file.isFile) return 0L
+        val length = file.length()
+        if (length <= 0L || length > part.size) return 0L
+        return length
     }
 
     private fun writePartCount(target: String, count: Int) {

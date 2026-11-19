@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.tts.ami
 
+import io.github.tavantuan24.asalife.feature.settings.AMI_PACK_HEADROOM_BYTES
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
 import io.github.tavantuan24.asalife.feature.settings.AmiPackProblem
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
@@ -10,6 +11,11 @@ import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.net.InetSocketAddress
 import com.sun.net.httpserver.HttpServer
 import kotlin.test.assertEquals
@@ -17,10 +23,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
 class AmiPackTest {
@@ -737,6 +747,338 @@ class AmiPackTest {
             assertEquals(null, controller.state.value.problem)
             assertFalse(controller.state.value.packReady)
             assertEquals(AmiVoiceChoice.SYSTEM, controller.state.value.effectiveVoice)
+        }
+    }
+
+    @Test
+    fun resume_requiresOnlyRemainingSpace() {
+        runBlocking {
+            val root = tempRoot()
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val installer = PackInstaller(
+                root,
+                manifest,
+                MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+            )
+            val control = DownloadControl()
+            val paused = installer.install(control, onProgress = { done, _ ->
+                if (done >= whole.size) control.pause = true
+            })
+            assertEquals(InstallResult.Paused, paused)
+            val content = installer.remainingContentBytes()
+            assertEquals(manifest.uploadBytes - whole.size, content)
+            val peak = installer.remainingPeakBytes()
+            assertEquals(content + AMI_PACK_HEADROOM_BYTES, peak)
+            assertTrue(peak < manifest.uploadBytes + AMI_PACK_HEADROOM_BYTES)
+            var free = peak - 1
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { true },
+                freeBytes = { free },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+            )
+            controller.startDownload()
+            assertEquals(AmiPackProblem.SPACE, controller.state.value.problem)
+            assertEquals(AmiDownloadPhase.FAILED, controller.state.value.phase)
+            assertEquals(whole.toList(), File(root, "incoming/whole.bin").readBytes().toList())
+            free = peak
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertTrue(installer.verifiedInstalled())
+        }
+    }
+
+    @Test
+    fun corruptIncoming_isNotCreditedAsRemainingSpace() {
+        val root = tempRoot()
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        val installer = PackInstaller(
+            root,
+            manifest,
+            MapTransport(mutableMapOf()),
+            urlFor = { id -> "https://pack.test/?id=$id" },
+        )
+        assertEquals(manifest.uploadBytes, installer.remainingContentBytes())
+        File(root, "incoming").mkdirs()
+        File(root, "incoming/whole.bin").writeBytes(ByteArray(whole.size + 32))
+        File(root, "incoming/joined.bin").writeBytes(byteArrayOf(1, 2, 3))
+        assertEquals(manifest.uploadBytes, installer.remainingContentBytes())
+        File(root, "incoming/joined.bin").writeBytes(partA)
+        File(root, "incoming/joined.bin.part01").writeBytes(partA)
+        assertEquals(manifest.uploadBytes - partA.size, installer.remainingContentBytes())
+    }
+
+    @Test
+    fun replacement_budgetPreservesOldPackAndAssemblyHeadroom() {
+        runBlocking {
+            val root = tempRoot()
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val installer = PackInstaller(
+                root,
+                manifest,
+                MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+            )
+            assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+            val before = installedFiles(root)
+            val peak = installer.remainingPeakBytes()
+            assertEquals(manifest.uploadBytes + AMI_PACK_HEADROOM_BYTES, peak)
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { true },
+                freeBytes = { peak - 1 },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+            )
+            controller.startDownload()
+            assertEquals(AmiPackProblem.SPACE, controller.state.value.problem)
+            assertEquals(before, installedFiles(root))
+            val seed = File(root, "installed")
+            val linked = PackInstaller(
+                tempRoot(),
+                manifest,
+                MapTransport(mutableMapOf()),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = seed,
+                allowHardLink = true,
+            )
+            assertEquals(AMI_PACK_HEADROOM_BYTES, linked.remainingPeakBytes())
+            val copied = PackInstaller(
+                tempRoot(),
+                manifest,
+                MapTransport(mutableMapOf()),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = seed,
+                allowHardLink = false,
+            )
+            assertEquals(manifest.uploadBytes + AMI_PACK_HEADROOM_BYTES, copied.remainingPeakBytes())
+            assertEquals(before, installedFiles(root))
+        }
+    }
+
+    @Test
+    fun wifiLoss_pausesBeforeNextRequest() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            var onWifi = true
+            val requested = ArrayList<String>()
+            val transport = object : PackTransport {
+                override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                    val id = url.substringAfter("id=").substringBefore("&")
+                    if (!onWifi) throw IOException("request $id while wifi is down")
+                    requested += id
+                    val data = when (id) {
+                        "whole" -> whole
+                        "p1" -> partA
+                        "p2" -> partB
+                        else -> throw IOException(id)
+                    }
+                    val from = rangeStart.toInt().coerceIn(0, data.size)
+                    val slice = data.copyOfRange(from, data.size)
+                    val status = if (rangeStart > 0L) 206 else 200
+                    return TransportBody(
+                        status,
+                        "application/octet-stream",
+                        ByteArrayInputStream(slice),
+                        Closeable { if (id == "whole") onWifi = false },
+                    )
+                }
+            }
+            val manifest = manifestOf(whole, partA, partB)
+            val root = tempRoot()
+            val installer = PackInstaller(root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { onWifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+            )
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.problem)
+            assertEquals(listOf("whole"), requested)
+            assertEquals(whole.toList(), File(root, "incoming/whole.bin").readBytes().toList())
+            onWifi = true
+            controller.resumeDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertNull(controller.state.value.problem)
+            assertEquals(listOf("whole", "p1", "p2"), requested)
+            assertTrue(installer.verifiedInstalled())
+        }
+    }
+
+    @Test
+    fun wifiOnlyEnabledDuringDownload_pausesCellularTransfer() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val opens = AtomicInteger()
+        val transport = object : PackTransport {
+            override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                opens.incrementAndGet()
+                val stream = object : InputStream() {
+                    override fun close() {
+                        release.countDown()
+                    }
+
+                    override fun read(): Int {
+                        val one = ByteArray(1)
+                        val n = read(one, 0, 1)
+                        return if (n < 0) -1 else one[0].toInt() and 0xff
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        entered.countDown()
+                        if (!release.await(5, TimeUnit.SECONDS)) throw IOException("timed out")
+                        throw IOException("closed")
+                    }
+                }
+                return TransportBody(200, "application/octet-stream", stream, Closeable { release.countDown() })
+            }
+        }
+        val manifest = manifestOf(whole, partA, partB)
+        val root = tempRoot()
+        val installer = PackInstaller(root, manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
+        val executor = Executors.newSingleThreadExecutor()
+        val dispatcher = executor.asCoroutineDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = false
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = prefs,
+                onWifi = { false },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = scope,
+                dispatcher = dispatcher,
+            )
+            controller.startDownload()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            controller.setWifiOnly(true)
+            runBlocking {
+                withTimeout(5_000) {
+                    controller.state.first { it.phase == AmiDownloadPhase.PAUSED && it.problem == AmiPackProblem.WIFI }
+                }
+            }
+            assertEquals(1, opens.get())
+            assertTrue(File(root, "incoming").exists())
+            assertFalse(installer.verifiedInstalled())
+            assertEquals(true, controller.state.value.wifiOnly)
+        } finally {
+            scope.cancel()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun fastPack_wifiLossAndResume_obeySamePolicy() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val fastWhole = ByteArray(300) { it.toByte() }
+            val manifest = manifestOf(whole, partA, partB)
+            val v1Root = tempRoot()
+            val v1Transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val v1 = PackInstaller(v1Root, manifest, v1Transport, urlFor = { id -> "https://pack.test/?id=$id" })
+            val fastManifest = manifestWithChangedWhole(manifest, fastWhole)
+            var onWifi = true
+            val requested = ArrayList<Pair<String, Long>>()
+            val fastTransport = object : PackTransport {
+                override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                    val id = url.substringAfter("id=").substringBefore("&")
+                    if (!onWifi) throw IOException("request $id while wifi is down")
+                    requested += id to rangeStart
+                    val from = rangeStart.toInt().coerceIn(0, fastWhole.size)
+                    var index = from
+                    var served = 0
+                    val stream = object : InputStream() {
+                        override fun read(): Int {
+                            val one = ByteArray(1)
+                            val n = read(one, 0, 1)
+                            return if (n < 0) -1 else one[0].toInt() and 0xff
+                        }
+
+                        override fun read(b: ByteArray, off: Int, len: Int): Int {
+                            if (index >= fastWhole.size) return -1
+                            b[off] = fastWhole[index]
+                            index += 1
+                            served += 1
+                            if (rangeStart == 0L && served == 256) onWifi = false
+                            return 1
+                        }
+                    }
+                    val status = if (rangeStart > 0L) 206 else 200
+                    return TransportBody(status, "application/octet-stream", stream, Closeable {})
+                }
+            }
+            val fastInstaller = PackInstaller(
+                tempRoot(),
+                fastManifest,
+                fastTransport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = File(v1Root, "installed"),
+            )
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = v1,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { onWifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+                fastPack = AmiFastPack(fastManifest, fastInstaller),
+                closeEngines = {},
+            )
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            val before = installedFiles(v1Root)
+            controller.selectVoice(AmiVoiceChoice.AMI)
+            controller.startFastDownload()
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.fast.phase)
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.fast.problem)
+            assertEquals(listOf("fast" to 0L), requested)
+            assertEquals(before, installedFiles(v1Root))
+            assertEquals(AmiVoiceChoice.AMI, controller.state.value.effectiveVoice)
+            assertTrue(v1.verifiedInstalled())
+            onWifi = true
+            controller.startFastDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.fast.phase)
+            assertTrue(fastInstaller.verifiedInstalled())
+            assertEquals(before, installedFiles(v1Root))
+            assertTrue(v1.verifiedInstalled())
+            assertEquals(listOf("fast"), requested.map { it.first }.distinct())
+            assertTrue(requested.any { it.first == "fast" && it.second > 0L })
         }
     }
 

@@ -12,6 +12,9 @@ interface PackTransport {
      * and also when [rangeStart] is 0 with a non-null end (a bounded first slice).
      */
     fun open(url: String, rangeStart: Long, rangeEndInclusive: Long? = null): TransportBody
+
+    /** Drops the connection blocked in a read. Default is a no-op for in-memory transports. */
+    fun closeActive() {}
 }
 
 class TransportBody(
@@ -32,6 +35,12 @@ class TransportBody(
  * not as pack bytes.
  */
 class HttpPackTransport : PackTransport {
+    private val active = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
+
+    override fun closeActive() {
+        active.getAndSet(null)?.disconnect()
+    }
+
     override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
         var current = url
         var redirects = 0
@@ -51,9 +60,16 @@ class HttpPackTransport : PackTransport {
                     setRequestProperty("Range", range)
                 }
             }
-            val status = connection.responseCode
+            active.set(connection)
+            val status = try {
+                connection.responseCode
+            } catch (error: java.io.IOException) {
+                if (active.get() === connection) active.compareAndSet(connection, null)
+                throw error
+            }
             if (status in 300..399) {
                 val location = connection.getHeaderField("Location")
+                if (active.get() === connection) active.compareAndSet(connection, null)
                 connection.disconnect()
                 if (location.isNullOrBlank()) {
                     throw java.io.IOException("redirect without location")
@@ -67,7 +83,10 @@ class HttpPackTransport : PackTransport {
                 status = status,
                 mime = connection.contentType,
                 body = stream ?: java.io.ByteArrayInputStream(ByteArray(0)),
-                closeable = Closeable { connection.disconnect() },
+                closeable = Closeable {
+                    if (active.get() === connection) active.compareAndSet(connection, null)
+                    connection.disconnect()
+                },
             )
         }
         throw java.io.IOException("too many redirects")
