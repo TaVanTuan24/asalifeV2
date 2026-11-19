@@ -38,6 +38,9 @@ import io.github.tavantuan24.asalife.platform.UnsupportedReason
 import io.github.tavantuan24.asalife.platform.UnsupportedSpeechEngine
 import java.io.File
 import java.nio.file.Files
+import android.os.Looper
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -113,6 +116,44 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
         databaseDir?.deleteRecursively()
         databaseDir = null
     }
+
+    override fun closeContainer() {
+        // scenario.close() cancels collectors on the main looper. Let that run
+        // while the pool is still open so they do not query after close.
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // Bound the idle. An open collector can repost forever, and an
+            // unbounded idle then never returns.
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        }
+        super.closeContainer()
+        absorbClosedPoolOnMain()
+    }
+
+    /**
+     * A query that loses the race with [close] posts "Connection pool is closed"
+     * onto the main looper. Robolectric then fails whichever test idles next.
+     * Drain that error here and repair the looper.
+     */
+    private fun absorbClosedPoolOnMain() {
+        if (Looper.myLooper() != Looper.getMainLooper()) return
+        var drains = 2
+        while (drains > 0) {
+            drains -= 1
+            val error = runCatching { ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }.exceptionOrNull()
+            if (error == null) continue
+            if (!error.isClosedPool()) throw error
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).reset()
+        }
+    }
+}
+
+private fun Throwable.isClosedPool(): Boolean {
+    var current: Throwable? = this
+    while (current != null) {
+        if (current.message?.contains("Connection pool is closed") == true) return true
+        current = current.cause
+    }
+    return false
 }
 
 open class FreshInstallApplication : TestAsaLifeApplication() {
