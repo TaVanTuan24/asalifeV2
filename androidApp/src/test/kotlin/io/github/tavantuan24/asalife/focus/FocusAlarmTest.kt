@@ -2,6 +2,10 @@ package io.github.tavantuan24.asalife.focus
 
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.os.Looper
+import io.github.tavantuan24.asalife.feature.focus.FocusAction
+import io.github.tavantuan24.asalife.feature.focus.FocusViewModel
+import io.github.tavantuan24.asalife.platform.NotificationConsent
 import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
@@ -59,5 +63,31 @@ class FocusAlarmTest {
         assertEquals("Xong 25 phút tập trung rồi!", notices.allNotifications.single().extras.getString("android.title"))
         assertFalse(FocusDoneReceiver.handle(app))
         assertEquals(1, notices.allNotifications.size)
+    }
+
+    @Test
+    fun start_asksForNotificationsOnlyWhenMissingAndPromptable_andStartsAnyway() = runBlocking {
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        app.ownedContainer.profileRepository.initialize()
+        class Consent(val granted: Boolean, val prompt: Boolean) : NotificationConsent {
+            var asked = 0
+            override fun granted() = granted
+            override fun canPrompt() = prompt
+            override fun request(onResult: (Boolean) -> Unit) {
+                asked += 1
+                onResult(false)
+            }
+        }
+        listOf(Consent(false, true) to 1, Consent(true, true) to 0, Consent(false, false) to 0).forEach { (consent, asks) ->
+            focus.cancel()
+            FocusViewModel(focus, consent).onAction(FocusAction.START)
+            repeat(50) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (app.ownedContainer.container.settingsRepository?.focusSession(app.ownedContainer.profileRepository.initialize().id) != null) return@repeat
+                Thread.sleep(20)
+            }
+            assertEquals(asks, consent.asked)
+            assertNotNull(app.ownedContainer.container.settingsRepository?.focusSession(app.ownedContainer.profileRepository.initialize().id))
+        }
     }
 }

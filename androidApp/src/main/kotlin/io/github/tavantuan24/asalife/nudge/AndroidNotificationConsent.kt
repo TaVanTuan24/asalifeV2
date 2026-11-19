@@ -17,6 +17,8 @@ class AndroidNotificationConsent(
 
     override fun granted(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    override fun canPrompt(): Boolean = Build.VERSION.SDK_INT >= 33 && launcher != null
+
     override fun request(onResult: (Boolean) -> Unit) {
         if (granted()) {
             onResult(true)

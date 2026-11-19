@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.domain.focus.FocusSession
+import io.github.tavantuan24.asalife.platform.NotificationConsent
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,10 @@ data class FocusCardState(
     val remainingMillis: Long = FocusPolicy.DURATION_MILLIS,
 )
 
-class FocusViewModel(private val focus: FocusController) : ViewModel() {
+class FocusViewModel(
+    private val focus: FocusController,
+    private val consent: NotificationConsent? = null,
+) : ViewModel() {
     private val _state = MutableStateFlow(FocusCardState())
     val state: StateFlow<FocusCardState> = _state.asStateFlow()
 
@@ -50,7 +54,11 @@ class FocusViewModel(private val focus: FocusController) : ViewModel() {
         viewModelScope.launch {
             safely {
                 when (action) {
-                    FocusAction.START -> focus.start()
+                    FocusAction.START -> {
+                        // Ask once where the system can prompt; the timer starts either way.
+                        consent?.takeIf { !it.granted() && it.canPrompt() }?.request { }
+                        focus.start()
+                    }
                     FocusAction.PAUSE -> focus.pause()
                     FocusAction.RESUME -> focus.resume()
                     FocusAction.CANCEL -> focus.cancel()
