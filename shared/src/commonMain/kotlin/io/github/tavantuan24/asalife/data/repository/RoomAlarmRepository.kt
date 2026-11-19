@@ -102,6 +102,7 @@ class RoomAlarmRepository(
                     createdAt = now.toEpochMilliseconds(),
                     createdOrEditedAt = editedAt,
                     scheduledTriggerAt = null,
+                    dismissChallenge = draft.dismissChallenge,
                 ),
             )
         } else {
@@ -115,6 +116,7 @@ class RoomAlarmRepository(
                 speechAssetKey = existing.speechAssetKey,
                 createdOrEditedAt = editedAt,
                 scheduledTriggerAt = existing.scheduledTriggerAt,
+                dismissChallenge = draft.dismissChallenge,
             )
         }
         val saved = database.alarmDao().find(id) ?: return@inImmediate SaveAlarmResult.Invalid
@@ -133,6 +135,7 @@ class RoomAlarmRepository(
             speechAssetKey = existing.speechAssetKey,
             createdOrEditedAt = existing.createdOrEditedAt,
             scheduledTriggerAt = if (enabled) existing.scheduledTriggerAt else null,
+            dismissChallenge = existing.dismissChallenge,
         )
         database.alarmDao().find(id)?.toDomain()
     }
@@ -158,6 +161,7 @@ class RoomAlarmRepository(
                 speechAssetKey = existing.speechAssetKey,
                 createdOrEditedAt = existing.createdOrEditedAt,
                 scheduledTriggerAt = triggerAt?.toEpochMilliseconds(),
+                dismissChallenge = existing.dismissChallenge,
             )
         }
     }
@@ -396,6 +400,7 @@ class RoomAlarmRepository(
                     speechAssetKey = entity.speechAssetKey,
                     createdOrEditedAt = entity.createdOrEditedAt,
                     scheduledTriggerAt = null,
+                    dismissChallenge = entity.dismissChallenge,
                 )
                 cancelled += alarm.id
                 return@forEach
@@ -418,6 +423,7 @@ class RoomAlarmRepository(
                 speechAssetKey = entity.speechAssetKey,
                 createdOrEditedAt = entity.createdOrEditedAt,
                 scheduledTriggerAt = next?.toEpochMilliseconds(),
+                dismissChallenge = entity.dismissChallenge,
             )
             if (next == null) {
                 cancelled += alarm.id
@@ -453,6 +459,7 @@ class RoomAlarmRepository(
                 speechAssetKey = entity.speechAssetKey,
                 createdOrEditedAt = entity.createdOrEditedAt,
                 scheduledTriggerAt = null,
+                dismissChallenge = entity.dismissChallenge,
             )
             return@inImmediate null
         }
@@ -475,6 +482,7 @@ class RoomAlarmRepository(
             speechAssetKey = entity.speechAssetKey,
             createdOrEditedAt = entity.createdOrEditedAt,
             scheduledTriggerAt = next?.toEpochMilliseconds(),
+            dismissChallenge = entity.dismissChallenge,
         )
         entity.toDomain().copy(scheduledTriggerAt = next, enabled = true)
     }
@@ -521,6 +529,7 @@ class RoomAlarmRepository(
             speechAssetKey = alarm.speechAssetKey,
             createdOrEditedAt = alarm.createdOrEditedAt,
             scheduledTriggerAt = null,
+            dismissChallenge = alarm.dismissChallenge,
         )
     }
 
@@ -598,6 +607,7 @@ private fun AlarmEntity.toDomain(): Alarm = Alarm(
     createdAt = Instant.fromEpochMilliseconds(createdAt),
     createdOrEditedAt = Instant.fromEpochMilliseconds(createdOrEditedAt),
     scheduledTriggerAt = scheduledTriggerAt?.let(Instant::fromEpochMilliseconds),
+    dismissChallenge = dismissChallenge,
 )
 
 private fun AlarmSessionEntity.toDomain(): AlarmSession = AlarmSession(

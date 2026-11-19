@@ -58,6 +58,7 @@ object AlarmDirectBoot {
         var cancelFire = false
         var nextRule: AlarmRule? = null
         var snoozeCount = 0
+        var challenge = false
         store.update { current ->
             val alarm = current.alarms.firstOrNull { it.id == alarmId }
             if (alarm == null) {
@@ -71,6 +72,7 @@ object AlarmDirectBoot {
                 return@update current
             }
             snoozeCount = alarm.snoozeCount
+            challenge = alarm.dismissChallenge
             val updated = DirectBootMutations.fire(current, alarmId, scheduledAt, time.instant, time.zone, resume)
             val row = updated.alarms.firstOrNull { it.id == alarmId }
             if (row == null || !row.enabled) cancelFire = true else nextRule = row.toRule()
@@ -94,6 +96,7 @@ object AlarmDirectBoot {
             showLabel = false,
             snoozeAllowed = snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
             waitMillis = wait.coerceAtLeast(0L),
+            dismissChallenge = challenge,
         )
     }
 

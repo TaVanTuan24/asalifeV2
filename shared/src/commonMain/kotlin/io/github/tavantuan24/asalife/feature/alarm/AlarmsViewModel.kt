@@ -135,6 +135,7 @@ class AlarmsViewModel(
             baselineMinute = input.minuteText,
             baselineLabel = draft.label,
             baselineMask = draft.weekdays,
+            baselineChallenge = false,
             deleteConfirmationOpen = false,
             discardConfirmationOpen = false,
         )
@@ -145,7 +146,7 @@ class AlarmsViewModel(
         if (busy()) return
         val alarm = loaded.firstOrNull { it.id == id } ?: return
         val input = AlarmTimeInput(alarm.hour.toString().padStart(2, '0'), alarm.minute.toString().padStart(2, '0'))
-        val draft = AlarmDraft(alarm.id, alarm.label, alarm.hour, alarm.minute, alarm.weekdays, alarm.enabled)
+        val draft = AlarmDraft(alarm.id, alarm.label, alarm.hour, alarm.minute, alarm.weekdays, alarm.enabled, alarm.dismissChallenge)
         _state.value = _state.value.copy(
             page = AlarmPage.EDIT,
             draft = draft,
@@ -158,6 +159,7 @@ class AlarmsViewModel(
             baselineMinute = input.minuteText,
             baselineLabel = draft.label,
             baselineMask = draft.weekdays,
+            baselineChallenge = draft.dismissChallenge,
         )
         persist()
     }
@@ -355,7 +357,8 @@ class AlarmsViewModel(
         return state.timeInput.hourText == input.hourText &&
             state.timeInput.minuteText == input.minuteText &&
             state.draft.label == draft.label &&
-            state.draft.weekdays == draft.weekdays
+            state.draft.weekdays == draft.weekdays &&
+            state.draft.dismissChallenge == draft.dismissChallenge
     }
 
     private fun settle(
@@ -445,7 +448,8 @@ class AlarmsViewModel(
         state.timeInput.hourText != state.baselineHour ||
             state.timeInput.minuteText != state.baselineMinute ||
             state.draft.label != state.baselineLabel ||
-            state.draft.weekdays != state.baselineMask
+            state.draft.weekdays != state.baselineMask ||
+            state.draft.dismissChallenge != state.baselineChallenge
 
     private fun reconcile() {
         val state = _state.value
@@ -515,6 +519,7 @@ class AlarmsViewModel(
             minute = minute,
             weekdays = savedStateHandle.get<Int>(KEY_MASK) ?: 0,
             enabled = savedStateHandle.get<Boolean>(KEY_ENABLED) ?: true,
+            dismissChallenge = savedStateHandle.get<Boolean>(KEY_CHALLENGE) ?: false,
         )
         val origin = savedStateHandle.get<String>(KEY_ORIGIN)?.let { runCatching { AlarmConsentOrigin.valueOf(it) }.getOrNull() } ?: AlarmConsentOrigin.List
         return AlarmsUiState(
@@ -531,6 +536,7 @@ class AlarmsViewModel(
             baselineMinute = savedStateHandle.get<String>(KEY_BASE_MINUTE) ?: input.minuteText,
             baselineLabel = savedStateHandle.get<String>(KEY_BASE_LABEL) ?: draft.label,
             baselineMask = savedStateHandle.get<Int>(KEY_BASE_MASK) ?: draft.weekdays,
+            baselineChallenge = savedStateHandle.get<Boolean>(KEY_BASE_CHALLENGE) ?: draft.dismissChallenge,
             supported = true,
         )
     }
@@ -552,6 +558,8 @@ class AlarmsViewModel(
         savedStateHandle[KEY_BASE_MINUTE] = state.baselineMinute
         savedStateHandle[KEY_BASE_LABEL] = state.baselineLabel
         savedStateHandle[KEY_BASE_MASK] = state.baselineMask
+        savedStateHandle[KEY_CHALLENGE] = state.draft.dismissChallenge
+        savedStateHandle[KEY_BASE_CHALLENGE] = state.baselineChallenge
     }
 
     internal companion object {
@@ -575,5 +583,7 @@ class AlarmsViewModel(
         private const val KEY_BASE_MINUTE = "wp4.alarm.baseMinute"
         private const val KEY_BASE_LABEL = "wp4.alarm.baseLabel"
         private const val KEY_BASE_MASK = "wp4.alarm.baseMask"
+        private const val KEY_CHALLENGE = "alarm.challenge"
+        private const val KEY_BASE_CHALLENGE = "alarm.baseChallenge"
     }
 }

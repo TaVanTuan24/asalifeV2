@@ -26,6 +26,9 @@ import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.feature.schedule.talkBackEnabled
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.feature.settings.ToggleRow
+import io.github.tavantuan24.asalife.resources.alarm_challenge_help
+import io.github.tavantuan24.asalife.resources.alarm_challenge_label
 import io.github.tavantuan24.asalife.resources.alarms_label
 import io.github.tavantuan24.asalife.resources.wp4_delete_alarm
 import io.github.tavantuan24.asalife.resources.wp4_edit_alarm
@@ -51,6 +54,7 @@ fun AlarmEditScreen(
     onBack: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    showChallenge: Boolean = false,
 ) {
     val draft = state.draft
     val busy = state.saving || state.deleting
@@ -118,6 +122,16 @@ fun AlarmEditScreen(
                     supportingText = { Text(stringResource(Res.string.wp4_label_limit)) },
                     modifier = Modifier.fillMaxWidth().testTag("alarm_label"),
                 )
+                if (showChallenge) {
+                    ToggleRow(Res.string.alarm_challenge_label, draft.dismissChallenge, "alarm_challenge") {
+                        if (!busy) onChange(draft.copy(dismissChallenge = it))
+                    }
+                    Text(
+                        stringResource(Res.string.alarm_challenge_help),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 state.message?.let { code ->
                     AsaStatusMessage(
                         text = alarmEditMessage(code),

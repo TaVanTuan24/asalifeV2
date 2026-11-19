@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -268,6 +269,25 @@ class Wp4AlarmUiTest {
         composeRule.onNodeWithTag("planner_schedule").assertIsSelected()
         composeRule.wp4IdleUntil("schedule_grid")
         assertEquals(1, composeRule.wp4Routes<Planner>())
+    }
+
+    @Test
+    fun challengeRinging_needsThreeTapsOnAsa_andHasNoOneTapStop() {
+        var stopped = 0
+        composeRule.activity.setContent {
+            io.github.tavantuan24.asalife.app.theme.AsaV2Theme {
+                AlarmRingingScreen(RingingUiState("wp4-ring", "06:30", "Dậy đi học", 0, true, false, challengeTaps = 3), { stopped += 1 }, {}, {}, Modifier.fillMaxSize())
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("dismiss_alarm").assertCountEquals(0)
+        composeRule.onNodeWithTag("challenge_stop").assertContentDescriptionEquals("Chạm vào Asa · còn 3 lần").performClick()
+        composeRule.onNodeWithTag("challenge_stop").performClick()
+        composeRule.onNodeWithTag("challenge_stop").assertContentDescriptionEquals("Chạm vào Asa · còn 1 lần")
+        assertEquals(0, stopped)
+        composeRule.onNodeWithTag("challenge_stop").performClick()
+        assertEquals(1, stopped)
+        composeRule.wp4Complete("snooze_alarm", minHeight = 48.dp)
     }
 
     private fun showRing(state: RingingUiState) {

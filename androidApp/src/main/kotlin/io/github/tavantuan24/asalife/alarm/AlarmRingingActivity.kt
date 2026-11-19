@@ -77,7 +77,8 @@ class AlarmRingingActivity : ComponentActivity() {
         if (session.phase != AlarmPhase.RINGING) return empty
         val zone = container.timeEnvironment.snapshot().zone
         val local = origin.toLocalDateTime(zone)
-        val label = container.alarmRepository?.find(alarmId)?.label ?: "Báo thức"
+        val alarm = container.alarmRepository?.find(alarmId)
+        val label = alarm?.label ?: "Báo thức"
         return RingingUiState(
             sessionId = session.sessionId,
             clock = formatClock(local.hour, local.minute),
@@ -85,10 +86,13 @@ class AlarmRingingActivity : ComponentActivity() {
             snoozeCount = session.snoozeCount,
             snoozeAllowed = AlarmSessionStateMachine.canSnooze(session),
             empty = false,
+            challengeTaps = if (alarm?.dismissChallenge == true) CHALLENGE_TAPS else 0,
         )
     }
 
     internal companion object {
+        const val CHALLENGE_TAPS = 3
+
         /**
          * Lock-screen state before the first unlock. The alarm label stays
          * in credential storage, so this shows the time and a generic title.
@@ -107,6 +111,7 @@ class AlarmRingingActivity : ComponentActivity() {
                 snoozeCount = snoozeCount,
                 snoozeAllowed = snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
                 empty = false,
+                challengeTaps = if (row?.dismissChallenge == true) CHALLENGE_TAPS else 0,
             )
         }
     }

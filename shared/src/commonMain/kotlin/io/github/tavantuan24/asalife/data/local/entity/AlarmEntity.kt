@@ -32,4 +32,6 @@ data class AlarmEntity(
     val createdAt: Long,
     val createdOrEditedAt: Long,
     val scheduledTriggerAt: Long?,
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val dismissChallenge: Boolean = false,
 )

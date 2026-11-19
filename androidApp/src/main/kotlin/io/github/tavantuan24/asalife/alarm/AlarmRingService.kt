@@ -149,6 +149,7 @@ class AlarmRingService : Service() {
             silent = true,
             clock = started.clock,
             showLabel = started.showLabel,
+            dismissAction = !started.dismissChallenge,
         )
         if (!enterForeground(alarmId, notification)) {
             notifier.postFallback(alarmId, scheduledAt, started.label, started.clock, started.showLabel)

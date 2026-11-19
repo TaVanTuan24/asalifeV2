@@ -720,4 +720,7 @@
     <string name="focus_cancel">Huỷ phiên này</string>
     <string name="focus_paused">Đang tạm dừng. Thời gian dừng không tính.</string>
     <string name="focus_left_a11y">Còn khoảng %1$s phút</string>
+    <string name="alarm_challenge_tap">Chạm vào Asa · còn %1$s lần</string>
+    <string name="alarm_challenge_label">Thử thách tắt chuông</string>
+    <string name="alarm_challenge_help">Phải chạm vào Asa 3 lần mới tắt được. Thông báo sẽ không có nút tắt.</string>
 </resources>

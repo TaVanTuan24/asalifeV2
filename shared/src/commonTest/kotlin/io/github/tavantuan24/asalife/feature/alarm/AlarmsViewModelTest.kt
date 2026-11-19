@@ -84,6 +84,29 @@ class AlarmsViewModelTest {
     }
 
     @Test
+    fun challengeToggle_isAnUnsavedChange_andSurvivesProcessRestore() = runTest {
+        val harness = harness()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val handle = SavedStateHandle()
+            val viewModel = harness.model(handle)
+            advanceUntilIdle()
+            viewModel.startCreate()
+            assertEquals(false, viewModel.state.value.draft.dismissChallenge)
+            viewModel.updateDraft(viewModel.state.value.draft.copy(dismissChallenge = true))
+            assertEquals(true, viewModel.state.value.draft.dismissChallenge)
+            viewModel.requestBack()
+            assertEquals(true, viewModel.state.value.discardConfirmationOpen)
+            val restored = harness.model(handle)
+            advanceUntilIdle()
+            assertEquals(true, restored.state.value.draft.dismissChallenge)
+            assertEquals(false, restored.state.value.baselineChallenge)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun declineExact_returnsToEditorAndExplicitSaveUsesFallback() = runTest {
         val harness = harness()
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))

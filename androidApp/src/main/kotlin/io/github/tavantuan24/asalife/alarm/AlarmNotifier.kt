@@ -67,6 +67,7 @@ class AlarmNotifier(private val context: Context) {
         silent: Boolean,
         clock: String = "",
         showLabel: Boolean = true,
+        dismissAction: Boolean = true,
     ): Notification {
         ensureChannels()
         val content = ringingActivity(alarmId, scheduledAt)
@@ -90,7 +91,8 @@ class AlarmNotifier(private val context: Context) {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(content)
-            .addAction(0, "Tắt báo thức", dismiss)
+        // With the tap challenge the stop lives only on the ringing screen.
+        if (dismissAction) builder.addAction(0, "Tắt báo thức", dismiss)
         if (silent) builder.setSilent(true)
         if (fullScreen) builder.setFullScreenIntent(content, true)
         if (snoozeAllowed) {

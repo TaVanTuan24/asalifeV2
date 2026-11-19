@@ -181,4 +181,14 @@ class AlarmFullScreenBefore34Test {
     fun fullScreenAllowed_isTrueBeforeAndroid14() {
         assertTrue(AlarmNotifier(RuntimeEnvironment.getApplication()).fullScreenAllowed())
     }
+
+    @Test
+    fun challengeAlarm_ringingNoticeHasNoStopAction_butKeepsSnooze() {
+        val notifier = AlarmNotifier(RuntimeEnvironment.getApplication())
+        val usual = notifier.ringing("alarm-1", 1_700_000_000_000L, "Báo thức", true, true, true)
+        assertEquals(listOf("Tắt báo thức", "Báo lại 5 phút"), usual.actions.map { it.title.toString() })
+        val challenge = notifier.ringing("alarm-1", 1_700_000_000_000L, "Báo thức", true, true, true, dismissAction = false)
+        assertEquals(listOf("Báo lại 5 phút"), challenge.actions.map { it.title.toString() })
+        assertNotNull(challenge.contentIntent)
+    }
 }

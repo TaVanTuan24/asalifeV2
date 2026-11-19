@@ -35,7 +35,7 @@ interface AlarmDao {
         UPDATE alarms
         SET label = :label, hour = :hour, minute = :minute, weekdays = :weekdays,
             enabled = :enabled, speechAssetKey = :speechAssetKey,
-            createdOrEditedAt = :createdOrEditedAt, scheduledTriggerAt = :scheduledTriggerAt
+            createdOrEditedAt = :createdOrEditedAt, scheduledTriggerAt = :scheduledTriggerAt, dismissChallenge = :dismissChallenge
         WHERE id = :id
         """,
     )
@@ -49,6 +49,7 @@ interface AlarmDao {
         speechAssetKey: String,
         createdOrEditedAt: Long,
         scheduledTriggerAt: Long?,
+        dismissChallenge: Boolean,
     ): Int
 
     @Query("DELETE FROM alarms WHERE id = :id")
