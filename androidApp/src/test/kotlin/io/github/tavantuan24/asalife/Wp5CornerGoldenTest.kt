@@ -87,17 +87,28 @@ class Wp5CornerGoldenTest {
 
     /** Scrolls [tag] into view and proves it sits fully inside the content area, above the bar. */
     private fun reveal(tag: String) {
-        if (composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isEmpty()) {
+        val modal = composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isNotEmpty()
+        if (!modal) {
             composeRule.wp5ScrollTo(tag)
         } else {
             // Inside the sheet only the body scrolls; the footer is fixed.
             runCatching { composeRule.onNodeWithTag(tag).performScrollTo() }
         }
         composeRule.waitForIdle()
-        val node = composeRule.onNodeWithTag(tag).getBoundsInRoot()
-        val bar = composeRule.onNodeWithTag("tab_corner", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(node.top >= 24.dp - 1.dp, "$tag above content")
-        assertTrue(node.bottom <= bar.top + 1.dp, "$tag under the bar")
+        if (!modal) {
+            val node = composeRule.onNodeWithTag(tag).getBoundsInRoot()
+            val bar = composeRule.onNodeWithTag("tab_corner", useUnmergedTree = true).getBoundsInRoot()
+            assertTrue(node.top >= 24.dp - 1.dp, "$tag above content")
+            assertTrue(node.bottom <= bar.top + 1.dp, "$tag under the bar")
+        } else {
+            // The sheet is a separate window, so compare against that window, not the bar behind it.
+            val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+            val window = generateSequence(node) { it.parent }.last()
+            val top = node.positionInWindow.y
+            val bottom = top + node.size.height
+            assertTrue(top >= 0f, "$tag above the modal window")
+            assertTrue(bottom <= window.size.height + 1f, "$tag below the modal window")
+        }
     }
 
     @Test

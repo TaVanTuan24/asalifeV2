@@ -19,8 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -125,6 +124,11 @@ fun AsaCornerHost(
         onSelectionChange(selection.copy(detailItemId = id))
     }
 
+    fun dismissDetail(next: CornerSelection) {
+        if (returnFocusTo == null) returnFocusTo = detailId
+        onSelectionChange(next)
+    }
+
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("corner_root")) {
         val fontScale = LocalDensity.current.fontScale
         val contentWidth = maxWidth - AsaSpacing.md * 2
@@ -144,8 +148,9 @@ fun AsaCornerHost(
         holder.SaveableStateProvider(listKey) {
             val listState = rememberLazyListState()
             // After process death the restored position arrives before the rows do: the first layout with only
-            // the header clamps it to the top. Remember the target (restored state, else the entry's
-            // SavedStateHandle) and apply it once the list really has that row; a user who scrolls first wins.
+            // the header clamps it to the top. Keep the saved index until matching content is laid out, then
+            // apply it once. A shorter settled list is clamped once. A real user scroll cancels the pending
+            // target; the loading clamp is not a scroll and is not written back over the saved position.
             val target = remember(listKey) {
                 if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
                     CornerScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
@@ -153,18 +158,57 @@ fun AsaCornerHost(
                     savedScroll(listKey)
                 }
             }
-            var restored by remember(listKey) { mutableStateOf(target == null) }
-            LaunchedEffect(listKey) {
-                if (restored || target == null) return@LaunchedEffect
-                val ready = withTimeoutOrNull(RESTORE_WAIT_MS) {
-                    snapshotFlow { listState.isScrollInProgress || listState.layoutInfo.totalItemsCount > target.index }.first { it }
-                }
-                val atTarget = listState.firstVisibleItemIndex == target.index && listState.firstVisibleItemScrollOffset == target.offset
-                if (ready != null && !listState.isScrollInProgress && !atTarget) listState.scrollToItem(target.index, target.offset)
-                restored = true
+            // Loading and a read error are short stand-ins. Clamping either one would
+            // write that position over the saved index, and a later retry could not get it back.
+            val catalogReady = when (selection.section) {
+                CornerSection.Shop -> shopState is ShopUiState.Content || shopState is ShopUiState.Empty
+                CornerSection.Owned -> inventoryState is InventoryUiState.Content || inventoryState is InventoryUiState.Empty
+            }
+            var settled by remember(listKey) { mutableStateOf(target == null) }
+            var applyingRestore by remember(listKey) { mutableStateOf(false) }
+            LaunchedEffect(listKey, catalogReady) {
+                val goal = target ?: return@LaunchedEffect
+                if (settled) return@LaunchedEffect
+                snapshotFlow { listState.isScrollInProgress to listState.layoutInfo.totalItemsCount }
+                    .collect { (scrolling, count) ->
+                        if (settled || applyingRestore) return@collect
+                        if (scrolling) {
+                            settled = true
+                            return@collect
+                        }
+                        if (!catalogReady || count <= 0) return@collect
+                        applyingRestore = true
+                        try {
+                            val laidOut = listState.layoutInfo.totalItemsCount
+                            if (laidOut > goal.index) {
+                                val atTarget = listState.firstVisibleItemIndex == goal.index &&
+                                    listState.firstVisibleItemScrollOffset == goal.offset
+                                if (!atTarget) listState.scrollToItem(goal.index, goal.offset)
+                                settled = true
+                            } else {
+                                // The first non-loading layout can still be the short loading list.
+                                // One more frame distinguishes that from a settled shorter catalog.
+                                withFrameNanos { }
+                                if (listState.isScrollInProgress) {
+                                    settled = true
+                                    return@collect
+                                }
+                                val again = listState.layoutInfo.totalItemsCount
+                                if (!catalogReady || again <= 0) return@collect
+                                if (again > goal.index) {
+                                    listState.scrollToItem(goal.index, goal.offset)
+                                } else {
+                                    listState.scrollToItem(again - 1, 0)
+                                }
+                                settled = true
+                            }
+                        } finally {
+                            applyingRestore = false
+                        }
+                    }
             }
             LaunchedEffect(listState, listKey) {
-                snapshotFlow { Triple(restored, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+                snapshotFlow { Triple(settled, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
                     .collect { (done, index, offset) -> if (done) onScrolled(listKey, CornerScroll(index, offset)) }
             }
             LaunchedEffect(scrollToOwned, inventoryState, selection.section) {
@@ -175,6 +219,26 @@ fun AsaCornerHost(
                 val headerRows = if (character != null) HEADER_ROWS else HEADER_ROWS - 1
                 if (index >= 0) listState.scrollToItem(headerRows + index)
                 scrollToOwned = null
+            }
+            // Restored details never pass through openDetails, which is what normally records the
+            // item. Capture that id when the sheet closes and focus the row once it is composed.
+            // The catalogue may still be loading, so the row can appear later.
+            LaunchedEffect(detailId) {
+                if (detailId != null) return@LaunchedEffect
+                val itemId = returnFocusTo ?: return@LaunchedEffect
+                snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } }
+                    .collect {
+                        if (returnFocusTo != itemId) return@collect
+                        val requester = focusRequesters[itemId] ?: return@collect
+                        if (runCatching { requester.requestFocus() }.getOrNull() == true) {
+                            returnFocusTo = null
+                            return@collect
+                        }
+                        withFrameNanos { }
+                        if (returnFocusTo == itemId && runCatching { requester.requestFocus() }.getOrNull() == true) {
+                            returnFocusTo = null
+                        }
+                    }
             }
             LazyColumn(
                 state = listState,
@@ -262,26 +326,17 @@ fun AsaCornerHost(
                 onOpenOwned = { id ->
                     onClearPurchaseFeedback()
                     scrollToOwned = id
-                    onSelectionChange(selection.copy(section = CornerSection.Owned, detailItemId = null))
+                    dismissDetail(selection.copy(section = CornerSection.Owned, detailItemId = null))
                 },
                 onOpenSmallTasks = onOpenSmallTasks?.let { open ->
                     {
-                        onSelectionChange(selection.copy(detailItemId = null))
+                        dismissDetail(selection.copy(detailItemId = null))
                         open()
                     }
                 },
                 onRetry = onRetryShop,
-                onDismiss = { onSelectionChange(selection.copy(detailItemId = null)) },
+                onDismiss = { dismissDetail(selection.copy(detailItemId = null)) },
             )
-        }
-    }
-
-    // Give focus back to the item that opened the sheet.
-    LaunchedEffect(detailId) {
-        if (detailId == null) {
-            val target = returnFocusTo ?: return@LaunchedEffect
-            returnFocusTo = null
-            runCatching { focusRequesters[target]?.requestFocus() }
         }
     }
 }
@@ -442,8 +497,6 @@ private fun EmptyOwned(category: ShopCategory, onOpenShop: (ShopCategory) -> Uni
     AsaStatusMessage(stringResource(message), AsaMessageTone.Info, Modifier.testTag("owned_empty_message"))
     AsaSecondaryButton(stringResource(action), { onOpenShop(category) }, Modifier.fillMaxWidth().testTag("owned_empty_open_shop"))
 }
-
-private const val RESTORE_WAIT_MS = 5_000L
 
 /** First visible row and its offset, stored per section and category list. */
 data class CornerScroll(val index: Int, val offset: Int)

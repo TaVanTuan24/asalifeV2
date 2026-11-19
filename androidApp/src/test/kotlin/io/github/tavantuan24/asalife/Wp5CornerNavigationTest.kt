@@ -7,10 +7,14 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsFocused
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
+import androidx.room.useWriterConnection
+import androidx.room.execSQL
 import io.github.tavantuan24.asalife.app.AsaCorner
 import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.House
@@ -33,6 +37,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.inspector.WindowInspector
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -146,6 +154,47 @@ class Wp5CornerNavigationTest {
     }
 
     @Test
+    fun detailsModal_blocksTabsAndTrapsFocus() {
+        composeRule.wp5WaitForTag("open_settings")
+        // Own a durable item so the footer has no buy action. A tap on the tab's
+        // old spot lands on the sheet, not the bar, and must not purchase anything.
+        grantOwned("outfit_pajama")
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.wp5WaitForTag("corner_shop")
+        composeRule.onNodeWithTag("corner_shop").performClick()
+        composeRule.wp5OpenDetails("outfit_pajama")
+        composeRule.wp5WaitForTag("wp5_open_owned")
+        composeRule.onNodeWithTag("wp5_detail_title").assertIsFocused()
+        val tab = composeRule.onNodeWithTag("tab_home").fetchSemanticsNode()
+        val tabX = tab.positionInWindow.x + tab.size.width / 2f
+        val tabY = tab.positionInWindow.y + tab.size.height / 2f
+        repeat(6) {
+            assertFocusInsideDialog()
+            pressTab(shift = false)
+        }
+        val moved = focusedTags()
+        repeat(6) {
+            assertFocusInsideDialog()
+            pressTab(shift = true)
+        }
+        assertTrue(moved.isNotEmpty())
+        assertFocusInsideDialog()
+        tapTopWindow(tabX, tabY)
+        composeRule.waitForIdle()
+        val nav = composeRule.activity.navController!!
+        assertTrue(nav.currentBackStackEntry?.destination?.hasRoute<AsaCorner>() == true, "tab tap must not navigate")
+        assertTrue(composeRule.onAllNodes(hasTestTag("open_settings")).fetchSemanticsNodes().isEmpty())
+        if (composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag("corner_shop").performClick()
+            composeRule.wp5OpenDetails("outfit_pajama")
+        }
+        composeRule.onNodeWithTag("wp5_detail_close").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("view_outfit_pajama").assertIsFocused()
+        assertEquals(0, purchases())
+    }
+
+    @Test
     fun detailBackThenTabBack_returnsHomeWithoutDuplicateEntries() {
         composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
@@ -171,6 +220,49 @@ class Wp5CornerNavigationTest {
         )
     }
 
+    private fun assertFocusInsideDialog() {
+        val focused = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes()
+        assertTrue(focused.isNotEmpty(), "modal keeps focus")
+        val sheet = composeRule.onNodeWithTag("wp5_detail").fetchSemanticsNode()
+        val sheetRoot = generateSequence(sheet) { it.parent }.last().id
+        focused.forEach { node ->
+            val root = generateSequence(node) { it.parent }.last().id
+            assertEquals(sheetRoot, root, "focus left the details window")
+        }
+        assertTrue(composeRule.onAllNodes(hasTestTag("tab_home") and isFocused()).fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun focusedTags(): Set<String> =
+        composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().mapNotNull { node ->
+            if (SemanticsProperties.TestTag in node.config) node.config[SemanticsProperties.TestTag] else null
+        }.toSet()
+
+    private fun pressTab(shift: Boolean) {
+        val before = focusedTags()
+        composeRule.runOnUiThread {
+            val target = WindowInspector.getGlobalWindowViews().last()
+            val meta = if (shift) KeyEvent.META_SHIFT_ON else 0
+            val now = SystemClock.uptimeMillis()
+            target.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+            target.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
+        }
+        composeRule.waitForIdle()
+        if (!shift) assertTrue(focusedTags() != before || before.isEmpty(), "Tab should move focus inside the modal")
+    }
+
+    private fun tapTopWindow(x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_UP, x, y, 0)
+        composeRule.runOnUiThread {
+            val target = WindowInspector.getGlobalWindowViews().last()
+            check(target.dispatchTouchEvent(down)) { "top window did not receive the tab tap" }
+            target.dispatchTouchEvent(up)
+        }
+        down.recycle()
+        up.recycle()
+    }
+
     private fun offset(tag: String): Float =
         composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
@@ -186,4 +278,14 @@ class Wp5CornerNavigationTest {
         composeRule.activity.navController!!.currentBackStack.value.count { it.destination.hasRoute<T>() }
 
     private fun app() = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+
+    private fun grantOwned(itemId: String) = runBlocking {
+        val database = app().ownedContainer.database
+        val userId = database.profileDao().findProfile()!!.id
+        database.useWriterConnection { connection ->
+            connection.execSQL(
+                "INSERT OR REPLACE INTO inventory_entries (userId, itemId, quantity) VALUES ('" + userId + "', '" + itemId + "', 1)",
+            )
+        }
+    }
 }
