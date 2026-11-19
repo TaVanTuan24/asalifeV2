@@ -14,6 +14,7 @@ import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.time.Duration
 import kotlin.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -162,6 +163,22 @@ class AlarmNotificationTest {
             io.github.tavantuan24.asalife.platform.AlarmRule("alarm-1", 7, 0, 0, true, "voice"),
         )
         assertTrue(result is io.github.tavantuan24.asalife.platform.ScheduleResult.Success)
+    }
+
+    @Test
+    fun ringingNotice_isNotMarkedSilent_soTheSystemOpensTheRingScreen_andTheChannelStaysQuiet() {
+        val context = RuntimeEnvironment.getApplication()
+        val notifier = AlarmNotifier(context)
+        notifier.ensureChannels()
+        // SystemUI logs "FSI suppressed: suppressive setSilent notification" for setSilent(true),
+        // which AndroidX applies as GROUP_ALERT_SUMMARY.
+        val shown = notifier.ringing("alarm-1", 1_700_000_000_000L, "Báo thức", true, true, true)
+        assertNotNull(shown.fullScreenIntent)
+        assertEquals(Notification.GROUP_ALERT_ALL, shown.groupAlertBehavior)
+        assertEquals(AlarmIntents.CHANNEL_ALARM, shown.channelId)
+        val channel = context.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(AlarmIntents.CHANNEL_ALARM)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
     }
 
     @Test
