@@ -59,16 +59,17 @@ class AssetCatalogTest {
     @Test
     fun tenCatalogKeys_matchFixedPricesAndEveryArtworkIsRegistered() {
         val items = ShopSeeds.all
-        assertEquals(12, items.size)
-        assertEquals(items.map { it.id }.toSet().size, 12)
-        assertEquals(items.map { it.assetKey }.toSet().size, 12)
+        assertEquals(13, items.size)
+        assertEquals(items.map { it.id }.toSet().size, 13)
+        assertEquals(items.map { it.assetKey }.toSet().size, 13)
         assertTrue(items.all { it.enabled })
-        assertEquals(4, items.count { it.type == ItemType.OUTFIT || it.type == ItemType.ACCESSORY })
+        assertEquals(5, items.count { it.type == ItemType.OUTFIT || it.type == ItemType.ACCESSORY })
         assertEquals(3, items.count { it.type == ItemType.FOOD })
         assertEquals(5, items.count { it.type == ItemType.DECORATION })
         val expected = mapOf(
             "outfit_pajama" to 150L,
             "outfit_office" to 250L,
+            "outfit_xanhsm" to 300L,
             "accessory_beret" to 80L,
             "accessory_glasses" to 120L,
             "food_bento" to 30L,
@@ -83,7 +84,7 @@ class AssetCatalogTest {
         items.forEach { item ->
             assertEquals(expected.getValue(item.id), item.price)
             assertTrue(AssetCatalog.itemArtworkFor(item.assetKey) != ItemArtwork.UNKNOWN)
-            assertTrue(item.price in 30L..250L)
+            assertTrue(item.price in 30L..300L)
         }
         assertTrue(AssetCatalog.enabledArtworkCoversSeeds())
     }

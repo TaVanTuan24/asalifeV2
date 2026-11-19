@@ -41,6 +41,7 @@ import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.item_image_description
+import io.github.tavantuan24.asalife.resources.xanhsm_live2d_note
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.wp5_after_purchase
 import io.github.tavantuan24.asalife.resources.wp5_already_owned
@@ -190,6 +191,13 @@ private fun DetailBody(details: CornerItemDetails, compact: Boolean) {
     )
     if (details.requiresSprite) {
         AsaStatusMessage(text = stringResource(Res.string.wp5_sprite_explanation), tone = AsaMessageTone.Info)
+    }
+    if (details.assetKey == io.github.tavantuan24.asalife.art.AssetCatalog.XANHSM_OUTFIT) {
+        AsaStatusMessage(
+            text = stringResource(Res.string.xanhsm_live2d_note),
+            tone = AsaMessageTone.Info,
+            modifier = Modifier.testTag("detail_live2d_note"),
+        )
     }
     val art = if (compact) Wp5Layout.compactDetailArtwork else Wp5Layout.detailArtwork
     Box(

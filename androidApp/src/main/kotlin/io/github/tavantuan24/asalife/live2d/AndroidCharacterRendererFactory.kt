@@ -28,6 +28,9 @@ class AndroidCharacterRendererFactory(
     }
 
     override fun modelInfo(): Live2DModelInfo? = if (isAvailable()) preferred else null
+
+    override fun modelFor(outfitAssetKey: String?): Live2DModelInfo? =
+        Live2DModelRegistry.forOutfit(modelInfo(), outfitAssetKey) { assets.exists(it) }
 }
 
 private fun AssetManager.exists(path: String): Boolean = try {

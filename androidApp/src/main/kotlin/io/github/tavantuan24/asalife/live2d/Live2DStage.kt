@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.drawBehind
@@ -34,14 +35,17 @@ fun Live2DStage(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Live2DStageHost(
-        model = model,
-        motionAllowed = motionAllowed,
-        onTap = onTap,
-        onFailed = onFailed,
-        modifier = modifier,
-        stageFactory = null,
-    )
+    // Changing outfit swaps the model; the cached view belongs to the old one.
+    key(model?.modelJsonAssetPath) {
+        Live2DStageHost(
+            model = model,
+            motionAllowed = motionAllowed,
+            onTap = onTap,
+            onFailed = onFailed,
+            modifier = modifier,
+            stageFactory = null,
+        )
+    }
 }
 
 @Composable

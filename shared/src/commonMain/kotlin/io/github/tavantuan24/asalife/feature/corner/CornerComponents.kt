@@ -94,6 +94,7 @@ import io.github.tavantuan24.asalife.resources.wp5_type_accessory
 import io.github.tavantuan24.asalife.resources.wp5_type_other
 import io.github.tavantuan24.asalife.resources.wp5_unsupported_use
 import io.github.tavantuan24.asalife.resources.wp5_use_description
+import io.github.tavantuan24.asalife.resources.xanhsm_live2d_note
 import io.github.tavantuan24.asalife.resources.wp5_using
 import io.github.tavantuan24.asalife.resources.wp5_view_item
 import io.github.tavantuan24.asalife.resources.wp5_view_item_description
@@ -477,6 +478,13 @@ fun CornerOwnedItemRow(
             )
             item.equipped -> Unit
             else -> {
+                if (item.assetKey == io.github.tavantuan24.asalife.art.AssetCatalog.XANHSM_OUTFIT) {
+                    AsaStatusMessage(
+                        text = stringResource(Res.string.xanhsm_live2d_note),
+                        tone = AsaMessageTone.Info,
+                        modifier = Modifier.testTag("live2d_note_${item.itemId}"),
+                    )
+                }
                 if (itemRequiresSprite(item.itemId, item.type, item.assetKey)) {
                     // Shown before the user can apply the wearable, in both renderer modes.
                     AsaStatusMessage(

@@ -89,7 +89,7 @@ class Sprint2CoreLoopComposeTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
+        waitForText("Mặc") // the gifted Xanh SM uniform: owned list loaded
         val after = runBlocking { snapshotFood(app) }
         assertEquals(before.giftId, after.giftId)
         assertEquals(before.purchaseIds, after.purchaseIds)

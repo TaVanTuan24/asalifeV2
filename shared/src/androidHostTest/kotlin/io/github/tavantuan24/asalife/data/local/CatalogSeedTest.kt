@@ -67,7 +67,8 @@ class CatalogSeedTest {
         assertEquals(1, database.companionDao().count())
         assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
-        assertEquals(0, database.inventoryDao().countForUser(profiles.first().id))
+        // Only the gifted uniform, once, however many initializers raced.
+        assertEquals(ShopSeeds.gifted.size, database.inventoryDao().countForUser(profiles.first().id))
         assertEquals(50L, database.walletDao().balance(profiles.first().id))
     }
 

@@ -197,13 +197,13 @@ class Sprint5UiTest {
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("quest_today_coins").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
+        waitForText("Mặc") // the gifted Xanh SM uniform: owned list loaded
         composeRule.onNodeWithTag("coin_balance").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForText("Số dư: 50 xu")
         composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
         composeRule.onNodeWithTag("corner_owned").performClick()
-        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
+        waitForText("Mặc") // the gifted Xanh SM uniform: owned list loaded
         composeRule.onNodeWithTag("coin_balance").assertIsDisplayed()
     }
 

@@ -232,7 +232,7 @@ class AndroidAppContainer(
         characterRenderer = characterRenderer,
         live2dHome = { request: Live2DHomeRequest ->
             Live2DStage(
-                model = characterRenderer.modelInfo(),
+                model = characterRenderer.modelFor(request.outfitAssetKey),
                 motionAllowed = request.motionAllowed,
                 onTap = request.onTap,
                 onFailed = request.onFailed,
