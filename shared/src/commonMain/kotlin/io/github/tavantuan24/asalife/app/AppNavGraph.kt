@@ -323,7 +323,7 @@ fun AppNavGraph(
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val focusViewModel = container.focus?.let { controller ->
-                    viewModel(viewModelStoreOwner = owner, key = "focus") { io.github.tavantuan24.asalife.feature.focus.FocusViewModel(controller) }
+                    viewModel(viewModelStoreOwner = owner, key = "focus") { io.github.tavantuan24.asalife.feature.focus.FocusViewModel(controller, container.notificationConsent) }
                 }
                 val focusState = focusViewModel?.state?.collectAsStateWithLifecycle()?.value
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
