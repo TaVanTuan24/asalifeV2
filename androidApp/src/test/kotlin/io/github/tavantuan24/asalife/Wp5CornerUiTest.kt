@@ -347,10 +347,22 @@ class Wp5CornerUiTest {
                     assertReachable("view_accessory_beret", "shop_list", label)
                     composeRule.wp5OpenDetails("accessory_beret")
                     listOf("wp5_detail_close", "buy_accessory_beret", "wp5_open_tasks").forEach { tag ->
+                        val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
                         val b = composeRule.onNodeWithTag(tag).getBoundsInRoot()
+                        val sheetNode = composeRule.onNodeWithTag("wp5_detail").fetchSemanticsNode()
                         val sheet = composeRule.onNodeWithTag("wp5_detail").getBoundsInRoot()
+                        val window = generateSequence(sheetNode) { it.parent }.last()
+                        val top = node.positionInWindow.y
+                        val bottom = top + node.size.height
+                        val left = node.positionInWindow.x
+                        val right = left + node.size.width
                         assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag small $label")
                         assertTrue(b.top >= sheet.top && b.bottom <= sheet.bottom + 1.dp, "$tag cut $label")
+                        assertTrue(top >= 0f && left >= 0f, "$tag outside modal window $label")
+                        assertTrue(
+                            bottom <= window.size.height + 1f && right <= window.size.width + 1f,
+                            "$tag outside modal window $label",
+                        )
                     }
                     assertNoOverlap(listOf("wp5_detail_close", "buy_accessory_beret", "wp5_open_tasks"), label)
                     assertTextFits("Bạn có 20 xu, còn thiếu 60 xu.", label)

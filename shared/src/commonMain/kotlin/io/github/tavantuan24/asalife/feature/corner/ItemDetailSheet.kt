@@ -12,19 +12,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
@@ -62,8 +73,9 @@ import io.github.tavantuan24.asalife.resources.wp5_unavailable
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * In-layout modal: the host hides the list from accessibility while this is open,
- * and system Back closes it before navigation.
+ * App-covering modal window. Back and a tap outside the sheet dismiss it before
+ * navigation; the heading takes initial focus and keyboard traversal stays in
+ * this window.
  */
 @Composable
 fun ItemDetailSheet(
@@ -77,20 +89,36 @@ fun ItemDetailSheet(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
 ) {
+    // Registered in the caller's window so an activity back dispatcher still
+    // closes details before the tab. The dialog window handles its own back.
     CloseOnBack(enabled = true, onBack = onDismiss)
-    BoxWithConstraints(
-        modifier
-            .fillMaxSize()
-            .background(AsaDesign.colors.scrim)
-            // Tap outside closes; pointerInput adds no semantics, so TalkBack still reads each item.
-            .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+    val titleFocus = remember { FocusRequester() }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+        ),
     ) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { titleFocus.requestFocus() }
+        }
+        BoxWithConstraints(
+            modifier
+                .fillMaxSize()
+                .background(AsaDesign.colors.scrim)
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                .testTag("wp5_detail_window"),
+        ) {
         val compact = LocalDensity.current.fontScale >= Wp5Layout.stackedFontScale || maxHeight < Wp5Layout.shortContentHeight
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .heightIn(max = maxHeight * 0.92f)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .background(MaterialTheme.colorScheme.surface, AsaShapes.sheet)
                 // Swallow taps so only the scrim closes the sheet.
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -102,7 +130,12 @@ fun ItemDetailSheet(
                     text = details?.name ?: stringResource(if (loading) Res.string.wp5_loading else Res.string.wp5_unavailable),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = titleModifier.padding(vertical = AsaSpacing.xs).semantics { heading() },
+                    modifier = titleModifier
+                        .padding(vertical = AsaSpacing.xs)
+                        .focusRequester(titleFocus)
+                        .focusable()
+                        .semantics { heading() }
+                        .testTag("wp5_detail_title"),
                 )
             }
             val close: @Composable () -> Unit = {
@@ -152,6 +185,7 @@ fun ItemDetailSheet(
             ) {
                 if (!(details == null && loading)) Footer(details, purchaseState, onBuy, onOpenOwned, onOpenSmallTasks, onRetry)
             }
+        }
         }
     }
 }
