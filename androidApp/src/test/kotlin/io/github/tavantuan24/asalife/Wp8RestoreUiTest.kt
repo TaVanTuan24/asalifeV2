@@ -117,6 +117,33 @@ class Wp8RestoreUiTest {
         assertEquals(offset, scrollOffset(), 1f)
     }
 
+    @Test fun restoredDetails_returnsFocusWhenTheRowIsComposed() {
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        waitForTag("open_settings")
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.onNodeWithTag("corner_shop").performClick()
+        waitForTag("shop_list")
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("view_food_bento"))
+        composeRule.onNodeWithTag("view_food_bento").performClick()
+        waitForTag("wp5_detail_close")
+        val saved = Bundle()
+        controller!!.saveInstanceState(saved)
+        val oldStore = controller!!.get().viewModelStore
+        CatalogHold.hold()
+        controller!!.pause().stop().destroy()
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup(saved)
+        assertNotSame(oldStore, controller!!.get().viewModelStore, "fresh owner")
+        waitForTag("wp5_detail_close")
+        composeRule.onNodeWithTag("wp5_detail_close").performClick()
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodesWithTag("view_food_bento").fetchSemanticsNodes().isEmpty(),
+            "the item row is not composed while the catalogue is held",
+        )
+        CatalogHold.release()
+        waitForFocused("view_food_bento")
+    }
+
     @Test fun userScrollDuringRestore_winsWithoutLaterJump() {
         val offset = openScrolledShop()
         val preserved = scrollRaw()
@@ -228,6 +255,19 @@ class Wp8RestoreUiTest {
             }
         }
         error("restored corner did not show the loading list")
+    }
+
+    private fun waitForFocused(tag: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            val focused = composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+                SemanticsProperties.Focused in node.config && node.config[SemanticsProperties.Focused]
+            }
+            if (focused) return
+        }
+        error("focus did not return to $tag")
     }
 
     private fun waitForTag(tag: String) {

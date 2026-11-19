@@ -967,3 +967,4 @@ app io.github.tavantuan24.asalife.Wp5CornerNavigationTest|detailsModal_blocksTab
 app io.github.tavantuan24.asalife.Wp8RestoreUiTest|slowCatalogRestore_keepsSavedIndexAndOffset
 app io.github.tavantuan24.asalife.Wp8RestoreUiTest|userScrollDuringRestore_winsWithoutLaterJump
 app io.github.tavantuan24.asalife.Wp8RestoreUiTest|shorterSettledCatalog_clampsRestoredPositionOnce
+app io.github.tavantuan24.asalife.Wp8RestoreUiTest|restoredDetails_returnsFocusWhenTheRowIsComposed

@@ -124,6 +124,11 @@ fun AsaCornerHost(
         onSelectionChange(selection.copy(detailItemId = id))
     }
 
+    fun dismissDetail(next: CornerSelection) {
+        if (returnFocusTo == null) returnFocusTo = detailId
+        onSelectionChange(next)
+    }
+
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("corner_root")) {
         val fontScale = LocalDensity.current.fontScale
         val contentWidth = maxWidth - AsaSpacing.md * 2
@@ -215,6 +220,26 @@ fun AsaCornerHost(
                 if (index >= 0) listState.scrollToItem(headerRows + index)
                 scrollToOwned = null
             }
+            // Restored details never pass through openDetails, which is what normally records the
+            // item. Capture that id when the sheet closes and focus the row once it is composed.
+            // The catalogue may still be loading, so the row can appear later.
+            LaunchedEffect(detailId) {
+                if (detailId != null) return@LaunchedEffect
+                val itemId = returnFocusTo ?: return@LaunchedEffect
+                snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } }
+                    .collect {
+                        if (returnFocusTo != itemId) return@collect
+                        val requester = focusRequesters[itemId] ?: return@collect
+                        if (runCatching { requester.requestFocus() }.getOrNull() == true) {
+                            returnFocusTo = null
+                            return@collect
+                        }
+                        withFrameNanos { }
+                        if (returnFocusTo == itemId && runCatching { requester.requestFocus() }.getOrNull() == true) {
+                            returnFocusTo = null
+                        }
+                    }
+            }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = AsaSpacing.lg),
@@ -301,26 +326,17 @@ fun AsaCornerHost(
                 onOpenOwned = { id ->
                     onClearPurchaseFeedback()
                     scrollToOwned = id
-                    onSelectionChange(selection.copy(section = CornerSection.Owned, detailItemId = null))
+                    dismissDetail(selection.copy(section = CornerSection.Owned, detailItemId = null))
                 },
                 onOpenSmallTasks = onOpenSmallTasks?.let { open ->
                     {
-                        onSelectionChange(selection.copy(detailItemId = null))
+                        dismissDetail(selection.copy(detailItemId = null))
                         open()
                     }
                 },
                 onRetry = onRetryShop,
-                onDismiss = { onSelectionChange(selection.copy(detailItemId = null)) },
+                onDismiss = { dismissDetail(selection.copy(detailItemId = null)) },
             )
-        }
-    }
-
-    // Give focus back to the item that opened the sheet.
-    LaunchedEffect(detailId) {
-        if (detailId == null) {
-            val target = returnFocusTo ?: return@LaunchedEffect
-            returnFocusTo = null
-            runCatching { focusRequesters[target]?.requestFocus() }
         }
     }
 }
