@@ -34,6 +34,8 @@ class SettingsPrivacyUiTest {
     fun settings_showsUpdatedPrivacyCopy() {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        // The chat group appears once its view model has loaded; wait instead of racing it.
+        waitForTag("settings_chat_privacy")
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_profile").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_nudges").performScrollTo().assertIsDisplayed()

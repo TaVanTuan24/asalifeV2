@@ -89,6 +89,7 @@ class AppContainer(
     val nudgeScheduler: NudgeScheduler = NoOpNudgeScheduler,
     val nudgeSettings: NudgeSettingsController? = null,
     val focus: io.github.tavantuan24.asalife.feature.focus.FocusController? = null,
+    val scheduleReminders: io.github.tavantuan24.asalife.feature.schedule.ScheduleReminderController? = null,
     val createChatViewModel: () -> ChatViewModel = {
         ChatViewModel(
             history = MemoryChatHistoryStore(),
