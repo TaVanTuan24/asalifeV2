@@ -97,7 +97,14 @@ class Wp6GoldenTest {
         chat(v, d, s, "chat_waiting", ChatPanelState(lines = lines.take(1), sending = true, draft = "câu tiếp"))
         chat(
             v, d, s, "chat_online_fallback",
-            ChatPanelState(lines = lines, onlineAvailable = true, mode = ChatMode.ONLINE, consentGiven = true, notice = ChatNotice.OFFLINE),
+            ChatPanelState(
+                lines = lines,
+                onlineAvailable = true,
+                mode = ChatMode.ONLINE,
+                consentGiven = true,
+                notice = ChatNotice.OFFLINE,
+                canRetry = true,
+            ),
         )
         chat(v, d, s, "chat_error", ChatPanelState(lines = lines.take(1), notice = ChatNotice.SEND_FAILED, canRetry = true))
         chat(

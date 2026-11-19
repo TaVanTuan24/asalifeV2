@@ -8,6 +8,13 @@ interface ChatHistoryStore {
 
     suspend fun append(message: ChatMessage)
 
+    /**
+     * Replaces one saved line and leaves every other line in place.
+     * The same id updates that row. A different id removes only [previousId], then stores [message].
+     * A failed write keeps the previous transcript.
+     */
+    suspend fun replaceLine(previousId: String, message: ChatMessage)
+
     suspend fun clear()
 
     suspend fun privacyAccepted(): Boolean
@@ -50,6 +57,24 @@ class MemoryChatHistoryStore(
 
     override suspend fun append(message: ChatMessage) {
         stored += message
+    }
+
+    override suspend fun replaceLine(previousId: String, message: ChatMessage) {
+        if (previousId == message.id) {
+            val index = stored.indexOfFirst { it.id == message.id }
+            if (index >= 0) stored[index] = message else stored += message
+            return
+        }
+        val index = stored.indexOfFirst { it.id == previousId }
+        if (index >= 0) stored.removeAt(index)
+        val duplicate = stored.indexOfFirst { it.id == message.id }
+        if (duplicate >= 0) {
+            stored[duplicate] = message
+        } else if (index >= 0) {
+            stored.add(index, message)
+        } else {
+            stored += message
+        }
     }
 
     override suspend fun clear() {

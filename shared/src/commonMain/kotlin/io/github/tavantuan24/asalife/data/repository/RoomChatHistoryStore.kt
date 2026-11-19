@@ -35,6 +35,19 @@ class RoomChatHistoryStore(
         )
     }
 
+    override suspend fun replaceLine(previousId: String, message: ChatMessage) {
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                if (previousId == message.id && chatLineExists(message.id)) {
+                    updateChatLine(message)
+                } else {
+                    if (previousId != message.id) deleteChatLine(previousId)
+                    insertChatLine(message)
+                }
+            }
+        }
+    }
+
     override suspend fun clear() {
         database.chatDao().clear()
     }
@@ -131,6 +144,41 @@ class RoomChatHistoryStore(
         return usePrepared("SELECT changes()") { statement ->
             check(statement.step())
             statement.getLong(0).toInt()
+        }
+    }
+
+    private suspend fun PooledConnection.chatLineExists(id: String): Boolean =
+        usePrepared("SELECT id FROM chat_messages WHERE id = ?") { statement ->
+            statement.bindText(1, id)
+            statement.step()
+        }
+
+    private suspend fun PooledConnection.deleteChatLine(id: String) {
+        usePrepared("DELETE FROM chat_messages WHERE id = ?") { statement ->
+            statement.bindText(1, id)
+            statement.step()
+        }
+    }
+
+    private suspend fun PooledConnection.updateChatLine(message: ChatMessage) {
+        usePrepared("UPDATE chat_messages SET role = ?, content = ?, createdAt = ? WHERE id = ?") { statement ->
+            statement.bindText(1, message.role)
+            statement.bindText(2, message.content)
+            statement.bindLong(3, message.createdAtEpochMillis)
+            statement.bindText(4, message.id)
+            statement.step()
+        }
+    }
+
+    private suspend fun PooledConnection.insertChatLine(message: ChatMessage) {
+        usePrepared(
+            "INSERT INTO chat_messages (id, role, content, createdAt) VALUES (?, ?, ?, ?)",
+        ) { statement ->
+            statement.bindText(1, message.id)
+            statement.bindText(2, message.role)
+            statement.bindText(3, message.content)
+            statement.bindLong(4, message.createdAtEpochMillis)
+            statement.step()
         }
     }
 }

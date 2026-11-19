@@ -115,7 +115,7 @@ open class AsaLifeApplication : Application() {
         }
     }
 
-    fun closeContainer() {
+    open fun closeContainer() {
         appScope.coroutineContext.cancelChildren()
         owned?.close()
         owned = null
