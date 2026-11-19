@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -97,11 +98,20 @@ class Wp8RestoreUiTest {
         val oldStore = controller!!.get().viewModelStore
         CatalogHold.hold()
         controller!!.pause().stop().destroy()
-        controller = Robolectric.buildActivity(MainActivity::class.java).setup(saved)
-        assertNotSame(oldStore, controller!!.get().viewModelStore)
-        ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS)
-        composeRule.waitForIdle()
-        assertEquals(preserved, scrollRaw(), "a load past five seconds must not replace the saved scroll")
+        val clock = composeRule.mainClock
+        clock.autoAdvance = false
+        try {
+            controller = Robolectric.buildActivity(MainActivity::class.java).setup(saved)
+            assertNotSame(oldStore, controller!!.get().viewModelStore)
+            awaitLoadingShop()
+            // The old five-second give-up lives on the compose clock, not the Robolectric looper.
+            clock.advanceTimeBy(6_000)
+            ShadowLooper.idleMainLooper()
+            clock.advanceTimeByFrame()
+            assertEquals(preserved, scrollRaw(), "a load past five seconds must not replace the saved scroll")
+        } finally {
+            clock.autoAdvance = true
+        }
         CatalogHold.release()
         waitForTag("item_decor_teddy")
         assertEquals(offset, scrollOffset(), 1f)
@@ -201,6 +211,24 @@ class Wp8RestoreUiTest {
 
     private fun scrollOffset(): Float =
         composeRule.onNodeWithTag("shop_list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /** Frame steps only, so a five-second compose delay cannot expire while we wait for loading. */
+    private fun awaitLoadingShop() {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        var frames = 0
+        while (System.nanoTime() < deadline && frames < 180) {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            composeRule.mainClock.advanceTimeByFrame()
+            frames++
+            val loading = composeRule.onAllNodesWithText("Đang đọc đồ trên máy…").fetchSemanticsNodes().isNotEmpty()
+            val list = composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().isNotEmpty()
+            if (loading && list) {
+                check(frames * 16 < 5_000) { "loading composition already used $frames frames" }
+                return
+            }
+        }
+        error("restored corner did not show the loading list")
+    }
 
     private fun waitForTag(tag: String) {
         val deadline = System.nanoTime() + 15_000_000_000L
