@@ -1,0 +1,9 @@
+AFFINE 29_jacket_hood canvas->Breath residual=1.884864366154897E-7
+OVERLAY 29_jacket_hood crop=368,175 123x44
+AFFINE 30_polo_collar canvas->Breath residual=1.884864366154897E-7
+OVERLAY 30_polo_collar crop=376,186 107x61
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=35
+NEW 29_jacket_hood parent=Warp3 part=PartId[value=__RootPart__] drawOrder=498 verts=40 tris=52 forms=1 morphKeys=0 masks=0 eval=Bounds[x0=368.0, y0=174.99997, x1=491.0, y1=219.00002] tex=TEXTURE_ATLAS_REGION img=- axes=[]
+NEW 30_polo_collar parent=Warp3 part=PartId[value=__RootPart__] drawOrder=502 verts=60 tris=88 forms=1 morphKeys=0 masks=0 eval=Bounds[x0=376.0, y0=185.99998, x1=483.00003, y1=247.00003] tex=TEXTURE_ATLAS_REGION img=- axes=[]
+DONE outfit applied
+OK

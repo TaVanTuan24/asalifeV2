@@ -1,0 +1,6 @@
+RETEXTURE 23_sleeve_L_open crop=463,222 182x356 keyforms=24 rigDrift=0.0000
+ID 23_sleeve_L_open old=ArtMesh23SleeveLOpenV12 new=ArtMesh23SleeveLOpenV12_2 (no file references mesh ids)
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=37
+NEW 23_sleeve_L_open parent=RotationDeformerOpenPalmSleeveVisibilityV5 part=PartId[value=__RootPart__] drawOrder=500 verts=2039 tris=691 forms=25 morphKeys=0 masks=0 eval=Bounds[x0=465.1187, y0=224.96935, x1=642.6837, y1=575.33405] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamElbowL[0.0, 0.041666668, 0.083333336, 0.125, 0.16666667, 0.20833333, 0.25, 0.29166666, 0.33333334, 0.375, 0.41666666, 0.45833334, 0.5, 0.5416667, 0.5833333, 0.625, 0.6666667, 0.7083333, 0.75, 0.7916667, 0.8333333, 0.875, 0.9166667, 0.9583333, 1.0]]
+NEXT run continues with the following sleeve
+OK

@@ -1,0 +1,3 @@
+SKIPPED existing 450
+RENDERED 23 frames at 432x576
+OK
