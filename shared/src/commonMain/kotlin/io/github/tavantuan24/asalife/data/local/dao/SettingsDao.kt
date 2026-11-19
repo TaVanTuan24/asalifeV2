@@ -100,6 +100,15 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET nudgeFrequency = :frequency WHERE userId = :userId")
     suspend fun setNudgeFrequency(userId: String, frequency: String)
 
+    @Query("SELECT scheduleReminderMinutes FROM app_settings WHERE userId = :userId")
+    suspend fun scheduleReminderMinutes(userId: String): Int?
+
+    @Query("SELECT scheduleReminderMinutes FROM app_settings WHERE userId = :userId")
+    fun observeScheduleReminderMinutes(userId: String): Flow<Int?>
+
+    @Query("UPDATE app_settings SET scheduleReminderMinutes = :minutes WHERE userId = :userId")
+    suspend fun setScheduleReminderMinutes(userId: String, minutes: Int)
+
     @Query("SELECT focusStartedAt, focusElapsedMs, focusRunning FROM app_settings WHERE userId = :userId")
     fun observeFocus(userId: String): Flow<FocusRow?>
 

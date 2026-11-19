@@ -83,6 +83,11 @@ open class AsaLifeApplication : Application() {
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
+        // Any schedule edit moves the next notice; the first emission also arms it after a fresh start.
+        appScope.launch {
+            val reminders = container.scheduleReminders ?: return@launch
+            runCatching { reminders.observeRules().collect { reminders.reschedule() } }
+        }
     }
 
     suspend fun publishReschedule() {
@@ -91,6 +96,7 @@ open class AsaLifeApplication : Application() {
             val container = appContainer
             // Alarms do not survive a reboot or a clock change; a running focus session sets its end again.
             runCatching { container.focus?.reschedule() }
+            runCatching { container.scheduleReminders?.reschedule() }
             val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
             val (alarmId, scheduledAt) = AlarmProcessStart.firing()
             val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return

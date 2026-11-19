@@ -724,4 +724,9 @@
     <string name="alarm_challenge_tap">Chạm vào Asa · còn %1$s lần</string>
     <string name="alarm_challenge_label">Thử thách tắt chuông</string>
     <string name="alarm_challenge_help">Phải chạm vào Asa 3 lần mới tắt được. Thông báo sẽ không có nút tắt.</string>
+    <string name="schedule_reminder_group">Lịch</string>
+    <string name="schedule_reminder_label">Nhắc trước khi tới giờ lịch</string>
+    <string name="schedule_reminder_off">Tắt</string>
+    <string name="schedule_reminder_minutes">%1$s phút</string>
+    <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
 </resources>

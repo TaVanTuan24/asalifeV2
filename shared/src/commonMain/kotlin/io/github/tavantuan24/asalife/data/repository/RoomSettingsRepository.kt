@@ -57,6 +57,16 @@ class RoomSettingsRepository(
         database.settingsDao().setNudgeFrequency(userId, frequency)
     }
 
+    override fun observeScheduleReminderMinutes(userId: String): Flow<Int?> =
+        database.settingsDao().observeScheduleReminderMinutes(userId)
+
+    override suspend fun scheduleReminderMinutes(userId: String): Int =
+        database.settingsDao().scheduleReminderMinutes(userId) ?: 0
+
+    override suspend fun setScheduleReminderMinutes(userId: String, minutes: Int) {
+        database.settingsDao().setScheduleReminderMinutes(userId, minutes)
+    }
+
     override fun observeFocusSession(userId: String): Flow<FocusSession?> =
         database.settingsDao().observeFocus(userId).map { it?.toSession() }
 
