@@ -27,13 +27,12 @@ import io.github.tavantuan24.asalife.feature.settings.AmiVoiceSettings
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.presentationContainer
-import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.key
 import io.github.tavantuan24.asalife.domain.model.Gender
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
@@ -42,6 +41,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 
 /**
  * The Giọng Asa block lives in the Âm thanh group of Cài đặt. It must render in
@@ -151,29 +152,23 @@ class AmiVoiceSettingsThemeTest {
         )
         for (dark in listOf(false, true)) {
             for ((state, visible) in cases) {
+                lateinit var navController: androidx.navigation.NavHostController
                 composeRule.activity.setContent {
-                    val navController = rememberNavController()
-                    AsaTheme(darkTheme = dark) {
-                        AppNavGraph(
-                            container = presentationContainer(completeProfile(), FixedAmiVoice(state)),
-                            navController = navController,
-                        )
-                        LaunchedEffect(navController) {
-                            val deadline = System.currentTimeMillis() + 10_000
-                            var route = ""
-                            while (System.currentTimeMillis() < deadline) {
-                                route = navController.currentBackStackEntry?.destination?.route.orEmpty()
-                                if (route.contains("Home") || route.contains("Onboarding")) break
-                                delay(50)
-                            }
-                            check(route.contains("Home") || route.contains("Onboarding")) {
-                                "startup never finished, route=$route"
-                            }
-                            navController.navigate(Settings) { launchSingleTop = true }
+                    // A fresh key so a previous case's saved Settings back stack is not restored.
+                    key(dark, state.phase, state.problem) {
+                        navController = rememberNavController()
+                        AsaTheme(darkTheme = dark) {
+                            AppNavGraph(
+                                container = presentationContainer(completeProfile(), FixedAmiVoice(state)),
+                                navController = navController,
+                            )
                         }
                     }
                 }
+                // activity.setContent posts the composition; the looper has to run before the controller exists.
+                ShadowLooper.idleMainLooper()
                 composeRule.waitForIdle()
+                openDownloadedSettings(navController)
                 composeRule.onNodeWithText("Giọng Asa trên máy").performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
             }
@@ -181,13 +176,45 @@ class AmiVoiceSettingsThemeTest {
         composeRule.activity.setContent {
             App(container = presentationContainer(completeProfile(), FixedAmiVoice(cases.first().first)))
         }
-        composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitTag("open_settings")
         // Home V2 opens Cài đặt straight from its header.
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(ready).performScrollTo().assertIsDisplayed()
+    }
+
+    /**
+     * Startup work is posted on the main looper, while [composeRule.waitForIdle]
+     * only advances the compose test clock. A wall-clock poll inside a
+     * LaunchedEffect keeps that clock busy and, under America/Los_Angeles,
+     * burns the deadline before navigation runs.
+     */
+    private fun openDownloadedSettings(navController: androidx.navigation.NavHostController) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        var route = ""
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            route = navController.currentBackStackEntry?.destination?.route.orEmpty()
+            if (route.contains("Settings")) return
+            if (route.contains("Home") || route.contains("Onboarding")) {
+                composeRule.runOnIdle {
+                    navController.navigate(Settings) { launchSingleTop = true }
+                }
+                return
+            }
+        }
+        error("startup never finished, route=$route")
+    }
+
+    private fun awaitTag(tag: String) {
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        error("Missing tag $tag")
     }
 
     @Test

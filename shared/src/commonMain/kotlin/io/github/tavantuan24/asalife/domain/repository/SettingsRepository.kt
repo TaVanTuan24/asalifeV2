@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.domain.repository
 
+import io.github.tavantuan24.asalife.domain.focus.FocusSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -31,6 +32,13 @@ interface SettingsRepository {
     suspend fun nudgeFrequency(userId: String): String? = null
 
     suspend fun setNudgeFrequency(userId: String, frequency: String) = Unit
+
+    fun observeFocusSession(userId: String): Flow<FocusSession?> = flowOf(null)
+
+    suspend fun focusSession(userId: String): FocusSession? = null
+
+    /** Null clears the session. */
+    suspend fun setFocusSession(userId: String, session: FocusSession?) = Unit
 
     fun observePlannerSection(userId: String): Flow<String?> = flowOf(null)
 

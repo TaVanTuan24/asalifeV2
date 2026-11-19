@@ -54,10 +54,10 @@ class TodayWidgetTest {
         app.ownedContainer.alarmRepository.upsert(AlarmDraft(label = "Bí mật", hour = 7, minute = 0, weekdays = 127))
         val glance = assertNotNull(loadTodayGlance(container))
         assertEquals(0, glance.tasksDone)
-        assertEquals(3, glance.tasksTotal)
+        assertEquals(4, glance.tasksTotal)
         assertNotNull(glance.nextAlarmAt)
         val views = TodayWidgetProvider.views(app, glance)
-        assertEquals("Việc nhỏ: xong 0/3", textOf(views, R.id.widget_tasks))
+        assertEquals("Việc nhỏ: xong 0/4", textOf(views, R.id.widget_tasks))
         assertEquals("${glance.coins} xu", textOf(views, R.id.widget_coins))
         assertEquals(false, textOf(views, R.id.widget_alarm).contains("Bí mật"))
     }

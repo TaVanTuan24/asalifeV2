@@ -322,9 +322,20 @@ fun AppNavGraph(
                     dailyQuestsViewModel(container)
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val focusViewModel = container.focus?.let { controller ->
+                    viewModel(viewModelStoreOwner = owner, key = "focus") { io.github.tavantuan24.asalife.feature.focus.FocusViewModel(controller) }
+                }
+                val focusState = focusViewModel?.state?.collectAsStateWithLifecycle()?.value
                 Box(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
                     AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
-                        QuestsScreen(state = state, onComplete = viewModel::onComplete, onRetry = viewModel::retry, onSaveGoal = viewModel::onSaveGoal)
+                        QuestsScreen(
+                            state = state,
+                            onComplete = viewModel::onComplete,
+                            onRetry = viewModel::retry,
+                            onSaveGoal = viewModel::onSaveGoal,
+                            focus = focusState,
+                            onFocus = { focusViewModel?.onAction(it) },
+                        )
                     }
                 }
             }
@@ -418,6 +429,8 @@ fun AppNavGraph(
                         consentGiven = state.consentGiven,
                         deleteOutcome = state.deleteOutcome,
                         consentPrompt = state.privacyPrompt,
+                        preferencesStatus = state.preferencesStatus,
+                        onlineSelected = state.onlineSelected,
                     )
                 }
                 val chatSettingsCallbacks = SettingsChatCallbacks(
@@ -427,6 +440,7 @@ fun AppNavGraph(
                         if (on) chatViewModel?.requestOnline(sendAfterConsent = false) else chatViewModel?.useOffline()
                     },
                     onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
+                    onRetryPreferences = { chatViewModel?.retryChatPreferences() },
                 )
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 if (repository == null) {
@@ -447,6 +461,7 @@ fun AppNavGraph(
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
+                        onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
                         appVersion = container.appVersion,
                         ami = amiState,
                         onAmiWifiOnly = { enabled -> amiSettings?.setWifiOnly(enabled) },
@@ -499,6 +514,7 @@ fun AppNavGraph(
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
                         onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
+                        onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
                         showProfile = true,
                         displayName = displayName,
                         onOpenProfile = {
@@ -1072,4 +1088,5 @@ private class SettingsChatCallbacks(
     val onDelete: () -> Unit,
     val onOnline: (Boolean) -> Unit,
     val onShareProfile: (Boolean) -> Unit,
+    val onRetryPreferences: () -> Unit,
 )

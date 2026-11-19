@@ -22,6 +22,7 @@ import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.feature.home.CheckGlyph
 import io.github.tavantuan24.asalife.feature.home.SunGlyph
@@ -47,11 +48,14 @@ internal fun QuestRow(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
     onEditGoal: (() -> Unit)? = null,
+    /** The focus task's timer controls; that task never shows "Hoàn thành". */
+    focusControls: (@Composable () -> Unit)? = null,
 ) {
+    val isFocus = quest.definition.id == FocusPolicy.QUEST_ID
     val title = questDisplayTitle(quest)
     val hint = questDisplayHint(quest)
     val completed = quest.completedToday
-    val blocked = !completed && !quest.canComplete && !busy
+    val blocked = !completed && !quest.canComplete && !busy && !isFocus
     AsaCard(modifier = modifier.fillMaxWidth().testTag("quest_" + quest.definition.id)) {
         Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm), verticalAlignment = Alignment.Top) {
             QuestGlyph(quest.definition.id)
@@ -76,22 +80,26 @@ internal fun QuestRow(
         }
         when {
             // The success pair is the one AsaColorContrastTest checks for "task done".
-            completed -> Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AsaDesign.colors.success.container, AsaShapes.chip)
-                    .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xs)
-                    .testTag("quest_done_" + quest.definition.id),
-                horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CheckGlyph(AsaDesign.colors.success.onContainer, Modifier.size(18.dp).testTag("quest_check_" + quest.definition.id))
-                Text(
-                    text = stringResource(Res.string.wp3_done),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = AsaDesign.colors.success.onContainer,
-                )
+            completed -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AsaDesign.colors.success.container, AsaShapes.chip)
+                        .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xs)
+                        .testTag("quest_done_" + quest.definition.id),
+                    horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CheckGlyph(AsaDesign.colors.success.onContainer, Modifier.size(18.dp).testTag("quest_check_" + quest.definition.id))
+                    Text(
+                        text = stringResource(Res.string.wp3_done),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = AsaDesign.colors.success.onContainer,
+                    )
+                }
+                if (isFocus) focusControls?.invoke()
             }
+            isFocus -> focusControls?.invoke()
             blocked -> Text(
                 text = stringResource(Res.string.wp3_unavailable),
                 style = MaterialTheme.typography.bodyLarge,
@@ -124,7 +132,7 @@ private fun QuestGlyph(questId: String) {
     val color = MaterialTheme.colorScheme.primary
     when (questId) {
         "wake" -> SunGlyph(color, Modifier.size(24.dp))
-        "start_day" -> TomatoGlyph(MaterialTheme.colorScheme.error, Modifier.size(24.dp))
+        "start_day", FocusPolicy.QUEST_ID -> TomatoGlyph(MaterialTheme.colorScheme.error, Modifier.size(24.dp))
         else -> TargetGlyph(color, Modifier.size(24.dp))
     }
 }

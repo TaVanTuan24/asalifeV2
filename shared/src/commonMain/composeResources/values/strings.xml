@@ -635,6 +635,10 @@
     <string name="wp6_chat_offline_only">Bản này chỉ trò chuyện ngoại tuyến. Không có tin nhắn nào rời khỏi máy.</string>
     <string name="wp6_share_profile">Kèm thông tin thêm từ hồ sơ</string>
     <string name="wp6_share_profile_body">Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.</string>
+    <string name="wp6_chat_prefs_loading">Đang đọc lựa chọn trò chuyện…</string>
+    <string name="wp6_chat_prefs_load_failed">Chưa đọc được lựa chọn trò chuyện.</string>
+    <string name="wp6_chat_prefs_unsaved">Chưa lưu được lựa chọn trò chuyện.</string>
+    <string name="wp6_chat_prefs_saving">Đang lưu lựa chọn trò chuyện…</string>
     <string name="wp6_sent_scope_title">Khi trực tuyến, mỗi tin gửi gồm</string>
     <string name="wp6_delete_history">Xóa lịch sử trò chuyện</string>
     <string name="wp6_version">Phiên bản %1$s</string>
@@ -708,4 +712,12 @@
     <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="schedule_grid_draft">bản nháp</string>
     <string name="schedule_add_fab">Thêm lịch</string>
+    <string name="focus_quest_title">Tập trung 25 phút</string>
+    <string name="focus_quest_hint">Bắt đầu rồi úp máy xuống. Tắt màn hình vẫn tính giờ.</string>
+    <string name="focus_start">Bắt đầu 25 phút</string>
+    <string name="focus_pause">Tạm dừng</string>
+    <string name="focus_resume">Tiếp tục</string>
+    <string name="focus_cancel">Huỷ phiên này</string>
+    <string name="focus_paused">Đang tạm dừng. Thời gian dừng không tính.</string>
+    <string name="focus_left_a11y">Còn khoảng %1$s phút</string>
 </resources>

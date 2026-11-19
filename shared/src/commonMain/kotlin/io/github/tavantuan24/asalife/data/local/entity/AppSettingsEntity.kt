@@ -58,4 +58,9 @@ data class AppSettingsEntity(
     val personalGoal: String = "",
     @ColumnInfo(defaultValue = "'RARE'")
     val nudgeFrequency: String = "RARE",
+    val focusStartedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val focusElapsedMs: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val focusRunning: Boolean = false,
 )

@@ -42,7 +42,7 @@ class CoreSeedTest {
         assertEquals(1, profiles.map { it.id }.toSet().size)
         assertEquals(1, database.profileDao().profileCount())
         assertEquals(1, database.walletDao().count())
-        assertEquals(3, database.questDao().definitionCount())
+        assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
         assertEquals(1, database.settingsDao().count())
@@ -135,7 +135,7 @@ class CoreSeedTest {
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, profile.id)
         assertEquals(1, migrated.settingsDao().count())
         assertEquals(1, migrated.companionDao().count())
-        assertEquals(3, migrated.questDao().definitionCount())
+        assertEquals(4, migrated.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, migrated.shopDao().itemCount())
         assertEquals(1, migrated.walletDao().count())
     }

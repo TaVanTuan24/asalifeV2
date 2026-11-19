@@ -1,8 +1,11 @@
 package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
+import io.github.tavantuan24.asalife.data.local.dao.FocusRow
+import io.github.tavantuan24.asalife.domain.focus.FocusSession
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class RoomSettingsRepository(
     private val database: AsaLifeDatabase,
@@ -54,6 +57,16 @@ class RoomSettingsRepository(
         database.settingsDao().setNudgeFrequency(userId, frequency)
     }
 
+    override fun observeFocusSession(userId: String): Flow<FocusSession?> =
+        database.settingsDao().observeFocus(userId).map { it?.toSession() }
+
+    override suspend fun focusSession(userId: String): FocusSession? =
+        database.settingsDao().focus(userId)?.toSession()
+
+    override suspend fun setFocusSession(userId: String, session: FocusSession?) {
+        database.settingsDao().setFocus(userId, session?.startedAtMillis, session?.elapsedMillis ?: 0L, session?.running == true)
+    }
+
     override fun observePlannerSection(userId: String) = database.settingsDao().observePlannerSection(userId)
 
     override suspend fun setPlannerSection(userId: String, section: String) {
@@ -79,3 +92,6 @@ class RoomSettingsRepository(
         database.settingsDao().setThemeChoice(userId, choice)
     }
 }
+
+private fun FocusRow.toSession(): FocusSession? =
+    focusStartedAt?.let { FocusSession(it, focusElapsedMs, focusRunning) }

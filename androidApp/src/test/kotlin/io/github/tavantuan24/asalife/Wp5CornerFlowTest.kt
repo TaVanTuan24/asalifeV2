@@ -189,15 +189,15 @@ class Wp5CornerFlowTest {
         composeRule.onNodeWithTag("tab_quests").performClick()
         composeRule.wp5WaitForTag("complete_wake")
         composeRule.onNodeWithTag("complete_wake").performClick()
-        composeRule.wp5WaitForText("Hôm nay đã nhận 30/100 xu")
+        composeRule.wp5WaitForText("Hôm nay đã nhận 30/140 xu")
     }
 
     private fun earnAll() {
         earnWake()
         composeRule.onNodeWithTag("complete_start_day").performClick()
-        composeRule.wp5WaitForText("Hôm nay đã nhận 50/100 xu")
+        composeRule.wp5WaitForText("Hôm nay đã nhận 50/140 xu")
         composeRule.onNodeWithTag("complete_personal_goal").performClick()
-        composeRule.wp5WaitForText("Hôm nay đã nhận 100/100 xu")
+        composeRule.wp5WaitForText("Hôm nay đã nhận 100/140 xu")
     }
 
     private fun openShop() {
