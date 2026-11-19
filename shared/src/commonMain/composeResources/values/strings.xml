@@ -599,6 +599,7 @@
     <string name="wp6_delete_local">Đã xóa lịch sử trên máy.</string>
     <string name="wp6_delete_both">Đã xóa lịch sử trên máy và máy chủ.</string>
     <string name="wp6_delete_remote_failed">Đã xóa trên máy. Chưa xóa được trên máy chủ.</string>
+    <string name="wp6_delete_scope_unknown">Chưa kiểm tra được lịch sử trên máy chủ. Thử lại.</string>
     <string name="wp6_settings_title">Cài đặt</string>
     <string name="wp6_group_you">Về bạn</string>
     <string name="wp6_group_look">Giao diện</string>

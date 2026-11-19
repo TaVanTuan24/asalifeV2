@@ -25,6 +25,11 @@ data class ChatPanelState(
      * This never enables sending.
      */
     val serverHistoryMayExist: Boolean = false,
+    /**
+     * False while a configured backend's legacy read has not succeeded and no consent version is known.
+     * A failed read is not a local-only answer, so confirmation waits.
+     */
+    val serverHistoryScopeKnown: Boolean = true,
     /** Desired online switch. Effective [mode] stays offline until an opt-in is saved. */
     val onlineSelected: Boolean = false,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,

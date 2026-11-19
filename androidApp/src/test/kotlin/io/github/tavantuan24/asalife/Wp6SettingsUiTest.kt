@@ -423,4 +423,46 @@ class Wp6SettingsUiTest {
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodes(hasText("Đồng ý và gửi")).fetchSemanticsNodes().isEmpty())
     }
+
+    @Test
+    fun unknownServerHistory_confirmsOnlyAfterScopeIsKnown() {
+        var known by mutableStateOf(false)
+        var remote by mutableStateOf(false)
+        var resolves = 0
+        var deletes = 0
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chat = chat(online = true, consent = false).copy(
+                        serverHistoryMayExist = remote,
+                        serverHistoryScopeKnown = known,
+                    ),
+                    onChatDeleteHistory = { deletes += 1 },
+                    onResolveServerHistory = {
+                        resolves += 1
+                        known = true
+                        remote = true
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("settings_chat_delete_scope_unknown").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa kiểm tra được lịch sử trên máy chủ. Thử lại.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_delete_dialog")).fetchSemanticsNodes().isEmpty())
+        assertTrue(
+            composeRule.onAllNodes(hasText("yêu cầu máy chủ", substring = true)).fetchSemanticsNodes().isEmpty(),
+        )
+        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, resolves)
+        assertEquals(0, deletes)
+        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
+        assertEquals(1, deletes)
+    }
 }

@@ -432,11 +432,13 @@ fun AppNavGraph(
                         preferencesStatus = state.preferencesStatus,
                         onlineSelected = state.onlineSelected,
                         serverHistoryMayExist = state.serverHistoryMayExist,
+                        serverHistoryScopeKnown = state.serverHistoryScopeKnown,
                     )
                 }
                 val chatSettingsCallbacks = SettingsChatCallbacks(
                     onAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
                     onDelete = { chatViewModel?.deleteHistory() },
+                    onResolveServerHistory = { chatViewModel?.resolveServerHistoryScope() },
                     onOnline = { on ->
                         if (on) chatViewModel?.requestOnline(sendAfterConsent = false) else chatViewModel?.useOffline()
                     },
@@ -458,6 +460,7 @@ fun AppNavGraph(
                         chat = chatSettings,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
                         onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
@@ -511,6 +514,7 @@ fun AppNavGraph(
                         chat = chatSettings,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
+                        onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
                         onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
@@ -1087,6 +1091,7 @@ private fun CornerDestination(
 private class SettingsChatCallbacks(
     val onAutoRead: (Boolean) -> Unit,
     val onDelete: () -> Unit,
+    val onResolveServerHistory: () -> Unit,
     val onOnline: (Boolean) -> Unit,
     val onShareProfile: (Boolean) -> Unit,
     val onRetryPreferences: () -> Unit,

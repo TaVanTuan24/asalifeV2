@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,6 +90,7 @@ import io.github.tavantuan24.asalife.resources.wp6_delete_history
 import io.github.tavantuan24.asalife.resources.wp6_delete_local
 import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
 import io.github.tavantuan24.asalife.resources.wp6_delete_title
+import io.github.tavantuan24.asalife.resources.wp6_delete_scope_unknown
 import io.github.tavantuan24.asalife.resources.wp6_floating_label
 import io.github.tavantuan24.asalife.resources.wp6_font_license
 import io.github.tavantuan24.asalife.resources.wp6_group_about
@@ -274,6 +276,8 @@ data class SettingsChatState(
     val onlineSelected: Boolean = mode == ChatMode.ONLINE,
     /** Server history may exist even when the current mode is offline and send consent is absent. */
     val serverHistoryMayExist: Boolean = false,
+    /** False until that answer is known. Confirmation must not assume local-only. */
+    val serverHistoryScopeKnown: Boolean = true,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -293,6 +297,7 @@ fun SettingsScreen(
     chat: SettingsChatState? = null,
     onChatAutoRead: (Boolean) -> Unit = {},
     onChatDeleteHistory: () -> Unit = {},
+    onResolveServerHistory: () -> Unit = {},
     onChatOnline: (Boolean) -> Unit = {},
     onChatShareProfile: (Boolean) -> Unit = {},
     onChatAcceptConsent: () -> Unit = {},
@@ -485,6 +490,7 @@ fun SettingsScreen(
                         onChatOnline,
                         onChatShareProfile,
                         onChatDeleteHistory,
+                        onResolveServerHistory,
                         onChatAcceptConsent,
                         onChatDeclineConsent,
                         onChatRetryPreferences,
@@ -577,11 +583,20 @@ private fun ChatDataSection(
     onOnline: (Boolean) -> Unit,
     onShareProfile: (Boolean) -> Unit,
     onDelete: () -> Unit,
+    onResolveScope: () -> Unit,
     onAcceptConsent: () -> Unit,
     onDeclineConsent: () -> Unit,
     onRetryPreferences: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
+    var awaitingScope by remember { mutableStateOf(false) }
+    val scopeKnown = !chat.onlineAvailable || chat.serverHistoryScopeKnown
+    LaunchedEffect(scopeKnown, awaitingScope) {
+        if (awaitingScope && scopeKnown) {
+            awaitingScope = false
+            confirm = true
+        }
+    }
     if (chat.consentPrompt) {
         // Enabling online here never sends a draft. This button is only “Đồng ý”.
         AlertDialog(
@@ -645,9 +660,19 @@ private fun ChatDataSection(
     }
     AsaSecondaryButton(
         label = stringResource(Res.string.wp6_delete_history),
-        onClick = { confirm = true },
+        onClick = {
+            if (scopeKnown) {
+                confirm = true
+            } else {
+                awaitingScope = true
+                onResolveScope()
+            }
+        },
         modifier = Modifier.fillMaxWidth().testTag("settings_chat_delete_history"),
     )
+    if (chat.onlineAvailable && !chat.serverHistoryScopeKnown && chat.preferencesStatus != ChatPreferencesStatus.LOADING) {
+        Note(Res.string.wp6_delete_scope_unknown, Modifier.testTag("settings_chat_delete_scope_unknown"))
+    }
     chat.deleteOutcome?.let { outcome ->
         val (text, tone) = when (outcome) {
             ChatDeleteOutcome.LOCAL_ONLY -> Res.string.wp6_delete_local to AsaMessageTone.Success
@@ -656,7 +681,7 @@ private fun ChatDataSection(
         }
         AsaStatusMessage(stringResource(text), tone, announce = true, modifier = Modifier.testTag("settings_chat_notice"))
     }
-    if (confirm) {
+    if (confirm && scopeKnown) {
         // Offline-only builds cannot reach a server, so the copy stays local even for old installs.
         val remote = chat.onlineAvailable && chat.serverHistoryMayExist
         AlertDialog(

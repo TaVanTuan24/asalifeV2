@@ -1486,6 +1486,206 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun heldAutoSpeech_sendStartsAnotherRequestAndStopsSpeech() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val speech = HoldingSpeech()
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            history.setAutoRead(true)
+            val gateway = CountingGateway(ChatResult.Failure("down"))
+            val viewModel = model(history, gateway, onlineAvailable = true, speech = speech)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            assertTrue(speech.started.isCompleted)
+            assertFalse(viewModel.state.value.sending)
+            assertTrue(viewModel.state.value.canRetry)
+            assertEquals(1, gateway.calls)
+            val stopsAtHold = speech.stops
+            viewModel.onDraftChange("tiếp")
+            viewModel.send()
+            advanceUntilIdle()
+            assertTrue(speech.stops > stopsAtHold)
+            assertEquals(2, gateway.calls)
+            assertEquals(listOf("chào", "tiếp"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+            assertFalse(viewModel.state.value.sending)
+        } finally {
+            speech.release()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun heldAutoSpeech_retryStartsAnotherRequestAndStopsSpeech() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val speech = HoldingSpeech()
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            history.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            history.setAutoRead(true)
+            val gateway = CountingGateway(ChatResult.Failure("down"))
+            val viewModel = model(history, gateway, onlineAvailable = true, speech = speech)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            assertTrue(speech.started.isCompleted)
+            assertTrue(viewModel.state.value.canRetry)
+            assertFalse(viewModel.state.value.sending)
+            val stopsAtHold = speech.stops
+            viewModel.onDraftChange("câu sau")
+            viewModel.retry()
+            advanceUntilIdle()
+            assertTrue(speech.stops > stopsAtHold)
+            assertEquals(2, gateway.calls)
+            assertEquals("câu sau", viewModel.state.value.draft)
+            assertEquals(listOf("chào"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
+            assertTrue(viewModel.state.value.canRetry)
+            assertFalse(viewModel.state.value.sending)
+        } finally {
+            speech.release()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun fallbackReplaceFailure_keepsTranscriptDraftAndRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore(newId = { "install-0001" })
+            memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            memory.append(ChatMessage("older", "user", "cũ", 1L))
+            var failReplace = false
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun replaceLine(previousId: String, message: ChatMessage) {
+                    if (failReplace) error("replace failed")
+                    memory.replaceLine(previousId, message)
+                }
+            }
+            var calls = 0
+            val gateway = object : CompanionChatGateway {
+                override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                    calls += 1
+                    return if (calls == 1) {
+                        ChatResult.Failure("down")
+                    } else {
+                        ChatResult.Success(ChatMessage("srv-1", "assistant", "online lại", 99L))
+                    }
+                }
+            }
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            val before = viewModel.state.value.lines.map { it.id to it.content }
+            val saved = history.lines()
+            failReplace = true
+            viewModel.onDraftChange("câu sau")
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(before, viewModel.state.value.lines.map { it.id to it.content })
+            assertEquals(saved, history.lines())
+            assertEquals("câu sau", viewModel.state.value.draft)
+            assertFalse(viewModel.state.value.sending)
+            assertTrue(viewModel.state.value.canRetry)
+            assertEquals(ChatNotice.SEND_FAILED, viewModel.state.value.notice)
+            assertEquals(2, calls)
+            failReplace = false
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals("online lại", viewModel.state.value.lines.last().content)
+            assertEquals("câu sau", viewModel.state.value.draft)
+            assertFalse(viewModel.state.value.canRetry)
+            assertEquals(null, viewModel.state.value.notice)
+            assertEquals(viewModel.state.value.lines.map { it.content }, history.lines().map { it.content })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun deleteScope_resolvesUnknownBeforeConfirmationAndStaysAtTheConfirmedScope() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var legacy: Boolean? = null
+            var remoteDeletes = 0
+            suspend fun history(): ChatHistoryStore {
+                val memory = MemoryChatHistoryStore(newId = { "install-lan" })
+                memory.append(ChatMessage("kept", "user", "cũ", 1L))
+                return object : ChatHistoryStore by memory {
+                    override suspend fun privacyAccepted(): Boolean = legacy ?: error("legacy unread")
+                }
+            }
+            fun vm(store: ChatHistoryStore) = model(
+                store,
+                CountingGateway(ChatResult.Failure("down")),
+                onlineAvailable = true,
+                deleteRemote = {
+                    remoteDeletes += 1
+                    true
+                },
+            )
+
+            val unknownStore = history()
+            val unknown = vm(unknownStore)
+            advanceUntilIdle()
+            assertFalse(unknown.state.value.serverHistoryScopeKnown)
+            assertFalse(unknown.state.value.serverHistoryMayExist)
+            assertEquals(ChatMode.OFFLINE, unknown.state.value.mode)
+            assertFalse(unknown.state.value.consentGiven)
+            unknown.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(0, remoteDeletes)
+            assertEquals(listOf("kept"), unknown.state.value.lines.map { it.id })
+            legacy = true
+            unknown.deleteHistory()
+            advanceUntilIdle()
+            assertTrue(unknown.state.value.serverHistoryScopeKnown)
+            assertTrue(unknown.state.value.serverHistoryMayExist)
+            assertEquals(0, remoteDeletes)
+            assertEquals(listOf("kept"), unknownStore.lines().map { it.id })
+            unknown.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(1, remoteDeletes)
+            assertTrue(unknown.state.value.lines.isEmpty())
+            assertEquals(ChatDeleteOutcome.LOCAL_AND_REMOTE, unknown.state.value.deleteOutcome)
+            assertEquals(0, unknownStore.chatPreferences().consentVersion)
+
+            legacy = false
+            remoteDeletes = 0
+            val local = vm(history())
+            advanceUntilIdle()
+            assertTrue(local.state.value.serverHistoryScopeKnown)
+            assertFalse(local.state.value.serverHistoryMayExist)
+            legacy = true
+            local.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(0, remoteDeletes)
+            assertEquals(ChatDeleteOutcome.LOCAL_ONLY, local.state.value.deleteOutcome)
+            assertTrue(local.state.value.lines.isEmpty())
+
+            legacy = true
+            remoteDeletes = 0
+            val remote = vm(history())
+            advanceUntilIdle()
+            assertTrue(remote.state.value.serverHistoryScopeKnown)
+            assertTrue(remote.state.value.serverHistoryMayExist)
+            legacy = false
+            remote.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(1, remoteDeletes)
+            assertEquals(ChatDeleteOutcome.LOCAL_AND_REMOTE, remote.state.value.deleteOutcome)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private suspend fun guardedHistory(): ChatHistoryStore {
         val memory = MemoryChatHistoryStore(newId = { "install-0001" })
         memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
@@ -1582,5 +1782,30 @@ private class RecordingSpeech : SpeechEngine {
 
     override fun stop() {
         stops += 1
+    }
+}
+
+/** Speaks until [stop] or [release]. A tap that never reaches [SpeechEngine.stop] leaves this parked. */
+private class HoldingSpeech : SpeechEngine {
+    var stops = 0
+    val started = CompletableDeferred<Unit>()
+    private var parked = CompletableDeferred<Unit>()
+
+    override suspend fun speak(text: String): SpeechResult {
+        val mine = parked
+        if (!started.isCompleted) started.complete(Unit)
+        mine.await()
+        return SpeechResult.Success
+    }
+
+    override fun stop() {
+        stops += 1
+        val mine = parked
+        parked = CompletableDeferred()
+        if (!mine.isCompleted) mine.complete(Unit)
+    }
+
+    fun release() {
+        if (!parked.isCompleted) parked.complete(Unit)
     }
 }
