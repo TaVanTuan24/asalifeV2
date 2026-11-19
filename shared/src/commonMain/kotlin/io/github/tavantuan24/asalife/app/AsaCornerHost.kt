@@ -19,8 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -144,8 +143,9 @@ fun AsaCornerHost(
         holder.SaveableStateProvider(listKey) {
             val listState = rememberLazyListState()
             // After process death the restored position arrives before the rows do: the first layout with only
-            // the header clamps it to the top. Remember the target (restored state, else the entry's
-            // SavedStateHandle) and apply it once the list really has that row; a user who scrolls first wins.
+            // the header clamps it to the top. Keep the saved index until matching content is laid out, then
+            // apply it once. A shorter settled list is clamped once. A real user scroll cancels the pending
+            // target; the loading clamp is not a scroll and is not written back over the saved position.
             val target = remember(listKey) {
                 if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
                     CornerScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
@@ -153,18 +153,55 @@ fun AsaCornerHost(
                     savedScroll(listKey)
                 }
             }
-            var restored by remember(listKey) { mutableStateOf(target == null) }
-            LaunchedEffect(listKey) {
-                if (restored || target == null) return@LaunchedEffect
-                val ready = withTimeoutOrNull(RESTORE_WAIT_MS) {
-                    snapshotFlow { listState.isScrollInProgress || listState.layoutInfo.totalItemsCount > target.index }.first { it }
-                }
-                val atTarget = listState.firstVisibleItemIndex == target.index && listState.firstVisibleItemScrollOffset == target.offset
-                if (ready != null && !listState.isScrollInProgress && !atTarget) listState.scrollToItem(target.index, target.offset)
-                restored = true
+            val catalogLoading = when (selection.section) {
+                CornerSection.Shop -> shopState is ShopUiState.Loading
+                CornerSection.Owned -> inventoryState is InventoryUiState.Loading
+            }
+            var settled by remember(listKey) { mutableStateOf(target == null) }
+            var applyingRestore by remember(listKey) { mutableStateOf(false) }
+            LaunchedEffect(listKey, catalogLoading) {
+                val goal = target ?: return@LaunchedEffect
+                if (settled) return@LaunchedEffect
+                snapshotFlow { listState.isScrollInProgress to listState.layoutInfo.totalItemsCount }
+                    .collect { (scrolling, count) ->
+                        if (settled || applyingRestore) return@collect
+                        if (scrolling) {
+                            settled = true
+                            return@collect
+                        }
+                        if (catalogLoading || count <= 0) return@collect
+                        applyingRestore = true
+                        try {
+                            val laidOut = listState.layoutInfo.totalItemsCount
+                            if (laidOut > goal.index) {
+                                val atTarget = listState.firstVisibleItemIndex == goal.index &&
+                                    listState.firstVisibleItemScrollOffset == goal.offset
+                                if (!atTarget) listState.scrollToItem(goal.index, goal.offset)
+                                settled = true
+                            } else {
+                                // The first non-loading layout can still be the short loading list.
+                                // One more frame distinguishes that from a settled shorter catalog.
+                                withFrameNanos { }
+                                if (listState.isScrollInProgress) {
+                                    settled = true
+                                    return@collect
+                                }
+                                val again = listState.layoutInfo.totalItemsCount
+                                if (catalogLoading || again <= 0) return@collect
+                                if (again > goal.index) {
+                                    listState.scrollToItem(goal.index, goal.offset)
+                                } else {
+                                    listState.scrollToItem(again - 1, 0)
+                                }
+                                settled = true
+                            }
+                        } finally {
+                            applyingRestore = false
+                        }
+                    }
             }
             LaunchedEffect(listState, listKey) {
-                snapshotFlow { Triple(restored, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+                snapshotFlow { Triple(settled, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
                     .collect { (done, index, offset) -> if (done) onScrolled(listKey, CornerScroll(index, offset)) }
             }
             LaunchedEffect(scrollToOwned, inventoryState, selection.section) {
@@ -442,8 +479,6 @@ private fun EmptyOwned(category: ShopCategory, onOpenShop: (ShopCategory) -> Uni
     AsaStatusMessage(stringResource(message), AsaMessageTone.Info, Modifier.testTag("owned_empty_message"))
     AsaSecondaryButton(stringResource(action), { onOpenShop(category) }, Modifier.fillMaxWidth().testTag("owned_empty_open_shop"))
 }
-
-private const val RESTORE_WAIT_MS = 5_000L
 
 /** First visible row and its offset, stored per section and category list. */
 data class CornerScroll(val index: Int, val offset: Int)
