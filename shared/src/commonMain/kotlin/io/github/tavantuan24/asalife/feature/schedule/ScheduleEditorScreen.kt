@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,6 +27,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
@@ -36,6 +46,8 @@ import io.github.tavantuan24.asalife.app.components.AsaWeekdayPicker
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
+import io.github.tavantuan24.asalife.feature.alarm.AlarmTimeInput
+import io.github.tavantuan24.asalife.feature.alarm.AlarmTimePicker
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_cancel
@@ -54,7 +66,6 @@ import io.github.tavantuan24.asalife.resources.wp4_legacy_keep
 import io.github.tavantuan24.asalife.resources.wp4_repeat_weekly
 import io.github.tavantuan24.asalife.resources.wp4_save_schedule
 import io.github.tavantuan24.asalife.resources.wp4_weekday_preset
-import io.github.tavantuan24.asalife.resources.wp4_window
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -75,6 +86,7 @@ internal fun ScheduleEditorScreen(
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var discard by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     val dirty = editor.title != editor.baselineTitle ||
         editor.start != editor.baselineStart ||
         editor.end != editor.baselineEnd ||
@@ -115,7 +127,6 @@ internal fun ScheduleEditorScreen(
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
             Text(stringResource(Res.string.wp4_repeat_weekly) + " · 07:00–22:00", style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(Res.string.wp4_window), style = MaterialTheme.typography.bodyMedium)
             if (legacy != null || editor.originalStart != null) {
                 Text(stringResource(Res.string.wp4_legacy_keep), style = MaterialTheme.typography.bodyMedium)
             }
@@ -125,18 +136,37 @@ internal fun ScheduleEditorScreen(
                 label = { Text(stringResource(Res.string.wp4_field_title)) },
                 modifier = Modifier.fillMaxWidth().testTag("schedule_editor_title"),
             )
-            OutlinedTextField(
-                value = editor.start,
-                onValueChange = { onEdit(editor.copy(start = it)) },
-                label = { Text(stringResource(Res.string.wp4_field_start)) },
-                modifier = Modifier.fillMaxWidth().testTag("schedule_editor_start"),
-            )
-            OutlinedTextField(
-                value = editor.end,
-                onValueChange = { onEdit(editor.copy(end = it)) },
-                label = { Text(stringResource(Res.string.wp4_field_end)) },
-                modifier = Modifier.fillMaxWidth().testTag("schedule_editor_end"),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+                ScheduleTimeButton(
+                    label = stringResource(Res.string.wp4_field_start),
+                    value = editor.start,
+                    selected = picking == "start",
+                    onClick = { picking = if (picking == "start") null else "start" },
+                    modifier = Modifier.weight(1f).testTag("schedule_editor_start"),
+                )
+                ScheduleTimeButton(
+                    label = stringResource(Res.string.wp4_field_end),
+                    value = editor.end,
+                    selected = picking == "end",
+                    onClick = { picking = if (picking == "end") null else "end" },
+                    modifier = Modifier.weight(1f).testTag("schedule_editor_end"),
+                )
+            }
+            picking?.let { field ->
+                val current = if (field == "start") editor.start else editor.end
+                // key: switching between start and end must reset the dial to that field's time.
+                key(field) {
+                    AlarmTimePicker(
+                        value = scheduleTimeInput(current),
+                        onValueChange = { input ->
+                            val text = input.hourText + ":" + input.minuteText
+                            onEdit(if (field == "start") editor.copy(start = text) else editor.copy(end = text))
+                        },
+                        enabled = !saving && !deleting,
+                        modifier = Modifier.fillMaxWidth().testTag("schedule_time_picker"),
+                    )
+                }
+            }
             if (legacy == null) {
                 AsaWeekdayPicker(
                     mask = editor.weekdaysMask,
@@ -221,6 +251,35 @@ internal fun ScheduleEditorScreen(
                 }, Modifier.testTag("schedule_delete_confirm"))
             },
         )
+    }
+}
+
+/** "08:30" -> hour "08", minute "30"; a half-typed value keeps what was typed so the "time" error still shows. */
+internal fun scheduleTimeInput(text: String): AlarmTimeInput {
+    val parts = text.split(":", limit = 2)
+    return AlarmTimeInput(hourText = parts[0].trim(), minuteText = parts.getOrElse(1) { "" }.trim())
+}
+
+@Composable
+private fun ScheduleTimeButton(
+    label: String,
+    value: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    Column(
+        modifier
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { stateDescription = value }
+            .padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.ifBlank { "--:--" }, style = MaterialTheme.typography.headlineSmall)
     }
 }
 

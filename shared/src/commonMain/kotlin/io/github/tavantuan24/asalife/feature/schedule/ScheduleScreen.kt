@@ -2,23 +2,26 @@ package io.github.tavantuan24.asalife.feature.schedule
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
-import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
@@ -29,14 +32,10 @@ import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_START_MINUTE
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.retry
-import io.github.tavantuan24.asalife.resources.schedule_ai_fill
 import io.github.tavantuan24.asalife.resources.schedule_title
 import io.github.tavantuan24.asalife.resources.wp4_load_failed
 import io.github.tavantuan24.asalife.resources.wp4_loading
-import io.github.tavantuan24.asalife.resources.wp4_manual
-import io.github.tavantuan24.asalife.resources.wp4_phrase_unavailable
 import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
-import io.github.tavantuan24.asalife.resources.wp4_window
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -162,32 +161,17 @@ private fun ScheduleBody(
         onBack = onBack,
         modifier = modifier.testTag("schedule_root"),
         backTag = "schedule_back",
-        actions = {
-            AsaPrimaryButton(
-                label = stringResource(Res.string.schedule_ai_fill),
-                onClick = onOpenAi,
-                enabled = state.interpretationAvailable,
-                modifier = Modifier.fillMaxWidth().testTag("schedule_ai_fill"),
-            )
-            AsaSecondaryButton(
-                label = stringResource(Res.string.wp4_manual),
-                onClick = { onBeginAdd(null, null, null) },
-                modifier = Modifier.fillMaxWidth().testTag("schedule_add_manual"),
-            )
-        },
+        actions = null,
     ) { padding ->
+      Box(Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(
             state = listState,
             // Padding, not contentPadding: a sticky header pins to the viewport top, which must sit below the title.
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
+            modifier = Modifier.fillMaxSize().padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-                    Text(stringResource(Res.string.wp4_window), style = MaterialTheme.typography.bodyMedium)
-                    if (!state.interpretationAvailable) {
-                        Text(stringResource(Res.string.wp4_phrase_unavailable), style = MaterialTheme.typography.bodyMedium)
-                    }
                     if (state.preferenceWarning) {
                         AsaStatusMessage(stringResource(Res.string.wp4_preference_unsaved), AsaMessageTone.Info, announce = true)
                     }
@@ -215,7 +199,15 @@ private fun ScheduleBody(
                     AsaStatusMessage(scheduleMessage(state.message), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("schedule_save_error"))
                 }
             }
+            // Room under the last row so the add button never hides it.
+            item { Spacer(Modifier.height(88.dp)) }
         }
+        ScheduleAddFab(
+            // Offline, the phrase sheet cannot work, so the button goes straight to the manual editor.
+            onClick = { if (state.interpretationAvailable) onOpenAi() else onBeginAdd(null, null, null) },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(AsaSpacing.md),
+        )
+      }
     }
 }
 
