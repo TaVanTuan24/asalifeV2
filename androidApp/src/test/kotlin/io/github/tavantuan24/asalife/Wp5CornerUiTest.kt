@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
@@ -35,6 +36,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import io.github.tavantuan24.asalife.app.AsaCornerHost
+import io.github.tavantuan24.asalife.app.CornerScroll
 import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
@@ -485,5 +488,49 @@ class Wp5CornerUiTest {
             )
         }
         composeRule.onNodeWithText("Chưa có món trong danh mục này.").assertIsDisplayed()
+    }
+
+    @Test
+    fun readError_keepsPendingScrollUntilRetryShowsContent() {
+        var shop by mutableStateOf<ShopUiState>(ShopUiState.Error)
+        val scrolled = mutableListOf<String>()
+        RuntimeEnvironment.setQualifiers("w411dp-h420dp-xxhdpi")
+        show {
+            var selection by remember { mutableStateOf(CornerSelection(CornerSection.Shop)) }
+            AsaCornerHost(
+                selection = selection,
+                shopState = shop,
+                inventoryState = InventoryUiState.Loading,
+                purchaseState = ShopPurchaseState.Idle,
+                inventoryMutationsBlocked = false,
+                character = null,
+                onSelectionChange = { selection = it },
+                onBuy = {},
+                onEquip = {},
+                onConsume = {},
+                onRetryShop = {},
+                onRetryInventory = {},
+                onTapAsa = {},
+                onOpenSmallTasks = null,
+                motionAllowed = false,
+                savedScroll = { key -> if (key == "Shop_ALL") CornerScroll(6, 0) else null },
+                onScrolled = { key, scroll -> scrolled += key + "=" + scroll.index + "," + scroll.offset },
+            )
+        }
+        composeRule.onNodeWithTag("shop_retry").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(6_000)
+        composeRule.waitForIdle()
+        assertTrue(scrolled.isEmpty(), "a read error must not replace the saved scroll: " + scrolled)
+        composeRule.runOnIdle { shop = ShopUiState.Loading }
+        composeRule.waitForIdle()
+        assertTrue(scrolled.isEmpty(), "retrying must still keep the pending scroll: " + scrolled)
+        composeRule.runOnIdle { shop = Wp5States.shop() }
+        composeRule.waitForIdle()
+        assertTrue(
+            scrolled.isNotEmpty() && scrolled.last().startsWith("Shop_ALL=6,"),
+            "retry restored the pending index: " + scrolled,
+        )
+        val offset = composeRule.onNodeWithTag("shop_list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue(offset > 0f, "the list actually moved to the saved row")
     }
 }

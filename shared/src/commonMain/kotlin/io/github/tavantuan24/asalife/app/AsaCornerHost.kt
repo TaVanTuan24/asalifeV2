@@ -153,13 +153,15 @@ fun AsaCornerHost(
                     savedScroll(listKey)
                 }
             }
-            val catalogLoading = when (selection.section) {
-                CornerSection.Shop -> shopState is ShopUiState.Loading
-                CornerSection.Owned -> inventoryState is InventoryUiState.Loading
+            // Loading and a read error are short stand-ins. Clamping either one would
+            // write that position over the saved index, and a later retry could not get it back.
+            val catalogReady = when (selection.section) {
+                CornerSection.Shop -> shopState is ShopUiState.Content || shopState is ShopUiState.Empty
+                CornerSection.Owned -> inventoryState is InventoryUiState.Content || inventoryState is InventoryUiState.Empty
             }
             var settled by remember(listKey) { mutableStateOf(target == null) }
             var applyingRestore by remember(listKey) { mutableStateOf(false) }
-            LaunchedEffect(listKey, catalogLoading) {
+            LaunchedEffect(listKey, catalogReady) {
                 val goal = target ?: return@LaunchedEffect
                 if (settled) return@LaunchedEffect
                 snapshotFlow { listState.isScrollInProgress to listState.layoutInfo.totalItemsCount }
@@ -169,7 +171,7 @@ fun AsaCornerHost(
                             settled = true
                             return@collect
                         }
-                        if (catalogLoading || count <= 0) return@collect
+                        if (!catalogReady || count <= 0) return@collect
                         applyingRestore = true
                         try {
                             val laidOut = listState.layoutInfo.totalItemsCount
@@ -187,7 +189,7 @@ fun AsaCornerHost(
                                     return@collect
                                 }
                                 val again = listState.layoutInfo.totalItemsCount
-                                if (catalogLoading || again <= 0) return@collect
+                                if (!catalogReady || again <= 0) return@collect
                                 if (again > goal.index) {
                                     listState.scrollToItem(goal.index, goal.offset)
                                 } else {
