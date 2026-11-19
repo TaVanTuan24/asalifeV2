@@ -89,6 +89,8 @@ open class AsaLifeApplication : Application() {
         AlarmCoordination.mutex.withLock {
             if (!deviceUserUnlocked()) return
             val container = appContainer
+            // Alarms do not survive a reboot or a clock change; a running focus session sets its end again.
+            runCatching { container.focus?.reschedule() }
             val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
             val (alarmId, scheduledAt) = AlarmProcessStart.firing()
             val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return
