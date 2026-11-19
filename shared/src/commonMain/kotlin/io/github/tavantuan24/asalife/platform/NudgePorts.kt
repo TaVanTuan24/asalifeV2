@@ -24,6 +24,9 @@ interface NotificationConsent {
     fun granted(): Boolean
 
     fun request(onResult: (Boolean) -> Unit)
+
+    /** True when [request] shows the system prompt in place; false when it would only open settings. */
+    fun canPrompt(): Boolean = false
 }
 
 object UnavailableNotificationConsent : NotificationConsent {
