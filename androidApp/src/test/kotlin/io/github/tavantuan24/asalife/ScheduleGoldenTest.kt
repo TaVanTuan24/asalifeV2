@@ -98,6 +98,17 @@ class ScheduleGoldenTest {
     }
 
     @Test
+    fun nowCard_currentAndNext_lightAndDark() {
+        // Monday (the default selected day) 09:35 is inside the morning block, 07:10 is before it, 19:00 is after the last.
+        show(sample().copy(nowMinute = 9 * 60 + 35), dark = false)
+        composeRule.onNodeWithTag("schedule_now").assertIsDisplayed()
+        capture(sample().copy(nowMinute = 9 * 60 + 35), "s9_schedule_now_current")
+        capture(sample().copy(nowMinute = 7 * 60 + 10), "s9_schedule_now_next")
+        show(sample().copy(nowMinute = 19 * 60), dark = false)
+        org.junit.Assert.assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("schedule_now")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun aiSheet_lightAndDark() {
         capture(
             empty().copy(

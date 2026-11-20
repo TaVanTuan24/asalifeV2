@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -145,6 +146,11 @@ private fun ScheduleBody(
     val content = remember(state.rules) { scheduleContent(state.rules) }
     val blocks = remember(state.rules) { gridBlocks(state.rules) }
     val today = state.selectedDay.takeIf { it in GRID_DAYS }
+    val nowCard = remember(state.rules, today, state.nowMinute) {
+        val minute = state.nowMinute
+        if (today == null || minute == null || !state.ready) null
+        else nowOrNext(content.days.firstOrNull { it.day == today }?.segments.orEmpty(), minute)
+    }
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     LaunchedEffect(Unit) {
@@ -164,10 +170,18 @@ private fun ScheduleBody(
         actions = null,
     ) { padding ->
       Box(Modifier.fillMaxSize().padding(padding)) {
+       Column(Modifier.fillMaxSize()) {
+        if (nowCard != null) {
+            ScheduleNowCard(
+                item = nowCard,
+                onOpen = onBeginEdit,
+                modifier = Modifier.padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.sm),
+            )
+        }
         LazyColumn(
             state = listState,
             // Padding, not contentPadding: a sticky header pins to the viewport top, which must sit below the title.
-            modifier = Modifier.fillMaxSize().padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = AsaSpacing.md).testTag("schedule_list"),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
             item {
@@ -202,6 +216,7 @@ private fun ScheduleBody(
             // Room under the last row so the add button never hides it.
             item { Spacer(Modifier.height(88.dp)) }
         }
+       }
         ScheduleAddFab(
             // Offline, the phrase sheet cannot work, so the button goes straight to the manual editor.
             onClick = { if (state.interpretationAvailable) onOpenAi() else onBeginAdd(null, null, null) },
