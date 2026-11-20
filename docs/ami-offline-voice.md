@@ -38,7 +38,7 @@ Lượng tử hóa động int8 của backbone (~415 MB fp32) và codec (~44 MB 
 
 1. Cài đặt → Giọng Ami (offline): thấy khoảng 497 MB, chỉ Wi-Fi đang bật, Ami bị mờ.
 2. Tắt Wi-Fi, bấm Tải xuống: có câu nhắc bật Wi-Fi hoặc tắt tùy chọn. Giọng hệ thống vẫn đọc chat.
-3. Bật Wi-Fi, tải, thấy tiến độ. Tắt Wi-Fi giữa chừng: tải dừng, không xin file mới. Bật lại Wi-Fi, Tiếp tục, tải nốt. Tạm dừng, thoát app, mở lại, Tiếp tục cũng tải nốt.
+3. Bật Wi-Fi, tải, thấy tiến độ. Tắt Wi-Fi giữa chừng: tải dừng, không xin file mới. Bật lại Wi-Fi: câu nhắc Wi-Fi mất, nút Tiếp tục vẫn còn và tải không tự chạy. Bấm Tiếp tục thì tải nốt. Tạm dừng, thoát app, mở lại, Tiếp tục cũng tải nốt.
 4. Hủy khi đang tải: phần dở bị xóa, giọng hệ thống vẫn dùng được.
 5. Khi gói “Đã tải và xác minh”, chọn Ami offline. Một câu ngắn trong chat phát giọng Ami. Logcat `AmiSpeech` có `rtf=`.
 6. Rút gói (xóa file trong bộ nhớ app hoặc làm hỏng) rồi đọc lại: câu đó về giọng hệ thống, app không đứng.

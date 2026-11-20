@@ -26,8 +26,6 @@ object PackHashes {
         }
     }
 
-    fun hex(bytes: ByteArray): String = bytes.toHex()
-
     fun ByteArray.toHex(): String {
         val out = CharArray(size * 2)
         val alphabet = "0123456789abcdef"

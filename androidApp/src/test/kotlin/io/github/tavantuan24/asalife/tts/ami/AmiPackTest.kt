@@ -12,6 +12,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -21,10 +22,12 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.net.InetSocketAddress
 import com.sun.net.httpserver.HttpServer
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CoroutineScope
@@ -1327,6 +1330,340 @@ class AmiPackTest {
         }
     }
 
+    @Test
+    fun resumeEntries_returnWhileDiskProjectionIsHeld() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val fastWhole = "fast-ami!!".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        val fastManifest = manifestWithChangedWhole(manifest, fastWhole)
+        val releaseNormal = CountDownLatch(1)
+        val releaseFast = CountDownLatch(1)
+        val normalEntered = CountDownLatch(1)
+        val fastEntered = CountDownLatch(1)
+        val normalThread = AtomicReference<Thread?>(null)
+        val fastThread = AtomicReference<Thread?>(null)
+        val caller = Thread.currentThread()
+        fun hold(entered: CountDownLatch, release: CountDownLatch, thread: AtomicReference<Thread?>) {
+            thread.set(Thread.currentThread())
+            entered.countDown()
+            check(release.await(5, TimeUnit.SECONDS)) { "disk projection was not released" }
+        }
+        val normalOnce = AtomicBoolean(false)
+        val fastOnce = AtomicBoolean(false)
+        val installer = PackInstaller(
+            tempRoot(),
+            manifest,
+            MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+            urlFor = { id -> "https://pack.test/?id=$id" },
+            beforeProjection = {
+                if (normalOnce.compareAndSet(false, true)) hold(normalEntered, releaseNormal, normalThread)
+            },
+        )
+        val fastInstaller = PackInstaller(
+            tempRoot(),
+            fastManifest,
+            MapTransport(mutableMapOf("fast" to fastWhole, "p1" to partA, "p2" to partB)),
+            urlFor = { id -> "https://pack.test/?id=$id" },
+            beforeProjection = {
+                if (fastOnce.compareAndSet(false, true)) hold(fastEntered, releaseFast, fastThread)
+            },
+        )
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = false
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = prefs,
+                onWifi = { true },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = scope,
+                dispatcher = executor.asCoroutineDispatcher(),
+                fastPack = AmiFastPack(fastManifest, fastInstaller),
+                closeEngines = {},
+            )
+            controller.resumeDownload()
+            assertTrue(normalEntered.await(5, TimeUnit.SECONDS), "resume returned before disk projection")
+            assertTrue(normalThread.get() != caller, "resume hashed on the caller")
+            assertEquals(1L, releaseNormal.count)
+            releaseNormal.countDown()
+
+            controller.startFastDownload()
+            assertTrue(fastEntered.await(5, TimeUnit.SECONDS), "fast start returned before disk projection")
+            assertTrue(fastThread.get() != caller, "fast start hashed on the caller")
+            assertEquals(1L, releaseFast.count)
+            releaseFast.countDown()
+        } finally {
+            releaseNormal.countDown()
+            releaseFast.countDown()
+            scope.cancel()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun queuedNetworkLoss_doesNotPauseAfterPreferenceOrWifiReturns() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val closes = AtomicInteger()
+        val transport = blockingTransport(entered, release, closes)
+        val queue = QueuedDispatcher()
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(SupervisorJob() + queue)
+        var onWifi = true
+        var callback: ((Boolean) -> Unit)? = null
+        try {
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = true
+            val manifest = manifestOf("hello-ami".toByteArray(), "aaaa".toByteArray(), "bbbbbbbb".toByteArray())
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = PackInstaller(tempRoot(), manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }),
+                preferences = prefs,
+                onWifi = { onWifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = scope,
+                dispatcher = executor.asCoroutineDispatcher(),
+                watchNetwork = { onChange ->
+                    callback = onChange
+                    AutoCloseable { }
+                },
+            )
+            controller.startDownload()
+            pump(queue) { entered.count == 0L }
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            assertEquals(0, queue.size())
+
+            onWifi = false
+            checkNotNull(callback).invoke(false)
+            assertEquals(1, queue.size())
+            onWifi = true
+            queue.takeFirst().run()
+            assertEquals(0, closes.get())
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            assertEquals(0, queue.size())
+
+            onWifi = false
+            checkNotNull(callback).invoke(false)
+            assertEquals(1, queue.size())
+            controller.setWifiOnly(false)
+            assertEquals(1, queue.size())
+            queue.takeFirst().run()
+            assertEquals(0, closes.get())
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            assertEquals(false, controller.state.value.wifiOnly)
+            assertEquals(0, queue.size())
+        } finally {
+            release.countDown()
+            scope.cancel()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun queuedNetworkLoss_doesNotPauseAReplacementDownload() {
+        val firstEntered = CountDownLatch(1)
+        val secondEntered = CountDownLatch(1)
+        val firstHold = CountDownLatch(1)
+        val secondHold = CountDownLatch(1)
+        val closes = AtomicInteger()
+        val stage = AtomicInteger(0)
+        val transport = object : PackTransport {
+            override fun closeActive() {
+                closes.incrementAndGet()
+            }
+
+            override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                val stream = object : InputStream() {
+                    override fun read(): Int {
+                        val one = ByteArray(1)
+                        val count = read(one, 0, 1)
+                        return if (count < 0) -1 else one[0].toInt() and 0xff
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        try {
+                            when (stage.get()) {
+                                0 -> {
+                                    firstEntered.countDown()
+                                    if (!firstHold.await(5, TimeUnit.SECONDS)) throw IOException("timed out")
+                                    stage.set(1)
+                                }
+                                1 -> Unit
+                                else -> {
+                                    secondEntered.countDown()
+                                    if (!secondHold.await(5, TimeUnit.SECONDS)) throw IOException("timed out")
+                                }
+                            }
+                        } catch (error: InterruptedException) {
+                            throw IOException("interrupted")
+                        }
+                        throw IOException("closed")
+                    }
+                }
+                return TransportBody(200, "application/octet-stream", stream, Closeable { })
+            }
+        }
+        val queue = QueuedDispatcher()
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(SupervisorJob() + queue)
+        var onWifi = true
+        var callback: ((Boolean) -> Unit)? = null
+        try {
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = true
+            val manifest = manifestOf("hello-ami".toByteArray(), "aaaa".toByteArray(), "bbbbbbbb".toByteArray())
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = PackInstaller(tempRoot(), manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }),
+                preferences = prefs,
+                onWifi = { onWifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = scope,
+                dispatcher = executor.asCoroutineDispatcher(),
+                watchNetwork = { onChange ->
+                    callback = onChange
+                    AutoCloseable { }
+                },
+            )
+            controller.startDownload()
+            pump(queue) { firstEntered.count == 0L }
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+
+            onWifi = false
+            checkNotNull(callback).invoke(false)
+            assertEquals(1, queue.size())
+            val stalePause = queue.takeFirst()
+            firstHold.countDown()
+            pump(queue) { controller.state.value.phase == AmiDownloadPhase.PAUSED }
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.problem)
+            assertEquals(0, queue.size())
+            assertEquals(0, closes.get())
+
+            stage.set(2)
+            onWifi = true
+            controller.startDownload()
+            pump(queue) { secondEntered.count == 0L }
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            assertEquals(0, queue.size())
+            onWifi = false
+            stalePause.run()
+            assertEquals(0, closes.get(), "stale network loss paused the replacement download")
+            assertEquals(AmiDownloadPhase.DOWNLOADING, controller.state.value.phase)
+            assertEquals(0, queue.size())
+        } finally {
+            firstHold.countDown()
+            secondHold.countDown()
+            scope.cancel()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun wifiReturn_clearsPausedExplanationWithoutResuming() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            var onWifi = true
+            val requested = ArrayList<String>()
+            val transport = object : PackTransport {
+                override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                    val id = url.substringAfter("id=").substringBefore("&")
+                    requested += id
+                    if (!onWifi) throw IOException("request $id while wifi is down")
+                    val data = when (id) {
+                        "whole" -> whole
+                        "p1" -> partA
+                        "p2" -> partB
+                        else -> throw IOException(id)
+                    }
+                    val from = rangeStart.toInt().coerceIn(0, data.size)
+                    return TransportBody(
+                        if (rangeStart > 0L) 206 else 200,
+                        "application/octet-stream",
+                        ByteArrayInputStream(data.copyOfRange(from, data.size)),
+                        Closeable { if (id == "whole") onWifi = false },
+                    )
+                }
+            }
+            val manifest = manifestOf(whole, partA, partB)
+            var callback: ((Boolean) -> Unit)? = null
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = PackInstaller(tempRoot(), manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" }),
+                preferences = MemoryAmiPrefs(),
+                onWifi = { onWifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+                watchNetwork = { onChange ->
+                    callback = onChange
+                    AutoCloseable { }
+                },
+            )
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.problem)
+            val requestsAtPause = requested.toList()
+            onWifi = true
+            checkNotNull(callback).invoke(true)
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertNull(controller.state.value.problem)
+            assertEquals(requestsAtPause, requested.toList())
+            controller.resumeDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertNull(controller.state.value.problem)
+        }
+    }
+
+    private fun blockingTransport(
+        entered: CountDownLatch,
+        release: CountDownLatch,
+        closes: AtomicInteger,
+    ): PackTransport = object : PackTransport {
+        override fun closeActive() {
+            closes.incrementAndGet()
+        }
+
+        override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+            val stream = object : InputStream() {
+                override fun read(): Int {
+                    val one = ByteArray(1)
+                    val count = read(one, 0, 1)
+                    return if (count < 0) -1 else one[0].toInt() and 0xff
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    entered.countDown()
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) throw IOException("timed out")
+                    } catch (error: InterruptedException) {
+                        throw IOException("interrupted")
+                    }
+                    throw IOException("closed")
+                }
+            }
+            return TransportBody(200, "application/octet-stream", stream, Closeable { })
+        }
+    }
+
+    private fun pump(queue: QueuedDispatcher, until: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!until()) {
+            if (queue.size() > 0) queue.takeFirst().run() else Thread.sleep(10)
+            if (System.currentTimeMillis() > deadline) error("timed out pumping queued coroutines")
+        }
+    }
+
     private fun tempRoot(): File = File.createTempFile("ami-pack", "").apply {
         delete()
         mkdirs()
@@ -1451,4 +1788,20 @@ private class MemoryAmiPrefs : AmiVoicePreferences {
     override var wifiOnly: Boolean = true
     override var sourceTemplate: String = ""
     override var quality: AmiVoiceQuality = AmiVoiceQuality.NATURAL
+}
+
+/** Runs a coroutine only when the test pulls it, so a newer preference can win. */
+private class QueuedDispatcher : CoroutineDispatcher() {
+    private val tasks = ArrayDeque<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        synchronized(tasks) { tasks.addLast(block) }
+    }
+
+    fun size(): Int = synchronized(tasks) { tasks.size }
+
+    fun takeFirst(): Runnable = synchronized(tasks) {
+        check(tasks.isNotEmpty()) { "no queued coroutine" }
+        tasks.removeFirst()
+    }
 }

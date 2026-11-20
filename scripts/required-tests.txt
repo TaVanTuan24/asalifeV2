@@ -846,6 +846,10 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiLoss_pausesBeforeNextR
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiOnlyEnabledDuringDownload_pausesCellularTransfer
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|networkCallback_usesReportedCapabilities
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|fastPack_wifiLossAndResume_obeySamePolicy
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|resumeEntries_returnWhileDiskProjectionIsHeld
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|queuedNetworkLoss_doesNotPauseAfterPreferenceOrWifiReturns
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|queuedNetworkLoss_doesNotPauseAReplacementDownload
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiReturn_clearsPausedExplanationWithoutResuming
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|streamedSlices_arePostProcessedOffTheGenerationThread_inOrder
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|postFailure_failsTheSentenceInsteadOfHanging
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|breakdown_splitsArIntoBackboneAcousticAndHeads

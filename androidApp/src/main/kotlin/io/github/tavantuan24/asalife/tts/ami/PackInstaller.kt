@@ -41,6 +41,8 @@ class PackInstaller(
      * false so the space projection does not depend on the host filesystem.
      */
     private val allowHardLink: Boolean? = null,
+    /** Test seam. Resume hashes retained files; tests hold this to prove the caller is not blocked. */
+    private val beforeProjection: () -> Unit = {},
 ) {
     private val incoming = File(root, "incoming")
     private val installed = File(root, "installed")
@@ -84,6 +86,7 @@ class PackInstaller(
      * must be copied is not credited until those bytes are already in incoming.
      */
     fun remainingContentBytes(): Long {
+        beforeProjection()
         val hardLink = hardLinks()
         val partsByTarget = manifest.items.filterIsInstance<PackWorkItem.Part>().groupBy { it.ofName }
         var credit = 0L
@@ -589,7 +592,7 @@ class PackInstaller(
                         digest.update(buffer, 0, n)
                         remaining -= n
                     }
-                    if (PackHashes.hex(digest.digest()) != part.sha256) return false
+                    if (PackHashes.run { digest.digest().toHex() } != part.sha256) return false
                 }
                 true
             }
