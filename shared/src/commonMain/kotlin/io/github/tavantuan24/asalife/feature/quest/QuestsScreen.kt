@@ -26,7 +26,6 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.quest_daily_earnings
 import io.github.tavantuan24.asalife.resources.retry
-import io.github.tavantuan24.asalife.resources.wp3_quests_progress
 import io.github.tavantuan24.asalife.resources.wp3_quests_title
 import io.github.tavantuan24.asalife.resources.wp3_self_report
 import io.github.tavantuan24.asalife.resources.wp3_tasks_empty
@@ -101,22 +100,11 @@ private fun QuestContent(
     onFocus: (FocusAction) -> Unit,
 ) {
     var editingGoal by rememberSaveable { mutableStateOf<String?>(null) }
-    val done = state.quests.count { it.completedToday }
-    Text(
-        text = stringResource(Res.string.wp3_quests_progress, done.toString(), state.quests.size.toString()),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-    Text(
-        text = vietnameseDate(state.date),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-    Text(
-        text = stringResource(Res.string.quest_daily_earnings, state.earnedToday.toString(), state.maxToday.toString()),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag("quest_today_coins"),
+    QuestHero(
+        done = state.quests.count { it.completedToday },
+        total = state.quests.size,
+        date = vietnameseDate(state.date),
+        coins = stringResource(Res.string.quest_daily_earnings, state.earnedToday.toString(), state.maxToday.toString()),
     )
     val banner = state.message
     if (banner != null && state.actionErrorQuestId == null) {
@@ -127,10 +115,12 @@ private fun QuestContent(
         }
         AsaStatusMessage(text = banner, tone = tone, announce = true)
     }
+    val suggestedId = suggestedQuest(state.quests, state.busyQuestId, state.actionErrorQuestId)?.definition?.id
     state.quests.forEach { quest ->
         val id = quest.definition.id
         QuestRow(
             quest = quest,
+            suggested = id == suggestedId,
             busy = state.busyQuestId == id,
             enabled = quest.canComplete && state.busyQuestId == null,
             errorMessage = if (state.actionErrorQuestId == id) state.message else null,
