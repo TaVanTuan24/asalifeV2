@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 
 class DownloadControl {
     @Volatile var pause: Boolean = false
@@ -80,8 +81,9 @@ class PackInstaller(
 
     /**
      * Additional content bytes still to allocate. Valid partial files and
-     * hard-linked sibling files count. A completed file, part, or assembled
-     * slice counts only when its checksum matches. Oversized leftovers,
+     * hard-linked sibling files count only when their checksum matches.
+     * A completed file, part, or assembled slice counts only when its checksum
+     * matches. Oversized leftovers,
      * misaligned assemblies and duplicate part files do not. A sibling that
      * must be copied is not credited until those bytes are already in incoming.
      */
@@ -189,16 +191,16 @@ class PackInstaller(
 
     /**
      * Links (or copies) files a sibling install already has with the same name
-     * and size, so a test pack only downloads what changed. Every seeded file
-     * still goes through the normal sha256 checks.
+     * and size, so a test pack only downloads what changed. A sibling whose
+     * checksum does not match is left untouched and is not seeded.
      */
     private fun seedIncoming() {
         val seed = seedFrom ?: return
         if (!File(seed, READY).isFile) return
         for (file in manifest.installedFiles) {
-            val source = File(seed, file.name)
+            val source = checksumMatchedSibling(file) ?: continue
             val dest = File(incoming, file.name)
-            if (!source.isFile || source.length() != file.size || dest.exists()) continue
+            if (dest.exists()) continue
             val linked = runCatching {
                 java.nio.file.Files.createLink(dest.toPath(), source.toPath())
                 true
@@ -307,6 +309,7 @@ class PackInstaller(
         if (control.pause || !transferAllowed()) return ItemStep.Paused
         if (item is PackWorkItem.Part) {
             val parts = partsByTarget.getValue(item.ofName).sortedBy { it.index }
+            if (item.index == parts.first().index) truncateInvalidPrefix(item.ofName, parts)
             val completed = completedPartCount(item.ofName, parts)
             if (completed < 0) {
                 File(incoming, item.ofName).delete()
@@ -523,10 +526,17 @@ class PackInstaller(
 
     private fun siblingCredit(file: InstalledPackFile, hardLink: Boolean): Long {
         if (!hardLink) return 0L
-        val seed = seedFrom ?: return 0L
-        if (!File(seed, READY).isFile) return 0L
+        return if (checksumMatchedSibling(file) != null) file.size else 0L
+    }
+
+    /** Sibling file with the right name, size and checksum, or null. */
+    private fun checksumMatchedSibling(file: InstalledPackFile): File? {
+        val seed = seedFrom ?: return null
+        if (!File(seed, READY).isFile) return null
         val source = File(seed, file.name)
-        return if (source.isFile && source.length() == file.size) file.size else 0L
+        if (!source.isFile || source.length() != file.size) return null
+        if (!completeHashMatches(source, file.sha256)) return null
+        return source
     }
 
     private fun creditedWhole(file: InstalledPackFile, hardLink: Boolean): Long {
@@ -579,26 +589,55 @@ class PackInstaller(
 
     /** Each completed part-sized slice must match that part's checksum. */
     private fun assembledSlicesMatch(assembled: File, parts: List<PackWorkItem.Part>): Boolean {
+        val valid = validPrefixBytes(assembled, parts) ?: return false
+        return valid == parts.sumOf { it.size }
+    }
+
+    /**
+     * Bytes from the start of [assembled] that match part checksums in order.
+     * Null when the file cannot be read. Stops at the first mismatch or short tail.
+     */
+    private fun validPrefixBytes(assembled: File, parts: List<PackWorkItem.Part>): Long? {
         return try {
             assembled.inputStream().use { input ->
                 val digest = java.security.MessageDigest.getInstance("SHA-256")
                 val buffer = ByteArray(1024 * 1024)
+                var valid = 0L
                 for (part in parts) {
+                    if (valid + part.size > assembled.length()) return valid
                     digest.reset()
                     var remaining = part.size
                     while (remaining > 0L) {
                         val n = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                        if (n < 0) return false
+                        if (n < 0) return valid
                         digest.update(buffer, 0, n)
                         remaining -= n
                     }
-                    if (PackHashes.run { digest.digest().toHex() } != part.sha256) return false
+                    if (PackHashes.run { digest.digest().toHex() } != part.sha256) return valid
+                    valid += part.size
                 }
-                true
+                valid
             }
         } catch (_: IOException) {
-            false
+            null
         }
+    }
+
+    /** Keeps the last valid part boundary and drops the corrupt tail so resume can refetch it. */
+    private fun truncateInvalidPrefix(target: String, parts: List<PackWorkItem.Part>) {
+        val assembled = File(incoming, target)
+        if (!assembled.isFile || assembled.length() <= 0L) return
+        val ordered = parts.sortedBy { it.index }
+        val valid = validPrefixBytes(assembled, ordered) ?: return
+        if (valid >= assembled.length()) return
+        if (valid == 0L) {
+            assembled.delete()
+        } else {
+            beforeLocalWrite(assembled)
+            RandomAccessFile(assembled, "rw").use { it.setLength(valid) }
+        }
+        val kept = if (valid == 0L) 0 else completedPartCount(target, ordered).coerceAtLeast(0)
+        writePartCount(target, kept)
     }
 
     private fun writePartCount(target: String, count: Int) {

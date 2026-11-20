@@ -12,6 +12,8 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -1623,6 +1625,127 @@ class AmiPackTest {
             assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
             assertNull(controller.state.value.problem)
         }
+    }
+
+    @Test
+    fun corruptSibling_isNotCreditedAndCannotBypassSpace() {
+        runBlocking {
+            val whole = ByteArray(8) { 'a'.code.toByte() }
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val seedRoot = tempRoot()
+            val seed = File(seedRoot, "installed")
+            seed.mkdirs()
+            File(seed, PackInstaller.READY).writeText(manifest.version)
+            File(seed, "whole.bin").writeBytes(ByteArray(whole.size) { 'x'.code.toByte() })
+            File(seed, "joined.bin").writeBytes(ByteArray(partA.size + partB.size) { 'y'.code.toByte() })
+            val sourceBefore = installedFiles(seedRoot)
+            val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val installer = PackInstaller(
+                tempRoot(),
+                manifest,
+                transport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = seed,
+                allowHardLink = true,
+            )
+            assertEquals(manifest.uploadBytes, installer.remainingContentBytes())
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = MemoryAmiPrefs(),
+                onWifi = { true },
+                freeBytes = { AMI_PACK_HEADROOM_BYTES },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+            )
+            controller.startDownload()
+            assertEquals(AmiPackProblem.SPACE, controller.state.value.problem)
+            assertEquals(AmiDownloadPhase.FAILED, controller.state.value.phase)
+            assertEquals(emptyList<String>(), transport.requested.toList())
+            assertEquals(sourceBefore, installedFiles(seedRoot))
+
+            val retryTransport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val retry = PackInstaller(
+                tempRoot(),
+                manifest,
+                retryTransport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                seedFrom = seed,
+                allowHardLink = true,
+            )
+            assertEquals(InstallResult.Installed, retry.install(DownloadControl(), onProgress = { _, _ -> }))
+            assertEquals(listOf("whole", "p1", "p2"), retryTransport.requested.toList())
+            assertEquals(sourceBefore, installedFiles(seedRoot))
+        }
+    }
+
+    @Test
+    fun corruptAssembledPrefix_truncatesAndResumes() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        fun resume(assembled: ByteArray, expectedRequests: List<String>) {
+            val root = tempRoot()
+            File(root, "incoming").mkdirs()
+            File(root, "incoming/whole.bin").writeBytes(whole)
+            File(root, "incoming/joined.bin").writeBytes(assembled)
+            val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+            val installer = PackInstaller(
+                root,
+                manifest,
+                transport,
+                urlFor = { id -> "https://pack.test/?id=$id" },
+            )
+            assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+            assertEquals(expectedRequests, transport.requested.toList())
+            assertEquals((partA + partB).toList(), File(root, "installed/joined.bin").readBytes().toList())
+        }
+        resume(ByteArray(partA.size) { 2 }, listOf("p1", "p2"))
+        resume(partA + ByteArray(partB.size) { 3 }, listOf("p2"))
+    }
+
+    @Test
+    fun openingFailure_disconnectsBeforeAbandoningConnection() {
+        val disconnects = AtomicInteger()
+        var phase = 0
+        val transport = HttpPackTransport {
+            phase += 1
+            val failStatus = phase == 1
+            object : HttpURLConnection(URL("http://127.0.0.1/pack")) {
+                override fun disconnect() {
+                    disconnects.incrementAndGet()
+                }
+
+                override fun usingProxy(): Boolean = false
+
+                override fun connect() {}
+
+                override fun getResponseCode(): Int {
+                    if (failStatus) throw IOException("status failed")
+                    return 200
+                }
+
+                override fun getInputStream(): InputStream = throw IOException("stream failed")
+            }
+        }
+        val statusFailed = runCatching { transport.open("http://127.0.0.1/pack", 0) }
+        assertTrue(statusFailed.exceptionOrNull() is IOException)
+        assertEquals("status failed", statusFailed.exceptionOrNull()?.message)
+        assertEquals(1, disconnects.get())
+        transport.closeActive()
+        assertEquals(1, disconnects.get())
+
+        transport.arm()
+        val streamFailed = runCatching { transport.open("http://127.0.0.1/pack", 0) }
+        assertTrue(streamFailed.exceptionOrNull() is IOException)
+        assertEquals("stream failed", streamFailed.exceptionOrNull()?.message)
+        assertEquals(2, disconnects.get())
+        transport.closeActive()
+        assertEquals(2, disconnects.get())
     }
 
     private fun blockingTransport(

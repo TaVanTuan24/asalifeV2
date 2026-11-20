@@ -45,7 +45,9 @@ class TransportBody(
  * header is sent again. Callers must treat an HTML body as a Drive interstitial,
  * not as pack bytes.
  */
-class HttpPackTransport : PackTransport {
+class HttpPackTransport(
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+) : PackTransport {
     private val active = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
     private val policy = java.util.concurrent.atomic.AtomicReference<() -> Boolean>({ true })
     private val openedGeneration = java.util.concurrent.atomic.AtomicInteger(0)
@@ -72,7 +74,7 @@ class HttpPackTransport : PackTransport {
         var redirects = 0
         while (redirects < 5) {
             if (denied()) throw java.io.IOException("transfer denied")
-            val connection = (URL(current).openConnection() as HttpURLConnection).apply {
+            val connection = openConnection(URL(current)).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 20_000
                 readTimeout = 60_000
@@ -88,26 +90,18 @@ class HttpPackTransport : PackTransport {
                 }
             }
             if (denied()) {
-                connection.disconnect()
+                abandon(connection)
                 throw java.io.IOException("transfer denied")
             }
             active.set(connection)
             if (denied()) {
-                active.compareAndSet(connection, null)
-                connection.disconnect()
+                abandon(connection)
                 throw java.io.IOException("transfer denied")
             }
-            val status = try {
-                connection.responseCode
-            } catch (error: java.io.IOException) {
-                if (active.get() === connection) active.compareAndSet(connection, null)
-                if (denied()) throw java.io.IOException("transfer denied")
-                throw error
-            }
+            val status = acquire(connection) { connection.responseCode }
             if (status in 300..399) {
-                val location = connection.getHeaderField("Location")
-                if (active.get() === connection) active.compareAndSet(connection, null)
-                connection.disconnect()
+                val location = acquire(connection) { connection.getHeaderField("Location") }
+                abandon(connection)
                 if (location.isNullOrBlank()) {
                     throw java.io.IOException("redirect without location")
                 }
@@ -116,21 +110,35 @@ class HttpPackTransport : PackTransport {
                 continue
             }
             if (denied()) {
-                if (active.get() === connection) active.compareAndSet(connection, null)
-                connection.disconnect()
+                abandon(connection)
                 throw java.io.IOException("transfer denied")
             }
-            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val stream = acquire(connection) {
+                if (status >= 400) connection.errorStream else connection.inputStream
+            }
+            val mime = acquire(connection) { connection.contentType }
             return TransportBody(
                 status = status,
-                mime = connection.contentType,
+                mime = mime,
                 body = stream ?: java.io.ByteArrayInputStream(ByteArray(0)),
-                closeable = Closeable {
-                    if (active.get() === connection) active.compareAndSet(connection, null)
-                    connection.disconnect()
-                },
+                closeable = Closeable { abandon(connection) },
             )
         }
         throw java.io.IOException("too many redirects")
     }
+
+    /** Drops a connection that never became a [TransportBody]. */
+    private fun abandon(connection: HttpURLConnection) {
+        if (active.get() === connection) active.compareAndSet(connection, null)
+        connection.disconnect()
+    }
+
+    private fun <T> acquire(connection: HttpURLConnection, block: () -> T): T =
+        try {
+            block()
+        } catch (error: java.io.IOException) {
+            abandon(connection)
+            if (denied()) throw java.io.IOException("transfer denied")
+            throw error
+        }
 }
