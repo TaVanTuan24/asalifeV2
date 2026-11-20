@@ -199,6 +199,10 @@
     <string name="tab_schedule_icon">Lịch trình</string>
     <string name="tab_house_icon">Biểu tượng nhà</string>
     <string name="home_menu">Mở menu</string>
+    <string name="home_coins">%1$s xu</string>
+    <string name="home_tasks">%1$d/%2$d việc nhỏ</string>
+    <string name="home_open_corner">Mở Góc Asa</string>
+    <string name="home_open_tasks">Mở Việc nhỏ</string>
     <string name="home_menu_close">Đóng menu</string>
     <string name="chat_coming_soon">Sắp ra mắt</string>
     <string name="chat_close">Đóng</string>

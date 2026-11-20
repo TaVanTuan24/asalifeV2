@@ -220,9 +220,12 @@ fun AppNavGraph(
                         timeChanges = container.timeChanges,
                         sounds = container.soundPlayer,
                         settings = container.settingsRepository,
+                        quests = container.questRepository,
+                        dayObserver = container.localDayObserver,
                     )
                 }
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val todayTasks by viewModel.tasks.collectAsStateWithLifecycle()
                 val character by viewModel.character.collectAsStateWithLifecycle()
                 val renderMode by viewModel.renderMode.collectAsStateWithLifecycle()
                 val live2dFailed by viewModel.live2dFailed.collectAsStateWithLifecycle()
@@ -313,6 +316,9 @@ fun AppNavGraph(
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)
                         container.chatOpens.value = null
                     },
+                    tasks = todayTasks,
+                    onOpenTasks = { navController.openTab(AppTab.SmallTasks) },
+                    onOpenCorner = { navController.openTab(AppTab.Corner) },
                 )
                 }
                 }

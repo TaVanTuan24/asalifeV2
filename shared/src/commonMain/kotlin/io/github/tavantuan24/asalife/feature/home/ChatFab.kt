@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.app.theme.AsaClay
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.tab_chat
 import org.jetbrains.compose.resources.stringResource
@@ -29,6 +31,7 @@ fun ChatFab(
         modifier
             .size(64.dp)
             .testTag("home_chat")
+            .clayLip(AsaClay.lipFor(MaterialTheme.colorScheme.primary), CircleShape)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .semantics { contentDescription = label }

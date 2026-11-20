@@ -3,6 +3,8 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
+import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.NoOpSoundPlayer
@@ -14,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
@@ -22,6 +25,8 @@ class HomeViewModel(
     private val timeChanges: Flow<Unit>,
     private val sounds: SoundPlayer = NoOpSoundPlayer,
     private val settings: SettingsRepository? = null,
+    private val quests: QuestRepository? = null,
+    private val dayObserver: LocalDayObserver? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -34,6 +39,8 @@ class HomeViewModel(
     val live2dFailed: StateFlow<Boolean> = _live2dFailed.asStateFlow()
     private val _profileIncomplete = MutableStateFlow(false)
     val profileIncomplete: StateFlow<Boolean> = _profileIncomplete.asStateFlow()
+    private val _tasks = MutableStateFlow<TodayTasks?>(null)
+    val tasks: StateFlow<TodayTasks?> = _tasks.asStateFlow()
     private var job: Job? = null
     private var visibleJob: Job? = null
 
@@ -76,7 +83,28 @@ class HomeViewModel(
     fun onResume() {
         if (visibleJob?.isActive == true) return
         visibleJob = viewModelScope.launch {
+            launch { watchTasks() }
             characterController.runVisible(AsaSurface.HOME, timeChanges)
+        }
+    }
+
+    /** Today's task tally while Home is visible; a new local day prepares and counts the new list. */
+    private suspend fun watchTasks() {
+        val repo = quests ?: return
+        val observer = dayObserver ?: return
+        try {
+            val userId = repository.initialize().id
+            observer.observe(timeChanges).collectLatest {
+                val day = repo.prepareDay(userId)
+                repo.observeDay(userId, day.localDate).collect { list ->
+                    _tasks.value = TodayTasks(done = list.count { it.completedToday }, total = list.size)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // The HUD just hides the chip; Asa and the rest of Home keep working.
+            _tasks.value = null
         }
     }
 
