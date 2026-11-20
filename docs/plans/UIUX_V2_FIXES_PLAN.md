@@ -241,6 +241,10 @@ Baseline: `02dfa62b54fd40549590ef037c89e828b4890fa7`, reviewed 2026-11-13 UTC. I
 - `androidApp/src/test/kotlin/io/github/tavantuan24/asalife/tts/ami/AmiPackTest.kt`
 - `docs/ami-offline-voice.md`
 
+**Allowlist extensions.** Keeping host tests able to idle required one production path in addition to the files above. It is part of this FIX. `scripts/required-tests.txt` and `scripts/verify.sh` stay the shared verification manifest; floors only move up.
+
+- `shared/src/commonMain/kotlin/io/github/tavantuan24/asalife/feature/home/AsaCharacterStage.kt` — an overdue vsync waits one interval before posting the next frame, so Robolectric unbounded idle can return. `Wp3NavigationUiTest.runningMotion_returnsFromUnboundedIdle` covers that return and the quest navigation that used to time out.
+
 **Implementation:**
 
 1. Add a small installer projection of remaining peak disk allocation: credit valid retained whole files/assembled prefixes and reusable sibling files, distinguish hard links from copies, and budget temporary part assembly plus safety headroom. Invalid/oversized leftovers must not falsely count as valid progress.
