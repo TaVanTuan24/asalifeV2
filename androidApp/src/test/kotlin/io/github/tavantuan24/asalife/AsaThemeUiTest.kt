@@ -148,7 +148,7 @@ class AsaThemeUiTest {
                 assertEquals(Color(0xFFFFF8F1), outer.background)
                 assertEquals(Color(0xFFB85B78), outer.secondary)
                 assertEquals(Color(0xFFBA1A1A), outer.error)
-                assertEquals(Color(0xFFFAF8FC), inner.background)
+                assertEquals(Color(0xFFFBF5EF), inner.background)
                 assertEquals(Color(0xFF9A4565), inner.secondary)
                 assertEquals(Color(0xFFAA3346), inner.error)
                 assertEquals(Color(0xFF6F5AA8), outer.primary)

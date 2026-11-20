@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.theme.AsaElevation
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 
@@ -18,7 +19,7 @@ fun AsaCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.clayLip(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), AsaShapes.card),
         shape = AsaShapes.card,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
