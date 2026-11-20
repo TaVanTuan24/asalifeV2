@@ -12,8 +12,8 @@ Ami trong Cài đặt. Gói hỏng, tải lỗi, hoặc máy không chạy đư�
 - Thư mục Drive đã chia sẻ “bất kỳ ai có liên kết”. Bản gỡ lỗi có ô “Nguồn gói” để trỏ tới máy chủ khác (`{file_id}` hoặc URL kết thúc bằng id).
 - Tải có `Range`, tạm dừng / tiếp tục, hủy, xóa. File ghép `vieneu_backbone_shared.data` từ 5 phần rồi kiểm sha256 cả file `c7c07219…`.
 - Cài đặt nguyên tử: thư mục tạm → xác minh → đổi tên. Gói cũ còn nếu bản mới lỗi.
-- Chỉ Wi-Fi mặc định bật, và được giữ suốt lượt tải, không chỉ lúc bấm Tải. Mất Wi-Fi, hoặc bật tùy chọn khi đang dùng mạng di động, thì tạm dừng ngay, đóng kết nối của gói, giữ phần đã tải và hiện lý do Wi-Fi. Tiếp tục khi có Wi-Fi hoặc khi tắt tùy chọn. Không khóa mạng của phần còn lại của app.
-- Trước lúc tải và lúc tiếp tục, app tính phần dung lượng còn phải ghi: file đã đúng kích thước, phần ghép đúng mốc, và file anh em hard-link được trừ; file quá cỡ, file lệch mốc và part tạm trùng không được trừ. Bản copy (không hard-link) vẫn cần chỗ mới. Gói cũ nằm yên cho đến khi gói mới xuất bản. Luôn chừa thêm khoảng 96 MB để một part kịp nằm cạnh file đang ghép.
+- Chỉ Wi-Fi mặc định bật, và được giữ suốt lượt tải, không chỉ lúc bấm Tải. Mỗi kết nối, kể cả từng bước chuyển hướng, kiểm tra lại chính sách trước khi mở. Mất Wi-Fi, hoặc bật tùy chọn khi đang dùng mạng di động, thì tạm dừng ngay, đóng kết nối của gói, giữ phần đã tải và hiện lý do Wi-Fi. Tiếp tục khi có Wi-Fi hoặc khi tắt tùy chọn. Không khóa mạng của phần còn lại của app.
+- Trước lúc tải và lúc tiếp tục, app tính phần dung lượng còn phải ghi: file đã đúng kích thước và đúng checksum, phần ghép đúng mốc và đúng checksum từng lát, và file anh em hard-link được trừ; file quá cỡ, file lệch mốc, file đủ byte nhưng sai checksum, và part tạm trùng không được trừ. Bản copy (không hard-link) vẫn cần chỗ mới. Gói cũ nằm yên cho đến khi gói mới xuất bản. Luôn chừa thêm khoảng 96 MB để một part kịp nằm cạnh file đang ghép.
 - Ami chỉ chọn được sau khi mọi file đúng kích thước và đúng phiên bản.
 
 Chạy kiểm tra Drive thật (không chạy trên CI):

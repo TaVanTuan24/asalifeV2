@@ -92,7 +92,7 @@ class AmiVoiceController(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val fastPack: AmiFastPack? = null,
     private val closeEngines: () -> Unit = { AmiEngines.close() },
-    private val watchNetwork: ((onChange: () -> Unit) -> AutoCloseable)? = null,
+    private val watchNetwork: ((onChange: (Boolean) -> Unit) -> AutoCloseable)? = null,
 ) : AmiVoiceSettings {
     private val activeManifest: AmiPackManifest get() = manifest
     private val activeInstaller: PackInstaller get() = installer
@@ -110,7 +110,7 @@ class AmiVoiceController(
     private var networkWatch: AutoCloseable? = null
 
     init {
-        networkWatch = watchNetwork?.invoke { onNetworkChanged() }
+        networkWatch = watchNetwork?.invoke { onWifiNow -> onNetworkChanged(onWifiNow) }
         publish()
     }
 
@@ -392,10 +392,12 @@ class AmiVoiceController(
 
     private fun transferAllowed(): Boolean = !preferences.wifiOnly || onWifi()
 
-    private fun onNetworkChanged() {
-        if ((job?.isActive == true || fastJob?.isActive == true) && !transferAllowed()) {
-            pauseForNetwork()
-        }
+    private fun onNetworkChanged(onWifiNow: Boolean) {
+        // Connectivity callbacks must not query ConnectivityManager. Pause on the
+        // controller scope, and only when a download is actually using Wi-Fi-only.
+        val busy = job?.isActive == true || fastJob?.isActive == true
+        if (!busy || !preferences.wifiOnly || onWifiNow) return
+        scope.launch { pauseForNetwork() }
     }
 
     /** Stops both pack jobs without touching any other app connection. */
@@ -601,12 +603,17 @@ internal fun amiQualityFrom(prefs: android.content.SharedPreferences): AmiVoiceQ
     return if (prefs.getString(KEY_LEGACY_VARIANT, null) == "int8_test") AmiVoiceQuality.FAST else AmiVoiceQuality.NATURAL
 }
 
-private fun watchWifi(app: Context, onChange: () -> Unit): AutoCloseable {
+private fun watchWifi(app: Context, onChange: (Boolean) -> Unit): AutoCloseable {
     val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = onChange()
-        override fun onLost(network: Network) = onChange()
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = onChange()
+        override fun onLost(network: Network) = onChange(false)
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            onChange(
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+            )
+        }
     }
     return try {
         manager.registerDefaultNetworkCallback(callback)

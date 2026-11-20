@@ -821,6 +821,7 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|install_reassemblesPartsAn
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|htmlInterstitial_isAnErrorAndIsNotSavedAsBytes
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|failedReplacement_keepsTheVerifiedPack
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|httpTransport_resumesWithRangeAndRejectsHtml
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|redirect_doesNotRequestAfterDenial
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|controller_keepsSystemVoiceUntilInstallAndBlocksWifi
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|fastManifest_changesOnlyTheDecodeGraph
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|installer_acceptsALegacyVersionWithTheSameFiles
@@ -839,9 +840,11 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|controller_persistentMarke
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|controller_failedReplacement_keepsRetryUntilRetryCancelOrDelete
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|resume_requiresOnlyRemainingSpace
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|corruptIncoming_isNotCreditedAsRemainingSpace
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|checksumInvalid_isNotCreditedAndCannotBypassSpace
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|replacement_budgetPreservesOldPackAndAssemblyHeadroom
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiLoss_pausesBeforeNextRequest
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiOnlyEnabledDuringDownload_pausesCellularTransfer
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|networkCallback_usesReportedCapabilities
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|fastPack_wifiLossAndResume_obeySamePolicy
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|streamedSlices_arePostProcessedOffTheGenerationThread_inOrder
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|postFailure_failsTheSentenceInsteadOfHanging

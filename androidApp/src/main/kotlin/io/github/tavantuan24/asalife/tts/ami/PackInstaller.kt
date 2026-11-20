@@ -48,7 +48,6 @@ class PackInstaller(
     private val partCountFile = File(root, "backbone.parts")
     /** One install at a time. The controller does not overlap calls on this instance. */
     private var transferAllowed: () -> Boolean = { true }
-    @Volatile private var activeBody: TransportBody? = null
 
     fun verifiedInstalled(): Boolean {
         val marker = File(installed, READY)
@@ -79,9 +78,10 @@ class PackInstaller(
 
     /**
      * Additional content bytes still to allocate. Valid partial files and
-     * hard-linked sibling files count. Oversized leftovers, misaligned
-     * assemblies and duplicate part files do not. A sibling that must be
-     * copied is not credited until those bytes are already in incoming.
+     * hard-linked sibling files count. A completed file, part, or assembled
+     * slice counts only when its checksum matches. Oversized leftovers,
+     * misaligned assemblies and duplicate part files do not. A sibling that
+     * must be copied is not credited until those bytes are already in incoming.
      */
     fun remainingContentBytes(): Long {
         val hardLink = hardLinks()
@@ -98,11 +98,12 @@ class PackInstaller(
     fun remainingPeakBytes(): Long =
         remainingContentBytes() + io.github.tavantuan24.asalife.feature.settings.AMI_PACK_HEADROOM_BYTES
 
-    /** Unblocks a read waiting on the network so a policy pause can finish. */
+    /**
+     * Unblocks a read waiting on the network so a policy pause can finish.
+     * Disconnects only. The worker's use-block closes the body; closing it
+     * here races the thread that is still reading.
+     */
     fun closeActiveTransfer() {
-        val body = activeBody
-        activeBody = null
-        runCatching { body?.close() }
         runCatching { transport.closeActive() }
     }
 
@@ -130,6 +131,7 @@ class PackInstaller(
         transferAllowed: () -> Boolean = { true },
     ): InstallResult {
         this.transferAllowed = transferAllowed
+        transport.bindPolicy(transferAllowed)
         var swapped = false
         try {
             if (control.cancel) {
@@ -178,7 +180,7 @@ class PackInstaller(
             return InstallResult.Failed(AmiPackProblem.STORAGE)
         } finally {
             this.transferAllowed = { true }
-            activeBody = null
+            transport.bindPolicy { true }
         }
     }
 
@@ -343,20 +345,20 @@ class PackInstaller(
                     dest.delete()
                 }
                 val start = if (dest.isFile) dest.length() else 0L
+                val ticket = transport.arm()
+                if (control.cancel) return ItemStep.Cancelled
+                if (control.pause || !transferAllowed() || transport.generation() != ticket) {
+                    return if (control.cancel) ItemStep.Cancelled else ItemStep.Paused
+                }
                 transport.open(urlFor(item.fileId), start).use { response ->
-                    activeBody = response
-                    try {
-                        if (response.status != 200 && response.status != 206) {
-                            throw IOException("status ${response.status}")
-                        }
-                        val restart = start > 0L && response.status != 206
-                        if (restart) dest.delete()
-                        val base = if (restart || !dest.isFile) 0L else dest.length()
-                        dest.parentFile?.mkdirs()
-                        copyBody(response, dest, append = base > 0L, base = base, expected = item.size, control, onFileProgress)
-                    } finally {
-                        if (activeBody === response) activeBody = null
+                    if (response.status != 200 && response.status != 206) {
+                        throw IOException("status ${response.status}")
                     }
+                    val restart = start > 0L && response.status != 206
+                    if (restart) dest.delete()
+                    val base = if (restart || !dest.isFile) 0L else dest.length()
+                    dest.parentFile?.mkdirs()
+                    copyBody(response, dest, append = base > 0L, base = base, expected = item.size, control, onFileProgress)
                 }
                 if (dest.length() != item.size) throw IOException("short ${dest.length()} != ${item.size}")
                 if (hashDownloaded(dest) != item.sha256) {
@@ -529,6 +531,7 @@ class PackInstaller(
         if (dest.isFile) {
             val length = dest.length()
             if (length <= 0L || length > file.size) return 0L
+            if (length == file.size && !completeHashMatches(dest, file.sha256)) return 0L
             return length
         }
         return siblingCredit(file, hardLink)
@@ -548,6 +551,8 @@ class PackInstaller(
         if (length > file.size) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
         val completed = if (length == 0L) 0 else completedPartCount(file.name, ordered)
         if (completed < 0) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        val slicesOk = completed == 0 || assembledSlicesMatch(assembled, ordered.take(completed))
+        if (!slicesOk) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
         var credit = length
         ordered.drop(completed).forEach { credit += partCredit(it) }
         return credit.coerceAtMost(file.size)
@@ -558,7 +563,39 @@ class PackInstaller(
         if (!file.isFile) return 0L
         val length = file.length()
         if (length <= 0L || length > part.size) return 0L
+        if (length == part.size && !completeHashMatches(file, part.sha256)) return 0L
         return length
+    }
+
+    private fun completeHashMatches(file: File, expected: String): Boolean =
+        try {
+            PackHashes.sha256(file) == expected
+        } catch (_: IOException) {
+            false
+        }
+
+    /** Each completed part-sized slice must match that part's checksum. */
+    private fun assembledSlicesMatch(assembled: File, parts: List<PackWorkItem.Part>): Boolean {
+        return try {
+            assembled.inputStream().use { input ->
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(1024 * 1024)
+                for (part in parts) {
+                    digest.reset()
+                    var remaining = part.size
+                    while (remaining > 0L) {
+                        val n = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (n < 0) return false
+                        digest.update(buffer, 0, n)
+                        remaining -= n
+                    }
+                    if (PackHashes.hex(digest.digest()) != part.sha256) return false
+                }
+                true
+            }
+        } catch (_: IOException) {
+            false
+        }
     }
 
     private fun writePartCount(target: String, count: Int) {
