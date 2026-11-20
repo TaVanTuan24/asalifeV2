@@ -92,7 +92,8 @@ class Wp4ScheduleUiTest {
             )
         }
         composeRule.wp4OpenSchedule()
-        composeRule.wp4IdleUntil("schedule_grid")
+        // The grid shell is composed before Room emits, so wait for the block itself.
+        composeRule.wp4IdleUntil("schedule_event_sat_SATURDAY")
         composeRule.onNodeWithTag("schedule_event_sat_SATURDAY").assertExists()
         composeRule.onAllNodesWithTag("schedule_legacy_sat").assertCountEquals(0)
     }
