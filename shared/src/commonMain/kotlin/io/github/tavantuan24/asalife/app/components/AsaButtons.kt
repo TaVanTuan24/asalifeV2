@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,7 +51,10 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
+import io.github.tavantuan24.asalife.app.theme.AsaClay
+import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.app.theme.AsaFeedback
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSizes
 import io.github.tavantuan24.asalife.app.theme.compositeOver
@@ -78,6 +85,7 @@ fun AsaPrimaryButton(
         minHeight = AsaSizes.primaryMinHeight,
         ripple = AsaFeedback.primaryRippleColor,
         focusColor = scheme.onPrimary,
+        lip = AsaClay.lipFor(scheme.primary),
         button = { click, mod, interaction, border, content ->
             Button(
                 onClick = click,
@@ -108,8 +116,9 @@ fun AsaSecondaryButton(
     enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val disabledContent = compositeOver(scheme.onSurface.copy(alpha = 0.38f), scheme.surface)
-    val disabledBorder = compositeOver(scheme.outline.copy(alpha = 0.12f), scheme.surface)
+    // Cozy Clay: a soft tonal fill instead of an outline; the label names the action.
+    val container = AsaDesign.colors.surfaceRaised
+    val disabledContent = compositeOver(scheme.onSurface.copy(alpha = 0.38f), container)
     AsaActionButton(
         label = label,
         onClick = onClick,
@@ -120,10 +129,6 @@ fun AsaSecondaryButton(
         minHeight = AsaSizes.controlMinHeight,
         ripple = AsaFeedback.neutralRippleColor,
         focusColor = scheme.primary,
-        restingBorder = androidx.compose.foundation.BorderStroke(
-            AsaSizes.border,
-            if (enabled) scheme.outline else disabledBorder,
-        ),
         button = { click, mod, interaction, border, content ->
             OutlinedButton(
                 onClick = click,
@@ -131,9 +136,9 @@ fun AsaSecondaryButton(
                 enabled = enabled,
                 shape = AsaShapes.button,
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = scheme.surface,
+                    containerColor = container,
                     contentColor = scheme.onSurface,
-                    disabledContainerColor = scheme.surface,
+                    disabledContainerColor = container,
                     disabledContentColor = disabledContent,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
@@ -235,6 +240,7 @@ private fun AsaActionButton(
     ripple: Color,
     focusColor: Color,
     restingBorder: androidx.compose.foundation.BorderStroke? = null,
+    lip: Color? = null,
     button: @Composable (
         onClick: () -> Unit,
         modifier: Modifier,
@@ -245,6 +251,13 @@ private fun AsaActionButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val sink by animateDpAsState(if (pressed && enabled) AsaClay.pressDepth else 0.dp, tween(90), label = "clay_press")
+    val clay = if (lip != null && enabled) {
+        Modifier.clayLip(lip, AsaShapes.button).graphicsLayer { translationY = sink.toPx() }
+    } else {
+        Modifier
+    }
     val border = if (focused && enabled) {
         androidx.compose.foundation.BorderStroke(AsaSizes.focusBorder, focusColor)
     } else {
@@ -265,6 +278,7 @@ private fun AsaActionButton(
             modifier
                 .widthIn(min = AsaSizes.minTouchTarget)
                 .heightIn(min = minHeight)
+                .then(clay)
                 .then(semantics),
             interaction,
             border,

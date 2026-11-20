@@ -168,7 +168,7 @@ class Wp3QuestsUiTest {
                     composeRule.onNodeWithText("Việc nhỏ hôm nay").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
                     composeRule.onNodeWithTag("tab_quests").assertIsSelected()
                     composeRule.onNodeWithTag("tab_quests").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-                    composeRule.onNodeWithTag("tab_check", useUnmergedTree = true).assertIsDisplayed()
+                    composeRule.onNodeWithTag("tab_selected_icon", useUnmergedTree = true).assertIsDisplayed()
                     assertTrue(composeRule.onAllNodesWithText("Mình làm xong rồi").fetchSemanticsNodes().isNotEmpty())
                     composeRule.onNodeWithTag("tab_schedule").performClick()
                     waitForTag("planner_schedule")

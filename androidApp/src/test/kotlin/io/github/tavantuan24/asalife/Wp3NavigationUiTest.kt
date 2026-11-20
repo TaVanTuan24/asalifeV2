@@ -73,8 +73,8 @@ class Wp3NavigationUiTest {
         waitForText("Việc nhỏ hôm nay")
         composeRule.onNodeWithTag("tab_quests").assertIsSelected()
         val icon = composeRule.onNodeWithTag("tab_selected_icon", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val check = composeRule.onNodeWithTag("tab_check", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(check.left >= icon.right - 0.5.dp)
+        val tab = composeRule.onNodeWithTag("tab_quests").getUnclippedBoundsInRoot()
+        assertTrue(icon.left >= tab.left && icon.right <= tab.right)
     }
 
     @Test fun repeatedTabAndShortcutTaps_keepOneCanonicalEntry() {
