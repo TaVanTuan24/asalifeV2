@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +46,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp5Layout
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
 import io.github.tavantuan24.asalife.art.artDrawable
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
@@ -120,16 +125,23 @@ fun CornerHeading(balance: Long?, modifier: Modifier = Modifier) {
         )
         // Loading shows no number rather than a made-up zero.
         if (balance != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+            // Gold pill: the warning pair is the one AsaColorContrastTest checks.
+            Row(
+                modifier = Modifier
+                    .background(AsaDesign.colors.warning.container, AsaShapes.chip)
+                    .padding(start = AsaSpacing.xxs, end = AsaSpacing.sm, top = AsaSpacing.xxs, bottom = AsaSpacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+            ) {
                 Image(
                     painter = painterResource(artDrawable("icon_asa_coin_256")),
                     contentDescription = stringResource(Res.string.coin_icon_description),
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(28.dp),
                 )
                 Text(
                     text = stringResource(Res.string.coin_balance, balance.toString()),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = AsaDesign.colors.warning.onContainer,
                     modifier = Modifier.testTag("coin_balance"),
                 )
             }
@@ -137,29 +149,27 @@ fun CornerHeading(balance: Long?, modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CornerSectionFilter(
     selected: CornerSection,
     onSelect: (CornerSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
+    Row(
+        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
     ) {
         AsaChoiceChip(
             label = stringResource(Res.string.wp3_corner_owned),
             selected = selected == CornerSection.Owned,
             onClick = { onSelect(CornerSection.Owned) },
-            modifier = Modifier.testTag("corner_owned"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("corner_owned"),
         )
         AsaChoiceChip(
             label = stringResource(Res.string.wp3_corner_shop),
             selected = selected == CornerSection.Shop,
             onClick = { onSelect(CornerSection.Shop) },
-            modifier = Modifier.testTag("corner_shop"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("corner_shop"),
         )
     }
 }
@@ -351,24 +361,56 @@ private fun CornerCard(
     itemId: String,
     stacked: Boolean,
     modifier: Modifier,
+    /** Pinned to the bottom of a stacked card so grid neighbours line up. */
+    footer: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().testTag(tag),
+        modifier = modifier
+            .fillMaxWidth()
+            .clayLip(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), AsaShapes.card)
+            .testTag(tag),
         shape = AsaShapes.card,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
         if (stacked) {
-            Column(Modifier.padding(AsaSpacing.md), verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-                ItemArt(assetKey, itemId, Wp5Layout.stackedArtwork)
-                content()
+            Column(
+                Modifier.fillMaxHeight().padding(AsaSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Wp5Layout.stackedArtwork + AsaSpacing.md)
+                        .background(AsaDesign.colors.surfaceRaised, AsaShapes.card),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Decorative: the neighbouring name already identifies the item.
+                    ShopItemArtwork(
+                        assetKey = assetKey,
+                        contentDescription = null,
+                        testTag = "art_$itemId",
+                        expand = true,
+                        modifier = Modifier.size(Wp5Layout.stackedArtwork).padding(AsaSpacing.xs),
+                    )
+                }
+                Column(
+                    Modifier.fillMaxHeight().padding(horizontal = AsaSpacing.xxs),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) { content() }
+                    Box(Modifier.padding(top = AsaSpacing.xs)) { footer() }
+                }
             }
         } else {
             Row(Modifier.padding(AsaSpacing.md), horizontalArrangement = Arrangement.spacedBy(AsaSpacing.md)) {
                 ItemArt(assetKey, itemId, Wp5Layout.rowArtwork)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) { content() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+                    content()
+                    footer()
+                }
             }
         }
     }
@@ -415,7 +457,14 @@ fun CornerShopItemCard(
 ) {
     val equipped = isEquippedIn(item.id, item.type, equipment)
     val ownedDurable = !item.isConsumable && item.ownedQuantity >= 1L
-    CornerCard("item_${item.id}", item.assetKey, item.id, stacked, modifier) {
+    CornerCard(
+        "item_${item.id}",
+        item.assetKey,
+        item.id,
+        stacked,
+        modifier,
+        footer = { ViewButton(item.id, item.name, onOpen, focusRequester) },
+    ) {
         ItemTitle(item.name, stacked)
         Text(typeLabel(item.type), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -427,7 +476,6 @@ fun CornerShopItemCard(
             text = ownershipLabel(item.id, item.type, item.ownedQuantity, equipped, equipment),
             confirmed = equipped || ownedDurable,
         )
-        ViewButton(item.id, item.name, onOpen, focusRequester)
     }
 }
 
@@ -514,16 +562,41 @@ fun LazyListScope.cornerShopItems(
     focusRequesters: (String) -> FocusRequester? = { null },
 ) {
     val visible = state.visibleItems()
-    items(visible.size, key = { "shop_" + visible[it].id }) { index ->
-        val item = visible[index]
-        CornerShopItemCard(
-            item = item,
-            equipment = state.equipment,
-            stacked = stacked,
-            onOpen = onOpen,
-            focusRequester = focusRequesters(item.id),
-            modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
-        )
+    if (stacked) {
+        items(visible.size, key = { "shop_" + visible[it].id }) { index ->
+            val item = visible[index]
+            CornerShopItemCard(
+                item = item,
+                equipment = state.equipment,
+                stacked = true,
+                onOpen = onOpen,
+                focusRequester = focusRequesters(item.id),
+                modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
+            )
+        }
+        return
+    }
+    val rows = visible.chunked(2)
+    items(rows.size, key = { "shop_" + rows[it].first().id }) { index ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max)
+                .padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+        ) {
+            rows[index].forEach { item ->
+                CornerShopItemCard(
+                    item = item,
+                    equipment = state.equipment,
+                    stacked = true,
+                    onOpen = onOpen,
+                    focusRequester = focusRequesters(item.id),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+            if (rows[index].size == 1) Spacer(Modifier.weight(1f))
+        }
     }
 }
 
