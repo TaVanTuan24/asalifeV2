@@ -155,6 +155,8 @@ class AsaColorContrastTest {
         val focused = installedRippleAlpha("getFocusedAlpha")
         listOf(LightColors to LightSemanticColors, DarkColors to DarkSemanticColors).forEach { (scheme, semantic) ->
             text(scheme.onSurfaceVariant, scheme.surface, "task reward")
+            text(semantic.success.foreground, scheme.surface, "task done label")
+            text(semantic.warning.onContainer, semantic.warning.container, "task reward chip")
             text(semantic.success.onContainer, semantic.success.container, "task done")
             nonText(semantic.success.onContainer, semantic.success.container, "task done glyph")
             text(semantic.error.onContainer, semantic.error.container, "task error")

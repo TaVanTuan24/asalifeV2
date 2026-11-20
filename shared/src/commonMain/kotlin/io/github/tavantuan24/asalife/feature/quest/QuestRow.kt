@@ -2,6 +2,9 @@ package io.github.tavantuan24.asalife.feature.quest
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaCard
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.theme.AsaDesign
@@ -47,6 +51,8 @@ internal fun QuestRow(
     errorMessage: String?,
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The one task we nudge toward; only it gets the filled button. */
+    suggested: Boolean = true,
     onEditGoal: (() -> Unit)? = null,
     /** The focus task's timer controls; that task never shows "Hoàn thành". */
     focusControls: (@Composable () -> Unit)? = null,
@@ -57,17 +63,41 @@ internal fun QuestRow(
     val completed = quest.completedToday
     val blocked = !completed && !quest.canComplete && !busy && !isFocus
     AsaCard(modifier = modifier.fillMaxWidth().testTag("quest_" + quest.definition.id)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm), verticalAlignment = Alignment.Top) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
             QuestGlyph(quest.definition.id)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                if (hint != null) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                if (completed) {
+                    Text(
+                        text = stringResource(Res.string.wp3_done),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AsaDesign.colors.success.foreground,
+                        modifier = Modifier.testTag("quest_done_" + quest.definition.id),
+                    )
+                } else if (hint != null) {
                     Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            if (completed) {
+                // The success pair is the one AsaColorContrastTest checks (onForeground on foreground).
+                Box(
+                    Modifier.size(44.dp).background(AsaDesign.colors.success.foreground, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CheckGlyph(AsaDesign.colors.success.onForeground, Modifier.size(24.dp).testTag("quest_check_" + quest.definition.id))
+                }
+            } else {
                 Text(
                     text = stringResource(Res.string.wp3_reward, quest.definition.rewardAmount.toString()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AsaDesign.colors.warning.onContainer,
+                    modifier = Modifier
+                        .background(AsaDesign.colors.warning.container, AsaShapes.chip)
+                        .padding(horizontal = AsaSpacing.xs, vertical = AsaSpacing.xxs),
                 )
             }
         }
@@ -79,26 +109,7 @@ internal fun QuestRow(
             )
         }
         when {
-            // The success pair is the one AsaColorContrastTest checks for "task done".
-            completed -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(AsaDesign.colors.success.container, AsaShapes.chip)
-                        .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xs)
-                        .testTag("quest_done_" + quest.definition.id),
-                    horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CheckGlyph(AsaDesign.colors.success.onContainer, Modifier.size(18.dp).testTag("quest_check_" + quest.definition.id))
-                    Text(
-                        text = stringResource(Res.string.wp3_done),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = AsaDesign.colors.success.onContainer,
-                    )
-                }
-                if (isFocus) focusControls?.invoke()
-            }
+            completed -> if (isFocus) focusControls?.invoke()
             isFocus -> focusControls?.invoke()
             blocked -> Text(
                 text = stringResource(Res.string.wp3_unavailable),
@@ -114,14 +125,20 @@ internal fun QuestRow(
                         modifier = Modifier.testTag("quest_error_" + quest.definition.id),
                     )
                 }
-                AsaPrimaryButton(
-                    label = if (errorMessage == null) stringResource(Res.string.wp3_complete) else stringResource(Res.string.retry),
-                    onClick = onComplete,
-                    modifier = Modifier.fillMaxWidth().testTag("complete_" + quest.definition.id),
-                    enabled = enabled && !busy,
-                    loading = busy,
-                    loadingLabel = stringResource(Res.string.wp3_saving),
-                )
+                val label = if (errorMessage == null) stringResource(Res.string.wp3_complete) else stringResource(Res.string.retry)
+                val tagged = Modifier.fillMaxWidth().testTag("complete_" + quest.definition.id)
+                if (suggested || busy || errorMessage != null) {
+                    AsaPrimaryButton(
+                        label = label,
+                        onClick = onComplete,
+                        modifier = tagged,
+                        enabled = enabled && !busy,
+                        loading = busy,
+                        loadingLabel = stringResource(Res.string.wp3_saving),
+                    )
+                } else {
+                    AsaSecondaryButton(label = label, onClick = onComplete, modifier = tagged, enabled = enabled)
+                }
             }
         }
     }
@@ -129,10 +146,18 @@ internal fun QuestRow(
 
 @Composable
 private fun QuestGlyph(questId: String) {
-    val color = MaterialTheme.colorScheme.primary
-    when (questId) {
-        "wake" -> SunGlyph(color, Modifier.size(24.dp))
-        "start_day", FocusPolicy.QUEST_ID -> TomatoGlyph(MaterialTheme.colorScheme.error, Modifier.size(24.dp))
-        else -> TargetGlyph(color, Modifier.size(24.dp))
+    val tile = when (questId) {
+        "wake" -> AsaDesign.colors.warning.container
+        "start_day", FocusPolicy.QUEST_ID -> AsaDesign.colors.error.container
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    Box(Modifier.size(44.dp).background(tile, TileShape), contentAlignment = Alignment.Center) {
+        when (questId) {
+            "wake" -> SunGlyph(AsaDesign.colors.warning.onContainer, Modifier.size(24.dp))
+            "start_day", FocusPolicy.QUEST_ID -> TomatoGlyph(MaterialTheme.colorScheme.error, Modifier.size(24.dp))
+            else -> TargetGlyph(MaterialTheme.colorScheme.primary, Modifier.size(24.dp))
+        }
     }
 }
+
+private val TileShape = RoundedCornerShape(14.dp)
