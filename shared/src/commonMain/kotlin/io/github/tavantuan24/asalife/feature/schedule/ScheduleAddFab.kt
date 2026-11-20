@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.app.theme.AsaClay
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.schedule_add_fab
 import org.jetbrains.compose.resources.stringResource
@@ -31,6 +33,7 @@ internal fun ScheduleAddFab(onClick: () -> Unit, modifier: Modifier = Modifier) 
         modifier
             .size(64.dp)
             .testTag("schedule_add")
+            .clayLip(AsaClay.lipFor(MaterialTheme.colorScheme.primary), CircleShape)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .semantics { contentDescription = label }

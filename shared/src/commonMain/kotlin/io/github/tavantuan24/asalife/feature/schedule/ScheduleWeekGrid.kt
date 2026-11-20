@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -63,17 +64,30 @@ fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier) {
     ) {
         Spacer(Modifier.width(GridTimeColumn))
         GRID_DAYS.forEach { day ->
-            Text(
-                text = scheduleWeekdayShort(day),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal,
-                color = if (day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
+            val isToday = day == today
+            Box(
+                Modifier
                     .weight(1f)
                     .semantics { heading(); contentDescription = scheduleWeekdayLong(day) }
                     .testTag("schedule_grid_header_" + day.name),
-                textAlign = TextAlign.Center,
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                // Today is a filled pill, so it is told apart by shape as well as color.
+                Text(
+                    text = scheduleWeekdayShort(day),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = if (isToday) {
+                        Modifier
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(percent = 50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+            }
         }
     }
 }
