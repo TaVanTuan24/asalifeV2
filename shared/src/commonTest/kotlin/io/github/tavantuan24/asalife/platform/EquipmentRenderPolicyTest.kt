@@ -22,7 +22,7 @@ class EquipmentRenderPolicyTest {
 
     @Test
     fun everyCatalogWearableAndUnknownMetadata_requiresSprite() {
-        ShopSeeds.all.filter { it.type in ItemType.WEARABLE }.forEach { seed ->
+        ShopSeeds.all.filter { it.type in ItemType.WEARABLE && it.assetKey != AssetCatalog.XANHSM_OUTFIT }.forEach { seed ->
             assertTrue(itemRequiresSprite(seed.id, seed.type, seed.assetKey), seed.id)
             val worn = if (seed.type == ItemType.OUTFIT) {
                 CompanionEquipment(outfitId = seed.id, outfitAssetKey = seed.assetKey)
@@ -70,5 +70,29 @@ class EquipmentRenderPolicyTest {
         // Pure inputs: the stored preference and the equipment value are untouched.
         assertEquals(CharacterRenderMode.LIVE2D, stored)
         assertEquals(before, beret)
+    }
+
+    @Test
+    fun xanhsmUniform_staysOnLive2D_butAnAccessoryStillNeedsTheSprite() {
+        val uniform = CompanionEquipment(outfitId = "outfit_xanhsm", outfitAssetKey = AssetCatalog.XANHSM_OUTFIT)
+        assertFalse(itemRequiresSprite("outfit_xanhsm", ItemType.OUTFIT, AssetCatalog.XANHSM_OUTFIT))
+        assertEquals(CharacterRenderMode.LIVE2D, resolveHomeCharacter(CharacterRenderMode.LIVE2D, true, uniform))
+        val withBeret = uniform.copy(accessoryId = "accessory_beret", accessoryAssetKey = AssetCatalog.BERET_ACCESSORY)
+        assertEquals(CharacterRenderMode.SPRITE, resolveHomeCharacter(CharacterRenderMode.LIVE2D, true, withBeret))
+        // The 2D sprite has no uniform art and keeps the default outfit.
+        assertEquals(AssetCatalog.DEFAULT_OUTFIT, AssetCatalog.resolveOutfitKey(AssetCatalog.XANHSM_OUTFIT))
+    }
+
+    @Test
+    fun xanhsmUniform_picksItsOwnModel_onlyForAsaAndWhenTheExportShips() {
+        val asa = Live2DModelInfo(id = "asa", displayName = "Asa", modelJsonAssetPath = Live2DModelRegistry.ASA_MODEL_JSON)
+        val hiyori = Live2DModelInfo(id = "hiyori", displayName = "Hiyori", modelJsonAssetPath = Live2DModelRegistry.HIYORI_MODEL_JSON)
+        val present = { _: String -> true }
+        assertEquals(Live2DModelRegistry.ASA_XANHSM_MODEL_JSON, Live2DModelRegistry.forOutfit(asa, AssetCatalog.XANHSM_OUTFIT, present)?.modelJsonAssetPath)
+        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, null, present))
+        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, AssetCatalog.PAJAMA_OUTFIT, present))
+        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, AssetCatalog.XANHSM_OUTFIT) { false })
+        assertEquals(hiyori, Live2DModelRegistry.forOutfit(hiyori, AssetCatalog.XANHSM_OUTFIT, present))
+        assertEquals(null, Live2DModelRegistry.forOutfit(null, AssetCatalog.XANHSM_OUTFIT, present))
     }
 }

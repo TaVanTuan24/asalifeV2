@@ -7,6 +7,14 @@ import kotlinx.serialization.json.Json
 object Live2DModelRegistry {
     const val ASA_MODEL_JSON = "live2d/asa/Asa.model3.json"
     const val HIYORI_MODEL_JSON = "live2d/hiyori/Hiyori.model3.json"
+    const val ASA_XANHSM_MODEL_JSON = "live2d/asa_xanhsm/Asa.model3.json"
+
+    /** Asa in the Xanh SM uniform when that outfit is worn and its export is present; [base] otherwise. */
+    fun forOutfit(base: Live2DModelInfo?, outfitAssetKey: String?, present: (String) -> Boolean): Live2DModelInfo? {
+        if (base?.id != "asa" || outfitAssetKey != io.github.tavantuan24.asalife.art.AssetCatalog.XANHSM_OUTFIT) return base
+        if (!present(ASA_XANHSM_MODEL_JSON)) return base
+        return Live2DModelInfo(id = "asa_xanhsm", displayName = base.displayName, modelJsonAssetPath = ASA_XANHSM_MODEL_JSON)
+    }
 
     fun select(assetPaths: Collection<String>, preferAsa: Boolean): Live2DModelInfo? {
         val present = assetPaths.map { it.replace('\\', '/').trimStart('/') }.toSet()

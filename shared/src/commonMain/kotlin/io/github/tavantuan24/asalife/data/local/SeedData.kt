@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.data.local
 
 import io.github.tavantuan24.asalife.data.local.entity.AppSettingsEntity
 import io.github.tavantuan24.asalife.data.local.entity.CompanionStateEntity
+import io.github.tavantuan24.asalife.data.local.entity.InventoryEntryEntity
 import io.github.tavantuan24.asalife.data.local.entity.QuestDefinitionEntity
 import io.github.tavantuan24.asalife.data.local.entity.ShopItemEntity
 import io.github.tavantuan24.asalife.data.local.entity.UserProfileEntity
@@ -37,6 +38,7 @@ class SeedData(
             seedCompanion(profile.id, createdAt)
             seedQuests()
             seedShop()
+            seedGifts(profile.id)
             RefundLegacyItemsUseCase(database).apply(createdAt)
             profile.toDomain()
         }
@@ -117,6 +119,14 @@ class SeedData(
                 check(existing.rewardAmount == spec.rewardAmount) { "Quest seed drifted: ${spec.id}" }
                 check(existing.dailyLimit == spec.dailyLimit) { "Quest seed drifted: ${spec.id}" }
                 check(existing.enabled) { "Quest seed drifted: ${spec.id}" }
+            }
+        }
+    }
+
+    private suspend fun seedGifts(userId: String) {
+        ShopSeeds.gifted.forEach { itemId ->
+            if (database.inventoryDao().quantity(userId, itemId) == null) {
+                database.inventoryDao().insert(InventoryEntryEntity(userId = userId, itemId = itemId, quantity = 1L))
             }
         }
     }

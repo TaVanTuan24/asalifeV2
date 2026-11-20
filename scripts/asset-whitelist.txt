@@ -72,6 +72,7 @@ shared/src/commonMain/composeResources/drawable/item_sakura_pillow_256.webp <= a
 shared/src/commonMain/composeResources/drawable/item_sakura_vase_256.webp <= art/asalife_assets_v3/webp/items/item_sakura_vase_256.webp
 shared/src/commonMain/composeResources/drawable/item_strawberry_cake_256.webp <= art/asalife_assets_v3/webp/items/item_strawberry_cake_256.webp
 shared/src/commonMain/composeResources/drawable/item_teddy_bear_256.webp <= art/asalife_assets_v3/webp/items/item_teddy_bear_256.webp
+shared/src/commonMain/composeResources/drawable/item_xanhsm_uniform_256.webp <= art/asalife_assets_v3/webp/items/item_xanhsm_uniform_256.webp
 shared/src/commonMain/composeResources/drawable/icon_alarm_256.webp <= art/asalife_assets_v3/webp/ui/icon_alarm_256.webp
 shared/src/commonMain/composeResources/drawable/icon_asa_coin_256.webp <= art/asalife_assets_v3/webp/ui/icon_asa_coin_256.webp
 shared/src/commonMain/composeResources/drawable/icon_settings_256.webp <= art/asalife_assets_v3/webp/ui/icon_settings_256.webp

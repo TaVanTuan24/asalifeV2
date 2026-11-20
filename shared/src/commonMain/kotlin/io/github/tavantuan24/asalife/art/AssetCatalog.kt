@@ -8,6 +8,9 @@ object AssetCatalog {
     const val DEFAULT_OUTFIT = "outfit.default.v1"
     const val PAJAMA_OUTFIT = "outfit.pajama.v1"
     const val OFFICE_OUTFIT = "outfit.office.v1"
+
+    /** Live2D only: it swaps the model, so the 2D sprite keeps the default outfit. */
+    const val XANHSM_OUTFIT = "outfit.xanhsm.v1"
     const val BERET_ACCESSORY = "accessory.beret.v1"
     const val GLASSES_ACCESSORY = "accessory.glasses.v1"
     const val BENTO_FOOD = "food.bento.v1"
@@ -58,6 +61,7 @@ object AssetCatalog {
     fun itemArtworkFor(assetKey: String): ItemArtwork = when (assetKey) {
         PAJAMA_OUTFIT -> ItemArtwork.PAJAMA
         OFFICE_OUTFIT -> ItemArtwork.OFFICE
+        XANHSM_OUTFIT -> ItemArtwork.XANHSM
         BERET_ACCESSORY -> ItemArtwork.BERET
         GLASSES_ACCESSORY -> ItemArtwork.GLASSES
         BENTO_FOOD -> ItemArtwork.BENTO
@@ -74,6 +78,7 @@ object AssetCatalog {
     fun resourceName(artwork: ItemArtwork): String? = when (artwork) {
         ItemArtwork.PAJAMA -> null
         ItemArtwork.OFFICE -> null
+        ItemArtwork.XANHSM -> "item_xanhsm_uniform_256"
         ItemArtwork.BERET -> "icon_beret_256"
         ItemArtwork.GLASSES -> "icon_glasses_256"
         ItemArtwork.BENTO -> "item_bento_256"
@@ -94,6 +99,7 @@ object AssetCatalog {
 enum class ItemArtwork {
     PAJAMA,
     OFFICE,
+    XANHSM,
     BERET,
     GLASSES,
     BENTO,

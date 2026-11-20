@@ -70,7 +70,8 @@ class WalletLedgerTest {
             assertTrue(detail.contains("inventory blocked"), detail)
         }
         assertEquals(80L, wallet.observeBalance(userId).first())
-        assertEquals(0, database.inventoryDao().countForUser(userId))
+        // Nothing bought: the only item is the gifted uniform.
+        assertEquals(io.github.tavantuan24.asalife.data.local.ShopSeeds.gifted.size, database.inventoryDao().countForUser(userId))
         assertTrue(database.walletDao().history(userId).none { it.type == "PURCHASE" })
         database.exec("DROP TRIGGER abort_inventory")
         val operation = Uuid.random().toString()
