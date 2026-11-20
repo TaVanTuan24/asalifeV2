@@ -130,6 +130,9 @@ class Migration12To13Test {
         assertEquals(before.minus("app_settings"), after.minus("app_settings").mapValues { (table, rows) ->
             when (table) {
                 "quest_definitions" -> rows - focusRow
+                "shop_items" -> rows - "outfit_xanhsm|OUTFIT|Đồng phục Xanh SM|300|outfit.xanhsm.v1|0|1|NULL"
+                // Reopening also gifts the Xanh SM uniform.
+                "inventory_entries" -> rows - "lan|outfit_xanhsm|1"
                 // v19 adds alarms.dismissChallenge = 0 at the end of each row.
                 "alarms" -> rows.map { it.removeSuffix("|0") }
                 else -> rows

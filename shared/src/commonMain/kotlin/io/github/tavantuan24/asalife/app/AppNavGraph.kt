@@ -294,6 +294,7 @@ fun AppNavGraph(
                                 motionAllowed = motionAllowed,
                                 onTap = onTap,
                                 onFailed = onFailed,
+                                outfitAssetKey = (state as? io.github.tavantuan24.asalife.feature.home.HomeUiState.Content)?.equippedOutfitAssetKey,
                             ),
                         )
                     },

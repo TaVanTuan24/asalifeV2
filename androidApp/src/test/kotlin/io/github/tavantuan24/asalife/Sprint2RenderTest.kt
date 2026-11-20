@@ -91,7 +91,7 @@ class Sprint2RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h4200dp-hdpi")
         showShop(false)
         // All twelve current items, reached through the lazy list rather than a computed grid height.
-        assertEquals(12, ShopSeeds.all.size)
+        assertEquals(13, ShopSeeds.all.size)
         ShopSeeds.all.forEach { seed ->
             composeRule.wp5ScrollTo("item_" + seed.id)
             composeRule.onNodeWithTag("item_" + seed.id).assertIsDisplayed()

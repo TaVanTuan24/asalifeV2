@@ -137,7 +137,7 @@ class ShopInventoryUiTest {
     fun inventory_showsOwnedWornDecoratedFoodAndEmptyStates() {
         waitForTag("open_settings")
         openInventory()
-        waitForText("Bạn chưa có món nào. Ghé cửa hàng xem nhé.")
+        waitForText("Mặc") // the gifted Xanh SM uniform: owned list loaded
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("open_settings")
         give("food_bento", 2)
@@ -145,7 +145,8 @@ class ShopInventoryUiTest {
         waitForText("Số lượng: 2")
         composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
-        waitForText("Bạn chưa có trang phục. Ghé cửa hàng xem nhé.")
+        // Every user owns the gifted uniform, so the wearables filter is never empty.
+        waitForText("Đồng phục Xanh SM")
         composeRule.onNodeWithTag("tab_home").performClick()
         give("accessory_beret", 1)
         give("decor_vase", 1)

@@ -47,6 +47,7 @@ ITEM_FILES = (
     "items/item_sakura_vase_256.webp",
     "items/item_strawberry_cake_256.webp",
     "items/item_teddy_bear_256.webp",
+    "items/item_xanhsm_uniform_256.webp",
 )
 
 UI_FILES = (

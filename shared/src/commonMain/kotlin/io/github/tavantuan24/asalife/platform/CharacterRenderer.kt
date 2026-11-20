@@ -39,6 +39,9 @@ interface CharacterRendererFactory {
 
     /** Model that would be used once Core loads. Does not load native code. */
     fun preferredModel(): Live2DModelInfo? = modelInfo()
+
+    /** The model to show for the worn outfit; the default model when that outfit has no Live2D export. */
+    fun modelFor(outfitAssetKey: String?): Live2DModelInfo? = modelInfo()
 }
 
 /**
@@ -46,8 +49,11 @@ interface CharacterRendererFactory {
  * with no accessories. Anything else, including unknown metadata, needs the sprite.
  */
 fun equipmentRequiresSprite(equipment: CompanionEquipment): Boolean {
-    val outfit = !equipment.outfitId.isNullOrBlank() || !equipment.outfitName.isNullOrBlank() ||
-        (!equipment.outfitAssetKey.isNullOrBlank() && equipment.outfitAssetKey != AssetCatalog.DEFAULT_OUTFIT)
+    val live2dOutfit = equipment.outfitAssetKey == AssetCatalog.XANHSM_OUTFIT
+    val outfit = !live2dOutfit && (
+        !equipment.outfitId.isNullOrBlank() || !equipment.outfitName.isNullOrBlank() ||
+            (!equipment.outfitAssetKey.isNullOrBlank() && equipment.outfitAssetKey != AssetCatalog.DEFAULT_OUTFIT)
+        )
     val accessory = listOf(
         equipment.accessoryId, equipment.accessoryName, equipment.accessoryAssetKey,
         equipment.eyewearId, equipment.eyewearName, equipment.eyewearAssetKey,
@@ -71,4 +77,6 @@ data class Live2DHomeRequest(
     val motionAllowed: Boolean,
     val onTap: () -> Unit,
     val onFailed: () -> Unit,
+    /** Picks the Live2D model; the Xanh SM outfit loads its own export. */
+    val outfitAssetKey: String? = null,
 )
