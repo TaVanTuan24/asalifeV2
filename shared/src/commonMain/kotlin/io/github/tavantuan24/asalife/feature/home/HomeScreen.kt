@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +42,9 @@ import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
+import io.github.tavantuan24.asalife.app.theme.AsaClay
+import io.github.tavantuan24.asalife.app.theme.AsaDesign
+import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp3Layout
 import io.github.tavantuan24.asalife.art.AsaExpression
@@ -104,6 +109,9 @@ fun HomeScreen(
     onChatUseOffline: () -> Unit = {},
     chatLaunchToken: Long = 0L,
     onChatLaunch: () -> Unit = {},
+    tasks: TodayTasks? = null,
+    onOpenTasks: () -> Unit = {},
+    onOpenCorner: () -> Unit = {},
 ) {
     when (state) {
         HomeUiState.Loading -> StatusColumn(modifier) {
@@ -141,6 +149,9 @@ fun HomeScreen(
             onChatUseOffline = onChatUseOffline,
             chatLaunchToken = chatLaunchToken,
             onChatLaunch = onChatLaunch,
+            tasks = tasks,
+            onOpenTasks = onOpenTasks,
+            onOpenCorner = onOpenCorner,
         )
     }
 }
@@ -179,6 +190,9 @@ private fun HomeContent(
     onChatUseOffline: () -> Unit,
     chatLaunchToken: Long,
     onChatLaunch: () -> Unit,
+    tasks: TodayTasks?,
+    onOpenTasks: () -> Unit,
+    onOpenCorner: () -> Unit,
 ) {
     var chatOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(chatLaunchToken) {
@@ -202,10 +216,26 @@ private fun HomeContent(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("home_root"),
     ) {
         CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it })
+        val density = LocalDensity.current
+        var hudHeight by remember { mutableStateOf(0.dp) }
+        HomeHud(
+            coins = state.coinBalance,
+            tasks = tasks,
+            onOpenCorner = onOpenCorner,
+            onOpenTasks = onOpenTasks,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                // End room keeps the chips clear of the settings button.
+                .padding(start = AsaSpacing.md, top = AsaSpacing.md, end = AsaSpacing.md * 2 + 48.dp)
+                .onSizeChanged { hudHeight = with(density) { it.height.toDp() } },
+        )
         character?.bubbleLine?.let { line ->
+            // The bubble sits below the HUD, which grows to two rows at large font sizes.
             DialogueBubble(
                 line,
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md),
+                Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                    .padding(top = 72.dp + (hudHeight - 48.dp).coerceAtLeast(0.dp), start = AsaSpacing.md, end = AsaSpacing.md),
             )
         }
         Box(
@@ -214,8 +244,9 @@ private fun HomeContent(
                 .statusBarsPadding()
                 .padding(AsaSpacing.md)
                 .size(48.dp)
+                .clayLip(AsaClay.lipFor(AsaDesign.colors.surfaceRaised), CircleShape)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+                .background(AsaDesign.colors.surfaceRaised)
                 .testTag("open_settings")
                 .semantics { contentDescription = settingsLabel }
                 .clickable(role = Role.Button, onClick = onOpenSettings),
