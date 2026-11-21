@@ -297,6 +297,56 @@ class AmiVoiceSettingsThemeTest {
         check(composeRule.onAllNodesWithTag("settings_ami_fast_download").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test
+    fun retainedFastPause_showsResumeBeforeAndAfterWifiReturns() {
+        val wifi = "Đang bật chỉ tải bằng Wi-Fi. Hãy kết nối Wi-Fi hoặc tắt tùy chọn này."
+        val paused = AmiFastPackUi(
+            ready = true,
+            phase = AmiDownloadPhase.PAUSED,
+            bytesDone = 30_000_000L,
+            bytesTotal = 117_179_199L,
+            approxMegabytes = 112,
+            problem = AmiPackProblem.WIFI,
+        )
+        val base = amiState(AmiDownloadPhase.READY, ready = true).copy(
+            showQuality = true,
+            quality = AmiVoiceQuality.FAST,
+            fast = paused,
+        )
+        var downloads = 0
+        fun show(fast: AmiFastPackUi) {
+            composeRule.activity.setContent {
+                AsaV2Theme {
+                    Surface(Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            soundEnabled = true,
+                            onSoundChange = {},
+                            onBack = {},
+                            ami = base.copy(fast = fast),
+                            onAmiFastDownload = { downloads += 1 },
+                        )
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+        }
+        show(paused)
+        composeRule.onNodeWithText("Đang dùng Asa nhanh").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(wifi).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tiếp tục").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo().performClick()
+        check(downloads == 1)
+        composeRule.onNodeWithTag("settings_ami_fast_delete").performScrollTo().assertIsDisplayed()
+
+        show(paused.copy(problem = null))
+        composeRule.onNodeWithText("Đang dùng Asa nhanh").performScrollTo().assertIsDisplayed()
+        check(composeRule.onAllNodesWithText(wifi).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Tiếp tục").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo().performClick()
+        check(downloads == 2)
+        check(composeRule.onAllNodesWithTag("settings_ami_fast_cancel").fetchSemanticsNodes().isEmpty())
+    }
+
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
         private val profile = UserProfile(
             id = "render",

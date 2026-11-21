@@ -313,14 +313,25 @@ private fun AmiQualityChooser(
             modifier = Modifier.testTag("settings_ami_fast_ready"),
         )
         val problem = fast.problem
-        if (fast.phase == AmiDownloadPhase.FAILED && problem != null) {
+        val paused = fast.phase == AmiDownloadPhase.PAUSED
+        val failed = fast.phase == AmiDownloadPhase.FAILED
+        if ((failed || paused) && problem != null) {
             AsaStatusMessage(
                 text = amiProblemText(problem, fast.approxMegabytes),
                 tone = AsaMessageTone.Error,
                 modifier = Modifier.testTag("settings_ami_fast_message"),
             )
+        }
+        if (failed && problem != null) {
             AsaSecondaryButton(
                 label = stringResource(Res.string.ami_fast_download),
+                onClick = onFastDownload,
+                modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
+            )
+        }
+        if (paused) {
+            AsaSecondaryButton(
+                label = stringResource(Res.string.ami_resume),
                 onClick = onFastDownload,
                 modifier = Modifier.fillMaxWidth().testTag("settings_ami_fast_download"),
             )
