@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,11 +22,13 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -219,6 +222,60 @@ class Wp7OverlayUiTest {
         assertEquals(96f, character.width.value, 0.5f)
         val panel = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
         assertTrue(panel.right <= character.left + 0.5.dp, "panel sits beside Asa without overlap")
+    }
+
+    @Test
+    fun panelAllSizesAndEdges_at200Percent_staysInsideSafeViewport() {
+        val viewports = listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi", "w640dp-h360dp-land-mdpi")
+        BubbleSize.entries.forEach { size ->
+            BubbleEdge.entries.forEach { edge ->
+                viewports.forEach { qualifiers ->
+                    RuntimeEnvironment.setQualifiers(qualifiers)
+                    RuntimeEnvironment.setFontScale(2f)
+                    val label = size.name + " " + edge.name + " " + qualifiers
+                    show {
+                        Box(Modifier.fillMaxSize()) {
+                            FloatingAsaBubble(
+                                size = size,
+                                edge = edge,
+                                panelOpen = true,
+                                line = null,
+                                motionAllowed = false,
+                                onTap = {},
+                                onDrag = { _, _ -> },
+                                onDragEnd = {},
+                                onAction = {},
+                                onGreetingFinished = {},
+                                modifier = Modifier.align(if (edge == BubbleEdge.RIGHT) Alignment.TopEnd else Alignment.TopStart),
+                            )
+                        }
+                    }
+                    val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+                    val bubble = composeRule.onNodeWithTag("floating_asa_bubble").getUnclippedBoundsInRoot()
+                    val character = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
+                    val panelFull = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
+                    val panelVisible = composeRule.onNodeWithTag("quick_actions_panel").getBoundsInRoot()
+                    assertTrue(bubble.left >= root.left - 1.dp && bubble.right <= root.right + 1.dp, "bubble wide $label")
+                    assertTrue(bubble.top >= root.top - 1.dp && bubble.bottom <= root.bottom + 1.dp, "bubble tall $label")
+                    assertTrue(panelFull.left >= root.left - 1.dp && panelFull.right <= root.right + 1.dp, "panel wide $label")
+                    assertTrue(panelFull.top >= root.top - 1.dp && panelFull.bottom <= root.bottom + 1.dp, "panel tall $label")
+                    assertTrue(panelVisible.height + 1.dp >= panelFull.height, "panel clipped $label")
+                    assertEquals(size.dp.toFloat(), character.width.value, 1f, "Asa keeps its size $label")
+                    val beside = if (edge == BubbleEdge.RIGHT) panelFull.right <= character.left + 1.dp else character.right <= panelFull.left + 1.dp
+                    assertTrue(beside, "panel overlaps Asa $label")
+                    composeRule.wp4LabelFits("quick_actions_panel")
+                    listOf("quick_open", "quick_quests", "quick_alarms", "quick_hide", "quick_stop", "quick_close").forEach { tag ->
+                        composeRule.onNodeWithTag(tag).performScrollTo()
+                        val action = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                        val seen = composeRule.onNodeWithTag(tag).getBoundsInRoot()
+                        assertTrue(action.height >= 48.dp && action.width >= 48.dp, "$tag small $label")
+                        assertTrue(seen.top >= panelVisible.top - 1.dp && seen.bottom <= panelVisible.bottom + 1.dp, "$tag outside panel $label")
+                        assertTrue(seen.height + 1.dp >= action.height && seen.width + 1.dp >= action.width, "$tag clipped $label")
+                        composeRule.wp4LabelFits(tag)
+                    }
+                }
+            }
+        }
     }
 
     @Test

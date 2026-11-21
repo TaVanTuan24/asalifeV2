@@ -57,6 +57,7 @@ class Wp4ScheduleUiTest {
     @After
     fun tearDown() {
         RuntimeEnvironment.setFontScale(1f)
+        RuntimeEnvironment.setQualifiers("w411dp-h891dp-mdpi")
         runCatching { composeRule.activityRule.scenario.close() }
         ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().deleteDatabaseDir()
     }
@@ -287,6 +288,32 @@ class Wp4ScheduleUiTest {
         composeRule.onNodeWithTag("schedule_back").performClick()
         composeRule.onNodeWithTag("schedule_discard").performClick()
         composeRule.wp4IdleUntil("schedule_grid")
+    }
+
+    @Test
+    fun operationalLabels_haveNoOverflow_at200PercentAnd411Ime() {
+        listOf(
+            "w360dp-h640dp-mdpi" to 0,
+            "w411dp-h891dp-mdpi" to 0,
+            "w411dp-h891dp-mdpi" to 280,
+            "w640dp-h360dp-land-mdpi" to 0,
+        ).forEach { (qualifiers, imePx) ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(2f)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.wp4OpenSchedule()
+            listOf("planner_schedule", "planner_alarms", "schedule_add").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("planner_schedule", "planner_alarms"))
+            composeRule.onNodeWithTag("schedule_add").performClick()
+            composeRule.wp4IdleUntil("schedule_save")
+            if (imePx > 0) composeRule.wp4ShowIme(imePx)
+            listOf("schedule_save", "schedule_back").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("schedule_editor_start", "schedule_editor_end"))
+            if (imePx > 0) {
+                composeRule.wp4AboveIme("schedule_save", imePx)
+                composeRule.wp4AboveIme("schedule_back", imePx)
+            }
+        }
     }
 
     private fun showFailingSave() {

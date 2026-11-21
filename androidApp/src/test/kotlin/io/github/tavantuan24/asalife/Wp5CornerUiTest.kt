@@ -366,6 +366,7 @@ class Wp5CornerUiTest {
                             bottom <= window.size.height + 1f && right <= window.size.width + 1f,
                             "$tag outside modal window $label",
                         )
+                        composeRule.wp4LabelFits(tag)
                     }
                     assertNoOverlap(listOf("wp5_detail_close", "buy_accessory_beret", "wp5_open_tasks"), label)
                     assertTextFits("Bạn có 20 xu, còn thiếu 60 xu.", label)
@@ -384,6 +385,7 @@ class Wp5CornerUiTest {
         val viewport = composeRule.onNodeWithTag(list).getBoundsInRoot()
         assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag smaller than 48dp $label")
         assertTrue(b.top >= viewport.top - 1.dp && b.bottom <= viewport.bottom + 1.dp, "$tag clipped $label")
+        composeRule.wp4LabelFits(tag)
     }
 
     private fun assertNoOverlap(tags: List<String>, label: String) {
