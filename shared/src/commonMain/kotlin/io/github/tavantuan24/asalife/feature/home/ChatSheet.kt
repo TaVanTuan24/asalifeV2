@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -65,6 +68,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
@@ -161,6 +165,10 @@ fun ChatSheet(
     val motion = remember {
         ChatSheetMotion(savedFraction.coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction))
     }
+    var footerNeedPx by remember { mutableIntStateOf(0) }
+    val footerPosted = remember { intArrayOf(-1) }
+    var headerNeedPx by remember { mutableIntStateOf(0) }
+    val headerPosted = remember { intArrayOf(-1) }
     SideEffect {
         val shown = motion.shown().coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction)
         if (kotlin.math.abs(savedFraction - shown) > 0.01f) savedFraction = shown
@@ -221,8 +229,13 @@ fun ChatSheet(
             ) {
                 val contentBottomPx = with(LocalDensity.current) { insets.contentBottom.toPx() }
                 SideEffect { motion.contentBottomPx = contentBottomPx }
-                val shown = motion.shown().coerceIn(0.02f, ChatSheetExpandedFraction)
                 val windowPx = motion.windowHeightPx
+                val span = (windowPx - contentBottomPx).coerceAtLeast(1f)
+                val reserved = footerNeedPx + headerNeedPx
+                val needed = if (windowPx <= 0f || reserved <= 0) 0f else reserved / span
+                val shown = motion.shown()
+                    .coerceIn(0.02f, ChatSheetExpandedFraction)
+                    .coerceAtLeast(needed.coerceAtMost(1f))
                 // Fraction is of the area above the keyboard. The inset is added
                 // back so the surface still draws under it.
                 val fill = if (windowPx <= 0f) {
@@ -251,6 +264,9 @@ fun ChatSheet(
                         val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
                         // Header can shrink when the keyboard is up. Retry and Send stay in the footer.
                         Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                            Box(
+                                Modifier.reserveRoomForActions(headerNeedPx, headerPosted, scope) { headerNeedPx = it },
+                            ) {
                             SheetHeader(
                                 expanded = expanded,
                                 mode = state.mode,
@@ -264,6 +280,7 @@ fun ChatSheet(
                                     motion.settle(scope, velocity) { dismiss.value.invoke() }
                                 },
                             )
+                            }
                             LazyColumn(
                                 modifier = Modifier
                                     .weight(1f)
@@ -303,7 +320,10 @@ fun ChatSheet(
                             }
                         }
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .reserveRoomForActions(footerNeedPx, footerPosted, scope) { footerNeedPx = it }
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             val preferenceAttention = state.preferencesStatus == ChatPreferencesStatus.UNSAVED ||
@@ -669,6 +689,30 @@ private fun Composer(
             }
         }
     }
+}
+
+/**
+ * Measures the footer at its real height, even when the compact sheet is shorter,
+ * and asks the sheet to grow so Send stays a full target above the keyboard.
+ */
+private fun Modifier.reserveRoomForActions(
+    neededPx: Int,
+    posted: IntArray,
+    scope: CoroutineScope,
+    onNeeded: (Int) -> Unit,
+): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    if (placeable.height != neededPx && posted[0] != placeable.height) {
+        posted[0] = placeable.height
+        val next = placeable.height
+        scope.launch {
+            withFrameNanos { }
+            onNeeded(next)
+        }
+    }
+    val height = placeable.height.coerceAtMost(constraints.maxHeight)
+    val width = placeable.width.coerceAtMost(constraints.maxWidth)
+    layout(width, height) { placeable.place(0, height - placeable.height) }
 }
 
 private class ChatSheetMotion(initial: Float = ChatSheetCompactFraction) {
