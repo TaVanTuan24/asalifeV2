@@ -12,6 +12,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.AppNavGraph
 import io.github.tavantuan24.asalife.app.Settings
@@ -42,6 +47,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.RuntimeEnvironment
+import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
 import java.util.concurrent.TimeUnit
 
 /**
@@ -347,6 +355,72 @@ class AmiVoiceSettingsThemeTest {
         check(composeRule.onAllNodesWithTag("settings_ami_fast_cancel").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test
+    fun pausedFastPack_atWidthsThemesAnd200Percent_isReachable() {
+        val wifi = "Đang bật chỉ tải bằng Wi-Fi. Hãy kết nối Wi-Fi hoặc tắt tùy chọn này."
+        val paused = AmiFastPackUi(
+            ready = true,
+            phase = AmiDownloadPhase.PAUSED,
+            bytesDone = 30_000_000L,
+            bytesTotal = 117_179_199L,
+            approxMegabytes = 112,
+            problem = AmiPackProblem.WIFI,
+        )
+        val base = amiState(AmiDownloadPhase.READY, ready = true).copy(
+            showQuality = true,
+            quality = AmiVoiceQuality.FAST,
+            fast = paused,
+        )
+        try {
+            listOf(360, 411).forEach { width ->
+                listOf(false, true).forEach { dark ->
+                    listOf(1f, 2f).forEach { scale ->
+                        val night = if (dark) "-night" else ""
+                        RuntimeEnvironment.setQualifiers("w" + width + "dp-h1400dp" + night + "-xxhdpi")
+                        RuntimeEnvironment.setFontScale(scale)
+                        composeRule.activityRule.scenario.recreate()
+                        assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
+                        var downloads = 0
+                        composeRule.activity.setContent {
+                            AsaV2Theme(darkTheme = dark) {
+                                Surface(Modifier.fillMaxSize()) {
+                                    SettingsScreen(
+                                        soundEnabled = true,
+                                        onSoundChange = {},
+                                        onBack = {},
+                                        ami = base,
+                                        onAmiFastDownload = { downloads += 1 },
+                                    )
+                                }
+                            }
+                        }
+                        composeRule.waitForIdle()
+                        listOf("Đang dùng Asa nhanh", wifi, "Tiếp tục", "Xóa bản nhanh").forEach { label ->
+                            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+                            assertTextIntact(label)
+                        }
+                        listOf("settings_ami_fast_download", "settings_ami_fast_delete").forEach { tag ->
+                            val rect = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
+                            assertTrue(rect.bottom - rect.top >= 48.dp, tag)
+                            assertTrue(rect.right - rect.left >= 48.dp, tag)
+                        }
+                        composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo()
+                        val resume = composeRule.onNodeWithTag("settings_ami_fast_download").getUnclippedBoundsInRoot()
+                        val delete = composeRule.onNodeWithTag("settings_ami_fast_delete").getUnclippedBoundsInRoot()
+                        val separated = resume.bottom <= delete.top || delete.bottom <= resume.top ||
+                            resume.right <= delete.left || delete.right <= resume.left
+                        assertTrue(separated, "resume overlaps delete at " + width + " " + scale)
+                        composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo().performClick()
+                        check(downloads == 1)
+                    }
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+            RuntimeEnvironment.setQualifiers("w411dp-h1400dp-xxhdpi")
+        }
+    }
+
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
         private val profile = UserProfile(
             id = "render",
@@ -362,6 +436,23 @@ class AmiVoiceSettingsThemeTest {
         override suspend fun initialize(): UserProfile = profile
 
         override fun observeHome() = flowOf(HomeSnapshot(profile, 50L))
+    }
+
+    private fun assertTextIntact(label: String) {
+        val nodes = composeRule.onAllNodesWithText(label, useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        assertTrue(count > 0, label)
+        for (index in 0 until count) {
+            val results = mutableListOf<TextLayoutResult>()
+            nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertTrue(!layout.didOverflowHeight, label)
+            val limit = layout.layoutInput.constraints.maxWidth.toFloat()
+            for (line in 0 until layout.lineCount) {
+                assertTrue(!layout.isLineEllipsized(line), label)
+                assertTrue(layout.getLineRight(line) <= limit + 1f, label)
+            }
+        }
     }
 
     private fun amiState(
