@@ -632,12 +632,75 @@ class PackInstaller(
         if (valid >= assembled.length()) return
         if (valid == 0L) {
             assembled.delete()
+        } else if (sharesInode(assembled)) {
+            // setLength would shrink every name on this inode, including the installed sibling.
+            replaceWithPrivatePrefix(assembled, valid)
         } else {
             beforeLocalWrite(assembled)
             RandomAccessFile(assembled, "rw").use { it.setLength(valid) }
         }
         val kept = if (valid == 0L) 0 else completedPartCount(target, ordered).coerceAtLeast(0)
         writePartCount(target, kept)
+    }
+
+    /** True when [file] is a hard link, including one seeded from the sibling install. */
+    private fun sharesInode(file: File): Boolean {
+        val sibling = seedFrom?.let { File(it, file.name) }
+        if (sibling != null && sibling.isFile && sameFile(file, sibling)) return true
+        return linkCount(file) > 1
+    }
+
+    private fun sameFile(left: File, right: File): Boolean =
+        try {
+            java.nio.file.Files.isSameFile(left.toPath(), right.toPath())
+        } catch (_: IOException) {
+            false
+        }
+
+    private fun linkCount(file: File): Int =
+        try {
+            (java.nio.file.Files.getAttribute(file.toPath(), "unix:nlink") as Number).toInt()
+        } catch (_: Exception) {
+            1
+        }
+
+    /**
+     * Copies [valid] bytes onto a new inode, then drops the shared directory entry.
+     * The sibling install keeps the bytes and length it had before repair.
+     */
+    private fun replaceWithPrivatePrefix(assembled: File, valid: Long) {
+        val parent = assembled.parentFile ?: throw IOException("missing assembly directory")
+        val copy = File(parent, assembled.name + ".private")
+        if (copy.exists() && !copy.delete()) throw IOException("stale private prefix")
+        beforeLocalWrite(copy)
+        try {
+            assembled.inputStream().use { input ->
+                FileOutputStream(copy).use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    var remaining = valid
+                    while (remaining > 0L) {
+                        val n = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (n < 0) throw IOException("short prefix")
+                        output.write(buffer, 0, n)
+                        remaining -= n
+                    }
+                }
+            }
+        } catch (error: IOException) {
+            copy.delete()
+            throw error
+        }
+        if (!assembled.delete()) {
+            copy.delete()
+            throw IOException("shared assembly is still linked")
+        }
+        if (!copy.renameTo(assembled)) {
+            try {
+                copy.copyTo(assembled, overwrite = false)
+            } finally {
+                copy.delete()
+            }
+        }
     }
 
     private fun writePartCount(target: String, count: Int) {

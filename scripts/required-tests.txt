@@ -853,6 +853,7 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|queuedNetworkLoss_doesNotP
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiReturn_clearsPausedExplanationWithoutResuming
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|corruptSibling_isNotCreditedAndCannotBypassSpace
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|corruptAssembledPrefix_truncatesAndResumes
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|hardLinkedRepair_keepsSiblingBytesAfterFailedResume
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|openingFailure_disconnectsBeforeAbandoningConnection
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|streamedSlices_arePostProcessedOffTheGenerationThread_inOrder
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|postFailure_failsTheSentenceInsteadOfHanging

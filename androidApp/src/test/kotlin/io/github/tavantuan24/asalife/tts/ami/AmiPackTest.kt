@@ -12,6 +12,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.ArrayDeque
@@ -1706,6 +1707,52 @@ class AmiPackTest {
         }
         resume(ByteArray(partA.size) { 2 }, listOf("p1", "p2"))
         resume(partA + ByteArray(partB.size) { 3 }, listOf("p2"))
+    }
+
+    @Test
+    fun hardLinkedRepair_keepsSiblingBytesAfterFailedResume() {
+        val whole = "hello-ami".toByteArray()
+        val partA = "aaaa".toByteArray()
+        val partB = "bbbbbbbb".toByteArray()
+        val manifest = manifestOf(whole, partA, partB)
+        val seedRoot = tempRoot()
+        val seed = File(seedRoot, "installed")
+        seed.mkdirs()
+        File(seed, PackInstaller.READY).writeText(manifest.version)
+        File(seed, "whole.bin").writeBytes(whole)
+        File(seed, "joined.bin").writeBytes(partA + partB)
+        val root = tempRoot()
+        val transport = MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB))
+        transport.networkIds = setOf("whole", "p1", "p2")
+        val installer = PackInstaller(
+            root,
+            manifest,
+            transport,
+            urlFor = { id -> "https://pack.test/?id=$id" },
+            seedFrom = seed,
+            allowHardLink = true,
+        )
+        val paused = DownloadControl()
+        paused.pause = true
+        assertEquals(InstallResult.Paused, installer.install(paused, onProgress = { _, _ -> }))
+        val retained = File(root, "incoming/joined.bin")
+        val sibling = File(seed, "joined.bin")
+        assertTrue(java.nio.file.Files.isSameFile(retained.toPath(), sibling.toPath()))
+        RandomAccessFile(retained, "rw").use { file ->
+            file.seek(partA.size.toLong())
+            file.write(byteArrayOf('X'.code.toByte()))
+        }
+        val siblingBefore = sibling.readBytes()
+        val wholeBefore = File(seed, "whole.bin").readBytes()
+        assertEquals((partA + partB).size, siblingBefore.size)
+        assertEquals(InstallResult.Failed(AmiPackProblem.NETWORK), installer.install(DownloadControl(), onProgress = { _, _ -> }))
+        assertEquals(siblingBefore.size.toLong(), sibling.length())
+        assertEquals(siblingBefore.toList(), sibling.readBytes().toList())
+        assertEquals(wholeBefore.toList(), File(seed, "whole.bin").readBytes().toList())
+        val incomingAfter = File(root, "incoming/joined.bin")
+        val stillShared = incomingAfter.isFile && java.nio.file.Files.isSameFile(incomingAfter.toPath(), sibling.toPath())
+        assertFalse(stillShared)
+        assertEquals(partA.toList(), incomingAfter.readBytes().toList())
     }
 
     @Test
