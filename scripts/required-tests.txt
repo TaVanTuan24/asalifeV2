@@ -849,13 +849,16 @@ app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiLoss_pausesBeforeNextR
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiOnlyEnabledDuringDownload_pausesCellularTransfer
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|networkCallback_usesReportedCapabilities
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|fastPack_wifiLossAndResume_obeySamePolicy
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|recreatedFastPack_restoresPauseFromIncoming
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|resumeEntries_returnWhileDiskProjectionIsHeld
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|queuedNetworkLoss_doesNotPauseAfterPreferenceOrWifiReturns
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|queuedNetworkLoss_doesNotPauseAReplacementDownload
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiReturn_clearsPausedExplanationWithoutResuming
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|wifiReturn_keepsResumeForPausedReplacement
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|corruptSibling_isNotCreditedAndCannotBypassSpace
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|corruptAssembledPrefix_truncatesAndResumes
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|hardLinkedRepair_keepsSiblingBytesAfterFailedResume
+app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|hardLinkedCorruptPrefix_budgetsCopyAndDeniesShortDisk
 app io.github.tavantuan24.asalife.tts.ami.AmiPackTest|openingFailure_disconnectsBeforeAbandoningConnection
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|streamedSlices_arePostProcessedOffTheGenerationThread_inOrder
 app io.github.tavantuan24.asalife.tts.ami.AmiPipelineThreadTest|postFailure_failsTheSentenceInsteadOfHanging

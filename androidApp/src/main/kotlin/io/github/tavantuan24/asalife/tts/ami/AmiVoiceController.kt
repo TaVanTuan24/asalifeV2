@@ -448,7 +448,7 @@ class AmiVoiceController(
                 AmiDownloadPhase.PAUSED -> fastUi.copy(
                     problem = if (transferAllowed()) null else AmiPackProblem.WIFI,
                 )
-                else -> fastSnapshot(null, null, 0L)
+                else -> pausedFastFromDisk() ?: fastSnapshot(null, null, 0L)
             }
         }
         retainedProblem?.let { retained ->
@@ -479,6 +479,9 @@ class AmiVoiceController(
             return
         }
         val phase = when {
+            // A paused replacement still has the previous pack installed.
+            // Readiness must not hide Resume when Wi-Fi returns or the restriction is cleared.
+            incoming > 0L && job?.isActive != true -> AmiDownloadPhase.PAUSED
             ready -> AmiDownloadPhase.READY
             incoming > 0L -> AmiDownloadPhase.PAUSED
             corrupt -> AmiDownloadPhase.FAILED
@@ -507,6 +510,22 @@ class AmiVoiceController(
         activeInstaller.incomingBytes()
     } catch (_: IOException) {
         0L
+    }
+
+    /** Startup has no in-memory pause. Incoming bytes are the paused transfer. */
+    private fun pausedFastFromDisk(): AmiFastPackUi? {
+        val pack = fastPack ?: return null
+        val incoming = runCatching { pack.installer.incomingBytes() }.getOrDefault(0L)
+        if (incoming <= 0L) return null
+        val seeded = runCatching { pack.installer.seedableBytes() }.getOrDefault(0L)
+        val delta = (pack.manifest.uploadBytes - seeded).coerceAtLeast(0L)
+        val cap = if (delta > 0L) delta else incoming
+        val done = (if (incoming > seeded) incoming - seeded else incoming).coerceIn(0L, cap)
+        return fastSnapshot(
+            AmiDownloadPhase.PAUSED,
+            if (transferAllowed()) null else AmiPackProblem.WIFI,
+            done,
+        )
     }
 
     private fun snapshot(phaseOverride: AmiDownloadPhase?, problem: AmiPackProblem?, bytesDone: Long): AmiVoiceUiState {

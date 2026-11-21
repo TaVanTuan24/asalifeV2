@@ -83,9 +83,11 @@ class PackInstaller(
      * Additional content bytes still to allocate. Valid partial files and
      * hard-linked sibling files count only when their checksum matches.
      * A completed file, part, or assembled slice counts only when its checksum
-     * matches. Oversized leftovers,
-     * misaligned assemblies and duplicate part files do not. A sibling that
-     * must be copied is not credited until those bytes are already in incoming.
+     * matches. Oversized leftovers, misaligned assemblies and duplicate part
+     * files do not. A sibling that must be copied is not credited until those
+     * bytes are already in incoming. A hard-linked assembly with a corrupt tail
+     * is copied onto a new inode; part files that duplicate that prefix stay
+     * allocated and are not credited.
      */
     fun remainingContentBytes(): Long {
         beforeProjection()
@@ -561,14 +563,45 @@ class PackInstaller(
         val anyPart = ordered.any { File(incoming, it.name).isFile }
         if (!assembled.exists() && !anyPart) return siblingCredit(file, hardLink)
         val length = if (assembled.isFile) assembled.length() else 0L
-        if (length > file.size) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        if (length > file.size) return creditAfterCorruptAssembly(file, ordered, assembled)
         val completed = if (length == 0L) 0 else completedPartCount(file.name, ordered)
-        if (completed < 0) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        if (completed < 0) return creditAfterCorruptAssembly(file, ordered, assembled)
         val slicesOk = completed == 0 || assembledSlicesMatch(assembled, ordered.take(completed))
-        if (!slicesOk) return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+        if (!slicesOk) return creditAfterCorruptAssembly(file, ordered, assembled)
         var credit = length
         ordered.drop(completed).forEach { credit += partCredit(it) }
         return credit.coerceAtMost(file.size)
+    }
+
+    /**
+     * Repair copies a shared valid prefix onto a new inode and then skips the
+     * part files that duplicate it. Those part files are not freed, so they
+     * must not reduce the bytes the copy still allocates.
+     */
+    private fun creditAfterCorruptAssembly(
+        file: InstalledPackFile,
+        ordered: List<PackWorkItem.Part>,
+        assembled: File,
+    ): Long {
+        if (assembled.isFile && sharesInode(assembled)) {
+            val valid = validPrefixBytes(assembled, ordered)
+            if (valid != null && valid > 0L && valid < assembled.length()) {
+                val kept = partsCoveredBy(ordered, valid)
+                return ordered.drop(kept).sumOf { partCredit(it) }.coerceAtMost(file.size)
+            }
+        }
+        return ordered.sumOf { partCredit(it) }.coerceAtMost(file.size)
+    }
+
+    private fun partsCoveredBy(parts: List<PackWorkItem.Part>, bytes: Long): Int {
+        var sum = 0L
+        var count = 0
+        for (part in parts) {
+            if (sum + part.size > bytes) return count
+            sum += part.size
+            count += 1
+        }
+        return count
     }
 
     private fun partCredit(part: PackWorkItem.Part): Long {
