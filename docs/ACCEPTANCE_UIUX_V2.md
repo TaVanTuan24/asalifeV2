@@ -16,7 +16,7 @@ Sources: [master plan](plans/UIUX_V2_PLAN.md) §§7.12–7.15 and 9.3, [owner de
 | New install gets no repeat gift | Done | `OnboardingNavigationTest`, WP2 welcome tests; one GIFT row after the upgrade |
 | No onboarding re-prompt for a missing profile | Done | `room12User_withUnfinishedOldWizard_opensHomeDirectly`; the emulator upgrade opened Home |
 | Denied permissions keep the app usable | Emulator pass | Every screen works with notifications, exact alarm and overlay denied. With exact alarm and notifications both denied an alarm cannot alert at all. The app now says so in red and offers "Bật thông báo" (`Wp9AlarmSilentUiTest`, emulator run in KNOWN_ISSUES) |
-| 200% text keeps main actions | Done (host + emulator) | Golden matrix at fs200 in every WP; emulator Home and chat at 200% |
+| 200% text keeps main actions | Done (host + emulator) | Golden matrix at fs200 in every WP; emulator Home and chat at 200%. Host tests now also check that operational labels do not overflow in Planner, editors, ringing, consent, Corner actions, chat above the IME, and the overlay panel. The phone walk is still pending |
 | TalkBack completes main tasks | Host semantics done; phone PENDING | Heading, label, role and merged-switch tests (WP1–WP8); the interactive walk is a phone item |
 | Device QA has results and limits | Emulator done; phone PENDING | KNOWN_ISSUES sections for WP2–WP8 |
 | Roborazzi reviewed by eye, no blind bulk update | Done | Each WP report lists the changed images it reviewed |
@@ -53,7 +53,7 @@ All "MỞ" items were fixed in WP8 with tests, except the device items (§4):
   - 1 Planner write cancellation;
   - 2 alarm consent restore;
   - 3 schedule preview validity;
-  - 4 bounds check, the Planner bar golden and an IME variant at 411 dp.
+  - 4 bounds check, the Planner bar golden, an IME variant at 411 dp, and text-layout checks for operational labels. Resolved on the host (WP4-4). Phone TalkBack and 200% stay in section 4.
 
 Remaining P2s, documented and not fixed:
 - Asa nổi follows the system light/dark setting, not the in-app theme.
