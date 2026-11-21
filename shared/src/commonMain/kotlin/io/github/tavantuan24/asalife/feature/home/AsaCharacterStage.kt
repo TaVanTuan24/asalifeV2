@@ -48,6 +48,9 @@ import kotlin.math.sin
 import io.github.tavantuan24.asalife.resources.asa_eating_description
 import io.github.tavantuan24.asalife.resources.asa_tap_action
 import kotlin.coroutines.coroutineContext
+import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -233,7 +236,7 @@ private fun rememberAsaMotion(
             var elapsedMs = 0.0
             while (isActive && ownsFrame()) {
                 val liveScale = coroutineContext.motionScale()
-                    if (liveScale <= 0f) {
+                if (liveScale <= 0f) {
                     clock.frame = AsaMotionFrame.Still
                     clock.elapsed = 0L
                     snapshotFlow { coroutineContext.motionScale() }.first { it > 0f }
@@ -241,6 +244,7 @@ private fun rememberAsaMotion(
                     elapsedMs = 0.0
                     continue
                 }
+                val waited = TimeSource.Monotonic.markNow()
                 withInfiniteAnimationFrameNanos { now ->
                     if (!ownsFrame()) return@withInfiniteAnimationFrameNanos
                     if (lastNanos == 0L) {
@@ -255,6 +259,9 @@ private fun rememberAsaMotion(
                         clock.frame = AsaMotion.frame(clock.elapsed, expression, eatingKey, true)
                     }
                 }
+                // An overdue vsync runs this frame immediately. Without a gap,
+                // Robolectric's unbounded idle never returns.
+                if (waited.elapsedNow() < 8.milliseconds) delay(16)
             }
         }
     }
