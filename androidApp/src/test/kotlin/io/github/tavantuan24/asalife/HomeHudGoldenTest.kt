@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
@@ -56,7 +58,16 @@ class HomeHudGoldenTest {
         assertEquals("corner;tasks;", opened)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_light.png")
         show(TodayTasks(2, 5), dark = true)
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_dark.png")
+        // Native raster edges on this dark frame move by about 0.27 in color distance.
+        // A shifted control is much farther, so the allowed pixel ratio stays at zero.
+        composeRule.onRoot().captureRoboImage(
+            "src/test/screenshots/home_hud_dark.png",
+            roborazziOptions = RoborazziOptions(
+                compareOptions = RoborazziOptions.CompareOptions(
+                    imageComparator = SimpleImageComparator(maxDistance = 0.35f),
+                ),
+            ),
+        )
     }
 
     @Test
