@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -177,8 +179,13 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     assertTrue(bounds.bottom <= rootBounds.bottom + slack, tag + " bottom clipped " + bounds)
     // Inside the root is not enough: a scroll viewport or the content frame may still cut the control.
     val visible = onNodeWithTag(tag).getBoundsInRoot()
-    assertTrue(visible.bottom - visible.top + slack >= bounds.bottom - bounds.top, tag + " cut by a parent: " + visible + " of " + bounds)
-    assertTrue(visible.right - visible.left + slack >= bounds.right - bounds.left, tag + " cut by a parent: " + visible + " of " + bounds)
+    val heightCut = visible.bottom - visible.top + slack < bounds.bottom - bounds.top
+    val widthCut = visible.right - visible.left + slack < bounds.right - bounds.left
+    if (heightCut || widthCut) {
+        val where = visible.toString() + " of " + bounds + wp4ClipContext()
+        assertTrue(!heightCut, tag + " cut by a parent: " + where)
+        assertTrue(!widthCut, tag + " cut by a parent: " + where)
+    }
 }
 
 /**
@@ -242,33 +249,108 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     assertTrue(visible.right - visible.left + slack >= full.right - full.left, tag + " is cut while the keyboard is open")
 }
 
+
+/** Scrolls whatever is on screen until [tag] is composed, then brings that node fully into view. */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Reveal(tag: String) {
+    val density = activity.resources.displayMetrics.density
+    repeat(12) {
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) {
+            wp4BringIntoView(tag)
+            return
+        }
+        var moved = false
+        listOf("alarm_list", "editor_body_scroll", "time_screen_scroll").forEach { scroller ->
+            if (onAllNodesWithTag(scroller).fetchSemanticsNodes().isEmpty()) return@forEach
+            val start = runCatching { onNodeWithTag(scroller).fetchSemanticsNode() }.getOrNull() ?: return@forEach
+            val scrollers = wp4ScrollableAncestors(start)
+            for (node in scrollers) {
+                val before = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: continue
+                // Scroll even a clipped list: lazy rows below the fold are not composed until it moves.
+                wp4SemanticsNode(node.id).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f * density) }
+                waitForIdle()
+                val after = runCatching {
+                    wp4SemanticsNode(node.id).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+                }.getOrNull() ?: continue
+                if (after != before) moved = true
+            }
+        }
+        if (!moved) return
+    }
+    wp4IdleUntil(tag)
+    wp4BringIntoView(tag)
+}
+
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4BringIntoView(tag: String) {
     val matcher = hasTestTag(tag)
     runCatching { onNode(matcher).performScrollTo() }
     waitForIdle()
-    if (onAllNodes(hasTestTag("editor_body_scroll")).fetchSemanticsNodes().isEmpty()) return
+    // The tagged node often is not the scrollable. Walk ancestors, inner first.
     val density = activity.resources.displayMetrics.density
-    repeat(6) {
+    repeat(8) {
         if (wp4ClearOfBar(tag)) return
+        val target = runCatching { onNode(matcher).fetchSemanticsNode() }.getOrNull() ?: return
         val full = runCatching { onNode(matcher).getUnclippedBoundsInRoot() }.getOrNull() ?: return
-        val viewport = onNodeWithTag("editor_body_scroll").getBoundsInRoot()
-        val barTop = runCatching { onNodeWithTag("time_actions").getBoundsInRoot().top }.getOrNull()
-        val limitBottom = if (barTop != null && barTop < viewport.bottom) barTop else viewport.bottom
-        val limitTop = viewport.top
-        val deltaDp = when {
-            full.bottom > limitBottom + 1.dp -> (full.bottom - limitBottom).value + 8f
-            full.top < limitTop - 1.dp -> (full.top - limitTop).value - 8f
-            else -> 0f
+        val scrollers = wp4ScrollableAncestors(target)
+        if (scrollers.isEmpty()) return
+        var moved = false
+        for (scroller in scrollers) {
+            val node = wp4SemanticsNode(scroller.id)
+            val viewport = runCatching { node.getBoundsInRoot() }.getOrNull() ?: continue
+            val unclipped = runCatching { node.getUnclippedBoundsInRoot() }.getOrNull() ?: continue
+            // A scroller that is itself clipped cannot reveal the control. Move the ancestor first.
+            if (viewport.height + 1.dp < unclipped.height || viewport.width + 1.dp < unclipped.width) continue
+            val barTop = runCatching { onNodeWithTag("time_actions").getBoundsInRoot().top }.getOrNull()
+            val limitBottom = if (barTop != null && barTop < viewport.bottom) barTop else viewport.bottom
+            val limitTop = viewport.top
+            val deltaDp = when {
+                full.bottom > limitBottom + 1.dp -> (full.bottom - limitBottom).value + 8f
+                full.top < limitTop - 1.dp -> (full.top - limitTop).value - 8f
+                else -> 0f
+            }
+            if (deltaDp == 0f) continue
+            val before = scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: continue
+            wp4SemanticsNode(scroller.id).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaDp * density) }
+            waitForIdle()
+            val after = runCatching {
+                wp4SemanticsNode(scroller.id).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            }.getOrNull() ?: return
+            if (after != before) {
+                moved = true
+                break
+            }
         }
-        if (deltaDp == 0f) return
-        val before = onNodeWithTag("editor_body_scroll").fetchSemanticsNode()
-            .config[SemanticsProperties.VerticalScrollAxisRange].value()
-        onNodeWithTag("editor_body_scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaDp * density) }
-        waitForIdle()
-        val after = onNodeWithTag("editor_body_scroll").fetchSemanticsNode()
-            .config[SemanticsProperties.VerticalScrollAxisRange].value()
-        if (after == before) return
+        if (!moved) return
     }
+}
+
+/** Nearest scrollable first, so an inner editor moves before the scaffold that holds it. */
+private fun wp4ScrollableAncestors(node: SemanticsNode): List<SemanticsNode> {
+    val found = ArrayList<SemanticsNode>()
+    var current: SemanticsNode? = node
+    while (current != null) {
+        if (current.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) found += current
+        current = current.parent
+    }
+    return found
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4SemanticsNode(id: Int) =
+    onNode(SemanticsMatcher("semantics id " + id) { it.id == id })
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ClipContext(): String {
+    val parts = ArrayList<String>()
+    val root = runCatching { onAllNodes(isRoot())[0].getUnclippedBoundsInRoot() }.getOrNull()
+    parts += "root=" + root
+    listOf("detail_top_bar", "time_screen_scroll", "editor_body_scroll", "alarm_list", "time_actions").forEach { tag ->
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) return@forEach
+        val bounds = runCatching { onNodeWithTag(tag).getBoundsInRoot() }.getOrNull()
+        val scroll = runCatching {
+            onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        }.getOrNull()
+        val offset = if (scroll == null) "" else " scroll=" + scroll.value() + "/" + scroll.maxValue()
+        parts += tag + "=" + bounds + offset
+    }
+    return " " + parts.joinToString(" ")
 }
 
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ClearOfBar(tag: String): Boolean {
@@ -289,6 +371,8 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     if (tag == "time_actions" || onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("time_actions"))).fetchSemanticsNodes().isNotEmpty()) return 0f
     val node = runCatching { onNode(hasTestTag(tag)).getBoundsInRoot() }.getOrNull() ?: return 0f
     val bar = runCatching { onNodeWithTag("time_actions").getBoundsInRoot() }.getOrNull() ?: return 0f
+    // A bar scrolled out of view reports an empty rect at the origin. That is not coverage.
+    if (bar.bottom - bar.top < 1.dp || bar.right - bar.left < 1.dp) return 0f
     return (node.bottom - bar.top).value.coerceAtLeast(0f)
 }
 

@@ -308,6 +308,7 @@ class Wp4ScheduleUiTest {
             composeRule.wp4IdleUntil("schedule_save")
             if (imePx > 0) composeRule.wp4ShowIme(imePx)
             listOf("schedule_save", "schedule_back").forEach { composeRule.wp4Operational(it) }
+            listOf("schedule_editor_start", "schedule_editor_end").forEach { composeRule.wp4Operational(it) }
             composeRule.wp4NoOverlap(listOf("schedule_editor_start", "schedule_editor_end"))
             if (imePx > 0) {
                 composeRule.wp4AboveIme("schedule_save", imePx)

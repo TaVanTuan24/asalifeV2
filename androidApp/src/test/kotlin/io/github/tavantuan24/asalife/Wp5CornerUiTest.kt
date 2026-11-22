@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -351,6 +352,7 @@ class Wp5CornerUiTest {
                     composeRule.wp5OpenDetails("accessory_beret")
                     listOf("wp5_detail_close", "buy_accessory_beret", "wp5_open_tasks").forEach { tag ->
                         val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+                        val full = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
                         val b = composeRule.onNodeWithTag(tag).getBoundsInRoot()
                         val sheetNode = composeRule.onNodeWithTag("wp5_detail").fetchSemanticsNode()
                         val sheet = composeRule.onNodeWithTag("wp5_detail").getBoundsInRoot()
@@ -359,7 +361,11 @@ class Wp5CornerUiTest {
                         val bottom = top + node.size.height
                         val left = node.positionInWindow.x
                         val right = left + node.size.width
-                        assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag small $label")
+                        assertTrue(full.height >= 48.dp && full.width >= 48.dp, "$tag small $label")
+                        assertTrue(
+                            b.height + 1.dp >= full.height && b.width + 1.dp >= full.width,
+                            "$tag clipped from $full to $b $label",
+                        )
                         assertTrue(b.top >= sheet.top && b.bottom <= sheet.bottom + 1.dp, "$tag cut $label")
                         assertTrue(top >= 0f && left >= 0f, "$tag outside modal window $label")
                         assertTrue(
@@ -381,9 +387,14 @@ class Wp5CornerUiTest {
 
     private fun assertReachable(tag: String, list: String, label: String) {
         composeRule.wp5ScrollTo(tag)
+        val full = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
         val b = composeRule.onNodeWithTag(tag).getBoundsInRoot()
         val viewport = composeRule.onNodeWithTag(list).getBoundsInRoot()
-        assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag smaller than 48dp $label")
+        assertTrue(full.height >= 48.dp && full.width >= 48.dp, "$tag smaller than 48dp $label")
+        assertTrue(
+            b.height + 1.dp >= full.height && b.width + 1.dp >= full.width,
+            "$tag clipped from $full to $b $label",
+        )
         assertTrue(b.top >= viewport.top - 1.dp && b.bottom <= viewport.bottom + 1.dp, "$tag clipped $label")
         composeRule.wp4LabelFits(tag)
     }

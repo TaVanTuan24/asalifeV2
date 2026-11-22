@@ -14,9 +14,14 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -305,6 +310,22 @@ class Wp4AlarmUiTest {
             composeRule.wp4OpenAlarms()
             listOf("planner_schedule", "planner_alarms", "add_alarm").forEach { composeRule.wp4Operational(it) }
             composeRule.wp4NoOverlap(listOf("planner_schedule", "planner_alarms"))
+            composeRule.wp4Reveal("alarm_status_toggle")
+            composeRule.wp4Operational("alarm_status_toggle")
+            composeRule.onNodeWithTag("alarm_status_toggle").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("alarm_status_toggle").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "expanded"),
+            )
+            composeRule.wp4Reveal("open_fullscreen_consent")
+            composeRule.wp4Operational("open_fullscreen_consent")
+            composeRule.onNodeWithTag("open_fullscreen_consent").performClick()
+            composeRule.wp4IdleUntil("fullscreen_allow")
+            listOf("fullscreen_allow", "fullscreen_decline").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("fullscreen_allow", "fullscreen_decline"))
+            composeRule.onNodeWithTag("fullscreen_decline").performClick()
+            composeRule.wp4Reveal("add_alarm")
+            composeRule.wp4IdleUntil("add_alarm")
             composeRule.onNodeWithTag("add_alarm").performClick()
             composeRule.wp4IdleUntil("save_alarm")
             if (imePx > 0) composeRule.wp4ShowIme(imePx)
@@ -315,7 +336,8 @@ class Wp4AlarmUiTest {
                 composeRule.wp4AboveIme("time_back", imePx)
                 composeRule.wp4ShowIme(0)
             }
-            composeRule.onNodeWithTag("save_alarm").performClick()
+            // performClick scrolls the nested short-screen scaffold and never reaches save.
+            composeRule.onNodeWithTag("save_alarm").performSemanticsAction(SemanticsActions.OnClick)
             composeRule.wp4IdleUntil("consent_decline")
             listOf("consent_allow", "consent_decline").forEach { composeRule.wp4Operational(it) }
             composeRule.wp4NoOverlap(listOf("consent_allow", "consent_decline"))

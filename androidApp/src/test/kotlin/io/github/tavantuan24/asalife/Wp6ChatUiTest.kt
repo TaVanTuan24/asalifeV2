@@ -416,7 +416,8 @@ class Wp6ChatUiTest {
     }
 
     private fun assertChatActionsAboveIme(label: String, imePx: Int, retry: Boolean) {
-        val tags = if (retry) listOf("chat_send", "chat_input", "chat_retry") else listOf("chat_send", "chat_input")
+        val tags = mutableListOf("chat_send", "chat_input", "chat_sheet_close")
+        if (retry) tags += listOf("chat_retry", "chat_mode_switch")
         val sheet = composeRule.onNodeWithTag("chat_sheet").getUnclippedBoundsInRoot()
         tags.forEach { tag ->
             val full = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
@@ -427,6 +428,9 @@ class Wp6ChatUiTest {
             composeRule.wp4AboveIme(tag, imePx)
             composeRule.wp4LabelFits(tag)
         }
+        val separated = mutableListOf("chat_sheet_close", "chat_send")
+        if (retry) separated += listOf("chat_retry", "chat_mode_switch")
+        composeRule.wp4NoOverlap(separated)
     }
 
     private fun collapseChatSheet() {

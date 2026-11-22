@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
@@ -234,7 +235,21 @@ class Wp7OverlayUiTest {
                     RuntimeEnvironment.setFontScale(2f)
                     val label = size.name + " " + edge.name + " " + qualifiers
                     show {
-                        Box(Modifier.fillMaxSize()) {
+                        val topInset = 24.dp
+                        val bottomInset = 16.dp
+                        val cutoutInset = 8.dp
+                        Box(Modifier.fillMaxSize().testTag("overlay_screen")) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(
+                                        start = if (edge == BubbleEdge.LEFT) cutoutInset else 0.dp,
+                                        top = topInset,
+                                        end = if (edge == BubbleEdge.RIGHT) cutoutInset else 0.dp,
+                                        bottom = bottomInset,
+                                    )
+                                    .testTag("overlay_safe_viewport"),
+                            ) {
                             FloatingAsaBubble(
                                 size = size,
                                 edge = edge,
@@ -248,17 +263,23 @@ class Wp7OverlayUiTest {
                                 onGreetingFinished = {},
                                 modifier = Modifier.align(if (edge == BubbleEdge.RIGHT) Alignment.TopEnd else Alignment.TopStart),
                             )
+                            }
                         }
                     }
-                    val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+                    val root = composeRule.onNodeWithTag("overlay_screen").getUnclippedBoundsInRoot()
+                    val safe = composeRule.onNodeWithTag("overlay_safe_viewport").getUnclippedBoundsInRoot()
+                    assertTrue(safe.top >= root.top + 24.dp - 0.5.dp, "status inset missing $label")
+                    assertTrue(safe.bottom <= root.bottom - 16.dp + 0.5.dp, "navigation inset missing $label")
+                    val sideGap = if (edge == BubbleEdge.LEFT) safe.left - root.left else root.right - safe.right
+                    assertTrue(sideGap >= 8.dp - 0.5.dp, "cutout inset missing $label")
                     val bubble = composeRule.onNodeWithTag("floating_asa_bubble").getUnclippedBoundsInRoot()
                     val character = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
                     val panelFull = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
                     val panelVisible = composeRule.onNodeWithTag("quick_actions_panel").getBoundsInRoot()
-                    assertTrue(bubble.left >= root.left - 1.dp && bubble.right <= root.right + 1.dp, "bubble wide $label")
-                    assertTrue(bubble.top >= root.top - 1.dp && bubble.bottom <= root.bottom + 1.dp, "bubble tall $label")
-                    assertTrue(panelFull.left >= root.left - 1.dp && panelFull.right <= root.right + 1.dp, "panel wide $label")
-                    assertTrue(panelFull.top >= root.top - 1.dp && panelFull.bottom <= root.bottom + 1.dp, "panel tall $label")
+                    assertTrue(bubble.left >= safe.left - 1.dp && bubble.right <= safe.right + 1.dp, "bubble wide $label")
+                    assertTrue(bubble.top >= safe.top - 1.dp && bubble.bottom <= safe.bottom + 1.dp, "bubble tall $label")
+                    assertTrue(panelFull.left >= safe.left - 1.dp && panelFull.right <= safe.right + 1.dp, "panel wide $label")
+                    assertTrue(panelFull.top >= safe.top - 1.dp && panelFull.bottom <= safe.bottom + 1.dp, "panel tall $label")
                     assertTrue(panelVisible.height + 1.dp >= panelFull.height, "panel clipped $label")
                     assertEquals(size.dp.toFloat(), character.width.value, 1f, "Asa keeps its size $label")
                     val beside = if (edge == BubbleEdge.RIGHT) panelFull.right <= character.left + 1.dp else character.right <= panelFull.left + 1.dp
