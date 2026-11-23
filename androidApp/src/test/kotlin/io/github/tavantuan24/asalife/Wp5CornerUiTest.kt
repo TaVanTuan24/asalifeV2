@@ -546,4 +546,38 @@ class Wp5CornerUiTest {
         val offset = composeRule.onNodeWithTag("shop_list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue(offset > 0f, "the list actually moved to the saved row")
     }
+
+    @Test
+    fun busyAndRecoveryActions_keepTextVisibleAndOnTarget() {
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        show {
+            CornerSample(
+                inventory = Wp5States.owned(
+                    busyItemId = "food_bento",
+                    busyAction = Wp5States.consumeAction,
+                ),
+            )
+        }
+        composeRule.wp5ScrollTo("consume_food_bento")
+        composeRule.wp4Operational("consume_food_bento")
+        show {
+            CornerSample(
+                initial = CornerSelection(CornerSection.Shop, detailItemId = "accessory_beret"),
+                shop = Wp5States.shop(items = Wp5States.catalog(), busyItemId = "accessory_beret", pending = true),
+                inventory = Wp5States.ownedNoBeret(),
+                purchase = ShopPurchaseState.Buying("accessory_beret"),
+            )
+        }
+        composeRule.wp4Operational("buy_accessory_beret")
+        show {
+            CornerSample(
+                initial = CornerSelection(CornerSection.Shop, detailItemId = "accessory_beret"),
+                shop = Wp5States.shop(items = Wp5States.catalog()),
+                inventory = Wp5States.ownedNoBeret(),
+                purchase = ShopPurchaseState.Checking("accessory_beret"),
+            )
+        }
+        composeRule.wp4Operational("wp5_detail_retry")
+    }
 }

@@ -29,6 +29,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.feature.alarm.AlarmRingingScreen
 import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -332,6 +333,9 @@ class Wp4AlarmUiTest {
             listOf("save_alarm", "time_back").forEach { composeRule.wp4Operational(it) }
             listOf("alarm_time_dial_mode", "alarm_time_numeric_mode", "alarm_weekday_preset").forEach {
                 composeRule.wp4Operational(it)
+            }
+            ScheduleWeekday.entries.forEach { day ->
+                composeRule.wp4Operational("alarm_weekday_" + day.name)
             }
             composeRule.wp4NoOverlap(listOf("save_alarm", "time_back"))
             if (imePx > 0) {

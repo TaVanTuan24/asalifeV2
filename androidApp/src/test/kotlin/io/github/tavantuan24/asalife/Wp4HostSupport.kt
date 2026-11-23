@@ -38,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.robolectric.shadows.ShadowLooper
 
@@ -207,8 +208,21 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
 /** Descendant text of an on-screen control: no overflow, ellipsis, or content larger than its box. */
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4LabelFits(tag: String) {
     val node = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
-    wp4WalkText(node, tag)
+    val found = wp4WalkText(node, tag)
+    if (tag in wp4IconOnly) {
+        assertEquals(0, found, tag + " is icon-only and should not expose a text layout")
+    } else {
+        assertTrue(found > 0, tag + " exposes no text layout")
+    }
 }
+
+/** Controls whose glyph is the action. A canvas label is not icon-only; it must expose a layout. */
+private val wp4IconOnly = setOf(
+    "chat_sheet_close",
+    "chat_send",
+    "quick_close",
+    "schedule_add",
+)
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4NoOverlap(tags: List<String>) {
     val rects = tags.map { tag -> tag to onNodeWithTag(tag).getUnclippedBoundsInRoot() }
@@ -376,12 +390,14 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     return (node.bottom - bar.top).value.coerceAtLeast(0f)
 }
 
-private fun wp4WalkText(node: SemanticsNode, tag: String) {
+private fun wp4WalkText(node: SemanticsNode, tag: String): Int {
+    var found = 0
     val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
     if (action != null) {
         val results = mutableListOf<TextLayoutResult>()
         action.invoke(results)
         assertTrue(results.isNotEmpty(), tag + " exposes no text layout")
+        found += results.size
         results.forEach { layout ->
             // Paragraph width is the max constraint, not the glyphs, so a short label in a wide box is not overflow.
             val heightOver = layout.multiParagraph.height - layout.size.height
@@ -394,7 +410,8 @@ private fun wp4WalkText(node: SemanticsNode, tag: String) {
             }
         }
     }
-    node.children.forEach { child -> wp4WalkText(child, tag) }
+    node.children.forEach { child -> found += wp4WalkText(child, tag) }
+    return found
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Live(tag: String) {

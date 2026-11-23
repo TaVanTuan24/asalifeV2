@@ -228,12 +228,17 @@ class Wp7OverlayUiTest {
     @Test
     fun panelAllSizesAndEdges_at200Percent_staysInsideSafeViewport() {
         val viewports = listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi", "w640dp-h360dp-land-mdpi")
+        val lines = listOf(
+            null to "silent",
+            io.github.tavantuan24.asalife.feature.home.DialogueLineId.TAP_1 to "greeting",
+        )
         BubbleSize.entries.forEach { size ->
             BubbleEdge.entries.forEach { edge ->
                 viewports.forEach { qualifiers ->
+                    lines.forEach { (line, lineName) ->
                     RuntimeEnvironment.setQualifiers(qualifiers)
                     RuntimeEnvironment.setFontScale(2f)
-                    val label = size.name + " " + edge.name + " " + qualifiers
+                    val label = size.name + " " + edge.name + " " + qualifiers + " " + lineName
                     show {
                         val topInset = 24.dp
                         val bottomInset = 16.dp
@@ -254,7 +259,7 @@ class Wp7OverlayUiTest {
                                 size = size,
                                 edge = edge,
                                 panelOpen = true,
-                                line = null,
+                                line = line,
                                 motionAllowed = false,
                                 onTap = {},
                                 onDrag = { _, _ -> },
@@ -285,6 +290,7 @@ class Wp7OverlayUiTest {
                     val beside = if (edge == BubbleEdge.RIGHT) panelFull.right <= character.left + 1.dp else character.right <= panelFull.left + 1.dp
                     assertTrue(beside, "panel overlaps Asa $label")
                     composeRule.wp4LabelFits("quick_actions_panel")
+                    if (line != null) composeRule.wp4LabelFits("asa_bubble")
                     listOf("quick_open", "quick_quests", "quick_alarms", "quick_hide", "quick_stop", "quick_close").forEach { tag ->
                         composeRule.onNodeWithTag(tag).performScrollTo()
                         val action = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
@@ -293,6 +299,7 @@ class Wp7OverlayUiTest {
                         assertTrue(seen.top >= panelVisible.top - 1.dp && seen.bottom <= panelVisible.bottom + 1.dp, "$tag outside panel $label")
                         assertTrue(seen.height + 1.dp >= action.height && seen.width + 1.dp >= action.width, "$tag clipped $label")
                         composeRule.wp4LabelFits(tag)
+                    }
                     }
                 }
             }
