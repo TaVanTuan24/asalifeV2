@@ -66,6 +66,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -377,6 +378,7 @@ class Wp6ChatUiTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun compactAndExpanded_actionsStayAboveIme_at200Percent() {
         val draft = "Một dòng nháp khá dài để xuống dòng." + "\n" + "Dòng thứ hai vẫn phải nằm trên bàn phím."
         val offline = ChatPanelState(onlineAvailable = false, draft = draft)
