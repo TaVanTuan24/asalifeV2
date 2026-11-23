@@ -487,4 +487,26 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         assertEquals(1, deletes)
     }
+
+    @Test
+    fun localDeleteFailure_showsFailureWithoutSuccess() {
+        var retries = 0
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    chat = chat(online = true, consent = true, outcome = ChatDeleteOutcome.LOCAL_FAILED),
+                    onChatDeleteHistory = { retries += 1 },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("settings_chat_notice").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa xóa được lịch sử trên máy. Thử lại nhé.").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodes(hasText("Đã xóa", substring = true)).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_chat_delete_retry").performScrollTo().assertTextEquals("Thử lại").performClick()
+        assertEquals(1, retries)
+    }
 }

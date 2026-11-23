@@ -89,6 +89,7 @@ import io.github.tavantuan24.asalife.resources.wp6_delete_confirm
 import io.github.tavantuan24.asalife.resources.wp6_delete_history
 import io.github.tavantuan24.asalife.resources.wp6_delete_local
 import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
+import io.github.tavantuan24.asalife.resources.wp6_delete_local_failed
 import io.github.tavantuan24.asalife.resources.wp6_delete_title
 import io.github.tavantuan24.asalife.resources.wp6_delete_scope_unknown
 import io.github.tavantuan24.asalife.resources.wp6_floating_label
@@ -718,8 +719,17 @@ private fun ChatDataSection(
             ChatDeleteOutcome.LOCAL_ONLY -> Res.string.wp6_delete_local to AsaMessageTone.Success
             ChatDeleteOutcome.LOCAL_AND_REMOTE -> Res.string.wp6_delete_both to AsaMessageTone.Success
             ChatDeleteOutcome.REMOTE_FAILED -> Res.string.wp6_delete_remote_failed to AsaMessageTone.Warning
+            ChatDeleteOutcome.LOCAL_FAILED -> Res.string.wp6_delete_local_failed to AsaMessageTone.Error
         }
         AsaStatusMessage(stringResource(text), tone, announce = true, modifier = Modifier.testTag("settings_chat_notice"))
+        if (outcome == ChatDeleteOutcome.LOCAL_FAILED) {
+            TextButton(
+                onClick = onDelete,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_delete_retry"),
+            ) {
+                Text(stringResource(Res.string.retry))
+            }
+        }
     }
     if (confirm && scopeKnown) {
         // Offline-only builds cannot reach a server, so the copy stays local even for old installs.
