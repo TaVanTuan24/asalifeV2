@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -65,6 +69,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
@@ -161,6 +166,15 @@ fun ChatSheet(
     val motion = remember {
         ChatSheetMotion(savedFraction.coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction))
     }
+    var footerNeedPx by remember { mutableIntStateOf(0) }
+    val footerPosted = remember { intArrayOf(-1) }
+    var headerNeedPx by remember { mutableIntStateOf(0) }
+    val headerPosted = remember { intArrayOf(-1) }
+    // Latched while the natural header and footer exceed the keyboard-safe column.
+    // Compact layout reports a smaller need, so the basis stays at the natural sum.
+    var cramped by remember { mutableStateOf(false) }
+    var overflowBasis by remember { mutableIntStateOf(0) }
+    val bodyScroll = rememberScrollState()
     SideEffect {
         val shown = motion.shown().coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction)
         if (kotlin.math.abs(savedFraction - shown) > 0.01f) savedFraction = shown
@@ -221,8 +235,13 @@ fun ChatSheet(
             ) {
                 val contentBottomPx = with(LocalDensity.current) { insets.contentBottom.toPx() }
                 SideEffect { motion.contentBottomPx = contentBottomPx }
-                val shown = motion.shown().coerceIn(0.02f, ChatSheetExpandedFraction)
                 val windowPx = motion.windowHeightPx
+                val span = (windowPx - contentBottomPx).coerceAtLeast(1f)
+                val reserved = if (cramped && overflowBasis > 0) overflowBasis else footerNeedPx + headerNeedPx
+                val needed = if (windowPx <= 0f || reserved <= 0) 0f else reserved / span
+                val shown = motion.shown()
+                    .coerceIn(0.02f, ChatSheetExpandedFraction)
+                    .coerceAtLeast(needed.coerceAtMost(1f))
                 // Fraction is of the area above the keyboard. The inset is added
                 // back so the surface still draws under it.
                 val fill = if (windowPx <= 0f) {
@@ -246,11 +265,11 @@ fun ChatSheet(
                         Modifier
                             .fillMaxSize()
                             .padding(bottom = insets.contentBottom)
+                            .nestedScroll(connection)
                             .nestedScroll(connection),
                     ) {
                         val expanded = motion.current() >= (ChatSheetCompactFraction + ChatSheetExpandedFraction) / 2f
-                        // Header can shrink when the keyboard is up. Retry and Send stay in the footer.
-                        Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                        val header: @Composable (Boolean) -> Unit = { compactHeader ->
                             SheetHeader(
                                 expanded = expanded,
                                 mode = state.mode,
@@ -263,47 +282,58 @@ fun ChatSheet(
                                 onDragStopped = { velocity ->
                                     motion.settle(scope, velocity) { dismiss.value.invoke() }
                                 },
+                                compact = compactHeader,
                             )
-                            LazyColumn(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .testTag("chat_transcript"),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (state.lines.isEmpty()) {
-                                    item(key = "empty") {
-                                        Text(
-                                            text = stringResource(Res.string.wp6_greeting),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.testTag("chat_greeting"),
-                                        )
-                                    }
+                        }
+                        // Header can shrink when the keyboard is up. Retry and Send stay in the footer.
+                        // When the natural header and footer exceed the keyboard-safe height, pin Close
+                        // and scroll the transcript and notice instead of sliding the header off the top.
+                        if (cramped) header(true)
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .then(if (cramped) Modifier.verticalScroll(bodyScroll) else Modifier.clipToBounds()),
+                        ) {
+                            if (!cramped) {
+                                Box(
+                                    Modifier.reserveRoomForActions(
+                                        headerNeedPx,
+                                        headerPosted,
+                                        scope,
+                                        onNeeded = { headerNeedPx = it },
+                                        onOverflow = {
+                                            val header = headerPosted[0]
+                                            val footer = footerPosted[0]
+                                            val span = motion.windowHeightPx - motion.contentBottomPx
+                                            // A short first frame can clip the header before the sheet grows.
+                                            // Compact only once the keyboard-safe span itself cannot hold both.
+                                            if (header > 0 && footer > 0 && span > 0f && header + footer > span) {
+                                                overflowBasis = header + footer
+                                                cramped = true
+                                            }
+                                        },
+                                    ),
+                                ) {
+                                    header(false)
                                 }
-                                items(state.lines, key = { it.id }) { line ->
-                                    MessageRow(
-                                        line = line,
-                                        speaking = state.speakingId == line.id,
-                                        onSpeak = onSpeak,
-                                        onStopSpeech = onStopSpeech,
-                                    )
-                                }
-                                if (state.sending) {
-                                    item(key = "typing") {
-                                        Text(
-                                            stringResource(Res.string.wp6_waiting),
-                                            modifier = Modifier.testTag("chat_typing"),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true)
+                            } else {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    state.notice?.let { notice -> ChatNoticeLine(notice) }
+                                    ChatModeLine(state.mode)
+                                    ChatTranscript(state, onSpeak, onStopSpeech, lazy = false)
                                 }
                             }
                         }
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .reserveRoomForActions(footerNeedPx, footerPosted, scope, onNeeded = { footerNeedPx = it })
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             val preferenceAttention = state.preferencesStatus == ChatPreferencesStatus.UNSAVED ||
@@ -325,13 +355,8 @@ fun ChatSheet(
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }
-                            state.notice?.let { notice ->
-                                Text(
-                                    text = chatNoticeMessage(notice),
-                                    modifier = Modifier.testTag("chat_notice"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                            if (!cramped) {
+                                state.notice?.let { notice -> ChatNoticeLine(notice) }
                             }
                             if (state.canRetry && !preferenceAttention) {
                                 TextButton(
@@ -416,6 +441,113 @@ private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
     },
 )
 
+@Composable
+private fun ChatNoticeLine(notice: ChatNotice) {
+    Text(
+        text = chatNoticeMessage(notice),
+        modifier = Modifier.testTag("chat_notice"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun ChatModeLine(mode: ChatMode) {
+    Text(
+        text = stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_mode_online else Res.string.wp6_mode_offline),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("chat_mode"),
+    )
+}
+
+@Composable
+private fun ColumnScope.ChatTranscript(
+    state: ChatPanelState,
+    onSpeak: (String) -> Unit,
+    onStopSpeech: () -> Unit,
+    lazy: Boolean,
+) {
+    if (lazy) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag("chat_transcript"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            chatTranscriptItems(state, onSpeak, onStopSpeech)
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("chat_transcript"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ChatTranscriptBody(state, onSpeak, onStopSpeech)
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.chatTranscriptItems(
+    state: ChatPanelState,
+    onSpeak: (String) -> Unit,
+    onStopSpeech: () -> Unit,
+) {
+    if (state.lines.isEmpty()) {
+        item(key = "empty") { ChatGreeting() }
+    }
+    items(state.lines, key = { it.id }) { line ->
+        MessageRow(
+            line = line,
+            speaking = state.speakingId == line.id,
+            onSpeak = onSpeak,
+            onStopSpeech = onStopSpeech,
+        )
+    }
+    if (state.sending) {
+        item(key = "typing") { ChatTyping() }
+    }
+}
+
+@Composable
+private fun ChatTranscriptBody(
+    state: ChatPanelState,
+    onSpeak: (String) -> Unit,
+    onStopSpeech: () -> Unit,
+) {
+    if (state.lines.isEmpty()) ChatGreeting()
+    state.lines.forEach { line ->
+        MessageRow(
+            line = line,
+            speaking = state.speakingId == line.id,
+            onSpeak = onSpeak,
+            onStopSpeech = onStopSpeech,
+        )
+    }
+    if (state.sending) ChatTyping()
+}
+
+@Composable
+private fun ChatGreeting() {
+    Text(
+        text = stringResource(Res.string.wp6_greeting),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag("chat_greeting"),
+    )
+}
+
+@Composable
+private fun ChatTyping() {
+    Text(
+        stringResource(Res.string.wp6_waiting),
+        modifier = Modifier.testTag("chat_typing"),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetHeader(
@@ -428,46 +560,56 @@ private fun SheetHeader(
     onDismiss: () -> Unit,
     onDrag: (Float) -> Float,
     onDragStopped: (Float) -> Unit,
+    compact: Boolean = false,
 ) {
     val close = stringResource(Res.string.chat_close)
     val handle = stringResource(Res.string.chat_drag_handle)
     val handleState = stringResource(if (expanded) Res.string.chat_drag_expanded else Res.string.chat_drag_compact)
     val drag = rememberDraggableState { delta -> onDrag(delta) }
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("chat_sheet_handle")
-                .semantics {
-                    contentDescription = handle
-                    stateDescription = handleState
-                }
-                .draggable(
-                    state = drag,
-                    orientation = Orientation.Vertical,
-                    onDragStopped = { velocity -> onDragStopped(velocity) },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            BottomSheetDefaults.DragHandle(modifier = Modifier.clearAndSetSemantics { })
+    val dragModifier = Modifier
+        .testTag("chat_sheet_handle")
+        .semantics {
+            contentDescription = handle
+            stateDescription = handleState
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 4.dp),
-        ) {
+        .draggable(
+            state = drag,
+            orientation = Orientation.Vertical,
+            onDragStopped = { velocity -> onDragStopped(velocity) },
+        )
+    Column(Modifier.fillMaxWidth()) {
+        if (!compact) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .then(dragModifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                BottomSheetDefaults.DragHandle(modifier = Modifier.clearAndSetSemantics { })
+            }
+        }
+        Box(Modifier.fillMaxWidth()) {
+            if (compact) {
+                BottomSheetDefaults.DragHandle(
+                    modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics { },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (compact) 48.dp else 0.dp)
+                    .padding(start = 20.dp, end = 12.dp, bottom = 4.dp)
+                    .then(if (compact) dragModifier else Modifier),
+            ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = stringResource(Res.string.wp6_chat_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.testTag("chat_sheet_title").semantics { heading() },
                 )
-                Text(
-                    text = stringResource(if (mode == ChatMode.ONLINE) Res.string.wp6_mode_online else Res.string.wp6_mode_offline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("chat_mode"),
-                )
+                if (!compact) ChatModeLine(mode)
             }
             Box(
                 modifier = Modifier
@@ -479,6 +621,7 @@ private fun SheetHeader(
             ) {
                 CloseGlyph(MaterialTheme.colorScheme.onSurface)
             }
+        }
         }
         // The online switch exists only in builds with a server.
         val preferencesReady = preferencesStatus != ChatPreferencesStatus.LOADING &&
@@ -669,6 +812,39 @@ private fun Composer(
             }
         }
     }
+}
+
+/**
+ * Measures the footer at its real height, even when the compact sheet is shorter,
+ * and asks the sheet to grow so Send stays a full target above the keyboard.
+ */
+private fun Modifier.reserveRoomForActions(
+    neededPx: Int,
+    posted: IntArray,
+    scope: CoroutineScope,
+    onNeeded: (Int) -> Unit,
+    onOverflow: (() -> Unit)? = null,
+): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    if (placeable.height != neededPx && posted[0] != placeable.height) {
+        posted[0] = placeable.height
+        val next = placeable.height
+        scope.launch {
+            withFrameNanos { }
+            onNeeded(next)
+        }
+    }
+    val bounded = constraints.maxHeight < Constraints.Infinity
+    if (onOverflow != null && bounded && placeable.height > constraints.maxHeight) {
+        posted[0] = placeable.height
+        scope.launch {
+            withFrameNanos { }
+            onOverflow()
+        }
+    }
+    val height = placeable.height.coerceAtMost(constraints.maxHeight)
+    val width = placeable.width.coerceAtMost(constraints.maxWidth)
+    layout(width, height) { placeable.place(0, height - placeable.height) }
 }
 
 private class ChatSheetMotion(initial: Float = ChatSheetCompactFraction) {

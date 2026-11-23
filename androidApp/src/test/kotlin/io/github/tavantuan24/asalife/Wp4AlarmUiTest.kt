@@ -14,9 +14,14 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -24,6 +29,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.Planner
 import io.github.tavantuan24.asalife.feature.alarm.AlarmRingingScreen
 import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,6 +52,7 @@ class Wp4AlarmUiTest {
     @After
     fun tearDown() {
         RuntimeEnvironment.setFontScale(1f)
+        RuntimeEnvironment.setQualifiers("w411dp-h1400dp-xxhdpi")
         runCatching { composeRule.activityRule.scenario.close() }
         ApplicationProvider.getApplicationContext<TestAsaLifeApplication>().deleteDatabaseDir()
     }
@@ -288,6 +295,63 @@ class Wp4AlarmUiTest {
         composeRule.onNodeWithTag("challenge_stop").performClick()
         assertEquals(1, stopped)
         composeRule.wp4Complete("snooze_alarm", minHeight = 48.dp)
+    }
+
+    @Test
+    fun operationalLabels_haveNoOverflow_inPlannerAndIme() {
+        listOf(
+            "w360dp-h640dp-mdpi" to 0,
+            "w411dp-h891dp-mdpi" to 0,
+            "w411dp-h891dp-mdpi" to 280,
+            "w640dp-h360dp-land-mdpi" to 0,
+        ).forEach { (qualifiers, imePx) ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(2f)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.wp4OpenAlarms()
+            listOf("planner_schedule", "planner_alarms", "add_alarm").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("planner_schedule", "planner_alarms"))
+            composeRule.wp4Reveal("alarm_status_toggle")
+            composeRule.wp4Operational("alarm_status_toggle")
+            composeRule.onNodeWithTag("alarm_status_toggle").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("alarm_status_toggle").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "expanded"),
+            )
+            composeRule.wp4Reveal("open_fullscreen_consent")
+            composeRule.wp4Operational("open_fullscreen_consent")
+            composeRule.onNodeWithTag("open_fullscreen_consent").performClick()
+            composeRule.wp4IdleUntil("fullscreen_allow")
+            listOf("fullscreen_allow", "fullscreen_decline").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("fullscreen_allow", "fullscreen_decline"))
+            composeRule.onNodeWithTag("fullscreen_decline").performClick()
+            composeRule.wp4Reveal("add_alarm")
+            composeRule.wp4IdleUntil("add_alarm")
+            composeRule.onNodeWithTag("add_alarm").performClick()
+            composeRule.wp4IdleUntil("save_alarm")
+            if (imePx > 0) composeRule.wp4ShowIme(imePx)
+            listOf("save_alarm", "time_back").forEach { composeRule.wp4Operational(it) }
+            listOf("alarm_time_dial_mode", "alarm_time_numeric_mode", "alarm_weekday_preset").forEach {
+                composeRule.wp4Operational(it)
+            }
+            ScheduleWeekday.entries.forEach { day ->
+                composeRule.wp4Operational("alarm_weekday_" + day.name)
+            }
+            composeRule.wp4NoOverlap(listOf("save_alarm", "time_back"))
+            if (imePx > 0) {
+                composeRule.wp4AboveIme("save_alarm", imePx)
+                composeRule.wp4AboveIme("time_back", imePx)
+                composeRule.wp4ShowIme(0)
+            }
+            // performClick scrolls the nested short-screen scaffold and never reaches save.
+            composeRule.onNodeWithTag("save_alarm").performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.wp4IdleUntil("consent_decline")
+            listOf("consent_allow", "consent_decline").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("consent_allow", "consent_decline"))
+            showRing(RingingUiState("wp4-ring", "00:00", "Dậy đi học", 1, true, false))
+            listOf("dismiss_alarm", "snooze_alarm").forEach { composeRule.wp4Operational(it) }
+            composeRule.wp4NoOverlap(listOf("dismiss_alarm", "snooze_alarm"))
+        }
     }
 
     private fun showRing(state: RingingUiState) {

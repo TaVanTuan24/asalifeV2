@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -25,7 +26,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -61,6 +66,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -369,6 +375,114 @@ class Wp6ChatUiTest {
         dispatchImeTo(composeRule.activity.window.decorView, 320)
         composeRule.waitForIdle()
         assertRetryAndSendInside("411 dark ime")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun compactAndExpanded_actionsStayAboveIme_at200Percent() {
+        val draft = "Một dòng nháp khá dài để xuống dòng." + "\n" + "Dòng thứ hai vẫn phải nằm trên bàn phím."
+        val offline = ChatPanelState(onlineAvailable = false, draft = draft)
+        // A send in progress clears retry and the failure notice. Those are separate states.
+        val waiting = ChatPanelState(
+            onlineAvailable = true,
+            mode = ChatMode.ONLINE,
+            consentGiven = true,
+            sending = true,
+            draft = draft,
+            lines = listOf(ChatMessage("u1", "user", "da gui", 1L)),
+        )
+        val failed = ChatPanelState(
+            onlineAvailable = true,
+            mode = ChatMode.ONLINE,
+            consentGiven = true,
+            sending = false,
+            canRetry = true,
+            notice = ChatNotice.SEND_FAILED,
+            draft = draft,
+            lines = listOf(ChatMessage("u1", "user", "da gui", 1L)),
+        )
+        class Fixture(val name: String, val state: ChatPanelState, val retry: Boolean, val sendEnabled: Boolean)
+        val fixtures = listOf(
+            Fixture("offline", offline, retry = false, sendEnabled = true),
+            Fixture("waiting", waiting, retry = false, sendEnabled = false),
+            Fixture("failed", failed, retry = true, sendEnabled = true),
+        )
+        listOf("w360dp-h640dp-mdpi" to 240, "w411dp-h891dp-mdpi" to 280).forEach { (qualifiers, imePx) ->
+            fixtures.forEach { fixture ->
+                RuntimeEnvironment.setQualifiers(qualifiers)
+                RuntimeEnvironment.setFontScale(2f)
+                show(fixture.state)
+                dispatchImeTo(composeRule.activity.window.decorView, imePx)
+                composeRule.waitForIdle()
+                val where = fixture.name + " " + qualifiers + " expanded"
+                composeRule.onNodeWithTag("chat_sheet_handle")
+                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang mở rộng"))
+                assertChatActionsAboveIme(
+                    where,
+                    imePx,
+                    online = fixture.state.onlineAvailable,
+                    retry = fixture.retry,
+                    sendEnabled = fixture.sendEnabled,
+                )
+                composeRule.onNodeWithTag("chat_input").assertTextContains("Dòng thứ hai", substring = true)
+                if (fixture.retry) composeRule.wp4LabelFits("chat_notice")
+                collapseChatSheet()
+                composeRule.onNodeWithTag("chat_sheet_handle")
+                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang thu gọn"))
+                assertChatActionsAboveIme(
+                    fixture.name + " " + qualifiers + " compact",
+                    imePx,
+                    online = fixture.state.onlineAvailable,
+                    retry = fixture.retry,
+                    sendEnabled = fixture.sendEnabled,
+                )
+                composeRule.onNodeWithTag("chat_input").assertTextContains("Dòng thứ hai", substring = true)
+            }
+        }
+    }
+
+    private fun assertChatActionsAboveIme(
+        label: String,
+        imePx: Int,
+        online: Boolean,
+        retry: Boolean,
+        sendEnabled: Boolean,
+    ) {
+        val tags = mutableListOf("chat_send", "chat_input", "chat_sheet_close")
+        if (online) tags += "chat_mode_switch"
+        if (retry) tags += "chat_retry"
+        val sheet = composeRule.onNodeWithTag("chat_sheet").getUnclippedBoundsInRoot()
+        tags.forEach { tag ->
+            val full = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            val visible = composeRule.onNodeWithTag(tag).getBoundsInRoot()
+            assertTrue(full.height >= 48.dp && full.width >= 48.dp, tag + " small at " + label)
+            assertTrue(full.top >= sheet.top - 1.dp && full.bottom <= sheet.bottom + 1.dp, tag + " outside the sheet at " + label)
+            assertTrue(visible.height + 1.dp >= full.height && visible.width + 1.dp >= full.width, tag + " clipped at " + label)
+            composeRule.wp4AboveIme(tag, imePx)
+            composeRule.wp4LabelFits(tag)
+        }
+        val separated = mutableListOf("chat_sheet_close", "chat_send")
+        if (online) separated += "chat_mode_switch"
+        if (retry) separated += "chat_retry"
+        composeRule.wp4NoOverlap(separated)
+        val send = composeRule.onNodeWithTag("chat_send")
+        if (sendEnabled) send.assertIsEnabled() else send.assertIsNotEnabled()
+        if (retry) {
+            composeRule.onNodeWithTag("chat_retry").assertIsEnabled()
+        } else {
+            assertTrue(
+                composeRule.onAllNodes(hasTestTag("chat_retry")).fetchSemanticsNodes().isEmpty(),
+                "retry shown at " + label,
+            )
+        }
+    }
+
+    private fun collapseChatSheet() {
+        composeRule.onNodeWithTag("chat_sheet_handle").performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 420f, durationMillis = 300)
+        }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.waitForIdle()
     }
 
     private fun assertRetryAndSendInside(label: String) {

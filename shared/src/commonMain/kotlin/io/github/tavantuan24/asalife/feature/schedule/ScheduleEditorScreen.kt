@@ -123,6 +123,7 @@ internal fun ScheduleEditorScreen(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
+                .testTag("editor_body_scroll")
                 .padding(AsaSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {

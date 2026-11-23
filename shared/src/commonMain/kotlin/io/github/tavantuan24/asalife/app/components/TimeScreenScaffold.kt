@@ -66,7 +66,25 @@ internal fun TimeScreenScaffold(
         val body = (maxHeight - header - action).coerceAtLeast(0.dp)
         val tight = body < Wp4Layout.phraseMinHeight
         val constrained = headerPx > 0 && actionPx > 0 && body < dialBody
-        if (constrained) {
+        // Two pinned buttons on a short landscape window leave no slot for a control.
+        // Width distinguishes that 640dp window from a portrait editor squeezed by the keyboard.
+        val scrollTogether = constrained && maxWidth >= 600.dp && body < 40.dp
+        val window = maxHeight
+        if (scrollTogether) {
+            val scroll = rememberScrollState()
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .testTag("time_screen_scroll"),
+            ) {
+                TimeScreenHeader(title, onBack, backTag, onHeight = { headerPx = it })
+                Box(Modifier.fillMaxWidth().height(window)) {
+                    content(PaddingValues())
+                }
+                actions?.let { TimeScreenActions(it, onHeight = { actionPx = it }) }
+            }
+        } else if (constrained) {
             val scroll = rememberScrollState()
             LaunchedEffect(headerPx, tight) {
                 if (tight && headerPx > 0) scroll.scrollTo(headerPx)

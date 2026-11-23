@@ -1,20 +1,32 @@
 package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -26,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.robolectric.shadows.ShadowLooper
 
@@ -95,16 +108,21 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
         if (onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()) return
         when {
             onAllNodesWithTag("alarm_discard").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("alarm_discard").performClick()
-            onAllNodesWithTag("schedule_discard").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("schedule_discard").performClick()
-            onAllNodesWithTag("schedule_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("schedule_back").performClick()
-            onAllNodesWithTag("time_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("time_back").performClick()
-            onAllNodesWithTag("consent_back").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("consent_back").performClick()
+            onAllNodesWithTag("schedule_discard").fetchSemanticsNodes().isNotEmpty() -> wp4Click("schedule_discard")
+            onAllNodesWithTag("schedule_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("schedule_back")
+            onAllNodesWithTag("time_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("time_back")
+            onAllNodesWithTag("consent_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("consent_back")
             onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("tab_home").performClick()
             else -> activity.onBackPressedDispatcher.onBackPressed()
         }
         waitForIdle()
     }
     wp4IdleUntil("open_settings")
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Click(tag: String) {
+    wp4BringIntoView(tag)
+    onNodeWithTag(tag).performClick()
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4WaitEnabled(tag: String) {
@@ -145,9 +163,12 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     tag: String,
     minHeight: Dp = 48.dp,
     minWidth: Dp = 48.dp,
+    scroll: Boolean = true,
 ) {
-    runCatching { onNodeWithTag(tag).performScrollTo() }
-    waitForIdle()
+    if (scroll) {
+        runCatching { onNodeWithTag(tag).performScrollTo() }
+        waitForIdle()
+    }
     val bounds = onNodeWithTag(tag).getUnclippedBoundsInRoot()
     val rootBounds = onAllNodes(isRoot())[0].getUnclippedBoundsInRoot()
     val slack = 1.dp
@@ -159,8 +180,238 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     assertTrue(bounds.bottom <= rootBounds.bottom + slack, tag + " bottom clipped " + bounds)
     // Inside the root is not enough: a scroll viewport or the content frame may still cut the control.
     val visible = onNodeWithTag(tag).getBoundsInRoot()
-    assertTrue(visible.bottom - visible.top + slack >= bounds.bottom - bounds.top, tag + " cut by a parent: " + visible + " of " + bounds)
-    assertTrue(visible.right - visible.left + slack >= bounds.right - bounds.left, tag + " cut by a parent: " + visible + " of " + bounds)
+    val heightCut = visible.bottom - visible.top + slack < bounds.bottom - bounds.top
+    val widthCut = visible.right - visible.left + slack < bounds.right - bounds.left
+    if (heightCut || widthCut) {
+        val where = visible.toString() + " of " + bounds + wp4ClipContext()
+        assertTrue(!heightCut, tag + " cut by a parent: " + where)
+        assertTrue(!widthCut, tag + " cut by a parent: " + where)
+    }
+}
+
+/**
+ * Scrolls [tag] clear of the pinned action bar, then checks its full box, the
+ * part a parent actually clips, and the text laid out inside it.
+ */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Operational(
+    tag: String,
+    minHeight: Dp = 48.dp,
+    minWidth: Dp = 48.dp,
+) {
+    wp4BringIntoView(tag)
+    wp4Complete(tag, minHeight, minWidth, scroll = false)
+    val covered = wp4CoveredByActions(tag)
+    assertTrue(covered <= 1f, tag + " is behind the action bar by " + covered)
+    wp4LabelFits(tag)
+}
+
+/** Descendant text of an on-screen control: no overflow, ellipsis, or content larger than its box. */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4LabelFits(tag: String) {
+    val node = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
+    val found = wp4WalkText(node, tag)
+    if (tag in wp4IconOnly) {
+        assertEquals(0, found, tag + " is icon-only and should not expose a text layout")
+    } else {
+        assertTrue(found > 0, tag + " exposes no text layout")
+    }
+}
+
+/** Controls whose glyph is the action. A canvas label is not icon-only; it must expose a layout. */
+private val wp4IconOnly = setOf(
+    "chat_sheet_close",
+    "chat_send",
+    "quick_close",
+    "schedule_add",
+)
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4NoOverlap(tags: List<String>) {
+    val rects = tags.map { tag -> tag to onNodeWithTag(tag).getUnclippedBoundsInRoot() }
+    for (i in rects.indices) {
+        for (j in i + 1 until rects.size) {
+            val a = rects[i].second
+            val b = rects[j].second
+            val overlap = a.left + 1.dp < b.right && b.left + 1.dp < a.right && a.top + 1.dp < b.bottom && b.top + 1.dp < a.bottom
+            assertTrue(!overlap, rects[i].first + " overlaps " + rects[j].first)
+        }
+    }
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ShowIme(imePx: Int) {
+    val builder = android.view.WindowInsets.Builder()
+    val insets = if (imePx <= 0) {
+        builder.build()
+    } else {
+        builder
+            .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, imePx))
+            .setVisible(android.view.WindowInsets.Type.ime(), true)
+            .build()
+    }
+    runOnUiThread { activity.window.decorView.dispatchApplyWindowInsets(insets) }
+    waitForIdle()
+}
+
+/** The control's full box sits above an overlay keyboard and is not clipped on the way there. */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4AboveIme(tag: String, imePx: Int) {
+    val density = activity.resources.displayMetrics.density
+    val ime = (imePx / density).dp
+    val root = onAllNodes(isRoot())[0].getUnclippedBoundsInRoot()
+    val full = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    val visible = onNodeWithTag(tag).getBoundsInRoot()
+    val slack = 1.dp
+    assertTrue(full.bottom <= root.bottom - ime + slack, tag + " sits under the keyboard: " + full)
+    assertTrue(visible.bottom - visible.top + slack >= full.bottom - full.top, tag + " is cut while the keyboard is open")
+    assertTrue(visible.right - visible.left + slack >= full.right - full.left, tag + " is cut while the keyboard is open")
+}
+
+
+/** Scrolls whatever is on screen until [tag] is composed, then brings that node fully into view. */
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Reveal(tag: String) {
+    val density = activity.resources.displayMetrics.density
+    repeat(12) {
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) {
+            wp4BringIntoView(tag)
+            return
+        }
+        var moved = false
+        listOf("alarm_list", "editor_body_scroll", "time_screen_scroll").forEach { scroller ->
+            if (onAllNodesWithTag(scroller).fetchSemanticsNodes().isEmpty()) return@forEach
+            val start = runCatching { onNodeWithTag(scroller).fetchSemanticsNode() }.getOrNull() ?: return@forEach
+            val scrollers = wp4ScrollableAncestors(start)
+            for (node in scrollers) {
+                val before = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: continue
+                // Scroll even a clipped list: lazy rows below the fold are not composed until it moves.
+                wp4SemanticsNode(node.id).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f * density) }
+                waitForIdle()
+                val after = runCatching {
+                    wp4SemanticsNode(node.id).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+                }.getOrNull() ?: continue
+                if (after != before) moved = true
+            }
+        }
+        if (!moved) return
+    }
+    wp4IdleUntil(tag)
+    wp4BringIntoView(tag)
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4BringIntoView(tag: String) {
+    val matcher = hasTestTag(tag)
+    runCatching { onNode(matcher).performScrollTo() }
+    waitForIdle()
+    // The tagged node often is not the scrollable. Walk ancestors, inner first.
+    val density = activity.resources.displayMetrics.density
+    repeat(8) {
+        if (wp4ClearOfBar(tag)) return
+        val target = runCatching { onNode(matcher).fetchSemanticsNode() }.getOrNull() ?: return
+        val full = runCatching { onNode(matcher).getUnclippedBoundsInRoot() }.getOrNull() ?: return
+        val scrollers = wp4ScrollableAncestors(target)
+        if (scrollers.isEmpty()) return
+        var moved = false
+        for (scroller in scrollers) {
+            val node = wp4SemanticsNode(scroller.id)
+            val viewport = runCatching { node.getBoundsInRoot() }.getOrNull() ?: continue
+            val unclipped = runCatching { node.getUnclippedBoundsInRoot() }.getOrNull() ?: continue
+            // A scroller that is itself clipped cannot reveal the control. Move the ancestor first.
+            if (viewport.height + 1.dp < unclipped.height || viewport.width + 1.dp < unclipped.width) continue
+            val barTop = runCatching { onNodeWithTag("time_actions").getBoundsInRoot().top }.getOrNull()
+            val limitBottom = if (barTop != null && barTop < viewport.bottom) barTop else viewport.bottom
+            val limitTop = viewport.top
+            val deltaDp = when {
+                full.bottom > limitBottom + 1.dp -> (full.bottom - limitBottom).value + 8f
+                full.top < limitTop - 1.dp -> (full.top - limitTop).value - 8f
+                else -> 0f
+            }
+            if (deltaDp == 0f) continue
+            val before = scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: continue
+            wp4SemanticsNode(scroller.id).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaDp * density) }
+            waitForIdle()
+            val after = runCatching {
+                wp4SemanticsNode(scroller.id).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            }.getOrNull() ?: return
+            if (after != before) {
+                moved = true
+                break
+            }
+        }
+        if (!moved) return
+    }
+}
+
+/** Nearest scrollable first, so an inner editor moves before the scaffold that holds it. */
+private fun wp4ScrollableAncestors(node: SemanticsNode): List<SemanticsNode> {
+    val found = ArrayList<SemanticsNode>()
+    var current: SemanticsNode? = node
+    while (current != null) {
+        if (current.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) found += current
+        current = current.parent
+    }
+    return found
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4SemanticsNode(id: Int) =
+    onNode(SemanticsMatcher("semantics id " + id) { it.id == id })
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ClipContext(): String {
+    val parts = ArrayList<String>()
+    val root = runCatching { onAllNodes(isRoot())[0].getUnclippedBoundsInRoot() }.getOrNull()
+    parts += "root=" + root
+    listOf("detail_top_bar", "time_screen_scroll", "editor_body_scroll", "alarm_list", "time_actions").forEach { tag ->
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) return@forEach
+        val bounds = runCatching { onNodeWithTag(tag).getBoundsInRoot() }.getOrNull()
+        val scroll = runCatching {
+            onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        }.getOrNull()
+        val offset = if (scroll == null) "" else " scroll=" + scroll.value() + "/" + scroll.maxValue()
+        parts += tag + "=" + bounds + offset
+    }
+    return " " + parts.joinToString(" ")
+}
+
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4ClearOfBar(tag: String): Boolean {
+    val node = runCatching { onNode(hasTestTag(tag)) }.getOrNull() ?: return false
+    val clipped = runCatching { node.getBoundsInRoot() }.getOrNull() ?: return false
+    val full = runCatching { node.getUnclippedBoundsInRoot() }.getOrNull() ?: return false
+    val slack = 1f
+    val widthGap = kotlin.math.abs((full.right - full.left).value - (clipped.right - clipped.left).value)
+    val heightGap = kotlin.math.abs((full.bottom - full.top).value - (clipped.bottom - clipped.top).value)
+    return wp4CoveredByActions(tag) <= slack &&
+        widthGap <= slack && heightGap <= slack &&
+        clipped.right > clipped.left && clipped.bottom > clipped.top
+}
+
+/** Dp of [tag] covered by the pinned time-screen action bar, or 0 when the control is the bar. */
+private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4CoveredByActions(tag: String): Float {
+    if (onAllNodes(hasTestTag("time_actions")).fetchSemanticsNodes().isEmpty()) return 0f
+    if (tag == "time_actions" || onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("time_actions"))).fetchSemanticsNodes().isNotEmpty()) return 0f
+    val node = runCatching { onNode(hasTestTag(tag)).getBoundsInRoot() }.getOrNull() ?: return 0f
+    val bar = runCatching { onNodeWithTag("time_actions").getBoundsInRoot() }.getOrNull() ?: return 0f
+    // A bar scrolled out of view reports an empty rect at the origin. That is not coverage.
+    if (bar.bottom - bar.top < 1.dp || bar.right - bar.left < 1.dp) return 0f
+    return (node.bottom - bar.top).value.coerceAtLeast(0f)
+}
+
+private fun wp4WalkText(node: SemanticsNode, tag: String): Int {
+    var found = 0
+    val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+    if (action != null) {
+        val results = mutableListOf<TextLayoutResult>()
+        action.invoke(results)
+        assertTrue(results.isNotEmpty(), tag + " exposes no text layout")
+        found += results.size
+        results.forEach { layout ->
+            // Paragraph width is the max constraint, not the glyphs, so a short label in a wide box is not overflow.
+            val heightOver = layout.multiParagraph.height - layout.size.height
+            assertTrue(heightOver <= 1f && !layout.multiParagraph.didExceedMaxLines, tag + " overflows its height by " + heightOver)
+            val limit = layout.layoutInput.constraints.maxWidth.toFloat()
+            for (line in 0 until layout.lineCount) {
+                assertTrue(!layout.isLineEllipsized(line), tag + " ellipsizes line " + line)
+                val right = layout.getLineRight(line)
+                assertTrue(right <= limit + 1f, tag + " line " + line + " is wider than its constraint")
+            }
+        }
+    }
+    node.children.forEach { child -> found += wp4WalkText(child, tag) }
+    return found
 }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4Live(tag: String) {

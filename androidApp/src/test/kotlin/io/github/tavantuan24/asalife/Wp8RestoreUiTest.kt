@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.tavantuan24.asalife.app.AsaCorner
+import io.github.tavantuan24.asalife.fixtures.HostSqliteDriver
 import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
@@ -295,6 +296,7 @@ class HeldCatalogApplication : TestAsaLifeApplication() {
             timeEnvironment = controlledTime,
             queryContext = CatalogHold.dispatcher,
             scheduler = NoOpNudgeScheduler,
+            driver = HostSqliteDriver(),
         )
         runBlocking {
             val profile = container.profileRepository.initialize()

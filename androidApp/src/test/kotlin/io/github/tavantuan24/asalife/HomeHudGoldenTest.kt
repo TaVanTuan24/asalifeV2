@@ -56,7 +56,14 @@ class HomeHudGoldenTest {
         assertEquals("corner;tasks;", opened)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_light.png")
         show(TodayTasks(2, 5), dark = true)
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_dark.png")
+        // Hardware pixel copy of this dark frame is not stable. Software copy is, and
+        // the default comparator stays in place.
+        val previous = System.setProperty("robolectric.pixelCopyRenderMode", "software")
+        try {
+            composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_dark.png")
+        } finally {
+            if (previous == null) System.clearProperty("robolectric.pixelCopyRenderMode") else System.setProperty("robolectric.pixelCopyRenderMode", previous)
+        }
     }
 
     @Test

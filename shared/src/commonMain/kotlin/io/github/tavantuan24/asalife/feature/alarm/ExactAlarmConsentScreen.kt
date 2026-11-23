@@ -56,7 +56,7 @@ fun ExactAlarmConsentScreen(
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(AsaSpacing.md),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("editor_body_scroll").padding(AsaSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AsaSpacing.md),
         ) {
             Text(stringResource(Res.string.wp4_exact_body), style = MaterialTheme.typography.bodyLarge)
