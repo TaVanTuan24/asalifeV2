@@ -304,8 +304,6 @@ fun gitShortSha(): String {
 }
 
 tasks.withType<Test>().configureEach {
-    // A 512m worker full-GCs through this suite and then dies inside libsqliteJni.
-    maxHeapSize = "2g"
     dependsOn(extractHostSqlite)
     val sqliteDir = layout.buildDirectory.dir("host-sqlite").get().asFile.absolutePath
     systemProperty("androidx.sqlite.driver.bundled.path", sqliteDir)

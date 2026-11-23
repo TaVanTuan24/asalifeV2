@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife.di
 
 import android.content.Context
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.data.local.AsaLifeDatabase
 import io.github.tavantuan24.asalife.data.local.createAndroidDatabase
@@ -98,12 +100,14 @@ class AndroidAppContainer(
     overlayPermissionOverride: OverlayPermissionMonitor? = null,
     notificationConsentOverride: NotificationConsent? = null,
     scheduleInterpretationAvailable: Boolean = false,
+    driver: SQLiteDriver = BundledSQLiteDriver(),
 ) : Closeable {
     val database: AsaLifeDatabase = createAndroidDatabase(
         context = context,
         databaseFile = databaseFile,
         queryContext = queryContext,
         time = timeEnvironment,
+        driver = driver,
     )
     val profileRepository: ProfileRepository = RoomProfileRepository(database, timeEnvironment)
     val questRepository: QuestRepository = RoomQuestRepository(database, timeEnvironment)

@@ -91,6 +91,7 @@ open class TestAsaLifeApplication : AsaLifeApplication() {
             overlayPermissionOverride = probes?.overlay,
             notificationConsentOverride = probes?.consent,
             scheduleInterpretationAvailable = scheduleInterpretationAvailable,
+            driver = HostSqliteDriver(),
         )
         if (finishOnboarding) {
             runBlocking {
