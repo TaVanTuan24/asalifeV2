@@ -330,6 +330,9 @@ class Wp4AlarmUiTest {
             composeRule.wp4IdleUntil("save_alarm")
             if (imePx > 0) composeRule.wp4ShowIme(imePx)
             listOf("save_alarm", "time_back").forEach { composeRule.wp4Operational(it) }
+            listOf("alarm_time_dial_mode", "alarm_time_numeric_mode", "alarm_weekday_preset").forEach {
+                composeRule.wp4Operational(it)
+            }
             composeRule.wp4NoOverlap(listOf("save_alarm", "time_back"))
             if (imePx > 0) {
                 composeRule.wp4AboveIme("save_alarm", imePx)
