@@ -28,7 +28,7 @@ import javax.imageio.ImageIO;
  *   retexture  <mesh> <-|Param=value>                                 paint pose of the source render
  *   overlay    <mesh> <png> <drawOrder> <parent deformer> <reference mesh> <nx> <ny>
  *   follow     <mesh> <png> <drawOrder> <holder mesh> <nx> <ny> <x0,y0,x1,y1> <-|Param:min:drawOrder> [-|Param:v0:v1:deg]
- *              [gravity=g] [sway=Param:amp] [counter=Param:key:key...]
+ *              [gravity=g] [sway=Param:amp] [counter=Param:key:key...] [pivot=x,y]
  *              rigid prop held by a mesh (fan in a hand): bound to the holder's parameters, every keyform moves it by the
  *              best similarity of the holder's vertices inside the canvas box; the optional rule raises its draw order
  *              on keyforms where Param >= min; the optional twist turns it about the hand by up to deg (clockwise on
@@ -647,7 +647,8 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
      * Options: gravity=g counter-rotates by g x the holder's own turn (a hanging sleeve stays hanging);
      * sway=Param:amp adds a pendulum axis (keys -1, 0, 1; created if missing) swinging the lower part by amp canvas px;
      * counter=Param:keys binds Param too and also undoes gravity x the canvas turn Param gives the holder through a
-     * deformer above it (the upper-arm rotation), measured on the holder at each key.
+     * deformer above it (the upper-arm rotation), measured on the holder at each key; pivot=x,y turns about that canvas
+     * point (default pose, carried by the holder's similarity) instead of the top-quarter vertices.
      */
     private void follow(final String name, final String file, final int order, final String holderName, final int nx, final int ny,
                         final String box, final String rule, final String twist, final List<String> options,
@@ -672,11 +673,16 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         final String[] tw = twist.equals("-") ? null : twist.split(":");
         double gravity = 0;
         String swayParam = null, counterParam = null;
+        Point2 pivotCanvas = null;
         float swayAmp = 0;
         final List<Float> counterKeys = new ArrayList<>();
         for (String o : options) {
             if (o.startsWith("gravity=")) gravity = Double.parseDouble(o.substring(8));
             else if (o.startsWith("sway=")) { final String[] sw = o.substring(5).split(":"); swayParam = sw[0]; swayAmp = Float.parseFloat(sw[1]); }
+            else if (o.startsWith("pivot=")) {
+                final String[] pv = o.substring(6).split(",");
+                pivotCanvas = new Point2(Float.parseFloat(pv[0]), Float.parseFloat(pv[1]));
+            }
             else if (o.startsWith("counter=")) {
                 final String[] cw = o.substring(8).split(":");
                 counterParam = cw[0];
@@ -687,6 +693,7 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         // Screen-clockwise in canvas is clockwise in the parent's local frame unless that frame is mirrored.
         final Affine toLocal = Affine.fit(canvas, base(holder));
         final double handed = Math.signum(toLocal.a() * toLocal.e() - toLocal.b() * toLocal.d());
+        final Point2 pivot0 = pivotCanvas == null ? null : toLocal.apply(pivotCanvas);  // explicit pivot, holder-local
         final var hs = holder.authoringSnapshot();
         final List<Point2> h0 = pick(base(holder), picked);
         final Drawable d = mesh(name);
@@ -748,8 +755,11 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
                 turn += handed * Math.toRadians(Double.parseDouble(tw[3])) * smooth((want.getOrDefault(tw[0], v0) - v0) / (v1 - v0));
             }
             double cx = 0, cy = 0;
-            for (int k : top) { cx += h1.get(k).x(); cy += h1.get(k).y(); }
-            cx /= top.size(); cy /= top.size();
+            if (pivot0 != null) { final Point2 pk = s.apply(pivot0); cx = pk.x(); cy = pk.y(); }
+            else {
+                for (int k : top) { cx += h1.get(k).x(); cy += h1.get(k).y(); }
+                cx /= top.size(); cy /= top.size();
+            }
             final double ct = Math.cos(turn), st = Math.sin(turn);
             final List<Point2> moved = new ArrayList<>(p0.size());
             for (int i = 0; i < p0.size(); i++) {

@@ -162,13 +162,23 @@ def grip():
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     op = out.load()
     for x, y in best:
-        under = y - m.interp_y(sleeve_end, x)
-        if under < -1:
+        if y - m.interp_y(sleeve_end, x) >= -1:
+            op[x, y] = cp[x, y] + (fp[x, y],)
+    # The wrist goes on 10 px up under the sleeve end (which covers it at rest), darkening and fading out. With the fan
+    # raised the fist is drawn in front of the sleeve, and a wrist cut off at the sleeve line showed as a square tab.
+    wrist = {x for x, y in best if 0 <= y - m.interp_y(sleeve_end, x) <= 3}
+    for x in wrist:
+        se = int(round(m.interp_y(sleeve_end, x)))
+        p = cp[x, se + 5]
+        h, s, v = m.hsv(p)
+        if (x, se + 5) not in best or (0.075 <= h < 0.17 and s > 0.3 and v > 0.5):  # outside the wrist, or bamboo
             continue
-        a = int(fp[x, y] * max(0.0, min(1.0, (under + 2) / 3.0)))   # 2 px fade into the sleeve's dark opening
-        op[x, y] = cp[x, y] + (a,)
+        for y in range(se - 10, se + 1):
+            t = (y - (se - 10)) / 10.0
+            k = 0.72 + 0.28 * t
+            op[x, y] = (int(p[0] * k), int(p[1] * k), int(p[2] * k), int(255 * min(1.0, t * 1.25)))
     out.save(os.path.join(yk.OUT, "33_fan_grip.png"))
-    print("grip pixels", len(best), "of which handle", len(handle), "bbox", out.getbbox())
+    print("grip pixels", len(best), "of which handle", len(handle), "wrist columns", len(wrist), "bbox", out.getbbox())
 
 
 PALM_IN = os.path.join(ROOT, "_gen", "palm", "palm_v1.png")   # Codex edit of _gen/palm/palm_in.png
@@ -216,6 +226,22 @@ def palm():
         p = cp[x, row] if (x, row) in best else cp[x, top.get(x, wrist_y) + 8]
         for y in range(wrist_y - 8, top.get(x, wrist_y) + 3):  # +3: over the sleeve's contact line in the paint
             op[x, y] = p + (255,)
+    # The wrist left the sleeve pinched on the thumb side: widen it 2.5 px there at the cuff, easing back into the
+    # painted contour over 9 px (a horizontal stretch of the row's thumb-side half).
+    src = out.copy()
+    sp = src.load()
+    for y in range(wrist_y - 8, wrist_y + 10):
+        w = 2.5 * min(1.0, (wrist_y + 10 - y) / 9.0)
+        xs = [x for x in range(x0, x1) if sp[x, y][3] > 0]
+        if not xs:
+            continue
+        xl, xr = min(xs), max(xs)
+        xm = (xl + xr) / 2.0
+        for x in range(int(xm), min(x1 - 1, int(xr + w) + 2)):
+            u = xm + (x - xm) * (xr - xm) / (xr + w - xm)  # where this pixel comes from in the old row
+            i, f = int(u), u - int(u)
+            a, b = sp[i, y], sp[i + 1, y]
+            op[x, y] = tuple(int(a[c] * (1 - f) + b[c] * f) for c in range(4))
     out.putalpha(out.getchannel("A").filter(ImageFilter.GaussianBlur(0.5)))
     out.save(os.path.join(yk.OUT, "21_palm_L_front.png"))
     print("palm pixels", len(best), "bbox", out.getbbox())

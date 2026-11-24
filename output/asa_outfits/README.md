@@ -59,7 +59,7 @@ Plugin Turboism: `output/asa/tools/asa-outfit`, menu **Asa Outfit**. Plugin tác
 | `order <mesh> <n>` | đặt draw order ở mọi keyform (bước nhẹ) |
 | `retexture <mesh> <-\|Param=giá trị>` | tạo lại mesh với texture mới, ở tư thế vẽ đã ghi; chép cả vị trí, thứ tự vẽ và độ mờ của từng keyform |
 | `overlay <mesh> <png> <order> <deformer cha> <mesh tham chiếu> <nx> <ny>` | thêm lớp phủ; mesh tham chiếu phải nằm dưới đúng deformer cha |
-| `follow <mesh> <png> <order> <mesh cầm> <nx> <ny> <x0,y0,x1,y1> <-\|Param:min:order> [-\|Param:v0:v1:độ] [gravity=g] [sway=Param:biên độ] [counter=Param:khoá:...]` | mesh cứng đi theo mesh cầm (quạt, nắm tay, tamoto của yukata). Góc xoay lấy tâm ở các đỉnh nằm trong 1/4 trên của hộp: cổ tay với bàn tay, khuỷu với tay áo. `gravity` xoay ngược g lần góc xoay của mesh cầm. `sway` thêm trục con lắc (khoá −1, 0, 1; tạo tham số nếu chưa có). `counter` gắn thêm tham số của một deformer phía trên (xoay cánh tay), đo góc nó xoay mesh cầm ở từng khoá và cũng xoay ngược g lần góc đó |
+| `follow <mesh> <png> <order> <mesh cầm> <nx> <ny> <x0,y0,x1,y1> <-\|Param:min:order> [-\|Param:v0:v1:độ] [gravity=g] [sway=Param:biên độ] [counter=Param:khoá:...] [pivot=x,y]` | mesh cứng đi theo mesh cầm (quạt, nắm tay, tamoto của yukata). Góc xoay lấy tâm ở các đỉnh nằm trong 1/4 trên của hộp: cổ tay với bàn tay, khuỷu với tay áo. `gravity` xoay ngược g lần góc xoay của mesh cầm. `sway` thêm trục con lắc (khoá −1, 0, 1; tạo tham số nếu chưa có). `counter` gắn thêm tham số của một deformer phía trên (xoay cánh tay), đo góc nó xoay mesh cầm ở từng khoá và cũng xoay ngược g lần góc đó. `pivot` đặt tâm xoay tại một điểm canvas (tư thế mặc định), điểm này đi theo mesh cầm |
 | `sway <mesh> <Param> <biên độ px> <yTop>` | gắn gấu áo vào tham số con lắc (khoá −1, 0, 1) |
 | `remove <mesh>` | xoá mesh |
 | `unmark <mesh>` | bước nhẹ: cho phép `retexture` vẽ lại mesh đó lần nữa |
@@ -133,7 +133,7 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
   - **Tamoto** (mesh mới `34_tamoto_R`, `35_tamoto_L`): phần ống tay rủ, một tấm vải sau cẳng tay dài quá cổ tay.
     - Tấm vải đi theo cẳng tay, nhưng xoay ngược 0.85 lần góc xoay của tay (`gravity=0.85`), nên khi giơ tay nó vẫn rủ xuống.
     - Khi cả cánh tay dang ra (ArmL/ArmR, deformer nằm trên tay), tấm vải cũng xoay ngược 0.85 lần góc đó (`counter`). Plugin đo được ArmL 1 xoay tay −42°, ArmR 1 xoay +42°. Nhờ vậy lúc vẫy tay (ArmL 0.65) tamoto rủ thẳng dưới cánh tay, không thành ống tay loe.
-    - Mép dưới hẹp hơn giữa khoảng 10 px, mép trên luồn 8 px vào dưới khuỷu, hai góc trên bo tròn: góc vuông ló ra sau khuỷu như một cái tab khi tấm vải xoay ngược với cánh tay giơ lên. Hai nếp vải bắt đầu ở khuỷu, toả ra và nhạt dần xuống gấu.
+    - Mép dưới hẹp hơn giữa khoảng 10 px, mép trên luồn 8 px vào dưới khuỷu, hai góc trên bo tròn: góc vuông ló ra sau khuỷu như một cái tab khi tấm vải xoay ngược với cánh tay giơ lên. Hai nếp vải bắt đầu ở khuỷu, toả ra và nhạt dần xuống gấu. Góc ngoài gấu bên cầm quạt cao hơn khoảng 6 px và tròn hơn bên kia, để hai gấu không giống hệt nhau.
     - Đung đưa theo tham số mới `ParamTamotoR`/`ParamTamotoL` (±14 px, phía dưới lệch nhiều hơn). Physics có 2 nhóm mới "Sleeve R"/"Sleeve L", lấy đầu vào từ nghiêng thân X/Z, ArmR/L và ElbowR/L; trọng số ra 100%, hệ số 2.0.
       Bản đầu chép trọng số 20% của nhóm váy. Nhưng váy còn được motion điều khiển, tamoto thì không, nên vạt tay áo gần như đứng yên (tối đa 0.005). Giờ khi giơ quạt vạt trễ khoảng 0.5, khi vẫy tay khoảng 0.8.
     - Tay trái có thêm bản sao `36_tamoto_L_open` đi theo `23_sleeve_L_open`. Cần bản này vì khi PalmL ≥ 0.5 deformer cha của `05_arm_L` ẩn cả nhánh, kéo theo `35_tamoto_L`.
@@ -145,13 +145,16 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - **Chân:** chân trần đi guốc geta gỗ quai đỏ, cũng lấy từ ảnh Codex: có ngón chân, quai kẹp giữa ngón cái và ngón trỏ. Ống chân phía trên được cắt thon dần xuống mắt cá, bỏ nơ và diềm tất cũ, nên khi gấu áo đung đưa không lộ gì lồi ra.
 - **Quạt uchiwa** (mesh mới `32_uchiwa`) vẽ cá vàng, cầm ở tay trái màn hình:
   - Quạt có cùng keyform với tay (ElbowR × WristR, 21 form). Ở mỗi keyform, quạt dời theo phép đồng dạng khớp nhất với các đỉnh cổ tay của `04_arm_R`, nên luôn nằm trong tay.
-  - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 43°), để khi giơ tay thì quạt đứng cạnh mặt. Góc xoay lấy tâm ở cổ tay, không ở giữa bàn tay. Ở 50° cán quạt dựng hơn cẳng tay, trông như cổ tay bị bẻ ngược.
+  - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 43°), để khi giơ tay thì quạt đứng cạnh mặt. Ở 50° cán quạt dựng hơn cẳng tay, trông như cổ tay bị bẻ ngược.
+  - Góc xoay lấy tâm ở cổ tay ngay miệng ống tay (`pivot=243,487`). Trước đó tâm là 2 đỉnh của bàn tay cũ, thấp hơn 20 px, nên khi giơ nắm tay văng lệch khỏi miệng ống tay khoảng 14 px.
   - **Bàn tay nắm quạt** (mesh mới `33_fan_grip`): bàn tay xoè cũ của `04_arm_R` bị cắt bỏ ở miệng ống tay. Thay vào là nắm tay do Codex `gpt-6.2-sol` vẽ (`_gen/grip/`): bốn ngón cong ôm cán tre, ngón cái đè lên, cán đi xuyên qua nắm tay.
     - Mesh này vẽ trước quạt và có đúng phép dời của quạt, nên ngón tay luôn nằm trước cán và tay với quạt đi cùng một khối.
     - Bản v2 (`grip/grip_v2.png`, Codex vẽ lại từ v1): mỗi ngón một dáng, ngón út nhỏ hơn, nếp đốt ngón dài ngắn khác nhau, có bóng nơi cán ló ra dưới ngón út.
     - `yukata_from_gen.py` giữ da, nét vẽ và đoạn cán tre nằm trong và ngay trên nắm tay (nếu bỏ đoạn cán này thì nắm tay bị thủng lỗ); phần cán dưới nắm tay, tay áo và nền bị bỏ, cán đó là của mesh quạt nằm sau.
+    - Cổ tay được kéo dài 10 px vào trong ống tay, tối dần và mờ dần. Lúc tay buông, phần này nằm khuất sau tay áo. Khi giơ, nắm tay vẽ trước tay áo nên chỗ đó đọc như cổ tay đi vào trong ống tay, không còn mép cắt thẳng.
+    - 3 px dưới đường miệng ống tay của `04_arm_R` từng còn da cổ tay của bàn tay v10. Lúc giơ quạt, chỗ đó thành một viền hồng; giờ được tô màu lót tối của ống tay.
   - Thứ tự vẽ: chân 496, áo dài 497, tamoto 498, quạt 499 (504 khi giơ), nắm tay 500 (505 khi giơ), cổ áo 502.
-- **Bàn tay vẫy** (`21_palm_L_front`, hiện khi PalmL ≥ 0.5): Codex vẽ lại (`_gen/palm/`). Các ngón thả lỏng và khép lại gần nhau, ngón út ngắn hơn, kẽ ngón cái bo tròn. Cổ tay được kéo dài 8 px vào dưới miệng ống tay, để khi ống tay xê dịch lúc vẫy thì chỗ nối không lộ.
+- **Bàn tay vẫy** (`21_palm_L_front`, hiện khi PalmL ≥ 0.5): Codex vẽ lại (`_gen/palm/`). Các ngón thả lỏng và khép lại gần nhau, ngón út ngắn hơn, kẽ ngón cái bo tròn. Cổ tay được kéo dài 8 px vào dưới miệng ống tay, để khi ống tay xê dịch lúc vẫy thì chỗ nối không lộ. Cổ tay rộng thêm 2.5 px ở phía ngón cái ngay miệng ống tay, rồi trở về nét vẽ gốc trong 9 px.
 
 **Tham khảo tay của model Live2D khác:**
 - Tay cầm đồ là một part riêng: ngón tay vẽ trước món đồ, lòng bàn tay sau món đồ, cả hai cùng đi theo cổ tay (Moleworks *Live2D Advanced Hand Rig*, itch.io; note.com/hino36).
@@ -175,14 +178,14 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 
 | Hạng mục | Kết quả |
 |---|---|
-| Rig khi thay texture (dựng lại sạch từ `asa_hair_v10/asa.cmo3`, 9 lần) | 0.0000 px mọi lần; độ mờ từng keyform được chép (05: 42 keyform, 22: 2, bàn tay vẫy 21: 2) |
+| Rig khi thay texture (dựng lại sạch từ `asa_hair_v10/asa.cmo3`, rồi làm lại các mesh đã sửa) | 0.0000 px mọi lần; độ mờ từng keyform được chép (05: 42 keyform, 22: 2, bàn tay vẫy 21: 2) |
 | Clipping mask trỏ tới mesh đã xoá | 0 |
-| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; nắm tay và quạt theo cổ tay; tamoto hiện cả khi PalmL 1 (mesh sao `36_tamoto_L_open`); không hở giữa obi và áo dài khi nghiêng thân Z −10° |
+| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; nắm tay và quạt theo cổ tay; tamoto hiện cả khi PalmL 1 (mesh sao `36_tamoto_L_open`); không hở giữa obi và áo dài khi nghiêng thân Z −10°; so với bản trước, chỉ khác ở miệng ống tay (thứ tự chồng lớp giữ nguyên) |
 | Gấu áo ở `ParamSkirt` ±1, có và không có chuyển trọng tâm | gấu loe sang hai bên, không lộ phần chân cũ |
-| `validate_package.py` (moc3 export 2026/11/24 18:47:44) | 0 lỗi, 0 cảnh báo; physics có 9 nhóm, gồm "Sleeve R"/"Sleeve L" |
+| `validate_package.py` (moc3 export 2026/11/25 00:50:17) | 0 lỗi, 0 cảnh báo; physics có 9 nhóm, gồm "Sleeve R"/"Sleeve L" |
 | 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau lượt chau chuốt; đã xem: tamoto đung đưa theo nhịp phe phẩy và vẫy tay, rủ thẳng dưới cánh tay vẫy |
 | Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
-| Cubism Viewer 5.3.04 (moc3 18:47:44, physics bật) | Idle 2: nắm tay cầm quạt phe phẩy cạnh mặt, tamoto rủ dưới cẳng tay; Wave: bàn tay vẫy mới đổi góc theo nhịp, tamoto rủ dưới cánh tay vẫy, tay kia nắm quạt ở hông |
+| Cubism Viewer 5.3.04 (moc3 2026/11/25 00:50:17, physics bật) | Idle 2: nắm tay cầm quạt phe phẩy cạnh mặt, cổ tay nằm trong miệng ống tay, tamoto rủ dưới cẳng tay; Wave: bàn tay vẫy đổi góc theo nhịp, tamoto rủ dưới cánh tay vẫy |
 
 **Xem trong Viewer:** tắt **Animation → Automatic Eye-Blinking**. Nếu để bật, Viewer luôn chớp mắt tự động và ghi đè cảnh nhắm mắt lúc cúi chào. App không gặp lỗi này: `CubismEyeBlinkUpdater` trong `AsaLive2DModel.java` chỉ chớp mắt tự động khi không có motion nào chạy.
 
@@ -213,7 +216,7 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 **Codex đánh giá lượt chau chuốt** (`_gen/review3/`): các điểm trên đều đã sửa. Còn 2 điểm mức "visible", đã sửa tiếp:
 - góc trên của tamoto ló thành cái tab sau khuỷu khi giơ hoặc vẫy tay → bo tròn hai góc trên;
 - các khung vẫy tay có góc bàn tay gần như giống nhau → cổ tay vẫy mạnh hơn, cẳng tay nhún theo.
-Các điểm "minor" chưa làm: chỗ cổ tay nắm quạt vào miệng ống tay hơi gãy khi giơ, hai gấu tamoto gần bằng nhau, cổ tay bàn tay vẫy vào ống tay hơi gắt.
+**Codex đánh giá lần 4** (`_gen/review4/`): ba điểm "minor" ở trên đã sửa xong (tâm xoay nắm tay, gấu tamoto lệch nhau, cổ tay bàn tay vẫy). Codex chỉ ra thêm một viền hồng ở miệng ống tay khi giơ quạt; đó là da cổ tay v10 còn sót, đã tô thành lớp lót.
 
 **Ảnh Codex** (`_gen/`):
 - Đầu vào: `yukata_neutral_in.png` (render neutral trên nền #B4E6B4, bù thành 864×1296). Yêu cầu: `prompt_robe_feet_v1.txt`. Kết quả: `robe_feet_v1.png` (1024×1536).
@@ -237,6 +240,7 @@ Các điểm "minor" chưa làm: chỗ cổ tay nắm quạt vào miệng ống 
 1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`, rồi `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png` thay áo dài và bàn chân bằng bản từ ảnh Codex, cắt nắm tay `33_fan_grip` và bàn tay vẫy `21_palm_L_front`.
 2. Chép `asa_hair_v10/asa.cmo3` thành `yukata/asa.cmo3`, rồi chạy các bước 1–8 ở trên với bộ `yukata`. Mỗi lần lưu mất khoảng 20 giây: chờ lưu xong rồi mới chạy bước tiếp, nếu không lệnh bị bỏ qua.
    Để làm lại chỉ vài mesh `follow` mà không dựng lại từ đầu, dùng một `outfit.tsv` tạm chỉ gồm các bước `remove` cho những mesh đó. Chạy xong thì trả lại file thật để bước `follow` tạo lại chúng. Sau đó chạy một file tạm gồm `prune` và `pack`: prune, lưu (khi Cubism hỏi xoá ảnh nguồn không dùng thì chọn No), khởi động lại, rồi pack. Bản hiện tại làm lại 3 tamoto theo cách này.
+   Mesh tạo sau sẽ nằm sau các mesh cùng thứ tự vẽ. Nếu làm lại một mesh `retexture` ở tầng 500 (ví dụ `04_arm_R`), phải làm lại cả các mesh cùng tầng vốn nằm sau nó, theo đúng thứ tự cũ (`06`, `22`, `23`, rồi `33_fan_grip`). Nếu không, thân áo sẽ đè lên tay áo và nắm tay sẽ đè lên miệng ống tay.
 3. `py _tools/build_motion_yukata.py` ghi 11 motion và fade vào `yukata/export`.
 4. `py _tools/yukata_qa.py frames`.
 5. Chạy **4 Render QA frames** cho tới hết. Mỗi lần 150 khung; giữa các lần phải khởi động lại Cubism vì `renderPixels` rò bộ nhớ.
