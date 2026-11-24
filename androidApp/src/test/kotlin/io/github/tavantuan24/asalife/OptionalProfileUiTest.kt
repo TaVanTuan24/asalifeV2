@@ -25,6 +25,7 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
+import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.fixtures.clickWhenReady
 import java.util.concurrent.TimeUnit
@@ -43,6 +44,10 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = FreshInstallApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class OptionalProfileUiTest {
+    /** Outer rule: scale is 0 before MainActivity composes the character. */
+    @get:Rule(order = -100)
+    val pausedMotion = PausedCharacterMotion()
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 

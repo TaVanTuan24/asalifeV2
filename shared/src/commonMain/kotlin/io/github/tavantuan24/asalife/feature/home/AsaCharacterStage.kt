@@ -49,7 +49,6 @@ import io.github.tavantuan24.asalife.resources.asa_eating_description
 import io.github.tavantuan24.asalife.resources.asa_tap_action
 import kotlin.coroutines.coroutineContext
 import kotlin.time.TimeSource
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -244,8 +243,12 @@ private fun rememberAsaMotion(
                     elapsedMs = 0.0
                     continue
                 }
-                val waited = TimeSource.Monotonic.markNow()
+                val requested = TimeSource.Monotonic.markNow()
+                var queuedNanos = -1L
                 withInfiniteAnimationFrameNanos { now ->
+                    // Queue time only. A slow callback must not look like a real vsync,
+                    // or the idle gap below is skipped and Robolectric never returns.
+                    if (queuedNanos < 0L) queuedNanos = requested.elapsedNow().inWholeNanoseconds
                     if (!ownsFrame()) return@withInfiniteAnimationFrameNanos
                     if (lastNanos == 0L) {
                         lastNanos = now
@@ -261,7 +264,7 @@ private fun rememberAsaMotion(
                 }
                 // An overdue vsync runs this frame immediately. Without a gap,
                 // Robolectric's unbounded idle never returns.
-                if (waited.elapsedNow() < 8.milliseconds) delay(16)
+                if (queuedNanos < 8_000_000L) delay(16)
             }
         }
     }
