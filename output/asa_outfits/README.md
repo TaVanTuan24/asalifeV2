@@ -152,6 +152,9 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 | `validate_package.py` | 0 lỗi, 0 cảnh báo |
 | 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | đã xem |
 | Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
+| Cubism Viewer 5.3.04 (moc3 export 2026/11/24 08:28:53, physics bật) | Idle 2, Greeting, Happy, Shy chạy đúng: phe phẩy quạt, ngắm pháo hoa, cúi chào nhắm mắt, nép bên quạt |
+
+**Xem trong Viewer:** tắt **Animation → Automatic Eye-Blinking**. Nếu để bật, Viewer luôn chớp mắt tự động và ghi đè cảnh nhắm mắt lúc cúi chào. App không gặp lỗi này: `CubismEyeBlinkUpdater` trong `AsaLive2DModel.java` chỉ chớp mắt tự động khi không có motion nào chạy.
 
 **Giới hạn:**
 - Rig không đưa được tay ra trước thân, nên không có dáng hai tay chắp trước bụng. Dáng đứng đặc biệt đến từ áo dài, quạt và motion.
@@ -161,7 +164,7 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - `validate-motion-v10.py` báo 5 lỗi:
   - 4 lỗi là giới hạn v10 bị vượt có chủ ý: BodyAngleY −9 cho ojigi, ArmR tới −0.3 để quạt lên cạnh mặt.
   - Lỗi thứ 5: ngọn tóc ở `idle_01` trễ 0.07 s, chưa đạt 0.2 s, vì idle này chậm hơn v10. Lúc chạy thật, tóc do physics điều khiển.
-- Chưa mở trong Cubism Viewer; khung QA dùng bản port physics của v10.
+- Trong Viewer chưa xem Idle 1, Wave, TapBody, Nod, LookLeft/Right. Các clip này chỉ được kiểm tra qua khung QA render trong Editor, với physics từ bản port của v10.
 
 **Dựng lại yukata:**
 1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`.
