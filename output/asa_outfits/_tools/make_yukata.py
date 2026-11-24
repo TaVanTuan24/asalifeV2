@@ -41,15 +41,27 @@ WHITE = dict(fill=(253, 247, 249), edge=(200, 166, 184), centre=(234, 128, 158))
 CREAM = (246, 236, 222)
 
 # ---------------------------------------------------------------- geometry (canvas px, v10 neutral pose)
-OBI_TOP, OBI_BOT = 352, 436  # on the centre line; the edges rise a little toward the sides (seen from slightly above)
+OBI_TOP, OBI_BOT = 390, 474  # on the natural waist (centre line); the edges rise a little toward the sides
+OBI_L = [(335, 380), (331, 482)]  # straight sides at the waist: the obi must not follow the old cardigan's flare
+OBI_R = [(514, 380), (522, 482)]
 
 
 def obi_y(yc, x):
     return yc - 4.0 * ((x - CX) / 100.0) ** 2
 
 
+def obi_poly():
+    """Soft mask of the obi: curved top/bottom edges, straight sides, slightly rounded lower corners."""
+    xl0, xr0 = x_at(OBI_L, OBI_TOP), x_at(OBI_R, OBI_TOP)
+    xl1, xr1 = x_at(OBI_L, OBI_BOT), x_at(OBI_R, OBI_BOT)
+    top = [(x, obi_y(OBI_TOP, x)) for x in range(int(xl0), int(xr0) + 1, 4)]
+    bot = [(x, obi_y(OBI_BOT, x)) for x in range(int(xr1) - 4, int(xl1) + 4, -4)]
+    return m.poly_mask([top + [(xr0, obi_y(OBI_TOP, xr0)), (xr1, obi_y(OBI_BOT, xr1) - 4)] + bot
+                        + [(xl1, obi_y(OBI_BOT, xl1) - 4)]], blur=0.6)
+
+
 # Collar bands, V side edge. Top band = wearer's left panel, on top; under band slips under it at the crossing.
-TOP_IN = [(451, 204), (449, 222), (441, 246), (431, 270), (420, 296), (410, 322), (402, 350), (398, 368)]
+TOP_IN = [(451, 204), (449, 222), (441, 246), (431, 270), (420, 296), (410, 322), (402, 350), (398, 368), (395, 384), (392, 402)]
 TOP_OUT = [(x + 14, y) for x, y in TOP_IN]
 UNDER_IN = [(407, 204), (409, 222), (417, 246), (427, 270)]
 UNDER_OUT = [(x - 14, y) for x, y in UNDER_IN]
@@ -185,7 +197,8 @@ def torso(pat):
     out = m.load(path)
     alpha = out.getchannel("A")
     # The old cardigan facings leave faint vertical folds near the centre: soften them under the collar area.
-    soft = m.poly_mask([[(372, 230), (486, 230), (486, 372), (372, 372)]], blur=8)
+    # (the lower obi leaves more of the chest open, down to its top edge)
+    soft = m.poly_mask([[(356, 230), (502, 230), (506, OBI_TOP + 8), (352, OBI_TOP + 8)]], blur=8)
     blurred = out.filter(ImageFilter.GaussianBlur(3.5))
     out = Image.composite(blurred, out, soft)
     out.putalpha(alpha)
@@ -212,8 +225,8 @@ def torso(pat):
 
     # Obi: hanhaba folded so a deep-rose strip of the reverse shows on top, gold line, tatewaku waves on the pink,
     # round shading toward the sides, cord and obidome.
-    obi_mask = mo.mul(alpha, m.poly_mask([[(x, obi_y(OBI_TOP, x)) for x in range(0, W + 1, 8)]
-                                          + [(x, obi_y(OBI_BOT, x)) for x in range(W, -1, -8)]]))
+    obi_shape = obi_poly()
+    obi_mask = mo.mul(alpha, obi_shape)
     rev_h = 15
     obi = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     op, mp = obi.load(), obi_mask.load()
@@ -246,7 +259,7 @@ def torso(pat):
     m.stroke(obi, [(x, obi_y(OBI_BOT - 4, x)) for x in range(320, 540, 6)], 1.0, CREAM, alpha=120, clip=obi_mask)
     for yy in (OBI_TOP, OBI_BOT):
         m.stroke(obi, [(x, obi_y(yy, x)) for x in range(320, 540, 6)], 1.4, OBI_REV[0], alpha=230, clip=obi_mask)
-    cord_y = 398
+    cord_y = OBI_TOP + 46
     cord = [(x, obi_y(cord_y, x)) for x in range(320, 540, 4)]
     m.stroke(obi, [(x, y + 1.5) for x, y in cord], 6.0, (60, 20, 40), alpha=90, clip=obi_mask)   # shadow
     m.stroke(obi, cord, 5.0, (176, 44, 84), clip=obi_mask)
@@ -266,9 +279,11 @@ def torso(pat):
     out.alpha_composite(obi)
 
     # Nothing of the old cardigan below the obi; a soft obi shadow falls on the robe there.
-    keep = mo.mul(alpha, m.poly_mask([[(0, 0), (W, 0)] + [(x, obi_y(OBI_BOT, x) + 1) for x in range(W, -1, -8)]]))
-    shadow_band = m.poly_mask([[(x, obi_y(OBI_BOT, x)) for x in range(0, W + 1, 8)]
-                               + [(x, obi_y(OBI_BOT, x) + 8) for x in range(W, -1, -8)]])
+    above = m.poly_mask([[(0, 0), (W, 0)] + [(x, obi_y(OBI_TOP + 6, x)) for x in range(W, -1, -8)]])
+    keep = mo.mul(alpha, ImageChops.lighter(above, obi_shape))
+    xl, xr = OBI_L[1][0] + 4, OBI_R[1][0] - 4
+    shadow_band = m.poly_mask([[(x, obi_y(OBI_BOT, x)) for x in range(xl, xr + 1, 4)]
+                               + [(x, obi_y(OBI_BOT, x) + 8) for x in range(xr, xl - 1, -4)]], blur=1.5)
     sb = shadow_band.load()
     fade = Image.new("L", (W, H), 0)
     fp = fade.load()
@@ -299,10 +314,12 @@ def is_knit(p):  # the old rose cuff, including its rim below the cuff line
     return p[3] > 30 and (h > 0.9 or h < 0.012) and s > 0.22
 
 
-def wrist(out, src, alpha, above, top_line):
+def wrist(out, src, alpha, above, top_line, target=None):
     """Replaces the ribbed cuff (everything of the arm below the sleeve line) by bare wrist. The wrist runs from the
     sleeve end down to where the hand's skin starts in the source, as wide as the hand there (a little wider under
-    the sleeve), shadowed just under the sleeve; leftover knit (the cuff rim) becomes transparent."""
+    the sleeve), shadowed just under the sleeve; leftover knit (the cuff rim) becomes transparent.
+    target (centre x, width, y_end): where a separate hand mesh takes over (open palm). The wrist then tapers onto that
+    hand's wrist and fades out over its last 10 px, so neither a square end nor a step shows over the palm."""
     below = mo.sub(alpha, above)
     sp, op, bp, ab, alp = src.load(), out.load(), below.load(), above.load(), alpha.load()
     x0, y0, x1, y1 = below.getbbox()
@@ -329,6 +346,10 @@ def wrist(out, src, alpha, above, top_line):
     top_row = [x for x in range(x0, x1) if bp[x, y_t] > 128] or [int(c_h)]
     c_t = (top_row[0] + top_row[-1]) / 2.0
     y_end = y_h + 5
+    fade_from = None
+    if target:
+        c_h, w_h, y_end = target
+        fade_from = y_end - 10
     for y in range(y0, y1):
         for x in range(x0, x1):
             k = alp[x, y]
@@ -358,7 +379,28 @@ def wrist(out, src, alpha, above, top_line):
                 q = sp[x, y]
                 f = (y - y_h) / 5.0
                 r, g, b = (int(r + (q[0] - r) * f), int(g + (q[1] - g) * f), int(b + (q[2] - b) * f))
+            if fade_from is not None and y > fade_from:
+                cov *= max(0.0, (y_end - y) / float(y_end - fade_from))
             op[x, y] = (r, g, b, int(255 * cov * k / 255))
+
+
+def palm_wrist():
+    """(centre x, width, y_end) of the open palm's wrist where it leaves the v10 cuff (before_palm.png, PalmL=1):
+    the first row under the cuff with an 18 px run of skin in the wrist columns; the sleeve's wrist overlaps it 10 px."""
+    im = m.load(os.path.join(SRC, "before_palm.png"))
+    p = im.load()
+    for y in range(480, 560):
+        run, best = [], []
+        for x in range(555, 606):
+            if is_skin(p[x, y]):
+                run.append(x)
+            else:
+                best, run = max(best, run, key=len), []
+        best = max(best, run, key=len)
+        if len(best) >= 18:
+            ref = [x for x in range(555, 606) if is_skin(p[x, y + 2])]
+            return ((ref[0] + ref[-1]) / 2.0, ref[-1] - ref[0] + 2.0, y + 10)
+    raise ValueError("palm wrist not found")
 
 
 def arms(pat):
@@ -376,7 +418,8 @@ def arms(pat):
         # Wide sleeve end: a sliver of the dark inside along the edge, a lit rim above it, bare wrist below.
         m.stroke(out, [(x, y - 1.8) for x, y in cfg["top"]], 3.2, YK_IN[0], alpha=230, clip=sleeve)
         m.stroke(out, [(x, y - 4.2) for x, y in cfg["top"]], 1.2, YK[2], alpha=150, clip=sleeve)
-        wrist(out, m.load(os.path.join(SRC, "src_%s.png" % name)), alpha, above(cfg["top"]), cfg["top"])
+        wrist(out, m.load(os.path.join(SRC, "src_%s.png" % name)), alpha, above(cfg["top"]), cfg["top"],
+              palm_wrist() if name in ("22_cuff_L_join", "23_sleeve_L_open") else None)
         out.save(path)
     path = os.path.join(OUT, "26_shoulder_fill.png")
     out = m.load(path)

@@ -35,6 +35,8 @@ import javax.imageio.ImageIO;
  *   sway       <mesh> <param> <amp px> <yTop>                         hem swing on a pendulum parameter (keys -1, 0, 1)
  *   remove     <mesh>
  *   unmark     <mesh>                                                 light: lets a later retexture repaint it again
+ *   prune                                                             remove placed images no mesh uses (save, restart)
+ *   pack                                                              give unplaced images an atlas slot (repack if full)
  */
 public final class AsaOutfitPlugin implements TurboismPlugin {
     private PluginContext ctx;
@@ -208,11 +210,50 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
     private void applyAtlas(final List<TextureAtlasPlacement> placements) {
         final var snap = layout();
         final var current = snap.currentPlan();
+        // The plan must place every issued texture exactly once. Images of meshes removed earlier stop being issued,
+        // so their old slots go; an issued texture without a slot gets one.
+        final Map<String, TextureAtlasPlacement> byId = new LinkedHashMap<>();
+        final Set<String> issued = new HashSet<>();
+        for (var item : snap.items()) issued.add(item.textureId());
+        for (var p : placements) if (issued.contains(p.textureId())) byId.put(p.textureId(), p);
+        final int stale = placements.size() - byId.size();
+        placements.clear();
+        placements.addAll(byId.values());
+        try {
+            for (var item : snap.items()) {
+                if (!byId.containsKey(item.textureId())) {
+                    placements.add(freeSlot(placements, item.textureId(), item.width(), item.height()));
+                    log.add("ATLAS slot for unplaced " + item.textureId());
+                }
+            }
+        } catch (IllegalStateException full) {
+            // The page is fragmented by the old images every retexture keeps: lay every item out again, tallest first.
+            placements.clear();
+            placements.addAll(repack(snap.items(), current.pageWidth(), current.pageHeight()));
+            log.add("ATLAS repacked all " + placements.size() + " items (" + full.getMessage() + ")");
+        }
+        if (stale > 0) log.add("ATLAS dropped " + stale + " stale slot(s)");
         final var plan = TextureAtlasLayoutPlan.currentPage(current.pageWidth(), current.pageHeight(), placements, current.scale());
         final var result = ctx.cubism().textureAtlasLayouts().apply(snap.target(), plan);
         log.add("ATLAS apply " + result + " placements=" + placements.size());
         if (result.status().isEmpty()) throw new IllegalStateException("atlas apply failed: " + result);
         model.update();
+    }
+
+    /** Shelf packing of all items on page 0, tallest first, 6 px apart. */
+    private static List<TextureAtlasPlacement> repack(final List<TextureAtlasLayoutItem> items, final int pageW, final int pageH) {
+        final List<TextureAtlasLayoutItem> order = new ArrayList<>(items);
+        order.sort((a, b) -> Integer.compare(b.height(), a.height()));
+        final List<TextureAtlasPlacement> out = new ArrayList<>();
+        int x = 6, y = 6, shelf = 0;
+        for (var it : order) {
+            if (x + it.width() + 6 > pageW) { x = 6; y += shelf + 6; shelf = 0; }
+            if (y + it.height() + 6 > pageH) throw new IllegalStateException("atlas page too small even after repacking");
+            out.add(new TextureAtlasPlacement(it.textureId(), 0, x, y, it.width(), it.height(), false));
+            x += it.width() + 6;
+            shelf = Math.max(shelf, it.height());
+        }
+        return out;
     }
 
     private TextureAtlasPlacement freeSlot(final List<TextureAtlasPlacement> used, final String id, final int w, final int h) {
@@ -297,6 +338,22 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
                 case "unmark" -> {
                     if (DONE.equals(mesh(f[1]).userData())) { mesh(f[1]).setUserData(""); log.add("UNMARKED " + f[1]); }
                 }
+                case "prune" -> {
+                    // Images of replaced or removed meshes keep their atlas slots until removed. Removing a model image
+                    // drops Turboism's atlas snapshot for the session: save, restart Cubism, then run "pack".
+                    if (pruneImages() == 0) continue;
+                    log.add("NEXT save, restart Cubism, then continue after: " + line);
+                    return;
+                }
+                case "pack" -> {
+                    final Set<String> placed = new HashSet<>();
+                    for (var p : layout().currentPlan().placements()) placed.add(p.textureId());
+                    if (layout().items().stream().allMatch(i -> placed.contains(i.textureId()))
+                        && placements.size() == layout().items().size()) continue;
+                    applyAtlas(placements);
+                    log.add("NEXT run continues after: " + line);
+                    return;
+                }
                 case "remove" -> {
                     if (optionalMesh(f[1]).isEmpty()) continue;
                     model.drawables().remove(mesh(f[1]));
@@ -310,6 +367,31 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         }
         model.setName("Asa outfit " + outfit());
         log.add("DONE outfit " + outfit() + " applied");
+    }
+
+    /**
+     * Removes model images that hold an atlas slot but that no art mesh samples (left by replaced or removed meshes).
+     * Images without a slot are never touched: a mesh created in a run whose atlas apply failed is bound to one, and
+     * texture relations only report bindings for placed images.
+     */
+    private int pruneImages() {
+        final Set<String> used = new HashSet<>();
+        for (var x : model.textures().relations().artMeshInputs()) {
+            for (var in : x.inputs()) in.modelImageId().ifPresent(id -> used.add(id.value()));
+        }
+        final Set<String> placed = new HashSet<>();
+        for (var p : layout().currentPlan().placements()) placed.add(p.textureId());
+        final List<String> doomed = new ArrayList<>();
+        for (var item : layout().items()) {
+            if (!used.contains(item.textureId()) && placed.contains(item.textureId())) {
+                doomed.add(item.textureId());
+                log.add("PRUNE image " + item.textureId() + " " + item.width() + "x" + item.height());
+            }
+        }
+        for (String id : doomed) model.textures().removeModelImage(new ModelImageId(id));
+        model.update();
+        log.add("PRUNE removed " + doomed.size() + " images (" + used.size() + " bound)");
+        return doomed.size();
     }
 
     private void pose(final String[] pose) {

@@ -9,6 +9,7 @@ back to that size and aligned on the parts the edit had to leave alone (face and
   02_legs_socks_shoes.png   the painted feet and geta pasted under the hem, kept inside the old leg mesh coverage
 Run make_yukata.py first (it writes every other asset and the trimmed legs this script builds on).
 """
+import math
 import os
 import sys
 
@@ -68,6 +69,44 @@ def is_navy(p):
     return b > r + 8 and lum(p) < 150
 
 
+FOLD_H = 32  # ohashori: the robe's tuck folded down over the waist under the obi
+
+
+def fold_y(x):
+    """Slightly uneven lower edge of the ohashori."""
+    return OBI_BOT + FOLD_H + 1.8 * math.sin(x / 23.0) + 1.0 * math.sin(x / 9.0 + 1.0)
+
+
+def ohashori(robe):
+    """A second layer of the same cotton just under the obi: its pattern is offset from the robe below (it is a
+    separate fold), shaded darker under the obi and lighter on the rolled edge, with a dark edge line and a soft
+    contact shadow on the skirt below. It lives on the robe texture, so it moves with the robe."""
+    src = robe.copy()
+    sp, rp = src.load(), robe.load()
+    x0, _, x1, _ = robe.getchannel("A").getbbox()
+    for x in range(x0, x1):
+        yb = fold_y(x)
+        for y in range(OBI_BOT - 6, int(yb) + 1):
+            if not rp[x, y][3]:
+                continue
+            q = sp[min(x1 - 1, x + 6), min(H - 1, y + 15)]
+            if not q[3]:
+                q = rp[x, y]
+            t = (y - (OBI_BOT - 6)) / max(1.0, yb - (OBI_BOT - 6))
+            f = 0.72 + 0.26 * t + 0.22 * math.exp(-((yb - y) / 3.0) ** 2)  # obi shadow -> rolled lit edge
+            rp[x, y] = tuple(min(255, int(c * f)) for c in q[:3]) + (rp[x, y][3],)
+        for d in range(1, 8):  # contact shadow under the fold
+            y = int(yb) + d
+            if y < H and rp[x, y][3]:
+                k = 1.0 - 0.45 * (1 - d / 8.0) ** 1.4
+                p = rp[x, y]
+                rp[x, y] = (int(p[0] * k), int(p[1] * k), int(p[2] * k), p[3])
+    clip = robe.getchannel("A")
+    edge = [(x, fold_y(x)) for x in range(x0, x1, 3)]
+    m.stroke(robe, edge, 2.0, yk.YK[0], alpha=255, clip=clip)
+    m.stroke(robe, [(x, y - 2.4) for x, y in edge], 1.4, yk.YK[2], alpha=150, clip=clip)
+
+
 def main(path):
     ref = Image.open(IN).convert("RGB").crop((0, 0, W, H))
     gen = Image.open(path).convert("RGB")
@@ -107,6 +146,7 @@ def main(path):
     # Trim stray background-coloured fringe and soften the hem edge by a pixel.
     ra = robe.getchannel("A").filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
     robe.putalpha(ImageChops.multiply(robe.getchannel("A"), ra.point(lambda v: 255 if v > 0 else 0)))
+    ohashori(robe)
     robe.save(os.path.join(yk.OUT, "31_yukata_robe.png"))
 
     # Feet: figure pixels under the hem that are not robe, pasted into the trimmed legs texture.

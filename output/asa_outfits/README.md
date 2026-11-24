@@ -63,6 +63,10 @@ Plugin Turboism: `output/asa/tools/asa-outfit`, menu **Asa Outfit**. Plugin tác
 | `sway <mesh> <Param> <biên độ px> <yTop>` | gắn gấu áo vào tham số con lắc (khoá −1, 0, 1) |
 | `remove <mesh>` | xoá mesh |
 | `unmark <mesh>` | bước nhẹ: cho phép `retexture` vẽ lại mesh đó lần nữa |
+| `prune` | xoá model image đã có chỗ trên atlas mà không mesh nào dùng (ảnh của mesh đã thay hoặc xoá). Sau đó lưu (khi Cubism hỏi xoá ảnh nguồn không dùng, chọn **No**), rồi khởi động lại Cubism |
+| `pack` | đặt chỗ trên atlas cho ảnh chưa có chỗ; nếu trang đầy thì xếp lại toàn bộ |
+
+Mỗi lần áp atlas, plugin đối chiếu với danh sách texture đang được cấp: bỏ chỗ của ảnh đã thôi cấp, thêm chỗ cho ảnh còn thiếu.
 
 Mỗi lần chạy action chỉ làm một bước nặng. Chạy nhiều bước liền thì Editor kẹt "Texture Loading".
 
@@ -121,7 +125,11 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - **Vải:** navy chàm, hoa anh đào hồng và trắng trôi trên dòng nước (ryusui). Hoạ tiết là một lớp chung trong không gian canvas, nên hoa liền mạch giữa tay áo, thân và áo dài, và không nhảy khi mesh tay xoè (`23_sleeve_L_open`) thay vào.
 - **Cổ áo:** bắt chéo trái đè phải, đúng kiểu mặc người sống: nét dài chữ "y" đi từ vai bên phải màn hình xuống bên trái. Có viền cổ trong màu kem và khoảng da chữ V nối liền màu với cổ.
 - **Obi:** hồng, gấp để lộ mặt trái đỏ hồng ở mép trên, viền chỉ vàng, hoạ tiết sóng tatewaku, dây obijime và trâm obidome hình hoa anh đào.
+  - Nằm ở eo, y 390–474, hai cạnh thẳng, không loe theo dáng cardigan cũ.
+  - Dưới obi có nếp gấp ohashori cao 32 px, mép hơi lượn, có bóng đổ xuống vạt áo. Nếp này vẽ trên texture áo dài nên đi theo áo dài.
+  - Hạ obi và thêm ohashori làm phần thân áo dài ra, đoạn áo dài liền một mạch bắt đầu thấp hơn khoảng 70 px; bản đầu thân trông ngắn, chân trông quá dài.
 - **Tay áo:** bỏ bo len; cổ tay trần nối từ mép tay áo xuống bàn tay, mép tay áo có lớp trong tối như ống tay rộng.
+  - Ở tư thế xoè tay, bàn tay là mesh riêng (`21_palm_L_front`). Cổ tay trên `22_cuff_L_join` và `23_sleeve_L_open` thon về đúng tâm và độ rộng cổ tay của bàn tay (đo trên render v10), chồng 10 px và mờ dần, nên không còn bậc gãy.
 - **Áo dài tới mắt cá** (mesh mới `31_yukata_robe`, dưới Lower Body Warp):
   - Texture lấy từ ảnh Codex `gpt-6.2-sol` vẽ lại trên render neutral (`_gen/`; xem mục Ảnh Codex bên dưới): nếp vải mềm, vải thu dần về gấu, hoa uốn theo nếp, gợi đầu gối, gấu có độ cong.
   - Gấu áo đung đưa theo `ParamSkirt`, biên độ 12 px. Phần dưới trễ theo đường cong, phía văng ra loe rộng hơn (bước `sway` của plugin).
@@ -137,7 +145,7 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 | Nhóm | Hành động |
 |---|---|
 | Idle (`idle_01`) | đứng duyên dáng, đầu hơi nghiêng; quạt lủng lẳng đung đưa theo thân |
-| Idle (`idle_02`) | giơ quạt phe phẩy (tóc mái bay theo gió quạt), rồi ngước nhìn pháo hoa, mắt mở to và cười |
+| Idle (`idle_02`) | giơ quạt phe phẩy (tóc mái bay theo gió quạt), rồi ngước nhìn pháo hoa, mắt mở to và cười. Cẳng tay dựng hẳn (ElbowR ~0.96, ArmR −0.26), cổ tay giữ +0.3 để bàn tay thẳng hàng với cẳng tay; phe phẩy từ khuỷu (ElbowR 0.9↔1.0, nhịp 0.6 s), cổ tay chỉ lệch ±0.1 và đi sau khuỷu 70 ms |
 | Greeting | cúi chào ojigi nhắm mắt, đứng lên cười, vẫy quạt hai cái |
 | Wave | vẫy tay nhẹ nhàng, tay cầm quạt khép vào eo |
 | Happy | phe phẩy quạt nhanh, cười tít mắt, nhún nhẹ |
@@ -153,8 +161,8 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 | Clipping mask trỏ tới mesh đã xoá | 0 |
 | 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; quạt theo tay; không hở giữa obi và áo dài khi nghiêng thân Z −10° |
 | Gấu áo ở `ParamSkirt` ±1, có và không có chuyển trọng tâm | gấu loe sang hai bên, không lộ phần chân cũ |
-| `validate_package.py` (moc3 export 2026/11/24 10:36:15) | 0 lỗi, 0 cảnh báo |
-| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau khi đổi áo dài, đã xem |
+| `validate_package.py` (moc3 export 2026/11/24 13:03:41) | 0 lỗi, 0 cảnh báo |
+| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau khi hạ obi và sửa cổ tay, quạt; đã xem |
 | Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
 | Cubism Viewer 5.3.04, bản trước khi vẽ lại áo (moc3 08:28:53, physics bật) | Idle 2, Greeting, Happy, Shy chạy đúng: phe phẩy quạt, ngắm pháo hoa, cúi chào nhắm mắt, nép bên quạt |
 
@@ -171,6 +179,8 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - Bản có áo dài vẽ lại (moc3 10:36) chưa mở trong Viewer, mới kiểm tra qua render trong Editor. Ở bản trước, trong Viewer chưa xem Idle 1, Wave, TapBody, Nod, LookLeft/Right.
 - Phần ống chân sát dưới gấu áo trên texture chân hơi lem, vì mắt cá của ảnh Codex được kéo thẳng lên. Phần này nằm khuất sau gấu áo; gấu chỉ nhích lên khoảng 2 px nên không lộ.
 - Nếp vải của áo dài là nếp vẽ sẵn: chúng uốn theo mesh khi gấu đung đưa, nhưng không đổi hình theo đầu gối.
+
+**Codex đánh giá** (`_gen/review1/`): `gpt-6.2-sol` xem 4 ảnh render (`prompt.txt`, trả lời trong `review.txt`) và chỉ ra cổ tay xoè bị cắt vuông, tay cầm quạt gập gắt, obi quá cao, obi loe góc. Các sửa ở trên làm theo gợi ý đó, trừ dấu `ArmR`: thử trong Editor cho thấy giá trị âm mới đưa quạt về gần mặt.
 
 **Ảnh Codex** (`_gen/`):
 - Đầu vào: `yukata_neutral_in.png` (render neutral trên nền #B4E6B4, bù thành 864×1296). Yêu cầu: `prompt_robe_feet_v1.txt`. Kết quả: `robe_feet_v1.png` (1024×1536).

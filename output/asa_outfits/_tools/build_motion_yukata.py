@@ -74,11 +74,32 @@ def beats(t0, t1, hz, amp, decay=0.97):
     return keys
 
 
+FAN_E, FAN_A, FAN_W = 0.96, -0.26, 0.3  # fan held upright beside the face: hand in line with the forearm (Editor probe)
+
+
+def strokes(t0, t1, period, lo, hi):
+    """Alternating keys for a fanning stroke from the elbow (the forearm swings, not just the hand)."""
+    keys, t, k = [], t0, 0
+    while t < t1:
+        keys.append((t, lo if k % 2 == 0 else hi))
+        t += period / 2.0
+        k += 1
+    return keys
+
+
+def fan_wrist(c, keys, lag=0.07):
+    """Wrist follows the elbow strokes ~70 ms late, small (+-0.09 around the aligned grip): fanning, not a snap."""
+    e = monotone(keys, c.n, c.duration if c.loop else None)
+    up = [smoothstep((v - 0.7) / 0.2) for v in e]
+    stroke = shift([(v - FAN_E) * 1.6 for v in e], lag, c.loop)
+    return [u * (FAN_W + s_) for u, s_ in zip(up, stroke)]
+
+
 def breeze(c, gain=0.22):
-    """The fan's air stirs the front and side hair, a beat behind the wrist."""
-    w = c.get("ParamWristR")
-    e = [smoothstep((v - 0.6) / 0.25) for v in c.get("ParamElbowR")]  # only while the fan is up by the face
-    stir = [a * b for a, b in zip(shift(w, 0.12, c.loop), e)]
+    """The fan's air stirs the front and side hair, a beat behind each stroke."""
+    el = c.get("ParamElbowR")
+    e = [smoothstep((v - 0.6) / 0.25) for v in el]  # only while the fan is up by the face
+    stir = [a * b for a, b in zip(shift([(v - FAN_E) * 6 for v in el], 0.12, c.loop), e)]
     c.addto("ParamHairFront", scale(stir, gain))
     c.addto("ParamHairSide", scale(shift(stir, 0.06, c.loop), gain * 0.8))
     c.addto("ParamHairTip", scale(shift(stir, 0.14, c.loop), gain * 0.7))
@@ -151,9 +172,11 @@ def idle_02():
     c = Clip("idle_02", 10.5, True)
     T = c.duration
     up, fan0, fan1, look, boom, boom2, back, down = 0.9, 1.8, 4.0, 4.45, 5.1, 6.7, 7.8, 8.6
-    c.keys("ParamElbowR", [(0, 0.03), (up, 0.03), (up + 0.55, 0.92), (up + 0.7, 0.89), (back, 0.88), (down, 0.03), (T, 0.03)])
-    c.keys("ParamArmR", [(0, 0), (up, 0.0), (up + 0.6, -0.17), (fan1, -0.16), (look + 0.3, -0.1), (back, -0.1), (down, 0), (T, 0)])
-    c.keys("ParamWristR", [(0, 0), (fan0 - 0.15, 0.05)] + beats(fan0, fan1, 2.3, 0.36) + [(fan1 + 0.15, 0.1), (look, 0.15), (back, 0.12), (down, 0), (T, 0)])
+    ek = ([(0, 0.03), (up, 0.03), (up + 0.6, FAN_E), (fan0 - 0.1, FAN_E)] + strokes(fan0, fan1, 0.6, 0.9, 1.0)
+          + [(fan1 + 0.2, FAN_E), (back, FAN_E), (down, 0.03), (T, 0.03)])
+    c.keys("ParamElbowR", ek)
+    c.keys("ParamArmR", [(0, 0), (up, 0.0), (up + 0.6, FAN_A), (fan1, FAN_A), (look + 0.4, FAN_A + 0.06), (back, FAN_A + 0.06), (down, 0), (T, 0)])
+    c.put("ParamWristR", fan_wrist(c, ek))
     # Fanning: head tilts into the breeze, eyes half closed; then the fireworks up and to the right.
     c.keys("ParamAngleZ", [(0, 0), (up + 0.5, -4.5), (fan1, -5.0), (look + 0.4, 2.0), (back, 2.5), (down + 0.6, 0.5), (T, 0)])
     c.keys("ParamAngleX", [(0, 0), (up + 0.5, -4.0), (fan1, -3.0), (look + 0.5, 6.5), (boom2, 7.5), (back, 5.0), (down + 0.6, 0.5), (T, 0)])
@@ -198,10 +221,11 @@ def greeting():
     c.keys("ParamBodyAngleY", [(0, 0), (b0, 0.6), (b1, -8.5), (hold, -8.0), (rise, 0.8), (rise + 0.3, 0), (T, 0)])
     c.keys("ParamAngleY", [(0, 0), (b0, 1.2), (b1 + 0.1, -11.0), (hold, -10.4), (rise, 2.2), (rise + 0.35, 0.4), (T, 0)])
     c.keys("ParamArmL", [(0, 0), (b1, -0.09), (hold, -0.08), (rise, 0), (T, 0)])
-    c.keys("ParamArmR", [(0, 0), (b1, -0.09), (hold, -0.08), (rise, 0), (up + 0.5, -0.14), (down, -0.12), (down + 0.6, 0), (T, 0)])
+    c.keys("ParamArmR", [(0, 0), (b1, -0.09), (hold, -0.08), (rise, 0), (up + 0.5, FAN_A), (down, FAN_A), (down + 0.6, 0), (T, 0)])
     # Then the fan comes up for a little wave.
-    c.keys("ParamElbowR", [(0, 0), (up, 0.02), (up + 0.45, 0.92), (up + 0.6, 0.88), (down, 0.88), (down + 0.55, 0.03), (T, 0)])
-    c.keys("ParamWristR", [(0, 0), (f0 - 0.15, 0.05)] + beats(f0, f1, 2.0, 0.34, 0.92) + [(f1 + 0.15, 0.05), (T, 0)])
+    ek = [(0, 0), (up, 0.02), (up + 0.5, FAN_E)] + strokes(f0, f1, 0.5, 0.9, 1.0) + [(f1 + 0.1, FAN_E), (down, FAN_E), (down + 0.55, 0.03), (T, 0)]
+    c.keys("ParamElbowR", ek)
+    c.put("ParamWristR", fan_wrist(c, ek))
     c.keys("ParamAngleZ", [(0, 0), (rise, 0.5), (up + 0.5, -5.5), (down, -5.0), (down + 0.6, 0.5), (T, 0)])
     c.keys("ParamAngleX", [(0, 0), (rise, 0), (up + 0.5, -3.0), (down, -2.5), (down + 0.6, 0), (T, 0)])
     c.keys("ParamBodyAngleZ", [(0, 0), (up + 0.5, -1.2), (down, -1.0), (T, 0)])
@@ -328,9 +352,10 @@ def happy():
     c = Clip("happy", 3.4, False)
     T = c.duration
     up, f0, f1, down = 0.1, 0.5, 2.3, 2.45
-    c.keys("ParamElbowR", [(0, 0), (up, 0.02), (up + 0.35, 0.95), (up + 0.48, 0.91), (down, 0.9), (down + 0.5, 0.03), (T, 0)])
-    c.keys("ParamArmR", [(0, 0), (up + 0.35, -0.22), (down, -0.2), (down + 0.55, 0), (T, 0)])
-    c.keys("ParamWristR", [(0, 0), (f0 - 0.1, 0.1)] + beats(f0, f1, 3.2, 0.4, 0.985) + [(f1 + 0.1, 0.05), (T, 0)])
+    ek = [(0, 0), (up, 0.02), (up + 0.38, FAN_E)] + strokes(f0, f1, 0.4, 0.9, 1.0) + [(f1 + 0.1, FAN_E), (down, FAN_E), (down + 0.5, 0.03), (T, 0)]
+    c.keys("ParamElbowR", ek)
+    c.keys("ParamArmR", [(0, 0), (up + 0.38, FAN_A), (down, FAN_A), (down + 0.55, 0), (T, 0)])
+    c.put("ParamWristR", fan_wrist(c, ek, lag=0.05))
     c.keys("ParamBodyAngleY", [(0, 0), (0.2, -1.0), (0.45, 1.2), (0.7, -1.2), (0.95, 1.0), (1.2, -0.8), (1.5, 0.6), (1.8, -0.4), (2.2, 0.2), (T, 0)])
     c.keys("ParamBodyAngleZ", [(0, 0), (0.5, -1.4), (1.2, -1.0), (1.9, -0.6), (2.6, 0), (T, 0)])
     c.keys("ParamAngleZ", [(0, 0), (0.25, -2.0), (0.75, -7.0), (1.4, -6.2), (2.1, -4.0), (2.8, 0.4), (T, 0)])
@@ -361,7 +386,7 @@ def shy():
     # The fan comes up close beside the face; she turns into it, then peeks out once.
     c.keys("ParamElbowR", [(0, 0), (up, 0.02), (up + 0.4, 0.98), (up + 0.55, 0.95), (down, 0.95), (down + 0.5, 0.03), (T, 0)])
     c.keys("ParamArmR", [(0, 0), (up + 0.4, -0.3), (peek, -0.28), (peek + 0.2, -0.22), (hide, -0.3), (down, -0.29), (down + 0.55, 0), (T, 0)])
-    c.keys("ParamWristR", [(0, 0), (up + 0.45, 0.4), (peek, 0.38), (peek + 0.2, 0.1), (hide, 0.4), (down, 0.36), (down + 0.4, 0), (T, 0)])
+    c.keys("ParamWristR", [(0, 0), (up + 0.45, 0.4), (peek, 0.38), (peek + 0.2, 0.24), (hide, 0.4), (down, 0.36), (down + 0.4, 0), (T, 0)])
     c.keys("ParamAngleX", [(0, 0), (up + 0.5, -9.0), (peek, -8.0), (peek + 0.25, -3.0), (hide, -8.6), (down, -8.0), (T - 0.3, 0.2), (T, 0)])
     c.keys("ParamAngleY", [(0, 0), (0.25, 1.4), (0.9, -9.0), (peek, -8.4), (peek + 0.25, -3.0), (hide, -8.8), (down, -8.0), (T - 0.25, 0.3), (T, 0)])
     c.keys("ParamAngleZ", [(0, 0), (0.9, -6.5), (peek, -6.0), (peek + 0.25, -3.0), (hide, -6.2), (down, -5.4), (T - 0.2, 0.3), (T, 0)])
