@@ -671,8 +671,8 @@
             "Id": "ParamTamotoR"
           },
           "VertexIndex": 1,
-          "Scale": 0.09,
-          "Weight": 20,
+          "Scale": 2.0,
+          "Weight": 100,
           "Type": "Angle",
           "Reflect": false
         }
@@ -691,7 +691,7 @@
         {
           "Position": {
             "X": 0,
-            "Y": 10
+            "Y": 8
           },
           "Mobility": 0.7,
           "Delay": 0.28,
@@ -759,8 +759,8 @@
             "Id": "ParamTamotoL"
           },
           "VertexIndex": 1,
-          "Scale": 0.09,
-          "Weight": 20,
+          "Scale": 2.0,
+          "Weight": 100,
           "Type": "Angle",
           "Reflect": false
         }
@@ -779,7 +779,7 @@
         {
           "Position": {
             "X": 0,
-            "Y": 10
+            "Y": 8
           },
           "Mobility": 0.7,
           "Delay": 0.28,

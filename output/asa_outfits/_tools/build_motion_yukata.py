@@ -251,9 +251,13 @@ def wave():
     T = c.duration
     up, beats0, beats1, down = 0.6, 1.35, 4.1, 4.25
     c.keys("ParamArmL", [(0, 0), (up - 0.25, -0.04), (up + 0.5, 0.64), (up + 0.75, 0.6), (down, 0.61), (down + 0.6, 0.02), (down + 0.85, -0.03), (T - 0.15, 0), (T, 0)])
-    c.keys("ParamElbowL", [(0, 0), (up, 0.05), (up + 0.6, 0.95), (up + 0.85, 0.91), (down, 0.92), (down + 0.55, 0.08), (T - 0.2, 0), (T, 0)])
+    # The wrist waves at the v10 limit (+-0.4); the forearm rocks with it 80 ms behind, so the open hand changes angle
+    # visibly on every beat instead of reading as a held greeting.
+    wave_beats = beats(beats0, beats1, 2.0, 0.4, 0.96)
+    c.keys("ParamElbowL", [(0, 0), (up, 0.05), (up + 0.6, 0.95), (up + 0.85, 0.91)]
+           + [(t + 0.08, 0.92 + 0.1 * v) for t, v in wave_beats] + [(down, 0.92), (down + 0.55, 0.08), (T - 0.2, 0), (T, 0)])
     c.put("ParamPalmL", [1.0 if up + 0.25 <= f / FPS <= down + 0.5 else 0.0 for f in range(c.n)])
-    c.keys("ParamWristL", [(0, 0), (beats0 - 0.15, 0)] + beats(beats0, beats1, 2.0, 0.32, 0.96) + [(beats1 + 0.12, 0), (T, 0)])
+    c.keys("ParamWristL", [(0, 0), (beats0 - 0.15, 0)] + wave_beats + [(beats1 + 0.12, 0), (T, 0)])
     # The fan hand comes in to the waist a little (a demure counter-gesture).
     c.keys("ParamArmR", [(0, 0), (up + 0.6, -0.1), (down, -0.09), (down + 0.8, 0), (T, 0)])
     c.keys("ParamElbowR", [(0, 0), (up + 0.6, 0.14), (down, 0.13), (down + 0.8, 0), (T, 0)])

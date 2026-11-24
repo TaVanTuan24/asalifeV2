@@ -336,8 +336,9 @@ def arms(pat):
                         op[x, y] = YK_IN[0] + (op[x, y][3],)
         edge = cfg["bottom"] if cfg["bottom"][0][1] != cfg["bottom"][-1][1] or cfg["bottom"][0][1] < y1 else None
         if edge:  # the open end: dark inside along the lower edge, a lit rim just above it
-            m.stroke(out, [(x, y - 2.0) for x, y in edge], 3.6, YK_IN[0], alpha=235, clip=sleeve)
-            m.stroke(out, [(x, y - 5.0) for x, y in edge], 1.3, YK[2], alpha=140, clip=sleeve)
+            # 5 px of inside: with the forearm raised the end faces the viewer and a thinner lip read as a flat cut
+            m.stroke(out, [(x, y - 2.5) for x, y in edge], 5.0, YK_IN[0], alpha=235, clip=sleeve)
+            m.stroke(out, [(x, y - 6.0) for x, y in edge], 1.3, YK[2], alpha=140, clip=sleeve)
         if name == "04_arm_R":  # the open hand goes; the gripping hand mesh replaces it
             out.putalpha(mo.mul(alpha, above([(x, y + 3) for x, y in cfg["bottom"]])))
         out.save(path)
@@ -349,12 +350,16 @@ def arms(pat):
 
 # Tamoto: the hanging part of each sleeve, a panel behind the forearm reaching below the wrist (seen edge-on from the
 # front it is only a little wider than the arm). New meshes that follow the forearm, hang by gravity, sway by physics.
+# The top edge tucks 8 px up under the forearm, with rounded corners: square ones poked out behind the elbow as a tab
+# when the panel counter-rotates against a raised arm. The hem is ~10 px narrower than the middle, so the panel tapers
+# like cloth hanging from the elbow instead of reading as a stiff board.
 TAMOTO = {
-    "34_tamoto_R": [(258, 400), (322, 400), (331, 470), (334, 540), (331, 582), (322, 594), (300, 597), (246, 597),
-                    (232, 592), (226, 582), (228, 520), (240, 452)],
-    "35_tamoto_L": [(520, 400), (584, 400), (602, 452), (614, 520), (616, 582), (610, 592), (596, 597), (542, 597),
-                    (520, 594), (511, 582), (508, 540), (511, 470)],
+    "34_tamoto_R": [(270, 392), (310, 392), (326, 406), (331, 470), (332, 540), (327, 582), (318, 594), (298, 597),
+                    (250, 597), (237, 592), (231, 582), (230, 520), (240, 452), (252, 405)],
+    "35_tamoto_L": [(532, 392), (572, 392), (590, 405), (602, 452), (612, 520), (611, 582), (605, 592), (592, 597),
+                    (544, 597), (524, 594), (515, 582), (510, 540), (511, 470), (515, 406)],
 }
+TAMOTO_TOP, TAMOTO_HEM = 392, 597
 # The left arm swaps to the open-palm sleeve (23) from ParamPalmL 0.5, and the original arm's deformer hides its whole
 # subtree there: a twin tamoto follows the open-palm sleeve, so exactly one of the two is visible.
 TAMOTO["36_tamoto_L_open"] = TAMOTO["35_tamoto_L"]
@@ -367,19 +372,28 @@ def tamoto(pat):
         out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         op, mp = out.load(), mask.load()
         x0, y0, x1, y1 = mask.getbbox()
-        inner = poly[2][0] if name.endswith("R") else poly[-1][0]   # the side toward the body
+        right = name.endswith("R")
+        inner = max(x for x, _ in poly) if right else min(x for x, _ in poly)   # the side toward the body
+        out_dir = -1 if right else 1                     # toward the outer edge
+        # Two folds start in the elbow overlap and open out toward the hem, fading as they go (top x, hem x).
+        folds = [(inner + out_dir * 31, inner + out_dir * 46), (inner + out_dir * 56, inner + out_dir * 81)]
         for y in range(y0, y1):
+            t = (y - TAMOTO_TOP) / float(TAMOTO_HEM - TAMOTO_TOP)
             for x in range(x0, x1):
                 k = mp[x, y]
                 if not k:
                     continue
-                s = 0.98 - 0.22 * (1 - smooth((y - 400) / 95.0))                     # in the arm's shadow up top
+                s = 0.98 - 0.22 * (1 - smooth((y - TAMOTO_TOP) / 100.0))             # in the arm's shadow up top
                 s -= 0.12 * math.exp(-((x - inner) / 14.0) ** 2)                      # the fold toward the body
-                s += 0.05 * math.sin(x / 6.5 + y / 90.0) * smooth((y - 470) / 80.0)    # soft vertical folds
+                s += 0.03 * math.sin(x / 6.5 + y / 90.0) * smooth((y - 470) / 80.0)    # soft vertical folds
                 s += 0.06 * math.exp(-((y - 588) / 5.0) ** 2)                          # rolled lower edge
+                for xt, xb in folds:
+                    dx = (x - (xt + (xb - xt) * t)) * out_dir
+                    amp = (1.0 - 0.5 * t) * smooth((y - TAMOTO_TOP - 8) / 24.0)
+                    s += amp * (-0.2 * math.exp(-(dx / 2.8) ** 2) + 0.1 * math.exp(-((dx - 4.5) / 3.4) ** 2))
                 op[x, y] = m.ramp(YK, s) + (k,)
         composite_keep_alpha(out, shaded(pat, out, mask.filter(ImageFilter.MinFilter(3))))
-        bottom = [(x, y) for x, y in poly if y >= 590]
+        bottom = [(x, y) for x, y in poly if y >= TAMOTO_HEM - 7]
         m.stroke(out, sorted(bottom), 1.6, YK[0], alpha=220, clip=mask)
         m.outline(out, 0.6)
         out.save(os.path.join(OUT, name + ".png"))
@@ -656,20 +670,27 @@ STEPS = [
     "retexture\t07_face_neck\t-",
     "retexture\t05_arm_L\t-", "retexture\t04_arm_R\t-", "retexture\t06_torso_cardigan\t-", "retexture\t26_shoulder_fill\t-",
     "retexture\t22_cuff_L_join\tParamPalmL=1", "retexture\t23_sleeve_L_open\tParamPalmL=1",
+    # The waving hand repainted by Codex (relaxed fingers, wrist continued under the sleeve end); yukata_from_gen.py.
+    "retexture\t21_palm_L_front\tParamPalmL=1",
     "retexture\t02_legs_socks_shoes\t-",
     # Draw orders: legs 496 < robe 497 < tamoto 498 < fan 499 < grip 500 (behind the sleeve end it leaves, which was
     # created earlier at the same order) < collar 502; the raised fan/grip go to 504/505, in front of the hair.
     "overlay\t31_yukata_robe\t31_yukata_robe.png\t497\tLower Body Warp\t02_legs_socks_shoes\t10\t26",
     "sway\t31_yukata_robe\tParamSkirt\t12\t600",
     "overlay\t30_yukata_collar\t30_yukata_collar.png\t502\tBreath\t06_torso_cardigan\t6\t8",
-    # Raised hand (ElbowR 1) points the fan out sideways; the twist turns it upright beside the face.
-    "follow\t32_uchiwa\t32_uchiwa.png\t499\t04_arm_R\t6\t9\t%s\tParamElbowR:0.6:504\tParamElbowR:0.5:1:50" % HAND_BOX,
+    # Raised hand (ElbowR 1) points the fan out sideways; the twist turns it upright beside the face. 43 deg, not 50:
+    # at 50 the handle stood steeper than the forearm and the wrist read as bent back sharply.
+    "follow\t32_uchiwa\t32_uchiwa.png\t499\t04_arm_R\t6\t9\t%s\tParamElbowR:0.6:504\tParamElbowR:0.5:1:43" % HAND_BOX,
     # The hand gripping the handle, in front of the fan; same transform as the fan, so they move as one.
-    "follow\t33_fan_grip\t33_fan_grip.png\t500\t04_arm_R\t5\t6\t%s\tParamElbowR:0.6:505\tParamElbowR:0.5:1:50" % HAND_BOX,
-    "follow\t34_tamoto_R\t34_tamoto_R.png\t498\t04_arm_R\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoR:10" % TAMOTO_BOX["34_tamoto_R"],
-    "follow\t35_tamoto_L\t35_tamoto_L.png\t498\t05_arm_L\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:10" % TAMOTO_BOX["35_tamoto_L"],
-    "follow\t36_tamoto_L_open\t36_tamoto_L_open.png\t498\t23_sleeve_L_open\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:10"
-    % TAMOTO_BOX["36_tamoto_L_open"],
+    "follow\t33_fan_grip\t33_fan_grip.png\t500\t04_arm_R\t5\t6\t%s\tParamElbowR:0.6:505\tParamElbowR:0.5:1:43" % HAND_BOX,
+    # counter: the upper-arm rotation (ArmR/ArmL) turns the whole arm subtree; undoing 0.85 of it keeps the sleeve
+    # hanging when the arm swings out (Wave raises ArmL to 0.65). Keys sit where the motions go.
+    "follow\t34_tamoto_R\t34_tamoto_R.png\t498\t04_arm_R\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoR:14\tcounter=ParamArmR:-1:-0.3:0:1"
+    % TAMOTO_BOX["34_tamoto_R"],
+    "follow\t35_tamoto_L\t35_tamoto_L.png\t498\t05_arm_L\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:14\tcounter=ParamArmL:-1:0:0.5:1"
+    % TAMOTO_BOX["35_tamoto_L"],
+    "follow\t36_tamoto_L_open\t36_tamoto_L_open.png\t498\t23_sleeve_L_open\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:14"
+    "\tcounter=ParamArmL:-1:0:0.5:1" % TAMOTO_BOX["36_tamoto_L_open"],
 ]
 
 
@@ -713,7 +734,7 @@ def main():
         assert Image.open(os.path.join(OUT, f)).size == (W, H), f
         assert f[:-4] in listed, "unlisted asset " + f
     missing = listed - {f[:-4] for f in os.listdir(OUT)}
-    assert missing <= {"33_fan_grip"}, "missing assets %s" % missing   # the grip is cut by yukata_from_gen.py
+    assert missing <= {"33_fan_grip", "21_palm_L_front"}, "missing assets %s" % missing   # cut by yukata_from_gen.py
     os.makedirs(os.path.join(mo.ROOT, NAME, "qa"), exist_ok=True)
     preview(os.path.join(mo.ROOT, NAME, "qa", "preview.png"))
     print("yukata assets:", len(listed))

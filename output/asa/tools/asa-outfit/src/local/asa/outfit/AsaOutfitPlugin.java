@@ -28,7 +28,7 @@ import javax.imageio.ImageIO;
  *   retexture  <mesh> <-|Param=value>                                 paint pose of the source render
  *   overlay    <mesh> <png> <drawOrder> <parent deformer> <reference mesh> <nx> <ny>
  *   follow     <mesh> <png> <drawOrder> <holder mesh> <nx> <ny> <x0,y0,x1,y1> <-|Param:min:drawOrder> [-|Param:v0:v1:deg]
- *              [gravity=g] [sway=Param:amp]
+ *              [gravity=g] [sway=Param:amp] [counter=Param:key:key...]
  *              rigid prop held by a mesh (fan in a hand): bound to the holder's parameters, every keyform moves it by the
  *              best similarity of the holder's vertices inside the canvas box; the optional rule raises its draw order
  *              on keyforms where Param >= min; the optional twist turns it about the hand by up to deg (clockwise on
@@ -463,13 +463,27 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         }
         if (!positions.isEmpty()) mesh(tmp).setOrdinaryKeyforms(ns, positions, orders);
         model.update();
+        // Keyform opacities (the open palm is switched on by its own keyforms): setOpacity writes the keyform at the
+        // current parameter values, so visit each keyform and copy what the old mesh has there.
+        int opacityKeys = 0;
+        for (var cell : ns.cells()) {
+            for (var c : cell.coordinates()) {  // exact key values: values() rounds, and 1/6 steps must land on the key
+                set(ns.axes().stream().filter(a -> a.parameterGuid().equals(c.parameterGuid())).findFirst().orElseThrow()
+                    .parameterId().value(), c.value());
+            }
+            model.update();
+            final float o = old.getOpacity();
+            if (Math.abs(mesh(tmp).getOpacity() - o) > 1e-4f) { mesh(tmp).setOpacity(o); opacityKeys++; }
+        }
+        reset();
 
         final List<List<Point2>> after = poseSamples(mesh(tmp));
         double drift = 0;
         for (int k = 0; k < before.size(); k++) for (int i = 0; i < before.get(k).size(); i++) {
             drift = Math.max(drift, Math.hypot(after.get(k).get(i).x() - before.get(k).get(i).x(), after.get(k).get(i).y() - before.get(k).get(i).y()));
         }
-        log.add("RETEXTURE " + name + " crop=" + x0 + "," + y0 + " " + w + "x" + h + " keyforms=" + positions.size() + " rigDrift=" + String.format("%.4f", drift));
+        log.add("RETEXTURE " + name + " crop=" + x0 + "," + y0 + " " + w + "x" + h + " keyforms=" + positions.size()
+            + " opacityKeysCopied=" + opacityKeys + " rigDrift=" + String.format("%.4f", drift));
         if (drift > 0.01) throw new IllegalStateException(name + ": deformation changed by " + drift + " px");
         for (var other : model.drawables().all()) {
             if (other.maskIds().contains(oldMeshId)) {
@@ -631,7 +645,9 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
      * pose) from the default form to that keyform, so it stays in the hand however the hand is posed. Turns (twist,
      * gravity) pivot on the holder vertices in the top quarter of the box: the wrist for a hand, the elbow for a sleeve.
      * Options: gravity=g counter-rotates by g x the holder's own turn (a hanging sleeve stays hanging);
-     * sway=Param:amp adds a pendulum axis (keys -1, 0, 1; created if missing) swinging the lower part by amp canvas px.
+     * sway=Param:amp adds a pendulum axis (keys -1, 0, 1; created if missing) swinging the lower part by amp canvas px;
+     * counter=Param:keys binds Param too and also undoes gravity x the canvas turn Param gives the holder through a
+     * deformer above it (the upper-arm rotation), measured on the holder at each key.
      */
     private void follow(final String name, final String file, final int order, final String holderName, final int nx, final int ny,
                         final String box, final String rule, final String twist, final List<String> options,
@@ -655,11 +671,17 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         final String[] r = rule.equals("-") ? null : rule.split(":");
         final String[] tw = twist.equals("-") ? null : twist.split(":");
         double gravity = 0;
-        String swayParam = null;
+        String swayParam = null, counterParam = null;
         float swayAmp = 0;
+        final List<Float> counterKeys = new ArrayList<>();
         for (String o : options) {
             if (o.startsWith("gravity=")) gravity = Double.parseDouble(o.substring(8));
             else if (o.startsWith("sway=")) { final String[] sw = o.substring(5).split(":"); swayParam = sw[0]; swayAmp = Float.parseFloat(sw[1]); }
+            else if (o.startsWith("counter=")) {
+                final String[] cw = o.substring(8).split(":");
+                counterParam = cw[0];
+                for (int i = 1; i < cw.length; i++) counterKeys.add(Float.parseFloat(cw[i]));
+            }
             else throw new IllegalArgumentException("unknown follow option " + o);
         }
         // Screen-clockwise in canvas is clockwise in the parent's local frame unless that frame is mirrored.
@@ -682,6 +704,19 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
             }
             bind(ParameterBindingTarget.artMesh(d.id()), id, List.of(-1f, 0f, 1f));
         }
+        // counter: a deformer above the holder (the upper-arm rotation) turns the whole subtree; measure that canvas turn
+        // on the holder's vertices at each key and undo gravity x it, so a hanging sleeve keeps hanging.
+        final Map<Float, Double> counterTurn = new TreeMap<>();
+        if (counterParam != null) {
+            final List<Point2> c0 = pick(canvas, picked);
+            for (float k : counterKeys) {
+                set(counterParam, k);
+                final Similarity sc = Similarity.fit(c0, pick(evaluated(holder), picked));
+                counterTurn.put(k, Math.atan2(sc.b(), sc.a()));
+            }
+            reset();
+            bind(ParameterBindingTarget.artMesh(d.id()), counterParam, counterKeys);
+        }
         final var ns = mesh(name).authoringSnapshot();
         final String neutral = neutralCell(ns).formGuid();
         final List<Point2> p0 = base(mesh(name));
@@ -694,12 +729,20 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
             final Map<String, Float> wantHolder = new TreeMap<>(want);
             final Float swayValue = swayParam == null ? null : wantHolder.remove(swayParam);
             final float sv = swayValue == null ? 0f : swayValue;
+            final Float counterValue = counterParam == null ? null : wantHolder.remove(counterParam);
+            double phi = 0;  // canvas turn of the holder caused by the counter parameter at this key
+            if (counterValue != null) {
+                float best = Float.MAX_VALUE;
+                for (var e : counterTurn.entrySet()) {
+                    if (Math.abs(e.getKey() - counterValue) < best) { best = Math.abs(e.getKey() - counterValue); phi = e.getValue(); }
+                }
+            }
             final var match = hs.cells().stream().filter(c -> wantHolder.equals(values(hs.axes(), c.coordinates()))).findFirst()
                 .orElseThrow(() -> new IllegalStateException(holderName + ": no keyform for " + wantHolder));
             final List<Point2> h1 = pick(hs.forms().stream().filter(f -> f.formGuid().equals(match.formGuid())).findFirst().orElseThrow().positions(), picked);
             final Similarity s = Similarity.fit(h0, h1);
             worst = Math.max(worst, s.residual(h0, h1));
-            double turn = -gravity * Math.atan2(s.b(), s.a());
+            double turn = -gravity * Math.atan2(s.b(), s.a()) - gravity * handed * phi;
             if (tw != null) {
                 final float v0 = Float.parseFloat(tw[1]), v1 = Float.parseFloat(tw[2]);
                 turn += handed * Math.toRadians(Double.parseDouble(tw[3])) * smooth((want.getOrDefault(tw[0], v0) - v0) / (v1 - v0));
@@ -715,7 +758,9 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
                 double x = cx + ct * dx - st * dy, y = cy + st * dx + ct * dy;
                 if (sv != 0f) {  // pendulum: canvas-sideways offset growing toward the bottom, converted to local
                     final float t = (float) Math.pow(Math.max(0f, Math.min(1f, (ownCanvas.get(i).y() - pivotY) / Math.max(1f, bottomY - pivotY))), 1.4);
-                    final float ox = swayAmp * sv * t, oy = -Math.abs(sv) * swayAmp * 0.12f * t;
+                    final float ox0 = swayAmp * sv * t, oy0 = -Math.abs(sv) * swayAmp * 0.12f * t;
+                    // the parent frame is turned by phi on canvas: undo that so the swing stays canvas-sideways
+                    final double ox = Math.cos(phi) * ox0 + Math.sin(phi) * oy0, oy = -Math.sin(phi) * ox0 + Math.cos(phi) * oy0;
                     x += toLocal.a() * ox + toLocal.b() * oy;
                     y += toLocal.d() * ox + toLocal.e() * oy;
                 }
@@ -730,7 +775,9 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         log.add("FOLLOW " + name + " holder=" + holderName + " vertices=" + picked.size() + " pivotVerts=" + top.size()
             + " keyforms=" + positions.size() + " worstFitResidual=" + String.format("%.3f", worst) + " (holder-local units)"
             + (r == null ? "" : " rule=" + rule) + (tw == null ? "" : " twist=" + twist + " handed=" + handed)
-            + (options.isEmpty() ? "" : " options=" + options));
+            + (options.isEmpty() ? "" : " options=" + options)
+            + (counterTurn.isEmpty() ? "" : " counterTurnDeg=" + counterTurn.entrySet().stream()
+                .map(e -> e.getKey() + ":" + String.format("%.1f", Math.toDegrees(e.getValue()))).toList()));
     }
 
     private static List<Point2> pick(final List<Point2> all, final List<Integer> idx) {

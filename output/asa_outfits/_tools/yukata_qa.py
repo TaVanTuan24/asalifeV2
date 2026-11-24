@@ -24,6 +24,9 @@ BG = (238, 236, 242)
 
 
 def frames():
+    # The tamoto physics take ElbowR/L (0..1) as input; the port assumes -1..1 for unlisted parameters, which would
+    # halve their swing compared with the SDK (it normalises around the middle of the real range).
+    qa.phys.RANGES.update({"ParamElbowR": (0, 0, 1), "ParamElbowL": (0, 0, 1)})
     qa.CLIPS = CLIPS
     qa.GIF_CLIPS = set(SHOWCASE)
     qa.main(os.path.join(YK, "export"), FRAMES)

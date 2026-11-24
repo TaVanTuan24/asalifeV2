@@ -107,32 +107,13 @@ def ohashori(robe):
     m.stroke(robe, [(x, y - 2.4) for x, y in edge], 1.4, yk.YK[2], alpha=150, clip=clip)
 
 
-GRIP_IN = os.path.join(ROOT, "_gen", "grip", "grip_v1.png")   # Codex edit of _gen/grip/hand_in.png
+GRIP_IN = os.path.join(ROOT, "_gen", "grip", "grip_v2.png")   # Codex edit of grip_v1.png (itself of hand_in.png)
 GRIP_CROP = (150, 455, 330, 725)                                 # canvas box hand_in.png was cut from (4x)
 GRIP_BOX = (205, 486, 276, 553)                                  # where the fist is
 
 
-def grip():
-    """The gripping hand: skin and line art of the repainted fist only (the bamboo handle, the sleeve and the
-    background stay out; the fan mesh shows its own handle behind the fingers). Trimmed to start under the sleeve's
-    open end, largest blob only."""
-    g = Image.open(GRIP_IN).convert("RGB").resize((GRIP_CROP[2] - GRIP_CROP[0], GRIP_CROP[3] - GRIP_CROP[1]), Image.LANCZOS)
-    canvas = Image.new("RGB", (W, H), BG)
-    canvas.paste(g, GRIP_CROP[:2])
-    fa = figure_alpha(canvas)
-    cp, fp = canvas.load(), fa.load()
-    keep = set()
-    x0, y0, x1, y1 = GRIP_BOX
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            q = cp[x, y]
-            if fp[x, y] < 40 or is_navy(q):
-                continue
-            h, s, v = m.hsv(q)
-            if 0.075 <= h < 0.17 and s > 0.3 and v > 0.5:  # bamboo handle
-                continue
-            keep.add((x, y))
-    # Largest 4-connected blob (stray handle-edge or fan-rim pixels drop out).
+def largest_blob(keep):
+    """Largest 4-connected set of (x, y) points."""
     best, seen = set(), set()
     for start in keep:
         if start in seen:
@@ -148,6 +129,35 @@ def grip():
             stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
         if len(blob) > len(best):
             best = blob
+    return best
+
+
+def grip():
+    """The gripping hand: skin and line art of the repainted fist, plus the bamboo handle where it shows between the
+    fingers and above the thumb (cutting it out left holes the fan's own handle did not fill). The handle below the
+    fist, the sleeve and the background stay out. Trimmed to start under the sleeve's open end."""
+    g = Image.open(GRIP_IN).convert("RGB").resize((GRIP_CROP[2] - GRIP_CROP[0], GRIP_CROP[3] - GRIP_CROP[1]), Image.LANCZOS)
+    canvas = Image.new("RGB", (W, H), BG)
+    canvas.paste(g, GRIP_CROP[:2])
+    fa = figure_alpha(canvas)
+    cp, fp = canvas.load(), fa.load()
+    keep, bamboo = set(), set()
+    x0, y0, x1, y1 = GRIP_BOX
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            q = cp[x, y]
+            if fp[x, y] < 40 or is_navy(q):
+                continue
+            h, s, v = m.hsv(q)
+            if 0.075 <= h < 0.17 and s > 0.3 and v > 0.5:  # bamboo handle
+                bamboo.add((x, y))
+                continue
+            keep.add((x, y))
+    best = largest_blob(keep)  # stray handle-edge or fan-rim pixels drop out
+    fx0 = min(x for x, _ in best)
+    fx1, fy1 = max(x for x, _ in best), max(y for _, y in best)
+    handle = {(x, y) for x, y in bamboo if fx0 - 2 <= x <= fx1 + 2 and y <= fy1 - 2}  # inside and above the fist
+    best |= handle
     sleeve_end = m.ARMS["04_arm_R"]["bottom"]
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     op = out.load()
@@ -158,7 +168,58 @@ def grip():
         a = int(fp[x, y] * max(0.0, min(1.0, (under + 2) / 3.0)))   # 2 px fade into the sleeve's dark opening
         op[x, y] = cp[x, y] + (a,)
     out.save(os.path.join(yk.OUT, "33_fan_grip.png"))
-    print("grip pixels", len(best), "bbox", out.getbbox())
+    print("grip pixels", len(best), "of which handle", len(handle), "bbox", out.getbbox())
+
+
+PALM_IN = os.path.join(ROOT, "_gen", "palm", "palm_v1.png")   # Codex edit of _gen/palm/palm_in.png
+PALM_CROP = (500, 440, 680, 710)                                 # canvas box palm_in.png was cut from (4x, PalmL 1)
+PALM_BOX = (540, 480, 640, 612)                                  # the 21_palm_L_front quad is 546..632 x 493..603
+
+
+def palm():
+    """The waving hand (21_palm_L_front, seen at ParamPalmL 1): skin and warm line art of the repainted hand, without
+    the sleeve, the hanging sleeve behind it or the background. The wrist is continued 8 px up under the sleeve end,
+    so the join stays covered while the sleeve shifts during the wave."""
+    g = Image.open(PALM_IN).convert("RGB").resize((PALM_CROP[2] - PALM_CROP[0], PALM_CROP[3] - PALM_CROP[1]), Image.LANCZOS)
+    canvas = Image.new("RGB", (W, H), BG)
+    canvas.paste(g, PALM_CROP[:2])
+    fa = figure_alpha(canvas)
+    cp, fp = canvas.load(), fa.load()
+    keep = set()
+    x0, y0, x1, y1 = PALM_BOX
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            q = cp[x, y]
+            h, s, v = m.hsv(q)
+            if fp[x, y] > 40 and not is_navy(q) and (h < 0.12 or h > 0.985) and 0.07 < s < 0.75 and v > 0.28:
+                keep.add((x, y))
+    best = largest_blob(keep)
+    mask = Image.new("L", (W, H), 0)
+    mp = mask.load()
+    for x, y in best:
+        mp[x, y] = 255
+    mask = mask.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))  # close pinholes in the line art
+    mp = mask.load()
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    op = out.load()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if mp[x, y]:
+                op[x, y] = cp[x, y] + (mp[x, y],)
+    top = {}
+    for x, y in best:
+        top[x] = min(top.get(x, H), y)
+    wrist_y = min(top.values())
+    wrist = [x for x, ty in top.items() if ty <= wrist_y + 6]  # the columns that enter the sleeve
+    row = wrist_y + 8  # below the sleeve's contact shadow: plain wrist skin, outline at both sides
+    for x in range(min(wrist), max(wrist) + 1):
+        p = cp[x, row] if (x, row) in best else cp[x, top.get(x, wrist_y) + 8]
+        for y in range(wrist_y - 8, top.get(x, wrist_y) + 3):  # +3: over the sleeve's contact line in the paint
+            op[x, y] = p + (255,)
+    out.putalpha(out.getchannel("A").filter(ImageFilter.GaussianBlur(0.5)))
+    out.save(os.path.join(yk.OUT, "21_palm_L_front.png"))
+    print("palm pixels", len(best), "bbox", out.getbbox())
+    assert len(best) > 2000, "palm cut looks wrong"
 
 
 def main(path):
@@ -236,6 +297,7 @@ def main(path):
     legs.alpha_composite(feet)
     legs.save(os.path.join(yk.OUT, "02_legs_socks_shoes.png"))
     grip()
+    palm()
     yk.preview(os.path.join(ROOT, "yukata", "qa", "preview.png"))
     print("wrote 31_yukata_robe.png, 02_legs_socks_shoes.png, qa/preview.png")
 
