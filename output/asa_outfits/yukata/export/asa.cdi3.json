@@ -290,6 +290,16 @@
 			"Id": "ParamHairBackTipR",
 			"GroupId": "",
 			"Name": "Hair Back Tip R"
+		},
+		{
+			"Id": "ParamTamotoR",
+			"GroupId": "",
+			"Name": "ParamTamotoR"
+		},
+		{
+			"Id": "ParamTamotoL",
+			"GroupId": "",
+			"Name": "ParamTamotoL"
 		}
 	],
 	"ParameterGroups": [],

@@ -107,6 +107,60 @@ def ohashori(robe):
     m.stroke(robe, [(x, y - 2.4) for x, y in edge], 1.4, yk.YK[2], alpha=150, clip=clip)
 
 
+GRIP_IN = os.path.join(ROOT, "_gen", "grip", "grip_v1.png")   # Codex edit of _gen/grip/hand_in.png
+GRIP_CROP = (150, 455, 330, 725)                                 # canvas box hand_in.png was cut from (4x)
+GRIP_BOX = (205, 486, 276, 553)                                  # where the fist is
+
+
+def grip():
+    """The gripping hand: skin and line art of the repainted fist only (the bamboo handle, the sleeve and the
+    background stay out; the fan mesh shows its own handle behind the fingers). Trimmed to start under the sleeve's
+    open end, largest blob only."""
+    g = Image.open(GRIP_IN).convert("RGB").resize((GRIP_CROP[2] - GRIP_CROP[0], GRIP_CROP[3] - GRIP_CROP[1]), Image.LANCZOS)
+    canvas = Image.new("RGB", (W, H), BG)
+    canvas.paste(g, GRIP_CROP[:2])
+    fa = figure_alpha(canvas)
+    cp, fp = canvas.load(), fa.load()
+    keep = set()
+    x0, y0, x1, y1 = GRIP_BOX
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            q = cp[x, y]
+            if fp[x, y] < 40 or is_navy(q):
+                continue
+            h, s, v = m.hsv(q)
+            if 0.075 <= h < 0.17 and s > 0.3 and v > 0.5:  # bamboo handle
+                continue
+            keep.add((x, y))
+    # Largest 4-connected blob (stray handle-edge or fan-rim pixels drop out).
+    best, seen = set(), set()
+    for start in keep:
+        if start in seen:
+            continue
+        blob, stack = set(), [start]
+        while stack:
+            pt = stack.pop()
+            if pt in seen or pt not in keep:
+                continue
+            seen.add(pt)
+            blob.add(pt)
+            x, y = pt
+            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        if len(blob) > len(best):
+            best = blob
+    sleeve_end = m.ARMS["04_arm_R"]["bottom"]
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    op = out.load()
+    for x, y in best:
+        under = y - m.interp_y(sleeve_end, x)
+        if under < -1:
+            continue
+        a = int(fp[x, y] * max(0.0, min(1.0, (under + 2) / 3.0)))   # 2 px fade into the sleeve's dark opening
+        op[x, y] = cp[x, y] + (a,)
+    out.save(os.path.join(yk.OUT, "33_fan_grip.png"))
+    print("grip pixels", len(best), "bbox", out.getbbox())
+
+
 def main(path):
     ref = Image.open(IN).convert("RGB").crop((0, 0, W, H))
     gen = Image.open(path).convert("RGB")
@@ -181,6 +235,7 @@ def main(path):
                 ftp[x, y] = p[:3] + (min(p[3], cp[x, y]),)
     legs.alpha_composite(feet)
     legs.save(os.path.join(yk.OUT, "02_legs_socks_shoes.png"))
+    grip()
     yk.preview(os.path.join(ROOT, "yukata", "qa", "preview.png"))
     print("wrote 31_yukata_robe.png, 02_legs_socks_shoes.png, qa/preview.png")
 

@@ -2,7 +2,7 @@
 remove	03_skirt
 remove	27_skirt_front_panel
 remove	28_thigh_extension
-order	02_legs_socks_shoes	497
+order	02_legs_socks_shoes	496
 retexture	07_face_neck	-
 retexture	05_arm_L	-
 retexture	04_arm_R	-
@@ -11,7 +11,11 @@ retexture	26_shoulder_fill	-
 retexture	22_cuff_L_join	ParamPalmL=1
 retexture	23_sleeve_L_open	ParamPalmL=1
 retexture	02_legs_socks_shoes	-
-overlay	31_yukata_robe	31_yukata_robe.png	498	Lower Body Warp	02_legs_socks_shoes	10	26
+overlay	31_yukata_robe	31_yukata_robe.png	497	Lower Body Warp	02_legs_socks_shoes	10	26
 sway	31_yukata_robe	ParamSkirt	12	600
 overlay	30_yukata_collar	30_yukata_collar.png	502	Breath	06_torso_cardigan	6	8
 follow	32_uchiwa	32_uchiwa.png	499	04_arm_R	6	9	215,505,265,565	ParamElbowR:0.6:504	ParamElbowR:0.5:1:50
+follow	33_fan_grip	33_fan_grip.png	500	04_arm_R	5	6	215,505,265,565	ParamElbowR:0.6:505	ParamElbowR:0.5:1:50
+follow	34_tamoto_R	34_tamoto_R.png	498	04_arm_R	6	10	236,400,330,505	-	-	gravity=0.85	sway=ParamTamotoR:10
+follow	35_tamoto_L	35_tamoto_L.png	498	05_arm_L	6	10	512,400,612,505	-	-	gravity=0.85	sway=ParamTamotoL:10
+follow	36_tamoto_L_open	36_tamoto_L_open.png	498	23_sleeve_L_open	6	10	512,400,612,505	-	-	gravity=0.85	sway=ParamTamotoL:10

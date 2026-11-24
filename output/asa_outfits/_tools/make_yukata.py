@@ -78,8 +78,8 @@ HEM_TOP = [(386, 1052), (420, 1058), (460, 1063), (498, 1066)]  # top panel hem,
 FEET = (((375, 408), (368, 418), True), ((443, 476), (440, 490), False))
 
 # Fan: grip between the thumb and fingers of the screen-left hand, hanging down-left like the fingers.
-GRIP = (244.0, 525.0)
-FAN_TILT = math.radians(15)
+GRIP = (241.0, 525.0)  # on the handle line of the Codex grip (_gen/grip)
+FAN_TILT = math.radians(13)
 HAND_BOX = "215,505,265,565"
 
 
@@ -309,122 +309,80 @@ def is_skin(p):
     return p[3] > 100 and 0.018 <= h < 0.11 and 0.08 < s < 0.42 and v > 0.6  # the rose knit sits at h ~0.0
 
 
-def is_knit(p):  # the old rose cuff, including its rim below the cuff line
-    h, s, v = m.hsv(p)
-    return p[3] > 30 and (h > 0.9 or h < 0.012) and s > 0.22
-
-
-def wrist(out, src, alpha, above, top_line, target=None):
-    """Replaces the ribbed cuff (everything of the arm below the sleeve line) by bare wrist. The wrist runs from the
-    sleeve end down to where the hand's skin starts in the source, as wide as the hand there (a little wider under
-    the sleeve), shadowed just under the sleeve; leftover knit (the cuff rim) becomes transparent.
-    target (centre x, width, y_end): where a separate hand mesh takes over (open palm). The wrist then tapers onto that
-    hand's wrist and fades out over its last 10 px, so neither a square end nor a step shows over the palm."""
-    below = mo.sub(alpha, above)
-    sp, op, bp, ab, alp = src.load(), out.load(), below.load(), above.load(), alpha.load()
-    x0, y0, x1, y1 = below.getbbox()
-    rows = {}
-    for y in range(y0, y1):
-        al = [x for x in range(x0, x1) if bp[x, y] > 128]
-        if al:
-            sk = [x for x in al if is_skin(sp[x, y])]
-            rows[y] = (len(sk) / len(al), sk)
-    # The hand is the bottom of the mesh: walk up while rows are mostly skin (knit highlights pass the skin test, so
-    # a scan from the top would stop inside the cuff).
-    y_h = None
-    for y in sorted(rows, reverse=True):
-        f, sk = rows[y]
-        if f >= 0.7 and len(sk) >= 3:
-            y_h = y
-        elif y_h is not None and f < 0.5:
-            break
-    if y_h is None:
-        y_h = max(y for y in rows if len(rows[y][1]) >= 3)
-    ref = rows.get(y_h + 3, rows[y_h])[1] or rows[y_h][1]
-    c_h, w_h = (ref[0] + ref[-1]) / 2.0, max(22.0, min(34.0, ref[-1] - ref[0] + 1.0))
-    y_t = int(sum(p[1] for p in top_line) / len(top_line)) + 4
-    top_row = [x for x in range(x0, x1) if bp[x, y_t] > 128] or [int(c_h)]
-    c_t = (top_row[0] + top_row[-1]) / 2.0
-    y_end = y_h + 5
-    fade_from = None
-    if target:
-        c_h, w_h, y_end = target
-        fade_from = y_end - 10
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            k = alp[x, y]
-            if not k or ab[x, y] >= 235:
-                continue
-            if ab[x, y] > 24:  # antialiased sleeve edge (lower values are Lanczos ringing): dark sleeve hem
-                t = (y - y0) / max(1.0, y_end - y0)
-                inside = abs(x - (c_t + (c_h - c_t) * t)) <= w_h / 2.0 + 3.0
-                op[x, y] = YK_IN[0] + ((k if inside else k * ab[x, y] // 255),)
-                continue
-            if y > y_end:
-                if is_knit(sp[x, y]):
-                    op[x, y] = (0, 0, 0, 0)
-                continue
-            t = (y - y0) / max(1.0, y_end - y0)
-            c = c_t + (c_h - c_t) * t
-            hw = w_h / 2.0 + 3.0 * (1.0 - t)
-            cov = max(0.0, min(1.0, hw + 0.5 - abs(x - c)))
-            if cov <= 0:
-                op[x, y] = (0, 0, 0, 0)
-                continue
-            u = (x - c) / hw
-            under = y - m.interp_y(top_line, x)          # distance below the sleeve edge in this column
-            s = 1.02 - 0.2 * u * u - 0.3 * max(0.0, 1.0 - under / 8.0)
-            r, g, b = m.ramp(SKIN, s)
-            if y >= y_h and is_skin(sp[x, y]):  # ease into the hand's own skin
-                q = sp[x, y]
-                f = (y - y_h) / 5.0
-                r, g, b = (int(r + (q[0] - r) * f), int(g + (q[1] - g) * f), int(b + (q[2] - b) * f))
-            if fade_from is not None and y > fade_from:
-                cov *= max(0.0, (y_end - y) / float(y_end - fade_from))
-            op[x, y] = (r, g, b, int(255 * cov * k / 255))
-
-
-def palm_wrist():
-    """(centre x, width, y_end) of the open palm's wrist where it leaves the v10 cuff (before_palm.png, PalmL=1):
-    the first row under the cuff with an 18 px run of skin in the wrist columns; the sleeve's wrist overlaps it 10 px."""
-    im = m.load(os.path.join(SRC, "before_palm.png"))
-    p = im.load()
-    for y in range(480, 560):
-        run, best = [], []
-        for x in range(555, 606):
-            if is_skin(p[x, y]):
-                run.append(x)
-            else:
-                best, run = max(best, run, key=len), []
-        best = max(best, run, key=len)
-        if len(best) >= 18:
-            ref = [x for x in range(555, 606) if is_skin(p[x, y + 2])]
-            return ((ref[0] + ref[-1]) / 2.0, ref[-1] - ref[0] + 2.0, y + 10)
-    raise ValueError("palm wrist not found")
-
-
 def arms(pat):
-    mo.arms(OUT, dict(sleeve=("smooth", YK), cuff=("smooth", YK_IN), cuff_line=YK[0]))
+    """Yukata sleeves reach the wrist: the old ribbed cuff becomes the sleeve's wide open end, with the dark inside
+    showing along its lower edge, so no bare forearm shows. The fan hand (04) loses its open hand: the gripping hand
+    mesh 33_fan_grip takes its place. In the open-palm meshes (22/23) the sleeve end covers the palm's wrist, as the
+    cuff did in v10, and the skin seen inside the old cuff turns into the dark inside of the sleeve."""
+    mo.arms(OUT, dict(sleeve=("smooth", YK), cuff=("smooth", YK), cuff_line=YK[1]))
     for name, cfg in m.ARMS.items():
         path = os.path.join(OUT, name + ".png")
         out = m.load(path)
+        src = m.load(os.path.join(SRC, "src_%s.png" % name))
         alpha = out.getchannel("A")
         x0, y0, x1, y1 = alpha.getbbox()
 
         def above(line):
             return m.poly_mask([[(x0 - 20, y0 - 20), (x1 + 20, y0 - 20), (x1 + 20, line[-1][1])] + line[::-1] + [(x0 - 20, line[0][1])]])
-        sleeve = mo.mul(alpha, above(cfg["top"]))
+        sleeve = mo.mul(alpha, above(cfg["bottom"]))
+        band = mo.mul(alpha, mo.sub(above(cfg["bottom"]), above(cfg["top"])))
         composite_keep_alpha(out, shaded(pat, out, sleeve.filter(ImageFilter.MinFilter(3))))
-        # Wide sleeve end: a sliver of the dark inside along the edge, a lit rim above it, bare wrist below.
-        m.stroke(out, [(x, y - 1.8) for x, y in cfg["top"]], 3.2, YK_IN[0], alpha=230, clip=sleeve)
-        m.stroke(out, [(x, y - 4.2) for x, y in cfg["top"]], 1.2, YK[2], alpha=150, clip=sleeve)
-        wrist(out, m.load(os.path.join(SRC, "src_%s.png" % name)), alpha, above(cfg["top"]), cfg["top"],
-              palm_wrist() if name in ("22_cuff_L_join", "23_sleeve_L_open") else None)
+        op, sp, bp = out.load(), src.load(), band.load()
+        bx = band.getbbox()
+        if bx:
+            for y in range(bx[1], bx[3]):
+                for x in range(bx[0], bx[2]):
+                    if bp[x, y] > 128 and is_skin(sp[x, y]):
+                        op[x, y] = YK_IN[0] + (op[x, y][3],)
+        edge = cfg["bottom"] if cfg["bottom"][0][1] != cfg["bottom"][-1][1] or cfg["bottom"][0][1] < y1 else None
+        if edge:  # the open end: dark inside along the lower edge, a lit rim just above it
+            m.stroke(out, [(x, y - 2.0) for x, y in edge], 3.6, YK_IN[0], alpha=235, clip=sleeve)
+            m.stroke(out, [(x, y - 5.0) for x, y in edge], 1.3, YK[2], alpha=140, clip=sleeve)
+        if name == "04_arm_R":  # the open hand goes; the gripping hand mesh replaces it
+            out.putalpha(mo.mul(alpha, above([(x, y + 3) for x, y in cfg["bottom"]])))
         out.save(path)
     path = os.path.join(OUT, "26_shoulder_fill.png")
     out = m.load(path)
     composite_keep_alpha(out, shaded(pat, out, out.getchannel("A")))
     out.save(path)
+
+
+# Tamoto: the hanging part of each sleeve, a panel behind the forearm reaching below the wrist (seen edge-on from the
+# front it is only a little wider than the arm). New meshes that follow the forearm, hang by gravity, sway by physics.
+TAMOTO = {
+    "34_tamoto_R": [(258, 400), (322, 400), (331, 470), (334, 540), (331, 582), (322, 594), (300, 597), (246, 597),
+                    (232, 592), (226, 582), (228, 520), (240, 452)],
+    "35_tamoto_L": [(520, 400), (584, 400), (602, 452), (614, 520), (616, 582), (610, 592), (596, 597), (542, 597),
+                    (520, 594), (511, 582), (508, 540), (511, 470)],
+}
+# The left arm swaps to the open-palm sleeve (23) from ParamPalmL 0.5, and the original arm's deformer hides its whole
+# subtree there: a twin tamoto follows the open-palm sleeve, so exactly one of the two is visible.
+TAMOTO["36_tamoto_L_open"] = TAMOTO["35_tamoto_L"]
+TAMOTO_BOX = {"34_tamoto_R": "236,400,330,505", "35_tamoto_L": "512,400,612,505", "36_tamoto_L_open": "512,400,612,505"}
+
+
+def tamoto(pat):
+    for name, poly in TAMOTO.items():
+        mask = m.poly_mask([poly])
+        out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        op, mp = out.load(), mask.load()
+        x0, y0, x1, y1 = mask.getbbox()
+        inner = poly[2][0] if name.endswith("R") else poly[-1][0]   # the side toward the body
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                k = mp[x, y]
+                if not k:
+                    continue
+                s = 0.98 - 0.22 * (1 - smooth((y - 400) / 95.0))                     # in the arm's shadow up top
+                s -= 0.12 * math.exp(-((x - inner) / 14.0) ** 2)                      # the fold toward the body
+                s += 0.05 * math.sin(x / 6.5 + y / 90.0) * smooth((y - 470) / 80.0)    # soft vertical folds
+                s += 0.06 * math.exp(-((y - 588) / 5.0) ** 2)                          # rolled lower edge
+                op[x, y] = m.ramp(YK, s) + (k,)
+        composite_keep_alpha(out, shaded(pat, out, mask.filter(ImageFilter.MinFilter(3))))
+        bottom = [(x, y) for x, y in poly if y >= 590]
+        m.stroke(out, sorted(bottom), 1.6, YK[0], alpha=220, clip=mask)
+        m.outline(out, 0.6)
+        out.save(os.path.join(OUT, name + ".png"))
 
 
 # ---------------------------------------------------------------- robe (new mesh)
@@ -694,16 +652,24 @@ def fan():
 STEPS = [
     "# yukata: written by _tools/make_yukata.py; run 'Asa Outfit / 2 Apply outfit step' until DONE, saving between runs",
     "remove\t03_skirt", "remove\t27_skirt_front_panel", "remove\t28_thigh_extension",
-    "order\t02_legs_socks_shoes\t497",
+    "order\t02_legs_socks_shoes\t496",
     "retexture\t07_face_neck\t-",
     "retexture\t05_arm_L\t-", "retexture\t04_arm_R\t-", "retexture\t06_torso_cardigan\t-", "retexture\t26_shoulder_fill\t-",
     "retexture\t22_cuff_L_join\tParamPalmL=1", "retexture\t23_sleeve_L_open\tParamPalmL=1",
     "retexture\t02_legs_socks_shoes\t-",
-    "overlay\t31_yukata_robe\t31_yukata_robe.png\t498\tLower Body Warp\t02_legs_socks_shoes\t10\t26",
+    # Draw orders: legs 496 < robe 497 < tamoto 498 < fan 499 < grip 500 (behind the sleeve end it leaves, which was
+    # created earlier at the same order) < collar 502; the raised fan/grip go to 504/505, in front of the hair.
+    "overlay\t31_yukata_robe\t31_yukata_robe.png\t497\tLower Body Warp\t02_legs_socks_shoes\t10\t26",
     "sway\t31_yukata_robe\tParamSkirt\t12\t600",
     "overlay\t30_yukata_collar\t30_yukata_collar.png\t502\tBreath\t06_torso_cardigan\t6\t8",
     # Raised hand (ElbowR 1) points the fan out sideways; the twist turns it upright beside the face.
     "follow\t32_uchiwa\t32_uchiwa.png\t499\t04_arm_R\t6\t9\t%s\tParamElbowR:0.6:504\tParamElbowR:0.5:1:50" % HAND_BOX,
+    # The hand gripping the handle, in front of the fan; same transform as the fan, so they move as one.
+    "follow\t33_fan_grip\t33_fan_grip.png\t500\t04_arm_R\t5\t6\t%s\tParamElbowR:0.6:505\tParamElbowR:0.5:1:50" % HAND_BOX,
+    "follow\t34_tamoto_R\t34_tamoto_R.png\t498\t04_arm_R\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoR:10" % TAMOTO_BOX["34_tamoto_R"],
+    "follow\t35_tamoto_L\t35_tamoto_L.png\t498\t05_arm_L\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:10" % TAMOTO_BOX["35_tamoto_L"],
+    "follow\t36_tamoto_L_open\t36_tamoto_L_open.png\t498\t23_sleeve_L_open\t6\t10\t%s\t-\t-\tgravity=0.85\tsway=ParamTamotoL:10"
+    % TAMOTO_BOX["36_tamoto_L_open"],
 ]
 
 
@@ -718,8 +684,10 @@ def preview(path):
     keep = mo.sub(old.getchannel("A"), cleared)
     old.putalpha(keep)
     base.alpha_composite(old)
-    for n in ("02_legs_socks_shoes", "31_yukata_robe", "32_uchiwa", "06_torso_cardigan", "04_arm_R", "05_arm_L", "26_shoulder_fill"):
-        base.alpha_composite(m.load(os.path.join(OUT, n + ".png")))
+    for n in ("02_legs_socks_shoes", "31_yukata_robe", "34_tamoto_R", "35_tamoto_L", "32_uchiwa", "06_torso_cardigan",
+              "04_arm_R", "05_arm_L", "33_fan_grip", "26_shoulder_fill"):
+        if os.path.exists(os.path.join(OUT, n + ".png")):
+            base.alpha_composite(m.load(os.path.join(OUT, n + ".png")))
     nk = m.load(os.path.join(OUT, "07_face_neck.png"))
     base.alpha_composite(nk.crop((0, 180, W, H)), (0, 180))
     base.alpha_composite(m.load(os.path.join(OUT, "30_yukata_collar.png")))
@@ -732,6 +700,7 @@ def main():
     pat = pattern()
     m.neck(SRC, OUT)
     arms(pat)
+    tamoto(pat)
     torso(pat)
     robe(pat)
     collar()
@@ -743,7 +712,8 @@ def main():
     for f in os.listdir(OUT):
         assert Image.open(os.path.join(OUT, f)).size == (W, H), f
         assert f[:-4] in listed, "unlisted asset " + f
-    assert listed == {f[:-4] for f in os.listdir(OUT)}, "missing assets"
+    missing = listed - {f[:-4] for f in os.listdir(OUT)}
+    assert missing <= {"33_fan_grip"}, "missing assets %s" % missing   # the grip is cut by yukata_from_gen.py
     os.makedirs(os.path.join(mo.ROOT, NAME, "qa"), exist_ok=True)
     preview(os.path.join(mo.ROOT, NAME, "qa", "preview.png"))
     print("yukata assets:", len(listed))

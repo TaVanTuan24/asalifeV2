@@ -59,7 +59,7 @@ Plugin Turboism: `output/asa/tools/asa-outfit`, menu **Asa Outfit**. Plugin tác
 | `order <mesh> <n>` | đặt draw order ở mọi keyform (bước nhẹ) |
 | `retexture <mesh> <-\|Param=giá trị>` | tạo lại mesh với texture mới, ở tư thế vẽ đã ghi |
 | `overlay <mesh> <png> <order> <deformer cha> <mesh tham chiếu> <nx> <ny>` | thêm lớp phủ; mesh tham chiếu phải nằm dưới đúng deformer cha |
-| `follow <mesh> <png> <order> <mesh cầm> <nx> <ny> <x0,y0,x1,y1> <-\|Param:min:order> [Param:v0:v1:độ]` | đạo cụ cứng đi theo bàn tay (quạt yukata), xem mục Yukata |
+| `follow <mesh> <png> <order> <mesh cầm> <nx> <ny> <x0,y0,x1,y1> <-\|Param:min:order> [-\|Param:v0:v1:độ] [gravity=g] [sway=Param:biên độ]` | mesh cứng đi theo mesh cầm (quạt, nắm tay, tamoto của yukata). Góc xoay lấy tâm ở các đỉnh nằm trong 1/4 trên của hộp: cổ tay với bàn tay, khuỷu với tay áo. `gravity` xoay ngược g lần góc xoay của mesh cầm. `sway` thêm trục con lắc (khoá −1, 0, 1; tạo tham số nếu chưa có) |
 | `sway <mesh> <Param> <biên độ px> <yTop>` | gắn gấu áo vào tham số con lắc (khoá −1, 0, 1) |
 | `remove <mesh>` | xoá mesh |
 | `unmark <mesh>` | bước nhẹ: cho phép `retexture` vẽ lại mesh đó lần nữa |
@@ -128,8 +128,12 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
   - Nằm ở eo, y 390–474, hai cạnh thẳng, không loe theo dáng cardigan cũ.
   - Dưới obi có nếp gấp ohashori cao 32 px, mép hơi lượn, có bóng đổ xuống vạt áo. Nếp này vẽ trên texture áo dài nên đi theo áo dài.
   - Hạ obi và thêm ohashori làm phần thân áo dài ra, đoạn áo dài liền một mạch bắt đầu thấp hơn khoảng 70 px; bản đầu thân trông ngắn, chân trông quá dài.
-- **Tay áo:** bỏ bo len; cổ tay trần nối từ mép tay áo xuống bàn tay, mép tay áo có lớp trong tối như ống tay rộng.
-  - Ở tư thế xoè tay, bàn tay là mesh riêng (`21_palm_L_front`). Cổ tay trên `22_cuff_L_join` và `23_sleeve_L_open` thon về đúng tâm và độ rộng cổ tay của bàn tay (đo trên render v10), chồng 10 px và mờ dần, nên không còn bậc gãy.
+- **Tay áo** (làm lại theo cách các model Live2D khác dựng tay, xem mục Tham khảo bên dưới):
+  - Ống tay dài tới cổ tay. Bo len cũ thành miệng ống tay rộng, mép dưới có lớp trong tối và một đường sáng ngay trên, nên không còn khúc cẳng tay trần. Phần da lộ trong bo cũ của `22_cuff_L_join`/`23_sleeve_L_open` được tô thành lớp trong của ống tay; miệng ống tay đè lên cổ tay của bàn tay xoè như bo len ở v10.
+  - **Tamoto** (mesh mới `34_tamoto_R`, `35_tamoto_L`): phần ống tay rủ, một tấm vải sau cẳng tay dài quá cổ tay.
+    - Tấm vải đi theo cẳng tay, nhưng xoay ngược 0.85 lần góc xoay của tay (`gravity=0.85`), nên khi giơ tay nó vẫn rủ xuống.
+    - Đung đưa theo tham số mới `ParamTamotoR`/`ParamTamotoL` (±10 px, phía dưới lệch nhiều hơn). Physics có 2 nhóm mới "Sleeve R"/"Sleeve L", lấy đầu vào từ nghiêng thân X/Z, ArmR/L và ElbowR/L.
+    - Tay trái có thêm bản sao `36_tamoto_L_open` đi theo `23_sleeve_L_open`. Cần bản này vì khi PalmL ≥ 0.5 deformer cha của `05_arm_L` ẩn cả nhánh, kéo theo `35_tamoto_L`.
 - **Áo dài tới mắt cá** (mesh mới `31_yukata_robe`, dưới Lower Body Warp):
   - Texture lấy từ ảnh Codex `gpt-6.2-sol` vẽ lại trên render neutral (`_gen/`; xem mục Ảnh Codex bên dưới): nếp vải mềm, vải thu dần về gấu, hoa uốn theo nếp, gợi đầu gối, gấu có độ cong.
   - Gấu áo đung đưa theo `ParamSkirt`, biên độ 12 px. Phần dưới trễ theo đường cong, phía văng ra loe rộng hơn (bước `sway` của plugin).
@@ -137,8 +141,17 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
   - Váy, mảnh thắt lưng giữa và mảnh đùi bị xoá.
 - **Chân:** chân trần đi guốc geta gỗ quai đỏ, cũng lấy từ ảnh Codex: có ngón chân, quai kẹp giữa ngón cái và ngón trỏ. Ống chân phía trên được cắt thon dần xuống mắt cá, bỏ nơ và diềm tất cũ, nên khi gấu áo đung đưa không lộ gì lồi ra.
 - **Quạt uchiwa** (mesh mới `32_uchiwa`) vẽ cá vàng, cầm ở tay trái màn hình:
-  - Quạt có cùng keyform với tay (ElbowR × WristR, 21 form). Ở mỗi keyform, quạt dời theo phép đồng dạng khớp nhất với các đỉnh bàn tay, nên luôn nằm trong tay.
-  - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 50°), để khi giơ tay thì quạt đứng cạnh mặt.
+  - Quạt có cùng keyform với tay (ElbowR × WristR, 21 form). Ở mỗi keyform, quạt dời theo phép đồng dạng khớp nhất với các đỉnh cổ tay của `04_arm_R`, nên luôn nằm trong tay.
+  - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 50°), để khi giơ tay thì quạt đứng cạnh mặt. Góc xoay lấy tâm ở cổ tay, không ở giữa bàn tay.
+  - **Bàn tay nắm quạt** (mesh mới `33_fan_grip`): bàn tay xoè cũ của `04_arm_R` bị cắt bỏ ở miệng ống tay. Thay vào là nắm tay do Codex `gpt-6.2-sol` vẽ (`_gen/grip/`): bốn ngón cong ôm cán tre, ngón cái đè lên, cán đi xuyên qua nắm tay.
+    - Mesh này vẽ trước quạt và có đúng phép dời của quạt, nên ngón tay luôn nằm trước cán và tay với quạt đi cùng một khối.
+    - `yukata_from_gen.py` chỉ giữ da và nét vẽ của nắm tay; cán tre, tay áo và nền bị bỏ, cán là của mesh quạt nằm sau.
+  - Thứ tự vẽ: chân 496, áo dài 497, tamoto 498, quạt 499 (504 khi giơ), nắm tay 500 (505 khi giơ), cổ áo 502.
+
+**Tham khảo tay của model Live2D khác:**
+- Tay cầm đồ là một part riêng: ngón tay vẽ trước món đồ, lòng bàn tay sau món đồ, cả hai cùng đi theo cổ tay (Moleworks *Live2D Advanced Hand Rig*, itch.io; note.com/hino36).
+- Đổi giữa các dáng tay bằng part hoặc độ mờ, không bẻ một bàn tay qua nhiều dáng (docs.live2d.com, *Change Pose*).
+- Ống tay rộng và vạt áo dùng chuỗi con lắc physics (docs.live2d.com, *Physical Calculation Settings*; Cillia *Live2D Clothing Physics Example Project*).
 
 **Motion** (`_tools/build_motion_yukata.py`). Giữ 12 nhóm và tên file cũ nên app không cần sửa; dựng trên bộ dựng motion v10:
 
@@ -157,46 +170,56 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 
 | Hạng mục | Kết quả |
 |---|---|
-| Rig khi thay texture | 0.0000 px ở cả 9 lần |
+| Rig khi thay texture (dựng lại sạch từ `asa_hair_v10/asa.cmo3`, 8 lần) | 0.0000 px mọi lần |
 | Clipping mask trỏ tới mesh đã xoá | 0 |
-| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; quạt theo tay; không hở giữa obi và áo dài khi nghiêng thân Z −10° |
+| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; nắm tay và quạt theo cổ tay; tamoto hiện cả khi PalmL 1 (mesh sao `36_tamoto_L_open`); không hở giữa obi và áo dài khi nghiêng thân Z −10° |
 | Gấu áo ở `ParamSkirt` ±1, có và không có chuyển trọng tâm | gấu loe sang hai bên, không lộ phần chân cũ |
-| `validate_package.py` (moc3 export 2026/11/24 13:03:41) | 0 lỗi, 0 cảnh báo |
-| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau khi hạ obi và sửa cổ tay, quạt; đã xem |
+| `validate_package.py` (moc3 export 2026/11/24 16:52:07) | 0 lỗi, 0 cảnh báo; physics có 9 nhóm, gồm "Sleeve R"/"Sleeve L" |
+| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau khi làm lại tay; đã xem |
 | Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
-| Cubism Viewer 5.3.04, bản trước khi vẽ lại áo (moc3 08:28:53, physics bật) | Idle 2, Greeting, Happy, Shy chạy đúng: phe phẩy quạt, ngắm pháo hoa, cúi chào nhắm mắt, nép bên quạt |
+| Cubism Viewer 5.3.04 (moc3 16:52:07, physics bật) | Idle 2: nắm tay cầm quạt phe phẩy cạnh mặt, tamoto rủ dưới cẳng tay rồi hạ quạt về; Wave: tay vẫy có tamoto rủ dưới, tay kia nắm quạt ở hông |
 
 **Xem trong Viewer:** tắt **Animation → Automatic Eye-Blinking**. Nếu để bật, Viewer luôn chớp mắt tự động và ghi đè cảnh nhắm mắt lúc cúi chào. App không gặp lỗi này: `CubismEyeBlinkUpdater` trong `AsaLive2DModel.java` chỉ chớp mắt tự động khi không có motion nào chạy.
 
 **Giới hạn:**
 - Rig không đưa được tay ra trước thân, nên không có dáng hai tay chắp trước bụng. Dáng đứng đặc biệt đến từ áo dài, quạt và motion.
-- Tay áo vẫn theo dáng tay áo phồng v10, không có phần tay áo rủ (tamoto).
+- Phần vai của tay áo vẫn phồng như dáng v10. Tamoto là tấm vải nhìn thẳng từ trước, không có độ dày; khi tay giơ cao nó chỉ rủ thẳng, không gấp nếp. Khi cả cánh tay dang ngang (ArmL 0.75), tamoto quay theo cánh tay thành ống tay loe chứ không rủ xuống: `gravity` chỉ bù góc xoay trong keyform của mesh cầm, không bù deformer xoay cánh tay ở trên. Wave đưa ArmL tới 0.65: trong Viewer tamoto lúc đó là ống tay loe rộng dưới cánh tay vẫy, chưa phải vạt vải rủ thẳng.
+- Nắm tay là ảnh vẽ sẵn ở một góc nhìn. Nó xoay theo quạt nhưng không đổi dáng ngón khi cổ tay gập.
 - Không có nơ obi phía sau.
 - Khi ElbowR ở khoảng 0.3–0.6, quạt chĩa ngang ra xa. Motion chỉ đi qua khoảng này nhanh lúc giơ hoặc hạ quạt.
 - `validate-motion-v10.py` báo 5 lỗi:
   - 4 lỗi là giới hạn v10 bị vượt có chủ ý: BodyAngleY −9 cho ojigi, ArmR tới −0.3 để quạt lên cạnh mặt.
   - Lỗi thứ 5: ngọn tóc ở `idle_01` trễ 0.07 s, chưa đạt 0.2 s, vì idle này chậm hơn v10. Lúc chạy thật, tóc do physics điều khiển.
-- Bản có áo dài vẽ lại (moc3 10:36) chưa mở trong Viewer, mới kiểm tra qua render trong Editor. Ở bản trước, trong Viewer chưa xem Idle 1, Wave, TapBody, Nod, LookLeft/Right.
+- Trong Viewer mới xem Idle 2 và Wave của bản tay mới; các motion khác kiểm tra qua 433 khung render trong Editor.
 - Phần ống chân sát dưới gấu áo trên texture chân hơi lem, vì mắt cá của ảnh Codex được kéo thẳng lên. Phần này nằm khuất sau gấu áo; gấu chỉ nhích lên khoảng 2 px nên không lộ.
 - Nếp vải của áo dài là nếp vẽ sẵn: chúng uốn theo mesh khi gấu đung đưa, nhưng không đổi hình theo đầu gối.
 
 **Codex đánh giá** (`_gen/review1/`): `gpt-6.2-sol` xem 4 ảnh render (`prompt.txt`, trả lời trong `review.txt`) và chỉ ra cổ tay xoè bị cắt vuông, tay cầm quạt gập gắt, obi quá cao, obi loe góc. Các sửa ở trên làm theo gợi ý đó, trừ dấu `ArmR`: thử trong Editor cho thấy giá trị âm mới đưa quạt về gần mặt.
 
+**Codex đánh giá phần tay mới** (`_gen/review2/`, `prompt.txt` và `review.txt`): nắm tay đọc ra là đang cầm cán quạt, tay áo tới cổ tay, tamoto khi giơ tay vẫn rủ như vải. Không có lỗi nặng. Còn các điểm chau chuốt mức "visible":
+- nếp ngón tay của nắm tay đều quá;
+- khi giơ quạt, quạt và nắm tay nên nghiêng thêm 5–8° theo trục cẳng tay;
+- tamoto khi giơ tay hơi cứng, nên thon mép dưới 8–12 px và vẽ thêm 2 nếp từ khuỷu;
+- bàn tay vẫy (bàn tay v10) xoè ngón hơi cứng.
+
 **Ảnh Codex** (`_gen/`):
 - Đầu vào: `yukata_neutral_in.png` (render neutral trên nền #B4E6B4, bù thành 864×1296). Yêu cầu: `prompt_robe_feet_v1.txt`. Kết quả: `robe_feet_v1.png` (1024×1536).
 - Lệnh, chạy trong `_gen/`. Dùng `codex.exe` đi kèm Codex Desktop (0.171): CLI 0.156.1 bị máy chủ từ chối model `gpt-6.2-sol`. Khi model quá tải thì chạy lại.
+  Đường dẫn của `codex.exe` đổi mỗi lần Codex Desktop tự cập nhật (lần này từ 26.1117 lên 26.1120), nên lệnh tìm lại nó trước khi chạy:
 
-  ```bash
-  "/c/Program Files/WindowsApps/OpenAI.Codex_26.1117.4957.0_x64__2p2nqsd0c76g0/app/resources/codex.exe" exec -m gpt-6.2-sol -s workspace-write --skip-git-repo-check -C . -i yukata_neutral_in.png - < prompt_robe_feet_v1.txt
+  ```powershell
+  $codex = (Get-AppxPackage -Name "OpenAI.Codex").InstallLocation + "\app\resources\codex.exe"; Get-Content -Raw prompt_robe_feet_v1.txt | & $codex exec -m gpt-6.2-sol -s workspace-write --skip-git-repo-check -C . -i yukata_neutral_in.png -
   ```
 
+- Nắm tay cầm quạt: đầu vào `grip/hand_in.png` (vùng 180×270 quanh bàn tay của render, phóng 4 lần), yêu cầu `grip/prompt.txt`, kết quả `grip/grip_v1.png`. Lệnh như trên, chạy trong `_gen/grip/` với `-i hand_in.png`.
 - `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png`:
   - căn ảnh theo mặt và tóc (lần này lệch 0 px);
   - dò gấu áo theo từng cột, cắt áo dài; phần sau obi được nối thêm vải từ ngay dưới obi;
   - ghép bàn chân vào texture chân, giữ trong vùng mesh chân cũ.
+  - cắt nắm tay từ `grip/grip_v1.png` thành `33_fan_grip.png`: bỏ cán tre, tay áo, nền; giữ mảng lớn nhất; bắt đầu từ miệng ống tay, mờ dần 2 px.
 
 **Dựng lại yukata:**
-1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`, rồi `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png` thay áo dài và bàn chân bằng bản từ ảnh Codex.
+1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`, rồi `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png` thay áo dài và bàn chân bằng bản từ ảnh Codex và cắt nắm tay `33_fan_grip`.
 2. Chạy các bước 1–8 ở trên với bộ `yukata`.
 3. `py _tools/build_motion_yukata.py` ghi 11 motion và fade vào `yukata/export`.
 4. `py _tools/yukata_qa.py frames`.
