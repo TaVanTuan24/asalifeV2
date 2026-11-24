@@ -10,7 +10,7 @@ office  pajama  beret_glasses  hoodie  school  tet  christmas  sport
 
 - Mặt, tóc, rig, motion và physics giống hệt bản Xanh SM v12.
 - Mỗi gói có 13 motion: 11 motion của v10, cộng Talk/WakeUp.
-- `motions/`, `Asa.physics3.json` và `Asa.model3.json` trùng byte với `asa_v12_xanhsm/export`.
+- `motions/`, `Asa.physics3.json` và `Asa.model3.json` trùng byte với `asa_v12_xanhsm/export`. Riêng `yukata` có motion, fade và physics gấu áo của riêng nó.
 - Không đụng tới thư mục v8, v10, `asa_v11`, `asa_v12_xanhsm`, asset Android hay APK.
 
 **Cách xem:** mở `<bộ>/export/Asa.model3.json` trong Cubism Viewer 5.3.04. Ảnh tổng hợp cả 8 bộ: `_qa/outfits_overview.png`.
@@ -35,6 +35,8 @@ Logo và chữ đều tự vẽ: "ASA" và huy hiệu trường. Không bộ nà
 ```
 asa_outfits/
   _tools/make_outfits.py   vẽ texture + ghi outfit.tsv cho từng bộ (Pillow)
+  _tools/make_yukata.py, yukata_from_gen.py, build_motion_yukata.py, yukata_qa.py   riêng cho bộ yukata
+  _gen/                    ảnh đầu vào, prompt và ảnh Codex vẽ lại áo dài và chân yukata
   _tools/pose_sheet.py     <bộ>/qa/pose_sheet.png (6 tư thế)
   _tools/overview.py       _qa/outfits_overview.png
   _src/                    ảnh render riêng từng mesh của v10 (nguồn vẽ chung)
@@ -121,10 +123,11 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - **Obi:** hồng, gấp để lộ mặt trái đỏ hồng ở mép trên, viền chỉ vàng, hoạ tiết sóng tatewaku, dây obijime và trâm obidome hình hoa anh đào.
 - **Tay áo:** bỏ bo len; cổ tay trần nối từ mép tay áo xuống bàn tay, mép tay áo có lớp trong tối như ống tay rộng.
 - **Áo dài tới mắt cá** (mesh mới `31_yukata_robe`, dưới Lower Body Warp):
-  - có đường vạt okumi và góc vạt hơi vén;
-  - gấu áo đung đưa theo `ParamSkirt`, sẵn có physics từ BodyAngleX/Y.
+  - Texture lấy từ ảnh Codex `gpt-6.2-sol` vẽ lại trên render neutral (`_gen/`; xem mục Ảnh Codex bên dưới): nếp vải mềm, vải thu dần về gấu, hoa uốn theo nếp, gợi đầu gối, gấu có độ cong.
+  - Gấu áo đung đưa theo `ParamSkirt`, biên độ 12 px. Phần dưới trễ theo đường cong, phía văng ra loe rộng hơn (bước `sway` của plugin).
+  - Physics gấu áo của gói yukata nhận thêm nghiêng thân Z và chuyển trọng tâm; hệ số ra 0.085, thay cho 0.06 của v12.
   - Váy, mảnh thắt lưng giữa và mảnh đùi bị xoá.
-- **Chân:** chân trần đi guốc geta gỗ, quai đỏ.
+- **Chân:** chân trần đi guốc geta gỗ quai đỏ, cũng lấy từ ảnh Codex: có ngón chân, quai kẹp giữa ngón cái và ngón trỏ. Ống chân phía trên được cắt thon dần xuống mắt cá, bỏ nơ và diềm tất cũ, nên khi gấu áo đung đưa không lộ gì lồi ra.
 - **Quạt uchiwa** (mesh mới `32_uchiwa`) vẽ cá vàng, cầm ở tay trái màn hình:
   - Quạt có cùng keyform với tay (ElbowR × WristR, 21 form). Ở mỗi keyform, quạt dời theo phép đồng dạng khớp nhất với các đỉnh bàn tay, nên luôn nằm trong tay.
   - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 50°), để khi giơ tay thì quạt đứng cạnh mặt.
@@ -148,11 +151,12 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 |---|---|
 | Rig khi thay texture | 0.0000 px ở cả 9 lần |
 | Clipping mask trỏ tới mesh đã xoá | 0 |
-| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; quạt theo tay |
-| `validate_package.py` | 0 lỗi, 0 cảnh báo |
-| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | đã xem |
+| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; quạt theo tay; không hở giữa obi và áo dài khi nghiêng thân Z −10° |
+| Gấu áo ở `ParamSkirt` ±1, có và không có chuyển trọng tâm | gấu loe sang hai bên, không lộ phần chân cũ |
+| `validate_package.py` (moc3 export 2026/11/24 10:36:15) | 0 lỗi, 0 cảnh báo |
+| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | render lại sau khi đổi áo dài, đã xem |
 | Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
-| Cubism Viewer 5.3.04 (moc3 export 2026/11/24 08:28:53, physics bật) | Idle 2, Greeting, Happy, Shy chạy đúng: phe phẩy quạt, ngắm pháo hoa, cúi chào nhắm mắt, nép bên quạt |
+| Cubism Viewer 5.3.04, bản trước khi vẽ lại áo (moc3 08:28:53, physics bật) | Idle 2, Greeting, Happy, Shy chạy đúng: phe phẩy quạt, ngắm pháo hoa, cúi chào nhắm mắt, nép bên quạt |
 
 **Xem trong Viewer:** tắt **Animation → Automatic Eye-Blinking**. Nếu để bật, Viewer luôn chớp mắt tự động và ghi đè cảnh nhắm mắt lúc cúi chào. App không gặp lỗi này: `CubismEyeBlinkUpdater` trong `AsaLive2DModel.java` chỉ chớp mắt tự động khi không có motion nào chạy.
 
@@ -164,10 +168,25 @@ Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: a
 - `validate-motion-v10.py` báo 5 lỗi:
   - 4 lỗi là giới hạn v10 bị vượt có chủ ý: BodyAngleY −9 cho ojigi, ArmR tới −0.3 để quạt lên cạnh mặt.
   - Lỗi thứ 5: ngọn tóc ở `idle_01` trễ 0.07 s, chưa đạt 0.2 s, vì idle này chậm hơn v10. Lúc chạy thật, tóc do physics điều khiển.
-- Trong Viewer chưa xem Idle 1, Wave, TapBody, Nod, LookLeft/Right. Các clip này chỉ được kiểm tra qua khung QA render trong Editor, với physics từ bản port của v10.
+- Bản có áo dài vẽ lại (moc3 10:36) chưa mở trong Viewer, mới kiểm tra qua render trong Editor. Ở bản trước, trong Viewer chưa xem Idle 1, Wave, TapBody, Nod, LookLeft/Right.
+- Phần ống chân sát dưới gấu áo trên texture chân hơi lem, vì mắt cá của ảnh Codex được kéo thẳng lên. Phần này nằm khuất sau gấu áo; gấu chỉ nhích lên khoảng 2 px nên không lộ.
+- Nếp vải của áo dài là nếp vẽ sẵn: chúng uốn theo mesh khi gấu đung đưa, nhưng không đổi hình theo đầu gối.
+
+**Ảnh Codex** (`_gen/`):
+- Đầu vào: `yukata_neutral_in.png` (render neutral trên nền #B4E6B4, bù thành 864×1296). Yêu cầu: `prompt_robe_feet_v1.txt`. Kết quả: `robe_feet_v1.png` (1024×1536).
+- Lệnh, chạy trong `_gen/`. Dùng `codex.exe` đi kèm Codex Desktop (0.171): CLI 0.156.1 bị máy chủ từ chối model `gpt-6.2-sol`. Khi model quá tải thì chạy lại.
+
+  ```bash
+  "/c/Program Files/WindowsApps/OpenAI.Codex_26.1117.4957.0_x64__2p2nqsd0c76g0/app/resources/codex.exe" exec -m gpt-6.2-sol -s workspace-write --skip-git-repo-check -C . -i yukata_neutral_in.png - < prompt_robe_feet_v1.txt
+  ```
+
+- `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png`:
+  - căn ảnh theo mặt và tóc (lần này lệch 0 px);
+  - dò gấu áo theo từng cột, cắt áo dài; phần sau obi được nối thêm vải từ ngay dưới obi;
+  - ghép bàn chân vào texture chân, giữ trong vùng mesh chân cũ.
 
 **Dựng lại yukata:**
-1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`.
+1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`, rồi `py _tools/yukata_from_gen.py _gen/robe_feet_v1.png` thay áo dài và bàn chân bằng bản từ ảnh Codex.
 2. Chạy các bước 1–8 ở trên với bộ `yukata`.
 3. `py _tools/build_motion_yukata.py` ghi 11 motion và fade vào `yukata/export`.
 4. `py _tools/yukata_qa.py frames`.

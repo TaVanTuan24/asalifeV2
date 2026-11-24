@@ -472,10 +472,37 @@ def collar():
 
 # ---------------------------------------------------------------- legs: bare ankles, feet in geta
 
+def spans(ap, y, thresh=128):
+    """Opaque runs (x0, x1) of an alpha row."""
+    out, run = [], None
+    for x in range(W):
+        if ap[x, y] > thresh and run is None:
+            run = x
+        elif ap[x, y] <= thresh and run is not None:
+            out.append((run, x - 1))
+            run = None
+    return out
+
+
 def feet():
     src = m.load(os.path.join(SRC, "src_02_legs_socks_shoes.png"))
     out = src.copy()
     alpha = src.getchannel("A")
+    # The sock frills and bows flare out of the leg: taper each leg straight from above the socks to the slim ankle
+    # of the new foot, so nothing lumpy shows when the hem swings.
+    ap = alpha.load()
+    top = [(a, b) for a, b in spans(ap, 905)]
+    assert len(top) == 2, top
+    trim = Image.new("L", (W, H), 255)
+    tp = trim.load()
+    for y in range(906, 1048):
+        t = smooth((y - 905) / 142.0)
+        legs = [(a0 + (f[0][0] - a0) * t - 0.5, b0 + (f[0][1] - b0) * t + 0.5) for (a0, b0), f in zip(top, FEET)]
+        for x in range(W):
+            if not any(a <= x <= b for a, b in legs):
+                tp[x, y] = 0
+    alpha = mo.mul(alpha, trim)
+    out.putalpha(alpha)
     socks = mo.mul(alpha, m.poly_mask([[(0, 900), (W, 900), (W, 1047), (0, 1047)]]))
     m.fabric(src, socks, SKIN, out, radius=6.0, detail=0.2)   # hidden by the robe; bare skin if the hem swings
     shoes = m.poly_mask([[(0, 1047), (W, 1047), (W, H), (0, H)]])
@@ -630,7 +657,7 @@ STEPS = [
     "retexture\t22_cuff_L_join\tParamPalmL=1", "retexture\t23_sleeve_L_open\tParamPalmL=1",
     "retexture\t02_legs_socks_shoes\t-",
     "overlay\t31_yukata_robe\t31_yukata_robe.png\t498\tLower Body Warp\t02_legs_socks_shoes\t10\t26",
-    "sway\t31_yukata_robe\tParamSkirt\t9\t620",
+    "sway\t31_yukata_robe\tParamSkirt\t12\t600",
     "overlay\t30_yukata_collar\t30_yukata_collar.png\t502\tBreath\t06_torso_cardigan\t6\t8",
     # Raised hand (ElbowR 1) points the fan out sideways; the twist turns it upright beside the face.
     "follow\t32_uchiwa\t32_uchiwa.png\t499\t04_arm_R\t6\t9\t%s\tParamElbowR:0.6:504\tParamElbowR:0.5:1:50" % HAND_BOX,

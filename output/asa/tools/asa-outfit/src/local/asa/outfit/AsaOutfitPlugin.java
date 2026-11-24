@@ -627,7 +627,8 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         final List<Point2> canvas = evaluated(d);
         final List<Point2> local = base(d);
         final Affine toLocal = Affine.fit(canvas, local);
-        final float yBottom = Bounds.of(canvas).y1();
+        final Bounds bb = Bounds.of(canvas);
+        final float yBottom = bb.y1(), cx = (bb.x0() + bb.x1()) / 2f, half = (bb.x1() - bb.x0()) / 2f;
         bind(ParameterBindingTarget.artMesh(d.id()), param, List.of(-1f, 0f, 1f));
         final var ns = mesh(name).authoringSnapshot();
         final String neutral = neutralCell(ns).formGuid();
@@ -639,7 +640,10 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
             final List<Point2> pts = new ArrayList<>(canvas.size());
             for (Point2 c : canvas) {
                 final float t = smooth((c.y() - yTop) / (yBottom - yTop));
-                pts.add(toLocal.apply(new Point2(c.x() + amp * v * t, c.y() - Math.abs(v) * amp * 0.12f * t * t)));
+                // Cloth, not a rigid swing: the hem trails (t^1.5) and the side it swings toward flares out further.
+                final float side = (c.x() - cx) / half * Math.signum(v);
+                final float dx = amp * v * ((float) Math.pow(t, 1.5) + 0.35f * t * t * side);
+                pts.add(toLocal.apply(new Point2(c.x() + dx, c.y() - Math.abs(v) * amp * 0.15f * t * t)));
             }
             positions.add(new ArtMeshKeyformPositions(cell.coordinates(), cell.formGuid(), pts));
             orders.add(new ArtMeshKeyformDrawOrder(cell.coordinates(), cell.formGuid(), d.drawOrder()));

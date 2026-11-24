@@ -12,6 +12,6 @@ retexture	22_cuff_L_join	ParamPalmL=1
 retexture	23_sleeve_L_open	ParamPalmL=1
 retexture	02_legs_socks_shoes	-
 overlay	31_yukata_robe	31_yukata_robe.png	498	Lower Body Warp	02_legs_socks_shoes	10	26
-sway	31_yukata_robe	ParamSkirt	9	620
+sway	31_yukata_robe	ParamSkirt	12	600
 overlay	30_yukata_collar	30_yukata_collar.png	502	Breath	06_torso_cardigan	6	8
 follow	32_uchiwa	32_uchiwa.png	499	04_arm_R	6	9	215,505,265,565	ParamElbowR:0.6:504	ParamElbowR:0.5:1:50

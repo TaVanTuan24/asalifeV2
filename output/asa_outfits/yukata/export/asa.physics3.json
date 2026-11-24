@@ -2,7 +2,7 @@
   "Version": 3,
   "Meta": {
     "PhysicsSettingCount": 7,
-    "TotalInputCount": 16,
+    "TotalInputCount": 18,
     "TotalOutputCount": 9,
     "VertexCount": 16,
     "Fps": 30,
@@ -266,7 +266,7 @@
             "Target": "Parameter",
             "Id": "ParamBodyAngleX"
           },
-          "Weight": 70,
+          "Weight": 45,
           "Type": "X",
           "Reflect": false
         },
@@ -275,8 +275,26 @@
             "Target": "Parameter",
             "Id": "ParamBodyAngleY"
           },
-          "Weight": 30,
+          "Weight": 15,
           "Type": "Y",
+          "Reflect": false
+        },
+        {
+          "Source": {
+            "Target": "Parameter",
+            "Id": "ParamBodyAngleZ"
+          },
+          "Weight": 20,
+          "Type": "Angle",
+          "Reflect": false
+        },
+        {
+          "Source": {
+            "Target": "Parameter",
+            "Id": "ParamWeightShift"
+          },
+          "Weight": 20,
+          "Type": "X",
           "Reflect": false
         }
       ],
@@ -287,7 +305,7 @@
             "Id": "ParamSkirt"
           },
           "VertexIndex": 1,
-          "Scale": 0.06,
+          "Scale": 0.085,
           "Weight": 20,
           "Type": "Angle",
           "Reflect": false
