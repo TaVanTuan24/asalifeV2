@@ -27,7 +27,14 @@ import javax.imageio.ImageIO;
  *   order      <mesh> <drawOrder>                                    draw order on every keyform (light, no return)
  *   retexture  <mesh> <-|Param=value>                                 paint pose of the source render
  *   overlay    <mesh> <png> <drawOrder> <parent deformer> <reference mesh> <nx> <ny>
+ *   follow     <mesh> <png> <drawOrder> <holder mesh> <nx> <ny> <x0,y0,x1,y1> <-|Param:min:drawOrder> [Param:v0:v1:deg]
+ *              rigid prop held by a mesh (fan in a hand): bound to the holder's parameters, every keyform moves it by the
+ *              best similarity of the holder's vertices inside the canvas box; the optional rule raises its draw order
+ *              on keyforms where Param >= min; the optional twist turns it about the hand by up to deg (clockwise on
+ *              screen) as Param goes from v0 to v1 (a wrist turn the hand mesh itself does not have)
+ *   sway       <mesh> <param> <amp px> <yTop>                         hem swing on a pendulum parameter (keys -1, 0, 1)
  *   remove     <mesh>
+ *   unmark     <mesh>                                                 light: lets a later retexture repaint it again
  */
 public final class AsaOutfitPlugin implements TurboismPlugin {
     private PluginContext ctx;
@@ -73,6 +80,7 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         action("sources", "1 Render shared sources", this::renderSources);
         action("apply", "2 Apply outfit step", this::applyStep);
         action("verify", "3 Verify outfit", this::verify);
+        action("render", "4 Render QA frames", this::renderFrames);
     }
 
     // ---------------------------------------------------------------- plumbing
@@ -270,6 +278,25 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
                     log.add("NEXT run continues after: " + line);
                     return;
                 }
+                case "follow" -> {
+                    if (optionalMesh(f[1]).isPresent()) continue;
+                    follow(f[1], f[2], Integer.parseInt(f[3]), f[4], Integer.parseInt(f[5]), Integer.parseInt(f[6]), f[7], f[8],
+                        f.length > 9 ? f[9] : "-", placements);
+                    applyAtlas(placements);
+                    log.add("NEW " + describe(mesh(f[1])));
+                    log.add("NEXT run continues after: " + line);
+                    return;
+                }
+                case "sway" -> {
+                    if (mesh(f[1]).authoringSnapshot().axes().stream().anyMatch(a -> a.parameterId().value().equals(f[2]))) continue;
+                    sway(f[1], f[2], Float.parseFloat(f[3]), Float.parseFloat(f[4]));
+                    log.add("NEW " + describe(mesh(f[1])));
+                    log.add("NEXT run continues after: " + line);
+                    return;
+                }
+                case "unmark" -> {
+                    if (DONE.equals(mesh(f[1]).userData())) { mesh(f[1]).setUserData(""); log.add("UNMARKED " + f[1]); }
+                }
                 case "remove" -> {
                     if (optionalMesh(f[1]).isEmpty()) continue;
                     model.drawables().remove(mesh(f[1]));
@@ -380,12 +407,6 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         placements.add(freeSlot(placements, newImage.value(), w, h));
     }
 
-    private Deformer deformerByName(final String name) {
-        for (var w : model.warpDeformers().all()) if (w.name().equals(name)) return w;
-        for (var r : model.rotationDeformers().all()) if (r.name().equals(name)) return r;
-        throw new NoSuchElementException("deformer " + name);
-    }
-
     private Deformer deformer(final DeformerId id) {
         for (var w : model.warpDeformers().all()) if (w.id().equals(id)) return w;
         for (var r : model.rotationDeformers().all()) if (r.id().equals(id)) return r;
@@ -446,6 +467,25 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
     private void overlay(final String name, final String file, final int order, final String parentName,
                          final String referenceMesh, final int nx, final int ny,
                          final List<TextureAtlasPlacement> placements) throws Exception {
+        final DeformerId parent = deformerIdByName(parentName);
+        // The canvas->local map is fitted on the reference, so it is only valid for the reference's own parent.
+        if (!mesh(referenceMesh).parentDeformerId().map(parent::equals).orElse(false)) {
+            throw new IllegalStateException(referenceMesh + " is not a child of " + parentName);
+        }
+        gridMesh(name, file, order, parent, referenceMesh, nx, ny, placements);
+    }
+
+    private DeformerId deformerIdByName(final String name) {
+        for (var w : model.warpDeformers().all()) if (w.name().equals(name)) return w.id();
+        for (var r : model.rotationDeformers().all()) if (r.name().equals(name)) return r.id();
+        throw new NoSuchElementException("deformer " + name);
+    }
+
+    /** Textured grid mesh over the inked part of a canvas PNG, under `parent`, placed via an affine fitted on `referenceMesh`. */
+    private void gridMesh(final String name, final String file, final int order, final DeformerId parent,
+                          final String referenceMesh, final int nx, final int ny,
+                          final List<TextureAtlasPlacement> placements) throws Exception {
+        final String parentName = parent.value();
         final BufferedImage canvasImage = ImageIO.read(assets().resolve(file).toFile());
         int x0 = canvasImage.getWidth(), y0 = canvasImage.getHeight(), x1 = -1, y1 = -1;
         for (int y = 0; y < canvasImage.getHeight(); y++) for (int x = 0; x < canvasImage.getWidth(); x++) {
@@ -487,7 +527,7 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
             AuthorizedImageContent.ofDimensionsBounded(bytes.toByteArray(), "Asa outfit " + name, w, h), d.id());
         d.setCulling(false);
         d.setDrawOrder(order);
-        d.setParent(deformerByName(parentName), -1);
+        d.setParent(deformer(parent), -1);
         final ModelImageId image = texture(mesh(name));
         placements.removeIf(p -> p.textureId().equals(image.value()));
         placements.add(freeSlot(placements, image.value(), w, h));
@@ -500,6 +540,152 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
             for (int x = Math.max(0, x0 - 1); x < Math.min(img.getWidth(), x1 + 1); x++)
                 if ((img.getRGB(x, y) >>> 24) > 4) return true;
         return false;
+    }
+
+    /**
+     * A rigid prop held by a mesh: a grid mesh under the holder's parent, bound to the holder's parameters. On every
+     * keyform the prop moves by the least-squares similarity mapping the holder's vertices inside the canvas box (default
+     * pose) from the default form to that keyform, so it stays in the hand however the hand is posed.
+     */
+    private void follow(final String name, final String file, final int order, final String holderName, final int nx, final int ny,
+                        final String box, final String rule, final String twist,
+                        final List<TextureAtlasPlacement> placements) throws Exception {
+        final Drawable holder = mesh(holderName);
+        gridMesh(name, file, order, holder.parentDeformerId().orElseThrow(), holderName, nx, ny, placements);
+        final float[] b = new float[4];
+        final String[] parts = box.split(",");
+        for (int i = 0; i < 4; i++) b[i] = Float.parseFloat(parts[i]);
+        final List<Point2> canvas = evaluated(holder);
+        final List<Integer> picked = new ArrayList<>();
+        for (int i = 0; i < canvas.size(); i++) {
+            final Point2 p = canvas.get(i);
+            if (p.x() >= b[0] && p.x() <= b[2] && p.y() >= b[1] && p.y() <= b[3]) picked.add(i);
+        }
+        if (picked.size() < 3) throw new IllegalStateException(holderName + ": only " + picked.size() + " vertices in " + box);
+        final String[] r = rule.equals("-") ? null : rule.split(":");
+        final String[] tw = twist.equals("-") ? null : twist.split(":");
+        // Screen-clockwise in canvas is clockwise in the parent's local frame unless that frame is mirrored.
+        final Affine toLocal = Affine.fit(canvas, base(holder));
+        final double handed = Math.signum(toLocal.a() * toLocal.e() - toLocal.b() * toLocal.d());
+        final var hs = holder.authoringSnapshot();
+        final List<Point2> h0 = pick(base(holder), picked);
+        final Drawable d = mesh(name);
+        for (var axis : hs.axes()) bind(ParameterBindingTarget.artMesh(d.id()), axis.parameterId().value(), axis.keys());
+        final var ns = mesh(name).authoringSnapshot();
+        final String neutral = neutralCell(ns).formGuid();
+        final List<Point2> p0 = base(mesh(name));
+        final List<ArtMeshKeyformPositions> positions = new ArrayList<>();
+        final List<ArtMeshKeyformDrawOrder> orders = new ArrayList<>();
+        double worst = 0;
+        for (var cell : ns.cells()) {
+            if (cell.formGuid().equals(neutral)) continue;
+            final Map<String, Float> want = values(ns.axes(), cell.coordinates());
+            final var match = hs.cells().stream().filter(c -> want.equals(values(hs.axes(), c.coordinates()))).findFirst()
+                .orElseThrow(() -> new IllegalStateException(holderName + ": no keyform for " + want));
+            final List<Point2> h1 = pick(hs.forms().stream().filter(f -> f.formGuid().equals(match.formGuid())).findFirst().orElseThrow().positions(), picked);
+            final Similarity s = Similarity.fit(h0, h1);
+            worst = Math.max(worst, s.residual(h0, h1));
+            double turn = 0;
+            if (tw != null) {
+                final float v0 = Float.parseFloat(tw[1]), v1 = Float.parseFloat(tw[2]);
+                turn = handed * Math.toRadians(Double.parseDouble(tw[3])) * smooth((want.getOrDefault(tw[0], v0) - v0) / (v1 - v0));
+            }
+            double cx = 0, cy = 0;
+            for (Point2 q : h1) { cx += q.x(); cy += q.y(); }
+            cx /= h1.size(); cy /= h1.size();
+            final double ct = Math.cos(turn), st = Math.sin(turn);
+            final List<Point2> moved = new ArrayList<>(p0.size());
+            for (Point2 p : p0) {
+                final Point2 q = s.apply(p);  // then turn about the hand's centre
+                final double dx = q.x() - cx, dy = q.y() - cy;
+                moved.add(new Point2((float) (cx + ct * dx - st * dy), (float) (cy + st * dx + ct * dy)));
+            }
+            positions.add(new ArtMeshKeyformPositions(cell.coordinates(), cell.formGuid(), moved));
+            final boolean raised = r != null && want.getOrDefault(r[0], Float.NEGATIVE_INFINITY) >= Float.parseFloat(r[1]) - EPS;
+            orders.add(new ArtMeshKeyformDrawOrder(cell.coordinates(), cell.formGuid(), raised ? Integer.parseInt(r[2]) : order));
+        }
+        mesh(name).setOrdinaryKeyforms(ns, positions, orders);
+        model.update();
+        log.add("FOLLOW " + name + " holder=" + holderName + " vertices=" + picked.size() + " keyforms=" + positions.size()
+            + " worstFitResidual=" + String.format("%.3f", worst) + " (holder-local units)" + (r == null ? "" : " rule=" + rule)
+            + (tw == null ? "" : " twist=" + twist + " handed=" + handed));
+    }
+
+    private static List<Point2> pick(final List<Point2> all, final List<Integer> idx) {
+        final List<Point2> out = new ArrayList<>(idx.size());
+        for (int i : idx) out.add(all.get(i));
+        return out;
+    }
+
+    /**
+     * Binds a mesh to a pendulum parameter (keys -1, 0, 1). At +-1 each vertex moves sideways by amp canvas px, weighted
+     * by smoothstep from yTop down to the mesh bottom, and the hem lifts a little: the top stays put, the hem swings.
+     */
+    private void sway(final String name, final String param, final float amp, final float yTop) throws Exception {
+        reset();
+        final Drawable d = mesh(name);
+        final List<Point2> canvas = evaluated(d);
+        final List<Point2> local = base(d);
+        final Affine toLocal = Affine.fit(canvas, local);
+        final float yBottom = Bounds.of(canvas).y1();
+        bind(ParameterBindingTarget.artMesh(d.id()), param, List.of(-1f, 0f, 1f));
+        final var ns = mesh(name).authoringSnapshot();
+        final String neutral = neutralCell(ns).formGuid();
+        final List<ArtMeshKeyformPositions> positions = new ArrayList<>();
+        final List<ArtMeshKeyformDrawOrder> orders = new ArrayList<>();
+        for (var cell : ns.cells()) {
+            if (cell.formGuid().equals(neutral)) continue;
+            final float v = values(ns.axes(), cell.coordinates()).get(param);
+            final List<Point2> pts = new ArrayList<>(canvas.size());
+            for (Point2 c : canvas) {
+                final float t = smooth((c.y() - yTop) / (yBottom - yTop));
+                pts.add(toLocal.apply(new Point2(c.x() + amp * v * t, c.y() - Math.abs(v) * amp * 0.12f * t * t)));
+            }
+            positions.add(new ArtMeshKeyformPositions(cell.coordinates(), cell.formGuid(), pts));
+            orders.add(new ArtMeshKeyformDrawOrder(cell.coordinates(), cell.formGuid(), d.drawOrder()));
+        }
+        mesh(name).setOrdinaryKeyforms(ns, positions, orders);
+        model.update();
+        log.add("SWAY " + name + " " + param + " amp=" + amp + " yTop=" + yTop + " yBottom=" + yBottom
+            + " canvas->local residual=" + String.format("%.4f", toLocal.residual(canvas, local)));
+    }
+
+    private static float smooth(final float x) {
+        final float t = Math.max(0f, Math.min(1f, x));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** q = [a -b; b a] p + (tx, ty): rotation + uniform scale + translation. */
+    private record Similarity(double a, double b, double tx, double ty) {
+        Point2 apply(final Point2 p) {
+            return new Point2((float) (a * p.x() - b * p.y() + tx), (float) (b * p.x() + a * p.y() + ty));
+        }
+
+        double residual(final List<Point2> from, final List<Point2> to) {
+            double worst = 0;
+            for (int i = 0; i < from.size(); i++) {
+                final Point2 q = apply(from.get(i));
+                worst = Math.max(worst, Math.hypot(q.x() - to.get(i).x(), q.y() - to.get(i).y()));
+            }
+            return worst;
+        }
+
+        /** Least-squares (Procrustes) similarity from -> to. */
+        static Similarity fit(final List<Point2> from, final List<Point2> to) {
+            double fx = 0, fy = 0, gx = 0, gy = 0;
+            final int n = from.size();
+            for (int i = 0; i < n; i++) { fx += from.get(i).x(); fy += from.get(i).y(); gx += to.get(i).x(); gy += to.get(i).y(); }
+            fx /= n; fy /= n; gx /= n; gy /= n;
+            double sa = 0, sb = 0, ss = 0;
+            for (int i = 0; i < n; i++) {
+                final double px = from.get(i).x() - fx, py = from.get(i).y() - fy, qx = to.get(i).x() - gx, qy = to.get(i).y() - gy;
+                sa += px * qx + py * qy;
+                sb += px * qy - py * qx;
+                ss += px * px + py * py;
+            }
+            final double a = sa / ss, b = sb / ss;
+            return new Similarity(a, b, gx - (a * fx - b * fy), gy - (b * fx + a * fy));
+        }
     }
 
     /** A subset of triangles with compacted vertex indices. */
@@ -610,6 +796,58 @@ public final class AsaOutfitPlugin implements TurboismPlugin {
         }
         reset();
         Files.writeString(qa.resolve("verify-result.txt"), String.join("\n", log));
+    }
+
+    /**
+     * Renders <outfit>/qa/frames/request.tsv (first row "w h", then "clip frame Param=value ..."; written by the QA frame
+     * script) into qa/frames/<clip>/<frame>.png. Resumable; stops after 150 frames because renderPixels leaks memory.
+     */
+    private void renderFrames() throws Exception {
+        final Path dir = dir().resolve("qa/frames");
+        final List<String> rows = Files.readAllLines(dir.resolve("request.tsv"));
+        final String[] size = rows.get(0).split("\t");
+        final int w = Integer.parseInt(size[0]), h = Integer.parseInt(size[1]);
+        int count = 0, skipped = 0;
+        // Each setValue is an authoring transaction: only touch parameters whose value changes.
+        final Map<String, Float> current = new HashMap<>();
+        for (var prm : model.parameters().all()) current.put(prm.id().value(), prm.getValue());
+        for (String row : rows.subList(1, rows.size())) {
+            if (row.isBlank()) continue;
+            final String[] cells = row.split("\t");
+            final Path out = dir.resolve(cells[0]);
+            final Path file = out.resolve(String.format("%04d.png", Integer.parseInt(cells[1])));
+            if (Files.exists(file)) { skipped++; continue; }
+            if (count >= 150) { log.add("BATCH LIMIT reached; restart Cubism and run again (renderPixels leaks memory)"); break; }
+            final Map<String, Float> want = new HashMap<>();
+            for (var prm : model.parameters().all()) want.put(prm.id().value(), prm.getDefaultValue());
+            for (int i = 2; i < cells.length; i++) {
+                final int eq = cells[i].indexOf('=');
+                want.put(cells[i].substring(0, eq), Float.parseFloat(cells[i].substring(eq + 1)));
+            }
+            for (var e : want.entrySet()) {
+                final Float now = current.get(e.getKey());
+                if (now != null && Math.abs(now - e.getValue()) < 1e-4f) continue;
+                final var prm = model.parameters().findById(e.getKey());
+                if (prm.isEmpty()) continue;
+                try {
+                    prm.get().setValue(e.getValue());
+                } catch (RuntimeException transientFailure) {
+                    Thread.sleep(250);
+                    prm.get().setValue(e.getValue());
+                }
+                current.put(e.getKey(), e.getValue());
+            }
+            model.update();
+            final var pixels = model.renderPixels(w, h);
+            final BufferedImage image = new BufferedImage(pixels.width(), pixels.height(), BufferedImage.TYPE_INT_ARGB);
+            image.setRGB(0, 0, pixels.width(), pixels.height(), pixels.argb(), 0, pixels.width());
+            Files.createDirectories(out);
+            ImageIO.write(image, "png", file.toFile());
+            count++;
+        }
+        log.add("SKIPPED existing " + skipped);
+        reset();
+        log.add("RENDERED " + count + " frames at " + w + "x" + h);
     }
 
     private record Bounds(float x0, float y0, float x1, float y1) {

@@ -1,4 +1,6 @@
-# Asa: 8 bộ trang phục, mỗi bộ một model Live2D
+# Asa: các bộ trang phục, mỗi bộ một model Live2D
+
+8 bộ đầu chỉ đổi trang phục. Bộ thứ 9 `yukata` đổi cả dáng và motion, xem mục [Yukata](#yukata-bộ-thứ-9).
 
 Mỗi thư mục là một model riêng, dựng từ `asa_hair_v10/asa.cmo3` (bản tóc phủ vai):
 
@@ -54,8 +56,11 @@ Plugin Turboism: `output/asa/tools/asa-outfit`, menu **Asa Outfit**. Plugin tác
 |---|---|
 | `order <mesh> <n>` | đặt draw order ở mọi keyform (bước nhẹ) |
 | `retexture <mesh> <-\|Param=giá trị>` | tạo lại mesh với texture mới, ở tư thế vẽ đã ghi |
-| `overlay <mesh> <png> <order> <deformer cha> <mesh tham chiếu> <nx> <ny>` | thêm lớp phủ |
+| `overlay <mesh> <png> <order> <deformer cha> <mesh tham chiếu> <nx> <ny>` | thêm lớp phủ; mesh tham chiếu phải nằm dưới đúng deformer cha |
+| `follow <mesh> <png> <order> <mesh cầm> <nx> <ny> <x0,y0,x1,y1> <-\|Param:min:order> [Param:v0:v1:độ]` | đạo cụ cứng đi theo bàn tay (quạt yukata), xem mục Yukata |
+| `sway <mesh> <Param> <biên độ px> <yTop>` | gắn gấu áo vào tham số con lắc (khoá −1, 0, 1) |
 | `remove <mesh>` | xoá mesh |
+| `unmark <mesh>` | bước nhẹ: cho phép `retexture` vẽ lại mesh đó lần nữa |
 
 Mỗi lần chạy action chỉ làm một bước nặng. Chạy nhiều bước liền thì Editor kẹt "Texture Loading".
 
@@ -105,3 +110,63 @@ Thời điểm export moc3 (exporter gốc của Editor, SDK 5.0, atlas 2048):
 8. `py .claude/skills/live2d-visual-qa/scripts/validate_package.py <bộ>/export/Asa.model3.json`.
 
 Nguồn vẽ `_src/` chỉ cần render lại khi model gốc v10 thay đổi: action **1 Render shared sources**.
+
+## Yukata (bộ thứ 9)
+
+`yukata/` là model riêng như 8 bộ trên, nhưng đổi cả dáng và hành động, không chỉ texture.
+
+**Trang phục** (`_tools/make_yukata.py`):
+- **Vải:** navy chàm, hoa anh đào hồng và trắng trôi trên dòng nước (ryusui). Hoạ tiết là một lớp chung trong không gian canvas, nên hoa liền mạch giữa tay áo, thân và áo dài, và không nhảy khi mesh tay xoè (`23_sleeve_L_open`) thay vào.
+- **Cổ áo:** bắt chéo trái đè phải, đúng kiểu mặc người sống: nét dài chữ "y" đi từ vai bên phải màn hình xuống bên trái. Có viền cổ trong màu kem và khoảng da chữ V nối liền màu với cổ.
+- **Obi:** hồng, gấp để lộ mặt trái đỏ hồng ở mép trên, viền chỉ vàng, hoạ tiết sóng tatewaku, dây obijime và trâm obidome hình hoa anh đào.
+- **Tay áo:** bỏ bo len; cổ tay trần nối từ mép tay áo xuống bàn tay, mép tay áo có lớp trong tối như ống tay rộng.
+- **Áo dài tới mắt cá** (mesh mới `31_yukata_robe`, dưới Lower Body Warp):
+  - có đường vạt okumi và góc vạt hơi vén;
+  - gấu áo đung đưa theo `ParamSkirt`, sẵn có physics từ BodyAngleX/Y.
+  - Váy, mảnh thắt lưng giữa và mảnh đùi bị xoá.
+- **Chân:** chân trần đi guốc geta gỗ, quai đỏ.
+- **Quạt uchiwa** (mesh mới `32_uchiwa`) vẽ cá vàng, cầm ở tay trái màn hình:
+  - Quạt có cùng keyform với tay (ElbowR × WristR, 21 form). Ở mỗi keyform, quạt dời theo phép đồng dạng khớp nhất với các đỉnh bàn tay, nên luôn nằm trong tay.
+  - Từ ElbowR 0.6, quạt vẽ trước tóc và xoay dựng lên (tối đa 50°), để khi giơ tay thì quạt đứng cạnh mặt.
+
+**Motion** (`_tools/build_motion_yukata.py`). Giữ 12 nhóm và tên file cũ nên app không cần sửa; dựng trên bộ dựng motion v10:
+
+| Nhóm | Hành động |
+|---|---|
+| Idle (`idle_01`) | đứng duyên dáng, đầu hơi nghiêng; quạt lủng lẳng đung đưa theo thân |
+| Idle (`idle_02`) | giơ quạt phe phẩy (tóc mái bay theo gió quạt), rồi ngước nhìn pháo hoa, mắt mở to và cười |
+| Greeting | cúi chào ojigi nhắm mắt, đứng lên cười, vẫy quạt hai cái |
+| Wave | vẫy tay nhẹ nhàng, tay cầm quạt khép vào eo |
+| Happy | phe phẩy quạt nhanh, cười tít mắt, nhún nhẹ |
+| Shy | đưa quạt lên nép cạnh mặt, đỏ mặt, ló ra nhìn một lần |
+| TapBody, Nod, LookLeft/Right, Blink | bản v10 điều chỉnh: bước hẹp hơn, quạt đung đưa theo thân |
+| Talk, WakeUp | giữ nguyên bản từ `asa_v11` |
+
+**Kiểm tra** (`yukata/qa/`):
+
+| Hạng mục | Kết quả |
+|---|---|
+| Rig khi thay texture | 0.0000 px ở cả 9 lần |
+| Clipping mask trỏ tới mesh đã xoá | 0 |
+| 12 tư thế (`pose_sheet.png`, `pose_*.png`) | cổ áo, obi, áo dài bám đúng khi đầu/thân xoay; quạt theo tay |
+| `validate_package.py` | 0 lỗi, 0 cảnh báo |
+| 433 khung có physics (`frames/`), GIF 6 motion chính (`yukata_*.gif`), `motion_sheet.png` | đã xem |
+| Script motion tự kiểm | loop khép kín; motion phản ứng bắt đầu/kết thúc ở giá trị mặc định; mọi giá trị trong khoảng tham số |
+
+**Giới hạn:**
+- Rig không đưa được tay ra trước thân, nên không có dáng hai tay chắp trước bụng. Dáng đứng đặc biệt đến từ áo dài, quạt và motion.
+- Tay áo vẫn theo dáng tay áo phồng v10, không có phần tay áo rủ (tamoto).
+- Không có nơ obi phía sau.
+- Khi ElbowR ở khoảng 0.3–0.6, quạt chĩa ngang ra xa. Motion chỉ đi qua khoảng này nhanh lúc giơ hoặc hạ quạt.
+- `validate-motion-v10.py` báo 5 lỗi:
+  - 4 lỗi là giới hạn v10 bị vượt có chủ ý: BodyAngleY −9 cho ojigi, ArmR tới −0.3 để quạt lên cạnh mặt.
+  - Lỗi thứ 5: ngọn tóc ở `idle_01` trễ 0.07 s, chưa đạt 0.2 s, vì idle này chậm hơn v10. Lúc chạy thật, tóc do physics điều khiển.
+- Chưa mở trong Cubism Viewer; khung QA dùng bản port physics của v10.
+
+**Dựng lại yukata:**
+1. `py _tools/make_yukata.py` vẽ texture và ghi `yukata/outfit.tsv`.
+2. Chạy các bước 1–8 ở trên với bộ `yukata`.
+3. `py _tools/build_motion_yukata.py` ghi 11 motion và fade vào `yukata/export`.
+4. `py _tools/yukata_qa.py frames`.
+5. Chạy **4 Render QA frames** cho tới hết. Mỗi lần 150 khung; giữa các lần phải khởi động lại Cubism vì `renderPixels` rò bộ nhớ.
+6. `py _tools/yukata_qa.py media`.
