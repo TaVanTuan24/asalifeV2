@@ -222,7 +222,8 @@ private fun HomeContent(
         var hudHeight by remember { mutableStateOf(0.dp) }
         // A HUD taller than one chip row (large font) would cover Live2D Asa's face, so her box starts below it.
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val live2dTop = if (hudHeight > 48.dp) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
+        val largeHud = hudHeight > 48.dp
+        val live2dTop = if (largeHud) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
         CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
         HomeHud(
             coins = state.coinBalance,
@@ -237,11 +238,17 @@ private fun HomeContent(
                 .onSizeChanged { hudHeight = with(density) { it.height.toDp() } },
         )
         character?.bubbleLine?.let { line ->
-            // The bubble sits below the HUD, which grows to two rows at large font sizes.
+            // At large font the HUD pushes Asa down and a tall bubble below it would cover her face,
+            // so the bubble moves to the floor, above the chat button.
             DialogueBubble(
                 line,
-                Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                    .padding(top = 72.dp + (hudHeight - 48.dp).coerceAtLeast(0.dp), start = AsaSpacing.md, end = AsaSpacing.md),
+                if (largeHud) {
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.md + 64.dp + AsaSpacing.sm)
+                } else {
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                        .padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md)
+                },
             )
         }
         Box(

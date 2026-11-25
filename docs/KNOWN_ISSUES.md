@@ -309,10 +309,17 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - The dial applies the time as soon as you move it, like number entry, so closing the picker keeps the choice.
   - "Dùng giờ này" and "Giữ giờ đang nhập" are gone from the schedule editor. Alarms keep them.
   - `Wp4ScheduleUiTest.dialChoice_survivesClosingThePicker_withoutAConfirmTap` covers it.
+- **Large-text bubble.**
+  - At large font the HUD wraps and Asa starts lower, so a tall bubble under the HUD covered her face.
+  - The bubble now sits on the floor above the chat button whenever the HUD wraps. Normal text keeps it at the top.
+  - `HomeHudGoldenTest` checks it stays below the top quarter of the Live2D stage and clear of the chat button.
+- **Live2D start-up.**
+  - Cause: the GL thread compiles shaders and loads the model before the first frame. That took about 7 s on the emulator (software GL).
+  - Fix: when Home pauses, the last Live2D frame is saved to the app cache. A cold start shows that frame until the first GL frame, so Asa is there at once, same pose and place.
+  - No saved frame (first launch) or a stage of another size (font scale, rotation): the room shows without Asa until the model loads, as before.
+  - `Live2DStillTest` covers it. Checked on the emulator: 8 to 10 s after a cold launch, the room was empty before the fix and showed Asa after it. Live2D took over later with no visible jump.
 
 **Open (P3):**
-- **Large-text bubble.** The dialogue bubble can still overlap the top of Asa's head at large text. It only shows briefly after a tap.
-- **Live2D start-up.** Live2D Asa takes about 3 s to appear, and the room shows empty meanwhile. This was the case before Cozy Clay.
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 
 ## Windows host notes

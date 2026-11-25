@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
@@ -80,6 +83,19 @@ internal fun Live2DStageHost(
             cover.value = null
         }
     }
+    // A new stage loads its model on the GL thread, which takes seconds on slow GPUs.
+    // Until its first frame, the frame saved when Home was last left stands in.
+    val loading = remember { mutableStateOf(false) }
+    val still = remember { mutableStateOf<ImageBitmap?>(null) }
+    val awaitFirstFrame = { view: Live2DTextureView ->
+        loading.value = true
+        view.onFrameShown = { loading.value = false }
+    }
+    if (loading.value) {
+        LaunchedEffect(Unit) {
+            still.value = withContext(Dispatchers.IO) { Live2DStill.load(context, model.modelJsonAssetPath) }?.asImageBitmap()
+        }
+    }
     Box(modifier) {
     AndroidView(
         modifier = Modifier.fillMaxSize().testTag("live2d_stage"),
@@ -90,7 +106,7 @@ internal fun Live2DStageHost(
                 val custom = stageFactory
                 val kept = if (custom == null) Live2DStageCache.take(viewContext, model.modelJsonAssetPath) else null
                 if (custom != null) {
-                    custom(viewContext)
+                    custom(viewContext).also { if (it is Live2DTextureView) awaitFirstFrame(it) }
                 } else if (kept != null) {
                     stage = kept
                     if (cover.value != null) kept.onFrameShown = { cover.value = null }
@@ -131,6 +147,7 @@ internal fun Live2DStageHost(
                         created.onPause()
                     }
                     Live2DStageCache.adopt(created, viewContext, model.modelJsonAssetPath)
+                    awaitFirstFrame(created)
                     created
                 }
             } catch (error: CancellationException) {
@@ -164,6 +181,18 @@ internal fun Live2DStageHost(
             }
         },
     )
+    val stillFrame = still.value
+    if (loading.value && stillFrame != null) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .testTag("live2d_still")
+                .drawBehind {
+                    // A stage of another size (font scale, rotation) would stretch Asa; show nothing then.
+                    if (stillFrame.width == size.width.toInt() && stillFrame.height == size.height.toInt()) drawImage(stillFrame)
+                },
+        )
+    }
     cover.value?.let { frame ->
         Box(
             Modifier
@@ -185,7 +214,7 @@ private fun stageObserver(view: Live2DTextureView, context: Context, path: Strin
     LifecycleEventObserver { _, event ->
         when (event) {
             Lifecycle.Event.ON_PAUSE -> {
-                Live2DStageCache.keepSnapshot(view, context, path)
+                Live2DStageCache.keepSnapshot(view, context, path)?.let { Live2DStill.save(it, context, path) }
                 view.onPause()
             }
             Lifecycle.Event.ON_RESUME -> {

@@ -19,13 +19,14 @@ object Live2DStageCache {
     private var snapshotOwner: Context? = null
     private var snapshotPath: String? = null
 
-    /** Keeps [view]'s current frame (taken while it is still on screen) for the return to Home. */
-    fun keepSnapshot(view: Live2DTextureView, context: Context, path: String) {
-        if (stage !== view) return
-        val frame = view.snapshot() ?: return
+    /** Keeps [view]'s current frame (taken while it is still on screen) for the return to Home, and returns it. */
+    fun keepSnapshot(view: Live2DTextureView, context: Context, path: String): android.graphics.Bitmap? {
+        if (stage !== view) return null
+        val frame = view.snapshot() ?: return null
         snapshot = frame
         snapshotOwner = context
         snapshotPath = path
+        return frame
     }
 
     /** The kept frame for this Activity and model, handed over once. */
