@@ -283,6 +283,35 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 - **Not exercised here:** the profile had no enabled repeating alarm, so the silent-miss path was not exercised on the emulator. `AlarmBootTest.restoredBackup_recordsOldMissesWithoutNotifying` covers it on the host.
 - **Still PENDING:** a real Google account backup and a phone-to-phone transfer.
 
+## Cozy Clay UI (PR #64 to #68, emulator QA 2026-11-20)
+
+**Emulator evidence:** Pixel_7a, API 37, debug build of main `917dfff`. Tested in light, dark and font scale 2.0. No crash.
+
+**Works:**
+- **Home HUD.** It showed real values: 50 xu, 0/4 việc nhỏ. After one task it read 80 xu, 1/4 without a restart. The chips open Việc nhỏ and Góc Asa.
+- **Việc nhỏ.** The ring, the +N xu chips and the done check work. Only the suggested quest has the filled button.
+- **Lịch.** The "Bây giờ" card showed "Đang diễn ra" for a 16:00–20:00 block at 17:00. Tapping it opens Sửa việc. Today's header is a pill.
+- **Shop.** Two columns in normal text and one column at 2.0.
+- **Dark mode.** All five screens read well.
+
+**Fixed after QA:**
+- At font scale 2.0 the HUD wraps to two rows and covered Live2D Asa's face.
+- Fix: her Live2D box now starts below the HUD. Normal text is unchanged.
+- `HomeHudGoldenTest.largeText_live2dAsaStartsBelowTheHud` covers it.
+
+**Open (P3):**
+- **Large-text bubble.** The dialogue bubble can still overlap the top of Asa's head at large text. It only shows briefly after a tap.
+- **Việc nhỏ layout.**
+  - Each quest's description sits tight against its button.
+  - The hero title wraps awkwardly ("0/4" / "việc").
+  - At 2.0, the ring's "1/4" touches the ring.
+- **Unselected chips.** The label is pushed right because space is kept for the check mark ("Báo thức", "Trang phục").
+- **Live2D start-up.** Live2D Asa takes about 3 s to appear, and the room shows empty meanwhile. This was the case before Cozy Clay.
+- **Schedule time picker (from #58).**
+  - "Dùng giờ này" sits below the dial and needs a scroll.
+  - Closing the picker without it drops the chosen time without a word.
+- **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
