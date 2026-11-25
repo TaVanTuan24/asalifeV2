@@ -15,8 +15,9 @@ import org.junit.runner.Description
  * FIX3 harness only. [io.github.tavantuan24.asalife.ScheduleNavigationTest],
  * [io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest],
  * [io.github.tavantuan24.asalife.Wp8RestoreUiTest], and
- * [io.github.tavantuan24.asalife.nudge.NudgeChatIntentTest] run with animator
- * scale 0, so those four suites cover reduced motion. Motion-enabled
+ * [io.github.tavantuan24.asalife.nudge.NudgeChatIntentTest], and
+ * [io.github.tavantuan24.asalife.OptionalProfileUiTest] run with animator
+ * scale 0, so those suites cover reduced motion. Motion-enabled
  * navigation stays in [io.github.tavantuan24.asalife.NavigationTest] and
  * [io.github.tavantuan24.asalife.Wp3NavigationUiTest], which do not use this rule.
  */

@@ -74,6 +74,10 @@ class ChatViewModel(
     private var autoSpeakArmed = false
     /** Assistant fallback a retry replaces. Null when the failed turn has no reply yet. */
     private var retryFallbackId: String? = null
+    /** User row for the send in flight. Kept until append succeeds so a failed write can be retried. */
+    private var pendingUser: PendingUserSend? = null
+    /** Reply already returned by the gateway, until its first append succeeds. */
+    private var pendingAssistant: PendingAssistantWrite? = null
     /** One send or retry at a time. Released when the reply is published, before readout. */
     private var turnActive = false
     /** In-flight readout. Cancelled independently of the send so playback cannot block Send or Retry. */
@@ -127,14 +131,14 @@ class ChatViewModel(
         if (text.isEmpty() || _state.value.sending || turnActive) return
         // Online permission is captured here. A later opt-in must not upgrade this turn.
         val onlineAtInvoke = _state.value.mode == ChatMode.ONLINE
-        turnActive = true
-        turn = viewModelScope.launch {
-            try {
-                deliver(text, onlineAtInvoke)
-            } finally {
-                turnActive = false
-            }
+        val pending = pendingUser
+        if (pending != null && pending.message.content == text) {
+            launchTurn { retryPendingUser(pending) }
+            return
         }
+        pendingUser = null
+        pendingAssistant = null
+        launchTurn(dismissPrivacy = true) { deliver(text, onlineAtInvoke) }
     }
 
     /**
@@ -250,20 +254,23 @@ class ChatViewModel(
             retryChatPreferences()
             return
         }
+        if (_state.value.sending || turnActive) return
+        pendingUser?.let { pending ->
+            launchTurn { retryPendingUser(pending) }
+            return
+        }
+        pendingAssistant?.let { pending ->
+            launchTurn { retryPendingAssistant(pending) }
+            return
+        }
         val snapshot = _state.value
-        if (!snapshot.canRetry || snapshot.sending || turnActive) return
+        if (!snapshot.canRetry) return
         val onlineAtInvoke = snapshot.mode == ChatMode.ONLINE
         val replaceFallbackId = retryFallbackId
-        autoSpeakArmed = true
-        silence()
-        turnActive = true
-        turn = viewModelScope.launch {
-            try {
-                _state.update { it.copy(sending = true, canRetry = false, notice = null, speakingId = null) }
-                finish(snapshot.lines, onlineAtInvoke, replaceFallbackId)
-            } finally {
-                turnActive = false
-            }
+        launchTurn {
+            autoSpeakArmed = true
+            silence()
+            finish(snapshot.lines, onlineAtInvoke, replaceFallbackId)
         }
     }
 
@@ -318,11 +325,34 @@ class ChatViewModel(
             }
             running?.cancel()
             running?.join()
-            retryFallbackId = null
-            history.clear()
             silence()
+            _state.update { it.copy(speakingId = null, sending = false) }
+            val cleared = try {
+                history.clear()
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                coroutineContext.ensureActive()
+                false
+            }
+            if (!cleared) {
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        speakingId = null,
+                        notice = ChatNotice.LOCAL_DELETE_FAILED,
+                        deleteOutcome = ChatDeleteOutcome.LOCAL_FAILED,
+                    )
+                }
+                return@launch
+            }
+            // Only a confirmed clear drops the unsaved send/reply; a failed one keeps Retry honest.
+            pendingUser = null
+            pendingAssistant = null
+            retryFallbackId = null
             _state.update {
-                it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false)
+                it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false, notice = null)
             }
             val outcome = if (!includeRemote) {
                 ChatDeleteOutcome.LOCAL_ONLY
@@ -351,19 +381,130 @@ class ChatViewModel(
         silence()
     }
 
+    /**
+     * Marks the composer busy before the coroutine starts.
+     * The submitted draft stays until that user row is stored.
+     */
+    private fun launchTurn(dismissPrivacy: Boolean = false, block: suspend () -> Unit) {
+        turnActive = true
+        _state.update { state ->
+            state.copy(
+                sending = true,
+                canRetry = false,
+                notice = null,
+                speakingId = null,
+                privacyPrompt = if (dismissPrivacy) false else state.privacyPrompt,
+            )
+        }
+        turn = viewModelScope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                _state.update { it.copy(sending = false) }
+                throw cancelled
+            } finally {
+                turnActive = false
+            }
+        }
+    }
+
     private suspend fun deliver(text: String, onlineAtInvoke: Boolean) {
-        if (_state.value.draft.trim() != text) return
+        coroutineContext.ensureActive()
+        if (_state.value.draft.trim() != text) {
+            _state.update { it.copy(sending = false) }
+            return
+        }
         retryFallbackId = null
         val user = ChatMessage(ids(), "user", text, clock())
-        val soFar = _state.value.lines + user
+        pendingUser = PendingUserSend(user, onlineAtInvoke)
         // A new message interrupts whatever Asa is still reading.
         silence()
         autoSpeakArmed = true
-        _state.update {
-            it.copy(speakingId = null, draft = "", sending = true, lines = soFar, canRetry = false, notice = null, privacyPrompt = false)
+        if (!storeUser(user)) return
+        pendingUser = null
+        acceptSubmittedDraft(text, user)
+        finish(_state.value.lines, onlineAtInvoke)
+    }
+
+    private suspend fun retryPendingUser(pending: PendingUserSend) {
+        coroutineContext.ensureActive()
+        silence()
+        autoSpeakArmed = true
+        if (!storeUser(pending.message)) return
+        pendingUser = null
+        acceptSubmittedDraft(pending.message.content, pending.message)
+        finish(_state.value.lines, pending.onlineAtInvoke)
+    }
+
+    /** Clears only the draft that was stored. Typing during the write keeps the replacement. */
+    private fun acceptSubmittedDraft(text: String, user: ChatMessage) {
+        _state.update { state ->
+            val draft = if (state.draft.trim() == text) "" else state.draft
+            state.copy(lines = state.lines + user, draft = draft)
         }
-        history.append(user)
-        finish(soFar, onlineAtInvoke)
+    }
+
+    private suspend fun storeUser(user: ChatMessage): Boolean {
+        try {
+            history.append(user)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
+            return false
+        }
+        return true
+    }
+
+    private suspend fun retryPendingAssistant(pending: PendingAssistantWrite) {
+        coroutineContext.ensureActive()
+        autoSpeakArmed = true
+        silence()
+        val saved = try {
+            history.lines()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
+            return
+        }
+        if (!sameTurnTail(saved, pending)) {
+            // History moved. Keep the reply identity, but do not rewrite unrelated rows.
+            _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
+            return
+        }
+        if (saved.none { it.id == pending.message.id }) {
+            try {
+                history.append(pending.message)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                coroutineContext.ensureActive()
+                _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
+                return
+            }
+        }
+        pendingAssistant = null
+        val lines = _state.value.lines
+        val next = if (lines.any { it.id == pending.message.id }) lines else lines + pending.message
+        publishSavedAssistant(pending.message, next, pending.offline, pending.allowRetry)
+    }
+
+    /**
+     * True when the turn is still the last user row and nothing but this reply was stored after it.
+     * The reply itself may already be there if its append threw after writing.
+     */
+    private fun sameTurnTail(saved: List<ChatMessage>, pending: PendingAssistantWrite): Boolean {
+        val savedIds = saved.map { it.id }
+        val shownIds = _state.value.lines.map { it.id }
+        if (savedIds != shownIds && savedIds != shownIds + pending.message.id) return false
+        val turnIndex = saved.indexOfLast { it.id == pending.turnId && it.role == "user" }
+        if (turnIndex < 0) return false
+        if (saved.indexOfLast { it.role == "user" } != turnIndex) return false
+        val tail = savedIds.drop(turnIndex + 1)
+        return tail.isEmpty() || tail == listOf(pending.message.id)
     }
 
     private suspend fun finish(
@@ -394,7 +535,10 @@ class ChatViewModel(
         replaceFallbackId: String?,
         allowRetry: Boolean,
     ) {
-        if (!coroutineContext.isActive) return
+        if (!coroutineContext.isActive) {
+            _state.update { it.copy(sending = false) }
+            return
+        }
         val shown = if (replaceFallbackId != null && allowRetry) message.copy(id = replaceFallbackId) else message
         val next = _state.value.lines.let { lines ->
             if (replaceFallbackId == null) {
@@ -405,26 +549,55 @@ class ChatViewModel(
             }
         }
         if (replaceFallbackId == null) {
-            history.append(shown)
-        } else {
+            val turnId = _state.value.lines.lastOrNull { it.role == "user" }?.id
             try {
-                // One row, one transaction. A failed insert or a process death must not wipe the
-                // rest of the transcript the way clear-then-append did.
-                withContext(NonCancellable) {
-                    history.replaceLine(replaceFallbackId, shown)
-                }
+                history.append(shown)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 coroutineContext.ensureActive()
-                retryFallbackId = replaceFallbackId
+                pendingAssistant = turnId?.let { PendingAssistantWrite(shown, offline, allowRetry, it) }
+                retryFallbackId = null
                 _state.update {
-                    it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED)
+                    it.copy(
+                        sending = false,
+                        canRetry = pendingAssistant != null,
+                        notice = ChatNotice.SEND_FAILED,
+                    )
                 }
                 return
             }
+            pendingAssistant = null
+            publishSavedAssistant(shown, next, offline, allowRetry)
+            return
+        }
+        try {
+            // One row, one transaction. A failed insert or a process death must not wipe the
+            // rest of the transcript the way clear-then-append did.
+            withContext(NonCancellable) {
+                history.replaceLine(replaceFallbackId, shown)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            retryFallbackId = replaceFallbackId
+            _state.update {
+                it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED)
+            }
+            return
         }
         if (!coroutineContext.isActive) return
+        publishSavedAssistant(shown, next, offline, allowRetry)
+    }
+
+    private fun publishSavedAssistant(
+        shown: ChatMessage,
+        next: List<ChatMessage>,
+        offline: Boolean,
+        allowRetry: Boolean,
+    ) {
+        pendingAssistant = null
         retryFallbackId = if (allowRetry) shown.id else null
         val auto = _state.value.autoRead
         _state.update {
@@ -693,14 +866,9 @@ class ChatViewModel(
     private fun sendAccepted(text: String) {
         val state = _state.value
         if (state.sending || state.mode != ChatMode.ONLINE || state.draft.trim() != text || turnActive) return
-        turnActive = true
-        turn = viewModelScope.launch {
-            try {
-                deliver(text, onlineAtInvoke = true)
-            } finally {
-                turnActive = false
-            }
-        }
+        pendingUser = null
+        pendingAssistant = null
+        launchTurn { deliver(text, onlineAtInvoke = true) }
     }
 
     /** A later successful read can make the scope known. A failure leaves the previous answer. */
@@ -735,6 +903,18 @@ class ChatViewModel(
         const val MAX_DRAFT = 2000
     }
 }
+
+private data class PendingUserSend(
+    val message: ChatMessage,
+    val onlineAtInvoke: Boolean,
+)
+
+private data class PendingAssistantWrite(
+    val message: ChatMessage,
+    val offline: Boolean,
+    val allowRetry: Boolean,
+    val turnId: String,
+)
 
 private enum class PreferenceFollowUp { LOAD, SAVE, NONE }
 
