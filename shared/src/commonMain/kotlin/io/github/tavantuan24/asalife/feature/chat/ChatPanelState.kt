@@ -37,7 +37,7 @@ data class ChatPanelState(
 
 enum class ChatMode { OFFLINE, ONLINE }
 
-enum class ChatDeleteOutcome { LOCAL_ONLY, LOCAL_AND_REMOTE, REMOTE_FAILED }
+enum class ChatDeleteOutcome { LOCAL_ONLY, LOCAL_AND_REMOTE, REMOTE_FAILED, LOCAL_FAILED }
 
 /** Load and save of the privacy choices. Controls stay off until the first snapshot loads. */
 enum class ChatPreferencesStatus {
@@ -53,4 +53,5 @@ enum class ChatNotice {
     TTS_UNAVAILABLE,
     DELETE_FAILED,
     SEND_FAILED,
+    LOCAL_DELETE_FAILED,
 }

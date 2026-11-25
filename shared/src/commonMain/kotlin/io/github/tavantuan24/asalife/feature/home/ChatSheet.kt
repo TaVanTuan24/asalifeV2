@@ -90,6 +90,7 @@ import io.github.tavantuan24.asalife.resources.wp6_consent_summary
 import io.github.tavantuan24.asalife.resources.wp6_consent_title
 import io.github.tavantuan24.asalife.resources.wp6_send_failed
 import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
+import io.github.tavantuan24.asalife.resources.wp6_delete_local_failed
 import io.github.tavantuan24.asalife.resources.wp6_tts_missing
 import io.github.tavantuan24.asalife.resources.wp6_online_fallback
 import io.github.tavantuan24.asalife.resources.wp6_waiting
@@ -438,6 +439,7 @@ private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
         ChatNotice.TTS_UNAVAILABLE -> Res.string.wp6_tts_missing
         ChatNotice.DELETE_FAILED -> Res.string.wp6_delete_remote_failed
         ChatNotice.SEND_FAILED -> Res.string.wp6_send_failed
+        ChatNotice.LOCAL_DELETE_FAILED -> Res.string.wp6_delete_local_failed
     },
 )
 
