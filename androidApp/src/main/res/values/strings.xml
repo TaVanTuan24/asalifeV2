@@ -23,6 +23,10 @@
     <string name="widget_alarm_none">Chưa có báo thức</string>
     <string name="widget_tasks_label">Việc nhỏ</string>
     <string name="widget_tasks_count">%1$d/%2$d</string>
+    <string name="widget_tasks_a11y">Việc nhỏ: xong %1$d trên %2$d</string>
+    <string name="widget_preview_bubble">Chào buổi sáng! Còn 2 việc nhỏ nữa thôi nè.</string>
+    <string name="widget_preview_tasks">1/3</string>
+    <string name="widget_preview_alarm">Báo thức 06:30 ngày mai</string>
     <string name="widget_chat_with_asa">Trò chuyện với Asa</string>
     <string name="widget_hello_morning">Chào buổi sáng!</string>
     <string name="widget_hello_afternoon">Chiều vui nha!</string>
