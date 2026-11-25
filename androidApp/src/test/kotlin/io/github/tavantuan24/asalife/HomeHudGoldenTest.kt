@@ -87,6 +87,8 @@ class HomeHudGoldenTest {
         val hud = composeRule.onNodeWithTag("home_hud").getUnclippedBoundsInRoot()
         val bubble = composeRule.onNodeWithTag("asa_bubble").getUnclippedBoundsInRoot()
         assertTrue("bubble ${bubble.top} overlaps HUD ${hud.bottom}", bubble.top >= hud.bottom)
+        val chat = composeRule.onNodeWithTag("home_chat").getUnclippedBoundsInRoot()
+        assertTrue("bubble ${bubble.bottom} overlaps chat ${chat.top}", bubble.bottom <= chat.top)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_large_light.png")
     }
 
@@ -97,6 +99,10 @@ class HomeHudGoldenTest {
         val hud = composeRule.onNodeWithTag("home_hud").getUnclippedBoundsInRoot()
         val stage = composeRule.onNodeWithTag("live2d_stage", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("Live2D top ${stage.top} is under the HUD ${hud.bottom}", stage.top >= hud.bottom)
+        // Her face is in the top quarter of the stage; the bubble must stay below it.
+        val bubble = composeRule.onNodeWithTag("asa_bubble").getUnclippedBoundsInRoot()
+        val face = stage.top + (stage.bottom - stage.top) * 0.25f
+        assertTrue("bubble ${bubble.top} covers Asa's face above $face", bubble.top >= face)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_large_live2d_light.png")
     }
 
