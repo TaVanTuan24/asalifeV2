@@ -71,7 +71,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
-            views.setOnClickPendingIntent(R.id.widget_asa_tile, open)
+            views.setOnClickPendingIntent(R.id.widget_asa_tile, WidgetIntents.openChat(context))
             val pose = widgetPose(glance)
             views.setImageViewResource(R.id.widget_asa, poseDrawable(pose))
             val tile = if (pose == AsaPose.CELEBRATE) R.drawable.widget_tile_done else R.drawable.widget_tile

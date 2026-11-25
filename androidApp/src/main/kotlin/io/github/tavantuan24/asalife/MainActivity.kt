@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife
 
 import io.github.tavantuan24.asalife.widget.TodayWidgetProvider
+import io.github.tavantuan24.asalife.widget.WidgetIntents
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -75,6 +76,12 @@ class MainActivity : ComponentActivity() {
     }
 
     fun deliverChat(intent: Intent?) {
+        if (intent?.getBooleanExtra(WidgetIntents.EXTRA_OPEN_CHAT, false) == true) {
+            intent.removeExtra(WidgetIntents.EXTRA_OPEN_CHAT)
+            val app = application as? AsaLifeApplication ?: return
+            app.appContainer.chatOpens.value = ChatOpenRequest(token = System.nanoTime(), draft = null)
+            return
+        }
         val kind = NudgeIntents.kindOf(intent) ?: return
         intent?.removeExtra(NudgeIntents.EXTRA_KIND)
         val draft = NudgeDrafts.forKind(kind) ?: return
