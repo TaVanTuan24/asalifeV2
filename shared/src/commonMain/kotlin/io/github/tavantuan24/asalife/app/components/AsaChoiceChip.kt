@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.app.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -107,16 +108,21 @@ fun AsaChoiceChip(
                 .defaultMinSize(minWidth = AsaSizes.minTouchTarget, minHeight = AsaSizes.minTouchTarget)
                 .padding(AsaSizes.chipPadding),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.size(AsaSizes.chipCheck), contentAlignment = Alignment.Center) {
-                if (selected) {
-                    Box(Modifier.testTag("asa_chip_check")) {
-                        CheckGlyph()
-                    }
+            // Same width either way, so selecting never reflows a row; unselected splits the check's room around the label.
+            if (selected) {
+                Box(Modifier.size(AsaSizes.chipCheck).testTag("asa_chip_check"), contentAlignment = Alignment.Center) {
+                    CheckGlyph()
                 }
+                Spacer(Modifier.width(AsaSpacing.xs))
+                Text(text = label, style = MaterialTheme.typography.labelLarge)
+            } else {
+                val half = (AsaSizes.chipCheck + AsaSpacing.xs) / 2
+                Spacer(Modifier.width(half))
+                Text(text = label, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(half))
             }
-            Spacer(Modifier.width(AsaSpacing.xs))
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

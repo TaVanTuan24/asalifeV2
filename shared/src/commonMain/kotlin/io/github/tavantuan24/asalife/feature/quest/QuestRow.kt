@@ -1,5 +1,7 @@
 package io.github.tavantuan24.asalife.feature.quest
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +102,9 @@ internal fun QuestRow(
                         .padding(horizontal = AsaSpacing.xs, vertical = AsaSpacing.xxs),
                 )
             }
+        }
+        if (onEditGoal != null || !completed || (isFocus && focusControls != null)) {
+            Spacer(Modifier.height(AsaSpacing.sm))
         }
         if (onEditGoal != null) {
             AsaTextButton(

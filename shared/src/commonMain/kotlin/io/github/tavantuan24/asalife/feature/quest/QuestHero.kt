@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.theme.AsaClay
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
@@ -66,13 +67,13 @@ internal fun QuestHero(done: Int, total: Int, date: String, coins: String, modif
             Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
                 Text(
                     text = stringResource(Res.string.wp3_quests_progress, done.toString(), total.toString()),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
                     color = scheme.onPrimary,
                 )
                 Text(text = date, style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimary)
                 Text(
                     text = coins,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
                     color = scheme.onPrimary,
                     modifier = Modifier.testTag("quest_today_coins"),
                 )
@@ -95,6 +96,8 @@ private fun DayRing(done: Int, total: Int) {
                 drawArc(ink, -90f, 360f * done.coerceAtMost(total) / total, false, topLeft, arc, style = stroke)
             }
         }
-        Text(text = "$done/$total", style = MaterialTheme.typography.titleLarge, color = ink)
+        // Hidden from TalkBack and repeated in the scalable title, so it keeps a fixed size that fits the ring.
+        val ringText = with(LocalDensity.current) { 22.dp.toSp() }
+        Text(text = "$done/$total", style = MaterialTheme.typography.titleLarge, fontSize = ringText, color = ink)
     }
 }
