@@ -29,7 +29,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = TestAsaLifeApplication::class)
 class AlarmRingServiceTest {
     @After
-    fun reset() {
+    fun reset() = runBlocking<Unit> {
+        // A command still inside AlarmActions holds this process-wide lock; leaving it held hangs later tests.
+        pumpMainUntil { !AlarmCoordination.mutex.isLocked }
         AlarmRingingNow.clearAll()
     }
 
@@ -43,7 +45,8 @@ class AlarmRingServiceTest {
         val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, id, first)).create()
         controller.startCommand(0, 1)
         val service = controller.get()
-        pumpMainUntil { phase(app, id, first) == AlarmPhase.RINGING && service.playingOccurrence(id) == first }
+        pumpMainUntil { phase(app, id, first) == AlarmPhase.RINGING }
+        pumpMainUntil { service.playingOccurrence(id) == first }
         service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, first), 0, 2)
         pumpMainUntil { phase(app, id, first) == AlarmPhase.DISMISSED && service.playingOccurrence(id) == null }
 
@@ -86,6 +89,7 @@ class AlarmRingServiceTest {
         val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, earlier, earlierAt)).create()
         controller.startCommand(0, 1)
         val service = controller.get()
+        pumpMainUntil { phase(app, earlier, earlierAt) == AlarmPhase.RINGING }
         pumpMainUntil { service.playingOccurrence(earlier) == earlierAt }
         service.onStartCommand(command(app, AlarmIntents.ACTION_FIRE, latest, latestAt), 0, 2)
         pumpMainUntil { service.playingOccurrence(latest) == latestAt }
@@ -146,6 +150,16 @@ class AlarmRingServiceTest {
             looper.idleFor(Duration.ofMillis(50))
             if (!condition()) Thread.sleep(20)
         }
-        assertTrue(condition(), "condition not reached")
+        if (!condition()) error("condition not reached; " + diagnose())
+    }
+
+    /** Service and tracker state for a condition that never came true. */
+    private fun diagnose(): String {
+        val app = RuntimeEnvironment.getApplication()
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+        return "coordinationLocked=" + AlarmCoordination.mutex.isLocked +
+            " tracker=" + AlarmRingingNow.current() +
+            " notifications=" + notifications.map { it.category + ":" + it.extras.getCharSequence(Notification.EXTRA_TEXT) } +
+            " unlocked=" + app.deviceUserUnlocked()
     }
 }
