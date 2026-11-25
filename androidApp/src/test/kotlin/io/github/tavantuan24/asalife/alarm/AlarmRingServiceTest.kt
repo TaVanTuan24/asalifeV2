@@ -1,0 +1,151 @@
+package io.github.tavantuan24.asalife.alarm
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Looper
+import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
+import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
+import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
+import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestAsaLifeApplication::class)
+class AlarmRingServiceTest {
+    @After
+    fun reset() {
+        AlarmRingingNow.clearAll()
+    }
+
+    @Test
+    fun staleDismissSnoozeAndTimeout_leaveNewOccurrencePlaying() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        val id = (app.ownedContainer.alarmRepository.upsert(AlarmDraft(hour = 7, minute = 0, weekdays = 127)) as SaveAlarmResult.Saved).alarm.id
+        val first = app.epochMillis + 60 * 60 * 1000L
+        val second = first + 24 * 60 * 60 * 1000L
+        val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, id, first)).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { phase(app, id, first) == AlarmPhase.RINGING && service.playingOccurrence(id) == first }
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, first), 0, 2)
+        pumpMainUntil { phase(app, id, first) == AlarmPhase.DISMISSED && service.playingOccurrence(id) == null }
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_FIRE, id, second), 0, 3)
+        pumpMainUntil { phase(app, id, second) == AlarmPhase.RINGING && service.playingOccurrence(id) == second }
+        assertEquals(listOf(second), timeouts(app, id))
+        val ringingNotice = shadowOf(service).lastForegroundNotification
+        assertEquals(Notification.CATEGORY_ALARM, ringingNotice?.category)
+
+        // Late commands for the first occurrence, e.g. an old notification action or its AlarmManager timeout.
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, first), 0, 4)
+        service.onStartCommand(command(app, AlarmIntents.ACTION_SNOOZE, id, first), 0, 5)
+        service.onStartCommand(command(app, AlarmIntents.ACTION_TIMEOUT, id, first), 0, 6)
+        settle()
+
+        assertEquals(second, service.playingOccurrence(id))
+        assertEquals(AlarmRingingNow.Ring(id, second), AlarmRingingNow.current())
+        assertEquals(AlarmPhase.RINGING, phase(app, id, second))
+        assertEquals(AlarmPhase.DISMISSED, phase(app, id, first))
+        assertEquals(listOf(second), timeouts(app, id))
+        assertTrue(shadowOf(service).lastForegroundNotification === ringingNotice)
+
+        // The current occurrence's own command still works.
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, second), 0, 7)
+        pumpMainUntil { phase(app, id, second) == AlarmPhase.DISMISSED && service.playingOccurrence(id) == null }
+        assertNull(AlarmRingingNow.current())
+        assertTrue(timeouts(app, id).isEmpty())
+        controller.destroy()
+    }
+
+    @Test
+    fun overlappingAlarms_dismissingLatest_keepsEarlierPlayingThenFinalDismissStopsAll() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        app.ownedContainer.profileRepository.initialize()
+        val earlier = (app.ownedContainer.alarmRepository.upsert(AlarmDraft(hour = 7, minute = 0, weekdays = 127)) as SaveAlarmResult.Saved).alarm.id
+        val latest = (app.ownedContainer.alarmRepository.upsert(AlarmDraft(hour = 7, minute = 5, weekdays = 127)) as SaveAlarmResult.Saved).alarm.id
+        val earlierAt = app.epochMillis + 60 * 60 * 1000L
+        val latestAt = earlierAt + 5 * 60 * 1000L
+        val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, earlier, earlierAt)).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(earlier) == earlierAt }
+        service.onStartCommand(command(app, AlarmIntents.ACTION_FIRE, latest, latestAt), 0, 2)
+        pumpMainUntil { service.playingOccurrence(latest) == latestAt }
+        assertEquals(AlarmRingingNow.Ring(latest, latestAt), AlarmRingingNow.current())
+
+        // Real dismiss of the latest ring, the way its ringing screen sends it.
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, latest, latestAt), 0, 3)
+        pumpMainUntil { phase(app, latest, latestAt) == AlarmPhase.DISMISSED && service.playingOccurrence(latest) == null }
+        assertEquals(earlierAt, service.playingOccurrence(earlier))
+        assertEquals(AlarmPhase.RINGING, phase(app, earlier, earlierAt))
+        assertEquals(AlarmRingingNow.Ring(earlier, earlierAt), AlarmRingingNow.current())
+        assertEquals(listOf(earlierAt), timeouts(app, earlier))
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, earlier, earlierAt), 0, 4)
+        pumpMainUntil { phase(app, earlier, earlierAt) == AlarmPhase.DISMISSED && shadowOf(service).isStoppedBySelf }
+        assertNull(service.playingOccurrence(earlier))
+        assertNull(AlarmRingingNow.current())
+        assertTrue(timeouts(app, earlier).isEmpty())
+        controller.destroy()
+    }
+
+    private fun command(app: TestAsaLifeApplication, action: String, id: String, at: Long) =
+        Intent(app, AlarmRingService::class.java).apply {
+            this.action = action
+            putExtra(AlarmIntents.EXTRA_ALARM_ID, id)
+            putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, at)
+        }
+
+    private suspend fun phase(app: TestAsaLifeApplication, id: String, at: Long): AlarmPhase? =
+        app.ownedContainer.alarmRepository.findSession(
+            AlarmSessionStateMachine.sessionId(id, Instant.fromEpochMilliseconds(at)),
+        )?.phase
+
+    /** Scheduled times of the pending ring timeouts for [id]. */
+    private fun timeouts(app: TestAsaLifeApplication, id: String): List<Long> {
+        val manager = app.getSystemService(AlarmManager::class.java)
+        return shadowOf(manager).scheduledAlarms.mapNotNull { scheduled ->
+            val intent = scheduled.operation?.let { shadowOf(it).savedIntent } ?: return@mapNotNull null
+            if (intent.action != AlarmIntents.ACTION_TIMEOUT) return@mapNotNull null
+            if (intent.getStringExtra(AlarmIntents.EXTRA_ALARM_ID) != id) return@mapNotNull null
+            intent.getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L)
+        }
+    }
+
+    /** Lets ignored commands finish any work they would have queued. */
+    private fun settle() {
+        val looper = shadowOf(Looper.getMainLooper())
+        repeat(10) {
+            looper.idleFor(Duration.ofMillis(50))
+            Thread.sleep(20)
+        }
+    }
+
+    private suspend fun pumpMainUntil(condition: suspend () -> Boolean) {
+        val looper = shadowOf(Looper.getMainLooper())
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!condition() && System.nanoTime() < deadline) {
+            looper.idleFor(Duration.ofMillis(50))
+            if (!condition()) Thread.sleep(20)
+        }
+        assertTrue(condition(), "condition not reached")
+    }
+}
