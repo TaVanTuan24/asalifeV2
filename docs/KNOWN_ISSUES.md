@@ -299,17 +299,20 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 - Fix: her Live2D box now starts below the HUD. Normal text is unchanged.
 - `HomeHudGoldenTest.largeText_live2dAsaStartsBelowTheHud` covers it.
 
+**Fixed in the P3 follow-up:**
+- **Việc nhỏ layout.**
+  - Quest rows now have a gap between the description and the button.
+  - The hero title and coin line use balanced line breaks.
+  - The ring's number keeps a fixed size that fits the ring. The number is hidden from TalkBack and repeated in the scalable title.
+- **Unselected chips.** The label is centered: the room kept for the check mark is split on both sides. The width is unchanged, so selecting a chip never reflows a row.
+- **Schedule time picker (from #58).**
+  - The dial applies the time as soon as you move it, like number entry, so closing the picker keeps the choice.
+  - "Dùng giờ này" and "Giữ giờ đang nhập" are gone from the schedule editor. Alarms keep them.
+  - `Wp4ScheduleUiTest.dialChoice_survivesClosingThePicker_withoutAConfirmTap` covers it.
+
 **Open (P3):**
 - **Large-text bubble.** The dialogue bubble can still overlap the top of Asa's head at large text. It only shows briefly after a tap.
-- **Việc nhỏ layout.**
-  - Each quest's description sits tight against its button.
-  - The hero title wraps awkwardly ("0/4" / "việc").
-  - At 2.0, the ring's "1/4" touches the ring.
-- **Unselected chips.** The label is pushed right because space is kept for the check mark ("Báo thức", "Trang phục").
 - **Live2D start-up.** Live2D Asa takes about 3 s to appear, and the room shows empty meanwhile. This was the case before Cozy Clay.
-- **Schedule time picker (from #58).**
-  - "Dùng giờ này" sits below the dial and needs a scroll.
-  - Closing the picker without it drops the chosen time without a word.
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 
 ## Windows host notes

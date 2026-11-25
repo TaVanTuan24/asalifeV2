@@ -86,6 +86,29 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
+    fun dialChoice_survivesClosingThePicker_withoutAConfirmTap() {
+        composeRule.wp4OpenSchedule()
+        composeRule.wp4IdleUntil("schedule_add")
+        composeRule.onNodeWithTag("schedule_add").performClick()
+        composeRule.wp4IdleUntil("schedule_editor_title")
+        composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Đọc")
+        composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
+        composeRule.wp4IdleUntil("alarm_time_dial")
+        composeRule.onAllNodesWithTag("alarm_time_dial_confirm").assertCountEquals(0)
+        // Material's clock face labels each hour by content description on the clickable's child.
+        composeRule.onNode(
+            androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyChild(androidx.compose.ui.test.hasContentDescription("10 hours")),
+            useUnmergedTree = true,
+        ).performClick()
+        composeRule.waitForIdle()
+        // Tapping the field again closes the picker; the dial's hour must already be in the draft.
+        composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
+        composeRule.onNodeWithTag("schedule_save").performClick()
+        composeRule.wp4IdleUntil("schedule_add")
+        assertEquals(10, composeRule.wp4Rules().single().startMinute / 60)
+    }
+
+    @Test
     fun weekendRule_appearsOnTheGrid() {
         runBlocking {
             composeRule.wp4App().ownedContainer.database.scheduleDao().insert(
