@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
@@ -215,9 +218,12 @@ private fun HomeContent(
     BoxWithConstraints(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("home_root"),
     ) {
-        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it })
         val density = LocalDensity.current
         var hudHeight by remember { mutableStateOf(0.dp) }
+        // A HUD taller than one chip row (large font) would cover Live2D Asa's face, so her box starts below it.
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val live2dTop = if (hudHeight > 48.dp) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
+        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
         HomeHud(
             coins = state.coinBalance,
             tasks = tasks,
@@ -291,6 +297,7 @@ private fun CharacterBlock(
     effectiveMode: () -> CharacterRenderMode,
     markFailed: () -> Unit,
     onVisible: (Boolean) -> Unit,
+    live2dTop: Dp,
 ) {
     Box(
         Modifier
@@ -321,7 +328,7 @@ private fun CharacterBlock(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .padding(bottom = Wp3Layout.heroBottomGap)
+                                .padding(top = live2dTop, bottom = Wp3Layout.heroBottomGap)
                                 .testTag("asa_character")
                                 .clickable(onClick = onTap, role = Role.Button)
                                 .semantics {

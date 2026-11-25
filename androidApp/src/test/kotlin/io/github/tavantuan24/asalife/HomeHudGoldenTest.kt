@@ -1,7 +1,12 @@
 package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -78,7 +83,23 @@ class HomeHudGoldenTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_large_light.png")
     }
 
-    private fun show(tasks: TodayTasks?, dark: Boolean, onTasks: () -> Unit = {}, onCorner: () -> Unit = {}) {
+    @Test
+    @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w360dp-h640dp-xxhdpi", fontScale = 2f)
+    fun largeText_live2dAsaStartsBelowTheHud() {
+        show(TodayTasks(1, 4), dark = false, live2d = true)
+        val hud = composeRule.onNodeWithTag("home_hud").getUnclippedBoundsInRoot()
+        val stage = composeRule.onNodeWithTag("live2d_stage", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Live2D top ${stage.top} is under the HUD ${hud.bottom}", stage.top >= hud.bottom)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/home_hud_large_live2d_light.png")
+    }
+
+    @Test
+    fun normalText_live2dAsaKeepsTheFullHeight() {
+        show(TodayTasks(1, 4), dark = false, live2d = true)
+        assertEquals(0f, composeRule.onNodeWithTag("live2d_stage", useUnmergedTree = true).getUnclippedBoundsInRoot().top.value, 0.5f)
+    }
+
+    private fun show(tasks: TodayTasks?, dark: Boolean, onTasks: () -> Unit = {}, onCorner: () -> Unit = {}, live2d: Boolean = false) {
         val at = Instant.parse("2026-11-03T12:00:00Z")
         composeRule.activity.setContent {
             AsaV2Theme(darkTheme = dark) {
@@ -96,6 +117,11 @@ class HomeHudGoldenTest {
                         tasks = tasks,
                         onOpenTasks = onTasks,
                         onOpenCorner = onCorner,
+                        characterRenderMode = if (live2d) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE,
+                        live2dAvailable = live2d,
+                        live2dContent = { _, _, _ ->
+                            Box(Modifier.fillMaxSize().background(Color(0x553F51B5)).testTag("live2d_stage"))
+                        },
                     )
                 }
             }
