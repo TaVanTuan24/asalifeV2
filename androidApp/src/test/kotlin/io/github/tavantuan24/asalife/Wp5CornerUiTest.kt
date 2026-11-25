@@ -25,7 +25,10 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -134,6 +137,28 @@ class Wp5CornerUiTest {
         assertEquals(0, buys)
         composeRule.wp5CloseDetails()
         assertEquals(0, buys)
+    }
+
+    @Test
+    fun shopCard_showsShortfallOnlyWhenTheItemCanStillBeBoughtAndIsTooDear() {
+        var balance by mutableStateOf(50L)
+        var owned by mutableStateOf(0L)
+        show {
+            CornerSample(
+                initial = CornerSelection(CornerSection.Shop),
+                shop = Wp5States.shop(balance = balance, items = listOf(wp5ShopItem("accessory_beret", owned = owned))),
+                inventory = Wp5States.ownedNoBeret(),
+            )
+        }
+        composeRule.wp5ScrollTo("item_accessory_beret")
+        composeRule.onNode(hasTestTag("price_accessory_beret") and hasContentDescription("Giá: 80 xu")).assertIsDisplayed()
+        composeRule.onNode(hasTestTag("shortfall_accessory_beret") and hasAnyDescendant(hasText("Còn thiếu 30 xu"))).assertIsDisplayed()
+        composeRule.runOnIdle { balance = 80L }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("shortfall_accessory_beret").assertCountEquals(0)
+        composeRule.runOnIdle { balance = 10L; owned = 1L }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("shortfall_accessory_beret").assertCountEquals(0)
     }
 
     @Test

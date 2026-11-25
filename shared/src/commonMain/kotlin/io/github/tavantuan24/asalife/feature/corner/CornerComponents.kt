@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +91,8 @@ import io.github.tavantuan24.asalife.resources.wp5_preview_collapsed
 import io.github.tavantuan24.asalife.resources.wp5_preview_expand
 import io.github.tavantuan24.asalife.resources.wp5_preview_expanded
 import io.github.tavantuan24.asalife.resources.wp5_price
+import io.github.tavantuan24.asalife.resources.wp5_missing_coins
+import io.github.tavantuan24.asalife.resources.shop_price
 import io.github.tavantuan24.asalife.resources.wp5_put_on
 import io.github.tavantuan24.asalife.resources.wp5_quantity
 import io.github.tavantuan24.asalife.resources.wp5_loading
@@ -454,6 +457,8 @@ fun CornerShopItemCard(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    /** Null while loading: no shortfall is shown rather than a guessed one. */
+    balance: Long? = null,
 ) {
     val equipped = isEquippedIn(item.id, item.type, equipment)
     val ownedDurable = !item.isConsumable && item.ownedQuantity >= 1L
@@ -467,15 +472,56 @@ fun CornerShopItemCard(
     ) {
         ItemTitle(item.name, stacked)
         Text(typeLabel(item.type), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            stringResource(Res.string.wp5_price, item.price.toString()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        PriceChip(item.id, item.price)
         OwnershipLine(
             text = ownershipLabel(item.id, item.type, item.ownedQuantity, equipped, equipment),
             confirmed = equipped || ownedDurable,
         )
+        if (balance != null && !ownedDurable && balance < item.price) Shortfall(item.id, balance, item.price)
+    }
+}
+
+@Composable
+private fun PriceChip(itemId: String, price: Long) {
+    val description = stringResource(Res.string.wp5_price, price.toString())
+    // Gold pill like the balance; read as "Giá: N xu" so the dropped label is not lost to TalkBack.
+    Row(
+        modifier = Modifier
+            .background(AsaDesign.colors.warning.container, AsaShapes.chip)
+            .padding(start = AsaSpacing.xxs, end = AsaSpacing.xs, top = 2.dp, bottom = 2.dp)
+            .testTag("price_$itemId")
+            .clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xxs),
+    ) {
+        Image(painter = painterResource(artDrawable("icon_asa_coin_256")), contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(
+            text = stringResource(Res.string.shop_price, price.toString()),
+            style = MaterialTheme.typography.titleSmall,
+            color = AsaDesign.colors.warning.onContainer,
+        )
+    }
+}
+
+@Composable
+private fun Shortfall(itemId: String, balance: Long, price: Long) {
+    Column(Modifier.testTag("shortfall_$itemId"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
+        Text(
+            stringResource(Res.string.wp5_missing_coins, (price - balance).toString()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // The line above says it in words; the bar only shows how close.
+        val progress = if (price > 0L) (balance.coerceAtLeast(0L).toFloat() / price).coerceIn(0f, 1f) else 1f
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clearAndSetSemantics {}
+                .background(MaterialTheme.colorScheme.surfaceVariant, AsaShapes.chip),
+        ) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(AsaDesign.colors.warning.foreground, AsaShapes.chip))
+        }
     }
 }
 
@@ -571,6 +617,7 @@ fun LazyListScope.cornerShopItems(
                 stacked = true,
                 onOpen = onOpen,
                 focusRequester = focusRequesters(item.id),
+                balance = state.balance,
                 modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
             )
         }
@@ -592,6 +639,7 @@ fun LazyListScope.cornerShopItems(
                     stacked = true,
                     onOpen = onOpen,
                     focusRequester = focusRequesters(item.id),
+                    balance = state.balance,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
