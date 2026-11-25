@@ -12,7 +12,7 @@ object WidgetIntents {
     fun openChat(context: Context): PendingIntent =
         PendingIntent.getActivity(
             context,
-            8_300,
+            8_350, // 8_300 is the focus-done notice; sharing it would swap extras
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_OPEN_CHAT, true)

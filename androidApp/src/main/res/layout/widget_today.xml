@@ -7,9 +7,9 @@
     android:background="@drawable/widget_background"
     android:orientation="horizontal"
     android:paddingStart="6dp"
-    android:paddingTop="10dp"
+    android:paddingTop="8dp"
     android:paddingEnd="14dp"
-    android:paddingBottom="10dp">
+    android:paddingBottom="8dp">
 
     <FrameLayout
         android:id="@+id/widget_asa_tile"
@@ -47,30 +47,35 @@
         android:layout_marginStart="10dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
 
-        <TextView
-            android:id="@+id/widget_bubble"
+        <!-- The bubble takes what is left and gives way first; tasks and alarm keep their height. -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_bubble"
-            android:ellipsize="end"
-            android:lineSpacingExtra="2dp"
-            android:maxLines="3"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp"
-            android:text="@string/widget_open_app"
-            android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/widget_bubble"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_bubble"
+                android:ellipsize="end"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="3"
+                android:paddingStart="10dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="6dp"
+                android:text="@string/widget_open_app"
+                android:textColor="@color/widget_text"
+                android:textSize="13sp" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:gravity="bottom"
+            android:layout_height="wrap_content"
             android:orientation="vertical">
 
             <LinearLayout
@@ -104,8 +109,8 @@
                 android:id="@+id/widget_progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="6dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="4dp"
                 android:max="1"
                 android:progress="0"
                 android:progressDrawable="@drawable/widget_progress"
@@ -115,8 +120,8 @@
                 android:id="@+id/widget_progress_done"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="6dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="4dp"
                 android:max="1"
                 android:progress="1"
                 android:progressDrawable="@drawable/widget_progress_done"
@@ -125,7 +130,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
