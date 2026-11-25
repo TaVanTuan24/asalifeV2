@@ -24,5 +24,11 @@
     <string name="widget_alarm_tomorrow">Báo thức %1$s ngày mai</string>
     <string name="widget_alarm_later">Báo thức %1$s, %2$s</string>
     <string name="widget_alarm_none">Chưa có báo thức</string>
+    <string name="widget_hello_morning">Chào buổi sáng!</string>
+    <string name="widget_hello_afternoon">Chiều vui nha!</string>
+    <string name="widget_hello_evening">Tối rồi nè!</string>
+    <string name="widget_hello_night">Khuya rồi, ngủ ngon nha.</string>
+    <string name="widget_left">%1$s Còn %2$d việc nhỏ nữa thôi nè.</string>
+    <string name="widget_all_done">%1$s Xong cả %2$d việc rồi, giỏi lắm!</string>
     <string name="widget_coins">%1$d xu</string>
 </resources>

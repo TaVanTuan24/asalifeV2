@@ -77,7 +77,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_tasks, tasksText(context, glance))
             views.setTextViewText(R.id.widget_alarm, alarmText(context, glance))
-            views.setTextViewText(R.id.widget_coins, context.getString(R.string.widget_coins, glance.coins))
+            views.setTextViewText(R.id.widget_coins, "")
             return views
         }
 

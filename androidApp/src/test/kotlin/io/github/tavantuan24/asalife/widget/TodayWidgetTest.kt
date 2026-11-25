@@ -32,7 +32,7 @@ class TodayWidgetTest {
     private val today = LocalDate.parse("2026-11-17")
 
     private fun glance(done: Int, at: String?) =
-        TodayGlance(today, saigon, done, 3, 120L, at?.let { Instant.parse(it) })
+        TodayGlance(today, saigon, 9, done, 3, at?.let { Instant.parse(it) })
 
     @Test
     fun text_saysTasksAndWhenTheNextAlarmRings_withoutItsLabel() {
@@ -58,7 +58,6 @@ class TodayWidgetTest {
         assertNotNull(glance.nextAlarmAt)
         val views = TodayWidgetProvider.views(app, glance)
         assertEquals("Việc nhỏ: xong 0/4", textOf(views, R.id.widget_tasks))
-        assertEquals("${glance.coins} xu", textOf(views, R.id.widget_coins))
         assertEquals(false, textOf(views, R.id.widget_alarm).contains("Bí mật"))
     }
 
