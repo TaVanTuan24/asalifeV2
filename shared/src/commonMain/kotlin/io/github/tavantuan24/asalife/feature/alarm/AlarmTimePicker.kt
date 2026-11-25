@@ -1,5 +1,9 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -55,6 +59,8 @@ internal fun AlarmTimePicker(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     preferNumeric: Boolean = false,
+    /** Apply dial moves at once and drop confirm/cancel; for forms where closing the picker means done. */
+    liveCommit: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(if (preferNumeric) "numeric" else "auto") }
     val numeric = when (mode) {
@@ -99,6 +105,14 @@ internal fun AlarmTimePicker(
             val minute = parseAlarmMinute(value.minuteText) ?: 0
             val picker = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
             TimePicker(state = picker, modifier = Modifier.testTag("alarm_time_dial"))
+            if (liveCommit) {
+                val apply by rememberUpdatedState(onValueChange)
+                LaunchedEffect(picker) {
+                    snapshotFlow { picker.hour to picker.minute }.drop(1).collect { (h, m) ->
+                        apply(AlarmTimeInput(hourText = h.toString().padStart(2, '0'), minuteText = m.toString().padStart(2, '0')))
+                    }
+                }
+            } else {
             AsaPrimaryButton(
                 label = stringResource(Res.string.wp4_dial_confirm),
                 onClick = {
@@ -117,6 +131,7 @@ internal fun AlarmTimePicker(
                 onClick = { mode = "numeric" },
                 enabled = enabled,
             )
+            }
         }
     }
 }

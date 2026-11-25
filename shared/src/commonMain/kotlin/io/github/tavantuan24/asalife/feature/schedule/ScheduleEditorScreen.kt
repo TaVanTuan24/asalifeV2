@@ -164,6 +164,7 @@ internal fun ScheduleEditorScreen(
                             onEdit(if (field == "start") editor.copy(start = text) else editor.copy(end = text))
                         },
                         enabled = !saving && !deleting,
+                        liveCommit = true,
                         modifier = Modifier.fillMaxWidth().testTag("schedule_time_picker"),
                     )
                 }
