@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.R
@@ -23,8 +25,8 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 /**
- * "Asa hôm nay" on the launcher: tasks done today, the next alarm time and xu.
- * Read-only; a tap opens the app. Refreshed every 30 minutes, when the app
+ * "Asa hôm nay" on the launcher: Asa (pose follows the moment), a greeting, tasks done today
+ * and the next alarm time. Tapping opens the app. Refreshed every 30 minutes, when the app
  * leaves the screen, and after every alarm reschedule.
  */
 class TodayWidgetProvider : AppWidgetProvider() {
@@ -69,24 +71,39 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
+            views.setOnClickPendingIntent(R.id.widget_asa_tile, open)
+            val pose = widgetPose(glance)
+            views.setImageViewResource(R.id.widget_asa, poseDrawable(pose))
+            val tile = if (pose == AsaPose.CELEBRATE) R.drawable.widget_tile_done else R.drawable.widget_tile
+            views.setInt(R.id.widget_asa_tile, "setBackgroundResource", tile)
             if (glance == null) {
-                views.setTextViewText(R.id.widget_tasks, context.getString(R.string.widget_open_app))
+                views.setTextViewText(R.id.widget_bubble, context.getString(R.string.widget_open_app))
+                views.setTextViewText(R.id.widget_tasks_count, "")
                 views.setTextViewText(R.id.widget_alarm, "")
-                views.setTextViewText(R.id.widget_coins, "")
+                views.setViewVisibility(R.id.widget_progress, View.GONE)
+                views.setViewVisibility(R.id.widget_progress_done, View.GONE)
                 return views
             }
-            views.setTextViewText(R.id.widget_tasks, tasksText(context, glance))
+            val done = glance.tasksTotal > 0 && glance.tasksDone >= glance.tasksTotal
+            views.setTextViewText(R.id.widget_bubble, greetingText(context, glance))
+            views.setTextViewText(R.id.widget_tasks_count, tasksText(context, glance))
             views.setTextViewText(R.id.widget_alarm, alarmText(context, glance))
-            views.setTextViewText(R.id.widget_coins, "")
+            views.setViewVisibility(R.id.widget_progress, if (done) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_progress_done, if (done) View.VISIBLE else View.GONE)
+            views.setProgressBar(R.id.widget_progress, glance.tasksTotal.coerceAtLeast(1), glance.tasksDone, false)
             return views
         }
 
+        @DrawableRes
+        internal fun poseDrawable(pose: AsaPose): Int = when (pose) {
+            AsaPose.WAVE -> R.drawable.widget_asa_wave
+            AsaPose.CELEBRATE -> R.drawable.widget_asa_celebrate
+            AsaPose.SLEEP -> R.drawable.widget_asa_sleep
+            AsaPose.IDLE -> R.drawable.widget_asa_idle
+        }
+
         internal fun tasksText(context: Context, glance: TodayGlance): String =
-            if (glance.tasksTotal > 0 && glance.tasksDone >= glance.tasksTotal) {
-                context.getString(R.string.widget_tasks_all_done, glance.tasksTotal)
-            } else {
-                context.getString(R.string.widget_tasks, glance.tasksDone, glance.tasksTotal)
-            }
+            context.getString(R.string.widget_tasks_count, glance.tasksDone, glance.tasksTotal)
 
         internal fun alarmText(context: Context, glance: TodayGlance): String {
             val at = glance.nextAlarmAt ?: return context.getString(R.string.widget_alarm_none)
