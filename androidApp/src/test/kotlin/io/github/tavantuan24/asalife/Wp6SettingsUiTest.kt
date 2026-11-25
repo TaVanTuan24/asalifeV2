@@ -507,6 +507,13 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithText("Chưa xóa được lịch sử trên máy. Thử lại nhé.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasText("Đã xóa", substring = true)).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("settings_chat_delete_retry").performScrollTo().assertTextEquals("Thử lại").performClick()
+        // Retry reopens the confirmation with the current scope; nothing is deleted until confirmed.
+        assertEquals(0, retries)
+        composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
+        assertEquals(0, retries)
+        composeRule.onNodeWithTag("settings_chat_delete_retry").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         assertEquals(1, retries)
     }
 }

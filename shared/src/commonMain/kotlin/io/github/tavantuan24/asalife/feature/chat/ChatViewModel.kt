@@ -325,8 +325,6 @@ class ChatViewModel(
             }
             running?.cancel()
             running?.join()
-            pendingUser = null
-            pendingAssistant = null
             silence()
             _state.update { it.copy(speakingId = null, sending = false) }
             val cleared = try {
@@ -349,6 +347,9 @@ class ChatViewModel(
                 }
                 return@launch
             }
+            // Only a confirmed clear drops the unsaved send/reply; a failed one keeps Retry honest.
+            pendingUser = null
+            pendingAssistant = null
             retryFallbackId = null
             _state.update {
                 it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false, notice = null)
@@ -469,7 +470,7 @@ class ChatViewModel(
             _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
             return
         }
-        if (!sameTurnTail(saved, pending.turnId)) {
+        if (!sameTurnTail(saved, pending)) {
             // History moved. Keep the reply identity, but do not rewrite unrelated rows.
             _state.update { it.copy(sending = false, canRetry = true, notice = ChatNotice.SEND_FAILED) }
             return
@@ -491,13 +492,19 @@ class ChatViewModel(
         publishSavedAssistant(pending.message, next, pending.offline, pending.allowRetry)
     }
 
-    /** True when [turnId] is still the last user row and nothing was stored after it. */
-    private fun sameTurnTail(saved: List<ChatMessage>, turnId: String): Boolean {
-        if (saved.map { it.id } != _state.value.lines.map { it.id }) return false
-        val turnIndex = saved.indexOfLast { it.id == turnId && it.role == "user" }
+    /**
+     * True when the turn is still the last user row and nothing but this reply was stored after it.
+     * The reply itself may already be there if its append threw after writing.
+     */
+    private fun sameTurnTail(saved: List<ChatMessage>, pending: PendingAssistantWrite): Boolean {
+        val savedIds = saved.map { it.id }
+        val shownIds = _state.value.lines.map { it.id }
+        if (savedIds != shownIds && savedIds != shownIds + pending.message.id) return false
+        val turnIndex = saved.indexOfLast { it.id == pending.turnId && it.role == "user" }
         if (turnIndex < 0) return false
         if (saved.indexOfLast { it.role == "user" } != turnIndex) return false
-        return saved.drop(turnIndex + 1).isEmpty()
+        val tail = savedIds.drop(turnIndex + 1)
+        return tail.isEmpty() || tail == listOf(pending.message.id)
     }
 
     private suspend fun finish(

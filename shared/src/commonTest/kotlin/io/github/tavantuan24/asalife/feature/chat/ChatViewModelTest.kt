@@ -2084,6 +2084,103 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun localClearFailure_afterUserAppendFailure_retryStoresSubmittedDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore(newId = { "install-0001" })
+            memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            memory.append(ChatMessage("u0", "user", "cũ", 1L))
+            memory.append(ChatMessage("a0", "assistant", "ừ", 2L))
+            var failUser = true
+            var failClear = true
+            var remote = 0
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun append(message: ChatMessage) {
+                    if (message.role == "user" && failUser) error("disk")
+                    memory.append(message)
+                }
+
+                override suspend fun clear() {
+                    if (failClear) error("disk")
+                    memory.clear()
+                }
+            }
+            val asked = mutableListOf<String>()
+            val gateway = object : CompanionChatGateway {
+                override suspend fun reply(messages: List<ChatMessage>, context: CompanionContext): ChatResult {
+                    asked += messages.last { it.role == "user" }.content
+                    return ChatResult.Success(ChatMessage("srv-1", "assistant", "trả lời", 3L))
+                }
+            }
+            val viewModel = model(history, gateway, onlineAvailable = true, deleteRemote = { remote += 1; true })
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.canRetry)
+            viewModel.deleteHistory()
+            advanceUntilIdle()
+            assertEquals(ChatDeleteOutcome.LOCAL_FAILED, viewModel.state.value.deleteOutcome)
+            assertEquals(0, remote)
+            assertEquals(listOf("u0", "a0"), viewModel.state.value.lines.map { it.id })
+            assertEquals("chào", viewModel.state.value.draft)
+            assertTrue(asked.isEmpty())
+            failUser = false
+            failClear = false
+            viewModel.retry()
+            advanceUntilIdle()
+            // Retry still owns the unsaved send: one stored user row, one gateway call about it.
+            assertEquals(listOf("chào"), asked)
+            assertEquals(listOf("u0", "a0", "id-1", "srv-1"), history.lines().map { it.id })
+            assertEquals(listOf("cũ", "ừ", "chào", "trả lời"), history.lines().map { it.content })
+            assertEquals(history.lines().map { it.id }, viewModel.state.value.lines.map { it.id })
+            assertEquals("", viewModel.state.value.draft)
+            assertEquals(0, remote)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun assistantAppendThrowsAfterWrite_retryPublishesWithoutSecondRow() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val memory = MemoryChatHistoryStore(newId = { "install-0001" })
+            memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
+            var throwAfterWrite = true
+            var assistantAppends = 0
+            val history = object : ChatHistoryStore by memory {
+                override suspend fun append(message: ChatMessage) {
+                    if (message.role == "assistant") assistantAppends += 1
+                    memory.append(message)
+                    if (message.role == "assistant" && throwAfterWrite) error("commit reported failure")
+                }
+            }
+            val gateway = CountingGateway(ChatResult.Success(ChatMessage("srv-1", "assistant", "ok", 2L)))
+            val viewModel = model(history, gateway, onlineAvailable = true)
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            assertEquals(listOf("id-1", "srv-1"), history.lines().map { it.id })
+            assertEquals(listOf("id-1"), viewModel.state.value.lines.map { it.id })
+            assertEquals(ChatNotice.SEND_FAILED, viewModel.state.value.notice)
+            assertTrue(viewModel.state.value.canRetry)
+            throwAfterWrite = false
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls)
+            assertEquals(1, assistantAppends)
+            assertEquals(listOf("id-1", "srv-1"), history.lines().map { it.id })
+            assertEquals(listOf("id-1", "srv-1"), viewModel.state.value.lines.map { it.id })
+            assertEquals(null, viewModel.state.value.notice)
+            assertFalse(viewModel.state.value.canRetry)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private suspend fun guardedHistory(): ChatHistoryStore {
         val memory = MemoryChatHistoryStore(newId = { "install-0001" })
         memory.setChatPreferences(ChatPreferences(online = true, consentVersion = CHAT_CONSENT_VERSION))
