@@ -37,6 +37,7 @@ class Room12UnfinishedApplication : TestAsaLifeApplication() {
             databaseFile = file,
             timeEnvironment = controlledTime,
             scheduler = NoOpNudgeScheduler,
+            driver = HostSqliteDriver(),
         )
     }
 }
@@ -69,6 +70,7 @@ class HeldStartupApplication : FreshInstallApplication() {
             timeEnvironment = controlledTime,
             queryContext = StartupLoadGate.dispatcher,
             scheduler = NoOpNudgeScheduler,
+            driver = HostSqliteDriver(),
         )
     }
 }

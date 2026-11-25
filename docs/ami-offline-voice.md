@@ -12,7 +12,8 @@ Ami trong Cài đặt. Gói hỏng, tải lỗi, hoặc máy không chạy đư�
 - Thư mục Drive đã chia sẻ “bất kỳ ai có liên kết”. Bản gỡ lỗi có ô “Nguồn gói” để trỏ tới máy chủ khác (`{file_id}` hoặc URL kết thúc bằng id).
 - Tải có `Range`, tạm dừng / tiếp tục, hủy, xóa. File ghép `vieneu_backbone_shared.data` từ 5 phần rồi kiểm sha256 cả file `c7c07219…`.
 - Cài đặt nguyên tử: thư mục tạm → xác minh → đổi tên. Gói cũ còn nếu bản mới lỗi.
-- Chỉ Wi-Fi mặc định bật. Kiểm tra dung lượng trống trước khi tải (gói + khoảng 96 MB).
+- Chỉ Wi-Fi mặc định bật, và được giữ suốt lượt tải, không chỉ lúc bấm Tải. Mỗi kết nối, kể cả từng bước chuyển hướng, kiểm tra lại chính sách trước khi mở. Mất Wi-Fi, hoặc bật tùy chọn khi đang dùng mạng di động, thì tạm dừng ngay, đóng kết nối của gói, giữ phần đã tải và hiện lý do Wi-Fi. Tiếp tục khi có Wi-Fi hoặc khi tắt tùy chọn. Không khóa mạng của phần còn lại của app.
+- Trước lúc tải và lúc tiếp tục, app tính phần dung lượng còn phải ghi: file đã đúng kích thước và đúng checksum, phần ghép đúng mốc và đúng checksum từng lát, và file anh em hard-link đúng checksum được trừ; file quá cỡ, file lệch mốc, file đủ byte nhưng sai checksum, file anh em sai checksum, và part tạm trùng không được trừ. File anh em sai checksum không được nhân bản. Phần ghép đang giữ mà sai checksum bị cắt tới lát đúng cuối rồi tải tiếp từ đó. Nếu file đó đang hard-link với gói anh em, app tách bản riêng trước khi cắt để gói đã cài giữ nguyên byte và độ dài. Bản copy (không hard-link) vẫn cần chỗ mới. Gói cũ nằm yên cho đến khi gói mới xuất bản. Luôn chừa thêm khoảng 96 MB để một part kịp nằm cạnh file đang ghép.
 - Ami chỉ chọn được sau khi mọi file đúng kích thước và đúng phiên bản.
 
 Chạy kiểm tra Drive thật (không chạy trên CI):
@@ -37,7 +38,7 @@ Lượng tử hóa động int8 của backbone (~415 MB fp32) và codec (~44 MB 
 
 1. Cài đặt → Giọng Ami (offline): thấy khoảng 497 MB, chỉ Wi-Fi đang bật, Ami bị mờ.
 2. Tắt Wi-Fi, bấm Tải xuống: có câu nhắc bật Wi-Fi hoặc tắt tùy chọn. Giọng hệ thống vẫn đọc chat.
-3. Bật Wi-Fi, tải, thấy tiến độ. Tạm dừng, thoát app, mở lại, Tiếp tục, tải nốt.
+3. Bật Wi-Fi, tải, thấy tiến độ. Tắt Wi-Fi giữa chừng: tải dừng, không xin file mới. Bật lại Wi-Fi: câu nhắc Wi-Fi mất, nút Tiếp tục vẫn còn và tải không tự chạy. Bấm Tiếp tục thì tải nốt. Tạm dừng, thoát app, mở lại, Tiếp tục cũng tải nốt.
 4. Hủy khi đang tải: phần dở bị xóa, giọng hệ thống vẫn dùng được.
 5. Khi gói “Đã tải và xác minh”, chọn Ami offline. Một câu ngắn trong chat phát giọng Ami. Logcat `AmiSpeech` có `rtf=`.
 6. Rút gói (xóa file trong bộ nhớ app hoặc làm hỏng) rồi đọc lại: câu đó về giọng hệ thống, app không đứng.

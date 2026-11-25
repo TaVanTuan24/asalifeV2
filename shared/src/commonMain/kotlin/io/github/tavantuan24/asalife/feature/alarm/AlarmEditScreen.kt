@@ -81,6 +81,7 @@ fun AlarmEditScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
+                    .testTag("editor_body_scroll")
                     .padding(AsaSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
             ) {

@@ -34,6 +34,7 @@ import kotlin.test.assertTrue
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.MainActivity
+import io.github.tavantuan24.asalife.wp4Operational
 import io.github.tavantuan24.asalife.app.AppTab
 import io.github.tavantuan24.asalife.app.AsaBottomBar
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
@@ -65,6 +66,7 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.cap
     showBar: Boolean = true,
     ime: Boolean = false,
     beforeCapture: (() -> Unit)? = null,
+    operationalTags: List<String> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     Locale.setDefault(Locale.forLanguageTag("vi-VN"))
@@ -104,6 +106,16 @@ fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.cap
         revealWp4(scrollTo)
         waitForIdle()
         storeWp4(viewport, dark, fontScale, specimen, if (anchor == "top") "action" else anchor)
+    }
+    if (operationalTags.isNotEmpty()) {
+        operationalTags.forEach { tag -> wp4Operational(tag) }
+        if (ime) {
+            val imeTop = onNodeWithTag("wp4_ime").getBoundsInRoot().top
+            operationalTags.forEach { tag ->
+                val bottom = onNodeWithTag(tag).getBoundsInRoot().bottom
+                assertTrue(bottom <= imeTop + 1.dp, tag + " is under the keyboard")
+            }
+        }
     }
     RuntimeEnvironment.setFontScale(1f)
 }

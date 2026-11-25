@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -323,8 +324,19 @@ private fun StableLabel(label: String, loading: Boolean, loadingLabel: String) {
 private fun DrawnLabel(text: String, style: TextStyle) {
     val color = androidx.compose.material3.LocalContentColor.current
     val measurer = rememberTextMeasurer()
+    // Canvas text stays out of the semantics text tree so TalkBack reads the button once.
+    // The layout result is still published so overflow checks can see the busy label.
+    val measured = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
     Layout(
-        modifier = Modifier.drawWithCache {
+        modifier = Modifier
+            .semantics {
+                getTextLayoutResult { out ->
+                    val layout = measured[0] ?: return@getTextLayoutResult false
+                    out.add(layout)
+                    true
+                }
+            }
+            .drawWithCache {
             val drawn = measurer.measure(
                 text = AnnotatedString(text),
                 style = style.copy(color = color),
@@ -333,8 +345,9 @@ private fun DrawnLabel(text: String, style: TextStyle) {
             onDrawBehind { drawText(drawn) }
         },
     ) { _, constraints ->
-        val measured = measurer.measure(AnnotatedString(text), style = style, constraints = constraints)
-        layout(measured.size.width, measured.size.height) {}
+        val layoutResult = measurer.measure(AnnotatedString(text), style = style, constraints = constraints)
+        measured[0] = layoutResult
+        layout(layoutResult.size.width, layoutResult.size.height) {}
     }
 }
 

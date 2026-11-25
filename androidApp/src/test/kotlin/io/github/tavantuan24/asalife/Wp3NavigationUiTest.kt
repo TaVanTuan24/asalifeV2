@@ -346,6 +346,17 @@ class Wp3NavigationUiTest {
         assertEquals(host.bottom.value, after.bottom.value, 1f)
     }
 
+    @Test fun runningMotion_returnsFromUnboundedIdle() {
+        waitForHome()
+        val started = System.nanoTime()
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+        assertTrue(System.nanoTime() - started < 5_000_000_000L)
+        composeRule.onNodeWithTag("home_character_region").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_quests").performClick()
+        waitForText("Việc nhỏ hôm nay")
+    }
+
     private fun waitForHome() {
         waitForTag("open_settings")
     }

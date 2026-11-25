@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.data.local
 import android.content.Context
 import androidx.room.Room
 import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.tavantuan24.asalife.data.local.migration.Migration1To2
 import io.github.tavantuan24.asalife.data.local.migration.Migration2To3
@@ -34,6 +35,7 @@ fun createAndroidDatabase(
     databaseFile: File = context.applicationContext.getDatabasePath("asalife.db"),
     queryContext: CoroutineContext = Dispatchers.IO,
     time: TimeEnvironment = createAndroidTimeEnvironment(),
+    driver: SQLiteDriver = BundledSQLiteDriver(),
 ): AsaLifeDatabase {
     val parent = databaseFile.parentFile
     if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
@@ -42,7 +44,7 @@ fun createAndroidDatabase(
     return Room.databaseBuilder<AsaLifeDatabase>(
         context = context.applicationContext,
         name = databaseFile.absolutePath,
-    ).setDriver(BundledSQLiteDriver())
+    ).setDriver(driver)
         .setQueryCoroutineContext(queryContext)
         .addMigrations(*asaLifeMigrations(time))
         .build()
