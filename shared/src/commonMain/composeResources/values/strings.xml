@@ -522,6 +522,7 @@
     <string name="wp5_view_item_description">Xem món %1$s</string>
     <string name="wp5_close_item">Đóng chi tiết món</string>
     <string name="wp5_price">Giá: %1$s xu</string>
+    <string name="wp5_missing_coins">Còn thiếu %1$s xu</string>
     <string name="wp5_available">Bạn có %1$s xu</string>
     <string name="wp5_after_purchase">Sau khi mua: %1$s xu</string>
     <string name="wp5_insufficient">Bạn có %1$s xu, còn thiếu %2$s xu.</string>
