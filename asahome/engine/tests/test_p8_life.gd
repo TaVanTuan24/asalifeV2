@@ -174,7 +174,8 @@ func run(t) -> void:
 	t.check(said.size() == 1 and said[0][0] == k1 and said[0][1] == true and g.has_seen(k1), "C5: first visit is remembered on device: %s" % str(said))
 	var s: Vector2 = Vector2(main.room.size)
 	var gr: Vector2 = Iso.local_to_grid(g.spot(k1))
-	t.check(gr.x < 0.0 or gr.y > s.y, "C5: the spot is outside the room (%s)" % gr)
+	# wave 2 (t282): guests come inside the room now (was: the garden outside)
+	t.check(gr.x >= 0.0 and gr.y >= 0.0 and gr.x <= s.x and gr.y <= s.y, "C5/W2: the spot is inside the room (%s)" % gr)
 	for i in 100:
 		g.step(1.0)
 		if g.phase == "idle":
@@ -263,9 +264,11 @@ func run(t) -> void:
 	var sent_after: int = tr.received.size()
 	var mood_events := 0
 	for i in range(coins_before, sent_after):
-		if "mood" in str(tr.received[i]).to_lower():
+		var msg := str(tr.received[i]).to_lower()
+		# wave 2 (t282): the mood is mirrored to the Kotlin store on this device (LOCAL_SET), never anything else
+		if "mood" in msg and not ("local_set" in msg and "\"section\":\"mood\"" in msg):
 			mood_events += 1
-	t.check(mood_events == 0, "A5: the mood is never sent to Kotlin (no score, no coins, on device only)")
+	t.check(mood_events == 0, "A5: the mood only goes to the on-device Kotlin store (no score, no coins)")
 	var sel = comp.body.find_child("Mood_tired", true, false)
 	t.check(sel != null, "A5: the card re-renders with the choice highlighted")
 	comp.set_mood("happy")

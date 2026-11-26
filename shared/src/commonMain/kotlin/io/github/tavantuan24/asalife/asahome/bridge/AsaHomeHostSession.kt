@@ -187,6 +187,22 @@ class AsaHomeHostSession(
             "OPEN_GIFT" -> listOfNotNull(dailyRewards?.openGift(userId())?.let { presenceMessage(it) })
             // Phase 2 walk (C4): the engine's "back in N minutes" countdown ran out; Kotlin decides and grants.
             "WALK_CHECK" -> listOfNotNull(dailyRewards?.snapshot(userId())?.let { presenceMessage(it) })
+            // Wave 2 life (Kotlin-owned): care menu, weekly story, engine-local data, keepsake shelf, memory book.
+            "CARE" -> withLife { life, uid -> life.care(uid, payload.str("kind").orEmpty(), payload["raining"]?.toString() == "true") }
+            "STORY_READ" -> withLife { life, uid -> life.readChapter(uid) }
+            "LOCAL_SET" -> withLife { life, uid ->
+                life.localSet(uid, payload.str("section").orEmpty(), payload.str("key").orEmpty(), payload.str("value").orEmpty())
+            }
+            "SHELF_SET" -> withLife { life, uid ->
+                val ids = (payload["ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+                life.setShelf(uid, ids)
+            }
+            "MEMORY_OPEN" -> withLife { life, uid -> life.openMemory(uid, payload.str("month").orEmpty()) }
+            // Small in-room moments that count for today's tasks (whitelist; nothing else is accepted).
+            "LIFE_EVENT" -> {
+                val ev = payload.str("event").orEmpty()
+                if (ev in LIFE_EVENTS) withLife { life, uid -> life.event(uid, ev) } else emptyList()
+            }
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
@@ -216,6 +232,28 @@ class AsaHomeHostSession(
         }
     }
 
+    private suspend fun withLife(
+        block: suspend (io.github.tavantuan24.asalife.asahome.life.AsaHomeLife, String) -> io.github.tavantuan24.asalife.asahome.life.LifeResult,
+    ): List<HostMessage> {
+        val rewards = dailyRewards ?: return emptyList()
+        val life = rewards.life ?: return emptyList()
+        val uid = userId()
+        val r = block(life, uid)
+        val out = mutableListOf(
+            HostMessage(
+                "life.update",
+                buildJsonObject {
+                    put("result", io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r))
+                    put("life", life.snapshot(uid))
+                },
+            ),
+        )
+        if (r.justTasks.isNotEmpty() || r.hasCoins) out += presenceMessage(rewards.snapshot(uid, justTasks = r.justTasks))
+        return out
+    }
+
+    private suspend fun lifeJson(): JsonObject? = dailyRewards?.life?.snapshot(userId())
+
     // ------------------------------------------------------------------ outgoing builders
 
     suspend fun hello(replyTo: String? = null): HostMessage = HostMessage(
@@ -229,6 +267,7 @@ class AsaHomeHostSession(
             put("authoritative", "kotlin")
             coins()?.let { put("coins", it) }
             putAmbient(this)
+            lifeJson()?.let { put("life", it) }
         },
         replyTo,
     )
@@ -246,6 +285,7 @@ class AsaHomeHostSession(
             put("shop", shopCatalog())
             coins()?.let { put("coins", JsonPrimitive(it)) }
             putAmbientInto(this)
+            lifeJson()?.let { put("life", it) }
             val pres = presence ?: dailyRewards?.snapshot(uid)
             if (pres != null) put("presence", pres.toJson())
         }
@@ -427,6 +467,8 @@ class AsaHomeHostSession(
     }
 
     companion object {
+        /** Wave 2: engine moments accepted by `LIFE_EVENT` (care, story, photo, guests have their own actions). */
+        val LIFE_EVENTS = setOf("water")
         const val PROTOCOL_VERSION = 1
         private val FACINGS = setOf("N", "E", "S", "W")
 

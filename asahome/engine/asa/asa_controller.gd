@@ -20,6 +20,7 @@ var idle_enabled := true
 var routine_enabled := true           # follow the app schedule (sleep / read / sit) when set
 var schedule_slot := ""               # FloatingAsaSlot wire name; empty = no routine
 var clock_hour := -1
+var care_done := 0                        # wave 2: care moments Asa played (tests)
 var locale := "vi"
 var speech: AsaSpeech = null
 var emote: AsaEmote = null
@@ -623,6 +624,8 @@ func water_plant(node = null, speak := true) -> bool:
 		return false
 	water_count += 1
 	_water_cool = WATER_COOLDOWN
+	if main != null and main.get("home_life") != null:
+		main.home_life.event("water")   # wave 2: counts for today's "water a plant" task
 	_idle_t = 0.0
 	if emote != null:
 		emote.pop("sparkle")
@@ -1060,9 +1063,6 @@ func _on_asa_tapped() -> void:
 	watch_t = 0.0
 	face_player()
 	tap_juice()
-	if main != null and main.has_method("open_care_menu") and main.open_care_menu():
-		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
-		return
 	if cook_on:
 		# she keeps cooking; a heart and a cooking line instead of stopping
 		if emote != null:
@@ -1087,13 +1087,18 @@ func _on_asa_tapped() -> void:
 		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
 		return
 	if speech != null:
-		if bond_level >= 2 and rng.randf() < 0.35:
+		var r := rng.randf()
+		if bond_level >= 2 and r < 0.25:
 			say_pool("hobby")
+		elif r < 0.7:
+			say_pool(context_pool())   # wave 2: hour / weekday / outfit / weather lines
 		else:
 			speech.say(_speech_line(), asa)
 			if main != null and main.home_sfx != null:
 				main.home_sfx.play("speech", 10)
 	_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+	if main != null and main.has_method("open_care_menu"):
+		main.open_care_menu()   # wave 2: tea / cook / teddy / read / sit together
 
 func maybe_greet() -> void:
 	if _greeted or edit_mode or paused or speech == null or asa == null or away:
@@ -1120,6 +1125,72 @@ func maybe_greet() -> void:
 	speech.say(_greet_line(), asa)
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("speech")
+
+func context_pool() -> String:
+	var raining: bool = main != null and main.room_life != null and main.room_life.raining()
+	var wd := int(HomeClock.date_dict().get("weekday", 1))   # Godot: 0 = Sunday
+	var iso := 7 if wd == 0 else wd
+	var h := clock_hour if clock_hour >= 0 else int(HomeClock.time_dict().get("hour", 12))
+	return AsaLinesCtx.context_pool(h, iso, asa.outfit if asa != null else "DEFAULT", raining, rng)
+
+# ---------------------------------------------------------------- wave 2 care menu
+
+## What the care action needs in this room right now ("" = can do it, else a reason key).
+func care_block(kind: String) -> String:
+	if asa == null or edit_mode or paused or away:
+		return "busy"
+	match kind:
+		"tea":
+			return "" if can_tea() else "missing"
+		"cook":
+			return "" if not cook_props().is_empty() else "missing"
+		"teddy":
+			return "" if not teddy_props().is_empty() or teddy_spot().size() > 0 else "missing"
+		"read":
+			return "" if _first_kind("READ") != "" else "missing"
+		"sit":
+			return "" if not seat_candidates().is_empty() else "missing"
+	return "missing"
+
+## Plays an accepted care moment with the approved poses. Returns true when Asa started it.
+func do_care(kind: String) -> bool:
+	if asa == null:
+		return false
+	_user_override_t = USER_OVERRIDE
+	_idle_t = 0.0
+	if asa.mode == AsaCharacter.Mode.POSE:
+		if cook_on:
+			end_cook()
+		elif teddy_on:
+			end_teddy()
+		else:
+			asa.stop()
+	var ok := false
+	match kind:
+		"tea":
+			ok = go_have_tea() or sip_tea()
+			if emote != null:
+				emote.pop("tea")
+		"cook":
+			ok = go_cook("", false)
+		"teddy":
+			ok = go_teddy("", false)
+		"read":
+			var pid := _first_kind("READ")
+			ok = pid != "" and asa.interact(pid)
+			if emote != null:
+				emote.pop("book")
+		"sit":
+			for seat in seat_candidates():
+				if asa.interact(seat, false):
+					ok = true
+					break
+			if emote != null:
+				emote.pop("heart")
+	if ok:
+		care_done += 1
+		say_pool("care_" + kind)
+	return ok
 
 func _greet_line() -> String:
 	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
@@ -1394,6 +1465,8 @@ func use_wished_item(wish_id: String) -> String:
 ## Speak a line from an AsaLines pool (speech bubble + optional Ami voice clip). Returns the id.
 func say_pool(pool_name: String, fmt: Array = []) -> String:
 	var line := AsaLines.say(pool_name, locale.begins_with("en"), rng)
+	if line.is_empty():
+		line = AsaLinesCtx.say(pool_name, locale.begins_with("en"), rng)   # wave 2 context lines
 	if line.is_empty() or speech == null:
 		return ""
 	var text := str(line["text"])
@@ -1409,6 +1482,8 @@ func say_pool(pool_name: String, fmt: Array = []) -> String:
 ## Plays a pool line's voice clip (or the speech blip) without a speech bubble. Returns the id.
 func voice_only(pool_name: String) -> String:
 	var line := AsaLines.say(pool_name, locale.begins_with("en"), rng)
+	if line.is_empty():
+		line = AsaLinesCtx.say(pool_name, locale.begins_with("en"), rng)
 	if line.is_empty():
 		return ""
 	last_line_id = str(line["id"])

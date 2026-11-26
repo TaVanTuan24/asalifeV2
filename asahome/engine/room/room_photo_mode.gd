@@ -192,6 +192,11 @@ func _after_shot(ok: bool) -> void:
 		main.home_sfx.play("tip")
 	if ok:
 		prune()
+		# wave 2: the photo index lives in Kotlin (task "photo", keepsakes, memory book)
+		if main != null and main.get("home_life") != null:
+			var g = main.room_guests
+			var who: String = str(g.kind) if g != null and g.phase == "stay" else ""
+			main.home_life.set_local("photos", last_path.get_file(), "%s|%s" % [HomeClock.date_string(), who])
 	toast.text = _t()["saved"]
 	toast.visible = true
 	_toast_t = 2.2

@@ -56,7 +56,21 @@ var last_reveal := {}              # tests: {amount, rarity}
 var _place_again := false
 var last_used := ""                # placement Asa went to after a wish came true (tests)
 var coin_flights := 0
-const BOOK_MODES := ["diary", "album", "sets"]
+const BOOK_MODES := ["diary", "album", "sets", "story", "collect"]
+## Wave 2 texts (Vietnamese first, no dashes).
+const W2_VI := {"tab_story": "Truyện", "tab_collect": "Sưu tập", "story_title": "Truyện tuần: %s", "story_progress": "Đã đọc %d/%d chương. Đọc hết được +%d xu và một món trưng bày.",
+	"story_read": "Đọc chương tiếp", "story_locked": "Chăm sóc Asa hoặc làm một nhiệm vụ để mở chương tiếp (tối đa 2 chương mỗi ngày).", "story_done": "Đã đọc hết truyện tuần này. Tuần sau có truyện mới nha.",
+	"tasks_today": "Việc hôm nay", "collect_title": "Sổ sưu tập", "shelf": "Kệ kỷ niệm", "shelf_empty": "Chưa có món nào. Kỷ niệm đầu tiên sẽ nằm ở đây.",
+	"keepsakes": "Kỷ niệm %d/%d", "goals": "Mục tiêu thân thiết %d/%d", "memory": "Sổ kỷ niệm tháng %s", "memory_line": "%d ngày ghé, %d lần chăm sóc, %d ảnh, %d lần khách ghé, %d truyện",
+	"memory_open": "Mở sổ", "memory_none": "Sổ kỷ niệm sẽ có trang đầu tiên sau vài ngày bên Asa.", "placeholder": "(hình tạm)"}
+const W2_EN := {"tab_story": "Story", "tab_collect": "Collection", "story_title": "Weekly story: %s", "story_progress": "%d/%d chapters read. Finish it for +%d coins and a display item.",
+	"story_read": "Read next chapter", "story_locked": "Care for Asa or finish a task to open the next chapter (2 chapters a day at most).", "story_done": "You finished this week's story. A new one comes next week.",
+	"tasks_today": "Today", "collect_title": "Collection book", "shelf": "Keepsake shelf", "shelf_empty": "Nothing yet. Your first keepsake will sit here.",
+	"keepsakes": "Keepsakes %d/%d", "goals": "Friendship goals %d/%d", "memory": "Memory book %s", "memory_line": "%d visits, %d care moments, %d photos, %d guests, %d stories",
+	"memory_open": "Open", "memory_none": "The memory book gets its first page after a few days with Asa.", "placeholder": "(placeholder)"}
+## New art is not drawn here: keepsake icons are simple placeholders until Asa Asset art is approved.
+const ART_PLACEHOLDER := true
+var life := {}
 const ALBUM_DIR := "user://album/"
 var album_dir := ALBUM_DIR        # tests point this at a scratch folder
 var walk_left_s := -1.0            # seconds until Asa should be back (Kotlin decides; we only ask)
@@ -76,6 +90,15 @@ var mood_offer := DisplayServer.get_name() != "headless"   # headless suites kee
 var _strip_t := 0.0
 const STRIP_TIME := 14.0
 var _guest_shots: Array = []       # [id, node] first visit of a garden guest, photographed once
+
+func _w2() -> Dictionary:
+	return W2_EN if english else W2_VI
+
+func apply_life(l: Dictionary) -> void:
+	life = l
+
+func _home_life():
+	return main.home_life if main != null and main.get("home_life") != null else null
 
 func _t() -> Dictionary:
 	return T_EN if english else T_VI
@@ -467,6 +490,10 @@ func _render() -> void:
 			_render_album(t)
 		"sets":
 			_render_sets(t)
+		"story":
+			_render_story()
+		"collect":
+			_render_collect()
 		"walk":
 			_render_walk(t)
 	card.reset_size()
@@ -632,7 +659,7 @@ func _render_tabs(t: Dictionary) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	for m in BOOK_MODES:
-		var b := _button(t["tab_" + m], 130)
+		var b := _button(str(t.get("tab_" + m, _w2().get("tab_" + m, m))), 104)
 		b.name = "Tab_" + m
 		b.custom_minimum_size.y = 48
 		b.add_theme_font_size_override("font_size", 19)
@@ -899,6 +926,8 @@ func set_mood(m: String) -> void:
 		return
 	var all := _moods()
 	all[_today()] = m
+	if _home_life() != null:
+		_home_life().set_local("mood", _today(), m)
 	var keys := all.keys().filter(func(k): return not str(k).begins_with("_"))
 	keys.sort()
 	while keys.size() > 14:
@@ -985,6 +1014,8 @@ func offer_mood() -> bool:
 func _mark_asked() -> void:
 	var all := _moods()
 	all["_asked"] = _today()
+	if _home_life() != null:
+		_home_life().set_local("mood", "_asked", _today())
 	_save_moods(all)
 
 func _save_moods(all: Dictionary) -> void:
@@ -1157,3 +1188,149 @@ func _button(text: String, w: float) -> Button:
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("click"))
 	return b
+
+# ---------------------------------------------------------------- wave 2: weekly story + collection
+
+func _wrap(fsize: int, text: String, w := 560.0) -> Label:
+	var l := _label(fsize)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = w
+	return l
+
+func _render_story() -> void:
+	var w := _w2()
+	var q: Dictionary = life.get("quest", {})
+	title_label.text = w["story_title"] % str(q.get("nameEn" if english else "name", ""))
+	var read := int(q.get("read", 0))
+	var total := int(q.get("total", 7))
+	var prog := _wrap(17, w["story_progress"] % [read, total, int(q.get("reward", 60))])
+	prog.name = "StoryProgress"
+	body.add_child(prog)
+	var chapters: Array = q.get("chapters", [])
+	for ch in chapters.slice(maxi(0, chapters.size() - 2)):
+		var head := _label(19)
+		head.text = str(ch.get("titleEn" if english else "title", ""))
+		body.add_child(head)
+		body.add_child(_wrap(17, str(ch.get("textEn" if english else "text", ""))))
+	if read >= total:
+		body.add_child(_wrap(17, w["story_done"]))
+	elif bool(q.get("canRead", false)):
+		var b := _button(w["story_read"], 260)
+		b.name = "StoryRead"
+		b.pressed.connect(func():
+			if _home_life() != null:
+				_home_life().read_chapter()
+				var ctl = _ctl()
+				if ctl != null:
+					ctl.say_pool("story"))
+		body.add_child(b)
+	else:
+		var hint := _wrap(15, w["story_locked"])
+		hint.name = "StoryLocked"
+		hint.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		body.add_child(hint)
+	var tasks: Array = life.get("tasks", (presence.get("tasks", []) as Array))
+	if not tasks.is_empty():
+		var th := _label(19)
+		th.text = w["tasks_today"]
+		body.add_child(th)
+		for tk in tasks:
+			var row := _label(17)
+			row.name = "Task_" + str(tk.get("id", ""))
+			row.text = "%s %s  +%d xu" % ["✓" if bool(tk.get("done", false)) else "○", str(tk.get("nameEn" if english else "name", "")), int(tk.get("reward", 0))]
+			body.add_child(row)
+
+func _keepsake_icon(id: String, got: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(56, 56)
+	c.tooltip_text = id
+	c.draw.connect(func():
+		var col := Color(0.98, 0.78, 0.84) if got else Color(0.9, 0.88, 0.88)
+		c.draw_circle(Vector2(28, 28), 24, col)
+		c.draw_arc(Vector2(28, 28), 24, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), 2.0, true)
+		if got:
+			# placeholder glyph (no new art): a small star
+			var pts := PackedVector2Array()
+			for i in 10:
+				var r := 12.0 if i % 2 == 0 else 5.0
+				var a := -PI / 2 + TAU * float(i) / 10.0
+				pts.append(Vector2(28, 28) + Vector2(cos(a), sin(a)) * r)
+			c.draw_colored_polygon(pts, Color(1, 0.95, 0.7))
+		else:
+			c.draw_string(ThemeDB.fallback_font, Vector2(22, 36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.6, 0.58, 0.58)))
+	return c
+
+func _render_collect() -> void:
+	var w := _w2()
+	title_label.text = w["collect_title"]
+	var scroll := ScrollContainer.new()
+	scroll.name = "CollectScroll"
+	scroll.custom_minimum_size = Vector2(580, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.custom_minimum_size.x = 560
+	scroll.add_child(box)
+	body.add_child(scroll)
+	var ks: Array = life.get("keepsakes", [])
+	var got := ks.filter(func(k): return k.has("date"))
+	# shelf (6 slots)
+	var sh := _label(19)
+	sh.text = w["shelf"] + ("  " + w["placeholder"] if ART_PLACEHOLDER else "")
+	box.add_child(sh)
+	var shelf: Array = life.get("shelf", [])
+	var srow := HBoxContainer.new()
+	srow.name = "Shelf"
+	srow.add_theme_constant_override("separation", 8)
+	for i in 6:
+		var id := str(shelf[i]) if i < shelf.size() else ""
+		srow.add_child(_keepsake_icon(id, id != ""))
+	box.add_child(srow)
+	if shelf.is_empty():
+		box.add_child(_wrap(15, w["shelf_empty"], 540))
+	# keepsakes
+	var kh := _label(19)
+	kh.text = w["keepsakes"] % [got.size(), ks.size()]
+	kh.name = "KeepsakeCount"
+	box.add_child(kh)
+	var grid := GridContainer.new()
+	grid.name = "Keepsakes"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	for k in ks:
+		var has: bool = k.has("date")
+		var cell := HBoxContainer.new()
+		cell.add_child(_keepsake_icon(str(k.get("id", "")), has))
+		var txt := _wrap(15, "%s\n%s" % [str(k.get("nameEn" if english else "name", "")) if has else "???", str(k.get("hintEn" if english else "hint", ""))], 210)
+		cell.add_child(txt)
+		grid.add_child(cell)
+	box.add_child(grid)
+	# goals
+	var goals: Array = life.get("goals", [])
+	var done := goals.filter(func(g): return g.has("date"))
+	var gh := _label(19)
+	gh.text = w["goals"] % [done.size(), goals.size()]
+	gh.name = "GoalCount"
+	box.add_child(gh)
+	var names: Array = goals.map(func(g): return ("✓ " if g.has("date") else "○ ") + str(g.get("nameEn" if english else "name", "")))
+	box.add_child(_wrap(15, "\n".join(names), 540))
+	# memory book
+	var mem: Array = life.get("memory", [])
+	if mem.is_empty():
+		box.add_child(_wrap(15, w["memory_none"], 540))
+	else:
+		var m: Dictionary = mem[0]
+		var mh := _label(19)
+		mh.name = "MemoryTitle"
+		var parts := str(m.get("month", "")).split("-")
+		mh.text = w["memory"] % ("%s/%s" % [parts[1], parts[0]] if parts.size() == 2 else str(m.get("month", "")))
+		box.add_child(mh)
+		box.add_child(_wrap(15, w["memory_line"] % [int(m.get("visits", 0)), int(m.get("care", 0)), int(m.get("photos", 0)), int(m.get("guests", 0)), int(m.get("stories", 0))], 540))
+		if not bool(m.get("opened", false)):
+			var ob := _button(w["memory_open"], 160)
+			ob.name = "MemoryOpen"
+			ob.pressed.connect(func():
+				if _home_life() != null:
+					_home_life().open_memory(str(m.get("month", ""))))
+			box.add_child(ob)

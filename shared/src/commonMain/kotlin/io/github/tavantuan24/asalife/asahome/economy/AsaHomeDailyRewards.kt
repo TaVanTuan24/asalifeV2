@@ -38,6 +38,22 @@ class AsaHomeDailyRewards(
     private val catalog: HomeCatalog = AsaHomeCatalog.default,
 ) {
     /**
+     * Wave 2 life state (care, rotating tasks, story, keepsakes). When set, the 3 daily tasks are
+     * "visit" + 2 rotating ones and care moments add bond points. Null keeps the old fixed tasks.
+     */
+    var life: io.github.tavantuan24.asalife.asahome.life.AsaHomeLife? = null
+
+    /** Ledger grant for [life] (same idempotent wallet rows as every other AsaHome reward). */
+    suspend fun grantOnce(userId: String, key: String, amount: Long, sourceId: String): Boolean = claim(userId, key, amount, sourceId)
+
+    suspend fun isGranted(key: String): Boolean = has(key)
+
+    /** Bond level with [carePoints] given by the caller (the life store calls this under its own lock). */
+    suspend fun bondLevelWith(userId: String, carePoints: Int): Int = AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId)) + carePoints).level
+
+    private suspend fun points(userId: String, l: Ledger): Int = bondPointsOf(l) + (life?.carePoints(userId) ?: 0)
+
+    /**
      * Entering the room: the visit task, a welcome-back gift after >= 3 days away (R2), wishes that
      * are already satisfied, bond milestones. Phase 1: the daily gift is a box the user opens
      * (event.ui OPEN_GIFT -> [openGift]); it is no longer auto-claimed on entry.
@@ -51,15 +67,18 @@ class AsaHomeDailyRewards(
         if (visitNew && streakBefore.daysAway >= AsaHomeCompanion.WELCOME_BACK_AFTER_DAYS) {
             welcome = claim(userId, Keys.welcomeBack(userId, date), AsaHomePrices.WELCOME_BACK, "welcome_back")
         }
+        life?.event(userId, TASK_VISIT)
         return snapshot(userId, justTasks = if (visitNew) setOf(TASK_VISIT) else emptySet(), justWelcome = welcome)
     }
 
     suspend fun onTalk(userId: String): AsaHomePresence {
+        life?.let { return snapshot(userId, justTasks = it.event(userId, TASK_TALK).justTasks) }
         val talkNew = claim(userId, Keys.task(userId, today(), TASK_TALK), AsaHomePrices.TASK_TALK, "task_talk")
         return snapshot(userId, justTasks = if (talkNew) setOf(TASK_TALK) else emptySet())
     }
 
     suspend fun onPlace(userId: String): AsaHomePresence {
+        life?.let { return snapshot(userId, justTasks = it.event(userId, TASK_PLACE).justTasks) }
         val placeNew = claim(userId, Keys.task(userId, today(), TASK_PLACE), AsaHomePrices.TASK_PLACE, "task_place")
         return snapshot(userId, justTasks = if (placeNew) setOf(TASK_PLACE) else emptySet())
     }
@@ -67,7 +86,7 @@ class AsaHomeDailyRewards(
     /** Opens today's gift box once (R1). Amount rolled per user+day (stable); idempotent per day. */
     suspend fun openGift(userId: String): AsaHomePresence {
         val date = today()
-        val level = AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId))).level
+        val level = AsaHomeCompanion.bondLevel(points(userId, ledger(userId))).level
         val amount = giftAmountFor(userId, date, level)
         val opened = claim(userId, Keys.gift(userId, date), amount, "daily_gift")
         return snapshot(userId, justGift = opened)
@@ -90,8 +109,8 @@ class AsaHomeDailyRewards(
         val localToday = time.snapshot().localDate
         val giftDone = has(Keys.gift(userId, date))
         val visitDone = has(Keys.task(userId, date, TASK_VISIT))
-        val talkDone = has(Keys.task(userId, date, TASK_TALK))
-        val placeDone = has(Keys.task(userId, date, TASK_PLACE))
+        val talkDone = has(Keys.task(userId, date, TASK_TALK)) || life?.didToday(userId, TASK_TALK) == true
+        val placeDone = has(Keys.task(userId, date, TASK_PLACE)) || life?.didToday(userId, TASK_PLACE) == true
         // Wishes before bond (a fulfilled wish adds bond points), then bond milestones.
         val wishesNow = evaluateWishes(userId, date, talkDone)
         val bondUp = claimBondLevels(userId)
@@ -112,7 +131,7 @@ class AsaHomeDailyRewards(
             )
         }
         val affection = affectionOf(visitDone, talkDone, placeDone, achievements.count { it.unlocked })
-        val points = bondPointsOf(led)
+        val points = points(userId, led)
         val level = AsaHomeCompanion.bondLevel(points)
         val next = AsaHomeCompanion.nextBond(points)
         val giftAmount = led.gifts[localToday] ?: giftAmountFor(userId, date, level.level)
@@ -130,7 +149,9 @@ class AsaHomeDailyRewards(
         return AsaHomePresence(
             date = date,
             gift = AsaHomeGift(giftAmount, claimedToday = giftDone, justClaimed = justGift, rarity = AsaHomeCompanion.giftRarity(giftAmount)),
-            tasks = listOf(
+            tasks = life?.tasksFor(userId, localToday)?.map { t ->
+                task(t.id, t.name, t.nameEn, t.reward, has(Keys.task(userId, date, t.id)), t.id in justTasks)
+            } ?: listOf(
                 task(TASK_VISIT, "Ghé nhà", "Visit home", AsaHomePrices.TASK_VISIT, visitDone, TASK_VISIT in justTasks),
                 task(TASK_TALK, "Trò chuyện với Asa", "Talk to Asa", AsaHomePrices.TASK_TALK, talkDone, TASK_TALK in justTasks),
                 task(TASK_PLACE, "Đặt một món đồ", "Place a furniture item", AsaHomePrices.TASK_PLACE, placeDone, TASK_PLACE in justTasks),
@@ -224,6 +245,7 @@ class AsaHomeDailyRewards(
         val furnitureBought: Map<LocalDate, Int>,
         val walks: Map<LocalDate, String> = emptyMap(),
         val sets: Map<String, LocalDate> = emptyMap(),
+        val dayTasks: Int = 0,
     )
 
     private suspend fun ledger(userId: String): Ledger {
@@ -240,6 +262,7 @@ class AsaHomeDailyRewards(
         val bought = mutableMapOf<LocalDate, Int>()
         val walks = mutableMapOf<LocalDate, String>()
         val sets = mutableMapOf<String, LocalDate>()
+        val dayTasks = mutableSetOf<String>()
         val taskPrefix = "asahome:daily_task:$userId:"
         for (r in rows) {
             val key = r.idempotencyKey
@@ -250,6 +273,7 @@ class AsaHomeDailyRewards(
                     val rest = key.removePrefix(taskPrefix)
                     val id = rest.substringBefore(':')
                     val d = runCatching { LocalDate.parse(rest.substringAfter(':')) }.getOrNull() ?: rowDate
+                    dayTasks += "$id:$d"
                     when (id) {
                         TASK_VISIT -> visits += d
                         TASK_TALK -> talks += d
@@ -276,15 +300,15 @@ class AsaHomeDailyRewards(
                 r.sourceType == FURNITURE_SOURCE && r.amountSigned < 0L -> bought[rowDate] = (bought[rowDate] ?: 0) + 1
             }
         }
-        return Ledger(visits, talks, places, gifts, wishes, bond, welcome, life, bought, walks, sets)
+        return Ledger(visits, talks, places, gifts, wishes, bond, welcome, life, bought, walks, sets, dayTasks.size)
     }
 
     private fun bondPointsOf(l: Ledger): Int =
-        AsaHomeCompanion.bondPoints(l.visits.size + l.talks.size + l.places.size, l.wishes.values.sumOf { it.size }, l.gifts.size)
+        AsaHomeCompanion.bondPoints(l.dayTasks, l.wishes.values.sumOf { it.size }, l.gifts.size)
 
     /** Claims every bond level reached and not yet rewarded; returns the newly reached levels. */
     private suspend fun claimBondLevels(userId: String): List<Int> {
-        val points = bondPointsOf(ledger(userId))
+        val points = points(userId, ledger(userId))
         val out = mutableListOf<Int>()
         for (lv in AsaHomeCompanion.BOND_LEVELS) {
             if (lv.level < 2 || points < lv.at) continue
@@ -318,7 +342,7 @@ class AsaHomeDailyRewards(
     /** Today's wishes; one the day now satisfies is fulfilled (GRANT, once per wish per day). */
     private suspend fun evaluateWishes(userId: String, date: String, talkedToday: Boolean): List<AsaHomeWish> {
         val ctx = wishContext(userId, talkedToday)
-        val slots = AsaHomeCompanion.wishSlots(AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId))).level)
+        val slots = AsaHomeCompanion.wishSlots(AsaHomeCompanion.bondLevel(points(userId, ledger(userId))).level)
         return AsaHomeCompanion.todaysWishIds(userId, date, slots).mapNotNull { id ->
             val def = AsaHomeCompanion.wish(id) ?: return@mapNotNull null
             val key = Keys.wish(userId, date, id)
@@ -502,7 +526,7 @@ class AsaHomeDailyRewards(
             TASK_VISIT -> AsaHomePrices.TASK_VISIT
             TASK_TALK -> AsaHomePrices.TASK_TALK
             TASK_PLACE -> AsaHomePrices.TASK_PLACE
-            else -> 0L
+            else -> io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeContent.TASKS.firstOrNull { it.id == id }?.reward ?: 0L
         }
 
         private fun achReward(id: String): Long = ACHIEVEMENTS.firstOrNull { it.id == id }?.reward ?: 0L

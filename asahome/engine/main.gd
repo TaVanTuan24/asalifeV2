@@ -10,7 +10,7 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update"]
 ## Wave 1 perf: 30 fps while nothing moves, 60 fps for a moment after a touch, while Asa walks
 ## or the camera eases; plus Godot's low-processor mode (no redraw when nothing changed).
 const FPS_IDLE := 30
@@ -57,6 +57,8 @@ var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
 var room_traces: RoomTraces = null   # G4 lived-in details (book, blanket, cup, slippers)
 var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (procedural)
 var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers Asa
+var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
+var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -65,6 +67,7 @@ var _companion_started := false
 var _active_t := 0.0
 var fps_cap := FPS_IDLE
 var resyncs_on_reconnect := 0
+var guest_reactions := 0
 
 ## Entry profiling (vc19): a handful of timestamped lines on the first entry only, so a device
 ## logcat (tag "godot") shows where the engine side spends the time. ms since engine start.
@@ -176,6 +179,8 @@ func _ready() -> void:
 	room_guests.ambient = room_ambient
 	room_guests.garden = room_surround.garden if room_surround != null else null
 	room_guests.on_arrived = _on_guest_arrived
+	room_guests.on_left = _on_guest_left
+	room_guests.on_seen = func(k: String, d: String): if home_life != null: home_life.set_local("guests", k, d)
 	room.add_child(room_guests)
 	room_juice = RoomJuice.new()
 	room_juice.name = "RoomJuice"
@@ -235,6 +240,21 @@ func _ready() -> void:
 	room_occlusion.name = "RoomOcclusion"
 	room_occlusion.setup(self)
 	add_child(room_occlusion)
+	home_life = HomeLife.new()
+	home_life.name = "HomeLife"
+	home_life.setup(self)
+	add_child(home_life)
+	care_menu = RoomCareMenu.new()
+	care_menu.name = "RoomCareMenu"
+	care_menu.setup(self)
+	add_child(care_menu)
+	home_life.result.connect(care_menu.on_result)
+	home_life.result.connect(_on_life_result)
+	home_life.changed.connect(func(l):
+		if room_companion != null:
+			room_companion.apply_life(l))
+	if room_hud != null:
+		room_hud.on_flag_changed = func(k: String, v: bool): home_life.set_local("flags", k, "true" if v else "false")
 	entry_mark("asa")
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
@@ -269,6 +289,8 @@ func handle_message(env: Dictionary) -> void:
 			entry_mark("hello_received")
 			hello = p
 			HomeClock.set_from_host(p)
+			if home_life != null and p.has("life"):
+				home_life.apply(p["life"])
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
@@ -316,12 +338,17 @@ func handle_message(env: Dictionary) -> void:
 			camera.apply_camera_set(p)
 		"shop.result":
 			_on_shop_result(p)
+		"life.update":
+			if home_life != null:
+				home_life.on_update(p)
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
 func _on_scene_load(env: Dictionary) -> void:
 	entry_mark("scene_load_received")
 	HomeClock.set_from_host(env["payload"])
+	if home_life != null and env["payload"].has("life"):
+		home_life.apply(env["payload"]["life"])
 	var res := state.apply_load(env["payload"])
 	if res != HomeSceneState.OK_:
 		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
@@ -472,16 +499,56 @@ func _on_visitor_landed() -> void:
 ## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
 ## visit ever is photographed for the album's guest row (on device only).
 func _on_guest_arrived(kind: String, first: bool) -> void:
-	if first and room_companion != null:
-		room_companion.queue_guest_photo(kind, room_guests)
+	if room_companion != null:
+		room_companion.queue_guest_photo(kind, room_guests) if first else null
 	if room == null or room.asa_layer == null:
 		return
 	var ctl = room.asa_layer.get_node_or_null("AsaController")
-	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing():
+	if ctl == null or ctl.away:
+		return
+	# wave 2: the guest is inside now; Asa turns to it, smiles, and you get a photo hint
+	if ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.IDLE:
+		var d: Vector2 = Vector2(room_guests.spot_tile) - Vector2(ctl.asa.tile)
+		if room_guests.spot_tile.x >= 0 and d.length() > 0.1:
+			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
+	if ctl.emote != null:
+		ctl.emote.pop("heart")
+	guest_reactions += 1
+	if room_hud != null:
+		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
+	if ctl.speech == null or ctl.speech.is_showing():
 		return
 	if room_companion != null and room_companion.is_open():
 		return
-	ctl.say_pool("visitor_" + kind)
+	ctl.say_pool("guest_%s_in" % kind if AsaLinesCtx.POOLS.has("guest_%s_in" % kind) else "visitor_" + kind)
+
+func _on_guest_left(_kind: String) -> void:
+	var ctl = asa_controller()
+	if ctl != null and not ctl.away and ctl.speech != null and not ctl.speech.is_showing() and randf() < 0.5:
+		ctl.say_pool("guest_bye")
+
+## Wave 2: a care / story / local change came back from Kotlin. Keepsakes, goals and finished
+## tasks get one short toast and a matching line; coins show through presence as before.
+func _on_life_result(r: Dictionary) -> void:
+	var ctl = asa_controller()
+	var ks: Array = r.get("justKeepsakes", [])
+	var goals: Array = r.get("justGoals", [])
+	if not ks.is_empty() and room_hud != null:
+		room_hud.toast(room_hud.text_of("keepsake_new") % home_life.keepsake_name(str(ks[0]), room_hud._english), 3.0)
+		if ctl != null:
+			ctl.say_pool("keepsake")
+	elif not goals.is_empty() and ctl != null:
+		ctl.say_pool("goal")
+	elif not (r.get("justTasks", []) as Array).is_empty() and ctl != null and str(r.get("care", "")) == "":
+		ctl.say_pool("task_done")
+	if room_companion != null and room_companion.is_open():
+		room_companion._render()
+
+## Wave 2 care menu (called by AsaController after a tap).
+func open_care_menu() -> bool:
+	if care_menu == null or (photo_mode != null and photo_mode.active):
+		return false
+	return care_menu.open()
 
 func apply_sets(sets: Array) -> void:
 	if room_garland == null:

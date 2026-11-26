@@ -107,7 +107,15 @@ class AndroidAppContainer(
     val observeWallet: ObserveWalletUseCase = ObserveWalletUseCase(walletRepository)
     /** AsaHome on the same database and wallet; seeded after unlock by [io.github.tavantuan24.asalife.AsaLifeApplication]. */
     val asaHome: io.github.tavantuan24.asalife.asahome.AsaHomeFeature =
-        io.github.tavantuan24.asalife.asahome.AsaHomeFeature.room(database, timeEnvironment, walletRepository) {
+        io.github.tavantuan24.asalife.asahome.AsaHomeFeature.room(
+            database,
+            timeEnvironment,
+            walletRepository,
+            // Wave 2: care / tasks / story / keepsakes / mood / guests / flags / photo index (main process only).
+            lifeStore = io.github.tavantuan24.asalife.asahome.life.FileAsaHomeLifeStore(
+                java.io.File(context.filesDir, "asahome/life.json"),
+            ),
+        ) {
             profileRepository.initialize().id
         }
     val completeQuest: CompleteQuestUseCase = CompleteQuestUseCase(questRepository)

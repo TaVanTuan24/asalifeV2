@@ -12,7 +12,9 @@ const FIRST_DELAY := Vector2(40.0, 70.0)
 const GAP := Vector2(240.0, 360.0)
 const STAY := {"cat": Vector2(45.0, 70.0), "rabbit": Vector2(22.0, 32.0)}
 const WALK_TIME := 3.2
-const SCALE := 1.4
+const SCALE := 2.0              # wave 2: guests come inside, drawn bigger (was 1.4 in the garden)
+const FIRST_CAT_S := 15.0       # wave 2: the very first cat visit is guaranteed ~15 s after entering
+const INSIDE := true
 const SEEN_PATH := "user://guests.json"
 const RUG_PREFIX := "rug_"
 const CUSHION := ["sofa_", "armchair_", "bench_cushion", "chair_cushion"]
@@ -29,6 +31,10 @@ var garden                  # RoomGarden (weather)
 var ambient                 # RoomAmbient (lighting)
 var reduced_motion := false
 var on_arrived: Callable    # f(kind, first_time) -> Asa notices it, album photo (optional)
+var on_left: Callable       # wave 2: f(kind) -> Asa says goodbye
+var on_seen: Callable       # wave 2: f(kind, date) -> mirrored to Kotlin (LOCAL_SET guests)
+var spot_tile := Vector2i(-1, -1)
+var on_rug := false
 var seen_path := SEEN_PATH  # tests point this at a scratch file
 
 var kind := ""              # guest on screen now
@@ -51,9 +57,9 @@ func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
 	z_as_relative = true
 	rng.randomize()
-	_wait = rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
 	visible = false
 	_load_seen()
+	_wait = FIRST_CAT_S if not has_seen("cat") else rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
 
 # ---------------------------------------------------------------- who may come
 
@@ -114,17 +120,92 @@ func allowed(k: String) -> bool:
 # ---------------------------------------------------------------- where
 
 func spot(k: String) -> Vector2:
+	if INSIDE and room != null:
+		var t := inside_tile(k)
+		if t.x >= 0:
+			spot_tile = t
+			return Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5))
 	var s: Vector2 = Vector2(room.size) if room != null else Vector2(6, 6)
 	if k == "cat":
 		return Iso.grid_to_local(Vector2(-0.55, s.y + 0.75))
 	return Iso.grid_to_local(Vector2(1.1, s.y + 1.05))
+
+## Wave 2: the cat naps on a rug (its middle tile), the rabbit sits next to a plant; any free floor
+## tile otherwise. Never on a tile with standing furniture or where Asa stands.
+func inside_tile(k: String) -> Vector2i:
+	on_rug = false
+	var blocked := {}
+	var rugs: Array = []
+	var plants: Array = []
+	for n in room.placement_nodes():
+		if not (n is FurnitureNode) or n.layer != "FLOOR":
+			continue
+		var fid := str(n.furniture_id)
+		if fid.begins_with(RUG_PREFIX) and not fid in NOT_RUG:
+			rugs.append(n)
+			continue
+		if n.is_walkable():
+			continue
+		if fid.begins_with(PLANT_PREFIX):
+			plants.append(n)
+		var r: Rect2i = n.tile_rect
+		for x in range(r.position.x, r.end.x):
+			for y in range(r.position.y, r.end.y):
+				blocked[Vector2i(x, y)] = true
+	var asa_t := Vector2i(-9, -9)
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room.get("asa_layer") != null else null
+	if ctl != null and ctl.asa != null:
+		asa_t = ctl.asa.tile
+	var free := func(t: Vector2i) -> bool:
+		return t.x >= 0 and t.y >= 0 and t.x < room.size.x and t.y < room.size.y and not blocked.has(t) and t != asa_t
+	if k == "cat":
+		for rug in rugs:
+			var r: Rect2i = rug.tile_rect
+			var c := r.position + r.size / 2
+			for t in [c, c + Vector2i(-1, 0), c + Vector2i(0, -1), r.position]:
+				if free.call(t):
+					on_rug = true
+					return t
+	if k == "rabbit":
+		for pl in plants:
+			var r: Rect2i = pl.tile_rect
+			for t in [r.position + Vector2i(r.size.x, 0), r.position + Vector2i(0, r.size.y), r.position + Vector2i(-1, 0), r.position + Vector2i(0, -1)]:
+				if free.call(t):
+					return t
+	for y in range(room.size.y - 1, -1, -1):
+		for x in range(room.size.x):
+			if free.call(Vector2i(x, y)):
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func _entry_point(to: Vector2) -> Vector2:
+	if INSIDE and room != null and room.has_method("door_tiles"):
+		var doors: Array = room.door_tiles()
+		if not doors.is_empty():
+			return Iso.grid_to_local(Vector2(doors[0]) + Vector2(0.5, 0.5))
+	return to + Vector2(-170.0, -85.0)
+
+## Depth for an inside guest: just above the rug it lies on, else sorted like a floor item.
+func _apply_depth() -> void:
+	if not INSIDE or room == null or spot_tile.x < 0:
+		z_index = AsaRoom.Z_ENTITIES + 5
+		return
+	var z := AsaRoom.Z_ENTITIES
+	for n in room.placement_nodes():
+		if n is FurnitureNode and n.layer == "FLOOR" and n.tile_rect.has_point(spot_tile):
+			z = maxi(z, n.z_index + 1)
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room.get("asa_layer") != null else null
+	if ctl != null and ctl.asa != null and spot_tile.x + spot_tile.y > ctl.asa.tile.x + ctl.asa.tile.y:
+		z = maxi(z, ctl.asa.z_index + 1)
+	z_index = z
 
 func arrive(k: String) -> void:
 	if room == null:
 		return
 	kind = k
 	_to = spot(k)
-	_from = _to + Vector2(-170.0, -85.0)
+	_from = _entry_point(_to)
+	_apply_depth()
 	pos = _from
 	_face = 1.0
 	phase = "in"
@@ -137,8 +218,10 @@ func arrive(k: String) -> void:
 func leave() -> void:
 	if phase == "idle" or phase == "out":
 		return
+	if on_left.is_valid():
+		on_left.call(kind)
 	_from = pos
-	_to = pos + Vector2(-170.0, -85.0)
+	_to = _entry_point(pos) if INSIDE else pos + Vector2(-170.0, -85.0)
 	_face = -1.0
 	phase = "out"
 	_t = 0.0
@@ -156,6 +239,8 @@ func step(delta: float) -> void:
 			if _wait > 0.0:
 				return
 			var opts := (eligible() as Array).filter(func(k): return time_ok(k))
+			if not has_seen("cat") and not "cat" in opts:
+				opts = ["cat"]   # wave 2: the first cat visit is guaranteed, even in the starter room
 			if opts.is_empty():
 				_wait = 20.0
 				return
@@ -170,6 +255,8 @@ func step(delta: float) -> void:
 				phase = "stay"
 				_t = 0.0
 				var first := mark_seen(kind)
+				if on_seen.is_valid():
+					on_seen.call(kind, HomeClock.date_string())
 				if on_arrived.is_valid():
 					on_arrived.call(kind, first)
 		"stay":
@@ -181,7 +268,7 @@ func step(delta: float) -> void:
 				var home := spot("rabbit")
 				var nx := clampf(pos.x + _face * 12.0, home.x - 36.0, home.x + 36.0)
 				pos = Vector2(nx, home.y - (nx - home.x) * 0.5)
-			if _t >= _stay or not allowed(kind):
+			if _t >= _stay or (not allowed(kind) and not (INSIDE and weather_ok())):
 				leave()
 		"out":
 			_t += delta
@@ -226,6 +313,9 @@ func _mark_seen(k: String) -> void:
 	if seen.has(k):
 		return
 	seen[k] = HomeClock.date_string()
+	save_seen()
+
+func save_seen() -> void:
 	var f := FileAccess.open(seen_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(seen))

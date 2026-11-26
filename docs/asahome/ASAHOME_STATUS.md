@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-26 (UTC+7), home review wave 1 (t282u: all 3 waves, then the APK). Previous: 2026-11-18 08:45 (UTC+7), vc22 final: all pending Asa art approved (t274u) and integrated, PCK re-exported, vc22 arm64 debug APK on Drive. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-26 (UTC+7), home review waves 1+2 (t282u: all 3 waves, then the APK). Previous: 2026-11-18 08:45 (UTC+7), vc22 final: all pending Asa art approved (t274u) and integrated, PCK re-exported, vc22 arm64 debug APK on Drive. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -281,3 +281,19 @@ User decision t282s2221: do waves 1, 2 and 3, then build the APK. No APK in this
 | R1-11 | Single time source: Kotlin sends `nowEpochMs` + `utcOffsetMinutes` (hello, scene.load, ambient); `HomeClock` replaces every engine `Time.get_*_from_system` date/time read | DONE | `home_clock.gd`, `AsaHomeHostSessionTest.w1_*` |
 
 Verification wave 1: engine 1686/0 (was 1654), bridge 0 failures, Kotlin AsaHome 20 classes 129/0, `:androidApp:compileDebugKotlin -Pasahome.godot=true` OK. PCK 9,309,800 B sha256 `8048dbf5…4517`. Previews `/workspace/asahome-int-preview/w1_*.png` (box).
+
+## Home review (t282): wave 2
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| R2-01 | Care menu on tapping Asa: Pha trà, Nấu ăn, Ôm gấu, Đọc sách, Ngồi cùng; approved poses only; Kotlin cooldowns (45 min to 4 h), +1 bond point each (max 5 a day), no penalty (cooldown = "Lát nữa" + a kind line, never asks Kotlin); "Cần thêm đồ" when the room lacks the furniture | DONE (engine + Kotlin) / device NOT TESTED | `room_care_menu.gd`, `AsaController.do_care`, `AsaHomeLife.care`, `test_w2`, `AsaHomeLifeTest` |
+| R2-02 | 201 prewritten lines by hour (7 buckets), weekday, outfit, weather and events (care, guests, story, keepsakes, tasks, goals, watched idle) | DONE | `asa_lines_ctx.gd` |
+| R2-03 | Ami voice for the 62 most frequent lines through the offline C4 pipeline: rendered for listening only, NOT bundled | REVIEW (user listens first) | `/workspace/asahome-int-preview/voice_w2/` (box, never link-shared) |
+| R2-04 | Rotating daily tasks: "visit" + 2 of 11 more per user+day (12 total), same coin scale as before (ledger keys unchanged for visit/talk/place) | DONE (Kotlin) | `AsaHomeLifeContent.TASKS`, `AsaHomeDailyRewards.life` |
+| R2-05 | Guests inside: cat naps on the rug, rabbit by a plant, drawn bigger (x2.0), enter by the door, Asa turns + heart + line, photo hint toast; first cat visit guaranteed ~15 s (starter room too) | DONE (engine) / device NOT TESTED | `room_guests.gd`, `w2_cat_inside_on_rug.png` |
+| R2-06 | Weekly story: 2 stories x 7 chapters alternate by ISO week; a chapter opens per care/task (2 a day max); chapter 7 pays 60 xu once per ISO week (ledger key `asahome:weekly_story:<user>:<YYYY-Www>`) + an exclusive display keepsake | DONE (Kotlin + engine page) | `AsaHomeLife.readChapter`, `w2_weekly_story.png` |
+| R2-07 | Keepsake shelf (6 slots) + collection book (16 collectibles, no coins) | DONE with PLACEHOLDER icons (art request pending) | `w2_collection_book.png` |
+| R2-08 | After level 7: monthly memory book (visits, care, photos, guests, stories) + 15 extra goals (collectibles only) | DONE | `AsaHomeLifeContent.GOALS` |
+| R2-09 | Mood, guests, HUD flags and photo index moved to Kotlin (`LOCAL_SET`, JSON file in the main process, temp + fsync + rename); engine files stay as an offline cache, local-only entries pushed once. Mood stays score-free (stored only, no task, no keepsake, no goal) | DONE (engine + Kotlin) | `home_life.gd`, `FileAsaHomeLifeStore`, `AsaHomeLifeTest.localData_*` |
+
+Verification wave 2: engine 1725/0, bridge 0 failures, Kotlin AsaHome 21 classes 135/0, `:androidApp:compileDebugKotlin -Pasahome.godot=true` OK. PCK 9,343,180 B sha256 `687069cc…eb98`. Previews `/workspace/asahome-int-preview/w2_*.png`.

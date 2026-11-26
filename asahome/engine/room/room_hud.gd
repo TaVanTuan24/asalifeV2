@@ -31,6 +31,7 @@ const VI := {"back": "Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "c
 	"tip3": "Cửa hàng dùng xu AsaLife, không mua trong ứng dụng.",
 	"more": "Thêm", "less": "Thu gọn",
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
+	"guest_photo": "Có khách nhỏ trong phòng. Chụp một tấm ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
 const EN := {"back": "Back", "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
 	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
@@ -44,6 +45,7 @@ const EN := {"back": "Back", "shop": "Shop", "inventory": "Items", "coins": "%s 
 	"tip3": "The shop spends your AsaLife coins, no in-app purchases.",
 	"more": "More", "less": "Less",
 	"camera_hint": "Double-tap to see the whole room, double-tap again to get close to Asa.",
+	"guest_photo": "A little guest is in the room. Take a photo!", "keepsake_new": "New keepsake: %s",
 	"overview_hint": "Whole room view. Double-tap to get close to Asa."}
 
 const DOCK_BTN := Vector2(78, 70)

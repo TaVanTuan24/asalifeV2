@@ -169,11 +169,23 @@ class AsaHomeFeature(
             time: TimeEnvironment,
             wallet: WalletRepository,
             starterFurniture: Boolean = true,
+            /** Wave 2 life state file (main process). Null keeps the pre-wave-2 behaviour (tests). */
+            lifeStore: io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeStore? = null,
             userId: suspend () -> String,
         ): AsaHomeFeature {
             val catalogRepository = RoomAsaHomeCatalogRepository(database)
             val home = RoomHomeRepository(database, time)
             val furniture = RoomFurnitureRepository(database, time)
+            val rewards = AsaHomeDailyRewards(database, time, home, furniture)
+            if (lifeStore != null) {
+                rewards.life = io.github.tavantuan24.asalife.asahome.life.AsaHomeLife(
+                    store = lifeStore,
+                    time = time,
+                    grant = { uid, key, amount, source -> rewards.grantOnce(uid, key, amount, source) },
+                    granted = { key -> rewards.isGranted(key) },
+                    bondLevel = { uid, care -> rewards.bondLevelWith(uid, care) },
+                )
+            }
             return AsaHomeFeature(
                 catalogRepository = catalogRepository,
                 home = home,
@@ -186,7 +198,7 @@ class AsaHomeFeature(
                 debugCoinGrant = AsaHomeDebugCoinGrant(database) {
                     time.snapshot().instant.toEpochMilliseconds()
                 },
-                dailyRewards = AsaHomeDailyRewards(database, time, home, furniture),
+                dailyRewards = rewards,
                 clock = { time.snapshot() },
             )
         }
