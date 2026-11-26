@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -402,7 +401,7 @@ class AmiVoiceSettingsThemeTest {
                             assertTextIntact(label)
                         }
                         listOf("settings_ami_fast_download", "settings_ami_fast_delete").forEach { tag ->
-                            assertFullyReachable(tag, width, height, scale)
+                            assertFullyReachable(tag)
                         }
                         composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo()
                         val resume = composeRule.onNodeWithTag("settings_ami_fast_download").getUnclippedBoundsInRoot()
@@ -459,7 +458,7 @@ class AmiVoiceSettingsThemeTest {
                         }
                         check(composeRule.onAllNodesWithTag("settings_ami_download").fetchSemanticsNodes().isEmpty())
                         val tags = listOf("settings_ami_resume", "settings_ami_cancel", "settings_ami_delete")
-                        val rects = tags.map { tag -> assertFullyReachable(tag, width, height, scale) }
+                        val rects = tags.map { tag -> assertFullyReachable(tag) }
                         for (a in rects.indices) {
                             for (b in a + 1 until rects.size) {
                                 val one = rects[a]
@@ -481,16 +480,12 @@ class AmiVoiceSettingsThemeTest {
         }
     }
 
-    /** Scrolls [tag] in, then requires the whole target on screen and at least 48dp each way. */
-    private fun assertFullyReachable(tag: String, width: Int, height: Int, scale: Float): DpRect {
-        val rect = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
-        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-        val where = tag + " at " + width + "x" + height + " " + scale
-        assertTrue(rect.bottom - rect.top >= 48.dp, where)
-        assertTrue(rect.right - rect.left >= 48.dp, where)
-        assertTrue(rect.top >= root.top && rect.bottom <= root.bottom, "clipped vertically: " + where)
-        assertTrue(rect.left >= root.left && rect.right <= root.right, "clipped horizontally: " + where)
-        return rect
+    /** The house check (Wp4HostSupport): scrolled fully on screen, not cut by a parent, >=48dp each way. */
+    private fun assertFullyReachable(tag: String): DpRect {
+        composeRule.onNodeWithTag(tag).performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.wp4Complete(tag, scroll = false)
+        return composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
     }
 
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
