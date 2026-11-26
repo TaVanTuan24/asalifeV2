@@ -37,7 +37,7 @@ class FocusDoneReceiver : BroadcastReceiver() {
         /** True when a session finished and the notice was offered. A paused or cancelled session does nothing. */
         internal suspend fun handle(app: AsaLifeApplication): Boolean {
             val focus = app.ownedContainer.container.focus ?: return false
-            if (!runCatching { focus.settle() }.getOrDefault(false)) return false
+            runCatching { focus.settle() }.getOrNull() ?: return false
             post(app)
             return true
         }
