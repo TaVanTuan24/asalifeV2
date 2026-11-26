@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private var timeChanges: AndroidTimeChanges? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var offeredRing: AlarmRingingNow.Ring? = null
+    /** Bumped by every new offer, null and pause; only the newest posted offer may launch. */
+    private var offerGeneration = 0
     private var watchingRing = false
     private val ringListener: (AlarmRingingNow.Ring?) -> Unit = { ring -> offerRingingScreen(ring) }
 
@@ -145,6 +147,7 @@ class MainActivity : ComponentActivity() {
             watchingRing = false
         }
         offeredRing = null
+        offerGeneration++
         super.onPause()
     }
 
@@ -157,13 +160,16 @@ class MainActivity : ComponentActivity() {
     private fun offerRingingScreen(ring: AlarmRingingNow.Ring?) {
         if (ring == null) {
             offeredRing = null
+            offerGeneration++
             return
         }
         if (ring == offeredRing) return
         offeredRing = ring
         val target = ring
+        val generation = ++offerGeneration
         // State is still STARTED inside onResume; the lifecycle reaches RESUMED after this returns.
         window.decorView.post {
+            if (generation != offerGeneration) return@post
             if (isFinishing || isDestroyed) return@post
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@post
             val latest = AlarmRingingNow.current()

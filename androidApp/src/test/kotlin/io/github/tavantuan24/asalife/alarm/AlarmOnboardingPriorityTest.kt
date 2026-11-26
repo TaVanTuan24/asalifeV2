@@ -109,6 +109,17 @@ class AlarmOnboardingPriorityTest {
             app.ownedContainer.database.settingsDao().onboardingComplete(stored!!.id)
         }
         assertEquals(false, complete)
+        // DISMISSED is written mid-command; the re-arm after it still holds AlarmCoordination.mutex.
+        // Deleting Room before that finishes strands the global lock for every later test.
+        val service = controller.get()
+        val finishDeadline = System.nanoTime() + 5_000_000_000L
+        while (!shadowOf(service).isStoppedBySelf && System.nanoTime() < finishDeadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+            if (!shadowOf(service).isStoppedBySelf) Thread.sleep(20)
+        }
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertFalse(AlarmCoordination.mutex.isLocked)
+        controller.destroy()
         scenario.close()
         app.deleteDatabaseDir()
     }
