@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -322,6 +323,97 @@ class Wp6ChatUiTest {
                 bounds.top >= sheet.top - 1.dp && bounds.bottom <= sheet.bottom + 1.dp,
                 "$tag outside the sheet at $label",
             )
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun imeShowHide_restoresNaturalHeaderAndLazyTranscript() {
+        val lines = (1..6).map { ChatMessage("m$it", if (it % 2 == 1) "user" else "assistant", "Tin $it", it.toLong()) }
+        // Portrait 360dp at 200%, and a short landscape window at 100% (rotation-equivalent). At 411x891 the
+        // natural layout already fits above the keyboard, so there is nothing to restore there.
+        listOf(
+            Triple("w360dp-h640dp-mdpi", 2f, 240),
+            Triple("w720dp-h400dp-land-mdpi", 1f, 260),
+        ).forEach { (qualifiers, scale, imePx) ->
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            RuntimeEnvironment.setFontScale(scale)
+            val calls = show(crampedFixture(lines, "Nháp còn đó"))
+            assertNaturalLayout("$qualifiers before ime")
+            dispatchImeTo(composeRule.activity.window.decorView, imePx)
+            composeRule.waitForIdle()
+            assertCompactLayout("$qualifiers ime shown")
+            hideIme(composeRule.activity.window.decorView)
+            composeRule.waitForIdle()
+            assertNaturalLayout("$qualifiers ime hidden")
+            composeRule.onNodeWithTag("chat_input").assertTextContains("Nháp còn đó", substring = true)
+            composeRule.onNodeWithTag("chat_sheet_close").assertIsDisplayed()
+            assertEquals(0, calls.dismiss, qualifiers)
+            assertEquals(0, calls.sends, qualifiers)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun imeShowHide_keepsTranscriptPositionAndNextDraft() {
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        val lines = (1..30).map { ChatMessage("m$it", if (it % 2 == 1) "user" else "assistant", "Tin số $it", it.toLong()) }
+        val calls = show(crampedFixture(lines, ""))
+        assertNaturalLayout("before ime")
+        composeRule.onNodeWithTag("chat_transcript").performScrollToIndex(20)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tin số 21").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_input").performTextInput("câu tiếp theo\nvà dòng hai")
+        dispatchImeTo(composeRule.activity.window.decorView, 240)
+        composeRule.waitForIdle()
+        assertCompactLayout("ime shown")
+        hideIme(composeRule.activity.window.decorView)
+        composeRule.waitForIdle()
+        assertNaturalLayout("ime hidden")
+        // Back on the lazy list at the same place, with the unsent next draft intact.
+        composeRule.onNodeWithText("Tin số 21").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_input").assertTextContains("câu tiếp theo", substring = true)
+        assertEquals(0, calls.sends)
+        assertEquals(0, calls.dismiss)
+    }
+
+    /** A failed online turn: notice, Retry and a two-line draft make the footer tall enough to compact above the IME. */
+    private fun crampedFixture(lines: List<ChatMessage>, draft: String) = ChatPanelState(
+        onlineAvailable = true,
+        mode = ChatMode.ONLINE,
+        consentGiven = true,
+        canRetry = true,
+        notice = ChatNotice.SEND_FAILED,
+        draft = if (draft.isEmpty()) "" else draft + "\n" + "Dòng thứ hai của nháp.",
+        lines = lines,
+    )
+
+    /** Natural layout: drag handle above the title, lazy transcript. */
+    private fun assertNaturalLayout(label: String) {
+        val transcript = composeRule.onNodeWithTag("chat_transcript").fetchSemanticsNode()
+        assertTrue(transcript.config.contains(SemanticsProperties.CollectionInfo), "lazy transcript at $label")
+        val handle = composeRule.onNodeWithTag("chat_sheet_handle").getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithTag("chat_sheet_title").getUnclippedBoundsInRoot()
+        assertTrue(handle.bottom <= title.top + 1.dp, "separate handle row at $label")
+    }
+
+    /** Compact layout: the title row is the drag handle and the transcript scrolls with the notice. */
+    private fun assertCompactLayout(label: String) {
+        val transcript = composeRule.onNodeWithTag("chat_transcript").fetchSemanticsNode()
+        assertTrue(!transcript.config.contains(SemanticsProperties.CollectionInfo), "eager transcript at $label")
+        val handle = composeRule.onNodeWithTag("chat_sheet_handle").getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithTag("chat_sheet_title").getUnclippedBoundsInRoot()
+        assertTrue(title.top >= handle.top - 1.dp && title.bottom <= handle.bottom + 1.dp, "title inside handle at $label")
+    }
+
+    private fun hideIme(view: android.view.View) {
+        val insets = android.view.WindowInsets.Builder()
+            .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.NONE)
+            .setVisible(android.view.WindowInsets.Type.ime(), false)
+            .build()
+        composeRule.runOnUiThread {
+            view.dispatchApplyWindowInsets(insets)
         }
     }
 
