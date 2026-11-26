@@ -83,7 +83,7 @@ class Sprint1RenderTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         showShop(true)
-        composeRule.onNodeWithText("Góc Asa").assertIsDisplayed()
+        composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_dark_large_font.png")
     }
 

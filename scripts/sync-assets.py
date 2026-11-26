@@ -48,6 +48,13 @@ ITEM_FILES = (
     "items/item_strawberry_cake_256.webp",
     "items/item_teddy_bear_256.webp",
     "items/item_xanhsm_uniform_256.webp",
+    "items/item_outfit_beret_glasses_256.webp",
+    "items/item_outfit_christmas_256.webp",
+    "items/item_outfit_hoodie_256.webp",
+    "items/item_outfit_school_256.webp",
+    "items/item_outfit_sport_256.webp",
+    "items/item_outfit_tet_256.webp",
+    "items/item_outfit_yukata_256.webp",
 )
 
 UI_FILES = (

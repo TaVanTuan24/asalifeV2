@@ -581,7 +581,7 @@ fun CornerOwnedItemRow(
             )
             item.equipped -> Unit
             else -> {
-                if (item.assetKey == io.github.tavantuan24.asalife.art.AssetCatalog.XANHSM_OUTFIT) {
+                if (io.github.tavantuan24.asalife.platform.Live2DModelRegistry.isLive2DOnlyOutfit(item.assetKey)) {
                     AsaStatusMessage(
                         text = stringResource(Res.string.xanhsm_live2d_note),
                         tone = AsaMessageTone.Info,
