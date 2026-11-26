@@ -1,0 +1,150 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "asa.moc3",
+		"Textures": [
+			"asa.2048/texture_00.png"
+		],
+		"Physics": "asa.physics3.json",
+		"DisplayInfo": "asa.cdi3.json",
+		"Expressions": [
+			{
+				"Name": "neutral",
+				"File": "expressions/exp_neutral.exp3.json"
+			},
+			{
+				"Name": "smile",
+				"File": "expressions/exp_smile.exp3.json"
+			},
+			{
+				"Name": "happy",
+				"File": "expressions/exp_happy.exp3.json"
+			},
+			{
+				"Name": "shy",
+				"File": "expressions/exp_shy.exp3.json"
+			},
+			{
+				"Name": "think",
+				"File": "expressions/exp_think.exp3.json"
+			},
+			{
+				"Name": "sad",
+				"File": "expressions/exp_sad.exp3.json"
+			},
+			{
+				"Name": "surprised",
+				"File": "expressions/exp_surprised.exp3.json"
+			}
+		],
+		"Motions": {
+			"Idle": [
+				{
+					"File": "motions/idle_01.motion3.json",
+					"FadeInTime": 0.5,
+					"FadeOutTime": 0.5
+				},
+				{
+					"File": "motions/idle_02.motion3.json",
+					"FadeInTime": 0.5,
+					"FadeOutTime": 0.5
+				}
+			],
+			"TapBody": [
+				{
+					"File": "motions/tap.motion3.json",
+					"FadeInTime": 0.18,
+					"FadeOutTime": 0.2
+				}
+			],
+			"Blink": [
+				{
+					"File": "motions/blink.motion3.json",
+					"FadeInTime": 0.025,
+					"FadeOutTime": 0.025
+				}
+			],
+			"Greeting": [
+				{
+					"File": "motions/greeting.motion3.json",
+					"FadeInTime": 0.22,
+					"FadeOutTime": 0.22
+				}
+			],
+			"Wave": [
+				{
+					"File": "motions/wave.motion3.json",
+					"FadeInTime": 0.22,
+					"FadeOutTime": 0.22
+				}
+			],
+			"Nod": [
+				{
+					"File": "motions/nod.motion3.json",
+					"FadeInTime": 0.2,
+					"FadeOutTime": 0.2
+				}
+			],
+			"LookLeft": [
+				{
+					"File": "motions/look_L.motion3.json",
+					"FadeInTime": 0.22,
+					"FadeOutTime": 0.24
+				}
+			],
+			"LookRight": [
+				{
+					"File": "motions/look_R.motion3.json",
+					"FadeInTime": 0.22,
+					"FadeOutTime": 0.24
+				}
+			],
+			"Happy": [
+				{
+					"File": "motions/happy.motion3.json",
+					"FadeInTime": 0.2,
+					"FadeOutTime": 0.22
+				}
+			],
+			"Shy": [
+				{
+					"File": "motions/shy.motion3.json",
+					"FadeInTime": 0.22,
+					"FadeOutTime": 0.24
+				}
+			],
+			"Talk": [
+				{
+					"File": "motions/talk.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.3
+				}
+			],
+			"WakeUp": [
+				{
+					"File": "motions/wake_up.motion3.json",
+					"FadeInTime": 0.5,
+					"FadeOutTime": 0.5
+				}
+			]
+		}
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": [
+				"ParamEyeLOpen",
+				"ParamEyeROpen"
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": [
+				"ParamMouthOpenY"
+			]
+		}
+	],
+	"HitAreas": []
+}

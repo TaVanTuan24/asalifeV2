@@ -1,0 +1,28 @@
+You are an expert anime character artist and Live2D rigger. Review the attached renders of a Live2D model, "Asa", wearing a yukata. Be concrete and critical. Do not create, edit or save any file, and do not generate images: reply in text only.
+
+This is a follow-up. In your last review you said the fan grip read as a real grip but listed polish points. These were changed since:
+- The fist was repainted: each finger has its own shape, the little finger is smaller, the knuckle creases vary, and the handle has a contact shadow. The bamboo handle inside the fist is kept, so the fist no longer has a hole.
+- The raised fan now turns up by 43 degrees instead of 50, closer to the forearm axis.
+- The tamoto (hanging sleeve panels) taper about 10 px toward the hem, tuck 8 px further under the elbow, and have two painted folds that start at the elbow and fade toward the hem.
+- The tamoto now also undo the upper-arm rotation, so they keep hanging when the whole arm swings out (waving).
+- The tamoto physics now really swing: before, the sleeve physics output was almost zero.
+- The sleeve open end has a thicker dark inner lip (5 px).
+- The waving hand was repainted: relaxed fingers closer together, shorter little finger, rounded thumb web, wrist continued under the sleeve.
+
+Attached images:
+1. neutral.png: full neutral pose, 864x1152 canvas.
+2. hand_frames.png: four motion frames, zoomed x2, of the upper body. Frame 1: arm lowered holding the fan. Frames 2-4: forearm raised, fanning beside the face (physics on).
+3. elbowR_raised.png: full body, fan forearm fully raised.
+4. palmL_open.png: full body, screen-right hand open (the waving hand).
+5. wave_frames.png: four frames of the wave motion, zoomed, screen-right arm raised and waving (physics on).
+
+Rig limits you must respect: the forearm can only fold outward and up; hands cannot come in front of the body; everything is flat 2D art deformed by meshes.
+
+Answer in English, as numbered sections:
+(a) the fan grip and the raised fan;
+(b) the sleeves and tamoto, at rest, with the fan raised and while waving;
+(c) the waving hand;
+(d) anything else about the arms that still looks stiff, broken or unnatural.
+For each item say whether your earlier point is fixed, what is still wrong (canvas coordinates where you can), how bad it is (minor / visible / severe), and the concrete fix with numbers. If something looks right, say so in one line.
+
+Keep the whole answer under 350 words.

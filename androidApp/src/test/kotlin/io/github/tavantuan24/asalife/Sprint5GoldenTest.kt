@@ -131,7 +131,7 @@ class Sprint5GoldenTest {
     @Test
     fun shopGrid_lightAndDark_matchGoldens() {
         showShop(dark = false, category = ShopCategory.ALL)
-        composeRule.onNodeWithText("Mũ beret").assertIsDisplayed()
+        composeRule.onNodeWithText("Bộ đồ ngủ").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_shop_grid_light.png")
         showShop(dark = true, category = ShopCategory.ALL)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_shop_grid_dark.png")

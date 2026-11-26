@@ -61,7 +61,7 @@ class Migration1To2Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, gift.createdAt)
         assertEquals(50L, database.walletDao().balance(profile.id))
         val version = database.useWriterConnection { it.longOf("PRAGMA user_version") }
-        assertEquals(20L, version)
+        assertEquals(21L, version)
         fixture.repository(database).initialize()
         assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
@@ -110,7 +110,7 @@ class Migration1To2Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12, Migration12To13, Migration13To14, io.github.tavantuan24.asalife.data.local.migration.Migration14To15, io.github.tavantuan24.asalife.data.local.migration.Migration15To16, io.github.tavantuan24.asalife.data.local.migration.Migration16To17, io.github.tavantuan24.asalife.data.local.migration.Migration17To18, io.github.tavantuan24.asalife.data.local.migration.Migration18To19, io.github.tavantuan24.asalife.data.local.migration.Migration19To20)
+            .addMigrations(failing, Migration2To3, Migration3To4(fixture.time), Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12, Migration12To13, Migration13To14, io.github.tavantuan24.asalife.data.local.migration.Migration14To15, io.github.tavantuan24.asalife.data.local.migration.Migration15To16, io.github.tavantuan24.asalife.data.local.migration.Migration16To17, io.github.tavantuan24.asalife.data.local.migration.Migration17To18, io.github.tavantuan24.asalife.data.local.migration.Migration18To19, io.github.tavantuan24.asalife.data.local.migration.Migration19To20, io.github.tavantuan24.asalife.data.local.migration.Migration20To21)
             .build()
         try {
             broken.profileDao().profileCount()
@@ -130,7 +130,7 @@ class Migration1To2Test {
         kotlin.test.assertNotNull(profile)
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, profile.id)
         assertEquals(50L, recovered.walletDao().balance(profile.id))
-        assertEquals(20L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }
