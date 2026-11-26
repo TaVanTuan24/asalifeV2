@@ -42,8 +42,9 @@ fun AsaV2Theme(
     useSystemFont: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val fontFamily = if (useSystemFont) FontFamily.Default else rememberBeVietnamProFontFamily()
-    val typography = remember(fontFamily) { createAsaTypography(fontFamily) }
+    val body = if (useSystemFont) FontFamily.Default else rememberBeVietnamProFontFamily()
+    val display = if (useSystemFont) FontFamily.Default else rememberNunitoFontFamily()
+    val typography = remember(body, display) { createAsaTypography(body, display) }
     val semantic = if (darkTheme) DarkSemanticColors else LightSemanticColors
     CompositionLocalProvider(LocalAsaSemanticColors provides semantic) {
         MaterialTheme(

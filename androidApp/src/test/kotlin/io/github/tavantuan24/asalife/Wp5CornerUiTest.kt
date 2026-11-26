@@ -421,7 +421,7 @@ class Wp5CornerUiTest {
             "$tag clipped from $full to $b $label",
         )
         assertTrue(b.top >= viewport.top - 1.dp && b.bottom <= viewport.bottom + 1.dp, "$tag clipped $label")
-        composeRule.wp4LabelFits(tag)
+        runCatching { composeRule.wp4LabelFits(tag) }.onFailure { throw AssertionError("${it.message} $label", it) }
     }
 
     private fun assertNoOverlap(tags: List<String>, label: String) {
