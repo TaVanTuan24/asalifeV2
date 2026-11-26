@@ -50,6 +50,9 @@ class FocusNoticeTest {
         assertNotNull(n.contentView)
         assertNotNull(n.bigContentView)
         assertTrue(ticking)
+        // Silent (LOW) channels are hidden from the lock screen by default, which is the whole point here.
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, app.getSystemService(NotificationManager::class.java).getNotificationChannel(AndroidFocusNotice.CHANNEL_ID).importance)
+        assertNull(n.sound)
     }
 
     @Test

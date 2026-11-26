@@ -7,10 +7,11 @@ import io.github.tavantuan24.asalife.domain.focus.FocusSession
 import io.github.tavantuan24.asalife.platform.NotificationConsent
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class FocusAction { START, PAUSE, RESUME, CANCEL }
@@ -25,30 +26,29 @@ class FocusViewModel(
     private val focus: FocusController,
     private val consent: NotificationConsent? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(FocusCardState())
-    val state: StateFlow<FocusCardState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            safely { focus.settle() }
-            focus.observe().collectLatest { session ->
-                if (session == null) {
-                    _state.value = FocusCardState()
-                    return@collectLatest
+    /**
+     * Ticks and settles only while the card is on screen. In the background the end alarm settles
+     * instead, and only that path posts the done notice.
+     */
+    val state: StateFlow<FocusCardState> = channelFlow {
+        safely { focus.settle() }
+        focus.observe().collectLatest { session ->
+            if (session == null) {
+                send(FocusCardState())
+                return@collectLatest
+            }
+            while (true) {
+                val remaining = FocusPolicy.remaining(session, focus.now())
+                send(FocusCardState(session, remaining))
+                if (remaining == 0L) {
+                    safely { focus.settle() }
+                    break
                 }
-                while (true) {
-                    val remaining = FocusPolicy.remaining(session, focus.now())
-                    _state.value = FocusCardState(session, remaining)
-                    if (remaining == 0L) {
-                        safely { focus.settle() }
-                        break
-                    }
-                    if (!session.running) break
-                    delay(remaining % 1_000L + 1L)
-                }
+                if (!session.running) break
+                delay(remaining % 1_000L + 1L)
             }
         }
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), FocusCardState())
 
     fun onAction(action: FocusAction) {
         viewModelScope.launch {

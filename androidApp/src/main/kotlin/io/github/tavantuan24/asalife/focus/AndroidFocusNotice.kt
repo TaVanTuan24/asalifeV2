@@ -33,7 +33,7 @@ class AndroidFocusNotice(private val context: Context) : FocusNotice {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.focus_live_channel), NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.focus_live_channel), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) },
             )
         }
         val remaining = FocusPolicy.remaining(session, nowMillis)
