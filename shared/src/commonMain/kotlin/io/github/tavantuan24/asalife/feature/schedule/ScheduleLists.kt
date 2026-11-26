@@ -19,10 +19,28 @@ import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.domain.schedule.formatMinute
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.schedule_fixed
 import io.github.tavantuan24.asalife.resources.wp4_dated_note
 import io.github.tavantuan24.asalife.resources.wp4_outside_note
 import io.github.tavantuan24.asalife.resources.wp4_overnight
 import org.jetbrains.compose.resources.stringResource
+
+/** Every weekly rule as a labelled 48dp row, so each one opens even where the grid is too dense to tap. */
+@Composable
+internal fun WeeklyScheduleList(rules: List<ScheduleInterval>, onEdit: (String) -> Unit) {
+    if (rules.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().testTag("schedule_weekly_list"),
+        verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+    ) {
+        Text(
+            text = stringResource(Res.string.schedule_fixed),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        rules.forEach { rule -> ScheduleRuleRow(rule, onEdit, "schedule_rule_", outsideNote = false) }
+    }
+}
 
 @Composable
 internal fun LegacyScheduleSection(
@@ -41,16 +59,16 @@ internal fun LegacyScheduleSection(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
-            outsideWindow.forEach { rule -> LegacyScheduleRow(rule, onEdit) }
+            outsideWindow.forEach { rule -> ScheduleRuleRow(rule, onEdit, "schedule_legacy_", outsideNote = true) }
         }
         if (dated.isNotEmpty()) {
-            dated.forEach { rule -> LegacyScheduleRow(rule, onEdit) }
+            dated.forEach { rule -> ScheduleRuleRow(rule, onEdit, "schedule_legacy_", outsideNote = true) }
         }
     }
 }
 
 @Composable
-private fun LegacyScheduleRow(rule: ScheduleInterval, onEdit: (String) -> Unit) {
+private fun ScheduleRuleRow(rule: ScheduleInterval, onEdit: (String) -> Unit, tagPrefix: String, outsideNote: Boolean) {
     val overnight = rule.endMinute < rule.startMinute
     val whenText = if (!rule.localDate.isNullOrBlank()) {
         stringResource(Res.string.wp4_dated_note, legacyDateLabel(rule.localDate))
@@ -63,7 +81,7 @@ private fun LegacyScheduleRow(rule: ScheduleInterval, onEdit: (String) -> Unit) 
             .heightIn(min = 48.dp)
             .clickable { onEdit(rule.id) }
             .padding(vertical = 8.dp)
-            .testTag("schedule_legacy_" + rule.id),
+            .testTag(tagPrefix + rule.id),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(rule.title, style = MaterialTheme.typography.titleMedium)
@@ -74,7 +92,7 @@ private fun LegacyScheduleRow(rule: ScheduleInterval, onEdit: (String) -> Unit) 
         if (overnight) {
             Text(stringResource(Res.string.wp4_overnight), style = MaterialTheme.typography.bodyMedium)
         }
-        if (rule.localDate.isNullOrBlank()) {
+        if (outsideNote && rule.localDate.isNullOrBlank()) {
             Text(stringResource(Res.string.wp4_outside_note), style = MaterialTheme.typography.bodySmall)
         }
     }
