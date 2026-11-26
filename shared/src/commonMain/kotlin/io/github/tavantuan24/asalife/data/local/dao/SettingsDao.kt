@@ -109,6 +109,15 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET scheduleReminderMinutes = :minutes WHERE userId = :userId")
     suspend fun setScheduleReminderMinutes(userId: String, minutes: Int)
 
+    @Query("SELECT scheduleNowOnLock FROM app_settings WHERE userId = :userId")
+    suspend fun scheduleNowOnLock(userId: String): Boolean?
+
+    @Query("SELECT scheduleNowOnLock FROM app_settings WHERE userId = :userId")
+    fun observeScheduleNowOnLock(userId: String): Flow<Boolean?>
+
+    @Query("UPDATE app_settings SET scheduleNowOnLock = :on WHERE userId = :userId")
+    suspend fun setScheduleNowOnLock(userId: String, on: Boolean)
+
     @Query("SELECT focusStartedAt, focusElapsedMs, focusRunning FROM app_settings WHERE userId = :userId")
     fun observeFocus(userId: String): Flow<FocusRow?>
 

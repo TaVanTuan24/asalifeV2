@@ -38,6 +38,13 @@ class SettingsViewModelTest {
         }
         override fun observeNudgesEnabled(userId: String): Flow<Boolean?> = nudges
         override suspend fun nudgesEnabled(userId: String): Boolean = nudges.value == true
+        val scheduleNow = MutableStateFlow(false)
+        override fun observeScheduleNowOnLock(userId: String): Flow<Boolean> = scheduleNow
+        override suspend fun scheduleNowOnLock(userId: String): Boolean = scheduleNow.value
+        override suspend fun setScheduleNowOnLock(userId: String, on: Boolean) {
+            if (failWrites) error("disk")
+            scheduleNow.value = on
+        }
     }
 
     private val profiles = object : ProfileRepository {
@@ -98,6 +105,39 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             assertEquals(false, withNudges.nudgesEnabled.value)
             assertFalse(repo.nudgesEnabled("user"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun scheduleNow_nullWithoutController_falseByDefault_togglesAndRollsBackOnFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = Repo()
+            assertEquals(null, SettingsViewModel(profiles, repo, MemorySoundGate()).scheduleNow.value)
+            val time = io.github.tavantuan24.asalife.domain.time.TimeEnvironment(
+                clock = object : kotlin.time.Clock {
+                    override fun now() = kotlin.time.Instant.fromEpochMilliseconds(1_700_000_000_000L)
+                },
+                timeZoneProvider = io.github.tavantuan24.asalife.domain.time.TimeZoneProvider { kotlinx.datetime.TimeZone.UTC },
+            )
+            val controller = io.github.tavantuan24.asalife.feature.schedule.ScheduleNowController(
+                profiles, repo, io.github.tavantuan24.asalife.domain.repository.MemoryScheduleRepository(), time,
+                io.github.tavantuan24.asalife.platform.NoOpScheduleNowNotifier,
+            )
+            val viewModel = SettingsViewModel(profiles, repo, MemorySoundGate(), scheduleNowController = controller)
+            advanceUntilIdle()
+            assertEquals(false, viewModel.scheduleNow.value)
+            viewModel.setScheduleNow(true)
+            advanceUntilIdle()
+            assertTrue(repo.scheduleNow.value)
+            assertEquals(true, viewModel.scheduleNow.value)
+            repo.failWrites = true
+            viewModel.setScheduleNow(false)
+            advanceUntilIdle()
+            assertEquals(true, viewModel.scheduleNow.value)
+            assertTrue(viewModel.saveFailed.value)
         } finally {
             Dispatchers.resetMain()
         }

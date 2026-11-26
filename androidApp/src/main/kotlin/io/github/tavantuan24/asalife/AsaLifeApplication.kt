@@ -80,6 +80,13 @@ open class AsaLifeApplication : Application() {
                 runCatching { publishReschedule() }
             }
         }
+        // Schedule edits redraw the lock-screen line at once, also in a process a receiver started
+        // (the app may then be opened in it). One failed refresh must not end the collector.
+        appScope.launch {
+            val reminders = container.scheduleReminders ?: return@launch
+            val scheduleNow = container.scheduleNow ?: return@launch
+            runCatching { reminders.observeRules().collect { runCatching { scheduleNow.refresh() } } }
+        }
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
@@ -97,6 +104,7 @@ open class AsaLifeApplication : Application() {
             // Alarms do not survive a reboot or a clock change; a running focus session sets its end again.
             runCatching { container.focus?.reschedule() }
             runCatching { container.scheduleReminders?.reschedule() }
+            runCatching { container.scheduleNow?.refresh() }
             val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
             val (alarmId, scheduledAt) = AlarmProcessStart.firing()
             val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return
