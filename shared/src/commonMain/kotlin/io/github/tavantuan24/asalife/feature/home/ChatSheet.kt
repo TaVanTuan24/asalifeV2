@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,11 +172,14 @@ fun ChatSheet(
     val footerPosted = remember { intArrayOf(-1) }
     var headerNeedPx by remember { mutableIntStateOf(0) }
     val headerPosted = remember { intArrayOf(-1) }
-    // Latched while the natural header and footer exceed the keyboard-safe column.
-    // Compact layout reports a smaller need, so the basis stays at the natural sum.
+    // Set while the natural header and footer exceed the keyboard-safe column, cleared once that
+    // column again holds them with margin. Compact layout reports a smaller need, so the basis
+    // stays at the natural sum measured on entry.
     var cramped by remember { mutableStateOf(false) }
     var overflowBasis by remember { mutableIntStateOf(0) }
     val bodyScroll = rememberScrollState()
+    // Hoisted so returning from the compact path keeps the reader's place in the transcript.
+    val transcriptList = rememberLazyListState()
     SideEffect {
         val shown = motion.shown().coerceIn(ChatSheetCompactFraction, ChatSheetExpandedFraction)
         if (kotlin.math.abs(savedFraction - shown) > 0.01f) savedFraction = shown
@@ -238,6 +242,16 @@ fun ChatSheet(
                 SideEffect { motion.contentBottomPx = contentBottomPx }
                 val windowPx = motion.windowHeightPx
                 val span = (windowPx - contentBottomPx).coerceAtLeast(1f)
+                // Hysteresis: entry needs header + footer > span, exit needs basis + margin <= span,
+                // so the layout cannot flip on consecutive frames.
+                val restoreMarginPx = with(LocalDensity.current) { 24.dp.toPx() }
+                val roomAgain = cramped && overflowBasis > 0 && windowPx > 0f && overflowBasis + restoreMarginPx <= span
+                SideEffect {
+                    if (roomAgain) {
+                        cramped = false
+                        overflowBasis = 0
+                    }
+                }
                 val reserved = if (cramped && overflowBasis > 0) overflowBasis else footerNeedPx + headerNeedPx
                 val needed = if (windowPx <= 0f || reserved <= 0) 0f else reserved / span
                 val shown = motion.shown()
@@ -318,7 +332,7 @@ fun ChatSheet(
                                 ) {
                                     header(false)
                                 }
-                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true)
+                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true, listState = transcriptList)
                             } else {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -326,7 +340,7 @@ fun ChatSheet(
                                 ) {
                                     state.notice?.let { notice -> ChatNoticeLine(notice) }
                                     ChatModeLine(state.mode)
-                                    ChatTranscript(state, onSpeak, onStopSpeech, lazy = false)
+                                    ChatTranscript(state, onSpeak, onStopSpeech, lazy = false, listState = transcriptList)
                                 }
                             }
                         }
@@ -469,9 +483,11 @@ private fun ColumnScope.ChatTranscript(
     onSpeak: (String) -> Unit,
     onStopSpeech: () -> Unit,
     lazy: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
     if (lazy) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
