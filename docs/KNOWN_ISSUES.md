@@ -319,6 +319,11 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - No saved frame (first launch) or a stage of another size (font scale, rotation): the room shows without Asa until the model loads, as before.
   - `Live2DStillTest` covers it. Checked on the emulator: 8 to 10 s after a cold launch, the room was empty before the fix and showed Asa after it. Live2D took over later with no visible jump.
 
+**Shop cards (follow-up):**
+- The price is a gold chip with the coin, like the balance; TalkBack still reads "Giá: N xu".
+- When an item can still be bought and costs more than the balance, the card shows "Còn thiếu N xu" with a thin bar. Owned wearables and decor never show it.
+- At font scale 2.0 the coin stays 20 dp while the number grows; it still reads fine.
+
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 

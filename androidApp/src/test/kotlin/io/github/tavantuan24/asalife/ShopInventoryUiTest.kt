@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -112,7 +113,7 @@ class ShopInventoryUiTest {
             composeRule.onNodeWithTag("item_" + id).assertIsDisplayed()
             composeRule.onNodeWithTag("art_" + id, useUnmergedTree = true).assertIsDisplayed()
             composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(name))).assertIsDisplayed()
-            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText("Giá: " + price))).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("price_" + id) and hasContentDescription("Giá: " + price, substring = true)).assertIsDisplayed()
             val status = if (id.startsWith("food_")) "Số lượng: 0" else "Chưa có"
             composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(status))).assertIsDisplayed()
         }

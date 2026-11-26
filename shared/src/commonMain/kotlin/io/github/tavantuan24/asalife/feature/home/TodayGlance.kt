@@ -6,14 +6,15 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /** What the home-screen widget shows. No alarm label: the widget sits on the launcher. */
 data class TodayGlance(
     val today: LocalDate,
     val zone: TimeZone,
+    val localHour: Int,
     val tasksDone: Int,
     val tasksTotal: Int,
-    val coins: Long,
     val nextAlarmAt: Instant?,
 )
 
@@ -30,9 +31,9 @@ suspend fun loadTodayGlance(container: AppContainer): TodayGlance? {
     return TodayGlance(
         today = snapshot.localDate,
         zone = snapshot.zone,
+        localHour = now.instant.toLocalDateTime(now.zone).hour,
         tasksDone = quests.count { it.completedToday },
         tasksTotal = quests.size,
-        coins = home.coinBalance,
         nextAlarmAt = next,
     )
 }
