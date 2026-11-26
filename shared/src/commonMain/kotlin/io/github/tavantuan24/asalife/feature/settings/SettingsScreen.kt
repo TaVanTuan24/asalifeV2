@@ -110,6 +110,7 @@ import io.github.tavantuan24.asalife.resources.wp6_name_unset
 import io.github.tavantuan24.asalife.resources.wp6_nudges_denied
 import io.github.tavantuan24.asalife.resources.wp6_nudges_example
 import io.github.tavantuan24.asalife.resources.nudge_frequency_daily
+import io.github.tavantuan24.asalife.resources.schedule_now_label
 import io.github.tavantuan24.asalife.resources.schedule_reminder_group
 import io.github.tavantuan24.asalife.resources.schedule_reminder_help
 import io.github.tavantuan24.asalife.resources.schedule_reminder_label
@@ -145,6 +146,7 @@ class SettingsViewModel(
     private val soundGate: SoundGate,
     private val nudges: NudgeSettingsController? = null,
     private val reminders: io.github.tavantuan24.asalife.feature.schedule.ScheduleReminderController? = null,
+    private val scheduleNowController: io.github.tavantuan24.asalife.feature.schedule.ScheduleNowController? = null,
 ) : ViewModel() {
     private val _soundEnabled = MutableStateFlow(true)
     val soundEnabled: StateFlow<Boolean> = _soundEnabled.asStateFlow()
@@ -158,6 +160,8 @@ class SettingsViewModel(
     val nudgeFrequency: StateFlow<NudgeFrequency?> = _nudgeFrequency.asStateFlow()
     private val _scheduleReminder = MutableStateFlow(if (reminders == null) null else 0)
     val scheduleReminder: StateFlow<Int?> = _scheduleReminder.asStateFlow()
+    private val _scheduleNow = MutableStateFlow(if (scheduleNowController == null) null else false)
+    val scheduleNow: StateFlow<Boolean?> = _scheduleNow.asStateFlow()
     private val _nudgeDenied = MutableStateFlow(false)
     val nudgeDenied: StateFlow<Boolean> = _nudgeDenied.asStateFlow()
     private val _themeChoice = MutableStateFlow(AsaThemeChoice.SYSTEM)
@@ -206,6 +210,9 @@ class SettingsViewModel(
             if (reminders != null) {
                 launch { reminders.observeLead().collect { _scheduleReminder.value = it } }
             }
+            if (scheduleNowController != null) {
+                launch { scheduleNowController.observeEnabled().collect { _scheduleNow.value = it } }
+            }
             if (nudges != null) {
                 launch {
                     settings.observeNudgesEnabled(profile.id).collect { enabled ->
@@ -237,6 +244,13 @@ class SettingsViewModel(
         val previous = _scheduleReminder.value
         _scheduleReminder.value = minutes
         save({ controller.setLead(minutes) }) { _scheduleReminder.value = previous }
+    }
+
+    fun setScheduleNow(on: Boolean) {
+        val controller = scheduleNowController ?: return
+        val previous = _scheduleNow.value
+        _scheduleNow.value = on
+        save({ controller.setEnabled(on) }) { _scheduleNow.value = previous }
     }
 
     fun setNudgeFrequency(frequency: NudgeFrequency) {
@@ -332,6 +346,8 @@ fun SettingsScreen(
     onNudgeFrequency: (NudgeFrequency) -> Unit = {},
     scheduleReminder: Int? = null,
     onScheduleReminder: (Int) -> Unit = {},
+    scheduleNow: Boolean? = null,
+    onScheduleNow: (Boolean) -> Unit = {},
     themeChoice: AsaThemeChoice? = null,
     onThemeChoice: (AsaThemeChoice) -> Unit = {},
     saveFailed: Boolean = false,
@@ -481,6 +497,7 @@ fun SettingsScreen(
                         }
                     }
                     Note(Res.string.schedule_reminder_help)
+                    if (scheduleNow != null) ToggleRow(Res.string.schedule_now_label, scheduleNow, "settings_schedule_now", onScheduleNow)
                 }
             }
             if (nudgesEnabled != null) {

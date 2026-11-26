@@ -70,6 +70,13 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "item_bento_256" -> Res.drawable.item_bento_256
     "item_desk_lamp_256" -> Res.drawable.item_desk_lamp_256
     "item_latte_256" -> Res.drawable.item_latte_256
+    "item_outfit_beret_glasses_256" -> Res.drawable.item_outfit_beret_glasses_256
+    "item_outfit_christmas_256" -> Res.drawable.item_outfit_christmas_256
+    "item_outfit_hoodie_256" -> Res.drawable.item_outfit_hoodie_256
+    "item_outfit_school_256" -> Res.drawable.item_outfit_school_256
+    "item_outfit_sport_256" -> Res.drawable.item_outfit_sport_256
+    "item_outfit_tet_256" -> Res.drawable.item_outfit_tet_256
+    "item_outfit_yukata_256" -> Res.drawable.item_outfit_yukata_256
     "item_sakura_notebook_256" -> Res.drawable.item_sakura_notebook_256
     "item_sakura_pillow_256" -> Res.drawable.item_sakura_pillow_256
     "item_sakura_vase_256" -> Res.drawable.item_sakura_vase_256

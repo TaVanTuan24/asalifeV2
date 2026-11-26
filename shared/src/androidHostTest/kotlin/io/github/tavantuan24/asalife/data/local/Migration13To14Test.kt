@@ -62,7 +62,7 @@ class Migration13To14Test {
         assertEquals("Schedule", opened.settingsDao().find("lan")?.plannerSection)
         assertEquals("Day", opened.settingsDao().find("lan")?.scheduleView)
         assertEquals(50L, opened.walletDao().balance("lan"))
-        assertEquals(20L, opened.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, opened.useWriterConnection { it.longOf("PRAGMA user_version") })
         opened.close()
 
         val from13 = File(fixture.directory, "from13.db")
@@ -89,7 +89,7 @@ class Migration13To14Test {
         val migrated = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), migratedFile, Dispatchers.IO, fixture.time)
         val migratedColumns = migrated.useWriterConnection { it.lines("SELECT name FROM pragma_table_info('app_settings') ORDER BY cid") }
         assertEquals(freshColumns, migratedColumns)
-        assertEquals(20L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -108,7 +108,7 @@ class Migration13To14Test {
         val broken = Room.databaseBuilder<AsaLifeDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(boom, io.github.tavantuan24.asalife.data.local.migration.Migration14To15, io.github.tavantuan24.asalife.data.local.migration.Migration15To16, io.github.tavantuan24.asalife.data.local.migration.Migration16To17, io.github.tavantuan24.asalife.data.local.migration.Migration17To18, io.github.tavantuan24.asalife.data.local.migration.Migration18To19, io.github.tavantuan24.asalife.data.local.migration.Migration19To20)
+            .addMigrations(boom, io.github.tavantuan24.asalife.data.local.migration.Migration14To15, io.github.tavantuan24.asalife.data.local.migration.Migration15To16, io.github.tavantuan24.asalife.data.local.migration.Migration16To17, io.github.tavantuan24.asalife.data.local.migration.Migration17To18, io.github.tavantuan24.asalife.data.local.migration.Migration18To19, io.github.tavantuan24.asalife.data.local.migration.Migration19To20, io.github.tavantuan24.asalife.data.local.migration.Migration20To21)
             .build()
         try {
             broken.profileDao().findProfile()
@@ -127,7 +127,7 @@ class Migration13To14Test {
         assertEquals("Schedule", recovered.settingsDao().find("lan")?.plannerSection)
         assertEquals("Day", recovered.settingsDao().find("lan")?.scheduleView)
         assertEquals(50L, recovered.walletDao().balance("lan"))
-        assertEquals(20L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 

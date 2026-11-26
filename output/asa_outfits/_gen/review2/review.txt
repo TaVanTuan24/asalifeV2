@@ -1,0 +1,14 @@
+1. **(a) Fan grip**  
+   The neutral pose reads as a grip. The handle disappears behind the curled fingers and reappears below them. The fist’s overall size looks plausible.  
+   **Visible.** At x 220–265, y 486–550, the finger creases are so evenly spaced that the fist looks stacked. Shorten the little-finger contour by 3 px, vary the crease lengths by 2–4 px, and paint a 1–2 px contact shadow where the handle exits. In the raised pose, the handle tilts screen-left while the wrist bends sharply screen-right into the cuff. Close the dark notch at x 186–191, y 302–309, and tilt the fist and fan together 5–8° toward the forearm axis around the wrist pivot.
+
+2. **(b) Sleeves and tamoto**  
+   The sleeves reach both wrists, and the raised tamoto still reads as hanging cloth.  
+   **Visible.** The raised panel at x 195–325, y 375–528 looks like a stiff flap beneath the elbow. Keep the length, narrow the lower outline by 8–12 px, and pull the upper edge 6–10 px into the elbow overlap. Paint two folds that start at that overlap and soften toward the hem. **Minor.** The raised cuff at x 185–216, y 297–332 reads as a flat cut. Add a 3–5 px dark inner lip behind the wrist.
+
+3. **(c) Open waving hand**  
+   The palm faces the viewer clearly, and the sleeve reaches the wrist.  
+   **Visible.** At x 565–620, y 505–595, the fingers spread into a rigid fan and the wrist-to-palm transition looks pinched. Bring the ring and little fingertips 4–6 px closer together, shorten the little finger by 4–5 px, and round the thumb web by 2–3 px. Extend the wrist art 4 px under the cuff so it stays seated through the wave.
+
+4. **(d) Remaining arm stiffness**  
+   **Visible.** Across frames 2–4, the fan moves while the elbow fold and hanging hem barely change, making the forearm look hinged. Keep the outward-and-up arc and the wrist pivot. Across the raised keys, compress the inside elbow fold by 5–8 px and let the tamoto hem trail by 3–5° before settling.

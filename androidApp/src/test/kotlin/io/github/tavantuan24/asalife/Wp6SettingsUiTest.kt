@@ -270,6 +270,30 @@ class Wp6SettingsUiTest {
     }
 
     @Test
+    fun settings_scheduleNowSwitch_showsUnderLich_andSaves() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val picked = mutableListOf<Boolean>()
+        composeRule.activity.setContent {
+            AsaV2Theme(darkTheme = false) {
+                SettingsScreen(
+                    soundEnabled = true,
+                    onSoundChange = {},
+                    onBack = {},
+                    scheduleReminder = 0,
+                    scheduleNow = false,
+                    onScheduleNow = { picked += it },
+                    floating = null,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_schedule_heading").performScrollTo()
+        composeRule.onNodeWithTag("settings_schedule_now").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithText("Hiện lịch đang diễn ra trên màn hình khóa").assertIsDisplayed()
+        assertEquals(listOf(true), picked)
+    }
+
+    @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()

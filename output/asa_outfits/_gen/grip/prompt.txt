@@ -1,0 +1,22 @@
+Task: edit the attached image (hand_in.png, 720x1080) with your image generation tool and save the result as grip_v1.png in the current working directory. Do not create or modify any other file.
+
+The image is a 4x close-up of an anime girl's lowered right arm (screen-left side of the character) on a flat light-green background.
+- A navy sleeve with sakura flowers is at the top.
+- Her bare wrist and hand come out of the sleeve.
+- A round paper uchiwa fan hangs below the hand on a thin bamboo handle.
+- Right now the handle only lies along the open hand: the fingers do not hold it.
+
+Generate ONE image in edit mode, portrait 2:3, 1024x1536, with the same framing as the input (scale uniformly, no crop, no shift).
+
+Repaint ONLY the hand so that it really grips the fan:
+- The hand is a relaxed fist around the bamboo handle, seen from the back of the hand, slightly from the thumb side.
+- The index, middle, ring and little fingers curl around the handle. Their curled fingertips are visible in front of the handle.
+- The thumb rests across the handle, over the index finger.
+- The handle goes straight through the fist. It disappears behind the curled fingers and reappears below the little finger, leading down to the fan.
+- Above the fist, the handle's top end sticks out about one finger-width past the thumb.
+- Keep the wrist exactly where and how wide it is now, and keep the same arm angle and the same overall hand size.
+- Match her existing skin tone, the thin warm-brown line art and the soft painterly anime shading of the original hand. Draw a slender, delicate girl's hand with natural knuckles; no claws or extra fingers.
+
+Keep everything else unchanged in shape, position and colour: the sleeve, the fan leaf with its goldfish, the lower part of the handle, and the flat background #B4E6B4.
+
+When done, copy the generated image from where your tool saved it to ./grip_v1.png and reply with the path and the image size.

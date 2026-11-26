@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.platform
 
 import io.github.tavantuan24.asalife.art.AssetCatalog
+import io.github.tavantuan24.asalife.art.ItemArtwork
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
@@ -22,7 +23,7 @@ class EquipmentRenderPolicyTest {
 
     @Test
     fun everyCatalogWearableAndUnknownMetadata_requiresSprite() {
-        ShopSeeds.all.filter { it.type in ItemType.WEARABLE && it.assetKey != AssetCatalog.XANHSM_OUTFIT }.forEach { seed ->
+        ShopSeeds.all.filter { it.type in ItemType.WEARABLE && !Live2DModelRegistry.isLive2DOutfit(it.assetKey) }.forEach { seed ->
             assertTrue(itemRequiresSprite(seed.id, seed.type, seed.assetKey), seed.id)
             val worn = if (seed.type == ItemType.OUTFIT) {
                 CompanionEquipment(outfitId = seed.id, outfitAssetKey = seed.assetKey)
@@ -84,13 +85,26 @@ class EquipmentRenderPolicyTest {
     }
 
     @Test
+    fun everyLive2DOutfit_staysOnLive2D_andHasShopArt() {
+        val outfits = ShopSeeds.all.filter { it.type == ItemType.OUTFIT }
+        assertTrue(outfits.all { Live2DModelRegistry.isLive2DOutfit(it.assetKey) }, "every outfit has a Live2D export")
+        outfits.forEach { seed ->
+            assertFalse(itemRequiresSprite(seed.id, seed.type, seed.assetKey), seed.id)
+            assertTrue(AssetCatalog.itemArtworkFor(seed.assetKey) != ItemArtwork.UNKNOWN, seed.id)
+        }
+    }
+
+    @Test
     fun xanhsmUniform_picksItsOwnModel_onlyForAsaAndWhenTheExportShips() {
         val asa = Live2DModelInfo(id = "asa", displayName = "Asa", modelJsonAssetPath = Live2DModelRegistry.ASA_MODEL_JSON)
         val hiyori = Live2DModelInfo(id = "hiyori", displayName = "Hiyori", modelJsonAssetPath = Live2DModelRegistry.HIYORI_MODEL_JSON)
         val present = { _: String -> true }
         assertEquals(Live2DModelRegistry.ASA_XANHSM_MODEL_JSON, Live2DModelRegistry.forOutfit(asa, AssetCatalog.XANHSM_OUTFIT, present)?.modelJsonAssetPath)
         assertEquals(asa, Live2DModelRegistry.forOutfit(asa, null, present))
-        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, AssetCatalog.PAJAMA_OUTFIT, present))
+        assertEquals("live2d/asa_pajama/Asa.model3.json", Live2DModelRegistry.forOutfit(asa, AssetCatalog.PAJAMA_OUTFIT, present)?.modelJsonAssetPath)
+        assertEquals("asa_yukata", Live2DModelRegistry.forOutfit(asa, AssetCatalog.YUKATA_OUTFIT, present)?.id)
+        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, AssetCatalog.DEFAULT_OUTFIT, present))
+        assertEquals(asa, Live2DModelRegistry.forOutfit(asa, "outfit.future.v9", present))
         assertEquals(asa, Live2DModelRegistry.forOutfit(asa, AssetCatalog.XANHSM_OUTFIT) { false })
         assertEquals(hiyori, Live2DModelRegistry.forOutfit(hiyori, AssetCatalog.XANHSM_OUTFIT, present))
         assertEquals(null, Live2DModelRegistry.forOutfit(null, AssetCatalog.XANHSM_OUTFIT, present))

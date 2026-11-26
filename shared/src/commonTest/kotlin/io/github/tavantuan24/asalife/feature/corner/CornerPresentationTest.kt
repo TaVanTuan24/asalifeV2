@@ -147,7 +147,7 @@ class CornerPresentationTest {
     fun blockedOperation_disablesPurchaseEquipAndConsumptionProjection() {
         val catalog = listOf(item("accessory_beret"), item("food_bento", owned = 1L))
         assertTrue(cornerItemDetails("accessory_beret", shop(catalog), InventoryUiState.Loading, false)!!.canBuy)
-        // A pending use in Đồ của mình blocks buying in Cửa hàng.
+        // A pending use in Đồ của mình blocks buying in Mua đồ.
         assertFalse(cornerItemDetails("accessory_beret", shop(catalog), InventoryUiState.Loading, true)!!.canBuy)
         // A pending purchase blocks every buy decision.
         assertFalse(cornerItemDetails("food_bento", shop(catalog, pending = true), InventoryUiState.Loading, false)!!.canBuy)

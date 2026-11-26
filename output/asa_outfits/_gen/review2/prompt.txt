@@ -1,0 +1,26 @@
+You are an expert anime character artist and Live2D rigger. Review the attached renders of a Live2D model, "Asa", wearing a yukata. Be concrete and critical. Do not create, edit or save any file, and do not generate images: reply in text only.
+
+The arms were just rebuilt after the user said the hands looked ugly and unnatural, and that the hand holding the fan did not grip it. What changed, following how other Live2D models build hands:
+- The sleeves now reach the wrist with a wide open end, so no bare forearm shows.
+- The fan hand is now a separate painted fist mesh: four fingers curled around the bamboo handle, thumb over them. It is drawn in front of the fan and moves rigidly with it, pivoting at the wrist.
+- Each arm has a tamoto, the hanging part of the sleeve: a panel behind the forearm that counter-rotates so it keeps hanging when the arm is raised, and sways with physics.
+
+Attached images:
+1. neutral.png: the full neutral pose, 864x1152 canvas. The fan hand is on the screen-left side at about x 220-265, y 486-550.
+2. hand_frames.png: four motion frames, zoomed x2, of the upper body. Frame 1: arm lowered holding the fan. Frames 2-4: forearm raised, fanning beside the face.
+3. elbowR_raised.png: full body with the fan forearm fully raised.
+4. palmL_open.png: full body with the screen-right hand open (the waving hand).
+
+Rig limits you must respect:
+- The forearm can only fold outward and up.
+- The hands cannot come in front of the body.
+- Everything is flat 2D art deformed by meshes; there is no 3D.
+
+Answer in English, as numbered sections:
+(a) the fan grip: does it read as a hand really holding the handle? Size, finger shape, the join with the sleeve, the angle of the fan against the fist.
+(b) the sleeves and tamoto: length, width, how they hang and fold when the arm is raised, the open end.
+(c) the open waving hand and its sleeve.
+(d) anything else about the arms that still looks stiff, broken or unnatural.
+For each item say what is wrong, pointing to canvas coordinates where you can, how bad it is (minor / visible / severe), and the concrete fix with numbers. If something now looks right, say so in one line.
+
+Keep the whole answer under 400 words.

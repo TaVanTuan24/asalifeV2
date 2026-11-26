@@ -201,7 +201,7 @@
     <string name="home_menu">Mở menu</string>
     <string name="home_coins">%1$s xu</string>
     <string name="home_tasks">%1$d/%2$d việc nhỏ</string>
-    <string name="home_open_corner">Mở Góc Asa</string>
+    <string name="home_open_corner">Mở cửa hàng</string>
     <string name="home_open_tasks">Mở Việc nhỏ</string>
     <string name="home_menu_close">Đóng menu</string>
     <string name="chat_coming_soon">Sắp ra mắt</string>
@@ -337,11 +337,11 @@
     <string name="startup_read_error">Chưa đọc được dữ liệu trên máy. Bạn thử lại nhé.</string>
     <string name="startup_retry">Thử mở lại</string>
     <string name="wp3_tab_schedule">Lịch</string>
-    <string name="wp3_tab_corner">Góc Asa</string>
+    <string name="wp3_tab_corner">Cửa hàng</string>
     <string name="wp3_planner_schedule">Lịch trình</string>
     <string name="wp3_planner_alarms">Báo thức</string>
     <string name="wp3_corner_owned">Đồ của mình</string>
-    <string name="wp3_corner_shop">Cửa hàng</string>
+    <string name="wp3_corner_shop">Mua đồ</string>
     <string name="wp3_greeting">Chào bạn</string>
     <string name="wp3_greeting_named">Chào %1$s</string>
     <string name="wp3_chat">Nhắn Asa</string>
@@ -377,7 +377,7 @@
     <string name="wp3_unavailable">Việc này hiện chưa thể đánh dấu.</string>
     <string name="wp3_self_report">Bạn tự đánh dấu khi đã làm xong. AsaLife không theo dõi hoạt động của bạn.</string>
     <string name="wp3_all_done">Hôm nay xong rồi. Bạn nghỉ một chút cũng được.</string>
-    <string name="wp3_open_corner">Xem Góc Asa</string>
+    <string name="wp3_open_corner">Xem cửa hàng</string>
     <string name="wp3_day_changed">Sang ngày mới rồi. Việc nhỏ đã được làm mới.</string>
     <string name="wp3_tasks_empty">Chưa đọc được danh sách việc nhỏ.</string>
     <string name="wp3_tasks_load_error">Chưa đọc được việc nhỏ trên máy.</string>
@@ -508,7 +508,7 @@
     <string name="wp4_loading">Đang đọc…</string>
     <string name="wp4_phrase_hint">Câu mô tả lịch</string>
     <string name="wp4_replace_rule">%1$s · %2$s · %3$s–%4$s</string>
-    <string name="wp5_title">Góc Asa</string>
+    <string name="wp5_title">Cửa hàng</string>
     <string name="wp5_category_all">Tất cả</string>
     <string name="wp5_category_wearables">Trang phục</string>
     <string name="wp5_category_food">Đồ ăn</string>
@@ -737,5 +737,5 @@
     <string name="schedule_reminder_off">Tắt</string>
     <string name="schedule_reminder_minutes">%1$s phút</string>
     <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
-    <string name="xanhsm_live2d_note">Asa mặc bộ này khi bật Live2D. Ở chế độ hình 2D, Asa vẫn mặc đồ thường.</string>
+    <string name="schedule_now_label">Hiện lịch đang diễn ra trên màn hình khóa</string>
 </resources>
