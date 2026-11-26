@@ -65,4 +65,6 @@ data class AppSettingsEntity(
     val focusRunning: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val scheduleReminderMinutes: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val scheduleNowOnLock: Boolean = false,
 )

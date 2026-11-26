@@ -39,6 +39,12 @@ interface SettingsRepository {
 
     suspend fun setScheduleReminderMinutes(userId: String, minutes: Int) = Unit
 
+    fun observeScheduleNowOnLock(userId: String): Flow<Boolean> = flowOf(false)
+
+    suspend fun scheduleNowOnLock(userId: String): Boolean = false
+
+    suspend fun setScheduleNowOnLock(userId: String, on: Boolean) = Unit
+
     fun observeFocusSession(userId: String): Flow<FocusSession?> = flowOf(null)
 
     suspend fun focusSession(userId: String): FocusSession? = null
