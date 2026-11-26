@@ -28,11 +28,6 @@ object Live2DModelRegistry {
 
     fun isLive2DOutfit(outfitAssetKey: String?): Boolean = outfitAssetKey in OUTFIT_MODELS
 
-    /** Shown only by Live2D: the 2D sprite has no art for it and keeps the default outfit. */
-    fun isLive2DOnlyOutfit(outfitAssetKey: String?): Boolean =
-        outfitAssetKey != null && isLive2DOutfit(outfitAssetKey) &&
-            AssetCatalog.resolveOutfitKey(outfitAssetKey) == AssetCatalog.DEFAULT_OUTFIT
-
     /** Asa wearing [outfitAssetKey] when that outfit has an export and it is present; [base] otherwise. */
     fun forOutfit(base: Live2DModelInfo?, outfitAssetKey: String?, present: (String) -> Boolean): Live2DModelInfo? {
         val modelId = OUTFIT_MODELS[outfitAssetKey] ?: return base

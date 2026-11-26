@@ -737,5 +737,4 @@
     <string name="schedule_reminder_off">Tắt</string>
     <string name="schedule_reminder_minutes">%1$s phút</string>
     <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
-    <string name="xanhsm_live2d_note">Asa mặc bộ này khi bật Live2D. Ở chế độ hình 2D, Asa vẫn mặc đồ thường.</string>
 </resources>
