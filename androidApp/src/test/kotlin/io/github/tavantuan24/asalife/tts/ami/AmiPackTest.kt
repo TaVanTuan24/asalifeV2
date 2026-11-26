@@ -721,6 +721,9 @@ class AmiPackTest {
                 },
             )
             assertEquals(InstallResult.Installed, installer.install(DownloadControl(), onProgress = { _, _ -> }))
+            // Taken before the fault: every faulted call below must leave these bytes and the version marker alone.
+            val installedBefore = installedFiles(root)
+            assertTrue(installedBefore.any { it.first == "READY" })
             val prefs = MemoryAmiPrefs()
             prefs.voice = AmiVoiceChoice.AMI
             var preloads = 0
@@ -744,9 +747,12 @@ class AmiPackTest {
             assertEquals(AmiDownloadPhase.FAILED, controller.state.value.phase)
             assertEquals(AmiPackProblem.STORAGE, controller.state.value.problem)
             assertEquals(AmiVoiceChoice.AMI, prefs.voice)
+            assertEquals(installedBefore, installedFiles(root))
             try {
                 controller.preloadIfSelected()
+                assertEquals(installedBefore, installedFiles(root))
                 controller.selectVoice(AmiVoiceChoice.AMI)
+                assertEquals(installedBefore, installedFiles(root))
             } catch (error: Throwable) {
                 crashed = error
             }
@@ -755,10 +761,162 @@ class AmiPackTest {
             assertEquals(AmiDownloadPhase.FAILED, controller.state.value.phase)
             assertEquals(AmiPackProblem.STORAGE, controller.state.value.problem)
             assertEquals(AmiVoiceChoice.AMI, prefs.voice)
-            val kept = installedFiles(root)
+            assertEquals(installedBefore, installedFiles(root))
             blockMarker = false
-            assertEquals(kept, installedFiles(root))
+            assertEquals(installedBefore, installedFiles(root))
             assertTrue(installer.verifiedInstalled())
+        }
+    }
+
+    @Test
+    fun zeroByteNormalPause_keepsResumeAfterWifiRecoveryAndPolicyChange() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val opens = AtomicInteger()
+        val transport = object : PackTransport {
+            override fun closeActive() {
+                release.countDown()
+            }
+
+            override fun open(url: String, rangeStart: Long, rangeEndInclusive: Long?): TransportBody {
+                opens.incrementAndGet()
+                val stream = object : InputStream() {
+                    override fun read(): Int {
+                        val one = ByteArray(1)
+                        val n = read(one, 0, 1)
+                        return if (n < 0) -1 else one[0].toInt() and 0xff
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        entered.countDown()
+                        if (!release.await(5, TimeUnit.SECONDS)) throw IOException("timed out")
+                        throw IOException("closed")
+                    }
+                }
+                return TransportBody(200, "application/octet-stream", stream, Closeable { release.countDown() })
+            }
+        }
+        val manifest = manifestOf("hello-ami".toByteArray(), "aaaa".toByteArray(), "bbbbbbbb".toByteArray())
+        val installer = PackInstaller(tempRoot(), manifest, transport, urlFor = { id -> "https://pack.test/?id=$id" })
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        var wifi = true
+        var callback: ((Boolean) -> Unit)? = null
+        try {
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = true
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = prefs,
+                onWifi = { wifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = scope,
+                dispatcher = executor.asCoroutineDispatcher(),
+                watchNetwork = { onChange ->
+                    callback = onChange
+                    AutoCloseable { }
+                },
+            )
+            controller.startDownload()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            // Wi-Fi drops before the first byte arrives: the transfer pauses with nothing on disk.
+            wifi = false
+            checkNotNull(callback).invoke(false)
+            runBlocking {
+                withTimeout(5_000) {
+                    controller.state.first { it.phase == AmiDownloadPhase.PAUSED && it.problem == AmiPackProblem.WIFI }
+                }
+            }
+            assertEquals(0L, installer.incomingBytes())
+            // The job finishes on the executor right after publishing PAUSED; let it end before the callback.
+            executor.submit { }.get(5, TimeUnit.SECONDS)
+
+            wifi = true
+            checkNotNull(callback).invoke(true)
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertEquals(null, controller.state.value.problem)
+
+            wifi = false
+            controller.setWifiOnly(false)
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertEquals(null, controller.state.value.problem)
+            controller.setWifiOnly(true)
+            assertEquals(AmiDownloadPhase.PAUSED, controller.state.value.phase)
+            assertEquals(AmiPackProblem.WIFI, controller.state.value.problem)
+
+            // Resume while still blocked keeps the paused, resumable state; nothing restarts by itself.
+            controller.resumeDownload()
+            runBlocking {
+                withTimeout(5_000) {
+                    controller.state.first { it.phase == AmiDownloadPhase.PAUSED && it.problem == AmiPackProblem.WIFI }
+                }
+            }
+            executor.submit { }.get(5, TimeUnit.SECONDS)
+            assertEquals(1, opens.get())
+
+            controller.cancelDownload()
+            runBlocking { withTimeout(5_000) { controller.state.first { it.phase == AmiDownloadPhase.IDLE } } }
+            controller.setWifiOnly(false)
+            assertEquals(AmiDownloadPhase.IDLE, controller.state.value.phase)
+            assertEquals(1, opens.get())
+        } finally {
+            release.countDown()
+            scope.cancel()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun normalAndFastGate_wifiRecoveryDuringProjection_usesLatestConnectivity() {
+        runBlocking {
+            val whole = "hello-ami".toByteArray()
+            val partA = "aaaa".toByteArray()
+            val partB = "bbbbbbbb".toByteArray()
+            val fastWhole = "fast-ami!!".toByteArray()
+            val manifest = manifestOf(whole, partA, partB)
+            val fastManifest = manifestWithChangedWhole(manifest, fastWhole)
+            var wifi = false
+            // Wi-Fi comes back while retained files are being hashed.
+            val installer = PackInstaller(
+                tempRoot(),
+                manifest,
+                MapTransport(mutableMapOf("whole" to whole, "p1" to partA, "p2" to partB)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                beforeProjection = { wifi = true },
+            )
+            val fastInstaller = PackInstaller(
+                tempRoot(),
+                fastManifest,
+                MapTransport(mutableMapOf("fast" to fastWhole, "p1" to partA, "p2" to partB)),
+                urlFor = { id -> "https://pack.test/?id=$id" },
+                beforeProjection = { wifi = true },
+            )
+            val prefs = MemoryAmiPrefs()
+            prefs.wifiOnly = true
+            val controller = AmiVoiceController(
+                manifest = manifest,
+                installer = installer,
+                preferences = prefs,
+                onWifi = { wifi },
+                freeBytes = { Long.MAX_VALUE },
+                showSourceField = false,
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                dispatcher = Dispatchers.Unconfined,
+                fastPack = AmiFastPack(fastManifest, fastInstaller),
+                closeEngines = {},
+            )
+            controller.startDownload()
+            assertEquals(AmiDownloadPhase.READY, controller.state.value.phase)
+            assertEquals(null, controller.state.value.problem)
+            assertTrue(installer.verifiedInstalled())
+
+            wifi = false
+            controller.startFastDownload()
+            assertTrue(controller.state.value.fast.ready)
+            assertEquals(null, controller.state.value.fast.problem)
+            assertTrue(fastInstaller.verifiedInstalled())
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -372,11 +373,11 @@ class AmiVoiceSettingsThemeTest {
             fast = paused,
         )
         try {
-            listOf(360, 411).forEach { width ->
+            PHONES.forEach { (width, height) ->
                 listOf(false, true).forEach { dark ->
                     listOf(1f, 2f).forEach { scale ->
                         val night = if (dark) "-night" else ""
-                        RuntimeEnvironment.setQualifiers("w" + width + "dp-h1400dp" + night + "-xxhdpi")
+                        RuntimeEnvironment.setQualifiers("w" + width + "dp-h" + height + "dp" + night + "-xxhdpi")
                         RuntimeEnvironment.setFontScale(scale)
                         composeRule.activityRule.scenario.recreate()
                         assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
@@ -400,9 +401,7 @@ class AmiVoiceSettingsThemeTest {
                             assertTextIntact(label)
                         }
                         listOf("settings_ami_fast_download", "settings_ami_fast_delete").forEach { tag ->
-                            val rect = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
-                            assertTrue(rect.bottom - rect.top >= 48.dp, tag)
-                            assertTrue(rect.right - rect.left >= 48.dp, tag)
+                            assertFullyReachable(tag)
                         }
                         composeRule.onNodeWithTag("settings_ami_fast_download").performScrollTo()
                         val resume = composeRule.onNodeWithTag("settings_ami_fast_download").getUnclippedBoundsInRoot()
@@ -419,6 +418,74 @@ class AmiVoiceSettingsThemeTest {
             RuntimeEnvironment.setFontScale(1f)
             RuntimeEnvironment.setQualifiers("w411dp-h1400dp-xxhdpi")
         }
+    }
+
+    @Test
+    fun zeroByteNormalPause_resumeAndCancelAreReachableAtPhoneHeights() {
+        val wifi = "Đang bật chỉ tải bằng Wi-Fi. Hãy kết nối Wi-Fi hoặc tắt tùy chọn này."
+        val paused = amiState(AmiDownloadPhase.PAUSED, problem = AmiPackProblem.WIFI, bytesDone = 0L)
+        try {
+            PHONES.forEach { (width, height) ->
+                listOf(false, true).forEach { dark ->
+                    listOf(1f, 2f).forEach { scale ->
+                        val night = if (dark) "-night" else ""
+                        RuntimeEnvironment.setQualifiers("w" + width + "dp-h" + height + "dp" + night + "-xxhdpi")
+                        RuntimeEnvironment.setFontScale(scale)
+                        composeRule.activityRule.scenario.recreate()
+                        assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
+                        var resumes = 0
+                        var cancels = 0
+                        var deletes = 0
+                        composeRule.activity.setContent {
+                            AsaV2Theme(darkTheme = dark) {
+                                Surface(Modifier.fillMaxSize()) {
+                                    SettingsScreen(
+                                        soundEnabled = true,
+                                        onSoundChange = {},
+                                        onBack = {},
+                                        ami = paused,
+                                        onAmiResume = { resumes += 1 },
+                                        onAmiCancel = { cancels += 1 },
+                                        onAmiDelete = { deletes += 1 },
+                                    )
+                                }
+                            }
+                        }
+                        composeRule.waitForIdle()
+                        listOf("Đã tạm dừng. Bạn có thể tiếp tục.", wifi, "Tiếp tục", "Hủy", "Xóa gói").forEach { label ->
+                            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+                            assertTextIntact(label)
+                        }
+                        check(composeRule.onAllNodesWithTag("settings_ami_download").fetchSemanticsNodes().isEmpty())
+                        val tags = listOf("settings_ami_resume", "settings_ami_cancel", "settings_ami_delete")
+                        val rects = tags.map { tag -> assertFullyReachable(tag) }
+                        for (a in rects.indices) {
+                            for (b in a + 1 until rects.size) {
+                                val one = rects[a]
+                                val two = rects[b]
+                                val apart = one.bottom <= two.top || two.bottom <= one.top ||
+                                    one.right <= two.left || two.right <= one.left
+                                assertTrue(apart, tags[a] + " overlaps " + tags[b] + " at " + width + "x" + height + " " + scale)
+                            }
+                        }
+                        composeRule.onNodeWithTag("settings_ami_resume").performScrollTo().performClick()
+                        composeRule.onNodeWithTag("settings_ami_cancel").performScrollTo().performClick()
+                        check(resumes == 1 && cancels == 1 && deletes == 0)
+                    }
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+            RuntimeEnvironment.setQualifiers("w411dp-h1400dp-xxhdpi")
+        }
+    }
+
+    /** The house check (Wp4HostSupport): scrolled fully on screen, not cut by a parent, >=48dp each way. */
+    private fun assertFullyReachable(tag: String): DpRect {
+        composeRule.onNodeWithTag(tag).performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.wp4Complete(tag, scroll = false)
+        return composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
     }
 
     private fun completeProfile(): ProfileRepository = object : ProfileRepository {
@@ -476,6 +543,9 @@ class AmiVoiceSettingsThemeTest {
         sourceTemplate = "",
     )
 }
+
+/** Real phone sizes the plan names: 360x640 and 411x891 dp. */
+private val PHONES = listOf(360 to 640, 411 to 891)
 
 private class FixedAmiVoice(initial: AmiVoiceUiState) : AmiVoiceSettings {
     override val state = MutableStateFlow(initial)

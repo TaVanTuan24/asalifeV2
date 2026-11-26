@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
@@ -116,15 +117,22 @@ fun AsaChoiceChip(
                     CheckGlyph()
                 }
                 Spacer(Modifier.width(AsaSpacing.xs))
-                Text(text = label, style = MaterialTheme.typography.labelLarge)
+                Label(label)
             } else {
                 val half = (AsaSizes.chipCheck + AsaSpacing.xs) / 2
                 Spacer(Modifier.width(half))
-                Text(text = label, style = MaterialTheme.typography.labelLarge)
+                Label(label)
                 Spacer(Modifier.width(half))
             }
         }
     }
+}
+
+// Weighted so intrinsic height is measured at the width left, not on one line: a wrapped label then sizes
+// parents that use IntrinsicSize. shortcut: needs a bounded chip width, revisit if chips go in a horizontal scroll.
+@Composable
+private fun RowScope.Label(label: String) {
+    Text(text = label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
 }
 
 @Composable

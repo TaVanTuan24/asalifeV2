@@ -107,6 +107,8 @@ class AmiVoiceController(
     private var job: Job? = null
     /** Normal-pack failure kept until retry, cancel, or delete. Settings must not replace it with READY. */
     private var retainedProblem: AmiPackProblem? = null
+    /** Explicit normal-pack pause. Kept with zero incoming bytes until resume, cancel, delete or install. */
+    private var normalPaused = false
     private var networkWatch: AutoCloseable? = null
 
     init {
@@ -128,6 +130,8 @@ class AmiVoiceController(
 
     override fun startDownload() {
         if (job?.isActive == true) return
+        val resumingPause = normalPaused
+        normalPaused = false
         control = DownloadControl()
         val active = control
         job = scope.launch {
@@ -135,7 +139,8 @@ class AmiVoiceController(
             val gate = withContext(dispatcher) { contentGate(activeInstaller, activeManifest.uploadBytes) }
             if (active.cancel) return@launch
             if (gate != null) {
-                if (gate == AmiPackProblem.WIFI && retainedProblem == null && readableIncoming() > 0L) {
+                if (gate == AmiPackProblem.WIFI && retainedProblem == null && (readableIncoming() > 0L || resumingPause)) {
+                    normalPaused = true
                     _state.value = snapshot(AmiDownloadPhase.PAUSED, AmiPackProblem.WIFI, readableIncoming())
                     return@launch
                 }
@@ -158,11 +163,14 @@ class AmiVoiceController(
             }
             when (result) {
                 InstallResult.Installed -> publish()
-                InstallResult.Paused -> _state.value = snapshot(
-                    AmiDownloadPhase.PAUSED,
-                    if (transferAllowed()) null else AmiPackProblem.WIFI,
-                    readableIncoming(),
-                )
+                InstallResult.Paused -> {
+                    normalPaused = true
+                    _state.value = snapshot(
+                        AmiDownloadPhase.PAUSED,
+                        if (transferAllowed()) null else AmiPackProblem.WIFI,
+                        readableIncoming(),
+                    )
+                }
                 InstallResult.Cancelled -> publish()
                 is InstallResult.Failed -> retainFailure(result.problem, readableIncoming())
             }
@@ -184,6 +192,7 @@ class AmiVoiceController(
             running?.join()
             withContext(dispatcher) { activeInstaller.deleteIncoming() }
             retainedProblem = null
+            normalPaused = false
             publish()
         }
     }
@@ -204,6 +213,7 @@ class AmiVoiceController(
             preferences.quality = AmiVoiceQuality.NATURAL
             fastUi = AmiFastPackUi()
             retainedProblem = null
+            normalPaused = false
             publish()
         }
     }
@@ -390,14 +400,19 @@ class AmiVoiceController(
 
     private fun transferAllowed(): Boolean = !preferences.wifiOnly || onWifi()
 
-    /** Space and Wi-Fi gate. [PackInstaller.remainingContentBytes] hashes retained files. */
-    private fun contentGate(installer: PackInstaller, fallbackBytes: Long): AmiPackProblem? =
-        canStartAmiDownload(
+    /**
+     * Space and Wi-Fi gate. [PackInstaller.remainingContentBytes] hashes retained files, which
+     * can take long, so policy, connectivity and free space are read only after it.
+     */
+    private fun contentGate(installer: PackInstaller, fallbackBytes: Long): AmiPackProblem? {
+        val packBytes = runCatching { installer.remainingContentBytes() }.getOrDefault(fallbackBytes)
+        return canStartAmiDownload(
             wifiOnly = preferences.wifiOnly,
             onWifi = onWifi(),
             freeBytes = freeBytes(),
-            packBytes = runCatching { installer.remainingContentBytes() }.getOrDefault(fallbackBytes),
+            packBytes = packBytes,
         )
+    }
 
     private fun onNetworkChanged(onWifiNow: Boolean) {
         // The callback thread must not query ConnectivityManager. Recheck policy,
@@ -482,6 +497,8 @@ class AmiVoiceController(
             // A paused replacement still has the previous pack installed.
             // Readiness must not hide Resume when Wi-Fi returns or the restriction is cleared.
             incoming > 0L && job?.isActive != true -> AmiDownloadPhase.PAUSED
+            // A pause before the first byte keeps Resume when Wi-Fi returns or the restriction changes.
+            normalPaused && job?.isActive != true -> AmiDownloadPhase.PAUSED
             ready -> AmiDownloadPhase.READY
             incoming > 0L -> AmiDownloadPhase.PAUSED
             corrupt -> AmiDownloadPhase.FAILED

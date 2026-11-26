@@ -60,6 +60,8 @@ class AsaThemeUiTest {
             "font/be_vietnam_pro_medium.ttf" to (135980 to "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268"),
             "font/be_vietnam_pro_semibold.ttf" to (136736 to "bd8e27eb02720b9d91e59e4f10a90878643219f25ce6a8d9a4f06a8a88d3bb71"),
             "files/licenses/be_vietnam_pro/OFL.txt" to (4397 to "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"),
+            "font/nunito_variable.ttf" to (276932 to "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207"),
+            "files/licenses/nunito/OFL.txt" to (4385 to "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65"),
         )
         runBlocking {
             expected.forEach { (path, sizeAndHash) ->
