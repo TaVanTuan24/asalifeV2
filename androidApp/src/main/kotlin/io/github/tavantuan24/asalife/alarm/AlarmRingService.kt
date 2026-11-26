@@ -28,6 +28,10 @@ class AlarmRingService : Service() {
     private val jobs = mutableMapOf<String, Job>()
     private val ringers = mutableMapOf<String, AlarmRinger>()
     private val generations = mutableMapOf<String, Int>()
+    /** Scheduled time of the occurrence whose ring job owns this alarm's job and audio. */
+    private val owners = mutableMapOf<String, Long>()
+    /** That occurrence's ringing notification, so a stale command does not replace it. */
+    private val shown = mutableMapOf<String, Notification>()
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var notifier: AlarmNotifier
 
@@ -44,14 +48,17 @@ class AlarmRingService : Service() {
         val alarmId = intent?.getStringExtra(AlarmIntents.EXTRA_ALARM_ID)
         val scheduledAt = intent?.getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L) ?: 0L
         val action = intent?.action ?: AlarmIntents.ACTION_FIRE
-        AlarmProcessStart.markBackground(alarmId, scheduledAt)
         val quiet = action == AlarmIntents.ACTION_DISMISS ||
             action == AlarmIntents.ACTION_SNOOZE ||
             action == AlarmIntents.ACTION_TIMEOUT
-        val placeholder = if (quiet) {
-            notifier.quiet("Báo thức")
-        } else {
-            notifier.ringing(
+        val owner = alarmId?.let { owners[it] }
+        // Stop/snooze/timeout for an older occurrence must not touch the newer ring's job, audio or schedules.
+        val stale = quiet && owner != null && owner != scheduledAt
+        AlarmProcessStart.markBackground(if (stale) null else alarmId, scheduledAt)
+        val placeholder = when {
+            stale -> alarmId?.let { shown[it] } ?: notifier.quiet("Báo thức")
+            quiet -> notifier.quiet("Báo thức")
+            else -> notifier.ringing(
                 alarmId = alarmId ?: "pending",
                 scheduledAt = scheduledAt,
                 label = "Báo thức",
@@ -60,7 +67,10 @@ class AlarmRingService : Service() {
                 silent = true,
             )
         }
-        if (!enterForeground(alarmId ?: "pending", placeholder)) {
+        val foreground = enterForeground(alarmId ?: "pending", placeholder)
+        // The newer ring's job keeps the service alive and stops it when it ends.
+        if (stale) return START_NOT_STICKY
+        if (!foreground) {
             if (alarmId != null && scheduledAt > 0L) {
                 scope.launch {
                     when (action) {
@@ -113,6 +123,10 @@ class AlarmRingService : Service() {
             } finally {
                 if (jobs[alarmId] === coroutineContext[Job]) {
                     jobs.remove(alarmId)
+                    if (owners[alarmId] == scheduledAt) {
+                        owners.remove(alarmId)
+                        shown.remove(alarmId)
+                    }
                 }
                 if (jobs.isEmpty()) {
                     releaseWakeLock()
@@ -122,6 +136,7 @@ class AlarmRingService : Service() {
             }
         }
         jobs[alarmId] = job
+        if (!quiet) owners[alarmId] = scheduledAt
         previous?.cancel()
         job.start()
         return START_NOT_STICKY
@@ -155,6 +170,7 @@ class AlarmRingService : Service() {
             notifier.postFallback(alarmId, scheduledAt, started.label, started.clock, started.showLabel)
             return
         }
+        shown[alarmId] = notification
         acquireWakeLock()
         AlarmRingingNow.set(alarmId, scheduledAt)
         play(alarmId)
@@ -192,8 +208,14 @@ class AlarmRingService : Service() {
         if (generations[alarmId] != generation) created.stop()
     }
 
+    /** Test seam: the occurrence whose ringer is playing for [alarmId], or null. */
+    internal fun playingOccurrence(alarmId: String): Long? =
+        owners[alarmId]?.takeIf { ringers.containsKey(alarmId) }
+
     private fun stopRinger(alarmId: String, scheduledAt: Long) {
         AlarmRingingNow.clear(alarmId, scheduledAt)
+        val owner = owners[alarmId]
+        if (owner != null && owner != scheduledAt) return
         generations[alarmId] = (generations[alarmId] ?: 0) + 1
         ringers.remove(alarmId)?.stop()
     }

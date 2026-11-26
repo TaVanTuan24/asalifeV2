@@ -96,6 +96,7 @@ object AlarmActions {
         withUnlockedRoom(context) { container ->
             val origin = Instant.fromEpochMilliseconds(scheduledAt)
             val sessionId = AlarmSessionStateMachine.sessionId(alarmId, origin)
+            if (!ownsSchedules(container, sessionId)) return@withUnlockedRoom
             container.alarmScheduler.cancelSnooze(alarmId)
             container.alarmScheduler.cancelTimeout(alarmId)
             container.claimAlarmReward?.dismiss(sessionId)
@@ -115,6 +116,7 @@ object AlarmActions {
             val origin = Instant.fromEpochMilliseconds(scheduledAt)
             val sessionId = AlarmSessionStateMachine.sessionId(alarmId, origin)
             val now = container.timeEnvironment.snapshot().instant
+            if (!ownsSchedules(container, sessionId)) return@withUnlockedRoom
             container.alarmScheduler.cancelTimeout(alarmId)
             container.claimAlarmReward?.snooze(sessionId, now)
             val session = repository.findSession(sessionId)
@@ -139,10 +141,21 @@ object AlarmActions {
             val origin = Instant.fromEpochMilliseconds(scheduledAt)
             val sessionId = AlarmSessionStateMachine.sessionId(alarmId, origin)
             val now = container.timeEnvironment.snapshot().instant
+            if (!ownsSchedules(container, sessionId)) return@withUnlockedRoom
             container.alarmScheduler.cancelTimeout(alarmId)
             container.claimAlarmReward?.timeout(sessionId, now)
             arm(context, alarmId, container.alarmScheduler, repository)
         }
+    }
+
+    /**
+     * Snooze and timeout alarms are keyed by alarm id. Only a ringing or snoozed
+     * session may cancel them, so a command for an older occurrence leaves the
+     * newer occurrence's schedules alone.
+     */
+    private suspend fun ownsSchedules(container: AppContainer, sessionId: String): Boolean {
+        val phase = container.alarmRepository?.findSession(sessionId)?.phase ?: return false
+        return phase == AlarmPhase.RINGING || phase == AlarmPhase.SNOOZED
     }
 
     private suspend fun <T> withUnlockedRoom(context: Context, block: suspend (AppContainer) -> T): T? {
