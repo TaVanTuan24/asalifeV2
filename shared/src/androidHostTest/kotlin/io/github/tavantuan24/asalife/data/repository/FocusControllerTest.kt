@@ -140,4 +140,17 @@ class FocusControllerTest {
         controller(database).reschedule()
         assertEquals(false to 20 * minute, shown.single())
     }
+
+    @Test
+    fun noSession_refreshAndReschedule_leaveTheNoticeAlone() = runBlocking {
+        val (database, _) = fixture.seededDatabase()
+        val c = controller(database)
+        c.start()
+        fixture.epochMillis += 25 * minute
+        assertNotNull(c.settle())
+        shown.clear()
+        c.refreshNotice()
+        controller(database).reschedule()
+        assertEquals(emptyList(), shown)
+    }
 }

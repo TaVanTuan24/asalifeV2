@@ -8,9 +8,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** The minute tick of a running session: posts the focus notice again with fresh progress. */
+/** The minute tick of a running session: posts the focus notice again with fresh progress; a swipe stops it. */
 class FocusTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AndroidFocusNotice.ACTION_DISMISSED) {
+            AndroidFocusNotice(context.applicationContext).stopTick()
+            return
+        }
         val app = context.applicationContext as? AsaLifeApplication ?: return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {

@@ -60,12 +60,13 @@ class FocusController(
     suspend fun reschedule() = lock.withLock {
         val session = settings.focusSession(profiles.initialize().id)
         if (session?.running == true) scheduler.schedule(FocusPolicy.remaining(session, now())) else scheduler.cancel()
-        showOrClear(session)
+        // No session: leave the notice alone, it may be the done notice.
+        session?.let { notice.show(it, now()) }
     }
 
     /** Posts the notice again with the current progress; the minute tick calls this. */
     suspend fun refreshNotice() = lock.withLock {
-        showOrClear(settings.focusSession(profiles.initialize().id))
+        settings.focusSession(profiles.initialize().id)?.let { notice.show(it, now()) }
     }
 
     /** Non-null when this call finished a session. The reward is claimed for today, at most once. */

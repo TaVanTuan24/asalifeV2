@@ -133,4 +133,15 @@ class FocusAlarmTest {
         assertFalse(FocusDoneReceiver.handle(app))
         assertNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
     }
+
+    @Test
+    fun doneNotice_survivesALateTickAndAReschedule() = runBlocking<Unit> {
+        app.ownedContainer.profileRepository.initialize()
+        fullSession()
+        assertTrue(FocusDoneReceiver.handle(app))
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        focus.refreshNotice()
+        focus.reschedule()
+        assertEquals(FocusDoneReceiver.CHANNEL_ID, assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID)).channelId)
+    }
 }

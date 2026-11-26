@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.focus
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
+import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -85,5 +86,38 @@ class FocusNoticeTest {
         app.getSystemService(NotificationManager::class.java).cancelAll()
         focus.refreshNotice()
         assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun running_timesOutAtTheEnd_pausedDoesNot() = runBlocking<Unit> {
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        app.ownedContainer.profileRepository.initialize()
+        focus.start()
+        assertEquals(FocusPolicy.DURATION_MILLIS, assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID)).timeoutAfter)
+        app.epochMillis += 5 * 60_000L
+        focus.pause()
+        assertEquals(0L, assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID)).timeoutAfter)
+    }
+
+    @Test
+    fun pastTheEnd_tickPostsNothingAndStops() = runBlocking<Unit> {
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        app.ownedContainer.profileRepository.initialize()
+        focus.start()
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        app.epochMillis += 26 * 60_000L
+        focus.refreshNotice()
+        assertNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
+        assertFalse(ticking)
+    }
+
+    @Test
+    fun swipingTheNotice_stopsTheTick() = runBlocking<Unit> {
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        app.ownedContainer.profileRepository.initialize()
+        focus.start()
+        val swipe = assertNotNull(assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID)).deleteIntent)
+        FocusTickReceiver().onReceive(app, shadowOf(swipe).savedIntent)
+        assertFalse(ticking)
     }
 }

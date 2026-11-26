@@ -26,7 +26,8 @@ import io.github.tavantuan24.asalife.platform.FocusNotice
 class AndroidFocusNotice(private val context: Context) : FocusNotice {
     override fun show(session: FocusSession, nowMillis: Long) {
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) {
+        // Past the end the done alarm takes over; a running notice would count below zero.
+        if (!manager.areNotificationsEnabled() || FocusPolicy.done(session, nowMillis)) {
             stopTick()
             return
         }
@@ -56,6 +57,8 @@ class AndroidFocusNotice(private val context: Context) : FocusNotice {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
+            .setDeleteIntent(tickIntent(ACTION_DISMISSED))
+            .apply { if (session.running) setTimeoutAfter(remaining) }
             .build()
         try {
             manager.notify(FocusDoneReceiver.NOTIFICATION_ID, notification)
@@ -86,16 +89,27 @@ class AndroidFocusNotice(private val context: Context) : FocusNotice {
         alarms.setRepeating(AlarmManager.RTC, System.currentTimeMillis() + TICK_MILLIS, TICK_MILLIS, tick(PendingIntent.FLAG_UPDATE_CURRENT) ?: return)
     }
 
-    private fun stopTick() {
+    internal fun stopTick() {
         tick(PendingIntent.FLAG_NO_CREATE)?.let { context.getSystemService(AlarmManager::class.java)?.cancel(it) }
     }
 
     private fun tick(flag: Int): PendingIntent? =
         PendingIntent.getBroadcast(context, TICK_REQUEST_CODE, Intent(context, FocusTickReceiver::class.java), flag or PendingIntent.FLAG_IMMUTABLE)
 
+    /** Swiping the notice away (allowed for ongoing ones on Android 14+) stops the tick from re-posting it. */
+    private fun tickIntent(action: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            DISMISS_REQUEST_CODE,
+            Intent(context, FocusTickReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     companion object {
         const val CHANNEL_ID = "asa_focus_live"
         const val TICK_REQUEST_CODE = 8_302
+        const val DISMISS_REQUEST_CODE = 8_303
+        const val ACTION_DISMISSED = "io.github.tavantuan24.asalife.focus.DISMISSED"
         private const val TICK_MILLIS = 60_000L
 
         /** "18:24"; seconds are floored so it never shows more time than is left. */
