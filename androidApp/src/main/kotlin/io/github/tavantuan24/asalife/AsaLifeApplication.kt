@@ -8,8 +8,10 @@ import androidx.work.WorkManager
 import io.github.tavantuan24.asalife.alarm.AlarmCoordination
 import io.github.tavantuan24.asalife.alarm.AlarmMissAnnouncer
 import io.github.tavantuan24.asalife.alarm.AlarmProcessStart
+import io.github.tavantuan24.asalife.alarm.AsaWakeUpBriefing
 import io.github.tavantuan24.asalife.alarm.deviceUserUnlocked
 import io.github.tavantuan24.asalife.alarm.mirrorDirectBoot
+import io.github.tavantuan24.asalife.alarm.observeAsaWakeUpInputs
 import io.github.tavantuan24.asalife.alarm.reconcileHoldingLock
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.backup.RestoreMarker
@@ -27,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
     val floatingAsaHub: FloatingAsaHub = FloatingAsaHub()
+    internal val asaWakeUpBriefing by lazy { AsaWakeUpBriefing(this) }
     private var owned: AndroidAppContainer? = null
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -87,6 +90,7 @@ open class AsaLifeApplication : Application() {
             val scheduleNow = container.scheduleNow ?: return@launch
             runCatching { reminders.observeRules().collect { runCatching { scheduleNow.refresh() } } }
         }
+        appScope.launch { asaWakeUpBriefing.observeAsaWakeUpInputs(container) }
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }

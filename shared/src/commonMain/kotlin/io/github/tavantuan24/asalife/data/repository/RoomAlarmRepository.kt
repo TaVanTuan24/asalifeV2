@@ -21,6 +21,7 @@ import io.github.tavantuan24.asalife.domain.alarm.MissedAlarmDetector
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
 import io.github.tavantuan24.asalife.domain.model.Alarm
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
@@ -77,6 +78,8 @@ class RoomAlarmRepository(
         }
         if (existing != null && existing.userId != profile.id) return@inImmediate SaveAlarmResult.Invalid
         val label = draft.label.trim().ifEmpty { AlarmLimits.DEFAULT_LABEL }.take(40)
+        val wakeUp = draft.asaWakeUp
+        val weatherCity = wakeUp.weatherCity.trim().take(AsaWakeUp.MAX_CITY_LENGTH)
         val editedAt = if (
             existing == null ||
             existing.hour != draft.hour ||
@@ -103,6 +106,8 @@ class RoomAlarmRepository(
                     createdOrEditedAt = editedAt,
                     scheduledTriggerAt = null,
                     dismissChallenge = draft.dismissChallenge,
+                    asaWakeUp = wakeUp.enabled,
+                    weatherCity = weatherCity,
                 ),
             )
         } else {
@@ -118,6 +123,7 @@ class RoomAlarmRepository(
                 scheduledTriggerAt = existing.scheduledTriggerAt,
                 dismissChallenge = draft.dismissChallenge,
             )
+            database.alarmDao().updateAsaWakeUp(id, wakeUp.enabled, weatherCity)
         }
         val saved = database.alarmDao().find(id) ?: return@inImmediate SaveAlarmResult.Invalid
         SaveAlarmResult.Saved(saved.toDomain())
@@ -608,6 +614,7 @@ private fun AlarmEntity.toDomain(): Alarm = Alarm(
     createdOrEditedAt = Instant.fromEpochMilliseconds(createdOrEditedAt),
     scheduledTriggerAt = scheduledTriggerAt?.let(Instant::fromEpochMilliseconds),
     dismissChallenge = dismissChallenge,
+    asaWakeUp = AsaWakeUp(asaWakeUp, weatherCity),
 )
 
 private fun AlarmSessionEntity.toDomain(): AlarmSession = AlarmSession(

@@ -27,6 +27,7 @@ data class DirectBootAlarm(
     val snoozeOriginEpochMillis: Long?,
     val snoozeCount: Int,
     val dismissChallenge: Boolean = false,
+    val asaWakeUp: Boolean = false,
 )
 
 data class DirectBootEvent(
@@ -66,6 +67,7 @@ data class DirectBootSchedule(
                         snoozeOriginEpochMillis = snooze?.scheduledAt?.toEpochMilliseconds(),
                         snoozeCount = snooze?.snoozeCount ?: 0,
                         dismissChallenge = alarm.dismissChallenge,
+                        asaWakeUp = alarm.asaWakeUp.enabled,
                     )
                 },
                 events = emptyList(),
@@ -111,6 +113,8 @@ object DirectBootCodec {
             append(alarm.snoozeCount)
             append('|')
             append(if (alarm.dismissChallenge) "1" else "0")
+            append('|')
+            append(if (alarm.asaWakeUp) "1" else "0")
             append('\n')
         }
         schedule.events.forEach { event ->
@@ -163,6 +167,7 @@ object DirectBootCodec {
             snoozeCount = parts[12].toInt(),
             // Rows written before the challenge existed have 13 fields.
             dismissChallenge = parts.getOrNull(13) == "1",
+            asaWakeUp = parts.getOrNull(14) == "1",
         )
     }
 

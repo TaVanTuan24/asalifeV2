@@ -8,6 +8,7 @@ import android.os.Looper
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.time.Duration
@@ -74,6 +75,31 @@ class AlarmRingServiceTest {
         pumpMainUntil { phase(app, id, second) == AlarmPhase.DISMISSED && service.playingOccurrence(id) == null }
         assertNull(AlarmRingingNow.current())
         assertTrue(timeouts(app, id).isEmpty())
+        controller.destroy()
+    }
+
+    @Test
+    fun repeatedFireDuringAsaRing_keepsTheCurrentRingingSession() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        val draft = AlarmDraft(hour = 7, minute = 0, weekdays = 127, asaWakeUp = AsaWakeUp(enabled = true))
+        val alarm = (app.ownedContainer.alarmRepository.upsert(draft) as SaveAlarmResult.Saved).alarm
+        val at = app.epochMillis + 60 * 60 * 1000L
+        val fire = command(app, AlarmIntents.ACTION_FIRE, alarm.id, at)
+        val controller = Robolectric.buildService(AlarmRingService::class.java, fire).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(alarm.id) == at }
+
+        val notification = shadowOf(service).lastForegroundNotification
+        service.onStartCommand(fire, 0, 2)
+        settle()
+        assertTrue(shadowOf(service).lastForegroundNotification === notification)
+        assertEquals(at, service.playingOccurrence(alarm.id))
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, alarm.id, at), 0, 3)
+        pumpMainUntil { phase(app, alarm.id, at) == AlarmPhase.DISMISSED }
+        assertNull(service.playingOccurrence(alarm.id))
         controller.destroy()
     }
 

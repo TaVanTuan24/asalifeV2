@@ -9,6 +9,7 @@ import io.github.tavantuan24.asalife.domain.alarm.formatClock
 import io.github.tavantuan24.asalife.domain.alarm.formatNextTrigger
 import io.github.tavantuan24.asalife.domain.model.Alarm
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
@@ -136,6 +137,7 @@ class AlarmsViewModel(
             baselineLabel = draft.label,
             baselineMask = draft.weekdays,
             baselineChallenge = false,
+            baselineAsaWakeUp = draft.asaWakeUp,
             deleteConfirmationOpen = false,
             discardConfirmationOpen = false,
         )
@@ -146,7 +148,16 @@ class AlarmsViewModel(
         if (busy()) return
         val alarm = loaded.firstOrNull { it.id == id } ?: return
         val input = AlarmTimeInput(alarm.hour.toString().padStart(2, '0'), alarm.minute.toString().padStart(2, '0'))
-        val draft = AlarmDraft(alarm.id, alarm.label, alarm.hour, alarm.minute, alarm.weekdays, alarm.enabled, alarm.dismissChallenge)
+        val draft = AlarmDraft(
+            id = alarm.id,
+            label = alarm.label,
+            hour = alarm.hour,
+            minute = alarm.minute,
+            weekdays = alarm.weekdays,
+            enabled = alarm.enabled,
+            dismissChallenge = alarm.dismissChallenge,
+            asaWakeUp = alarm.asaWakeUp,
+        )
         _state.value = _state.value.copy(
             page = AlarmPage.EDIT,
             draft = draft,
@@ -160,6 +171,7 @@ class AlarmsViewModel(
             baselineLabel = draft.label,
             baselineMask = draft.weekdays,
             baselineChallenge = draft.dismissChallenge,
+            baselineAsaWakeUp = draft.asaWakeUp,
         )
         persist()
     }
@@ -358,7 +370,8 @@ class AlarmsViewModel(
             state.timeInput.minuteText == input.minuteText &&
             state.draft.label == draft.label &&
             state.draft.weekdays == draft.weekdays &&
-            state.draft.dismissChallenge == draft.dismissChallenge
+            state.draft.dismissChallenge == draft.dismissChallenge &&
+            state.draft.asaWakeUp == draft.asaWakeUp
     }
 
     private fun settle(
@@ -449,7 +462,8 @@ class AlarmsViewModel(
             state.timeInput.minuteText != state.baselineMinute ||
             state.draft.label != state.baselineLabel ||
             state.draft.weekdays != state.baselineMask ||
-            state.draft.dismissChallenge != state.baselineChallenge
+            state.draft.dismissChallenge != state.baselineChallenge ||
+            state.draft.asaWakeUp != state.baselineAsaWakeUp
 
     private fun reconcile() {
         val state = _state.value
@@ -520,6 +534,10 @@ class AlarmsViewModel(
             weekdays = savedStateHandle.get<Int>(KEY_MASK) ?: 0,
             enabled = savedStateHandle.get<Boolean>(KEY_ENABLED) ?: true,
             dismissChallenge = savedStateHandle.get<Boolean>(KEY_CHALLENGE) ?: false,
+            asaWakeUp = AsaWakeUp(
+                enabled = savedStateHandle.get<Boolean>(KEY_WAKE_UP) ?: false,
+                weatherCity = savedStateHandle.get<String>(KEY_WEATHER_CITY).orEmpty(),
+            ),
         )
         val origin = savedStateHandle.get<String>(KEY_ORIGIN)?.let { runCatching { AlarmConsentOrigin.valueOf(it) }.getOrNull() } ?: AlarmConsentOrigin.List
         return AlarmsUiState(
@@ -537,6 +555,10 @@ class AlarmsViewModel(
             baselineLabel = savedStateHandle.get<String>(KEY_BASE_LABEL) ?: draft.label,
             baselineMask = savedStateHandle.get<Int>(KEY_BASE_MASK) ?: draft.weekdays,
             baselineChallenge = savedStateHandle.get<Boolean>(KEY_BASE_CHALLENGE) ?: draft.dismissChallenge,
+            baselineAsaWakeUp = AsaWakeUp(
+                enabled = savedStateHandle.get<Boolean>(KEY_BASE_WAKE_UP) ?: draft.asaWakeUp.enabled,
+                weatherCity = savedStateHandle.get<String>(KEY_BASE_WEATHER_CITY) ?: draft.asaWakeUp.weatherCity,
+            ),
             supported = true,
         )
     }
@@ -560,6 +582,10 @@ class AlarmsViewModel(
         savedStateHandle[KEY_BASE_MASK] = state.baselineMask
         savedStateHandle[KEY_CHALLENGE] = state.draft.dismissChallenge
         savedStateHandle[KEY_BASE_CHALLENGE] = state.baselineChallenge
+        savedStateHandle[KEY_WAKE_UP] = state.draft.asaWakeUp.enabled
+        savedStateHandle[KEY_WEATHER_CITY] = state.draft.asaWakeUp.weatherCity
+        savedStateHandle[KEY_BASE_WAKE_UP] = state.baselineAsaWakeUp.enabled
+        savedStateHandle[KEY_BASE_WEATHER_CITY] = state.baselineAsaWakeUp.weatherCity
     }
 
     internal companion object {
@@ -585,5 +611,9 @@ class AlarmsViewModel(
         private const val KEY_BASE_MASK = "wp4.alarm.baseMask"
         private const val KEY_CHALLENGE = "alarm.challenge"
         private const val KEY_BASE_CHALLENGE = "alarm.baseChallenge"
+        private const val KEY_WAKE_UP = "alarm.asaWakeUp"
+        private const val KEY_WEATHER_CITY = "alarm.weatherCity"
+        private const val KEY_BASE_WAKE_UP = "alarm.baseAsaWakeUp"
+        private const val KEY_BASE_WEATHER_CITY = "alarm.baseWeatherCity"
     }
 }

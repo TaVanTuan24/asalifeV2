@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -54,7 +55,8 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         NudgeStateEntity::class,
         ScheduleRuleEntity::class,
     ],
-    version = 21,
+    version = 22,
+    autoMigrations = [AutoMigration(from = 21, to = 22)],
     exportSchema = true,
 )
 @ConstructedBy(AsaDatabaseConstructor::class)

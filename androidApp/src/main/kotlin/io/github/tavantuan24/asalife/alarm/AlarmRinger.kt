@@ -14,13 +14,21 @@ import io.github.tavantuan24.asalife.domain.alarm.AlarmAudioSource
 import io.github.tavantuan24.asalife.domain.alarm.selectAlarmAudio
 import io.github.tavantuan24.asalife.resources.Res
 import java.io.File
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 class AlarmRinger(context: Context) {
     private val app = context.applicationContext
     private val players = mutableListOf<MediaPlayer>()
+    private var ringtonePlayer: MediaPlayer? = null
+    private var stopped = false
     private var vibrator: Vibrator? = null
 
     /**
@@ -33,8 +41,8 @@ class AlarmRinger(context: Context) {
     }
 
     @OptIn(ExperimentalResourceApi::class)
-    suspend fun start(): AlarmAudioSource {
-        val chime = runCatching { cache("alarm_chime_loop_16s.ogg") }.getOrNull()
+    suspend fun start(usePlaceholder: Boolean = true): AlarmAudioSource {
+        val chime = cachedAudio("alarm_chime_loop_16s.ogg")
         val ringtone = runCatching { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) }.getOrNull()
         val choice = selectAlarmAudio(chime != null && chime.length() > 0L, ringtone != null)
         return try {
@@ -43,7 +51,7 @@ class AlarmRinger(context: Context) {
                     if (!playFile(chime!!, loop = true)) {
                         if (playRingtone()) AlarmAudioSource.SYSTEM_RINGTONE else visual()
                     } else {
-                        runCatching { cache("voice_wakeup_greeting.ogg") }.getOrNull()?.let { voice ->
+                        if (usePlaceholder) cachedAudio("voice_wakeup_greeting.ogg")?.let { voice ->
                             playFile(voice, loop = false)
                         }
                         AlarmAudioSource.BUNDLED
@@ -52,20 +60,82 @@ class AlarmRinger(context: Context) {
                 AlarmAudioSource.SYSTEM_RINGTONE -> if (playRingtone()) AlarmAudioSource.SYSTEM_RINGTONE else visual()
                 AlarmAudioSource.VIBRATE_AND_SHOW -> visual()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: RuntimeException) {
             visual()
         }
     }
 
     fun stop() {
-        val snapshot = synchronized(players) { players.toList().also { players.clear() } }
-        snapshot.forEach { player ->
-            runCatching {
-                if (player.isPlaying) player.stop()
+        val snapshot = synchronized(players) {
+            stopped = true
+            ringtonePlayer = null
+            players.toList().also { players.clear() }
+        }
+        snapshot.forEach { runCatching { it.release() } }
+        runCatching { vibrator?.cancel() }
+    }
+
+    suspend fun speak(clips: List<File>) {
+        for (clip in clips) {
+            val player = MediaPlayer()
+            val registered = synchronized(players) { !stopped && players.add(player) }
+            if (!registered) {
                 player.release()
+                return
+            }
+            try {
+                player.setAudioAttributes(alarmAttributes(AudioAttributes.CONTENT_TYPE_SPEECH))
+                player.setDataSource(clip.absolutePath)
+                val prepared = withTimeoutOrNull(2_000) {
+                    suspendCancellableCoroutine { continuation ->
+                        player.setOnPreparedListener {
+                            if (continuation.isActive) continuation.resume(true)
+                        }
+                        player.setOnErrorListener { _, _, _ ->
+                            if (continuation.isActive) continuation.resume(false)
+                            true
+                        }
+                        player.prepareAsync()
+                    }
+                } == true
+                if (prepared) {
+                    withTimeoutOrNull(player.duration.coerceAtLeast(0) + 3_000L) {
+                        suspendCancellableCoroutine<Unit> { continuation ->
+                            player.setOnCompletionListener {
+                                if (continuation.isActive) continuation.resume(Unit)
+                            }
+                            player.setOnErrorListener { _, _, _ ->
+                                if (continuation.isActive) continuation.resume(Unit)
+                                true
+                            }
+                            player.start()
+                            setRingtoneVolume(0.25f)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Failure in one clip must leave the ringtone and the other clips available.
+            } finally {
+                if (synchronized(players) { players.remove(player) }) runCatching { player.release() }
+                setRingtoneVolume(1f)
             }
         }
-        runCatching { vibrator?.cancel() }
+    }
+
+    private fun setRingtoneVolume(gain: Float) {
+        synchronized(players) { runCatching { ringtonePlayer?.setVolume(gain, gain) } }
+    }
+
+    private suspend fun cachedAudio(name: String): File? = try {
+        cache(name)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     @OptIn(ExperimentalResourceApi::class)
@@ -96,36 +166,40 @@ class AlarmRinger(context: Context) {
         return findAsset(app.assets, name, "")
     }
 
-    private suspend fun playFile(file: File, loop: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val player = MediaPlayer()
-        synchronized(players) { players += player }
-        try {
-            player.setAudioAttributes(alarmAttributes())
-            player.setDataSource(file.absolutePath)
-            player.isLooping = loop
-            player.prepare()
-            player.start()
-            true
-        } catch (_: RuntimeException) {
-            false
-        }
+    private suspend fun playFile(file: File, loop: Boolean): Boolean =
+        playRingtoneAudio(loop) { it.setDataSource(file.absolutePath) }
+
+    private suspend fun playRingtone(): Boolean {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return false
+        return playRingtoneAudio(loop = true) { it.setDataSource(app, uri) }
     }
 
-    private suspend fun playRingtone(): Boolean = withContext(Dispatchers.IO) {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return@withContext false
-        val player = MediaPlayer()
-        synchronized(players) { players += player }
-        try {
-            player.setAudioAttributes(alarmAttributes())
-            player.setDataSource(app, uri)
-            player.isLooping = true
-            player.prepare()
-            player.start()
-            true
-        } catch (_: RuntimeException) {
-            false
+    private suspend fun playRingtoneAudio(loop: Boolean, source: (MediaPlayer) -> Unit): Boolean =
+        withContext(Dispatchers.IO) {
+            val player = MediaPlayer()
+            var playing = false
+            try {
+                player.setAudioAttributes(alarmAttributes())
+                source(player)
+                player.isLooping = loop
+                player.prepare()
+                currentCoroutineContext().ensureActive()
+                synchronized(players) {
+                    if (stopped) return@withContext false
+                    player.start()
+                    players += player
+                    if (loop) ringtonePlayer = player
+                    playing = true
+                }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                if (!playing) runCatching { player.release() }
+            }
         }
-    }
 
     private fun visual(): AlarmAudioSource {
         vibrate()
@@ -143,9 +217,9 @@ class AlarmRinger(context: Context) {
         runCatching { vibrator?.vibrate(effect) }
     }
 
-    private fun alarmAttributes(): AudioAttributes = AudioAttributes.Builder()
+    private fun alarmAttributes(contentType: Int = AudioAttributes.CONTENT_TYPE_SONIFICATION): AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .setContentType(contentType)
         .build()
 }
 

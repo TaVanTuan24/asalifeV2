@@ -24,11 +24,16 @@ import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.feature.schedule.talkBackEnabled
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.feature.settings.ToggleRow
 import io.github.tavantuan24.asalife.resources.alarm_challenge_help
 import io.github.tavantuan24.asalife.resources.alarm_challenge_label
+import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_help
+import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_label
+import io.github.tavantuan24.asalife.resources.alarm_weather_city_help
+import io.github.tavantuan24.asalife.resources.alarm_weather_city_label
 import io.github.tavantuan24.asalife.resources.alarms_label
 import io.github.tavantuan24.asalife.resources.wp4_delete_alarm
 import io.github.tavantuan24.asalife.resources.wp4_edit_alarm
@@ -131,6 +136,29 @@ fun AlarmEditScreen(
                         stringResource(Res.string.alarm_challenge_help),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ToggleRow(Res.string.alarm_asa_wake_up_label, draft.asaWakeUp.enabled, "alarm_asa_wake_up") {
+                    if (!busy) onChange(draft.copy(asaWakeUp = draft.asaWakeUp.copy(enabled = it)))
+                }
+                Text(
+                    stringResource(Res.string.alarm_asa_wake_up_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (draft.asaWakeUp.enabled) {
+                    OutlinedTextField(
+                        value = draft.asaWakeUp.weatherCity,
+                        onValueChange = {
+                            onChange(draft.copy(asaWakeUp = draft.asaWakeUp.copy(
+                                weatherCity = it.take(AsaWakeUp.MAX_CITY_LENGTH),
+                            )))
+                        },
+                        label = { Text(stringResource(Res.string.alarm_weather_city_label)) },
+                        supportingText = { Text(stringResource(Res.string.alarm_weather_city_help)) },
+                        singleLine = true,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("alarm_weather_city"),
                     )
                 }
                 state.message?.let { code ->

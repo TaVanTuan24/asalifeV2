@@ -47,6 +47,7 @@ class AndroidAlarmScheduler(
     override suspend fun cancelFireOnly(alarmId: String) {
         existingFire(alarmId, snooze = false)?.let { alarmManager.cancel(it) }
         cancelTimeout(alarmId)
+        AsaWakeUpWorker.cancel(context, alarmId)
     }
 
     override suspend fun cancelTimeout(alarmId: String) {
@@ -95,7 +96,13 @@ class AndroidAlarmScheduler(
             zone = snapshot.zone,
         ) ?: return ScheduleResult.Failure("no upcoming trigger")
         val whenMillis = trigger.toEpochMilliseconds()
-        return place(rule.id, whenMillis, snooze = false, originMillis = whenMillis)
+        val result = place(rule.id, whenMillis, snooze = false, originMillis = whenMillis)
+        if (result is ScheduleResult.Success && rule.asaWakeUp) {
+            AsaWakeUpWorker.schedule(context, rule.id, whenMillis, snapshot.instant.toEpochMilliseconds())
+        } else {
+            AsaWakeUpWorker.cancel(context, rule.id)
+        }
+        return result
     }
 
     override suspend fun scheduleSnooze(

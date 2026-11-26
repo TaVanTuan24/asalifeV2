@@ -35,3 +35,10 @@ The pinned file list, checksums, and license notes live in
 `androidApp/src/main/assets/ami/pack_manifest.json`. The pack itself is not
 inside the APK. Settings explains the fallback to the system voice. See
 `docs/ami-offline-voice.md`.
+
+## Open-Meteo
+
+AsaLife uses [Open-Meteo](https://open-meteo.com/) for optional alarm forecasts.
+The app turns daily forecast values into a spoken summary. Forecast data are
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The public API endpoints are subject to the [non-commercial terms](https://open-meteo.com/en/terms).

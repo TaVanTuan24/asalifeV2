@@ -6,15 +6,20 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -52,11 +57,12 @@ class AlarmRingService : Service() {
             action == AlarmIntents.ACTION_SNOOZE ||
             action == AlarmIntents.ACTION_TIMEOUT
         val owner = alarmId?.let { owners[it] }
+        if (!quiet && alarmId != null && owner == scheduledAt && jobs.containsKey(alarmId)) return START_NOT_STICKY
         // Stop/snooze/timeout for an older occurrence must not touch the newer ring's job, audio or schedules.
         val stale = quiet && owner != null && owner != scheduledAt
         AlarmProcessStart.markBackground(if (stale) null else alarmId, scheduledAt)
         val placeholder = when {
-            stale -> alarmId?.let { shown[it] } ?: notifier.quiet("Báo thức")
+            stale -> shown[alarmId] ?: notifier.quiet("Báo thức")
             quiet -> notifier.quiet("Báo thức")
             else -> notifier.ringing(
                 alarmId = alarmId ?: "pending",
@@ -173,9 +179,38 @@ class AlarmRingService : Service() {
         shown[alarmId] = notification
         acquireWakeLock()
         AlarmRingingNow.set(alarmId, scheduledAt)
-        play(alarmId)
-        if (started.waitMillis > 0L) delay(started.waitMillis)
-        stopRinger(alarmId, scheduledAt)
+        try {
+            coroutineScope {
+                val ringer = play(alarmId, usePlaceholder = !started.asaWakeUp)
+                val speech = if (started.asaWakeUp) launch {
+                    delay(2_000)
+                    try {
+                        val app = applicationContext as? AsaLifeApplication ?: return@launch
+                        val briefing = app.asaWakeUpBriefing
+                        val snoozed = resume || started.snoozeCount > 0
+                        val sections = if (!snoozed && deviceUserUnlocked()) async {
+                            try {
+                                withTimeoutOrNull(1_500) { briefing.sections(app.appContainer, alarmId) }.orEmpty()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        } else null
+                        briefing.greeting(snoozed)?.let { ringer.speak(listOf(it)) }
+                        ringer.speak(sections?.await().orEmpty())
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The alarm keeps ringing if speech is unavailable.
+                    }
+                } else null
+                if (started.waitMillis > 0L) delay(started.waitMillis)
+                speech?.cancel()
+            }
+        } finally {
+            stopRinger(alarmId, scheduledAt)
+        }
         finishTimeout(alarmId, scheduledAt)
     }
 
@@ -198,14 +233,15 @@ class AlarmRingService : Service() {
         notifier.cancel(alarmId)
     }
 
-    private suspend fun play(alarmId: String) {
+    private suspend fun play(alarmId: String, usePlaceholder: Boolean): AlarmRinger {
         val generation = (generations[alarmId] ?: 0) + 1
         generations[alarmId] = generation
         ringers.remove(alarmId)?.stop()
         val created = AlarmRinger(this)
         ringers[alarmId] = created
-        created.start()
+        created.start(usePlaceholder)
         if (generations[alarmId] != generation) created.stop()
+        return created
     }
 
     /** Test seam: the occurrence whose ringer is playing for [alarmId], or null. */

@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.data.repository
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.domain.alarm.AlarmLimits
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -82,6 +83,24 @@ class AlarmRepositoryTest {
         }
         assertEquals(SaveAlarmResult.LimitReached, again.upsert(AlarmDraft(id = "eleventh", label = "nope", hour = 11, minute = 0)))
         assertEquals(AlarmLimits.MAX_ALARMS, again.count())
+    }
+
+    @Test
+    fun asaWakeUp_isOptInPerAlarm_andSettingsSurviveReopen() = runBlocking {
+        val (database, _) = fixture.seededDatabase()
+        val repository = RoomAlarmRepository(database, fixture.time)
+        val withVoice = AsaWakeUp(enabled = true, weatherCity = "Đà Nẵng")
+        val wake = assertIs<SaveAlarmResult.Saved>(repository.upsert(AlarmDraft(asaWakeUp = withVoice))).alarm
+        val ordinary = assertIs<SaveAlarmResult.Saved>(repository.upsert(AlarmDraft(hour = 8))).alarm
+        repository.setEnabled(wake.id, false)
+        repository.setEnabled(wake.id, true)
+        database.close()
+
+        val reopened = RoomAlarmRepository(fixture.open(), fixture.time)
+        assertEquals(withVoice, reopened.find(wake.id)?.asaWakeUp)
+        assertEquals(AsaWakeUp(), reopened.find(ordinary.id)?.asaWakeUp)
+        reopened.upsert(AlarmDraft(id = wake.id, asaWakeUp = withVoice.copy(enabled = false)))
+        assertEquals(withVoice.copy(enabled = false), reopened.find(wake.id)?.asaWakeUp)
     }
 
     @Test

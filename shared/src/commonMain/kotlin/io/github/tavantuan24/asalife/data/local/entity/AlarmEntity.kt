@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -32,6 +33,10 @@ data class AlarmEntity(
     val createdAt: Long,
     val createdOrEditedAt: Long,
     val scheduledTriggerAt: Long?,
-    @androidx.room.ColumnInfo(defaultValue = "0")
+    @ColumnInfo(defaultValue = "0")
     val dismissChallenge: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val asaWakeUp: Boolean = false,
+    @ColumnInfo(defaultValue = "''")
+    val weatherCity: String = "",
 )

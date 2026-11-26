@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 
 data class AlarmRowUi(
@@ -46,6 +47,7 @@ data class AlarmsUiState(
     val baselineLabel: String = "",
     val baselineMask: Int = 0,
     val baselineChallenge: Boolean = false,
+    val baselineAsaWakeUp: AsaWakeUp = AsaWakeUp(),
 )
 
 enum class AlarmConsentOrigin { List, Editor }
