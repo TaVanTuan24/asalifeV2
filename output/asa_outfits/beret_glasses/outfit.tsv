@@ -1,0 +1,3 @@
+# beret_glasses: written by _tools/make_outfits.py; run 'Asa Outfit / 2 Apply outfit step' until DONE, saving between runs
+overlay	31_glasses	31_glasses.png	502	Face Warp	07_face_neck	8	5
+overlay	32_beret	32_beret.png	505	Face Rotation	17_ribbon	8	5

@@ -1,0 +1,16 @@
+Task: edit the attached image (palm_in.png, 720x1080) with your image generation tool and save the result as palm_v1.png in the current working directory. Do not create or modify any other file.
+
+The image is a 4x close-up of an anime girl's left hand (on the screen-right side of the character) on a flat light-green background. A navy sleeve with sakura flowers comes down from the top. Her open hand comes out of the sleeve end with the palm facing the viewer, as in a friendly wave. Behind the hand hangs the wide lower part of the sleeve.
+
+Generate ONE image in edit mode, portrait 2:3, 1024x1536, with the same framing as the input (scale uniformly, no crop, no shift).
+
+Repaint ONLY the hand. An art reviewer said the fingers spread into a rigid fan and the wrist looks pinched. Make it a relaxed, graceful open hand:
+- Palm still facing the viewer, fingers pointing down and slightly outward, as now.
+- Fingers relaxed and gently curved, not splayed: the index and middle fingers close together, the ring and little fingers a little closer to them than now (their tips about 4-6 pixels closer in the original scale), the little finger shorter by about 4-5 pixels.
+- The thumb comes out to the side with a softly rounded web between thumb and index finger.
+- The wrist is as wide as now and flows smoothly into the palm, with no pinch, and continues up under the sleeve end.
+- Keep the same overall hand size, the same position of the wrist under the sleeve, the same skin tone, thin warm-brown line art and soft anime shading. A slender, delicate girl's hand with natural knuckle lines; no claws, no extra fingers.
+
+Keep everything else unchanged in shape, position and colour: the sleeve, the hanging sleeve behind the hand, and the flat background #B4E6B4.
+
+When done, copy the generated image from where your tool saved it to ./palm_v1.png and reply with the path and the image size.
