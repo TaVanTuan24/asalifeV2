@@ -39,4 +39,15 @@
     <string name="widget_hello_night">Khuya rồi, ngủ ngon nha.</string>
     <string name="widget_left">%1$s Còn %2$d việc nhỏ nữa thôi nè.</string>
     <string name="widget_all_done">%1$s Xong cả %2$d việc rồi, giỏi lắm!</string>
+    <string name="morning_hello_morning">Chào buổi sáng!</string>
+    <string name="morning_hello_afternoon">Chiều vui nha!</string>
+    <string name="morning_hello_evening">Tối rồi nè!</string>
+    <string name="morning_paid">Dậy đúng giờ rồi, +%1$d xu nè.</string>
+    <string name="morning_tasks_block">Hôm nay mình có %1$d việc nhỏ, lịch đầu tiên lúc %2$s.</string>
+    <string name="morning_tasks">Hôm nay mình có %1$d việc nhỏ.</string>
+    <string name="morning_block">Lịch đầu tiên hôm nay lúc %1$s.</string>
+    <string name="morning_chip_tasks">Việc nhỏ %1$d/%2$d</string>
+    <string name="morning_chip_block">Lịch %1$s</string>
+    <string name="morning_unlock">Mở khóa để bắt đầu</string>
+    <string name="morning_later">Để sau</string>
 </resources>
