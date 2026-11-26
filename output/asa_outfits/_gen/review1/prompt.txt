@@ -1,0 +1,28 @@
+You are an expert anime character artist and Live2D rigger. Review the attached renders of a Live2D model, "Asa", wearing a yukata. Be concrete and critical. Do not create, edit or save any file, and do not generate images: reply in text only.
+
+Attached images:
+1. 1_neutral.png: the full neutral pose, 864x1152 canvas, in canvas pixels.
+   - Head top y~0, chin y~180, shoulders y~200.
+   - Pink obi from y 352 to 436.
+   - Robe hem y~1058, soles y~1135.
+   - Hands hang beside the hips at y~500-600.
+2. 2_idle02_fanning.png: eight frames of the idle motion in which she raises the uchiwa fan in her screen-left hand and fans herself.
+3. 3_open_palm_wrist.png: close-up of the screen-right forearm in the open-palm (waving) pose.
+4. 4_fan_raised.png: the screen-left arm fully raised with the fan.
+
+Rig limits you must respect:
+- The forearm can only fold outward and up (ParamElbowR 0..1; 1 = forearm raised beside the shoulder).
+- The upper arm swings a little (ParamArmR about -0.3..0.3; negative = closer to the body).
+- The wrist bends +-0.4.
+- The hands cannot come in front of the body.
+
+The user's complaints:
+- (a) the wrists look broken;
+- (b) in the fanning idle the hand holding the fan looks sharply bent and unnatural;
+- (c) the body proportions look off: the torso looks short and the legs far too long.
+
+Answer in English, as numbered sections (a), (b), (c), then (d) for anything else you notice that would make the yukata look stiff or unnatural. For each item give:
+- what exactly is wrong, pointing to coordinates where you can;
+- the concrete fix with numbers. For (c), say where the obi top and bottom should sit in canvas y and how tall an ohashori fold below the obi should be. For (b), give the ParamElbowR, ParamArmR and ParamWristR ranges and timing for a natural fanning gesture within the limits above.
+
+Keep the whole answer under 450 words.

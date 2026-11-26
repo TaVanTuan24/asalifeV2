@@ -1,0 +1,11 @@
+**(a) Broken wrists.** In image 3, the forearm ends in a square cut around close-up x≈155–203, y≈242–262. The palm starts on a diagonal, leaving a notch on the screen-left edge and a step on the right. Repaint the forearm and hand to share a continuous silhouette through the joint. Center the wrist pivot near (185, 254) in this crop, overlap the meshes by 10–14 px, and taper the last 20 px of forearm into the wrist. Blend the skin shading across the overlap. Keep the open-palm pose within ±0.15 wrist bend while checking both edges at the full ±0.4 limits.
+
+**(b) Fan grip and motion.** In image 4, the hand turns abruptly at the cuff around close-up (137, 201), and the fingertips look laid against the handle. Redraw the grip with the thumb opposing the curled index and middle fingers. Anchor the handle between them and keep the forearm-to-hand centerlines within about 15° at the raised pose. For a 3.0 s idle:
+
+- **0.00–0.60 s:** Ease `ParamElbowR` from 0 to 0.78 and `ParamArmR` from 0 to +0.12. Keep `ParamWristR` near 0.
+- **0.60–2.40 s:** Do three 0.60 s strokes. Oscillate the elbow from 0.78 to 0.92, the upper arm from +0.08 to +0.15, and the wrist from −0.12 to +0.12 around the grip’s neutral alignment. Let the wrist follow the elbow by 60–80 ms and ease through each reversal.
+- **2.40–3.00 s:** Ease all three back to 0. Keep the hand beside the shoulder and the fan outside the torso silhouette throughout.
+
+**(c) Short torso, long lower silhouette.** The obi starts at y≈352, only 152 px below the shoulders. Its lower edge at y≈436 gives way immediately to 622 px of uninterrupted robe. Set the obi top at **y≈390** and bottom at **y≈474**. Add a **30–35 px ohashori**, ending at y≈504–509, with a slightly uneven folded edge and a shallow contact shadow. Keep the hem near y≈1058. This gives the torso 38 px more room and moves the start of the uninterrupted skirt down about 70 px.
+
+**(d) Stiff fabric.** In neutral, the obi flares into sharp corners near (316, 433) and (520, 435). Pull those corners inward 6–10 px and soften the lower edge. In the raised pose, the sleeve bunches into an angular mass below the elbow. Give its lowest point 6–10 px of downward settling after each reversal, lagging the arm by 80–120 ms, and compress the inside elbow folds while keeping the cuff aligned to the forearm.

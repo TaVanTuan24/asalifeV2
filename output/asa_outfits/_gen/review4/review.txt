@@ -1,0 +1,7 @@
+(a) **Raised fist and wrist — fixed.** In the full raised pose and all three raised fan frames, the wrist reads as seated inside the cuff. There’s no visible cut edge or sideways drift between the wrist and sleeve opening.
+
+(b) **Tamoto hems — fixed.** In neutral, the fan-side outer corner sits slightly higher and rounds off more softly. The difference reads as natural variation in the drape.
+
+(c) **Waving hand wrist — fixed.** The thumb-side contour flows into the cuff in the raised wave frames. The wrist no longer looks pinched at the opening.
+
+(d) **Other arm issues.** At normal size, the fully raised fan sleeve has a jagged red-orange fringe along its lower outer edge, around **(200–224, 347–375)** on the 864×1152 canvas. **Severity: visible.** Inspect the bent sleeve’s alpha edge at the raised keyform and clean the stray pixels to follow the navy silhouette.

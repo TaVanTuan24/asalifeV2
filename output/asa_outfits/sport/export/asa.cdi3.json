@@ -1,0 +1,297 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "Angle X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "Angle Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "Angle Z"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "Eye L Open"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "EyeL Smile"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "Eye R Open"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "EyeR Smile"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "Eyeball X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "Eyeball Y"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "BrowL Y"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "BrowR Y"
+		},
+		{
+			"Id": "ParamBrowLX",
+			"GroupId": "",
+			"Name": "BrowL X"
+		},
+		{
+			"Id": "ParamBrowRX",
+			"GroupId": "",
+			"Name": "BrowR X"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "BrowL Angle"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "BrowR Angle"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "",
+			"Name": "BrowL Form"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "",
+			"Name": "BrowR Form"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "Mouth Form"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "Mouth Open"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "Cheek"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "Body X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "Body Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "Body Z"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "Breath"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "",
+			"Name": "Hair Move Front"
+		},
+		{
+			"Id": "ParamHairSide",
+			"GroupId": "",
+			"Name": "Hair Move Side"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "",
+			"Name": "Hair Move Back"
+		},
+		{
+			"Id": "ParamRibbon",
+			"GroupId": "",
+			"Name": "ParamRibbon"
+		},
+		{
+			"Id": "ParamSkirt",
+			"GroupId": "",
+			"Name": "ParamSkirt"
+		},
+		{
+			"Id": "ParamArmL",
+			"GroupId": "",
+			"Name": "ParamArmL"
+		},
+		{
+			"Id": "ParamArmR",
+			"GroupId": "",
+			"Name": "ParamArmR"
+		},
+		{
+			"Id": "ParamFlower",
+			"GroupId": "",
+			"Name": "ParamFlower"
+		},
+		{
+			"Id": "ParamAsaRigV2",
+			"GroupId": "",
+			"Name": "ParamAsaRigV2"
+		},
+		{
+			"Id": "ParamElbowL",
+			"GroupId": "",
+			"Name": "ParamElbowL"
+		},
+		{
+			"Id": "ParamWristL",
+			"GroupId": "",
+			"Name": "ParamWristL"
+		},
+		{
+			"Id": "ParamElbowR",
+			"GroupId": "",
+			"Name": "ParamElbowR"
+		},
+		{
+			"Id": "ParamWristR",
+			"GroupId": "",
+			"Name": "ParamWristR"
+		},
+		{
+			"Id": "ParamAsaRigV3",
+			"GroupId": "",
+			"Name": "ParamAsaRigV3"
+		},
+		{
+			"Id": "ParamPalmL",
+			"GroupId": "",
+			"Name": "ParamPalmL"
+		},
+		{
+			"Id": "ParamAsaPalmV4",
+			"GroupId": "",
+			"Name": "ParamAsaPalmV4"
+		},
+		{
+			"Id": "ParamPosture",
+			"GroupId": "",
+			"Name": "Relaxed standing posture"
+		},
+		{
+			"Id": "ParamWeightShift",
+			"GroupId": "",
+			"Name": "ParamWeightShift"
+		},
+		{
+			"Id": "ParamAsaPostureV4",
+			"GroupId": "",
+			"Name": "ParamAsaPostureV4"
+		},
+		{
+			"Id": "ParamAsaCuffV4",
+			"GroupId": "",
+			"Name": "ParamAsaCuffV4"
+		},
+		{
+			"Id": "ParamAsaHingeV5",
+			"GroupId": "",
+			"Name": "ParamAsaHingeV5"
+		},
+		{
+			"Id": "ParamAsaBalance",
+			"GroupId": "",
+			"Name": "Loaded leg and torso counterbalance"
+		},
+		{
+			"Id": "ParamFreeKnee",
+			"GroupId": "",
+			"Name": "ParamFreeKnee"
+		},
+		{
+			"Id": "ParamAsaBalanceV5",
+			"GroupId": "",
+			"Name": "ParamAsaBalanceV5"
+		},
+		{
+			"Id": "ParamAsaTrimV5",
+			"GroupId": "",
+			"Name": "ParamAsaTrimV5"
+		},
+		{
+			"Id": "ParamAsaSleeveV5",
+			"GroupId": "",
+			"Name": "ParamAsaSleeveV5"
+		},
+		{
+			"Id": "ParamAsaPerformanceV6",
+			"GroupId": "",
+			"Name": "ParamAsaPerformanceV6"
+		},
+		{
+			"Id": "ParamAsaSecondaryV7",
+			"GroupId": "",
+			"Name": "ParamAsaSecondaryV7"
+		},
+		{
+			"Id": "ParamHairTip",
+			"GroupId": "",
+			"Name": "ParamHairTip"
+		},
+		{
+			"Id": "ParamAsaHairV8",
+			"GroupId": "",
+			"Name": "ParamAsaHairV8"
+		},
+		{
+			"Id": "ParamHairBackL",
+			"GroupId": "",
+			"Name": "Hair Back L"
+		},
+		{
+			"Id": "ParamHairBackR",
+			"GroupId": "",
+			"Name": "Hair Back R"
+		},
+		{
+			"Id": "ParamHairBackTipL",
+			"GroupId": "",
+			"Name": "Hair Back Tip L"
+		},
+		{
+			"Id": "ParamHairBackTipR",
+			"GroupId": "",
+			"Name": "Hair Back Tip R"
+		}
+	],
+	"ParameterGroups": [],
+	"Parts": []
+}

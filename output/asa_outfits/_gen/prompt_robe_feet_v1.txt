@@ -1,0 +1,24 @@
+Task: edit the attached anime character image (attached image 1, 864x1296, a Live2D model render on a flat light-green background) with your image generation tool, then save the result as a PNG file named robe_feet_v1.png in the current working directory. Do not create or modify any other file.
+
+Generate ONE image in edit mode from the attached image. Portrait 2:3, 1024x1536. Same framing as the input: scale uniformly, no crop, no shift, no zoom. The character must stay exactly where she is.
+
+Repaint ONLY these two areas. Everything else must keep the same shape, size and position: face, hair, the pink hair ribbon and clip, sleeves, hands, the collar, the pink obi sash with its cord, the round fan, and the background.
+
+1) The long navy yukata skirt from just below the pink obi down to the ankles.
+   - Keep the same outer silhouette (within 3 px) and the same hem height.
+   - Keep the indigo navy cotton with pink and white sakura flowers and thin pale-blue flowing-water lines.
+   - Make it look like real soft cotton worn by a person: gentle vertical drape folds; a few diagonal folds pulling from the obi toward the front overlap edge (that edge runs down slightly left of centre); a soft hint of the knees under the fabric with the weight on one leg; a slight inward wrap at the shins.
+   - Use soft shading and highlights in the same soft painterly anime style as her face and hair.
+   - The flowers should bend and foreshorten with the folds instead of lying flat like wallpaper.
+   - Give the hem a slight curve and a thin turned-up edge.
+   - Keep the line weight like the rest of the drawing; do not add thick outlines.
+
+2) The feet under the hem.
+   - Natural slender bare feet with visible ankle bones and toes.
+   - Standing in light natural-wood geta sandals with red velvet hanao straps; the thong goes between the big toe and the second toe.
+   - Front view, same size and position as the current feet, soft anime shading.
+   - No cast shadow on the ground.
+
+Keep the background one flat uniform colour #B4E6B4 with no texture, gradient or shadow.
+
+When the image is generated, copy it from where your tool saved it to ./robe_feet_v1.png and reply with the saved path and the image size.
