@@ -324,6 +324,13 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 - When an item can still be bought and costs more than the balance, the card shows "Còn thiếu N xu" with a thin bar. Owned wearables and decor never show it.
 - At font scale 2.0 the coin stays 20 dp while the number grows; it still reads fine.
 
+**Nunito headings (Cozy Clay type):**
+- Headings, titles, the clock, numbers and buttons (display, headline, title and labelLarge roles) use Nunito Bold/ExtraBold from one variable font (`font/nunito_variable.ttf`, OFL in `files/licenses/nunito`). Body text and small labels stay Be Vietnam Pro. "Dùng phông hệ thống" still switches every role to the system font.
+- Sizes and line heights are unchanged; only family and weight moved (title/headline 800, titleMedium/Small and the clock 700).
+- Nunito is wider, so "Đồ của mình" now wraps at large text. Two layout fixes came with it:
+  - `AsaChoiceChip` weights its label, so a wrapped label reports its real height.
+  - The Đồ của mình / Cửa hàng pair splits the width into whole pixels. With weights, one chip lost a pixel after intrinsics, and at 411 dp × 1.6 the label wrapped and overflowed.
+
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 

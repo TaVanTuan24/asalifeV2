@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -158,22 +161,28 @@ fun CornerSectionFilter(
     onSelect: (CornerSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
-    ) {
-        AsaChoiceChip(
-            label = stringResource(Res.string.wp3_corner_owned),
-            selected = selected == CornerSection.Owned,
-            onClick = { onSelect(CornerSection.Owned) },
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("corner_owned"),
-        )
-        AsaChoiceChip(
-            label = stringResource(Res.string.wp3_corner_shop),
-            selected = selected == CornerSection.Shop,
-            onClick = { onSelect(CornerSection.Shop) },
-            modifier = Modifier.weight(1f).fillMaxHeight().testTag("corner_shop"),
-        )
+    // Whole-pixel halves, not weights: weights hand the odd pixel to one chip after intrinsics measured both
+    // at the larger half, so a label that just fits there wraps in layout and overflows the shared height.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val chipWidth = with(density) { ((constraints.maxWidth - AsaSpacing.xs.roundToPx()) / 2).toDp() }
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+        ) {
+            AsaChoiceChip(
+                label = stringResource(Res.string.wp3_corner_owned),
+                selected = selected == CornerSection.Owned,
+                onClick = { onSelect(CornerSection.Owned) },
+                modifier = Modifier.width(chipWidth).fillMaxHeight().testTag("corner_owned"),
+            )
+            AsaChoiceChip(
+                label = stringResource(Res.string.wp3_corner_shop),
+                selected = selected == CornerSection.Shop,
+                onClick = { onSelect(CornerSection.Shop) },
+                modifier = Modifier.width(chipWidth).fillMaxHeight().testTag("corner_shop"),
+            )
+        }
     }
 }
 

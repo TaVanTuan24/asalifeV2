@@ -52,8 +52,9 @@ class ShopNoEquipUiTest {
         composeRule.wp5Balance("Số dư: 170 xu")
         composeRule.wp5Buy("decor_vase")
         waitForText("Đã thêm vào đồ của mình.")
-        // Shop offers a link to the owned row, never an equip command.
-        assertTrue(composeRule.onAllNodesWithTag("wp5_open_owned").fetchSemanticsNodes().isNotEmpty())
+        // Shop offers a link to the owned row, never an equip command. The link waits for the inventory
+        // flow, which can land after the success message.
+        waitForTag("wp5_open_owned")
         composeRule.wp5CloseDetails()
         composeRule.wp5Balance("Số dư: 70 xu")
         assertTrue(composeRule.onAllNodesWithTag("equip_accessory_beret").fetchSemanticsNodes().isEmpty())

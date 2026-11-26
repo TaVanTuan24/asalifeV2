@@ -39,7 +39,7 @@ Sources: [master plan](plans/UIUX_V2_PLAN.md) §§7.12–7.15 and 9.3, [owner de
 | Chat fully offline, online behind a gate | Offline by default; versioned consent; release builds offline-only | WP6 |
 | Calendar: Day by default, Week optional | Planner Lịch trình / Báo thức with a remembered section | WP4 |
 | Keep 06:00–22:00 in P0 | Stated in the schedule editor | WP4 |
-| Font: Be Vietnam Pro | Bundled, with the OFL notice | WP1 |
+| Font: Be Vietnam Pro (body), Nunito (headings, Cozy Clay) | Bundled, with the OFL notices | WP1, Cozy Clay |
 | Nudges voluntary, not asked at first launch | Lời nhắn off; permission asked only when turned on | WP6 |
 | Acceptance: verify, Roborazzi, device, user test | This record | WP8 |
 
