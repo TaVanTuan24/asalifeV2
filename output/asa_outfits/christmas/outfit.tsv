@@ -1,0 +1,10 @@
+# christmas: written by _tools/make_outfits.py; run 'Asa Outfit / 2 Apply outfit step' until DONE, saving between runs
+order	03_skirt	499
+order	02_legs_socks_shoes	499
+retexture	05_arm_L	-
+retexture	04_arm_R	-
+retexture	06_torso_cardigan	-
+retexture	26_shoulder_fill	-
+retexture	22_cuff_L_join	ParamPalmL=1
+retexture	23_sleeve_L_open	ParamPalmL=1
+overlay	32_santa_hat	32_santa_hat.png	505	Face Rotation	17_ribbon	8	5

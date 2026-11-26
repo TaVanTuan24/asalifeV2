@@ -1,0 +1,17 @@
+Task: edit the attached image (grip_v1.png, 1024x1536) with your image generation tool and save the result as grip_v2.png in the current working directory. Do not create or modify any other file.
+
+The image is a close-up of an anime girl's lowered right arm on a flat light-green background: a navy sleeve with sakura flowers at the top, her hand making a relaxed fist around the bamboo handle of a round paper uchiwa fan, and the fan below.
+
+Generate ONE image in edit mode, portrait 2:3, 1024x1536, with the same framing as the input (no crop, no shift, no zoom).
+
+Refine ONLY the fist. An art reviewer said the fist looks "stacked": the finger creases are evenly spaced like a ladder. Fix it like this:
+- Give each curled finger its own shape. The index finger is the largest and sits highest. The middle finger is about as wide. The ring finger is a little narrower. The little finger is clearly smaller and tucks in at the bottom, shorter by about 3 pixels in the original scale.
+- Vary the knuckle creases: they should not be parallel or equally spaced. Use soft, slightly curved creases of different lengths.
+- Add a soft contact shadow on the bamboo handle where it comes out under the little finger, and a light shadow where the thumb presses on the index finger.
+- The thumb still rests across the handle over the index finger.
+- The handle still goes straight through the fist: it shows above the thumb (its top end sticks out about one finger-width) and continues below the little finger down to the fan, on exactly the same line as now.
+- Keep the wrist exactly where and how wide it is now, the same overall fist size and the same skin tone, thin warm-brown line art and soft anime shading. A slender, delicate girl's hand; no claws, no extra fingers.
+
+Keep everything else unchanged in shape, position and colour: the sleeve, the fan leaf with its goldfish, the lower part of the handle, and the flat background #B4E6B4.
+
+When done, copy the generated image from where your tool saved it to ./grip_v2.png and reply with the path and the image size.
