@@ -96,6 +96,16 @@ class AsaHomeHostSession(
     private val dailyRewards: AsaHomeDailyRewards? = null,
     /** Wave 1: the single time source. The engine's dates and clocks follow this, not its own system clock. */
     private val now: (() -> io.github.tavantuan24.asalife.domain.time.TimeSnapshot)? = null,
+    /**
+     * Wave 3: save (`PHOTO_SAVE`) or share (`PHOTO_SHARE`) a photo the engine took. Runs in the main
+     * process and checks the path itself; returns null when done or a short reason
+     * (`permission`, `path`, `io`, `unsupported`).
+     */
+    private val photoExport: suspend (action: String, path: String) -> String? = { _, _ -> "unsupported" },
+    /** Wave 3: the user turned visit invites on or off (schedule or cancel the worker). */
+    private val onInvites: (enabled: Boolean) -> Unit = {},
+    /** Wave 3: life or coins changed (refresh the home-screen widget). */
+    private val onLifeChanged: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -115,6 +125,7 @@ class AsaHomeHostSession(
             prepare()
             trayActive = false
             val presence = dailyRewards?.onEnter(userId())
+            runCatching { onLifeChanged() }
             val out = mutableListOf(hello(replyTo = id))
             val load = sceneLoad(presence)
             if (load != null) {
@@ -203,6 +214,26 @@ class AsaHomeHostSession(
                 val ev = payload.str("event").orEmpty()
                 if (ev in LIFE_EVENTS) withLife { life, uid -> life.event(uid, ev) } else emptyList()
             }
+            "PHOTO_SAVE", "PHOTO_SHARE" -> {
+                val path = payload.str("path").orEmpty()
+                val reason = if (path.isBlank()) "path" else photoExport(action, path)
+                listOf(
+                    HostMessage(
+                        "photo.result",
+                        buildJsonObject {
+                            put("action", action)
+                            put("ok", reason == null)
+                            put("reason", reason ?: "")
+                        },
+                    ),
+                )
+            }
+            "INVITES_SET" -> {
+                val on = payload["on"]?.toString()?.trim('"') == "true"
+                val out = withLife { life, uid -> life.localSet(uid, "flags", "invites", if (on) "true" else "false") }
+                onInvites(on)
+                out
+            }
             null -> emptyList()
             else -> {
                 onUiAction(action, payload.str("category"))
@@ -249,6 +280,7 @@ class AsaHomeHostSession(
             ),
         )
         if (r.justTasks.isNotEmpty() || r.hasCoins) out += presenceMessage(rewards.snapshot(uid, justTasks = r.justTasks))
+        runCatching { onLifeChanged() }
         return out
     }
 

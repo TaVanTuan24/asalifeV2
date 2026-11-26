@@ -123,6 +123,14 @@ fun AppNavGraph(
                     navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
                     true
                 }
+                BubbleRoutes.ASAHOME -> {
+                    if (container.asaHome != null) {
+                        navController.navigate(AsaHomeHub()) { launchSingleTop = true }
+                    } else {
+                        navController.openTab(AppTab.Today)
+                    }
+                    true
+                }
                 BubbleRoutes.ASAHOME_SHOP -> {
                     if (container.asaHome != null) {
                         navController.navigate(AsaHomeHub(io.github.tavantuan24.asalife.feature.asahome.AsaHomeTab.Shop.name)) {

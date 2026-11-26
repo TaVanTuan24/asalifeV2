@@ -51,6 +51,15 @@ data class LifeMonth(
     val opened: Boolean = false,
 )
 
+/** Wave 3 widget / invite summary (read-only). */
+data class LifeGlance(
+    val tasksDone: Int,
+    val tasksTotal: Int,
+    val visitedToday: Boolean,
+    val invites: Boolean,
+    val storyReady: Boolean,
+)
+
 @Serializable
 data class LifeState(
     val mood: Map<String, String> = emptyMap(),
@@ -141,6 +150,22 @@ class AsaHomeLife(
     }
 
     suspend fun carePoints(userId: String): Int = lock.withLock { state(userId).carePoints }
+
+    suspend fun flag(userId: String, key: String): Boolean = lock.withLock { state(userId).flags[key] == true }
+
+    /** Wave 3: read-only summary for the home-screen widget and visit invites. Never writes. */
+    suspend fun glance(userId: String): LifeGlance = lock.withLock {
+        val s = state(userId)
+        val date = today()
+        val tasks = tasksFor(userId, date)
+        LifeGlance(
+            tasksDone = tasks.count { taskDone(userId, s, date, it.id) },
+            tasksTotal = tasks.size,
+            visitedToday = "visit" in (s.events[date.toString()] ?: emptyList()),
+            invites = s.flags["invites"] == true,
+            storyReady = canReadChapter(s),
+        )
+    }
 
     suspend fun didToday(userId: String, event: String): Boolean = lock.withLock {
         event in (state(userId).events[today().toString()] ?: emptyList())

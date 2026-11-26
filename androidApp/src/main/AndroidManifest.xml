@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Wave 3: saving AsaHome photos to Pictures/AsaLife on Android 8-9 only (MediaStore needs nothing on 10+). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <application
         android:name=".AsaLifeApplication"
         android:allowBackup="false"
@@ -85,6 +87,27 @@
                 <action android:name="android.intent.action.USER_UNLOCKED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
+        </receiver>
+        <!-- Wave 3: AsaHome photo sharing (cache/asahome_share only). -->
+        <provider
+            android:name=".asahome.w3.AsaHomePhotoProvider"
+            android:authorities="${applicationId}.asahome.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/asahome_share_paths" />
+        </provider>
+        <!-- Wave 3: home-screen widget. Main process, reads app data only, never starts :asahome. -->
+        <receiver
+            android:name=".asahome.w3.AsaHomeWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/asahome_widget_info" />
         </receiver>
     </application>
 </manifest>

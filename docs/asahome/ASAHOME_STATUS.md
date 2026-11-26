@@ -297,3 +297,18 @@ Verification wave 1: engine 1686/0 (was 1654), bridge 0 failures, Kotlin AsaHome
 | R2-09 | Mood, guests, HUD flags and photo index moved to Kotlin (`LOCAL_SET`, JSON file in the main process, temp + fsync + rename); engine files stay as an offline cache, local-only entries pushed once. Mood stays score-free (stored only, no task, no keepsake, no goal) | DONE (engine + Kotlin) | `home_life.gd`, `FileAsaHomeLifeStore`, `AsaHomeLifeTest.localData_*` |
 
 Verification wave 2: engine 1725/0, bridge 0 failures, Kotlin AsaHome 21 classes 135/0, `:androidApp:compileDebugKotlin -Pasahome.godot=true` OK. PCK 9,343,180 B sha256 `687069cc…eb98`. Previews `/workspace/asahome-int-preview/w2_*.png`.
+
+## Home review (t282): wave 3
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| R3-01 | Photo mode "Lưu vào máy": MediaStore `Pictures/AsaLife` (API 29+, IS_PENDING), API 26-28 legacy folder with `WRITE_EXTERNAL_STORAGE maxSdkVersion=28` (returns "permission" if not granted); main process checks the path (canonical, inside the app's own folders, `photos/asahome_*.png`, ≤ 20 MB) | DONE / device NOT TESTED | `AsaHomePhotoExport`, `AsaHomePhotoPath`, `AsaHomeWave3Test.photoPath_*`, `w3_photo_save_share.png`, `w3_photo_saved_gallery.png` |
+| R3-02 | "Chia sẻ": copy to `cache/asahome_share/` (latest only), own `FileProvider` subclass (authority `${applicationId}.asahome.photos`, cache-path only, no clash with Godot's provider), ACTION_SEND chooser | DONE / device NOT TESTED | `AsaHomePhotoProvider`, `xml/asahome_share_paths.xml` |
+| R3-03 | Visit invites: opt-in toggle in the diary (asks POST_NOTIFICATIONS), own channel "Lời mời ghé nhà Asa" (low importance), WorkManager periodic 3 h / 1 h flex (inexact), at most 2 a day, 5 h apart, quiet 22-08, skipped after a visit today, warm copy without guilt; tap opens the AsaHome hub (new route `AsaHome`), never starts `:asahome` | DONE / device NOT TESTED | `AsaHomeInvites` (policy), `AsaHomeInviteWorker`, `AsaHomeWave3Test.invites_*`, `w3_diary_invites_*.png` |
+| R3-04 | Home-screen widget: plain RemoteViews, main process, reads the Kotlin life summary + coin balance read-only ("Việc nhỏ hôm nay x/3 · N xu" + a kind line), refreshed after life changes, tap opens the hub; image is the app icon PLACEHOLDER until widget art is approved | DONE (placeholder image) / device NOT TESTED | `AsaHomeWidgetProvider`, `layout/asahome_widget.xml` |
+| R3-05 | Room music: `HomeBgm` (day / night loop, ducks −14 dB under Asa's voice, pauses with the app, follows app sound), OFF by default (Godot takes no audio focus), toggle hidden while no tracks ship | DONE (engine) / tracks NOT BUNDLED | `home_bgm.gd`, `test_w3` |
+| R3-06 | BGM candidates: 4 CC0 OpenGameArt tracks re-encoded to OGG 96 kbps with saved license pages; pairs under 2 MB listed | REVIEW (user listens first) | `/workspace/asahome-int-preview/bgm/README.md` (box) |
+| R3-07 | Floating-Asa invite bubble | NOT DONE: adding a bubble action or line changes the overlay goldens and quick-action UI tests; needs a design decision first | n/a |
+| R3-08 | Out-of-pajamas morning stretch kept | DONE | `test_w3` |
+
+Verification wave 3: engine 1755/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0, `:androidApp:compileDebugKotlin` + `processDebugResources` OK with and without `-Pasahome.godot=true`, androidApp NavigationTest + NextAlarmEntryTest pass. PCK 9,350,248 B sha256 `08879c8e…e9a5`. Previews `/workspace/asahome-int-preview/w3_*.png`.

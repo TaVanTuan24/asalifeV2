@@ -8,7 +8,10 @@ object BubbleRoutes {
 
     /** AsaHome engine `event.ui OPEN_SHOP`: AsaHome hub on the furniture shop. */
     const val ASAHOME_SHOP = "AsaHomeShop"
-    val ALLOWED = setOf(HOME, QUESTS, ALARMS, ASAHOME_SHOP)
+
+    /** Wave 3: visit invite notification and home-screen widget. Opens the AsaHome hub (never auto-starts the engine). */
+    const val ASAHOME = "AsaHome"
+    val ALLOWED = setOf(HOME, QUESTS, ALARMS, ASAHOME_SHOP, ASAHOME)
 
     fun parse(raw: String?): String? = raw?.takeIf { it in ALLOWED }
 }

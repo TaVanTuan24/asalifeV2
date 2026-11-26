@@ -39,6 +39,7 @@ internal object AsaHomeEngineEntry {
                 ?: return@handler AsaHomeHostHandler { emptyList() }
             val appContext = service.applicationContext
             val owned = asaApp.ownedContainer
+            val photoExport = io.github.tavantuan24.asalife.asahome.w3.AsaHomePhotoExport(appContext)
             // Same schedule rule as the floating bubble. scene.load reads it once; a watch then
             // pushes SET_OUTFIT if the block changes while the room is open (not persisted by the engine).
             var lastPushed: Triple<String, String, String>? = null
@@ -114,6 +115,10 @@ internal object AsaHomeEngineEntry {
                         "HAPTIC" -> haptic(appContext)
                     }
                 },
+                // Wave 3: gallery save / share (path checked in the main process), invites, widget.
+                photoExport = { action, path -> photoExport.run(action, path) },
+                onInvites = { on -> io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.setEnabled(appContext, on) },
+                onLifeChanged = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(appContext) },
                 log = { Log.i(TAG, it) },
             )
             service.launchOnHost {

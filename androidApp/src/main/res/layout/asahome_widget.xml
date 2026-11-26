@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/asahome_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/asahome_widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <!-- Placeholder (ART_PLACEHOLDER): the app icon until Asa Asset's widget art is approved. -->
+    <ImageView
+        android:id="@+id/asahome_widget_image"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:contentDescription="@string/asahome_widget_title"
+        android:src="@mipmap/ic_launcher" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/asahome_widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/asahome_widget_title"
+            android:textColor="#FF5A3E52"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/asahome_widget_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="2"
+            android:text="@string/asahome_widget_hint"
+            android:textColor="#FF7A6272"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

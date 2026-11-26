@@ -1080,6 +1080,7 @@ func _render_diary(t: Dictionary) -> void:
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.custom_minimum_size = Vector2(TEXT_W, 0)
 		body.add_child(e)
+		_render_home_settings()
 		_render_mood(t)
 		return
 	var day: Dictionary = days[diary_page]
@@ -1110,6 +1111,7 @@ func _render_diary(t: Dictionary) -> void:
 	body.add_child(page)
 	if diary_page == 0:
 		_render_journal_stats()
+		_render_home_settings()
 		_render_mood(t)
 
 ## Wave 1: the stats that used to float over the room as HUD pills (streak, comfort, tasks,
@@ -1140,6 +1142,41 @@ func _render_journal_stats() -> void:
 		chip.add_child(l)
 		flow.add_child(chip)
 	body.add_child(flow)
+
+## Wave 3: opt-in visit invites and (when tracks ship) room music. Both default off.
+func _render_home_settings() -> void:
+	if main == null or main.home_life == null:
+		return
+	var hl = main.home_life
+	var row := HFlowContainer.new()
+	row.name = "HomeSettings"
+	row.custom_minimum_size = Vector2(TEXT_W, 0)
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
+	var inv_on: bool = hl.flag("invites")
+	var inv := _button(("Lời mời ghé nhà: Bật" if inv_on else "Lời mời ghé nhà: Tắt") if not english else ("Visit invites: On" if inv_on else "Visit invites: Off"), 0)
+	inv.name = "InvitesToggle"
+	inv.add_theme_font_size_override("font_size", 18)
+	inv.pressed.connect(func():
+		hl.set_invites(not inv_on)
+		_render())
+	row.add_child(inv)
+	if main.home_bgm != null and main.home_bgm.available():
+		var bgm_on: bool = hl.flag("bgm")
+		var bg := _button(("Nhạc nền: Bật" if bgm_on else "Nhạc nền: Tắt") if not english else ("Music: On" if bgm_on else "Music: Off"), 0)
+		bg.name = "BgmToggle"
+		bg.add_theme_font_size_override("font_size", 18)
+		bg.pressed.connect(func():
+			hl.set_bgm(not bgm_on)
+			_render())
+		row.add_child(bg)
+	body.add_child(row)
+	var note := _label(14)
+	note.name = "InvitesNote"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(TEXT_W, 0)
+	note.text = "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ." if not english else "At most 2 a day, never between 22:00 and 08:00."
+	body.add_child(note)
 
 ## "Hôm nay", "Hôm qua", else "Thứ Hai, 16/11".
 func date_heading(date: String, today: String) -> String:

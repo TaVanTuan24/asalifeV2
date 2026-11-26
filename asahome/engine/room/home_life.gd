@@ -47,6 +47,8 @@ func apply(l: Dictionary) -> void:
 	_sync_mood(first)
 	_sync_guests(first)
 	_sync_flags(first)
+	if main != null and main.home_bgm != null:
+		main.home_bgm.set_enabled(flag("bgm"))
 	_sync_photos(first)
 	changed.emit(life)
 
@@ -119,6 +121,29 @@ func _sync_photos(push: bool) -> void:
 
 func set_local(section: String, key: String, value: String) -> void:
 	_send("LOCAL_SET", {"section": section, "key": key, "value": value})
+
+func flag(key: String) -> bool:
+	return bool(life.get("flags", {}).get(key, false))
+
+func _set_flag_local(key: String, on: bool) -> void:
+	var f: Dictionary = life.get("flags", {}).duplicate()
+	f[key] = on
+	life["flags"] = f
+
+## Wave 3: visit invites (Kotlin schedules or cancels the worker). Asks Android for the
+## notification permission first when turning on.
+func set_invites(on: bool) -> void:
+	if on and OS.get_name() == "Android":
+		OS.request_permission("android.permission.POST_NOTIFICATIONS")
+	_set_flag_local("invites", on)
+	_send("INVITES_SET", {"on": on})
+
+## Wave 3: room music toggle (stored as a plain flag; default off).
+func set_bgm(on: bool) -> void:
+	_set_flag_local("bgm", on)
+	set_local("flags", "bgm", "true" if on else "false")
+	if main != null and main.home_bgm != null:
+		main.home_bgm.set_enabled(on)
 
 ## Care menu choice. With a host Kotlin decides (cooldown, bond, task); offline it is local.
 func care(kind: String) -> void:

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 3: only the share copy folder is exposed through FileProvider (never files/ or Ami data). -->
+<paths>
+    <cache-path name="asahome_share" path="asahome_share/" />
+</paths>

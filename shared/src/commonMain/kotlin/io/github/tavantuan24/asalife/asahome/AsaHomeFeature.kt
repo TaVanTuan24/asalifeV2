@@ -113,6 +113,13 @@ class AsaHomeFeature(
         }
     }
 
+    /** Wave 3: read-only summary for the widget and invites (main process; never writes, never starts the engine). */
+    suspend fun glance(): io.github.tavantuan24.asalife.asahome.life.LifeGlance? =
+        dailyRewards?.life?.glance(userId())
+
+    /** Wave 3: read-only coin balance for the widget. */
+    suspend fun coinBalance(): Long? = runCatching { wallet.observeBalance(userId()).first() }.getOrNull()
+
     suspend fun integrityCheck(): List<IntegrityViolation> =
         integrity.check(userId(), AsaHomeCatalog.STARTER_ROOM, HomeGrid, geometry)
 
@@ -126,6 +133,9 @@ class AsaHomeFeature(
         soundEnabled: suspend () -> Boolean = { true },
         takePendingFurnitureId: () -> String? = { null },
         onUiAction: (String, String?) -> Unit = { _, _ -> },
+        photoExport: suspend (String, String) -> String? = { _, _ -> "unsupported" },
+        onInvites: (Boolean) -> Unit = {},
+        onLifeChanged: () -> Unit = {},
         log: (String) -> Unit = {},
     ) = AsaHomeHostSession(
         userId = userId,
@@ -143,6 +153,9 @@ class AsaHomeFeature(
         soundEnabled = soundEnabled,
         takePendingFurnitureId = takePendingFurnitureId,
         onUiAction = onUiAction,
+        photoExport = photoExport,
+        onInvites = onInvites,
+        onLifeChanged = onLifeChanged,
         grantDebugCoins = { debugCoinGrant?.grant(userId()) },
         selectRoom = { roomId ->
             val state = home.state(userId())

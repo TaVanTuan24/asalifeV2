@@ -8,4 +8,7 @@
     <string name="nudge_lunch_body">Bấm để kể Asa bạn ăn gì trưa nay.</string>
     <string name="nudge_eod_title">Hôm nay của bạn</string>
     <string name="nudge_eod_body">Bấm để kể Asa một chút về hôm nay.</string>
+    <string name="asahome_widget_title">Nhà Asa</string>
+    <string name="asahome_widget_hint">Chạm để ghé nhà Asa</string>
+    <string name="asahome_widget_description">Xem nhanh việc nhỏ hôm nay ở nhà Asa</string>
 </resources>

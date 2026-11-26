@@ -10,7 +10,7 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update", "photo.result"]
 ## Wave 1 perf: 30 fps while nothing moves, 60 fps for a moment after a touch, while Asa walks
 ## or the camera eases; plus Godot's low-processor mode (no redraw when nothing changed).
 const FPS_IDLE := 30
@@ -40,6 +40,7 @@ var room_hud: RoomHud = null         # back / shop / inventory / balance / debug
 var room_companion: RoomCompanion = null   # P1: gift box, wishes, diary, bond reactions
 var _status_t := 0.0
 var home_sfx: HomeSfx = null
+var home_bgm: HomeBgm = null
 var _pending_hud_toast := ""
 var room_shop: RoomShop = null       # in-room furniture shop (buy stays in Kotlin)
 var room_fade: RoomFade = null         # short fade on room switch
@@ -109,6 +110,11 @@ func _ready() -> void:
 	home_sfx = HomeSfx.new()
 	home_sfx.name = "HomeSfx"
 	add_child(home_sfx)
+	home_bgm = HomeBgm.new()
+	home_bgm.name = "HomeBgm"
+	home_bgm.main = self
+	home_bgm.sfx = home_sfx
+	add_child(home_bgm)
 	room_hud = RoomHud.new()
 	room_hud.name = "RoomHud"
 	room_hud.sfx = home_sfx
@@ -310,6 +316,8 @@ func handle_message(env: Dictionary) -> void:
 			room_hud.set_app_debug(app_debug)
 			if home_sfx != null:
 				home_sfx.set_enabled(bool(p.get("soundEnabled", true)))
+			if home_bgm != null:
+				home_bgm.set_sound(bool(p.get("soundEnabled", true)))
 			var loc := str(p.get("locale", "vi"))
 			if home_sfx != null:
 				home_sfx.set_locale(loc)
@@ -341,6 +349,9 @@ func handle_message(env: Dictionary) -> void:
 		"life.update":
 			if home_life != null:
 				home_life.on_update(p)
+		"photo.result":
+			if photo_mode != null:
+				photo_mode.on_result(p)
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
@@ -618,12 +629,16 @@ func set_lifecycle(s: String) -> void:
 			OS.low_processor_usage_mode = true
 			if soundscape != null:
 				soundscape.set_paused(true)
+			if home_bgm != null:
+				home_bgm.set_paused(true)
 		"RESUMED":
 			paused = false
 			get_tree().paused = false
 			OS.low_processor_usage_mode = DisplayServer.get_name() != "headless"
 			if soundscape != null:
 				soundscape.set_paused(false)
+			if home_bgm != null:
+				home_bgm.set_paused(false)
 			if _was_paused and client.transport != null:
 				# back from the AsaLife shop: refresh balance, inventory and layout from Kotlin
 				client.send(BridgeProtocol.make("request.resync", {"reason": "resumed"}))
