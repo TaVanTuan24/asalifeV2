@@ -92,7 +92,7 @@ class Migration12To13Test {
         assertEquals(true, migrated.settingsDao().find("skip")?.profileIncomplete)
         assertEquals(false, migrated.settingsDao().find("done")?.profileIncomplete)
         assertEquals("DARK", migrated.settingsDao().find("skip")?.themeChoice)
-        assertEquals(20L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -143,7 +143,7 @@ class Migration12To13Test {
         val settingsBefore = before.getValue("app_settings").single()
         val settingsAfter = after.getValue("app_settings").single()
         assertTrue(settingsBefore.startsWith("lan|0|"))
-        assertEquals("lan|1|" + settingsBefore.removePrefix("lan|0|") + "|Schedule|Day|0|0|0||RARE|NULL|0|0|0", settingsAfter)
+        assertEquals("lan|1|" + settingsBefore.removePrefix("lan|0|") + "|Schedule|Day|0|0|0||RARE|NULL|0|0|0|0", settingsAfter)
         assertEquals(giftBefore, rawValue(file, "SELECT id || '|' || createdAt || '|' || amountSigned || '|' || idempotencyKey FROM wallet_transactions WHERE idempotencyKey = 'gift:lan:new-user-v1'"))
         assertEquals(sumBefore, rawValue(file, "SELECT SUM(amountSigned) FROM wallet_transactions"))
         assertEquals(1, rawValue(file, "SELECT COUNT(*) FROM wallet_transactions WHERE type = 'GIFT'").toInt())
@@ -192,7 +192,7 @@ class Migration12To13Test {
         assertEquals(false, profile.nameProvided)
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM user_profiles") })
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM wallet_transactions WHERE type = 'GIFT'") })
-        assertEquals(20L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
         legacy.close()
     }
 
@@ -237,7 +237,7 @@ class Migration12To13Test {
         assertEquals(before, snapshot(file))
         raw(file) { it.execSQL("DROP TRIGGER wp2_abort_welcome") }
         val recovered = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), file, Dispatchers.IO, fixture.time)
-        assertEquals(20L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(21L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         assertEquals(true, recovered.settingsDao().onboardingComplete("lan"))
         assertEquals("Lan", recovered.profileDao().findProfile()?.displayName)
         assertEquals(21, recovered.profileDao().findProfile()?.ageYears)

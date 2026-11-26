@@ -737,4 +737,5 @@
     <string name="schedule_reminder_off">Tắt</string>
     <string name="schedule_reminder_minutes">%1$s phút</string>
     <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
+    <string name="schedule_now_label">Hiện lịch đang diễn ra trên màn hình khóa</string>
 </resources>
