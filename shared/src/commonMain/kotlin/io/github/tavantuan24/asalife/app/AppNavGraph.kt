@@ -115,6 +115,10 @@ fun AppNavGraph(
                     navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
                     true
                 }
+                BubbleRoutes.SCHEDULE -> {
+                    navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Schedule)
+                    true
+                }
                 else -> false
             }
             if (handled && container.overlayRoutes.value == route) {

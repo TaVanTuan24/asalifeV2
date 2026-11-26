@@ -5,7 +5,8 @@ object BubbleRoutes {
     const val HOME = "Home"
     const val QUESTS = "Quests"
     const val ALARMS = "Alarms"
-    val ALLOWED = setOf(HOME, QUESTS, ALARMS)
+    const val SCHEDULE = "Schedule"
+    val ALLOWED = setOf(HOME, QUESTS, ALARMS, SCHEDULE)
 
     fun parse(raw: String?): String? = raw?.takeIf { it in ALLOWED }
 }

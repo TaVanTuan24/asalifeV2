@@ -94,6 +94,8 @@ class AndroidAppContainer(
         io.github.tavantuan24.asalife.focus.AndroidFocusNotice(context.applicationContext),
     reminderScheduler: io.github.tavantuan24.asalife.platform.ScheduleReminderScheduler =
         io.github.tavantuan24.asalife.schedule.AndroidScheduleReminderScheduler(context.applicationContext),
+    scheduleNowNotifier: io.github.tavantuan24.asalife.platform.ScheduleNowNotifier =
+        io.github.tavantuan24.asalife.schedule.AndroidScheduleNowNotifier(context.applicationContext),
     chatGatewayOverride: CompanionChatGateway? = null,
     deleteRemoteOverride: (suspend (String) -> Boolean)? = null,
     scheduleInterpreterOverride: ScheduleInterpreter? = null,
@@ -199,6 +201,14 @@ class AndroidAppContainer(
         scheduler = reminderScheduler,
         consent = consentMonitor,
     )
+    val scheduleNow = io.github.tavantuan24.asalife.feature.schedule.ScheduleNowController(
+        profiles = profileRepository,
+        settings = settingsRepository,
+        schedule = scheduleRepository,
+        time = timeEnvironment,
+        notifier = scheduleNowNotifier,
+        consent = consentMonitor,
+    )
     val focus = FocusController(
         profiles = profileRepository,
         settings = settingsRepository,
@@ -252,6 +262,7 @@ class AndroidAppContainer(
         focus = focus,
         scheduleRepository = scheduleRepository,
         scheduleReminders = scheduleReminders,
+        scheduleNow = scheduleNow,
         scheduleInterpreter = scheduleInterpreterOverride ?: HttpScheduleInterpreter(
             clientProvider = { chatClients.get() },
             baseUrl = BuildConfig.CHAT_BACKEND_URL,

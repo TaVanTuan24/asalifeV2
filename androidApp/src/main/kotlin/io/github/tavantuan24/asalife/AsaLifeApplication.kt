@@ -88,6 +88,12 @@ open class AsaLifeApplication : Application() {
             val reminders = container.scheduleReminders ?: return@launch
             runCatching { reminders.observeRules().collect { reminders.reschedule() } }
         }
+        // The same edits redraw the lock-screen schedule line at once, not at the old boundary.
+        appScope.launch {
+            val reminders = container.scheduleReminders ?: return@launch
+            val scheduleNow = container.scheduleNow ?: return@launch
+            runCatching { reminders.observeRules().collect { scheduleNow.refresh() } }
+        }
     }
 
     suspend fun publishReschedule() {
@@ -97,6 +103,7 @@ open class AsaLifeApplication : Application() {
             // Alarms do not survive a reboot or a clock change; a running focus session sets its end again.
             runCatching { container.focus?.reschedule() }
             runCatching { container.scheduleReminders?.reschedule() }
+            runCatching { container.scheduleNow?.refresh() }
             val reconciled = runCatching { reconcileHoldingLock(this, container) }.getOrDefault(false)
             val (alarmId, scheduledAt) = AlarmProcessStart.firing()
             val report = container.rescheduleAlarms?.invoke(alarmId, scheduledAt) ?: return

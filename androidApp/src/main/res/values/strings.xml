@@ -6,6 +6,13 @@
     <string name="schedule_reminder_channel">Nhắc lịch</string>
     <string name="schedule_reminder_body">Bắt đầu lúc %1$s</string>
     <string name="schedule_reminder_public">Sắp tới giờ lịch</string>
+    <string name="schedule_now_channel">Lịch đang diễn ra</string>
+    <string name="schedule_now_until_next">Lịch đến %1$s · tiếp theo %2$s</string>
+    <string name="schedule_now_until_last">Lịch đến %1$s · hết lịch hôm nay</string>
+    <string name="schedule_now_next">Lịch tiếp theo lúc %1$s</string>
+    <string name="schedule_now_p_until_next">%1$s đến %2$s · tiếp theo %3$s %4$s</string>
+    <string name="schedule_now_p_until_last">%1$s đến %2$s · hết lịch hôm nay</string>
+    <string name="schedule_now_p_next">Tiếp theo: %1$s lúc %2$s</string>
     <string name="focus_live_channel">Đồng hồ tập trung</string>
     <string name="focus_running_title">Đang tập trung</string>
     <string name="focus_paused_title">Đang tạm dừng · còn %1$s</string>
