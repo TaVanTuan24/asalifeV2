@@ -130,9 +130,10 @@ class Migration12To13Test {
         assertEquals(before.minus("app_settings"), after.minus("app_settings").mapValues { (table, rows) ->
             when (table) {
                 "quest_definitions" -> rows - focusRow
-                "shop_items" -> rows - "outfit_xanhsm|OUTFIT|Đồng phục Xanh SM|300|outfit.xanhsm.v1|0|1|NULL"
-                // Reopening also gifts the Xanh SM uniform.
-                "inventory_entries" -> rows - "lan|outfit_xanhsm|1"
+                // Outfits added after v13 (Xanh SM, then the PR #71 Live2D outfits).
+                "shop_items" -> rows.filterNot { it.substringBefore('|') in ShopSeeds.gifted }
+                // Reopening also gifts those outfits.
+                "inventory_entries" -> rows - ShopSeeds.gifted.map { "lan|$it|1" }.toSet()
                 // v19 adds alarms.dismissChallenge = 0 at the end of each row.
                 "alarms" -> rows.map { it.removeSuffix("|0") }
                 else -> rows

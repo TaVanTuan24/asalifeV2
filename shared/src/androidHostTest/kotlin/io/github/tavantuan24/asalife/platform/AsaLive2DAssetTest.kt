@@ -122,20 +122,26 @@ class AsaLive2DAssetTest {
     }
 
     @Test
-    fun xanhsmModel_shipsAWorkingExport_withTheSameRigAsAsa() {
-        val dir = repoFile("androidApp/src/main/assets/live2d/asa_xanhsm")
-        val model = Live2DModelJson.parse(Live2DModelRegistry.ASA_XANHSM_MODEL_JSON, File(dir, "Asa.model3.json").readText())
-        val root = dir.parentFile.parentFile
-        (listOf(model.mocPath) + model.texturePaths + listOfNotNull(model.physicsPath) + model.motionGroups.values.flatten()).forEach { path ->
-            assertTrue(File(root, path).isFile, path)
+    fun everyOutfitModel_shipsAWorkingExport_withTheSameRigAsAsa() {
+        assertEquals(10, Live2DModelRegistry.OUTFIT_MODELS.size)
+        Live2DModelRegistry.OUTFIT_MODELS.values.forEach { id ->
+            val dir = repoFile("androidApp/src/main/assets/live2d/$id")
+            val model = Live2DModelJson.parse(Live2DModelRegistry.modelJsonFor(id), File(dir, "Asa.model3.json").readText())
+            val root = dir.parentFile.parentFile
+            (listOf(model.mocPath) + model.texturePaths + listOfNotNull(model.physicsPath) + model.motionGroups.values.flatten()).forEach { path ->
+                assertTrue(File(root, path).isFile, "$id: $path")
+            }
+            assertEquals("MOC3", File(root, model.mocPath).readBytes().copyOfRange(0, 4).decodeToString(), id)
+            assertPng2048Rgba(File(root, model.texturePaths.single()).readBytes())
+            assertTrue(model.motionGroups.keys.containsAll(listOf("Idle", "TapBody", "Talk", "WakeUp")), id)
+            // Same rig: physics is byte-identical to the default Asa, only the outfit differs.
+            // Yukata adds its own hem and sleeve physics.
+            if (id != "asa_yukata") {
+                val asa = repoFile("androidApp/src/main/assets/live2d/asa")
+                assertEquals(sha256(File(asa, "asa.physics3.json").readBytes()), sha256(File(dir, "asa.physics3.json").readBytes()), id)
+            }
+            assertTrue(dir.walk().none { it.extension in setOf("cmo3", "can3") || it.name == "source" }, "$id: no editor files in the runtime folder")
         }
-        assertEquals("MOC3", File(root, model.mocPath).readBytes().copyOfRange(0, 4).decodeToString())
-        assertPng2048Rgba(File(root, model.texturePaths.single()).readBytes())
-        assertTrue(model.motionGroups.keys.containsAll(listOf("Idle", "TapBody", "Talk", "WakeUp")))
-        // Same rig: physics is byte-identical to the default Asa, only the outfit differs.
-        val asa = repoFile("androidApp/src/main/assets/live2d/asa")
-        assertEquals(sha256(File(asa, "asa.physics3.json").readBytes()), sha256(File(dir, "asa.physics3.json").readBytes()))
-        assertTrue(dir.walk().none { it.extension in setOf("cmo3", "can3") || it.name == "source" }, "no editor files in the runtime folder")
     }
 
     private fun repoFile(relative: String): File =

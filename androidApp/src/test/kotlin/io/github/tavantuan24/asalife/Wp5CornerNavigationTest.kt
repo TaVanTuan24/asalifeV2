@@ -185,6 +185,7 @@ class Wp5CornerNavigationTest {
         assertTrue(nav.currentBackStackEntry?.destination?.hasRoute<AsaCorner>() == true, "tab tap must not navigate")
         assertTrue(composeRule.onAllNodes(hasTestTag("open_settings")).fetchSemanticsNodes().isEmpty())
         if (composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isEmpty()) {
+            composeRule.wp5ScrollTo("corner_shop")
             composeRule.onNodeWithTag("corner_shop").performClick()
             composeRule.wp5OpenDetails("outfit_pajama")
         }
