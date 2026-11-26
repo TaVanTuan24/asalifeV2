@@ -60,8 +60,19 @@ private const val GRID_HOURS = (TEMPLATE_END_MINUTE - TEMPLATE_START_MINUTE) / 6
 
 private fun minutesToDp(minutes: Int): Dp = GridHourHeight * minutes / 60
 
-/** Header and body compute the same day width from the same row width, so their columns line up. */
-private fun gridDayWidth(rowWidth: Dp): Dp = maxOf((rowWidth - GridTimeColumn) / GRID_DAYS.size, GridDayMinWidth)
+/** True where seven days would be narrower than a touch target; the header and body then scroll sideways. */
+private fun gridDaysScroll(rowWidth: Dp): Boolean = (rowWidth - GridTimeColumn) / GRID_DAYS.size < GridDayMinWidth
+
+/**
+ * Header and body decide from the same row width, so their columns line up. Where the days fit,
+ * nothing changes (equal weights, no extra scroll container, so scroll-to-node still reaches the
+ * screen's list); where they do not, each day is 48dp and the days scroll on [scroll].
+ */
+private fun Modifier.gridDaysRow(scrolls: Boolean, scroll: ScrollState): Modifier =
+    if (scrolls) horizontalScroll(scroll) else this
+
+private fun androidx.compose.foundation.layout.RowScope.gridDay(scrolls: Boolean): Modifier =
+    if (scrolls) Modifier.width(GridDayMinWidth) else Modifier.weight(1f)
 
 /** One label line per ~18 minutes of block height (56dp per hour, ~16dp per labelSmall line). */
 internal fun gridTitleLines(durationMinutes: Int): Int = (durationMinutes / 18).coerceIn(1, 6)
@@ -70,17 +81,16 @@ internal fun gridTitleLines(durationMinutes: Int): Int = (durationMinutes / 18).
 @Composable
 fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier, scroll: ScrollState = rememberScrollState()) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    val dayWidth = gridDayWidth(maxWidth)
+    val scrolls = gridDaysScroll(maxWidth)
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp),
     ) {
         Spacer(Modifier.width(GridTimeColumn))
-        Row(Modifier.weight(1f).horizontalScroll(scroll).testTag("schedule_grid_header_days")) {
+        Row(Modifier.weight(1f).gridDaysRow(scrolls, scroll).testTag("schedule_grid_header_days")) {
         GRID_DAYS.forEach { day ->
             val isToday = day == today
             Box(
-                Modifier
-                    .width(dayWidth)
+                gridDay(scrolls)
                     .semantics { heading(); contentDescription = scheduleWeekdayLong(day) }
                     .testTag("schedule_grid_header_" + day.name),
                 contentAlignment = Alignment.Center,
@@ -121,7 +131,7 @@ fun ScheduleWeekGrid(
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val todayColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    val dayWidth = gridDayWidth(maxWidth)
+    val scrolls = gridDaysScroll(maxWidth)
     Row(Modifier.fillMaxWidth().height(GridHourHeight * GRID_HOURS).testTag("schedule_grid")) {
         Column(Modifier.width(GridTimeColumn)) {
             repeat(GRID_HOURS) { hour ->
@@ -135,11 +145,10 @@ fun ScheduleWeekGrid(
                 )
             }
         }
-        Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll).testTag("schedule_grid_days")) {
+        Row(Modifier.weight(1f).fillMaxHeight().gridDaysRow(scrolls, scroll).testTag("schedule_grid_days")) {
         GRID_DAYS.forEach { day ->
             BoxWithConstraints(
-                Modifier
-                    .width(dayWidth)
+                gridDay(scrolls)
                     .fillMaxHeight()
                     .background(if (day == today) todayColor else Color.Transparent)
                     .drawBehind {
