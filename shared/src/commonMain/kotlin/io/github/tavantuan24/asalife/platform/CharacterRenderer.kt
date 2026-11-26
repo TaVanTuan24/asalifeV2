@@ -49,7 +49,7 @@ interface CharacterRendererFactory {
  * with no accessories. Anything else, including unknown metadata, needs the sprite.
  */
 fun equipmentRequiresSprite(equipment: CompanionEquipment): Boolean {
-    val live2dOutfit = equipment.outfitAssetKey == AssetCatalog.XANHSM_OUTFIT
+    val live2dOutfit = Live2DModelRegistry.isLive2DOutfit(equipment.outfitAssetKey)
     val outfit = !live2dOutfit && (
         !equipment.outfitId.isNullOrBlank() || !equipment.outfitName.isNullOrBlank() ||
             (!equipment.outfitAssetKey.isNullOrBlank() && equipment.outfitAssetKey != AssetCatalog.DEFAULT_OUTFIT)
@@ -77,6 +77,6 @@ data class Live2DHomeRequest(
     val motionAllowed: Boolean,
     val onTap: () -> Unit,
     val onFailed: () -> Unit,
-    /** Picks the Live2D model; the Xanh SM outfit loads its own export. */
+    /** Picks the Live2D model; an outfit in [Live2DModelRegistry.OUTFIT_MODELS] loads its own export. */
     val outfitAssetKey: String? = null,
 )

@@ -147,7 +147,9 @@ class ShopInventoryUiTest {
         composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
         // Every user owns the gifted uniform, so the wearables filter is never empty.
-        waitForText("Đồng phục Xanh SM")
+        composeRule.wp5ScrollTo("equip_outfit_xanhsm")
+        // The owned list keeps its position across tabs; go back up to the section chips.
+        composeRule.wp5ScrollTo("corner_owned")
         composeRule.onNodeWithTag("tab_home").performClick()
         give("accessory_beret", 1)
         give("decor_vase", 1)
