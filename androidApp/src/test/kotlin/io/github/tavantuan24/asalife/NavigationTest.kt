@@ -121,7 +121,7 @@ class NavigationTest {
     fun largeFontTabs_keepVietnameseLabels() {
         waitForHome()
         composeRule.onNodeWithText("Việc nhỏ").assertIsDisplayed()
-        composeRule.onNodeWithText("Góc Asa").assertIsDisplayed()
+        composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()

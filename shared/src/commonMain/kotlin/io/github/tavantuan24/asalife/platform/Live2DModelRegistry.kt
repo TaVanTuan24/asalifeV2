@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.platform
 
+import io.github.tavantuan24.asalife.art.AssetCatalog
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -9,11 +10,31 @@ object Live2DModelRegistry {
     const val HIYORI_MODEL_JSON = "live2d/hiyori/Hiyori.model3.json"
     const val ASA_XANHSM_MODEL_JSON = "live2d/asa_xanhsm/Asa.model3.json"
 
-    /** Asa in the Xanh SM uniform when that outfit is worn and its export is present; [base] otherwise. */
+    /** Outfit asset key -> the Asa export that wears it (`live2d/<id>/Asa.model3.json`). */
+    val OUTFIT_MODELS: Map<String, String> = mapOf(
+        AssetCatalog.XANHSM_OUTFIT to "asa_xanhsm",
+        AssetCatalog.PAJAMA_OUTFIT to "asa_pajama",
+        AssetCatalog.OFFICE_OUTFIT to "asa_office",
+        AssetCatalog.BERET_GLASSES_OUTFIT to "asa_beret_glasses",
+        AssetCatalog.HOODIE_OUTFIT to "asa_hoodie",
+        AssetCatalog.SCHOOL_OUTFIT to "asa_school",
+        AssetCatalog.SPORT_OUTFIT to "asa_sport",
+        AssetCatalog.TET_OUTFIT to "asa_tet",
+        AssetCatalog.CHRISTMAS_OUTFIT to "asa_christmas",
+        AssetCatalog.YUKATA_OUTFIT to "asa_yukata",
+    )
+
+    fun modelJsonFor(modelId: String): String = "live2d/$modelId/Asa.model3.json"
+
+    fun isLive2DOutfit(outfitAssetKey: String?): Boolean = outfitAssetKey in OUTFIT_MODELS
+
+    /** Asa wearing [outfitAssetKey] when that outfit has an export and it is present; [base] otherwise. */
     fun forOutfit(base: Live2DModelInfo?, outfitAssetKey: String?, present: (String) -> Boolean): Live2DModelInfo? {
-        if (base?.id != "asa" || outfitAssetKey != io.github.tavantuan24.asalife.art.AssetCatalog.XANHSM_OUTFIT) return base
-        if (!present(ASA_XANHSM_MODEL_JSON)) return base
-        return Live2DModelInfo(id = "asa_xanhsm", displayName = base.displayName, modelJsonAssetPath = ASA_XANHSM_MODEL_JSON)
+        val modelId = OUTFIT_MODELS[outfitAssetKey] ?: return base
+        if (base?.id != "asa") return base
+        val path = modelJsonFor(modelId)
+        if (!present(path)) return base
+        return Live2DModelInfo(id = modelId, displayName = base.displayName, modelJsonAssetPath = path)
     }
 
     fun select(assetPaths: Collection<String>, preferAsa: Boolean): Live2DModelInfo? {

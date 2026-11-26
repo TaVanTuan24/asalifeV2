@@ -82,7 +82,7 @@ class Wp8RestoreUiTest {
         controller = Robolectric.buildActivity(MainActivity::class.java).setup(saved)
         assertNotSame(oldStore, controller!!.get().viewModelStore, "fresh view models, as after process death")
         waitForTag("shop_list")
-        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size, "Cửa hàng stays selected")
+        assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size, "Mua đồ stays selected")
         // The new view model reloads the catalogue; once rows exist the list returns to where the user was.
         waitForTag("item_decor_teddy")
         assertEquals(offset, scrollOffset(), 1f)

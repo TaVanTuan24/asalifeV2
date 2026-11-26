@@ -1,0 +1,16 @@
+# pajama: written by _tools/make_outfits.py; run 'Asa Outfit / 2 Apply outfit step' until DONE, saving between runs
+remove	03_skirt
+remove	27_skirt_front_panel
+order	02_legs_socks_shoes	498
+order	28_thigh_extension	498
+retexture	07_face_neck	-
+retexture	05_arm_L	-
+retexture	04_arm_R	-
+retexture	06_torso_cardigan	-
+retexture	26_shoulder_fill	-
+retexture	22_cuff_L_join	ParamPalmL=1
+retexture	23_sleeve_L_open	ParamPalmL=1
+retexture	28_thigh_extension	-
+retexture	02_legs_socks_shoes	-
+overlay	30_polo_collar	30_polo_collar.png	502	Breath	06_torso_cardigan	8	5
+overlay	33_pajama_hips	33_pajama_hips.png	499	Lower Body Warp	28_thigh_extension	8	5

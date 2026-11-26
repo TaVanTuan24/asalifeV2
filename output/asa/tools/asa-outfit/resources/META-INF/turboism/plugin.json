@@ -1,0 +1,29 @@
+{
+  "format": "turboism.plugin.meta",
+  "schemaVersion": 3,
+  "id": "local.asa.outfit",
+  "name": "Asa Outfits",
+  "version": "1.0.0",
+  "description": "Applies an outfit manifest (outfit.tsv next to the open model): repainted meshes, extra meshes, draw orders.",
+  "entrypoints": ["local.asa.outfit.AsaOutfitPlugin"],
+  "turboismApi": "[0.67.4,0.68.0)",
+  "authors": [{"name": "AsaLife local workspace"}],
+  "license": "MIT",
+  "website": "https://github.com/turboism/Turboism",
+  "resources": [],
+  "dependencies": [],
+  "i18n": {"baseName": "META-INF/turboism/i18n/messages", "locales": ["en"]},
+  "lifecycle": {"hotReload": true},
+  "permissions": [
+    {"id": "turboism.action.register", "scope": "application", "reason": "Register the outfit actions."},
+    {"id": "turboism.ui.menu.contribute", "scope": "application", "reason": "Expose the outfit actions in the Asa Outfit menu."},
+    {"id": "turboism.cubism.model.read", "scope": "application", "reason": "Read mesh geometry, keyforms and textures."},
+    {"id": "turboism.cubism.model.write", "scope": "application", "reason": "Rebind outfit textures and add the hood and collar meshes."},
+    {"id": "turboism.cubism.project.read", "scope": "application", "reason": "Verify the active Cubism model."},
+    {"id": "turboism.file.write", "scope": "application", "reason": "Write QA images and native export bytes to plugin state."}
+  ],
+  "capabilities": [],
+  "environment": {"requiresCubism": true, "ui": "swing"},
+  "tags": ["asa", "live2d", "outfit"],
+  "category": "modeling"
+}

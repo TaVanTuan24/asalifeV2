@@ -152,7 +152,8 @@ class AlarmRingingNowTest {
         assertEquals(listOf(AlarmIntents.ACTION_DISMISS), sent.map { it.action })
         assertEquals("latest", sent.single().getStringExtra(AlarmIntents.EXTRA_ALARM_ID))
         assertEquals(laterAt, sent.single().getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L))
-        assertTrue(screen.get().isFinishing)
+        // By day the stop turns this screen into the Asa card; at night it closes.
+        assertTrue(screen.get().isFinishing || tags(screen.get()).contains("morning_card"))
         assertEquals(AlarmRingingNow.Ring("earlier", earlierAt), AlarmRingingNow.current())
         looper.idle()
         assertTrue(ringingLaunches(controller.get()).isEmpty())

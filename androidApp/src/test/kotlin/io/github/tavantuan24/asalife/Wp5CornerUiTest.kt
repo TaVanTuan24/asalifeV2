@@ -118,7 +118,7 @@ class Wp5CornerUiTest {
         composeRule.wp5ScrollTo("corner_shop")
         composeRule.onNodeWithTag("corner_shop").performClick()
         composeRule.waitForIdle()
-        // … and in Cửa hàng, with the one category kept across the switch.
+        // … and in Mua đồ, with the one category kept across the switch.
         composeRule.onNodeWithTag("category_WEARABLES").assertIsSelected()
         tags.zip(labels).forEach { (tag, label) -> composeRule.onNode(hasTestTag(tag) and hasText(label)).assertExists() }
         listOf("item_outfit_pajama", "item_outfit_office", "item_accessory_beret", "item_accessory_glasses").forEach { composeRule.wp5ScrollTo(it) }

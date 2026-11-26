@@ -24,6 +24,13 @@ object ShopSeeds {
         ShopSeed("outfit_pajama", "OUTFIT", "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true),
         ShopSeed("outfit_office", "OUTFIT", "Đồ công sở", 250L, "outfit.office.v1", false, true),
         ShopSeed("outfit_xanhsm", "OUTFIT", "Đồng phục Xanh SM", 300L, "outfit.xanhsm.v1", false, true),
+        ShopSeed("outfit_beret_glasses", "OUTFIT", "Mũ nồi & kính", 200L, "outfit.beret_glasses.v1", false, true),
+        ShopSeed("outfit_hoodie", "OUTFIT", "Áo hoodie", 250L, "outfit.hoodie.v1", false, true),
+        ShopSeed("outfit_school", "OUTFIT", "Đồng phục học sinh", 250L, "outfit.school.v1", false, true),
+        ShopSeed("outfit_sport", "OUTFIT", "Đồ thể thao", 250L, "outfit.sport.v1", false, true),
+        ShopSeed("outfit_tet", "OUTFIT", "Áo Tết", 300L, "outfit.tet.v1", false, true),
+        ShopSeed("outfit_christmas", "OUTFIT", "Áo Noel", 300L, "outfit.christmas.v1", false, true),
+        ShopSeed("outfit_yukata", "OUTFIT", "Yukata", 400L, "outfit.yukata.v1", false, true),
         ShopSeed("accessory_beret", "ACCESSORY", "Mũ beret", 80L, "accessory.beret.v1", false, true, wearSlot = WearSlot.HEADWEAR),
         ShopSeed("accessory_glasses", "ACCESSORY", "Kính tròn", 120L, "accessory.glasses.v1", false, true, wearSlot = WearSlot.EYEWEAR),
         ShopSeed("food_bento", "FOOD", "Cơm hộp", 30L, "food.bento.v1", true, true),
@@ -36,8 +43,21 @@ object ShopSeeds {
         ShopSeed("decor_teddy", "DECORATION", "Gấu bông", 200L, "decor.teddy.v1", false, true, roomSlot = RoomSlot.TEDDY),
     )
 
-    /** Owned by every user without buying (no wallet transaction); the shop shows them as "Đã có". */
-    val gifted: Set<String> = setOf("outfit_xanhsm")
+    /**
+     * Owned by every user without buying (no wallet transaction); the shop shows them as "Đã có".
+     * The PR #71 Live2D outfits are gifted for testing; drop an id here to sell it at its listed price.
+     * Pajama and office stay for sale: they were sold before and the purchase tests buy them.
+     */
+    val gifted: Set<String> = setOf(
+        "outfit_xanhsm",
+        "outfit_beret_glasses",
+        "outfit_hoodie",
+        "outfit_school",
+        "outfit_sport",
+        "outfit_tet",
+        "outfit_christmas",
+        "outfit_yukata",
+    )
 
     fun byId(id: String): ShopSeed? = all.firstOrNull { it.id == id }
 

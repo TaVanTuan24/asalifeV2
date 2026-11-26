@@ -66,7 +66,7 @@ class Wp3NavigationUiTest {
 
     @Test fun fourRoots_haveAlwaysVisibleVietnameseLabelsAndSelection() {
         waitForHome()
-        listOf("Hôm nay", "Việc nhỏ", "Góc Asa").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Hôm nay", "Việc nhỏ", "Cửa hàng").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_home").assertIsSelected()
         composeRule.onNodeWithTag("tab_quests").performClick()
