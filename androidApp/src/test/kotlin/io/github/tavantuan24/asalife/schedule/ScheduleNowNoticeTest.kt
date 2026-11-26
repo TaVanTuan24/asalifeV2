@@ -83,6 +83,8 @@ class ScheduleNowNoticeTest {
         assertEquals(BubbleRoutes.SCHEDULE, shadowOf(n.contentIntent).savedIntent.getStringExtra(BubbleRoutes.EXTRA))
         val refresh = refreshAlarms.single()
         assertEquals(AlarmManager.RTC, refresh.type)
+        // A bounded window, not set(): an inexact alarm may come an hour late.
+        assertEquals(10 * 60_000L, refresh.windowLengthMs)
         assertEquals(Instant.parse("2026-11-26T06:45:00Z").toEpochMilliseconds(), refresh.triggerAtMs)
     }
 

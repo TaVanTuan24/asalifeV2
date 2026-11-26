@@ -52,12 +52,13 @@ class ScheduleNowControllerTest {
     @After
     fun tearDown() = fixture.close()
 
-    private fun controller(database: AsaLifeDatabase) = ScheduleNowController(
+    private fun controller(database: AsaLifeDatabase, consent: io.github.tavantuan24.asalife.platform.NotificationConsent? = null) = ScheduleNowController(
         profiles = fixture.repository(database),
         settings = RoomSettingsRepository(database),
         schedule = schedule,
         time = fixture.time,
         notifier = notifier,
+        consent = consent,
     )
 
     @Test
@@ -86,5 +87,31 @@ class ScheduleNowControllerTest {
         val (database, _) = fixture.seededDatabase()
         controller(database).setEnabled(true)
         assertEquals(null to at(0, 0, day = 27), calls.last())
+    }
+
+    // Berlin falls back on 2026-10-25: midnight + 14 h is 13:00 local, an hour before the block ends.
+    @Test
+    fun dstDay_refreshesAtTheLocalBoundary() = runBlocking {
+        val berlin = TimeZone.of("Europe/Berlin")
+        fixture.zoneId = "Europe/Berlin"
+        fixture.epochMillis = LocalDateTime(2026, 10, 25, 13, 20).toInstant(berlin).toEpochMilliseconds()
+        val (database, userId) = fixture.seededDatabase()
+        schedule.save(userId, ScheduleInterval(id = "hoc", title = "Học", category = ScheduleCategory.STUDY, startMinute = 780, endMinute = 840, localDate = "2026-10-25"))
+        controller(database).setEnabled(true)
+        assertEquals(ScheduleNowLine(840, listOf("Học"), null, emptyList()) to LocalDateTime(2026, 10, 25, 14, 0).toInstant(berlin), calls.last())
+    }
+
+    // The line is standing, so a yes to the prompt must draw it now, not at the next boundary.
+    @Test
+    fun grantingThePrompt_drawsTheLineAgain() = runBlocking {
+        val (database, userId) = fixture.seededDatabase()
+        schedule.save(userId, ScheduleInterval(id = "hoc", title = "Học", category = ScheduleCategory.STUDY, startMinute = 780, endMinute = 825, localDate = "2026-11-26"))
+        val consent = object : io.github.tavantuan24.asalife.platform.NotificationConsent {
+            override fun granted() = false
+            override fun canPrompt() = true
+            override fun request(onResult: (Boolean) -> Unit) = onResult(true)
+        }
+        controller(database, consent).setEnabled(true)
+        assertEquals(2, calls.count { it is Pair<*, *> })
     }
 }

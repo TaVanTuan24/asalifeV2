@@ -24,7 +24,8 @@ import kotlin.time.Instant
 class AndroidScheduleNowNotifier(private val context: Context) : ScheduleNowNotifier {
     override fun post(line: ScheduleNowLine?, refreshAt: Instant) {
         refresh(PendingIntent.FLAG_UPDATE_CURRENT)?.let {
-            context.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC, refreshAt.toEpochMilliseconds(), it)
+            // Non-wakeup with a bounded window: set() may be delivered up to an hour late.
+            context.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.RTC, refreshAt.toEpochMilliseconds(), REFRESH_WINDOW_MILLIS, it)
         }
         val manager = NotificationManagerCompat.from(context)
         if (line == null) {
@@ -84,6 +85,7 @@ class AndroidScheduleNowNotifier(private val context: Context) : ScheduleNowNoti
         const val CHANNEL_ID = "asa_schedule_now"
         const val NOTIFICATION_ID = 8_401
         const val REQUEST_CODE = 8_402
+        private const val REFRESH_WINDOW_MILLIS = 10 * 60_000L
     }
 }
 

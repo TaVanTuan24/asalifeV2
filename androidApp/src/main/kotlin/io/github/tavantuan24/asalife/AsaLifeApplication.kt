@@ -80,6 +80,13 @@ open class AsaLifeApplication : Application() {
                 runCatching { publishReschedule() }
             }
         }
+        // Schedule edits redraw the lock-screen line at once, also in a process a receiver started
+        // (the app may then be opened in it). One failed refresh must not end the collector.
+        appScope.launch {
+            val reminders = container.scheduleReminders ?: return@launch
+            val scheduleNow = container.scheduleNow ?: return@launch
+            runCatching { reminders.observeRules().collect { runCatching { scheduleNow.refresh() } } }
+        }
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
@@ -87,12 +94,6 @@ open class AsaLifeApplication : Application() {
         appScope.launch {
             val reminders = container.scheduleReminders ?: return@launch
             runCatching { reminders.observeRules().collect { reminders.reschedule() } }
-        }
-        // The same edits redraw the lock-screen schedule line at once, not at the old boundary.
-        appScope.launch {
-            val reminders = container.scheduleReminders ?: return@launch
-            val scheduleNow = container.scheduleNow ?: return@launch
-            runCatching { reminders.observeRules().collect { scheduleNow.refresh() } }
         }
     }
 
