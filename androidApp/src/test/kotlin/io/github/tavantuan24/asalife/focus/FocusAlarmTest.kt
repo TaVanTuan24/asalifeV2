@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.focus
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.os.Looper
 import io.github.tavantuan24.asalife.feature.focus.FocusAction
@@ -11,6 +12,7 @@ import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -89,5 +91,46 @@ class FocusAlarmTest {
             assertEquals(asks, consent.asked)
             assertNotNull(app.ownedContainer.container.settingsRepository?.focusSession(app.ownedContainer.profileRepository.initialize().id))
         }
+    }
+
+    private suspend fun fullSession() {
+        val focus = assertNotNull(app.ownedContainer.container.focus)
+        focus.start()
+        app.epochMillis += 25 * 60_000L
+    }
+
+    @Test
+    fun done_replacesTheRunningNotice_withPaidXu() = runBlocking<Unit> {
+        app.ownedContainer.profileRepository.initialize()
+        fullSession()
+        assertTrue(FocusDoneReceiver.handle(app))
+        val n = assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
+        assertEquals(FocusDoneReceiver.CHANNEL_ID, n.channelId)
+        assertEquals("Xong 25 phút tập trung rồi!", n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("+40 xu đã vào ví. Nghỉ chút đi nè.", n.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
+        assertEquals(1, notices.allNotifications.size)
+        assertFalse(alarms.scheduledAlarms.any { it.type == AlarmManager.RTC })
+    }
+
+    @Test
+    fun done_secondSessionSameDay_saysAlreadyClaimed() = runBlocking<Unit> {
+        app.ownedContainer.profileRepository.initialize()
+        fullSession()
+        assertTrue(FocusDoneReceiver.handle(app))
+        fullSession()
+        assertTrue(FocusDoneReceiver.handle(app))
+        val n = assertNotNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
+        assertEquals("Hôm nay đã nhận xu tập trung rồi. Nghỉ chút đi nè.", n.extras.getString(Notification.EXTRA_TEXT))
+    }
+
+    @Test
+    fun settledInApp_endAlarmPostsNothing() = runBlocking<Unit> {
+        app.ownedContainer.profileRepository.initialize()
+        fullSession()
+        assertNotNull(assertNotNull(app.ownedContainer.container.focus).settle())
+        assertNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
+        assertFalse(FocusDoneReceiver.handle(app))
+        assertNull(notices.getNotification(FocusDoneReceiver.NOTIFICATION_ID))
     }
 }

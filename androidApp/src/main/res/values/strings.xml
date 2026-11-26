@@ -11,7 +11,8 @@
     <string name="focus_paused_title">Đang tạm dừng · còn %1$s</string>
     <string name="focus_cheer">Cố lên, mình đợi bạn ở vạch đích nha!</string>
     <string name="focus_done_title">Xong 25 phút tập trung rồi!</string>
-    <string name="focus_done_body">Mở AsaLife để xem xu vừa nhận.</string>
+    <string name="focus_done_paid">+%1$d xu đã vào ví. Nghỉ chút đi nè.</string>
+    <string name="focus_done_unpaid">Hôm nay đã nhận xu tập trung rồi. Nghỉ chút đi nè.</string>
     <string name="nudge_water_title">Uống nước nhé</string>
     <string name="nudge_water_body">Asa nhắc bạn uống một ngụm nước.</string>
     <string name="nudge_lunch_title">Kể Asa bữa trưa</string>

@@ -104,6 +104,44 @@ class AndroidFocusNotice(private val context: Context) : FocusNotice {
             return "%02d:%02d".format(seconds / 60L, seconds % 60L)
         }
 
+        /** "Xong 25 phút" in the 1B look, replacing the running notice; it alerts on the usual focus channel. */
+        fun postDone(context: Context, paidXu: Long) {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(FocusDoneReceiver.CHANNEL_ID, context.getString(R.string.focus_channel), NotificationManager.IMPORTANCE_DEFAULT),
+                )
+            }
+            val title = context.getString(R.string.focus_done_title)
+            val body = if (paidXu > 0) context.getString(R.string.focus_done_paid, paidXu.toInt()) else context.getString(R.string.focus_done_unpaid)
+            fun done(layout: Int) = RemoteViews(context.packageName, layout).apply {
+                setTextViewText(R.id.focus_title, title)
+                setImageViewResource(R.id.focus_asa, R.drawable.widget_asa_celebrate)
+                setViewVisibility(R.id.focus_chrono, View.GONE)
+                setViewVisibility(R.id.focus_progress, View.GONE)
+                setViewVisibility(R.id.focus_progress_done, View.VISIBLE)
+                if (layout == R.layout.notification_focus_big) {
+                    setTextViewText(R.id.focus_line, body)
+                    setInt(R.id.focus_tile, "setBackgroundResource", R.drawable.widget_tile_done)
+                }
+            }
+            val notification = NotificationCompat.Builder(context, FocusDoneReceiver.CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(done(R.layout.notification_focus_small))
+                .setCustomBigContentView(done(R.layout.notification_focus_big))
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(openApp(context))
+                .build()
+            try {
+                NotificationManagerCompat.from(context).notify(FocusDoneReceiver.NOTIFICATION_ID, notification)
+            } catch (_: SecurityException) {
+            }
+        }
+
         internal fun openApp(context: Context): PendingIntent =
             PendingIntent.getActivity(
                 context,
