@@ -38,6 +38,9 @@ class AlarmRingingActivity : ComponentActivity() {
     /** Non-null after a stop on this screen: the Asa card (mockup 2B) replaces the ring. */
     private var morning by mutableStateOf<MorningCardState?>(null)
 
+    /** The PIN or pattern screen is up for "Mở khóa"; it may stop this activity without leaving. */
+    private var unlocking = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -102,7 +105,7 @@ class AlarmRingingActivity : ComponentActivity() {
     /** Leaving the card (screen off, home) closes it, so it is not found hours later. */
     override fun onStop() {
         super.onStop()
-        if (morning != null) finish()
+        if (morning != null && !unlocking) finish()
     }
 
     /** Sent after the stop command, never before: the card never delays the dismiss. */
@@ -131,10 +134,19 @@ class AlarmRingingActivity : ComponentActivity() {
             openHome()
             return
         }
+        unlocking = true
         keyguard.requestDismissKeyguard(
             this,
             object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = openHome()
+
+                override fun onDismissCancelled() {
+                    unlocking = false
+                }
+
+                override fun onDismissError() {
+                    unlocking = false
+                }
             },
         )
     }

@@ -122,6 +122,25 @@ class MorningCardFlowTest {
         screen.pause().stop().destroy()
     }
 
+    @Test
+    fun unlock_withAPin_keepsTheCardWhileAsking_thenOpensHome() {
+        val screen = stopToCard()
+        val keyguard = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        keyguard.setIsKeyguardSecure(true)
+        clickTag(screen.get(), "morning_unlock")
+        // The PIN screen covers the card; that stop must not close it mid-unlock.
+        screen.pause().stop()
+        assertFalse(screen.get().isFinishing)
+        // Unlocking runs the pending dismiss callback's onDismissSucceeded.
+        keyguard.setKeyguardLocked(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        val opened = assertNotNull(shadowOf(screen.get()).nextStartedActivity)
+        assertEquals(io.github.tavantuan24.asalife.MainActivity::class.java.name, opened.component?.className)
+        assertEquals(io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes.HOME, opened.getStringExtra(io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes.EXTRA))
+        assertTrue(screen.get().isFinishing)
+    }
+
     private fun startedServices(activity: AlarmRingingActivity): List<Intent> =
         generateSequence { shadowOf(activity).nextStartedService }.toList() +
             generateSequence { shadowOf(RuntimeEnvironment.getApplication()).nextStartedService }.toList()
