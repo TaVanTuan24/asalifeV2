@@ -150,6 +150,11 @@ dependencies {
     implementation(project(":live2d-framework"))
     implementation(files(live2dCoreAar))
     implementation(libs.activity.compose)
+    // Already shipped through :shared; compiled against here for the alarm morning card.
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.foundation.layout)
+    implementation(libs.compose.ui)
+    implementation(libs.material3)
     implementation(libs.datetime)
     implementation(libs.compose.components.resources)
     implementation(libs.core.ktx)
