@@ -178,13 +178,53 @@ const POOLS := {
 static func pool(name: String) -> Array:
 	return POOLS.get(name, [])
 
-## Picks a line row [id, vi, en] from a pool (rng optional for determinism in tests).
+## No-repeat shuffle bags (wave 1 fix): every pool deals its rows in a shuffled order and never
+## repeats a line until the whole pool was heard; the first line of a new round is never the last
+## line of the previous one. Before this, callers without an rng (RoomLife._line) always got row 0.
+static var _bags := {}
+static var _rng := RandomNumberGenerator.new()
+
+static func reset_bags(seed := 0) -> void:
+	_bags.clear()
+	_rng.seed = seed if seed != 0 else 0xA5A1
+
+## Index into a pool of [n] entries from the shuffle bag [key].
+static func deal(key: String, n: int, rng: RandomNumberGenerator = null) -> int:
+	if n <= 1:
+		return 0
+	var r := rng if rng != null else _rng
+	var bag: Dictionary = _bags.get(key, {})
+	var order: Array = bag.get("order", [])
+	var i := int(bag.get("i", 0))
+	var last := int(bag.get("last", -1))
+	if order.size() != n or i >= n:
+		order = range(n)
+		for k in range(n - 1, 0, -1):
+			var j := r.randi_range(0, k)
+			var tmp = order[k]
+			order[k] = order[j]
+			order[j] = tmp
+		if int(order[0]) == last:
+			var tmp2 = order[0]
+			order[0] = order[1]
+			order[1] = tmp2
+		i = 0
+	var idx := int(order[i])
+	_bags[key] = {"order": order, "i": i + 1, "last": idx}
+	return idx
+
+## Picks a line row [id, vi, en] from a pool through its no-repeat bag (rng optional, tests).
 static func pick(name: String, rng: RandomNumberGenerator = null) -> Array:
 	var rows: Array = pool(name)
 	if rows.is_empty():
 		return []
-	var i := 0 if rng == null else rng.randi_range(0, rows.size() - 1)
-	return rows[i]
+	return rows[deal(name, rows.size(), rng)]
+
+## Same bag logic for plain string tables (AsaController LINES_VI / LINES_EN).
+static func pick_text(key: String, opts: Array, rng: RandomNumberGenerator = null) -> String:
+	if opts.is_empty():
+		return ""
+	return str(opts[deal("txt:" + key, opts.size(), rng)])
 
 static func text(row: Array, english := false) -> String:
 	if row.size() < 3:

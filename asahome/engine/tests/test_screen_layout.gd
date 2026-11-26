@@ -42,6 +42,7 @@ func run(t) -> void:
 
 	# full scene in the headless landscape viewport (project 1280x720)
 	var main: AsaHomeMain = load("res://main.tscn").instantiate()
+	main.camera_companion_default = false   # these checks are about the whole-room overview
 	t.root.add_child(main)
 	await t.process_frame
 	tr = load("res://tests/fake_transport.gd").new()
@@ -176,7 +177,7 @@ func _review_screens(t, main, vs: Vector2, tag: String) -> void:
 	for b in [main.room_hud.btn_back, main.room_hud.btn_shop, main.room_hud.btn_inventory, main.room_hud.jar_chip, main.room_hud.dock]:
 		var r: Rect2 = b.get_global_rect()
 		t.check(on.encloses(r), "%s: %s stays on-canvas %s" % [tag, b.name, r])
-	for b in [main.room_hud.dock, main.room_hud.bond_chip, main.room_hud._chips[main.room_hud.comfort_label], main.room_hud._chips[main.room_hud.tasks_label], main.room_hud._chips[main.room_hud.project_badge]]:
+	for b in [main.room_hud.dock, main.room_hud._chips[main.room_hud.comfort_label], main.room_hud._chips[main.room_hud.tasks_label], main.room_hud._chips[main.room_hud.project_badge]]:
 		if b.visible:
 			t.check(not main.room_hud.covers_room(b.get_global_rect()), "%s: %s does not cover the room diamond %s" % [tag, b.name, b.get_global_rect()])
 	var canvas := Rect2(Vector2.ZERO, vs).grow(1.0)

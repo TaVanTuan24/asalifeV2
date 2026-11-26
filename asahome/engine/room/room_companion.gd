@@ -157,6 +157,16 @@ func _ready() -> void:
 		msb.set("content_margin_" + side, 10)
 	mood_strip.add_theme_stylebox_override("panel", msb)
 	root.add_child(mood_strip)
+	var tail := Control.new()
+	tail.name = "MoodTail"
+	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tail.custom_minimum_size = Vector2(24, 16)
+	tail.size = Vector2(24, 16)
+	tail.visible = false
+	tail.draw.connect(func():
+		tail.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(24, 0), Vector2(12, 16)]), msb.bg_color)
+		tail.draw_polyline(PackedVector2Array([Vector2(0, 1), Vector2(12, 16), Vector2(24, 1)]), msb.border_color, 2.0, true))
+	root.add_child(tail)
 
 func setup(p_main) -> void:
 	main = p_main
@@ -374,6 +384,8 @@ func _process(delta: float) -> void:
 		_strip_t -= delta
 		if _strip_t <= 0.0:
 			hide_mood_strip()
+		elif mood_strip != null and mood_strip.visible:
+			_place_strip()
 	_tick_walk(delta)
 	_tick_photos(delta)
 	if _line_t > 0.0:
@@ -622,13 +634,34 @@ func _render_tabs(t: Dictionary) -> void:
 	for m in BOOK_MODES:
 		var b := _button(t["tab_" + m], 130)
 		b.name = "Tab_" + m
-		b.custom_minimum_size.y = 44
+		b.custom_minimum_size.y = 48
 		b.add_theme_font_size_override("font_size", 19)
-		b.disabled = m == mode
+		# Wave 1 fix: the open tab used to be `disabled` (greyed, looked switched off). It is now a
+		# filled, bordered "selected" chip and stays enabled (tapping it again does nothing).
+		b.toggle_mode = true
+		b.button_pressed = m == mode
+		if m == mode:
+			_style_selected_tab(b)
 		var target: String = m
-		b.pressed.connect(func(): switch_tab(target))
+		b.pressed.connect(func(): switch_tab(target) if target != mode else null)
 		row.add_child(b)
 	body.add_child(row)
+
+static func _style_selected_tab(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.93, 0.48, 0.62)
+		sb.set_corner_radius_all(18)
+		sb.border_color = Color(0.62, 0.26, 0.42)
+		sb.set_border_width_all(3)
+		b.add_theme_stylebox_override(st, sb)
+	for c in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color(1, 1, 1))
+
+func is_tab_selected(m: String) -> bool:
+	var row := body.get_node_or_null("Tabs") if body != null else null
+	var b: Button = row.get_node_or_null("Tab_" + m) if row != null else null
+	return b != null and b.button_pressed and not b.disabled
 
 func switch_tab(m: String) -> void:
 	if not (m in BOOK_MODES):
@@ -657,7 +690,7 @@ func _render_album(t: Dictionary) -> void:
 	body.add_child(grid)
 	_render_guests(t)
 	if main != null and "photo_mode" in main and main.photo_mode != null:
-		var pc := _label(13)
+		var pc := _label(14)
 		pc.name = "PhotoCount"
 		pc.text = t["photos_count"] % main.photo_mode.photos().size()
 		pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -695,7 +728,7 @@ func _render_guests(t: Dictionary) -> void:
 		slot["titleEn"] = slot["title"]
 		row.add_child(_album_tile(slot, t))
 	body.add_child(row)
-	var hint := _label(12)
+	var hint := _label(14)
 	hint.text = t["guests_hint"]
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -732,13 +765,13 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		ic.custom_minimum_size = Vector2(84, 63)
 		ic.dim = not done
 		col.add_child(ic)
-	var l := _label(13)
+	var l := _label(14)
 	l.text = str(a.get("titleEn" if english else "title", "")) if done else "???"
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(84, 0)
 	col.add_child(l)
-	var s := _label(12)
+	var s := _label(14)
 	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -848,7 +881,7 @@ func _turn(step: int) -> void:
 
 func _today() -> String:
 	var d := str(presence.get("date", ""))
-	return d if d != "" else Time.get_date_string_from_system()
+	return d if d != "" else HomeClock.date_string()
 
 func _moods() -> Dictionary:
 	if not FileAccess.file_exists(mood_path):
@@ -922,7 +955,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 			b.pressed.connect(set_mood.bind(m))
 		row.add_child(b)
 	box.add_child(row)
-	var h := _label(12)
+	var h := _label(14)
 	h.text = t["mood_hint"]
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
@@ -966,8 +999,13 @@ func skip_mood() -> void:
 func hide_mood_strip() -> void:
 	if mood_strip != null:
 		mood_strip.visible = false
+		var tail: Control = mood_strip.get_node_or_null("../MoodTail")
+		if tail != null:
+			tail.visible = false
 	_strip_t = 0.0
 
+## Wave 1: the mood check-in is Asa's own speech bubble in the room (question + choices), placed
+## above her head with a little tail pointing at her, following her while it is open.
 func _place_strip() -> void:
 	var vs: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
 	if main != null and main.layout != null:
@@ -975,7 +1013,30 @@ func _place_strip() -> void:
 	mood_strip.reset_size()
 	var sz := mood_strip.get_combined_minimum_size()
 	mood_strip.size = sz
-	mood_strip.position = Vector2(floor((vs.x - sz.x) * 0.5), vs.y - sz.y - 120.0).max(Vector2(16, 16))
+	var head := mood_anchor()
+	var pos := Vector2(floor((vs.x - sz.x) * 0.5), vs.y - sz.y - 120.0)
+	if head.x >= 0.0:
+		pos = Vector2(head.x - sz.x * 0.5, head.y - sz.y - 22.0)
+	var top := 16.0
+	if main != null and main.room_hud != null:
+		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
+	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
+	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	mood_strip.position = pos.floor()
+	var tail: Control = mood_strip.get_node_or_null("../MoodTail")
+	if tail != null:
+		tail.visible = mood_strip.visible and head.x >= 0.0 and head.y > pos.y + sz.y
+		tail.position = Vector2(clampf(head.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 3.0)
+
+## Screen point just above Asa's head (or (-1, -1) when she is not in the room).
+func mood_anchor() -> Vector2:
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or not ctl.asa.is_visible_in_tree() or ctl.away:
+		return Vector2(-1, -1)
+	return ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
+
+func mood_is_bubble() -> bool:
+	return mood_strip != null and mood_strip.visible and mood_anchor().x >= 0.0
 
 func _render_diary(t: Dictionary) -> void:
 	title_label.text = t["diary_title_7"] if int((presence.get("bond", {}) as Dictionary).get("level", 1)) >= 7 else t["diary_title"]
@@ -1017,7 +1078,37 @@ func _render_diary(t: Dictionary) -> void:
 		lines.add_child(l)
 	body.add_child(page)
 	if diary_page == 0:
+		_render_journal_stats()
 		_render_mood(t)
+
+## Wave 1: the stats that used to float over the room as HUD pills (streak, comfort, tasks,
+## project) sit at the top of the journal's newest page instead.
+func _render_journal_stats() -> void:
+	if main == null or main.room_hud == null:
+		return
+	var stats: Array = main.room_hud.journal_stats()
+	if stats.is_empty():
+		return
+	var flow := HFlowContainer.new()
+	flow.name = "JournalStats"
+	flow.custom_minimum_size = Vector2(TEXT_W, 0)
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 6)
+	for st in stats:
+		var chip := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 0.93, 0.95)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		chip.add_theme_stylebox_override("panel", sb)
+		var l := _label(16)
+		l.text = str(st)
+		chip.add_child(l)
+		flow.add_child(chip)
+	body.add_child(flow)
 
 ## "Hôm nay", "Hôm qua", else "Thứ Hai, 16/11".
 func date_heading(date: String, today: String) -> String:

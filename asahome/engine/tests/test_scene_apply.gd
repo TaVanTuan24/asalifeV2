@@ -69,7 +69,7 @@ func run(t) -> void:
 	var z := func(id): return room.placement_node(id).z_index
 	t.check(z.call("p-desk") < z.call("p-chair"), "desk (4,0)-(4,1) behind chair (5,1)")
 	t.check(z.call("p-sofa") < z.call("p-coffee"), "sofa (1,3) 1x2 behind coffee table (3,3)")
-	t.check(z.call("p-shelf") > z.call("p-chair"), "shelf (5,3) in front of chair (5,1)")
+	t.check(z.call("p-shelf") > z.call("p-lamp"), "wave 1: shelf against the wall (0,1) in front of the lamp (0,0)")
 	t.check(z.call("p-bed") < z.call("p-teddy"), "bed (1..2,0) behind teddy (3,1)")
 
 	# Asa-like entity

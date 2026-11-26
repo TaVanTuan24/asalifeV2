@@ -58,7 +58,7 @@ func _ready() -> void:
 	season_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	season_overlay.color = Color(1, 1, 1, 0)
 	add_child(season_overlay)
-	set_season_month(int(Time.get_date_dict_from_system().get("month", 0)))
+	set_season_month(int(HomeClock.date_dict().get("month", 0)))
 	vignette = ColorRect.new()
 	vignette.name = "Vignette"
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE

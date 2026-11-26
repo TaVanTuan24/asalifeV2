@@ -23,6 +23,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.offsetAt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -536,6 +537,20 @@ class AsaHomeHostSessionTest {
         assertEquals("NIGHT", load.getValue("scheduleSlot").jsonPrimitive.content)
         assertEquals(22, load.getValue("clockHour").jsonPrimitive.int)
         assertEquals("NIGHT", load.getValue("lighting").jsonPrimitive.content)
+    }
+
+    @Test
+    fun w1_helloAndSceneLoad_carryTheSingleKotlinClock() = runBlocking<Unit> {
+        val (db, userId) = fixture.seededDatabase()
+        val e = env(db, userId)
+        val out = e.ready()
+        val snap = fixture.time.snapshot()
+        val offset = snap.zone.offsetAt(snap.instant).totalSeconds / 60
+        for (type in listOf("host.hello", "scene.load")) {
+            val p = out.single { it.type == type }.payload
+            assertEquals(snap.instant.toEpochMilliseconds(), p.getValue("nowEpochMs").jsonPrimitive.long, type)
+            assertEquals(offset, p.getValue("utcOffsetMinutes").jsonPrimitive.int, type)
+        }
     }
 
     @Test

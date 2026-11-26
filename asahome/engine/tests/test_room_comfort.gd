@@ -67,8 +67,8 @@ func run(t) -> void:
 	t.check(main.home_sfx != null and main.home_sfx.enabled == false, "host.hello soundEnabled=false mutes SFX")
 	t.check(main.room_hud.status_label.visible and main.room_hud.status_label.text != "",
 		"HUD shows an Asa status line after scene.load")
-	t.check(main.room_hud.comfort_label.visible and main.room_hud.comfort_label.text.contains("Đồ") and main.room_hud.comfort_label.text.contains("Mức ấm"),
-		"HUD shows the comfort score and collection")
+	t.check(not main.room_hud.comfort_label.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("Đồ") and str(x).contains("Mức ấm")),
+		"wave 1: comfort score and collection moved from the HUD to the journal stats")
 	t.check(main.room_hud.tip_panel.visible, "first visit shows an onboarding tip")
 	# Dismiss all three tips.
 	for i in 3:
@@ -92,9 +92,9 @@ func run(t) -> void:
 		"achievements": [],
 		"coinsGranted": 30,
 	}})
-	t.check(main.room_hud.tasks_label.visible and main.room_hud.tasks_label.text.contains("1/3"), "HUD shows daily task progress")
+	t.check(not main.room_hud.tasks_label.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("1/3")), "wave 1: daily task progress lives in the journal stats")
 	t.check(main.room_hud.affection_label.visible and main.room_hud.affection_label.text.contains("Quen dần"), "HUD shows the affection line")
-	t.check(main.room_hud.project_badge.visible and main.room_hud.project_badge.text.contains("Mở rộng phòng"), "HUD shows an in-room project badge")
+	t.check(not main.room_hud.project_badge.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("Mở rộng phòng")), "wave 1: the project badge lives in the journal stats")
 	t.check(main.room_companion.is_open() and main.room_companion.mode == "gift" and int(main.room_companion.last_reveal.get("amount", 0)) == 20, "a just-claimed daily gift opens the gift card reveal")
 	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Ghé nhà"), "task completion still shows a toast: %s" % main.room_hud.toast_label.text)
 	main.room_companion.close()

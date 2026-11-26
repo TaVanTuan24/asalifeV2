@@ -23,6 +23,22 @@ static func make(p_view: Vector2, p_safe_lt := Vector2.ZERO, p_safe_rb := Vector
 	l.safe_rb = p_safe_rb
 	return l
 
+## Canvas units per Android dp (wave 1, 48 dp touch targets). 1.0 on desktop / headless.
+static func canvas_per_dp() -> float:
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("mobile"):
+		return 1.0
+	var dpi := float(DisplayServer.screen_get_dpi())
+	var win := Vector2(DisplayServer.window_get_size())
+	if dpi <= 0.0 or win.x <= 0.0 or win.y <= 0.0:
+		return 1.0
+	var base := Vector2(float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280)),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height", 720)))
+	var scale := minf(win.x / base.x, win.y / base.y)
+	return clampf((dpi / 160.0) / maxf(scale, 0.1), 1.0, 2.2)
+
+static func dp(v: float) -> float:
+	return v * canvas_per_dp()
+
 ## Safe-area insets of the current window in viewport units (zero on desktop/headless).
 static func current_safe_insets(vp: Viewport) -> Array:
 	var none := [Vector2.ZERO, Vector2.ZERO]

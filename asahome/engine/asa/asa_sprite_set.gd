@@ -20,6 +20,11 @@ var foot := Vector2(72, 128)
 var display_scale := 1.0
 ## outfit -> clip key -> {texture, frames, fps, loop, anchor: Vector2, cell: Vector2i, state, [sortBias], [workOffsetTiles], [depth]}
 var outfits := {}
+## Wave 1 perf: strips are no longer decoded up front (~90 MB of VRAM for 3 outfits). Each clip
+## keeps its file path and is loaded the first time it is drawn; release_except() drops the
+## textures of outfits Asa is not wearing (default always stays as the fallback).
+var lazy := true
+var loads := 0
 
 static func outfit_key(o: String) -> String:
 	var k := o.to_lower()
@@ -60,13 +65,18 @@ func apply(data: Dictionary, base_dir: String) -> void:
 		for key in src[o]:
 			var c: Dictionary = src[o][key]
 			var st := str(key).get_slice("_", 0)
-			var tex := _load_texture(base_dir.path_join(str(c.get("file", ""))))
-			if tex == null:
+			var path := base_dir.path_join(str(c.get("file", "")))
+			if not _exists(path):
 				continue
+			var tex: Texture2D = null
+			if not lazy:
+				tex = _load_texture(path)
+				if tex == null:
+					continue
 			var frames := maxi(1, int(c.get("frames", 1)))
 			var ccell := Iso.parse_size(c.get("cell"), cell)
 			var an = c.get("footAnchor", null)
-			var clip_d := {"texture": tex, "frames": frames, "state": st,
+			var clip_d := {"texture": tex, "path": path, "frames": frames, "state": st,
 				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", st not in ["wave", "react"])),
 				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
 			if c.get("sortBias") != null:
@@ -80,6 +90,39 @@ func apply(data: Dictionary, base_dir: String) -> void:
 	ok = not outfits.is_empty()
 	if not ok:
 		error = "no_clips"
+
+static func _exists(path: String) -> bool:
+	return (path.begins_with("res://") and ResourceLoader.exists(path)) or FileAccess.file_exists(path)
+
+## Loads the clip's strip on first use (no-op when already loaded). Returns the clip.
+func ensure(c: Dictionary) -> Dictionary:
+	if c.is_empty() or c.get("texture") != null:
+		return c
+	var tex := _load_texture(str(c.get("path", "")))
+	c["texture"] = tex
+	loads += 1
+	return c
+
+func loaded_count() -> int:
+	var n := 0
+	for o in outfits:
+		for k in outfits[o]:
+			if outfits[o][k].get("texture") != null:
+				n += 1
+	return n
+
+## Drops the strips of every outfit except [keep] and default (they reload lazily if needed).
+func release_except(keep: String) -> int:
+	var dropped := 0
+	var k := outfit_key(keep)
+	for o in outfits:
+		if o == k or o == "default":
+			continue
+		for key in outfits[o]:
+			if outfits[o][key].get("texture") != null:
+				outfits[o][key]["texture"] = null
+				dropped += 1
+	return dropped
 
 static func _load_texture(path: String) -> Texture2D:
 	if path.begins_with("res://") and ResourceLoader.exists(path):
@@ -105,7 +148,7 @@ func exact_clip(outfit: String, state: String, facing: String) -> Dictionary:
 	for oo in [o, "default"]:
 		var clips: Dictionary = outfits.get(oo, {})
 		if clips.has(k):
-			return clips[k]
+			return ensure(clips[k])
 	return {}
 
 ## Clip lookup with fallbacks: outfit state_F -> default state_F, then (for work) sit_F,
@@ -121,7 +164,7 @@ func clip(outfit: String, state: String, facing: String) -> Dictionary:
 		for oo in [o, "default"]:
 			var clips: Dictionary = outfits.get(oo, {})
 			if clips.has(k):
-				return clips[k]
+				return ensure(clips[k])
 	return {}
 
 ## Frame index for an animation time `t` (seconds). Non-looping clips hold the last frame.

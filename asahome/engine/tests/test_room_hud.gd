@@ -153,7 +153,7 @@ func run(t) -> void:
 	t.check(hud.dock.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: dock is to the right of the inset (dock.x=%.1f)" % hud.dock.position.x)
 	t.check(hud.btn_style.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset (x=%.1f)" % hud.btn_style.global_position.x)
 	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
-	t.check(hud.jar_chip.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: coin jar is to the right of the inset (x=%.1f)" % hud.jar_chip.position.x)
+	t.check(hud.jar_chip.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: coin jar is to the right of the inset (x=%.1f)" % hud.jar_chip.global_position.x)
 	# Gift / style toasts live in the upper sky, not over the front fence.
 	var lay2 := ScreenLayout.make(Vector2(1280, 720))
 	hud.apply_layout(lay2)

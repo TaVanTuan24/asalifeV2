@@ -3,7 +3,7 @@
 Maintained by the Main Orchestrator (Agent 00). States: NOT_STARTED, IN_PROGRESS, BLOCKED, IN_REVIEW, DONE.
 Integration branch: `feature/asahome` (from `main` @ `7d56827`). Draft PR only; nothing goes to `main` without explicit user approval.
 
-Last update: 2026-11-18 08:45 (UTC+7), vc22 final: all pending Asa art approved (t274u) and integrated, PCK re-exported, vc22 arm64 debug APK on Drive. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
+Last update: 2026-11-26 (UTC+7), home review wave 1 (t282u: all 3 waves, then the APK). Previous: 2026-11-18 08:45 (UTC+7), vc22 final: all pending Asa art approved (t274u) and integrated, PCK re-exported, vc22 arm64 debug APK on Drive. Renderer: **Godot 4.7.2** (ADR-003, user decision t257; +73 MB accepted). Contract v1 + ADR-015 optional fields; schema v16 FROZEN.
 
 ## Integration (Wave 3)
 
@@ -261,3 +261,23 @@ Merged in order with normal merges: 01 `cfdfa67`, 07 `cbd81ef`, 06 `77d2d39`, 02
 | D-10 | Godot ON by default | proposal |
 
 Remaining feature work, effort and order: `docs/asahome/ROADMAP_vc22.md` (current) and `docs/asahome/GAP_vc21.md`.
+
+## Home review (t282): wave 1, no new art
+
+User decision t282s2221: do waves 1, 2 and 3, then build the APK. No APK in this round. Box tests only; nothing below is device-tested yet.
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| R1-01 | Camera companion view: Asa ~25% of the screen height, gentle dead-zone follow, holds 6 s after a pan/pinch; double tap = whole room / back, one-time hint; edit + photo mode use the overview and restore it | DONE (engine) / device NOT TESTED | `iso_camera.gd`, `main.gd`, `test_w1` |
+| R1-02 | Occlusion: floor furniture in front of Asa covering >=22% of her body fades to 35%; starter shelf moved against the wall | DONE (engine) | `room_occlusion.gd`, `test_w1`, `w1_occlusion_fade.png` |
+| R1-03 | HUD: one status chip (xu + bond + Asa status), stats moved to the Journal, tip card placed under the chip, dock auto-collapses after 8 s (Về + Thêm, gift while waiting), fonts >=16 (captions 14), touch targets >=48 dp | DONE (engine) / device NOT TESTED | `room_hud.gd`, `screen_layout.gd`, `test_w1` |
+| R1-04 | Tabs: real selected state (toggle, not disabled) | DONE | `room_companion.gd` |
+| R1-05 | Mood check-in is a bubble above Asa's head (voice only, no extra speech bubble) | DONE | `w1_mood_bubble.png` |
+| R1-06 | AsaLines: no-repeat shuffle bag for every pool (fixes `RoomLife._line` always row 0) | DONE | `asa_lines.gd`, `test_w1` |
+| R1-07 | Idle life by code: breathing, head tilt, more mini actions while the player is watching (30 s after a touch) | DONE (engine) / device NOT TESTED | `asa_character.gd`, `asa_controller.gd` |
+| R1-08 | Tap juice: faces the player, squash, hearts, pop, haptic through the bridge (`event.ui HAPTIC` -> 12 ms vibration in the main process); icon bubbles (gift, tea, book, star) instead of "!" | DONE (engine + Kotlin compile) / haptic device NOT TESTED | `AsaHomeEngineEntry.haptic` |
+| R1-09 | Perf: lazy pose strips + release other outfits, FPS cap 30 idle / 60 active + low processor mode (device only), static garden layer drawn once, bridge sent log capped at 200 | DONE (engine) / FPS + memory device NOT MEASURED | `asa_sprite_set.gd`, `main.gd`, `room_garden.gd`, `bridge_client.gd` |
+| R1-10 | IPC: outbox overflow logged as an error with a count; on reconnect the activity posts `host.reconnected` and the engine sends `request.resync` | DONE (engine + compile) / device NOT TESTED | `AsaHomeEngineActivity.kt`, `test_w1` |
+| R1-11 | Single time source: Kotlin sends `nowEpochMs` + `utcOffsetMinutes` (hello, scene.load, ambient); `HomeClock` replaces every engine `Time.get_*_from_system` date/time read | DONE | `home_clock.gd`, `AsaHomeHostSessionTest.w1_*` |
+
+Verification wave 1: engine 1686/0 (was 1654), bridge 0 failures, Kotlin AsaHome 20 classes 129/0, `:androidApp:compileDebugKotlin -Pasahome.godot=true` OK. PCK 9,309,800 B sha256 `8048dbf5…4517`. Previews `/workspace/asahome-int-preview/w1_*.png` (box).

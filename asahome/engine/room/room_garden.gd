@@ -88,12 +88,26 @@ var _rain: Array = []
 var _seed := 0
 var weather := ""  # "rain" / "clear" / "" = date-hash sometimes
 var prop_nodes: Array = []  # fence + standing props, depth-sorted with furniture
+## Wave 1 perf: the island, soil slab, shadow and path are static and drawn once (redrawn only on
+## setup / ambient / weather changes); leaves, fireflies and rain live on this child, the only
+## part redrawn every frame.
+var motion: Node2D
+var cv: CanvasItem = self
+var static_draws := 0
 
 func _ready() -> void:
 	z_index = Z
 	z_as_relative = true
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	motion = Node2D.new()
+	motion.name = "GardenMotion"
+	motion.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	add_child(motion)
+	motion.draw.connect(func():
+		cv = motion
+		_draw_motion()
+		cv = self)
 	atlas = _load_atlas()
 	if atlas != null:
 		grass_tex = _region_tex(REG["grass"])
@@ -126,20 +140,20 @@ func setup(p_size: Vector2i, p_theme: String, p_doors: Array[Vector2i], p_lighti
 	_seed = absi(hash("%s-%dx%d" % [theme, size.x, size.y]))
 	_init_motion()
 	_rebuild_sorted_props()
-	queue_redraw()
+	queue_redraw_all()
 
 func set_ambient(p_lighting: String, p_reduced: bool) -> void:
 	lighting = p_lighting.to_upper()
 	if lighting == "NIGHT_SLEEP":
 		lighting = "NIGHT"
 	reduced_motion = p_reduced
-	queue_redraw()
+	queue_redraw_all()
 
 func set_weather(kind: String) -> void:
 	weather = kind.to_lower()
 	if _rain.is_empty():
 		_init_motion()
-	queue_redraw()
+	queue_redraw_all()
 
 func is_raining() -> bool:
 	if reduced_motion:
@@ -148,7 +162,7 @@ func is_raining() -> bool:
 		return true
 	if weather == "clear":
 		return false
-	var d: Dictionary = Time.get_date_dict_from_system()
+	var d: Dictionary = HomeClock.date_dict()
 	var key := "%d-%02d-%02d-%s" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1)), theme]
 	return absi(hash(key)) % 100 < 32
 
@@ -156,7 +170,13 @@ func _process(delta: float) -> void:
 	if not reduced_motion:
 		_t += delta
 		_step_motion(delta)
-		queue_redraw()
+		if motion != null:
+			motion.queue_redraw()
+
+func queue_redraw_all() -> void:
+	queue_redraw()
+	if motion != null:
+		motion.queue_redraw()
 
 func _init_motion() -> void:
 	_leaves.clear()
@@ -249,10 +269,10 @@ func _grass_modulate() -> Color:
 			return Color(1.04, 1.01, 0.94)
 
 func _draw() -> void:
+	static_draws += 1
 	_draw_island()
 	_draw_room_shadow()
 	_draw_path()
-	_draw_motion()
 
 func _draw_textured(pts: PackedVector2Array, tex: Texture2D, modulate: Color, tile := 160.0) -> void:
 	var cols := PackedColorArray()
@@ -704,7 +724,7 @@ func _draw_rain() -> void:
 		var b: Vector2 = a + Vector2(4.0, drop["len"])
 		if not _outside_room(b):
 			continue
-		draw_line(a, b, col, 1.2, true)
+		cv.draw_line(a, b, col, 1.2, true)
 
 func _draw_motion() -> void:
 	if lighting == "NIGHT":
@@ -713,8 +733,8 @@ func _draw_motion() -> void:
 			if not reduced_motion:
 				p += Vector2(sin(_t * 1.4 + f["ph"]), cos(_t * 1.1 + f["ph"] * 0.7)) * f["r"]
 			var glow := 0.55 if reduced_motion else 0.4 + 0.35 * sin(_t * 3.0 + f["ph"])
-			draw_circle(p, 5.0, Color(1.0, 0.95, 0.55, 0.16 * glow))
-			draw_circle(p, 1.7, Color(1.0, 0.98, 0.75, 0.8 * glow))
+			cv.draw_circle(p, 5.0, Color(1.0, 0.95, 0.55, 0.16 * glow))
+			cv.draw_circle(p, 1.7, Color(1.0, 0.98, 0.75, 0.8 * glow))
 		_draw_rain()
 		return
 	elif lighting != "NIGHT" and atlas != null:
@@ -722,7 +742,7 @@ func _draw_motion() -> void:
 			var r: Rect2 = REG["leaf"]
 			var sc: float = leaf["s"]
 			var ang := (0.0 if reduced_motion else sin(_t * 1.5 + leaf["ph"]) * 0.5)
-			draw_set_transform(leaf["p"], ang, Vector2(sc, sc))
-			draw_texture_rect_region(atlas, Rect2(-16, -16, 32, 32), r, Color(1, 1, 1, 0.75))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			cv.draw_set_transform(leaf["p"], ang, Vector2(sc, sc))
+			cv.draw_texture_rect_region(atlas, Rect2(-16, -16, 32, 32), r, Color(1, 1, 1, 0.75))
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_rain()

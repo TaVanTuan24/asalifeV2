@@ -225,7 +225,7 @@ func mark_seen(k: String) -> bool:
 func _mark_seen(k: String) -> void:
 	if seen.has(k):
 		return
-	seen[k] = Time.get_date_string_from_system()
+	seen[k] = HomeClock.date_string()
 	var f := FileAccess.open(seen_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(seen))

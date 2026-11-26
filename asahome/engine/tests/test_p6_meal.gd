@@ -25,7 +25,9 @@ func _scene(main, p: Dictionary) -> AsaController:
 static func dining(rev: int, chair_rot: int, keep_seats := true) -> Dictionary:
 	var p: Dictionary = DemoScene.starter(rev)
 	p["catalog"].append({"furnitureId": "chair_cushion_pink", "footprint": {"w": 1, "h": 1}, "rotations": [0, 1, 2, 3], "layer": "FLOOR", "spriteKey": "chair_cushion_pink", "anchor": {"x": 0, "y": 0}, "walkable": false, "interactionSpots": []})
-	p["placements"] = p["placements"].filter(func(x): return not str(x["placementId"]) in ["p-coffee", "p-plant-s"])
+	p["placements"] = p["placements"].filter(func(x): return not str(x["placementId"]) in ["p-coffee", "p-plant-s", "p-shelf"])
+	# geometry this case was written for (wave 1 moved the demo shelf to the wall)
+	p["placements"].append({"placementId": "p-shelf", "furnitureId": "bookshelf_wide", "roomId": "starter_main", "pos": {"x": 5, "y": 3}, "rotation": 2, "layer": "FLOOR"})
 	p["placements"].append({"placementId": "p-table", "furnitureId": "table_round_wood", "roomId": "starter_main", "pos": {"x": 2, "y": 3}, "rotation": 0, "layer": "FLOOR"})
 	p["placements"].append({"placementId": "p-dchair", "furnitureId": "chair_cushion_pink", "roomId": "starter_main", "pos": {"x": 4, "y": 4}, "rotation": chair_rot, "layer": "FLOOR"})
 	return p
@@ -40,7 +42,7 @@ func _meal(t, ctl: AsaController, label: String, seat: String, cooked := false) 
 	_step(ctl, 2.0)
 	var a := ctl.asa
 	t.check(a.mode == AsaCharacter.Mode.POSE and a.sheet_state() == "sit" and str(a._ix.get("pose", "")) == "SIT", "%s: she reaches the sit pose (%s / %s)" % [label, a.sheet_state(), str(a._ix.get("pose", ""))])
-	t.check(a.interaction_placement() == seat, "%s: on %s (got %s)" % [label, seat, a.interaction_placement()])
+	t.check(a.interaction_placement() == seat, "%s: on %s (got %s; cands %s tile %s)" % [label, seat, a.interaction_placement(), str(ctl.seat_candidates()), str(a.tile)])
 	_step(ctl, 3.0)
 	t.check(a.sheet_state() == "sit", "%s: she stays seated" % label)
 

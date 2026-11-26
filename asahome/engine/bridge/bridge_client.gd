@@ -10,6 +10,8 @@ const SINGLETON := "AsaHomeBridge"
 
 var transport: Object = null
 var sent: Array[String] = []
+const SENT_KEEP := 200            # wave 1: the debug/test log of sent envelopes is capped
+var sent_total := 0
 
 func attach(t: Object) -> void:
 	detach()
@@ -32,6 +34,9 @@ func attach_platform() -> bool:
 func send(env: Dictionary) -> void:
 	var text := BridgeProtocol.encode(env)
 	sent.append(text)
+	sent_total += 1
+	if sent.size() > SENT_KEEP:
+		sent = sent.slice(sent.size() - SENT_KEEP)
 	if transport != null:
 		transport.call("sendToHost", text)
 	else:

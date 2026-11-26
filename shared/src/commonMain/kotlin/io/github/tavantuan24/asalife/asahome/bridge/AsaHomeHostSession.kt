@@ -22,6 +22,7 @@ import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.asahome.data.RoomRecord
 import io.github.tavantuan24.asalife.asahome.projects.HomeUnlocks
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.datetime.offsetAt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -93,6 +94,8 @@ class AsaHomeHostSession(
     private val shopCatalog: suspend () -> JsonArray = { JsonArray(emptyList()) },
     private val catalog: HomeCatalog = AsaHomeCatalog.default,
     private val dailyRewards: AsaHomeDailyRewards? = null,
+    /** Wave 1: the single time source. The engine's dates and clocks follow this, not its own system clock. */
+    private val now: (() -> io.github.tavantuan24.asalife.domain.time.TimeSnapshot)? = null,
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -367,7 +370,18 @@ class AsaHomeHostSession(
         return HostMessage("host.presence", if (balance == null) json else JsonObject(json + ("coins" to JsonPrimitive(balance))))
     }
 
+    /** Wave 1 time source: epoch millis + the user's UTC offset (minutes) at that instant. */
+    fun clockFields(): Map<String, JsonPrimitive> {
+        val snap = now?.invoke() ?: return emptyMap()
+        val offset = snap.zone.offsetAt(snap.instant).totalSeconds / 60
+        return mapOf(
+            "nowEpochMs" to JsonPrimitive(snap.instant.toEpochMilliseconds()),
+            "utcOffsetMinutes" to JsonPrimitive(offset),
+        )
+    }
+
     private suspend fun putAmbient(builder: kotlinx.serialization.json.JsonObjectBuilder) {
+        clockFields().forEach { (k, v) -> builder.put(k, v) }
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
         if (slot.isNotEmpty()) builder.put("scheduleSlot", slot)
         AsaHomeAmbient.minutesLeft(scheduleMinutesLeft())?.let { builder.put("scheduleMinutesLeft", it) }
@@ -380,6 +394,7 @@ class AsaHomeHostSession(
     }
 
     private suspend fun putAmbientInto(map: MutableMap<String, kotlinx.serialization.json.JsonElement>) {
+        map.putAll(clockFields())
         val slot = AsaHomeAmbient.normalizeSlot(scheduleSlot())
         if (slot.isNotEmpty()) map["scheduleSlot"] = JsonPrimitive(slot)
         AsaHomeAmbient.minutesLeft(scheduleMinutesLeft())?.let { map["scheduleMinutesLeft"] = JsonPrimitive(it) }

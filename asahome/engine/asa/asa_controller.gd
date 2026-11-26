@@ -6,6 +6,8 @@ extends Node
 
 const STATE_MIN_INTERVAL := 0.5      # event.asa_state throttle (contract: <= 2 Hz)
 const IDLE_DELAY := Vector2(6.0, 14.0)
+const IDLE_DELAY_WATCHED := Vector2(3.0, 7.0)   # wave 1: livelier while the player is looking
+const WATCH_WINDOW := 30.0                      # seconds after the last touch that count as "watched"
 const WANDER_RADIUS := 4
 
 var main                              # AsaHomeMain (duck-typed for tests)
@@ -42,6 +44,9 @@ var _last_sent := {}
 var _user_override_t := 0.0
 var _last_vp := Vector2.ZERO
 var _highlighted := ""
+var watch_t := 999.0                  # seconds since the player last touched the room
+var mini_actions := 0                 # wave 1 idle mini-actions done (tests)
+var taps := 0
 
 static func install(p_main) -> AsaController:
 	var c := AsaController.new()
@@ -67,7 +72,9 @@ func attach(sprites: AsaSpriteSet = null) -> void:
 	asa.walk_planned.connect(_on_walk_planned)
 	room.tile_tapped.connect(_on_tile_tapped)
 	room.placement_tapped.connect(_on_placement_tapped)
-	room.pointer_pressed.connect(func(_t, vp): _last_vp = vp)
+	room.pointer_pressed.connect(func(_t, vp):
+		_last_vp = vp
+		watch_t = 0.0)
 	room.layout_changed.connect(_on_layout_changed)
 	room.scene_loaded.connect(_on_scene_loaded)
 	speech = AsaSpeech.new()
@@ -102,6 +109,7 @@ func tick(delta: float) -> void:
 	if paused or asa == null:
 		return
 	clock += delta
+	watch_t += delta
 	asa.tick(delta)
 	_tick_walk()
 	if away:
@@ -114,7 +122,10 @@ func tick(delta: float) -> void:
 	_tick_idle(delta)
 	_flush_state()
 	if emote != null:
-		emote.set_ambient("" if edit_mode else AsaEmote.ambient_for(asa.sheet_state(), wish_open and asa.mode == AsaCharacter.Mode.IDLE))
+		var amb := "" if edit_mode else AsaEmote.ambient_for(asa.sheet_state(), wish_open and asa.mode == AsaCharacter.Mode.IDLE)
+		if amb == "" and not edit_mode and asa.mode == AsaCharacter.Mode.IDLE and main != null and main.room_hud != null and main.room_hud.gift_waiting:
+			amb = "gift"   # wave 1: a clear gift icon over her head while today's box waits
+		emote.set_ambient(amb)
 	if main != null and main.room_ambient != null:
 		main.room_ambient.set_sleeping(asa.sheet_state() == "sleep")
 
@@ -283,7 +294,8 @@ func _tick_idle(delta: float) -> void:
 	if _idle_t < _idle_next:
 		return
 	_idle_t = 0.0
-	_idle_next = rng.randf_range(IDLE_DELAY.x, IDLE_DELAY.y)
+	var watched := is_watched()
+	_idle_next = rng.randf_range(IDLE_DELAY_WATCHED.x, IDLE_DELAY_WATCHED.y) if watched else rng.randf_range(IDLE_DELAY.x, IDLE_DELAY.y)
 	if _tea_cool <= 0.0 and schedule_slot in TEA_SLOTS and can_tea() and rng.randf() < TEA_CHANCE:
 		if go_have_tea() or (schedule_slot != "" and sip_tea()):
 			return
@@ -306,7 +318,47 @@ func _tick_idle(delta: float) -> void:
 		if not options.is_empty():
 			asa.walk_to(options[rng.randi_range(0, options.size() - 1)])
 			return
+	if watched and mini_action(rng.randi_range(0, 4)):
+		return
 	asa._set_facing(AsaFacing.rotate(asa.facing, 1 if rng.randf() < 0.5 else -1))
+
+func is_watched() -> bool:
+	return watch_t < WATCH_WINDOW
+
+## Wave 1 idle mini-actions by code (approved clips only): look at you with a head tilt, a little
+## hop with a note, a thinking bubble, a wave, or a sparkle. Returns false when nothing fit.
+func mini_action(kind: int) -> bool:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or reduced_motion:
+		return false
+	var done := false
+	match kind:
+		0:
+			face_player()
+			done = asa.tilt(1.0 if rng.randf() < 0.5 else -1.0)
+		1:
+			done = asa.hop()
+			if done and emote != null:
+				emote.pop("note")
+		2:
+			if emote != null:
+				emote.pop("think")
+				done = true
+		3:
+			face_player()
+			done = asa.play_oneshot("wave")
+		_:
+			if emote != null:
+				emote.pop("sparkle")
+				done = true
+	if done:
+		mini_actions += 1
+	return done
+
+## Turn to the camera (S or E, whichever is closer to her current facing).
+func face_player() -> void:
+	if asa == null or asa.mode != AsaCharacter.Mode.IDLE:
+		return
+	asa._set_facing("E" if asa.facing in ["E", "N"] else "S")
 
 
 # ---------------------------------------------------------------- Phase 2 walk (C4 + R4)
@@ -914,6 +966,7 @@ const LINES_EN := {
 }
 
 func apply_ambient(p: Dictionary) -> void:
+	HomeClock.set_from_host(p)
 	if p.has("scheduleSlot") or p.has("slot"):
 		schedule_slot = str(p.get("scheduleSlot", p.get("slot", ""))).to_upper()
 	if p.has("clockHour"):
@@ -988,9 +1041,28 @@ func set_schedule(slot: String, hour: int = -1) -> void:
 func _asa_hit(vp: Vector2) -> bool:
 	return asa != null and not away and vp != Vector2.ZERO and asa.hits(vp)
 
+## Wave 1 tap juice: squash, a little heart burst, a pop and a light haptic (Kotlin vibrates).
+func tap_juice() -> void:
+	taps += 1
+	if asa != null:
+		asa.squash()
+	if main != null:
+		if main.room_juice != null and main.room_juice.has_method("hearts") and asa != null:
+			main.room_juice.hearts(asa.get_global_transform_with_canvas() * asa.head_point())
+		if main.home_sfx != null:
+			main.home_sfx.play("pop")
+		if main.home_sfx == null or main.home_sfx.enabled:
+			_send("event.ui", {"action": "HAPTIC", "kind": "tap"})
+
 func _on_asa_tapped() -> void:
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
+	watch_t = 0.0
+	face_player()
+	tap_juice()
+	if main != null and main.has_method("open_care_menu") and main.open_care_menu():
+		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+		return
 	if cook_on:
 		# she keeps cooking; a heart and a cooking line instead of stopping
 		if emote != null:
@@ -1011,7 +1083,7 @@ func _on_asa_tapped() -> void:
 		emote.pop("heart")
 	# A5: the first tap of the day asks how you feel (local, skippable, no score)
 	if speech != null and main != null and main.room_companion != null and main.room_companion.offer_mood():
-		say_pool("mood_ask")
+		voice_only("mood_ask")   # wave 1: the question is in her in-room bubble, no second bubble
 		_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
 		return
 	if speech != null:
@@ -1056,7 +1128,7 @@ func _greet_line() -> String:
 	var opts: Array = table.get(key, table.get("IDLE", ["Chào bạn!"]))
 	if opts.is_empty():
 		return "Chào bạn!" if not locale.begins_with("en") else "Hi there!"
-	return str(opts[rng.randi_range(0, opts.size() - 1)])
+	return AsaLines.pick_text(key + locale, opts, rng)
 
 func _speech_line() -> String:
 	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI
@@ -1072,7 +1144,7 @@ func _speech_line() -> String:
 	for k in keys:
 		if table.has(k) and not (table[k] as Array).is_empty():
 			var opts: Array = table[k]
-			return str(opts[rng.randi_range(0, opts.size() - 1)])
+			return AsaLines.pick_text(str(k) + locale, opts, rng)
 	return "Chào bạn!" if not locale.begins_with("en") else "Hi there!"
 
 func _tick_routine(delta: float) -> void:
@@ -1328,6 +1400,17 @@ func say_pool(pool_name: String, fmt: Array = []) -> String:
 	if not fmt.is_empty() and "%" in text:
 		text = text % fmt
 	speech.say(text, asa)
+	last_line_id = str(line["id"])
+	if main != null and main.home_sfx != null:
+		if not main.home_sfx.play_voice(last_line_id):
+			main.home_sfx.play("speech")
+	return last_line_id
+
+## Plays a pool line's voice clip (or the speech blip) without a speech bubble. Returns the id.
+func voice_only(pool_name: String) -> String:
+	var line := AsaLines.say(pool_name, locale.begins_with("en"), rng)
+	if line.is_empty():
+		return ""
 	last_line_id = str(line["id"])
 	if main != null and main.home_sfx != null:
 		if not main.home_sfx.play_voice(last_line_id):

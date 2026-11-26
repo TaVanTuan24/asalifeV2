@@ -32,6 +32,8 @@ class AsaHomeEngineActivity : GodotActivity() {
     private var killAfterDestroy = false
     private var lifecycleSeq = 0L
     private var tracing = true   // until the first scene.load reached the engine
+    private var everConnected = false
+    private var dropped = 0      // engine messages lost because the outbox was full (host gone too long)
 
     private val replies = Messenger(
         object : Handler(Looper.getMainLooper()) {
@@ -58,6 +60,13 @@ class AsaHomeEngineActivity : GodotActivity() {
             }
             AsaHomeEntryTrace.mark("host_connected")
             while (outbox.isNotEmpty()) deliver(outbox.removeFirst())
+            if (everConnected) {
+                // Wave 1 IPC: the main-process host restarted or rebound. Tell the engine so it asks
+                // for a full resync (scene + presence) instead of trusting what it last saw.
+                postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped))))
+                dropped = 0
+            }
+            everConnected = true
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -101,12 +110,12 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     private fun postLifecycle(state: String) {
+        postToEngine("app.lifecycle", JsonObject(mapOf("state" to JsonPrimitive(state))))
+    }
+
+    private fun postToEngine(type: String, payload: JsonObject) {
         val target = plugin ?: return
-        val envelope = BridgeEnvelope(
-            id = "h-life-${++lifecycleSeq}",
-            type = "app.lifecycle",
-            payload = JsonObject(mapOf("state" to JsonPrimitive(state))),
-        )
+        val envelope = BridgeEnvelope(id = "h-local-${++lifecycleSeq}", type = type, payload = payload)
         runCatching { target.postToEngine(envelope.encode()) }
     }
 
@@ -129,7 +138,13 @@ class AsaHomeEngineActivity : GodotActivity() {
         if (tracing) traceType("engine", json)
         val target = host
         if (target == null) {
-            if (outbox.size < MAX_QUEUED) outbox.addLast(json)
+            if (outbox.size < MAX_QUEUED) {
+                outbox.addLast(json)
+            } else {
+                // Wave 1: never drop silently. The engine resyncs on reconnect (host.reconnected.dropped).
+                dropped++
+                Log.e(AsaHomeHostService.TAG, "outbox full ($MAX_QUEUED), dropped engine message #$dropped: ${AsaHomeEntryTrace.typeOf(json)}")
+            }
             return
         }
         try {

@@ -53,6 +53,18 @@ var _oneshot := ""
 var _oneshot_hold := 0.45
 var _frame_key := ""
 var _depth_sig := []
+## Wave 1 idle life by code (no new art): a slow breath, a short head tilt and a tap squash,
+## applied as a transform around the feet. All off with reduced motion.
+const BREATH_HZ := 0.28
+const BREATH_AMP := 0.012
+const SQUASH_TIME := 0.32
+const TILT_TIME := 1.3
+const TILT_RAD := 0.045
+var life_t := 0.0
+var _squash_t := 0.0
+var _tilt_t := 0.0
+var _tilt_dir := 1.0
+var _hop_t := 0.0
 
 func setup(p_room, p_sprites: AsaSpriteSet = null) -> void:
 	room = p_room
@@ -297,6 +309,8 @@ func set_outfit(o: String) -> void:
 	if u == "" or u == outfit:
 		return
 	outfit = u
+	if sprites != null and sprites.ok:
+		sprites.release_except(u)   # wave 1 perf: only the worn outfit + default stay in memory
 	if _oneshot != "" and not has_own_clip(_oneshot):
 		clear_oneshot()   # never borrow another outfit's one-shot strip
 	_frame_key = ""
@@ -368,6 +382,70 @@ func tick(delta: float) -> void:
 	position = Iso.grid_to_local(pos_g + work_visual_shift())
 	_update_depth()
 	_update_frame()
+	_tick_life(delta)
+
+func _tick_life(delta: float) -> void:
+	if reduced_motion:
+		return
+	life_t += delta
+	if _squash_t > 0.0:
+		_squash_t = maxf(0.0, _squash_t - delta)
+	if _tilt_t > 0.0:
+		_tilt_t = maxf(0.0, _tilt_t - delta)
+	if _hop_t > 0.0:
+		_hop_t = maxf(0.0, _hop_t - delta)
+	if breathing() or _squash_t > 0.0 or _tilt_t > 0.0 or _hop_t > 0.0:
+		queue_redraw()
+
+func breathing() -> bool:
+	return not reduced_motion and mode != Mode.WALK and sheet_state() in ["idle", "sit", "read", "work", "sleep", "teddy"]
+
+## Tap juice: a quick squash-and-stretch (returns false with reduced motion).
+func squash() -> bool:
+	if reduced_motion:
+		return false
+	_squash_t = SQUASH_TIME
+	queue_redraw()
+	return true
+
+## A short curious head tilt (whole body, around the feet, a few degrees).
+func tilt(dir := 1.0) -> bool:
+	if reduced_motion or mode == Mode.WALK:
+		return false
+	_tilt_t = TILT_TIME
+	_tilt_dir = signf(dir) if dir != 0.0 else 1.0
+	queue_redraw()
+	return true
+
+## A tiny happy hop in place (idle only).
+func hop() -> bool:
+	if reduced_motion or mode != Mode.IDLE:
+		return false
+	_hop_t = 0.42
+	queue_redraw()
+	return true
+
+## Scale / rotation / lift of the body right now (feet stay put).
+func life_transform() -> Dictionary:
+	var sc := Vector2.ONE
+	var rot := 0.0
+	var lift := 0.0
+	if reduced_motion:
+		return {"scale": sc, "rot": rot, "lift": lift}
+	if breathing():
+		var b := sin(life_t * TAU * BREATH_HZ) * BREATH_AMP
+		sc = Vector2(1.0 - b * 0.4, 1.0 + b)
+	if _squash_t > 0.0:
+		var k := 1.0 - _squash_t / SQUASH_TIME          # 0 -> 1
+		var w := sin(k * PI * 2.0) * (1.0 - k) * 0.11
+		sc *= Vector2(1.0 + w, 1.0 - w)
+	if _tilt_t > 0.0:
+		var k2 := 1.0 - _tilt_t / TILT_TIME
+		rot = sin(k2 * PI) * TILT_RAD * _tilt_dir
+	if _hop_t > 0.0:
+		var k3 := 1.0 - _hop_t / 0.42
+		lift = sin(k3 * PI) * 9.0
+	return {"scale": sc, "rot": rot, "lift": lift}
 
 func _advance(delta: float) -> void:
 	var remaining := speed * delta
@@ -663,6 +741,9 @@ func _update_frame() -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	var lt := life_transform()
+	if lt["scale"] != Vector2.ONE or lt["rot"] != 0.0 or lt["lift"] != 0.0:
+		draw_set_transform(Vector2(0, -lt["lift"]), lt["rot"], lt["scale"])
 	var c := current_clip()
 	if not c.is_empty():
 		var i := frame_index()

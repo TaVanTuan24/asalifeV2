@@ -120,6 +120,15 @@ func coins(from: Vector2, to: Vector2, count := 8) -> void:
 			"max": 0.75 + i * 0.04, "kind": "coin", "col": Color(1.0, 0.80, 0.30), "size": 9.0, "from": from, "to": to})
 	_sfx("buy")
 
+## Wave 1 tap juice: a few small hearts float up from [at] (screen space).
+func hearts(at: Vector2, count := 5) -> void:
+	if reduced_motion:
+		return
+	for i in count:
+		var ang := randf_range(-PI * 0.85, -PI * 0.15)
+		particles.append({"p": at + Vector2(randf_range(-10, 10), 0), "v": Vector2.from_angle(ang) * randf_range(60, 120), "life": 0.0,
+			"max": randf_range(0.7, 1.0), "kind": "heart", "col": Color(0.95, 0.45, 0.58) if i % 2 == 0 else Color(1.0, 0.68, 0.76), "size": randf_range(6, 9)})
+
 func _burst(at: Vector2, z: float, n: int, kind: String) -> void:
 	for i in n:
 		var ang := TAU * i / n + randf_range(-0.2, 0.2)
@@ -151,6 +160,8 @@ func _process(delta: float) -> void:
 			q["v"] *= 0.92
 			if q["kind"] == "dust":
 				q["v"].y -= 8.0 * delta
+			elif q["kind"] == "heart":
+				q["v"] = Vector2(q["v"].x * 0.96, q["v"].y * 0.985 - 20.0 * delta)
 			q["p"] += q["v"] * delta
 		keep.append(q)
 	particles = keep
@@ -166,6 +177,13 @@ func _draw_particles() -> void:
 				_star(q["p"], q["size"] * (1.0 - k * 0.4), Color(col.r, col.g, col.b, a))
 			"dust":
 				canvas.draw_circle(q["p"], q["size"] * (0.6 + k), Color(col.r, col.g, col.b, a * 0.6))
+			"heart":
+				var r: float = q["size"]
+				var c: Vector2 = q["p"]
+				var hc := Color(col.r, col.g, col.b, a)
+				canvas.draw_circle(c + Vector2(-r * 0.5, 0), r * 0.55, hc)
+				canvas.draw_circle(c + Vector2(r * 0.5, 0), r * 0.55, hc)
+				canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 1.02, r * 0.15), c + Vector2(r * 1.02, r * 0.15), c + Vector2(0, r * 1.15)]), hc)
 			"coin":
 				canvas.draw_circle(q["p"], q["size"], Color(0.78, 0.55, 0.18, 1.0))
 				canvas.draw_circle(q["p"], q["size"] * 0.78, Color(1.0, 0.82, 0.32, 1.0))

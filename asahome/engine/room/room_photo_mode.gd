@@ -26,6 +26,7 @@ var _toast_t := 0.0
 var _flash_t := 0.0
 var _hud_was := true
 var _edit_was := true
+var _cam_companion_was := false
 
 func _ready() -> void:
 	layer = 60
@@ -137,7 +138,9 @@ func enter() -> void:
 		var cam = main.camera
 		var ctl = main.room.asa_layer.get_node_or_null("AsaController") if main.room != null and main.room.asa_layer != null else null
 		if cam != null:
-			cam.set_zoom_target(cam.fit_zoom * ZOOM_IN)
+			_cam_companion_was = bool(cam.companion)
+			cam.companion = false   # no follow while framing a photo
+			cam.set_zoom_target(maxf(cam.fit_zoom * ZOOM_IN, cam.target_zoom))
 			if ctl != null and ctl.asa != null:
 				cam.target_pos = cam.clamp_pos(ctl.asa.position + Vector2(0, -60), cam.target_zoom)
 			if cam.reduced_motion:
@@ -157,14 +160,17 @@ func exit() -> void:
 		if eh != null:
 			eh.visible = _edit_was
 		if main.camera != null:
-			main.camera.reset_view()
+			if _cam_companion_was and main.has_method("enter_companion_view"):
+				main.enter_companion_view()
+			else:
+				main.camera.reset_view()
 
 ## Saves the current frame without the photo-mode buttons. Returns the path ("" when headless).
 func shoot() -> String:
 	if not active:
 		return ""
 	shots += 1
-	var path := photo_dir + "asahome_%s_%d.png" % [Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_"), shots]
+	var path := photo_dir + "asahome_%s_%d.png" % [HomeClock.datetime_string().replace(":", "").replace("-", "").replace("T", "_"), shots]
 	last_path = path
 	if get_viewport() == null or DisplayServer.get_name() == "headless":
 		_after_shot(false)

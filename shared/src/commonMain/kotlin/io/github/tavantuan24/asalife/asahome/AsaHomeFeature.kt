@@ -62,6 +62,8 @@ class AsaHomeFeature(
     private val debugCoinGrant: AsaHomeDebugCoinGrant? = null,
     /** Daily gift / tasks / achievements. Null only when a test builds the feature without a database. */
     val dailyRewards: AsaHomeDailyRewards? = null,
+    /** Wave 1 single time source for the engine (null in tests without a clock). */
+    val clock: (() -> io.github.tavantuan24.asalife.domain.time.TimeSnapshot)? = null,
 ) {
     val geometry: RoomGeometryProvider = ExpansionRoomGeometry(catalog)
     val rules = HomeEconomyRules(catalog)
@@ -157,6 +159,7 @@ class AsaHomeFeature(
         shopCatalog = { AsaHomeHostSession.shopPayload(rules.furnitureOffers(stateLoader.load(userId())), furniture.inventory(userId())) },
         catalog = catalog,
         dailyRewards = dailyRewards,
+        now = clock,
         log = log,
     )
 
@@ -184,6 +187,7 @@ class AsaHomeFeature(
                     time.snapshot().instant.toEpochMilliseconds()
                 },
                 dailyRewards = AsaHomeDailyRewards(database, time, home, furniture),
+                clock = { time.snapshot() },
             )
         }
     }

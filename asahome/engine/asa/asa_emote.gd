@@ -6,7 +6,7 @@
 class_name AsaEmote
 extends CanvasLayer
 
-const KINDS := ["zzz", "note", "heart", "sweat", "sparkle", "wish", "think"]
+const KINDS := ["zzz", "note", "heart", "sweat", "sparkle", "wish", "think", "gift", "tea", "book"]
 const POP_TIME := 1.6
 const AMBIENT_ON := 2.2     # seconds visible
 const AMBIENT_OFF := 4.5    # seconds hidden between ambient emotes (zzz loops without gaps)
@@ -126,8 +126,19 @@ func _draw_emote() -> void:
 			_star(base + Vector2(-4, -24) * z, 9.0 * z, Color(1.0, 0.80, 0.35))
 			_star(base + Vector2(9, -16) * z, 5.0 * z, Color(1.0, 0.88, 0.55))
 		"wish":
+			# wave 1: a clear wish icon (gold star + tiny heart) instead of a bare "!"
 			_bubble(base, z, Color(1.0, 0.96, 0.80))
-			_bang(base + Vector2(0, -22) * z, z, Color(0.92, 0.55, 0.25))
+			_star(base + Vector2(-2, -23) * z, 10.0 * z, Color(1.0, 0.78, 0.30))
+			_heart(base + Vector2(9, -14) * z, 4.5 * z, Color(0.93, 0.42, 0.52))
+		"gift":
+			_bubble(base, z, Color(1.0, 0.95, 0.96))
+			_gift(base + Vector2(0, -22) * z, z)
+		"tea":
+			_bubble(base, z)
+			_cup(base + Vector2(0, -22) * z, z)
+		"book":
+			_bubble(base, z)
+			_book(base + Vector2(0, -22) * z, z)
 		"think":
 			_bubble(base, z)
 			_question(base + Vector2(0, -22) * z, z)
@@ -177,6 +188,23 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 		var rr := r if i % 2 == 0 else r * 0.32
 		pts.append(c + Vector2.from_angle(a) * rr)
 	canvas.draw_colored_polygon(pts, col)
+
+func _gift(c: Vector2, z: float) -> void:
+	var r := Rect2(c + Vector2(-9, -6) * z, Vector2(18, 14) * z)
+	canvas.draw_rect(r, Color(0.98, 0.72, 0.78))
+	canvas.draw_rect(Rect2(c + Vector2(-10, -9) * z, Vector2(20, 5) * z), Color(0.93, 0.52, 0.62))
+	canvas.draw_line(c + Vector2(0, -9) * z, c + Vector2(0, 8) * z, Color(1.0, 0.86, 0.45), 3.0 * z)
+	canvas.draw_circle(c + Vector2(-3, -11) * z, 3.0 * z, Color(1.0, 0.86, 0.45))
+	canvas.draw_circle(c + Vector2(3, -11) * z, 3.0 * z, Color(1.0, 0.86, 0.45))
+
+func _cup(c: Vector2, z: float) -> void:
+	canvas.draw_rect(Rect2(c + Vector2(-8, -4) * z, Vector2(14, 11) * z), Color(0.72, 0.9, 0.8))
+	canvas.draw_arc(c + Vector2(7, 1) * z, 3.5 * z, -PI * 0.5, PI * 0.5, 8, Color(0.36, 0.24, 0.40), 2.0 * z)
+	canvas.draw_line(c + Vector2(-3, -7) * z, c + Vector2(-1, -12) * z, Color(0.7, 0.7, 0.75, 0.8), 1.6 * z)
+
+func _book(c: Vector2, z: float) -> void:
+	canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -6) * z, c + Vector2(0, -3) * z, c + Vector2(0, 8) * z, c + Vector2(-10, 5) * z]), Color(0.8, 0.72, 0.94))
+	canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3) * z, c + Vector2(10, -6) * z, c + Vector2(10, 5) * z, c + Vector2(0, 8) * z]), Color(0.86, 0.8, 0.98))
 
 func _bang(c: Vector2, z: float, col: Color) -> void:
 	canvas.draw_line(c + Vector2(0, -10) * z, c + Vector2(0, 3) * z, col, 4.0 * z)

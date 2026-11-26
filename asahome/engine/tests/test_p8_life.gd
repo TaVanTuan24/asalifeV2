@@ -221,7 +221,7 @@ func run(t) -> void:
 	t.check(not pm.last_path.begins_with("/") and pm.photo_dir.begins_with("user://"), "G7: photos stay in the app sandbox (no gallery, no share)")
 	pm.exit()
 	t.check(not pm.active and main.room_hud.visible and main.editor.hud.visible, "G7: 'Xong' brings the HUD back")
-	t.check(is_equal_approx(main.camera.target_zoom, main.camera.fit_zoom), "G7: the camera returns to the whole room")
+	t.check(main.camera.companion and is_equal_approx(main.camera.target_zoom, main.camera.companion_zoom()), "G7 + wave 1: the camera returns to the companion view it came from")
 	DirAccess.make_dir_recursive_absolute(pm.photo_dir)
 	for i in RoomPhotoMode.KEEP + 3:
 		var f := FileAccess.open(pm.photo_dir + "asahome_t_%03d.png" % i, FileAccess.WRITE)
@@ -234,17 +234,18 @@ func run(t) -> void:
 
 	# G7 double-tap toward Asa and back
 	var cam = main.camera
-	cam.reset_view()
+	cam.enter_overview()
 	cam._note_tap(Vector2(400, 400))
 	cam._note_tap(Vector2(410, 404))
-	t.check(cam.target_zoom > cam.fit_zoom * 1.3, "G7: double-tap eases the camera in toward Asa")
+	t.check(cam.companion and cam.target_zoom >= cam.companion_zoom() - 0.001 and cam.target_zoom > cam.fit_zoom, "G7 + wave 1: double-tap from the overview goes close to Asa")
 	cam._last_tap_ms = -100000
 	cam._note_tap(Vector2(400, 400))
 	cam._note_tap(Vector2(402, 400))
-	t.check(is_equal_approx(cam.target_zoom, cam.fit_zoom), "G7: double-tap again shows the whole room")
+	t.check(not cam.companion and is_equal_approx(cam.target_zoom, cam.fit_zoom), "G7 + wave 1: double-tap again shows the whole room")
 	cam._note_tap(Vector2(100, 100))
 	cam._note_tap(Vector2(600, 500))
 	t.check(is_equal_approx(cam.target_zoom, cam.fit_zoom), "G7: two taps far apart are not a double-tap")
+	main.enter_companion_view(true)
 
 	# ---------------------------------------------------------------- A5 mood check-in
 	comp.presence = fx.presence()
@@ -279,7 +280,11 @@ func run(t) -> void:
 	ctl.speech.clear()
 	ctl._on_asa_tapped()
 	t.check(comp.mood_strip.visible and comp.mood_strip.find_child("Mood_later", true, false) != null, "A5: tapping Asa offers the mood chips with 'Để sau'")
-	t.check(ctl.speech.is_showing() and ctl.speech.label.text.begins_with("Hôm nay bạn thấy thế nào?"), "A5: Asa asks the question: %s" % ctl.speech.label.text)
+	t.check(not ctl.speech.is_showing() and ctl.last_line_id == "mood_ask_1" and str(comp.mood_strip.find_child("MoodCheck", true, false).get_child(0).text).begins_with("Hôm nay bạn thấy thế nào?"), "A5 + wave 1: Asa asks the question in her in-room bubble (voice only, no second bubble)")
+	t.check(comp.mood_is_bubble(), "wave 1: the mood check-in is anchored above Asa")
+	var mr: Rect2 = comp.mood_strip.get_global_rect()
+	var head: Vector2 = comp.mood_anchor()
+	t.check(mr.end.y <= head.y + 1.0 and mr.position.x <= head.x and mr.end.x >= head.x, "wave 1: the bubble sits above Asa's head (%s vs %s)" % [mr, head])
 	comp.skip_mood()
 	t.check(not comp.mood_strip.visible and comp.mood_today() == "" and not main.room_ambient.cozy, "A5: 'Để sau' just closes it, nothing stored as a mood")
 	ctl.speech.clear()

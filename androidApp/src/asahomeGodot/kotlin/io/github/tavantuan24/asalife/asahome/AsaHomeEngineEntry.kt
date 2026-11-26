@@ -16,6 +16,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.overlay.FloatingAsaScheduleMonitor
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -70,6 +71,9 @@ internal object AsaHomeEngineEntry {
                                     put("scheduleSlot", nextSlot)
                                     put("clockHour", hour)
                                     put("lighting", nextLight)
+                                    // Wave 1 single time source: the engine's clock follows Kotlin's.
+                                    put("nowEpochMs", timeEnv.clock.now().toEpochMilliseconds())
+                                    put("utcOffsetMinutes", timeEnv.timeZoneProvider.current().offsetAt(timeEnv.clock.now()).totalSeconds / 60)
                                     // A1: a fresh block countdown for the status line (engine ticks it down).
                                     AsaHomeAmbient.minutesFromMillis(untilChange)?.let { put("scheduleMinutesLeft", it) }
                                 },
@@ -104,7 +108,12 @@ internal object AsaHomeEngineEntry {
                         .getOrDefault(true)
                 },
                 takePendingFurnitureId = { pendingFurniture.getAndSet(null) },
-                onUiAction = { action, _ -> if (action == "OPEN_SHOP") openShop(appContext) },
+                onUiAction = { action, _ ->
+                    when (action) {
+                        "OPEN_SHOP" -> openShop(appContext)
+                        "HAPTIC" -> haptic(appContext)
+                    }
+                },
                 log = { Log.i(TAG, it) },
             )
             service.launchOnHost {
@@ -134,6 +143,21 @@ internal object AsaHomeEngineEntry {
                 .putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ASAHOME_SHOP)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
+    }
+
+    /** Wave 1 tap juice: a light 12 ms tick from the main process (the engine asks over the bridge). */
+    private fun haptic(context: Context) {
+        runCatching {
+            val vib = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            }
+            if (vib?.hasVibrator() == true) {
+                vib.vibrate(android.os.VibrationEffect.createOneShot(12L, 60))
+            }
+        }
     }
 
     /** System "remove animations" (animator scale 0), the same signal the floating Asa honours. */

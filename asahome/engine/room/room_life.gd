@@ -127,7 +127,7 @@ static func hand_angles(hour: int, minute: int, second := 0) -> Vector2:
 	return Vector2(hour_a, min_a)
 
 func _now_hm() -> Vector2i:
-	var now: Dictionary = Time.get_time_dict_from_system()
+	var now: Dictionary = HomeClock.time_dict()
 	return Vector2i(clock_hour if clock_hour >= 0 else int(now.get("hour", 12)), int(now.get("minute", 0)))
 
 func _attach_clock(furn: FurnitureNode) -> void:

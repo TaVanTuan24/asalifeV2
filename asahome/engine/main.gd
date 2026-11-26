@@ -10,7 +10,12 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected"]
+## Wave 1 perf: 30 fps while nothing moves, 60 fps for a moment after a touch, while Asa walks
+## or the camera eases; plus Godot's low-processor mode (no redraw when nothing changed).
+const FPS_IDLE := 30
+const FPS_ACTIVE := 60
+const ACTIVE_HOLD_S := 2.5
 
 var client := BridgeClient.new()
 var state := HomeSceneState.new()
@@ -51,10 +56,15 @@ var room_guests: RoomGuests            # C5: a cat (rug + cushion seat) and a ra
 var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
 var room_traces: RoomTraces = null   # G4 lived-in details (book, blanket, cup, slippers)
 var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (procedural)
+var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers Asa
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
 var app_debug := false               # host.hello appDebug (Kotlin BuildConfig.DEBUG)
+var _companion_started := false
+var _active_t := 0.0
+var fps_cap := FPS_IDLE
+var resyncs_on_reconnect := 0
 
 ## Entry profiling (vc19): a handful of timestamped lines on the first entry only, so a device
 ## logcat (tag "godot") shows where the engine side spends the time. ms since engine start.
@@ -75,6 +85,9 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	entry_mark("ready")
 	_frame_ms.resize(300)
+	if DisplayServer.get_name() != "headless":
+		OS.low_processor_usage_mode = true
+		Engine.max_fps = FPS_IDLE
 	room.camera = camera
 	camera.room = room
 	room.assets.load_manifest()
@@ -99,6 +112,7 @@ func _ready() -> void:
 	edit_mode_changed.connect(func(p: Dictionary):
 		if room_hud != null:
 			room_hud.set_edit_mode(bool(p.get("enabled", false)))
+		_camera_for_edit(bool(p.get("enabled", false)))
 	)
 	add_child(room_hud)
 	room_companion = RoomCompanion.new()
@@ -217,6 +231,10 @@ func _ready() -> void:
 	room.scene_patched.connect(func(_r, _u, _x):
 		if room_traces != null:
 			room_traces.rebuild(int(asa_ctl.clock_hour)))
+	room_occlusion = RoomOcclusion.new()
+	room_occlusion.name = "RoomOcclusion"
+	room_occlusion.setup(self)
+	add_child(room_occlusion)
 	entry_mark("asa")
 	client.message.connect(handle_message)
 	var on_android := client.attach_platform()
@@ -242,9 +260,15 @@ func handle_message(env: Dictionary) -> void:
 				room_hud.apply_presence(p)
 			if room_companion != null:
 				room_companion.apply_presence(p)
+		"host.reconnected":
+			# wave 1 IPC: the main-process host came back (service restarted / rebound). Ask
+			# for a full snapshot so nothing sent while it was gone is lost.
+			resyncs_on_reconnect += 1
+			client.send(BridgeProtocol.make("request.resync", {"reason": "reconnected", "dropped": int(p.get("dropped", 0))}))
 		"host.hello":
 			entry_mark("hello_received")
 			hello = p
+			HomeClock.set_from_host(p)
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
@@ -297,6 +321,7 @@ func handle_message(env: Dictionary) -> void:
 
 func _on_scene_load(env: Dictionary) -> void:
 	entry_mark("scene_load_received")
+	HomeClock.set_from_host(env["payload"])
 	var res := state.apply_load(env["payload"])
 	if res != HomeSceneState.OK_:
 		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
@@ -317,7 +342,12 @@ func _on_scene_load(env: Dictionary) -> void:
 	if room_traces != null and room_traces.ctl != null:
 		room_traces.rebuild(int(room_traces.ctl.clock_hour))
 	_refresh_presence()
+	if not _companion_started and camera_companion_default:
+		_companion_started = true
+		enter_companion_view(true)
 	room_hud.maybe_show_tips()
+	if room_hud.tips_done():
+		_maybe_camera_hint()
 	if env["payload"].has("presence"):
 		room_hud.apply_presence(env["payload"]["presence"])
 		if room_companion != null:
@@ -371,19 +401,40 @@ func room_screen_polygon() -> PackedVector2Array:
 		out.append((pt - camera.position) * camera.zoom.x + vs * 0.5)
 	return out
 
-## G7: double-tap eases the camera in toward Asa; double-tap again (or zoomed in already) goes back.
+## Wave 1: the default view is the companion camera (close on Asa, gentle follow). Double-tap
+## toggles the whole-room overview and back; the first time, a one-line hint explains it.
+var camera_companion_default := true   # tests / previews can start in the overview
+var _was_companion_before_edit := false
+
+func asa_controller():
+	return room.asa_layer.get_node_or_null("AsaController") if room != null and room.asa_layer != null else null
+
+func enter_companion_view(snap := false) -> void:
+	var ctl = asa_controller()
+	if ctl == null or ctl.asa == null:
+		return
+	camera.enter_companion(ctl.asa, snap)
+
 func _on_double_tap(_p: Vector2) -> void:
-	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null and room.asa_layer != null else null
+	var ctl = asa_controller()
 	if ctl == null or ctl.edit_mode or (room_companion != null and room_companion.is_open()):
 		return
-	if camera.target_zoom > camera.fit_zoom * 1.2:
-		camera.reset_view()
+	if photo_mode != null and photo_mode.active:
 		return
-	camera.set_zoom_target(camera.fit_zoom * RoomPhotoMode.ZOOM_IN)
-	if ctl.asa != null and ctl.asa.visible:
-		camera.target_pos = camera.clamp_pos(ctl.asa.position + Vector2(0, -60), camera.target_zoom)
-	if camera.reduced_motion:
-		camera._snap()
+	if camera.companion:
+		camera.enter_overview()
+		if room_hud != null:
+			room_hud.toast(room_hud.text_of("overview_hint"))
+	else:
+		enter_companion_view()
+
+func _maybe_camera_hint() -> void:
+	if room_hud == null or not camera.companion:
+		return
+	if room_hud.flag("camera_hint"):
+		return
+	room_hud.set_flag("camera_hint", true)
+	room_hud.toast(room_hud.text_of("camera_hint"), 4.0)
 
 func enter_photo_mode() -> void:
 	if room_companion != null and room_companion.is_open():
@@ -503,7 +554,7 @@ func set_lifecycle(s: String) -> void:
 		"RESUMED":
 			paused = false
 			get_tree().paused = false
-			OS.low_processor_usage_mode = false
+			OS.low_processor_usage_mode = DisplayServer.get_name() != "headless"
 			if soundscape != null:
 				soundscape.set_paused(false)
 			if _was_paused and client.transport != null:
@@ -544,9 +595,28 @@ func uuid_v4() -> String:
 
 # ---------------------------------------------------------------- perf
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton:
+		_active_t = ACTIVE_HOLD_S
+
+func is_active() -> bool:
+	if _active_t > 0.0:
+		return true
+	if camera != null and (absf(camera.zoom.x - camera.target_zoom) > 0.002 or camera.position.distance_squared_to(camera.target_pos) > 1.0):
+		return true
+	var ctl = asa_controller() if room != null else null
+	return ctl != null and ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.WALK
+
+func _tick_fps_cap(delta: float) -> void:
+	_active_t = maxf(0.0, _active_t - delta)
+	fps_cap = FPS_ACTIVE if is_active() else FPS_IDLE
+	if DisplayServer.get_name() != "headless" and Engine.max_fps != fps_cap:
+		Engine.max_fps = fps_cap
+
 func _process(delta: float) -> void:
 	if paused:
 		return
+	_tick_fps_cap(delta)
 	_frame_ms[_frame_i % _frame_ms.size()] = delta * 1000.0
 	_frame_i += 1
 	_fps_frames += 1
@@ -575,6 +645,15 @@ func perf_snapshot() -> Dictionary:
 	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
 		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
 
+
+func _camera_for_edit(on: bool) -> void:
+	if on:
+		_was_companion_before_edit = camera.companion
+		if camera.companion:
+			camera.enter_overview()
+	elif _was_companion_before_edit:
+		_was_companion_before_edit = false
+		enter_companion_view()
 
 ## "Cửa hàng" stays in the room (does not send OPEN_SHOP / leave the engine).
 func hide_asa_speech() -> void:
