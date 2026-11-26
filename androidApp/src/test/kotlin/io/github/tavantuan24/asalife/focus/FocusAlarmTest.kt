@@ -36,7 +36,7 @@ class FocusAlarmTest {
         val focus = assertNotNull(app.ownedContainer.container.focus)
         val before = System.currentTimeMillis()
         focus.start()
-        val end = alarms.scheduledAlarms.single()
+        val end = alarms.scheduledAlarms.single { it.type == AlarmManager.RTC_WAKEUP }
         assertTrue(end.triggerAtMs in (before + FocusPolicy.DURATION_MILLIS)..(System.currentTimeMillis() + FocusPolicy.DURATION_MILLIS))
         app.epochMillis += 10 * 60_000L
         focus.pause()
@@ -46,7 +46,7 @@ class FocusAlarmTest {
         // A reboot drops alarms; the reschedule path sets the remaining 15 minutes again.
         val rebootAt = System.currentTimeMillis()
         focus.reschedule()
-        val again = alarms.scheduledAlarms.single()
+        val again = alarms.scheduledAlarms.single { it.type == AlarmManager.RTC_WAKEUP }
         assertTrue(again.triggerAtMs - rebootAt in (15 * 60_000L - 1_000L)..(15 * 60_000L + 1_000L))
     }
 
@@ -57,7 +57,7 @@ class FocusAlarmTest {
         focus.start()
         app.epochMillis += 24 * 60_000L
         assertFalse(FocusDoneReceiver.handle(app))
-        assertTrue(notices.allNotifications.isEmpty())
+        assertTrue(notices.allNotifications.none { it.channelId == FocusDoneReceiver.CHANNEL_ID })
         app.epochMillis += 60_000L
         assertTrue(FocusDoneReceiver.handle(app))
         assertEquals("Xong 25 phút tập trung rồi!", notices.allNotifications.single().extras.getString("android.title"))

@@ -95,6 +95,9 @@
             android:name=".focus.FocusDoneReceiver"
             android:exported="false" />
         <receiver
+            android:name=".focus.FocusTickReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="false"
             android:label="@string/widget_label">
