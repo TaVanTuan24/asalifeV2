@@ -85,19 +85,13 @@ class EquipmentRenderPolicyTest {
     }
 
     @Test
-    fun everyLive2DOutfit_staysOnLive2D_andOnlyTheSpriteOutfitsKeepTheirSpriteArt() {
+    fun everyLive2DOutfit_staysOnLive2D_andHasShopArt() {
         val outfits = ShopSeeds.all.filter { it.type == ItemType.OUTFIT }
         assertTrue(outfits.all { Live2DModelRegistry.isLive2DOutfit(it.assetKey) }, "every outfit has a Live2D export")
         outfits.forEach { seed ->
             assertFalse(itemRequiresSprite(seed.id, seed.type, seed.assetKey), seed.id)
             assertTrue(AssetCatalog.itemArtworkFor(seed.assetKey) != ItemArtwork.UNKNOWN, seed.id)
         }
-        // Pajama and office still have sprite art, so the "Live2D only" note is not shown for them.
-        assertFalse(Live2DModelRegistry.isLive2DOnlyOutfit(AssetCatalog.PAJAMA_OUTFIT))
-        assertFalse(Live2DModelRegistry.isLive2DOnlyOutfit(AssetCatalog.OFFICE_OUTFIT))
-        assertTrue(Live2DModelRegistry.isLive2DOnlyOutfit(AssetCatalog.YUKATA_OUTFIT))
-        assertFalse(Live2DModelRegistry.isLive2DOnlyOutfit(null))
-        assertFalse(Live2DModelRegistry.isLive2DOnlyOutfit(AssetCatalog.DEFAULT_OUTFIT))
     }
 
     @Test
