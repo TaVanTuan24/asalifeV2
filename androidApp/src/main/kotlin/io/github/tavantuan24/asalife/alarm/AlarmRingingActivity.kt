@@ -154,7 +154,7 @@ class AlarmRingingActivity : ComponentActivity() {
     private fun openHome() {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(BubbleRoutes.EXTRA, BubbleRoutes.HOME),
         )
         finish()

@@ -138,6 +138,8 @@ class MorningCardFlowTest {
         val opened = assertNotNull(shadowOf(screen.get()).nextStartedActivity)
         assertEquals(io.github.tavantuan24.asalife.MainActivity::class.java.name, opened.component?.className)
         assertEquals(io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes.HOME, opened.getStringExtra(io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes.EXTRA))
+        // Without CLEAR_TOP a running app's task just comes to the front and the Home route is dropped.
+        assertTrue(opened.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
         assertTrue(screen.get().isFinishing)
     }
 
