@@ -90,6 +90,8 @@ class AndroidAppContainer(
     hub: FloatingAsaHub? = null,
     scheduler: NudgeScheduler = AndroidNudgeScheduler(context.applicationContext),
     focusScheduler: FocusScheduler = AndroidFocusScheduler(context.applicationContext),
+    focusNotice: io.github.tavantuan24.asalife.platform.FocusNotice =
+        io.github.tavantuan24.asalife.focus.AndroidFocusNotice(context.applicationContext),
     reminderScheduler: io.github.tavantuan24.asalife.platform.ScheduleReminderScheduler =
         io.github.tavantuan24.asalife.schedule.AndroidScheduleReminderScheduler(context.applicationContext),
     chatGatewayOverride: CompanionChatGateway? = null,
@@ -203,6 +205,7 @@ class AndroidAppContainer(
         quests = questRepository,
         time = timeEnvironment,
         scheduler = focusScheduler,
+        notice = focusNotice,
     )
     val characterRenderer = AndroidCharacterRendererFactory(context)
     val container: AppContainer = AppContainer(

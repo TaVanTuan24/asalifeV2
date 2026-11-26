@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed focus notice (what most lock screens show): Asa, "Đang tập trung", live countdown. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/notification_focus_avatar">
+
+        <ImageView
+            android:id="@+id/focus_asa"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:padding="2dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_asa_wave" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/focus_title"
+        style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:ellipsize="end"
+        android:maxLines="1" />
+
+    <Chronometer
+        android:id="@+id/focus_chrono"
+        style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:textColor="@color/widget_accent"
+        android:textStyle="bold" />
+
+    <ProgressBar
+        android:id="@+id/focus_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:max="1"
+        android:progressDrawable="@drawable/widget_progress" />
+
+    <ProgressBar
+        android:id="@+id/focus_progress_done"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:max="1"
+        android:progress="1"
+        android:progressDrawable="@drawable/widget_progress_done"
+        android:visibility="gone" />
+</LinearLayout>

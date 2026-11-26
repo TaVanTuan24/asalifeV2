@@ -6,13 +6,18 @@ import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
+import io.github.tavantuan24.asalife.platform.FocusNotice
 import io.github.tavantuan24.asalife.platform.FocusScheduler
+import io.github.tavantuan24.asalife.platform.NoOpFocusNotice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** A session this call finished; [paidXu] is 0 when today's focus xu was already claimed. */
+data class FocusSettled(val paidXu: Long)
 
 /**
  * Start, pause, resume and cancel the 25-minute session, and claim the focus task once it is done.
@@ -24,6 +29,7 @@ class FocusController(
     private val quests: QuestRepository,
     private val time: TimeEnvironment,
     private val scheduler: FocusScheduler,
+    private val notice: FocusNotice = NoOpFocusNotice,
 ) {
     private val lock = Mutex()
 
@@ -50,28 +56,45 @@ class FocusController(
         null
     }
 
-    /** Sets the end alarm again for a running session, e.g. after a reboot or a clock change. */
+    /** Sets the end alarm and the notice again, e.g. after a reboot or a clock change. */
     suspend fun reschedule() = lock.withLock {
         val session = settings.focusSession(profiles.initialize().id)
         if (session?.running == true) scheduler.schedule(FocusPolicy.remaining(session, now())) else scheduler.cancel()
+        // No session: leave the notice alone, it may be the done notice.
+        session?.let { notice.show(it, now()) }
     }
 
-    /** True when this call finished a session. The reward is claimed for today, at most once. */
-    suspend fun settle(): Boolean = lock.withLock {
+    /** Posts the notice again with the current progress; the minute tick calls this. */
+    suspend fun refreshNotice() = lock.withLock {
+        settings.focusSession(profiles.initialize().id)?.let { notice.show(it, now()) }
+    }
+
+    /** Non-null when this call finished a session. The reward is claimed for today, at most once. */
+    suspend fun settle(): FocusSettled? = lock.withLock {
         val userId = profiles.initialize().id
-        val session = settings.focusSession(userId) ?: return@withLock false
-        if (!FocusPolicy.done(session, now())) return@withLock false
+        val session = settings.focusSession(userId) ?: return@withLock null
+        if (!FocusPolicy.done(session, now())) return@withLock null
         val today = quests.prepareDay(userId).localDate
         val quest = quests.observeDay(userId, today).first().firstOrNull { it.definition.id == FocusPolicy.QUEST_ID }
-        if (quest != null && quest.canComplete) {
+        val paid = if (quest != null && quest.canComplete) {
             quests.complete(userId, FocusPolicy.QUEST_ID, today, quest.attempt.id)
+            quest.definition.rewardAmount
+        } else {
+            0L
         }
         settings.setFocusSession(userId, null)
-        true
+        notice.clear()
+        FocusSettled(paid)
     }
 
     private suspend fun update(change: (FocusSession?, Long) -> FocusSession?) = lock.withLock {
         val userId = profiles.initialize().id
-        settings.setFocusSession(userId, change(settings.focusSession(userId), now()))
+        val session = change(settings.focusSession(userId), now())
+        settings.setFocusSession(userId, session)
+        showOrClear(session)
+    }
+
+    private fun showOrClear(session: FocusSession?) {
+        if (session == null) notice.clear() else notice.show(session, now())
     }
 }
