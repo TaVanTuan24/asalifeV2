@@ -3,14 +3,13 @@ package io.github.tavantuan24.asalife.alarm
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -74,14 +73,13 @@ internal fun MorningCardScreen(
                     Text(bubble, style = MaterialTheme.typography.bodyLarge, color = text, modifier = Modifier.testTag("morning_bubble"))
                 }
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 360.dp), contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(R.drawable.widget_asa_wave),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                )
-            }
+            // "Asa lớn": a fixed height so the small sprite scales up; the middle scrolls at large fonts.
+            Image(
+                painter = painterResource(R.drawable.widget_asa_wave),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().height(320.dp).testTag("morning_asa"),
+            )
             if (chips.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     chips.forEach { chip ->

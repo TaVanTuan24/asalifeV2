@@ -60,6 +60,15 @@ class MorningCardScreenTest {
         assertTrue(composeRule.onAllNodes(hasTestTag("morning_bubble")).fetchSemanticsNodes().isEmpty())
     }
 
+    // Mockup 2B is "Asa lớn": she fills the middle instead of staying at the sprite's own size.
+    @Test
+    fun asa_isLarge() {
+        show(MorningCardState(MorningHello.MORNING, 30, 1, 4, 480))
+        val height = composeRule.onNodeWithTag("morning_asa", useUnmergedTree = true).fetchSemanticsNode().size.height
+        val dp = height / composeRule.activity.resources.displayMetrics.density
+        assertTrue(dp >= 280f, "Asa is only $dp dp tall")
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h640dp-mdpi", fontScale = 2f)
     fun largeFont_buttonsVisible() {
