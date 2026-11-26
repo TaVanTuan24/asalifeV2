@@ -12,6 +12,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import io.github.tavantuan24.asalife.alarm.AlarmProcessStart
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -29,7 +33,12 @@ class ScheduleReminderAlarmTest {
     private val notices get() = shadowOf(app.getSystemService(NotificationManager::class.java))
 
     @After
-    fun tearDown() = app.deleteDatabaseDir()
+    fun tearDown() {
+        // Process-start state is a static object: a receiver-style start must not leak into the next test.
+        AlarmProcessStart.backgroundComponent = false
+        AlarmProcessStart.clearFiring(AlarmProcessStart.firing().first ?: "")
+        app.deleteDatabaseDir()
+    }
 
     private suspend fun seedStudyAt8() {
         // Thursday 2026-11-19 07:00 in Saigon.
@@ -40,6 +49,66 @@ class ScheduleReminderAlarmTest {
             userId,
             ScheduleInterval(title = "Học", category = ScheduleCategory.entries.first(), weekdaysMask = 31, startMinute = 8 * 60, endMinute = 11 * 60),
         )
+    }
+
+    @Test
+    fun backgroundColdStart_thenForegroundRuleEdit_replacesPendingReminder() = runBlocking {
+        val userId = startedByReceiverWithStudyAt8()
+        // Main opens later in the same process; the receiver-owned start must already be watching rules.
+        app.startUnlockedWork()
+        val rule = app.ownedContainer.container.scheduleRepository.observe(userId).first().single()
+        app.ownedContainer.container.scheduleRepository.save(userId, rule.copy(title = "Học Toán", startMinute = 9 * 60))
+        val moved = Instant.parse("2026-11-19T01:50:00Z").toEpochMilliseconds()
+        pumpUntil { alarms.scheduledAlarms.singleOrNull()?.triggerAtMs == moved }
+        val pending = alarms.scheduledAlarms.single()
+        assertEquals(moved, pending.triggerAtMs)
+        val payload = shadowOf(pending.operation).savedIntent
+        assertEquals(listOf("Học Toán"), payload.getStringArrayExtra(ScheduleReminderReceiver.EXTRA_TITLES)?.toList())
+        assertEquals(moved + 10 * 60_000L, payload.getLongExtra(ScheduleReminderReceiver.EXTRA_START, 0L))
+    }
+
+    @Test
+    fun backgroundColdStart_thenRuleDelete_cancelsOldReminder() = runBlocking {
+        val userId = startedByReceiverWithStudyAt8()
+        val rule = app.ownedContainer.container.scheduleRepository.observe(userId).first().single()
+        app.ownedContainer.container.scheduleRepository.delete(userId, rule.id)
+        pumpUntil { alarms.scheduledAlarms.isEmpty() }
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun repeatedUnlockedStartup_installsOneRuleObserver() = runBlocking {
+        startedByReceiverWithStudyAt8()
+        val observer = assertNotNull(app.reminderObserver)
+        assertTrue(observer.isActive)
+        // Main entry and USER_UNLOCKED both call this again in the same process.
+        app.startUnlockedWork()
+        app.startUnlockedWork()
+        shadowOf(app.mainLooper).idle()
+        assertSame(observer, app.reminderObserver)
+        assertTrue(observer.isActive)
+    }
+
+    /** Seeds Thursday 08:00 study with a 10-minute lead, then runs the app's unlocked start as a receiver would. */
+    private suspend fun startedByReceiverWithStudyAt8(): String {
+        AlarmProcessStart.markBackground()
+        // The start posted by Application.onCreate has not run yet; it runs below as a receiver-owned start.
+        assertNull(app.reminderObserver)
+        seedStudyAt8()
+        val reminders = assertNotNull(app.ownedContainer.container.scheduleReminders)
+        reminders.setLead(10)
+        assertEquals(Instant.parse("2026-11-19T00:50:00Z").toEpochMilliseconds(), alarms.scheduledAlarms.single().triggerAtMs)
+        shadowOf(app.mainLooper).idle()
+        assertNotNull(app.reminderObserver)
+        return app.ownedContainer.profileRepository.initialize().id
+    }
+
+    private fun pumpUntil(done: () -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!done() && System.nanoTime() < deadline) {
+            shadowOf(app.mainLooper).idle()
+            Thread.sleep(20)
+        }
     }
 
     @Test
