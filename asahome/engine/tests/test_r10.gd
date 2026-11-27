@@ -569,9 +569,11 @@ func _u4_rain(t, main) -> void:
 	await t.process_frame
 	t.check(garden.rain_washes > w0, "U4: the grey wash is drawn on the garden layer (behind the room)")
 	t.check(amb.raining and amb.lamps_lit() and amb.overlay.color.r > amb.overlay.color.b, "U4: the interior stays warm with the lamps on")
-	var sh := FileAccess.get_file_as_string("res://../../scripts/asahome-export-engine.sh")
-	if sh != "":
-		t.check(sh.contains("rain_window") and sh.contains("asahome-defringe.py"), "U4: the export defringes the window_v2 rain frames")
+	# round L tech P2 4: the staging (copy + defringe) moved to asahome-stage-assets.sh, which the export sources
+	var ex := FileAccess.get_file_as_string("res://../../scripts/asahome-export-engine.sh")
+	var sh := FileAccess.get_file_as_string("res://../../scripts/asahome-stage-assets.sh")
+	if ex != "":
+		t.check(ex.contains("asahome-stage-assets.sh") and sh.contains("rain_window") and sh.contains("asahome-defringe.py"), "U4: the export defringes the window_v2 rain frames (via the shared stage script)")
 	garden.set_weather("clear")
 	main.room_surround._sync_rain()
 
