@@ -46,7 +46,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One Cubism model: idle motion, eye blink, breath, and an optional tap motion.
+ * One Cubism model: idle motion, eye blink, breath, and a random reaction motion on tap.
  * GL calls stay on the GL thread. A load failure is thrown so Home can draw
  * the sprite instead.
  */
@@ -64,6 +64,7 @@ public final class AsaLive2DModel extends CubismUserModel {
     private final String modelDirectory;
     private final int textureSampleSize;
     private ICubismModelSetting modelSetting;
+    private String lastTapGroup;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
     private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
@@ -166,8 +167,19 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (released || model == null || modelSetting == null) {
             return;
         }
-        if (modelSetting.getMotionCount(GROUP_TAP) > 0) {
-            startMotion(GROUP_TAP, 0, PRIORITY_NORMAL);
+        List<String> present = new ArrayList<String>();
+        for (String group : TapMotionPicker.GROUPS) {
+            if (modelSetting.getMotionCount(group) > 0) {
+                present.add(group);
+            }
+        }
+        String group = TapMotionPicker.pick(present, lastTapGroup);
+        if (group == null) {
+            group = GROUP_TAP;
+        }
+        // A tap during another reaction is refused (-1) and does not count as the last one.
+        if (modelSetting.getMotionCount(group) > 0 && startMotion(group, 0, PRIORITY_NORMAL) >= 0) {
+            lastTapGroup = group;
         }
     }
 
