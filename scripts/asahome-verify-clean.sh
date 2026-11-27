@@ -6,12 +6,28 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
 REF="${1:-HEAD}"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-git -C "$ROOT" archive "$REF" asahome scripts | tar -x -C "$TMP"
-mkdir -p "$TMP/asahome-godot/src/main/assets/asahome"
-echo "clean tree from $REF at $TMP"
-GODOT="$GODOT" bash "$TMP/scripts/asahome-export-engine.sh"
-PCK="$TMP/asahome-godot/src/main/assets/asahome/asahome.pck"
-test -s "$PCK"
-echo "clean export ok: $(stat -c %s "$PCK") bytes"
+# Round F (tech 5): two exports from two clean trees must give the same sha (deterministic), and
+# with --compare the tree's committed PCK must match it too.
+COMPARE="${ASAHOME_COMPARE:-1}"
+shas=()
+for run in 1 2; do
+  TMP="$(mktemp -d)"
+  git -C "$ROOT" archive "$REF" asahome scripts | tar -x -C "$TMP"
+  mkdir -p "$TMP/asahome-godot/src/main/assets/asahome"
+  echo "clean tree $run from $REF at $TMP"
+  GODOT="$GODOT" bash "$TMP/scripts/asahome-export-engine.sh" > "$TMP/export.log" 2>&1 || { tail -40 "$TMP/export.log"; exit 1; }
+  grep -E "import pass|import check|defringe|ENGINE_TEST|BRIDGE_TEST" "$TMP/export.log" || true
+  PCK="$TMP/asahome-godot/src/main/assets/asahome/asahome.pck"
+  test -s "$PCK"
+  shas+=("$(sha256sum "$PCK" | cut -d' ' -f1)")
+  echo "clean export $run ok: $(stat -c %s "$PCK") bytes, sha256 ${shas[-1]}"
+  if [ "$run" = "2" ] && [ -n "${ASAHOME_KEEP_PCK:-}" ]; then cp "$PCK" "$ASAHOME_KEEP_PCK"; fi
+  rm -rf "$TMP"
+done
+if [ "${shas[0]}" != "${shas[1]}" ]; then echo "NOT deterministic: ${shas[0]} != ${shas[1]}"; exit 1; fi
+echo "deterministic: ${shas[0]}"
+TREE="$ROOT/asahome-godot/src/main/assets/asahome/asahome.pck"
+if [ "$COMPARE" = "1" ] && [ -f "$TREE" ]; then
+  t="$(git -C "$ROOT" show "$REF:asahome-godot/src/main/assets/asahome/asahome.pck" 2>/dev/null | sha256sum | cut -d' ' -f1)"
+  if [ "$t" = "${shas[0]}" ]; then echo "committed PCK at $REF matches the clean export"; else echo "committed PCK at $REF differs ($t)"; exit 2; fi
+fi

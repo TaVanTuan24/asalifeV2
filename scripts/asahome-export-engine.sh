@@ -22,11 +22,17 @@ if [ -f "$ASSETS/manifest.json" ]; then
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)
   if [ -f "$ASSETS/guests/guest_sheets.json" ]; then mkdir -p "$PROJECT/assets/guests" && cp "$ASSETS"/guests/guest_sheets.json "$ASSETS"/guests/*.webp "$PROJECT/assets/guests/"; fi
   # Round E UX: defringe the painted furniture atlases a-e in the copy (edge RGB only; source untouched)
-  if [ "${ASAHOME_DEFRINGE:-1}" = "1" ] && python3 -c "import numpy, scipy, PIL" 2>/dev/null; then
+  # Round F (tech 5): the defringe deps are a hard requirement (a PCK without it looks different);
+  # only an explicit ASAHOME_DEFRINGE=0 skips it.
+  if [ "${ASAHOME_DEFRINGE:-1}" = "1" ]; then
+    if ! python3 -c "import numpy, scipy, PIL" 2>/dev/null; then
+      echo "defringe: python3 numpy + scipy + PIL are required (or set ASAHOME_DEFRINGE=0 on purpose)" >&2
+      exit 1
+    fi
     for f in "$PROJECT"/assets/atlases/asahome_furniture_painted_[a-e].webp; do python3 "$ROOT/scripts/asahome-defringe.py" "$f"; done
     echo "defringe: painted a-e"
   else
-    echo "defringe: skipped (ASAHOME_DEFRINGE=0 or python3 numpy/scipy/PIL missing)"
+    echo "defringe: skipped (ASAHOME_DEFRINGE=0)"
   fi
   echo "assets: $(ls "$PROJECT/assets/atlases" | wc -l) atlases from $ASSETS"
 else
@@ -34,14 +40,21 @@ else
 fi
 # Round E (tech 5): one --import pass can stop early on a cold cache. Re-run until .godot/imported
 # stops growing, then check every webp / ogg has its imported file.
+# Round F (tech 5): a pass that crashes (non-zero exit, e.g. a headless segfault on a cold cache)
+# is retried instead of ending the script; the count must be stable after a clean pass.
 prev=-1
-for pass in 1 2 3 4 5 6; do
-  "$GODOT" --headless --path "$PROJECT" --import
+ok_passes=0
+for pass in 1 2 3 4 5 6 7 8; do
+  rc=0
+  "$GODOT" --headless --path "$PROJECT" --import || rc=$?
   n=$(find "$PROJECT/.godot/imported" -type f 2>/dev/null | wc -l)
+  if [ "$rc" -ne 0 ]; then echo "import pass $pass crashed (rc=$rc), $n files so far: retrying"; continue; fi
+  ok_passes=$((ok_passes+1))
   echo "import pass $pass: $n files"
   [ "$n" -eq "$prev" ] && break
   prev=$n
 done
+if [ "$ok_passes" -lt 2 ]; then echo "import: no stable clean pass"; exit 1; fi
 missing=0
 while IFS= read -r f; do
   rel="${f#$PROJECT/}"
@@ -56,4 +69,5 @@ echo "import check: every webp and ogg imported"
 "$GODOT" --headless --path "$PROJECT" --script res://tests/test_runner.gd
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"
 ls -l "$OUT"
-sha256sum "$OUT"
+# Round F (tech 5): the sha of the export (verify-clean compares two clean exports and the tree's PCK)
+sha256sum "$OUT" | tee "${OUT}.sha256"
