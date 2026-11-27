@@ -919,7 +919,10 @@ func _layout_top() -> void:
 		if saving_chip.visible:
 			saving_label.text = saving_text()
 			saving_chip.reset_size()
-			saving_chip.position = Vector2(x0, below_y + 8.0)
+			var sy := below_y
+			if tasks_chip != null and tasks_chip.visible:
+				sy = maxf(sy, tasks_chip.position.y + tasks_chip.size.y)   # its touch box reaches lower
+			saving_chip.position = Vector2(x0, sy + 8.0)
 			saving_chip.size = saving_chip.get_combined_minimum_size()
 			below_y = saving_chip.position.y + saving_chip.size.y
 	if fps_label != null:

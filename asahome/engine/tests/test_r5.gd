@@ -205,6 +205,7 @@ func run(t) -> void:
 	box.queue_free()
 	main.room_companion.mood_strip.visible = false
 	var cam = main.camera
+	t.check(cam.art_scale_at(cam.companion_zoom()) <= IsoCamera.MAX_ART_SCALE + 0.01 or cam.companion_zoom() <= cam.fit_zoom + 0.001, "zoom: the companion view is capped too (%.2f)" % cam.art_scale_at(cam.companion_zoom()))
 	t.check(cam.art_scale_at(cam.fit_zoom) <= IsoCamera.MAX_ART_SCALE + 0.01, "zoom: the default view shows Asa at 2x or less (%.2f)" % cam.art_scale_at(cam.fit_zoom))
 
 	# ------------------------------------------------ TECH: texture prefetch / byte budget / perf

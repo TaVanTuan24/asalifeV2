@@ -345,7 +345,7 @@ func show_handshake_card() -> void:
 	if handshake_card == null:
 		var layer := CanvasLayer.new()
 		layer.name = "HandshakeLayer"
-		layer.layer = 90
+		layer.layer = 120   # round E: above every HUD layer, so the scrim dims the chips too
 		add_child(layer)
 		# round E UX: a scrim behind the card so the room underneath reads as paused
 		handshake_scrim = ColorRect.new()

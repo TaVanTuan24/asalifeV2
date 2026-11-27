@@ -210,7 +210,9 @@ func apply_camera_set(p: Dictionary) -> void:
 ## Zoom that makes Asa ~COMPANION_FRAC of the view height (never wider than the overview).
 func companion_zoom() -> float:
 	var z := view_size().y * COMPANION_FRAC / ASA_BODY_PX
-	return clampf(maxf(z, fit_zoom), min_zoom(), max_zoom())
+	# round E UX: the default companion view is capped too (Asa <= MAX_ART_SCALE on screen);
+	# pinching closer stays possible
+	return clampf(minf(maxf(z, fit_zoom), maxf(art_cap(), fit_zoom)), min_zoom(), max_zoom())
 
 func follow_point() -> Vector2:
 	if follow == null or not is_instance_valid(follow):

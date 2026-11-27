@@ -1004,6 +1004,8 @@ func _place_proposal() -> void:
 		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	if main.room_hud != null:
+		pos = main.room_hud.place_panel(pos, sz, vs)   # round E: never over Asa or the HUD
 	proposal.position = pos.floor()
 
 # ---------------------------------------------------------------- guest gifts on the rug

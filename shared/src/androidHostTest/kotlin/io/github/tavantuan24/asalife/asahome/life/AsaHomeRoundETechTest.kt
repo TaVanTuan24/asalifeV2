@@ -96,4 +96,40 @@ class AsaHomeRoundETechTest {
         val flags = Json.parseToJsonElement(store.text!!).jsonObject["users"]!!.jsonObject[uid]!!.jsonObject["flags"]!!.jsonObject
         assertEquals((0 until n).map { "k$it" }.toSet(), flags.keys.filter { it.startsWith("k") }.toSet(), "every host write survived the readers")
     }
+
+    /**
+     * Preview data: a real Kotlin life snapshot after two days of play (guests named and petted,
+     * a purchase, a pinned saving goal, yesterday's mood). Written to ASAHOME_DUMP_LIFE when set,
+     * for tests/capture_r5.gd; otherwise only checked.
+     */
+    @Test
+    fun previewLife_realSnapshot_dump() = runBlocking<Unit> {
+        fixture.epochMillis = monday + 9 * hour        // Monday
+        val (db, uid) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = InMemoryAsaHomeLifeStore()) { uid }
+        feature.ensureReady()
+        val s1 = feature.hostSession()
+        s1.onEngineMessage("engine.ready", "r1", JsonObject(mapOf("engine" to JsonPrimitive("godot"))))
+        val sets = listOf(
+            Triple("guests", "cat", ""), Triple("guests", "rabbit", ""), Triple("guests", "bird", ""),
+            Triple("guest_names", "cat", "Mướp"), Triple("guest_names", "rabbit", "Bông"),
+            Triple("mood", "today", "tired"),
+            Triple("saving", "sofa_pink", "sofa_pink|Ghế sofa hồng|240"),
+        )
+        for ((i, t) in sets.withIndex()) {
+            s1.onEngineMessage("event.ui", "p$i", ui("LOCAL_SET", "op-p-$i", "section" to t.first, "key" to t.second, "value" to t.third))
+        }
+        for (k in listOf("cat", "rabbit", "cat")) s1.onEngineMessage("event.ui", "pet-$k", ui("PET", "op-pet-$k-${System.nanoTime()}", "kind" to k))
+        s1.onEngineMessage("event.ui", "tea", ui("CARE", "op-tea", "care" to "tea"))
+        // next day (Tuesday 16:00): the room opens again
+        fixture.epochMillis = monday + 24 * hour + 16 * hour
+        val s2 = feature.hostSession()
+        val out = s2.onEngineMessage("engine.ready", "r2", JsonObject(mapOf("engine" to JsonPrimitive("godot"))))
+        val load = out.first { it.type == "scene.load" }
+        val life = load.payload["life"]!!.jsonObject
+        assertTrue("wish" in life && "lures" in life && "talks" in life, "the preview has the round E fields: ${life.keys}")
+        System.getenv("ASAHOME_DUMP_LIFE")?.takeIf { it.isNotBlank() }?.let { path ->
+            java.io.File(path).writeText(life.toString())
+        }
+    }
 }
