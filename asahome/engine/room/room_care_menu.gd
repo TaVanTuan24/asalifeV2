@@ -328,7 +328,7 @@ func _place() -> void:
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
 	if hud != null:
-		pos = RoomHud.place_clear(pos, sz, hud.occupied_rects(), vs)
+		pos = hud.place_panel(pos, sz, vs)
 	panel.position = pos.floor()
 	tail.visible = care_c.x >= 0.0 and care_c.y > pos.y + sz.y
 	tail.position = Vector2(clampf(care_c.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 2.0)

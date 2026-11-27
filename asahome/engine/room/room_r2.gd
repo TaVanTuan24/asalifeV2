@@ -85,6 +85,7 @@ var micro_waiting := false
 var micro_proposed := false
 var awaiting_care := ""            # CARE sent from a finished micro, answer pending
 var micro_progress_label: Label
+var _hug_wait := 0.0
 var talks: Array = []              # review r4 tests: pools Asa answered from in the sit talk
 var normal_lines: Array = []       # review r4 tests: line ids said after a normal outcome
 var care_waits := 0                # review r4 tests: care_wait said after a rejected moment
@@ -361,7 +362,7 @@ func _place_center(p: Control) -> void:
 			bottom = minf(bottom, hud.btn_collapse.get_global_rect().position.y - 8.0)
 		if bottom - top >= sz.y:
 			pos.y = top + (bottom - top - sz.y) * 0.5
-		pos = RoomHud.place_clear(pos, sz, hud.occupied_rects(), vs)
+		pos = hud.place_panel(pos, sz, vs)
 	p.position = pos.floor()
 
 # ---------------------------------------------------------------- task completion juice
@@ -412,6 +413,7 @@ func begin_micro(kind: String, proposed := false) -> bool:
 		return false
 	micro_waiting = true
 	micro_proposed = proposed
+	_hug_wait = 0.0
 	start_care(kind, {})
 	micro_waiting = true
 	return true
@@ -689,12 +691,17 @@ func _draw_gauge() -> void:
 func tick_micro(delta: float) -> void:
 	if not micro_active():
 		return
+	# round E UX: the hug moment's clock starts when Asa holds the teddy (up to 8 s of walking)
+	if micro_kind == "teddy" and not hugging_now() and _hug_wait < 8.0:
+		_hug_wait += delta
+		_place_micro()
+		return
 	micro_t += delta
 	_beat_t += delta
 	_beat_flash = maxf(0.0, _beat_flash - delta)
 	if micro_kind == "tea" and micro_holding:
 		micro_progress = minf(1.0, micro_progress + delta / POUR_S)
-	elif micro_kind == "teddy" and micro_holding:
+	elif micro_kind == "teddy" and micro_holding and hugging_now():
 		micro_progress = minf(1.0, micro_progress + delta / HUG_S)
 	elif micro_kind == "cook":
 		micro_progress = float(micro_hits) / float(STIR_HITS)
@@ -707,6 +714,17 @@ func tick_micro(delta: float) -> void:
 		finish_micro()
 	else:
 		_place_micro()
+
+## Round E UX: the heart fills only while Asa really holds the teddy (not while she walks to it).
+## Without the hug clip (tests, old art) it fills as before.
+func hugging_now() -> bool:
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or not ctl.asa.has_own_clip("teddy"):
+		return true
+	if bool(ctl.teddy_on) or _hug_wait >= 8.0:
+		return true
+	# still walking to the teddy: wait for her to sit with it
+	return not (str(ctl._act_kind) == "teddy" and ctl._act_goal.x >= 0)
 
 func finish_micro() -> void:
 	if not micro_active():
@@ -838,7 +856,7 @@ func _place_micro() -> void:
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
 	# review r3 UX: never over the status chip, tasks chip, dock / chevron or Sắp xếp
 	if main != null and main.room_hud != null:
-		pos = RoomHud.place_clear(pos, sz, main.room_hud.occupied_rects(), vs)
+		pos = main.room_hud.place_panel(pos, sz, vs)
 	micro.position = pos.floor()
 
 # ---------------------------------------------------------------- proposals

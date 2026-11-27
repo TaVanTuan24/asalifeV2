@@ -493,6 +493,8 @@ func open_card(which: String) -> void:
 	diary_page = 0
 	card.visible = true
 	dimmer.visible = true
+	if main != null and main.room_hud != null:
+		main.room_hud.set_modal(true)   # round E UX: the top chips step aside for the book
 	if main != null and main.has_method("hide_asa_speech"):
 		main.hide_asa_speech()
 	_render()
@@ -509,6 +511,8 @@ func close() -> void:
 	if card != null:
 		card.visible = false
 		dimmer.visible = false
+	if main != null and main.room_hud != null:
+		main.room_hud.set_modal(false)
 
 func _clear_body() -> void:
 	hide_keepsake()

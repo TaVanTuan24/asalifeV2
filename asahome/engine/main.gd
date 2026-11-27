@@ -142,6 +142,7 @@ func _ready() -> void:
 	room_hud.settings_pressed.connect(func(): _open_companion("settings"))
 	room_hud.tasks_pressed.connect(func(): if room_r2 != null: room_r2.open_checklist())
 	room_hud.toast_blocker = toast_blocked
+	room_hud.focus_rects = focus_rects
 	room_hud.diary_pressed.connect(func(): _open_companion("diary"))
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
@@ -305,6 +306,7 @@ var ready_sent := 0
 var _ready_wait := READY_RETRY_S
 var _handshake_t := 0.0
 var handshake_card: PanelContainer = null
+var handshake_scrim: ColorRect = null
 
 func send_engine_ready() -> void:
 	ready_sent += 1
@@ -335,6 +337,13 @@ func show_handshake_card() -> void:
 		layer.name = "HandshakeLayer"
 		layer.layer = 90
 		add_child(layer)
+		# round E UX: a scrim behind the card so the room underneath reads as paused
+		handshake_scrim = ColorRect.new()
+		handshake_scrim.name = "HandshakeScrim"
+		handshake_scrim.color = Color(0.16, 0.1, 0.16, 0.5)
+		handshake_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		handshake_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(handshake_scrim)
 		handshake_card = PanelContainer.new()
 		handshake_card.name = "HandshakeCard"
 		var sb := StyleBoxFlat.new()
@@ -345,6 +354,16 @@ func show_handshake_card() -> void:
 		handshake_card.add_theme_stylebox_override("panel", sb)
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 12)
+		var ic := HudIcon.make("heart", 44)
+		ic.name = "Icon"
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
+		var tl := Label.new()
+		tl.name = "Title"
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.add_theme_font_size_override("font_size", ScreenLayout.type(21))
+		tl.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
+		v.add_child(tl)
 		var l := Label.new()
 		l.name = "Msg"
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -373,6 +392,11 @@ func show_handshake_card() -> void:
 		layer.add_child(handshake_card)
 	(handshake_card.find_child("Msg", true, false) as Label).text = "Chưa kết nối được với ứng dụng." if vi else "Couldn't reach the app."
 	(handshake_card.find_child("Retry", true, false) as Button).text = "Thử lại" if vi else "Try again"
+	(handshake_card.find_child("Title", true, false) as Label).text = "Asa đang đợi kết nối" if vi else "Asa is waiting to connect"
+	if handshake_scrim != null:
+		handshake_scrim.visible = true
+	if room_hud != null:
+		room_hud.toast("")              # the toast in flight goes away, the queue waits
 	handshake_card.visible = true
 	handshake_card.reset_size()
 	var vs := get_viewport().get_visible_rect().size
@@ -381,6 +405,8 @@ func show_handshake_card() -> void:
 func retry_handshake() -> void:
 	if handshake_card != null:
 		handshake_card.visible = false
+		if handshake_scrim != null:
+			handshake_scrim.visible = false
 	_handshake_t = 0.0
 	_ready_wait = READY_RETRY_S
 	if hello_received and not handshake_done:
@@ -392,6 +418,8 @@ func _handshake_finished() -> void:
 	handshake_done = true
 	if handshake_card != null:
 		handshake_card.visible = false
+		if handshake_scrim != null:
+			handshake_scrim.visible = false
 
 ## Entry point for every decoded host envelope (also used directly by tests).
 func handle_message(env: Dictionary) -> void:
@@ -719,8 +747,35 @@ func speech_top() -> float:
 		return 8.0
 	return room_hud.status_bar.get_global_rect().end.y + 8.0
 
+## Round E UX: screen rects of Asa and of the prop she is using (or walking to) right now.
+func focus_rects() -> Array:
+	var out: Array = []
+	var ctl = asa_controller()
+	if ctl == null or ctl.asa == null or not ctl.asa.is_visible_in_tree():
+		return out
+	var xf: Transform2D = ctl.asa.get_global_transform_with_canvas()
+	var head: Vector2 = xf * ctl.asa.head_point()
+	var feet: Vector2 = xf * Vector2.ZERO
+	var h := maxf(24.0, feet.y - head.y)
+	out.append(Rect2(Vector2(feet.x - h * 0.32, head.y - h * 0.12), Vector2(h * 0.64, h * 1.12)))
+	var pid := ""
+	if ctl.asa.has_method("interaction_placement"):
+		pid = str(ctl.asa.interaction_placement())
+	if pid != "" and room != null:
+		var n = room.placement_node(pid)
+		if n != null and is_instance_valid(n):
+			var r: Rect2 = RoomGuests.furniture_rect(n)
+			var pxf: Transform2D = n.get_parent().get_global_transform_with_canvas()
+			var a: Vector2 = pxf * r.position
+			var b: Vector2 = pxf * r.end
+			out.append(Rect2(a, b - a).abs())
+	return out
+
 func toast_blocked() -> bool:
 	if quiet_mode():
+		return true
+	# round E UX: nothing queues over the connection error card
+	if handshake_card != null and handshake_card.visible:
 		return true
 	if room_companion != null and room_companion.is_open():
 		return true

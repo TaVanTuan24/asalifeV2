@@ -516,7 +516,10 @@ func _apply_dock_visibility() -> void:
 			on = on and more_open and not _edit_mode
 		b.visible = on
 	btn_more.visible = true
-	btn_more.text = _texts["more"]
+	btn_more.text = "" if dock_level >= 3 else _texts["more"]
+	if dock_level >= 3:
+		btn_more.set_meta("caption", _texts["more"])
+		btn_more.tooltip_text = _texts["more"]
 	var chev: HudIcon = btn_collapse.get_node("Icon")
 	chev.kind = "chevron_down" if dock_expanded else "chevron_up"
 	chev.queue_redraw()
@@ -699,7 +702,35 @@ func occupied_rects() -> Array:
 		out.append(more_panel.get_global_rect())
 	if arrange_button != null and is_instance_valid(arrange_button) and arrange_button.is_visible_in_tree():
 		out.append(arrange_button.get_global_rect())
+	if saving_chip != null and saving_chip.visible:
+		out.append(saving_chip.get_global_rect())
+	# round E UX: what a panel acts on (Asa, the prop she uses) is never covered
+	if focus_rects.is_valid():
+		for r in focus_rects.call():
+			if r is Rect2 and (r as Rect2).has_area():
+				out.append(r)
 	return out
+
+## Round E UX: f() -> [Rect2] screen rects of Asa and the prop of the current moment (main).
+var focus_rects: Callable
+
+## Round E UX: place a panel clear of the HUD and of Asa / the prop. When nothing fits beside
+## them it becomes a bottom sheet above the dock (centred), so the room stays visible above it.
+var sheet_fallbacks := 0
+func place_panel(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
+	var occ := occupied_rects()
+	var p := place_clear(want, sz, occ, view)
+	var r := Rect2(p, sz)
+	var hit := false
+	if focus_rects.is_valid():
+		for f in focus_rects.call():
+			if f is Rect2 and (f as Rect2).has_area() and r.intersects((f as Rect2).grow(4.0)):
+				hit = true
+	if not hit:
+		return p
+	sheet_fallbacks += 1
+	var bottom := (dock_rect().position.y if dock != null and dock.is_visible_in_tree() else view.y) - 10.0
+	return Vector2(floor((view.x - sz.x) * 0.5), maxf(12.0, bottom - sz.y)).floor()
 
 ## Review r3 UX: the nearest spot for a panel of [sz] (wanted at [want]) that clears every rect in
 ## [occupied] by [pad] and stays on screen; [want] when nothing fits.
@@ -746,6 +777,53 @@ static func place_clear(want: Vector2, sz: Vector2, occupied: Array, view: Vecto
 							best = v
 	return best
 
+## Round E UX: dock shrink steps (0 = full captions ... DOCK_LEVELS-1 = icons only).
+const DOCK_LEVELS := 4
+var dock_level := 0
+var _dock_base := DOCK_BTN
+
+func _dock_buttons() -> Array:
+	return [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]
+
+func _dock_compact(lvl: int, bsz: Vector2, short: bool) -> void:
+	var gap: float = [10.0, 6.0, 4.0, 4.0][lvl]
+	row.add_theme_constant_override("h_separation", int(round(ScreenLayout.dp(gap))))
+	var w: float = maxf(touch_min, [bsz.x, bsz.x * 0.86, bsz.x * 0.74, touch_min][lvl])
+	var h: float = bsz.y if lvl < 3 else touch_min
+	var fs: int = (CAPTION_FONT if short else MIN_FONT) if lvl == 0 else CAPTION_FONT
+	for b in _dock_buttons():
+		if b == null or b.get_parent() != row:
+			continue
+		if lvl < 3:
+			if b.has_meta("caption"):
+				if b.text == "":
+					b.text = str(b.get_meta("caption"))
+				b.remove_meta("caption")
+		elif b.text != "":
+			b.set_meta("caption", b.text)
+			b.tooltip_text = b.text
+			b.text = ""
+		b.custom_minimum_size = Vector2(w, h)
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(fs))
+		for st in ["normal", "hover", "pressed"]:
+			var sb = b.get_theme_stylebox(st)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_top = 36 if lvl < 3 else 0
+				(sb as StyleBoxFlat).content_margin_left = 6 if lvl == 0 else 2
+				(sb as StyleBoxFlat).content_margin_right = 6 if lvl == 0 else 2
+		var ic = b.get_node_or_null("Icon")
+		if ic != null:
+			ic.position = Vector2((w - ic.size.x) * 0.5, 4.0 if lvl < 3 else (h - ic.size.y) * 0.5)
+
+## Round E UX: rows the dock uses right now (always 1).
+func dock_rows() -> int:
+	var shown := row.get_children().filter(func(c): return c.visible).size()
+	return int(ceil(float(shown) / float(maxi(1, row.columns)))) if shown > 0 else 0
+
+## Round E UX: the caption of a dock button even in icons-only mode.
+func dock_caption(b: Button) -> String:
+	return str(b.get_meta("caption", b.text))
+
 func dock_rect() -> Rect2:
 	return Rect2(dock.position, dock.size) if dock != null else Rect2()
 
@@ -766,15 +844,19 @@ func apply_layout(l: ScreenLayout) -> void:
 	_apply_dock_visibility()
 	var right := l.view.x - l.safe_rb.x - ScreenLayout.PAD
 	var shown := row.get_children().filter(func(c): return c.visible).size()
-	# review r2: the widest single row that keeps clear of the room, else wrap (at least 3 a row)
-	for cols in range(maxi(1, shown), 2, -1):
-		row.columns = cols
+	# round E UX: the dock is always ONE row. When it would cover the room or run off screen it
+	# shrinks step by step (tighter gaps, narrower buttons, smaller captions) and at last shows
+	# icons only (the caption stays as tooltip); it never wraps to a second row.
+	row.columns = maxi(1, shown)
+	_dock_base = bsz
+	dock_level = 0
+	for lvl in range(0, DOCK_LEVELS):
+		_dock_compact(lvl, bsz, short)
 		_fit_dock(l, right)
-		if not covers_room(dock_rect()):
+		dock_level = lvl
+		var d := dock_rect()
+		if not covers_room(d) and d.position.x >= l.left_column_x() - 0.5:
 			break
-	if shown <= 3:
-		row.columns = maxi(1, shown)
-	_fit_dock(l, right)
 	_place_collapse_tab()
 	room_bar.reset_size()
 	room_bar.position = Vector2(maxf(l.left_column_x(), right - room_bar.get_combined_minimum_size().x), dock.position.y - 64.0)
@@ -843,6 +925,23 @@ func _layout_top() -> void:
 	if fps_label != null:
 		fps_label.position = Vector2(x0 + 4.0, below_y + 6.0)
 
+## Round E UX: while a book or dialog is open the top chips (status, tasks, saving) hide, so the
+## modal never sits under or over them. They come back when it closes.
+var modal_open := false
+func set_modal(on: bool) -> void:
+	if modal_open == on:
+		return
+	modal_open = on
+	for c in [status_bar, tasks_chip, saving_chip]:
+		if c != null:
+			c.modulate.a = 0.0 if on else 1.0
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else (Control.MOUSE_FILTER_STOP if c == tasks_chip else Control.MOUSE_FILTER_IGNORE)
+	if not on and _layout != null:
+		_layout_top()
+
+func top_chips_hidden() -> bool:
+	return modal_open
+
 ## Round E: "Cùng để dành" goal (life.saving {id, name, price}) and progress with the coins.
 var saving := {}
 var saving_chip: PanelContainer
@@ -900,10 +999,19 @@ func _place_toast() -> void:
 	var text_w := font.get_string_size(toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else tw_max
 	var sb := toast_label.get_theme_stylebox("normal")
 	var pad := sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb != null else 0.0
-	toast_label.custom_minimum_size = Vector2(minf(ceilf(text_w) + pad + 2.0, tw_max), 0)
-	toast_label.size = Vector2.ZERO
-	toast_label.reset_size()
-	var sz := toast_label.get_combined_minimum_size()
+	# round E UX: measure the wrapped height at the final width (an autowrap Label measured at
+	# size 0 wraps per character: the 822x2663 "empty slab"), then cap it.
+	var w := minf(ceilf(text_w) + pad + 2.0, tw_max)
+	var vpad := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb != null else 0.0
+	var text_h := fs * 1.4
+	if font != null:
+		text_h = font.get_multiline_string_size(toast_label.text, HORIZONTAL_ALIGNMENT_CENTER, maxf(1.0, w - pad - 2.0), fs).y
+	var h_cap := toast_max_h()
+	var sz := Vector2(w, minf(ceilf(text_h) + vpad + 2.0, h_cap))
+	toast_label.custom_minimum_size = Vector2(w, 0)
+	toast_label.clip_text = sz.y >= h_cap
+	toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if sz.y >= h_cap else TextServer.OVERRUN_NO_TRIMMING
+	toast_label.size = sz
 	var ty := l.top_y()
 	if status_bar != null and status_bar.visible:
 		ty = status_rect().end.y + 10.0
@@ -911,8 +1019,18 @@ func _place_toast() -> void:
 		ty = maxf(ty, tasks_chip.position.y + tasks_chip.size.y + 10.0)
 	if tip_panel != null and tip_panel.visible:
 		ty = maxf(ty, tip_panel.position.y + tip_panel.get_combined_minimum_size().y + 12.0)
+	if saving_chip != null and saving_chip.visible:
+		ty = maxf(ty, saving_chip.position.y + saving_chip.size.y + 10.0)
 	toast_label.position = Vector2(floor((l.view.x - sz.x) * 0.5), ty)
 	toast_label.size = sz
+
+## Round E UX: a toast is at most 3 lines tall (and never over a fifth of the screen).
+func toast_max_h() -> float:
+	var fs := toast_label.get_theme_font_size("font_size") if toast_label != null else 20
+	var sb := toast_label.get_theme_stylebox("normal") if toast_label != null else null
+	var vpad := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb != null else 0.0
+	var view_h := _layout.view.y if _layout != null else 720.0
+	return minf(fs * 1.45 * 3.0 + vpad + 2.0, view_h * 0.2)
 
 func toast_rect() -> Rect2:
 	return Rect2(toast_label.position, toast_label.size) if toast_label != null and toast_label.visible else Rect2()
@@ -1004,6 +1122,8 @@ func _refresh_texts() -> void:
 	btn_wish.text = _texts["wish"]
 	btn_diary.text = _texts["diary"]
 	btn_gift.text = _texts["gift"]
+	if dock_level >= 3 and _layout != null:
+		_dock_compact(3, _dock_base, _layout.view.y < 640.0)
 	if tip_got != null:
 		tip_got.text = _texts["got_it"]
 	set_coins(_coins)

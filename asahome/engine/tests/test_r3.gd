@@ -181,7 +181,7 @@ func run(t) -> void:
 	hud.set_mood("happy")
 	hud.set_status("Asa đang tưới cây")
 	t.check(not "vui" in hud.status_label.text.to_lower(), "status pill: no 'bạn thấy vui' (%s)" % hud.status_label.text)
-	t.check(str(RoomR2.T_VI["wish_row"]).begins_with("Mong muốn nhỏ"), "soft wish reads 'Mong muốn nhỏ'")
+	t.check(str(RoomR2.T_VI["wish_row"]).begins_with("Asa mong"), "soft wish reads 'Asa mong' (round E: one wish list)")
 
 	# ------------------------------------------------ UX: separators
 	var srow: Node = hud.status_bar.get_node("StatusRow")

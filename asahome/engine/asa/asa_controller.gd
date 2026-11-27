@@ -817,6 +817,9 @@ func _tick_p6(delta: float) -> void:
 			end_teddy()          # interrupted (walk, routine, outfit change, relocation)
 		else:
 			_teddy_t -= delta
+			# round E UX: the hug pose stays held with the teddy while the hug moment is open
+			if main != null and main.get("room_r2") != null and main.room_r2 != null and main.room_r2.micro_kind == "teddy":
+				_teddy_t = maxf(_teddy_t, 1.5)
 			if _teddy_t <= 0.0:
 				end_teddy()
 				stretch()        # getting up from the floor
