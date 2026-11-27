@@ -512,7 +512,7 @@ func _rain(t, main) -> void:
 	amb.lighting = "DAY"
 	amb._apply_tint()
 	# review round J U4: the grey wash moved outside; inside stays warm (low alpha, warm hue) with the lamps on
-	t.check(amb.overlay.color.a <= 0.12 and amb.overlay.color.r > amb.overlay.color.b, "round J U4: a warm, light interior on a rainy day (%s)" % amb.overlay.color)
+	t.check(amb.light_color().a <= 0.12 and amb.light_color().r > amb.light_color().b, "round J U4: a warm, light interior on a rainy day (%s)" % amb.light_color())
 	t.check(amb.lamps_lit(), "round J U4: the lamps are on in the rain")
 	t.check(main.room_life.shafts_enabled() and main.room_life.shaft_strength() < 0.4, "UX2: a dimmer window shaft")
 	var sky = main.room_surround.sky

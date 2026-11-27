@@ -25,10 +25,10 @@ func run(t) -> void:
 	# round G UX 11: a rainy day (the date hash) cools the light; the clear day stays clear
 	var _was_rain := amb.raining
 	amb.set_rain(false)
-	t.check(amb.lighting == "DAY" and amb.overlay.color.a == 0.0, "day overlay is clear")
+	t.check(amb.lighting == "DAY" and amb.light_color().a == 0.0, "day overlay is clear")
 	amb.set_rain(true)
 	# review round J U4: the grey is outside only; inside a rainy day is warm, a touch dimmer, lamps on
-	t.check(amb.overlay.color.a > 0.0 and amb.overlay.color.r > amb.overlay.color.b and amb.vignette_strength() > RoomAmbient.VIGNETTE["DAY"] and amb.lamps_lit(), "rain: warm, dimmer light with the lamps on")
+	t.check(amb.light_color().a > 0.0 and amb.light_color().r > amb.light_color().b and amb.vignette_strength() > RoomAmbient.VIGNETTE["DAY"] and amb.lamps_lit(), "rain: warm, dimmer light with the lamps on")
 	amb.set_rain(false)
 	var sky: RoomSky = main.room_surround.sky
 	var sky_was: bool = sky.raining
@@ -43,7 +43,7 @@ func run(t) -> void:
 
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "EVENING", "clockHour": 21, "lighting": "NIGHT"})
 	await t.process_frame
-	t.check(amb.lighting == "NIGHT" and amb.overlay.color.a > 0.3, "night overlay is visible: a=%s" % amb.overlay.color.a)
+	t.check(amb.lighting == "NIGHT" and amb.light_color().a > 0.3, "night overlay is visible: a=%s" % amb.light_color().a)
 	t.check(amb.is_nightish(), "night is nightish")
 	t.check(amb._glows.size() >= 1, "floor lamp glows at night: %d" % amb._glows.size())
 	var glow: Node2D = amb._glows[0]["node"]

@@ -128,8 +128,28 @@ func _apply_tint() -> void:
 		var a2 := c.a
 		c = c.lerp(RAIN_TINT, 0.5) if a2 > 0.0 else RAIN_TINT
 		c.a = clampf(maxf(a2, RAIN_TINT.a + maxf(a2, 0.0) * 0.5), 0.0, maxf(0.4, a2))   # never lightens the night
-	overlay.color = c
+	_fade_overlay(c)
 	_apply_vignette()
+
+## Round L UX P2 2: the room light eases to its new tint (no hard switch); reduced motion snaps.
+const LIGHT_FADE_S := 0.4
+var light_fades := 0          # tests
+var _overlay_tw: Tween = null
+func _fade_overlay(c: Color) -> void:
+	if _overlay_tw != null and _overlay_tw.is_valid():
+		_overlay_tw.kill()
+	if reduced_motion or not is_inside_tree() or overlay.color.is_equal_approx(c):
+		overlay.color = c
+		return
+	light_fades += 1
+	_overlay_tw = create_tween()
+	_overlay_tw.tween_property(overlay, "color", c, LIGHT_FADE_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	target_tint = c
+
+var target_tint := Color(0, 0, 0, 0)   # tests: where the fade is going
+## The room light's tint as set (the fade's end while one runs).
+func light_color() -> Color:
+	return target_tint if _overlay_tw != null and _overlay_tw.is_valid() and _overlay_tw.is_running() else overlay.color
 
 ## Round G UX 11: rain cools and slightly dims the room's light.
 const RAIN_TINT := Color(1.0, 0.84, 0.66, 0.08)   # review round J U4: warm inside (the grey is outside only)
@@ -181,10 +201,22 @@ func _process(delta: float) -> void:
 		_pulse += delta
 	_sync_glow_positions()
 
+## Round L UX P2 2: a lamp's glow fades in / out over GLOW_FADE_S instead of popping.
+const GLOW_FADE_S := 0.3
+var glow_fades := 0           # tests
 func _rebuild_glows() -> void:
+	var had := {}
 	for g in _glows:
-		if is_instance_valid(g["node"]):
-			g["node"].queue_free()
+		var gn = g["node"]
+		if is_instance_valid(gn):
+			had[g["furniture"]] = true
+			if reduced_motion or not is_inside_tree():
+				gn.queue_free()
+			else:
+				glow_fades += 1
+				var tw: Tween = gn.create_tween()
+				tw.tween_property(gn, "modulate:a", 0.0, GLOW_FADE_S)
+				tw.tween_callback(gn.queue_free)
 	_glows.clear()
 	if room == null or not lamps_lit():
 		return
@@ -192,6 +224,11 @@ func _rebuild_glows() -> void:
 		if n is FurnitureNode and _is_lamp(n) and lamp_on(str(n.placement_id)):
 			var glow := _make_glow(str(n.furniture_id))
 			glow_layer.add_child(glow)
+			if not reduced_motion and is_inside_tree():
+				var a: float = glow.modulate.a
+				glow.modulate.a = 0.0
+				glow_fades += 1
+				glow.create_tween().tween_property(glow, "modulate:a", a, GLOW_FADE_S)
 			_glows.append({"node": glow, "furniture": n})
 	_sync_glow_positions()
 

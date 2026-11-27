@@ -572,7 +572,7 @@ func _u4_rain(t, main) -> void:
 	await t.process_frame
 	await t.process_frame
 	t.check(garden.rain_washes > w0, "U4: the grey wash is drawn on the garden layer (behind the room)")
-	t.check(amb.raining and amb.lamps_lit() and amb.overlay.color.r > amb.overlay.color.b, "U4: the interior stays warm with the lamps on")
+	t.check(amb.raining and amb.lamps_lit() and amb.light_color().r > amb.light_color().b, "U4: the interior stays warm with the lamps on")
 	# round L tech P2 4: the staging (copy + defringe) moved to asahome-stage-assets.sh, which the export sources
 	var ex := FileAccess.get_file_as_string("res://../../scripts/asahome-export-engine.sh")
 	var sh := FileAccess.get_file_as_string("res://../../scripts/asahome-stage-assets.sh")

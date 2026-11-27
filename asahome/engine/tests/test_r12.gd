@@ -21,6 +21,7 @@ func run(t) -> void:
 	await _riddle_second_hint(t, main)
 	await _play_twists(t, main)
 	await _skills_line(t, main)
+	await _light_fade(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -366,3 +367,22 @@ func _skills_line(t, main) -> void:
 	for c in comp.body.get_children():
 		if c.name in ["Skills", "StampsTitle", "StampGrid"] or str(c.name).begins_with("Stamp"):
 			c.queue_free()
+
+# ---------------------------------------------------------------- UX P2 2: lamp / room light fade
+func _light_fade(t, main) -> void:
+	var amb = main.room_ambient
+	var rm: bool = amb.reduced_motion
+	amb.reduced_motion = false
+	var f0: int = amb.light_fades
+	var g0: int = amb.glow_fades
+	amb.set_cozy(not amb.cozy)
+	var target: Color = amb.light_color()
+	t.check(amb.light_fades == f0 + 1, "UX P2 2: the room light fades to its new tint (no hard switch)")
+	t.check(not amb.overlay.color.is_equal_approx(target), "UX P2 2: ...it has not jumped there at once")
+	t.check(amb.glow_fades > g0 or amb.glow_count() == 0, "UX P2 2: the lamp glows fade in / out (%d)" % (amb.glow_fades - g0))
+	await t.create_timer(RoomAmbient.LIGHT_FADE_S + 0.2).timeout
+	t.check(amb.overlay.color.is_equal_approx(target), "UX P2 2: ...and arrives after %.1f s" % RoomAmbient.LIGHT_FADE_S)
+	amb.reduced_motion = true
+	amb.set_cozy(not amb.cozy)
+	t.check(amb.overlay.color.is_equal_approx(amb.light_color()), "UX P2 2: reduced motion switches at once")
+	amb.reduced_motion = rm
