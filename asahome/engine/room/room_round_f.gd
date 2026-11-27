@@ -891,6 +891,10 @@ func place_play() -> void:
 		var cands := [Vector2(gside, y), Vector2(oside, y), Vector2(gside, y_up), Vector2(gside, y_dn),
 			Vector2(oside, y_up), Vector2(oside, y_dn),
 			Vector2(clampf(gx - sz.x * 0.5, lo, vs.x - sz.x - lo), minf(hy, main.room_guests.body_rect().position.y) - sz.y - gap)]
+		# above, leaning to either side (one edge over the guest), when the centred one hits Asa
+		var top_y := minf(hy, main.room_guests.body_rect().position.y) - sz.y - gap
+		for lean_x in [gx + half - sz.x, gx - half]:
+			cands.append(Vector2(clampf(lean_x, lo, vs.x - sz.x - lo), top_y))
 		want = cands[0]
 		var view := Rect2(Vector2.ZERO, vs).grow(-ScreenLayout.dp(8))
 		var occ: Array = main.room_hud.occupied_rects(false) if main.room_hud != null else []
@@ -919,7 +923,7 @@ func place_play() -> void:
 				play_over_prop = not cc[1]
 				break
 		var ci := cands.find(want)
-		play_side = "above" if ci == cands.size() - 1 else ("guest" if ci in [0, 2, 3] else "other")
+		play_side = "above" if ci >= 6 else ("guest" if ci in [0, 2, 3] else "other")
 		if found:
 			play.position = want.floor()
 			play_near = true

@@ -40,12 +40,21 @@ func run(t) -> void:
 	ctl.speech.clear()
 	if main.room_companion.is_open():
 		main.room_companion.close()
+	# round L: the line needs the bird itself in view (not the node origin): the whole garden on screen
+	main.camera.enter_overview()
+	main.camera.companion = false
+	main.camera.target_zoom = main.camera.min_zoom()
+	main.camera.target_pos = v.get_global_transform() * v.landing()
+	main.camera._snap()
+	main.camera.set_process(false)   # (the test viewport is square: hold the view on the garden)
 	v._wait = 0.05
 	_run(v, 0.2)
 	t.check(v.phase == "in" and v.visible and v.visits == 1, "day: the bird flies in")
 	_run(v, RoomVisitor.FLY_TIME + 0.1)
 	t.check(v.phase == "stay" and v.pos.distance_to(v.landing()) < 11.5, "lands on the grass (%s %.1f)" % [v.phase, v.pos.distance_to(v.landing())])  # one hop (10 px along the slope, 11.2 px) may already start in the extra 0.1 s
-	t.check(ctl.last_line_id.begins_with("visitor_bird"), "Asa notices it (%s)" % ctl.last_line_id)
+	t.check(ctl.last_line_id.begins_with("visitor_bird"), "Asa notices it (%s) bird at %s in %s, on=%s" % [ctl.last_line_id, main.bird_screen_point(), main.room_hud.free_view(), main.bird_on_screen()])
+	main.camera.set_process(true)
+	main.camera.reset_view()
 	_run(v, 3.0)
 	t.check(absf(v.pos.x - v.landing().x) <= 30.5, "hops stay near the landing spot")
 	_run(v, RoomVisitor.STAY.y + 0.2)
