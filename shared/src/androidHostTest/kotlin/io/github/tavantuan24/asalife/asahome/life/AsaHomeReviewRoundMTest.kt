@@ -148,4 +148,27 @@ class AsaHomeReviewRoundMTest {
         assertEquals("treat_retry", l.localSet("u", "treat", "puppy", wrong2).kind)
         assertEquals("treat_fav", l.localSet("u", "treat", "puppy", fav2).kind, "the second try can still find the favourite")
     }
+
+    @Test
+    fun p2_8_year2_readsDifferently_crossStoryMemories_moreArcs_perYearOrder() {
+        val k = "Asa kể lại chuyện cũ. Mùa xuân."
+        val y1 = AsaHomeLifeRoundM.epilogueText(k, 3, 0, 0, 1)
+        val y2 = AsaHomeLifeRoundM.epilogueText(k, 3, 1, 0, 1)
+        assertTrue(y1 != y2 && y2.contains("năm thứ hai"), "the same cycle / season reads differently in year 2: $y2")
+        val c0 = AsaHomeLifeRoundM.epilogueText(k, 3, 0, 0, 0)
+        val c1 = AsaHomeLifeRoundM.epilogueText(k, 3, 0, 1, 0)
+        assertTrue(c0 != c1, "a different choice in another story changes the memory line")
+        assertEquals(k, AsaHomeLifeRoundM.epilogueText(k, 1, 1, 0, 0), "cycle 2 stays round J's epilogue")
+        val arcs = AsaHomeLifeRoundM.ALL_ARCS
+        assertTrue(arcs.size >= 12 && arcs.map { it.id }.toSet().size == arcs.size && arcs.all { it.chapters.size in 2..3 }, "12+ distinct short arcs")
+        // year 1 vs year 2: the arc order for each season differs (no verbatim repeat)
+        val all = arcs.map { it.id }.toSet()
+        for (se in 0..3) {
+            val o1 = AsaHomeLifeRoundM.arcOrder(0, se, all).take(3).map { it.id }
+            val o2 = AsaHomeLifeRoundM.arcOrder(1, se, all).take(3).map { it.id }
+            assertTrue(o1 != o2, "season $se: year 2 tells other arcs first ($o1 vs $o2)")
+        }
+        val fresh = AsaHomeLifeRoundM.arcOrder(1, 0, setOf(arcs[0].id, arcs[1].id))
+        assertTrue(fresh.take(arcs.size - 2).none { it.id == arcs[0].id || it.id == arcs[1].id }, "never-told arcs come first")
+    }
 }

@@ -702,7 +702,10 @@ class AsaHomeLife(
         }
         val oldest = byAge.firstOrNull() ?: all.first().id
         val prev = s.stories[oldest] ?: LifeStory()
-        AsaHomeLifeRoundL.ARCS.firstOrNull { s.arcsSeason[it.id] != cur }?.let { a ->
+        // review round M P2 8: 12 arcs, never-told first, then a per-year / per-season rotation
+        val firstDone = s.storyFirst.values.minOrNull()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        AsaHomeLifeRoundM.arcOrder(AsaHomeLifeRoundM.yearIndex(firstDone, today()), AsaHomeLifeRoundK.season(today()), s.arcsSeason.keys)
+            .firstOrNull { s.arcsSeason[it.id] != cur }?.let { a ->
             return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle, season = prev.season, arc = a.id)))
         }
         return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle + 1, season = cur)))
@@ -713,7 +716,7 @@ class AsaHomeLife(
     /** Review round J: cycle 2+ tells a story as ONE epilogue chapter that remembers the choices (not a repeat). */
     private fun epilogue(s: LifeState, id: String): Boolean = (s.stories[id]?.cycle ?: 0) >= 1 && arcOf(s, id) == null && AsaHomeLifeRoundJ.EPILOGUES.containsKey(id)
     /** Review round L: the short arc told in this story's slot right now (null = the story itself). */
-    private fun arcOf(s: LifeState, id: String): AsaHomeLifeRoundL.Arc? = s.stories[id]?.arc?.takeIf { it.isNotEmpty() }?.let { AsaHomeLifeRoundL.arc(it) }
+    private fun arcOf(s: LifeState, id: String): AsaHomeLifeRoundL.Arc? = s.stories[id]?.arc?.takeIf { it.isNotEmpty() }?.let { AsaHomeLifeRoundM.arc(it) }
     private fun chaptersOf(s: LifeState, id: String): Int = arcOf(s, id)?.chapters?.size ?: if (epilogue(s, id)) AsaHomeLifeRoundJ.EPILOGUE_CHAPTERS else AsaHomeLifeContent.QUEST_CHAPTERS
     private fun frozenKey(s: LifeState, id: String) = "$id|${s.stories[id]?.cycle ?: 0}"
     /** Review round L: [title, titleEn, text] of the epilogue as it was when it unlocked (else as it reads now). */
@@ -726,7 +729,15 @@ class AsaHomeLife(
         val base = AsaHomeLifeRoundJ.epilogueText(id, pickOf(s, id), pickOf(s, e.crossFrom)).orEmpty()
         // review round K: cycle 3+ draws seasonal / guest / closing variants so nothing repeats verbatim
         val guest = s.guestVisits.entries.filter { it.value > 0 }.maxWithOrNull(compareBy({ it.value }, { it.key }))?.key
-        return AsaHomeLifeRoundK.epilogueCycleText(base, s.stories[id]?.cycle ?: 0, today(), guest)
+        val cycle = s.stories[id]?.cycle ?: 0
+        val kText = AsaHomeLifeRoundK.epilogueCycleText(base, cycle, today(), guest)
+        if (cycle < 2) return kText
+        // review round M P2 8: + the year in the house and a memory of a choice in ANOTHER story
+        val first = (s.storyFirst[id] ?: s.storyFinished[id])?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val others = AsaHomeLifeContent.STORIES.map { it.id }.filter { it != id && it != e.crossFrom && pickOf(s, it) >= 0 }
+        val slot = (cycle + AsaHomeLifeRoundM.yearIndex(first, today()))
+        val other = others.getOrNull(slot.mod(maxOf(1, others.size)))
+        return AsaHomeLifeRoundM.epilogueText(kText, cycle, AsaHomeLifeRoundM.yearIndex(first, today()), other?.let { pickOf(s, it) } ?: -1, slot)
     }
     /** Review round K: the epilogue's title by the real time since the story was first finished. */
     private fun epilogueTitle(s: LifeState, id: String, english: Boolean = false): String {

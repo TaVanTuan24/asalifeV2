@@ -116,7 +116,7 @@ class AsaHomeReviewRoundLTest {
         var q = quest(l)
         val arcId = q["arc"]?.jsonPrimitive?.content
         assertTrue(arcId != null && arcId.startsWith("arc_"), "every story was told this spring, so a short arc comes next: $q")
-        val arc = AsaHomeLifeRoundL.arc(arcId!!)!!
+        val arc = AsaHomeLifeRoundM.arc(arcId!!)!!
         assertTrue(arc.chapters.size in 2..3)
         assertEquals(arc.chapters.size, q["total"]!!.jsonPrimitive.int)
         assertEquals(arc.name, q["name"]!!.jsonPrimitive.content)
