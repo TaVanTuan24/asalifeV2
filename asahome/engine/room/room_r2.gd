@@ -903,7 +903,7 @@ func _draw_gauge() -> void:
 		gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 2.0 * z, true)
 	if micro_kind == "teddy":
 		# review r4: a heart meter that fills while you hold
-		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.93, 0.42, 0.56), 8.0, true)
+		gauge.draw_arc(c, r - 5.0 * z, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.93, 0.42, 0.56), 6.0 * z, true)
 		var hs := r * 0.5
 		var pts := PackedVector2Array()
 		for i in 40:
@@ -922,10 +922,10 @@ func _draw_gauge() -> void:
 		# round F juice: a reveal when the ring completes (expanding ring + rays)
 		if reveal_t >= 0.0:
 			var u := clampf(reveal_t / REVEAL_S, 0.0, 1.0)
-			gauge.draw_arc(c, r * (1.0 + 0.35 * u), 0, TAU, 48, Color(1.0, 0.84, 0.4, 1.0 - u), 6.0 * (1.0 - u) + 1.0, true)
+			gauge.draw_arc(c, r * (1.0 + 0.35 * u), 0, TAU, 48, Color(1.0, 0.84, 0.4, 1.0 - u), (4.0 * (1.0 - u) + 1.0) * z, true)
 			for i in 8:
 				var a := TAU * float(i) / 8.0 + 0.2
-				gauge.draw_line(c + Vector2.from_angle(a) * r * (0.7 + 0.4 * u), c + Vector2.from_angle(a) * r * (0.9 + 0.5 * u), Color(1, 0.9, 0.55, 1.0 - u), 3.0, true)
+				gauge.draw_line(c + Vector2.from_angle(a) * r * (0.7 + 0.4 * u), c + Vector2.from_angle(a) * r * (0.9 + 0.5 * u), Color(1, 0.9, 0.55, 1.0 - u), 2.0 * z, true)
 		return
 	if micro_kind == "tea":
 		_draw_cup(c, r)   # round H UX 3: no progress ring: the cup itself fills
@@ -933,10 +933,10 @@ func _draw_gauge() -> void:
 		var beat := 1.0 - fmod(_beat_t, BEAT_S) / BEAT_S
 		gauge.draw_circle(c, r * (0.35 + 0.35 * beat), Color(0.98, 0.72, 0.8, 0.5 + 0.3 * beat))
 		if _beat_flash > 0.0:
-			gauge.draw_arc(c, r - 4.0, 0, TAU, 48, Color(1, 0.84, 0.4, _beat_flash * 4.0), 6.0, true)
+			gauge.draw_arc(c, r - 3.0 * z, 0, TAU, 48, Color(1, 0.84, 0.4, _beat_flash * 4.0), 4.0 * z, true)
 		for i in STIR_HITS:
 			var a := -PI / 2.0 + TAU * float(i) / float(STIR_HITS)
-			gauge.draw_circle(c + Vector2.from_angle(a) * (r - 12.0), 5.0, Color(0.93, 0.48, 0.62) if i < micro_hits else Color(0.85, 0.82, 0.85))
+			gauge.draw_circle(c + Vector2.from_angle(a) * (r - 9.0 * z), 4.0 * z, Color(0.93, 0.48, 0.62) if i < micro_hits else Color(0.85, 0.82, 0.85))
 
 ## Round G UX 9: a nicer code-drawn tea cup (rounded porcelain, saucer, steam) and a thick,
 ## high-contrast target line with end ticks. A sprite from Asa Asset replaces it when it lands.

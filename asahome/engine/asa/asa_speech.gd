@@ -209,7 +209,7 @@ func _draw_tail() -> void:
 	if d.length() > 26.0:
 		tip = base_c + d.normalized() * 26.0
 	tail.draw_colored_polygon(PackedVector2Array([a, tip, b]), BG)
-	tail.draw_polyline(PackedVector2Array([a, tip, b]), BORDER, 2.0, true)
+	tail.draw_polyline(PackedVector2Array([a, tip, b]), BORDER, maxf(1.0, ScreenLayout.dp(1.5)), true)
 
 ## Round F: the tail's tip direction (unit vector) and whether it points at the speaker's head.
 func tail_points_at_speaker() -> bool:

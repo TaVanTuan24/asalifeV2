@@ -229,7 +229,7 @@ func _ready() -> void:
 	tail.visible = false
 	tail.draw.connect(func():
 		tail.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(24, 0), Vector2(12, 16)]), msb.bg_color)
-		tail.draw_polyline(PackedVector2Array([Vector2(0, 1), Vector2(12, 16), Vector2(24, 1)]), msb.border_color, 2.0, true))
+		tail.draw_polyline(PackedVector2Array([Vector2(0, 1), Vector2(12, 16), Vector2(24, 1)]), msb.border_color, maxf(1.0, ScreenLayout.dp(1.5)), true))
 	root.add_child(tail)
 
 func setup(p_main) -> void:
@@ -1926,7 +1926,7 @@ func _keepsake_icon(id: String, got: bool) -> Control:
 		var rad := ScreenLayout.dp(KEEPSAKE_VISUAL_DP) * 0.5
 		var col := Color(0.98, 0.78, 0.84) if got else Color(0.9, 0.88, 0.88)
 		c.draw_circle(ctr, rad, col)
-		c.draw_arc(ctr, rad, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), 2.0, true)
+		c.draw_arc(ctr, rad, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), maxf(1.0, ScreenLayout.dp(1.5)), true)
 		if got:
 			# placeholder glyph (no new art): a small star
 			var pts := PackedVector2Array()

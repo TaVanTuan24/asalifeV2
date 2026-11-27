@@ -1242,7 +1242,7 @@ func _draw_pointer() -> void:
 	var ty := (fv.size.y * 0.5) / maxf(absf(dir.y), 0.001)
 	var at := ctr + dir * minf(tx, ty) + dir * bob
 	pointer.draw_circle(at, r * 1.25, Color(1, 0.97, 0.92, 0.95))
-	pointer.draw_arc(at, r * 1.25, 0, TAU, 32, pink, 2.0, true)
+	pointer.draw_arc(at, r * 1.25, 0, TAU, 32, pink, maxf(1.0, ScreenLayout.dp(1.5)), true)
 	var n := Vector2(-dir.y, dir.x)
 	pointer.draw_colored_polygon(PackedVector2Array([at + dir * r * 0.8, at - dir * r * 0.5 + n * r * 0.6, at - dir * r * 0.5 - n * r * 0.6]), pink)
 

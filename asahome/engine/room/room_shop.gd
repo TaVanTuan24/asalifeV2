@@ -66,6 +66,10 @@ const CAT_EN := {
 	"WALL": "Wall", "ELECTRONICS": "Electronics",
 }
 const PANEL_W := 400.0
+const MIN_W_FRAC := 0.40      # round H UX 4: the shop is at least 40 % of the screen width
+const CHIP_PAD_DP := 12.0
+const THUMB_DP := 56.0
+const THUMB_INSET_DP := 4.0
 const TOAST_S := 2.4
 
 var root: Control
@@ -168,6 +172,7 @@ func _ready() -> void:
 	cat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cat_scroll.custom_minimum_size = Vector2(0, ScreenLayout.touch(56) + 4)   # round G UX 7: room for 48 dp chips
 	col.add_child(cat_scroll)
+	cat_fade = _edge_fade(cat_scroll, "CatFade")
 	cat_bar = HBoxContainer.new()
 	cat_bar.name = "Categories"
 	cat_bar.add_theme_constant_override("separation", 6)
@@ -177,6 +182,7 @@ func _ready() -> void:
 	filt_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	filt_scroll.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
 	col.add_child(filt_scroll)
+	filt_fade = _edge_fade(filt_scroll, "FilterFade")
 	filter_bar = HBoxContainer.new()
 	filter_bar.name = "Filters"
 	filter_bar.add_theme_constant_override("separation", 6)
@@ -208,7 +214,46 @@ func _ready() -> void:
 	visible = false
 	_refresh_texts()
 
+## Round H UX 4: a fade + small arrow on the right edge of a chip row that scrolls further.
+var cat_fade: Control
+var filt_fade: Control
+func _edge_fade(sc: ScrollContainer, nm: String) -> Control:
+	var fd := Control.new()
+	fd.name = nm
+	fd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fd.visible = false
+	fd.set_meta("scroll", sc)
+	panel.add_child(fd)   # not in the VBox: drawn over the row's right edge
+	fd.draw.connect(func():
+		var s := fd.size
+		var bgc := Color(0.99, 0.97, 0.98)
+		fd.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(0, s.y)]),
+			PackedColorArray([Color(bgc, 0.0), Color(bgc, 1.0), Color(bgc, 1.0), Color(bgc, 0.0)]))
+		var z := ScreenLayout.dp(1.0)
+		var c := Vector2(s.x - 9.0 * z, s.y * 0.5)
+		fd.draw_polyline(PackedVector2Array([c + Vector2(-4, -7) * z, c, c + Vector2(-4, 7) * z]), Color(0.45, 0.32, 0.52), 2.5 * z, true))
+	return fd
+
+func _sync_fades() -> void:
+	for fd in [cat_fade, filt_fade]:
+		if fd == null:
+			continue
+		var sc: ScrollContainer = fd.get_meta("scroll")
+		var bar := sc.get_h_scroll_bar()
+		var more := bar != null and bar.max_value - bar.page > sc.scroll_horizontal + 2.0
+		var w := ScreenLayout.dp(36.0)
+		var r := sc.get_global_rect()
+		fd.visible = more and _open
+		fd.global_position = Vector2(r.end.x - w, r.position.y)
+		fd.size = Vector2(w, r.size.y)
+		fd.queue_redraw()
+
+func fades_shown() -> Array:
+	return [cat_fade != null and cat_fade.visible, filt_fade != null and filt_fade.visible]
+
 func _process(delta: float) -> void:
+	if _open:
+		_sync_fades()
 	if _toast_t <= 0.0:
 		return
 	_toast_t -= delta
@@ -306,6 +351,7 @@ func apply_layout(l: ScreenLayout) -> void:
 	var left := l.left_column_x()
 	if l.landscape:
 		var w := minf(PANEL_W, maxf(280.0, l.view.x - left - ScreenLayout.LEFT_W - 32.0))
+		w = minf(maxf(w, l.view.x * MIN_W_FRAC), l.view.x - l.safe_rb.x - ScreenLayout.PAD - left)   # round H UX 4: >= 40 %
 		var x := l.view.x - l.safe_rb.x - ScreenLayout.PAD - w
 		var y := l.top_y()
 		var h := l.bottom_y() - y
@@ -443,7 +489,10 @@ func _add_cat_chip(id: String, label: String) -> void:
 
 func _thumb(it: Dictionary) -> Control:
 	var wrap := ColorRect.new()
-	wrap.custom_minimum_size = Vector2(56, 56)
+	wrap.name = "Thumb"
+	var ts := ScreenLayout.dp(THUMB_DP)
+	wrap.custom_minimum_size = Vector2(ts, ts)   # round H UX 4: uniform 56 dp thumbs
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wrap.color = Color(0.96, 0.93, 0.97, 1)
 	var fid := str(it.get("spriteKey", it.get("furnitureId", "")))
 	if _assets != null and fid != "" and _assets.has_method("frame"):
@@ -457,6 +506,12 @@ func _thumb(it: Dictionary) -> Control:
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			var ins := ScreenLayout.dp(THUMB_INSET_DP)   # a 4 dp inset inside the tile
+			tr.offset_left = ins
+			tr.offset_top = ins
+			tr.offset_right = -ins
+			tr.offset_bottom = -ins
+			tr.name = "Art"
 			wrap.add_child(tr)
 	return wrap
 
@@ -489,6 +544,8 @@ func _item_row(it: Dictionary) -> Control:
 	h.add_child(_thumb(it))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size.x = 1.0
+	info.clip_contents = true
 	h.add_child(info)
 	var name_l := Label.new()
 	name_l.text = str(it.get("name", it.get("furnitureId", "")))
@@ -497,7 +554,12 @@ func _item_row(it: Dictionary) -> Control:
 	row.name = "Item_" + str(it.get("furnitureId", ""))
 	name_l.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	name_l.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
-	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.name = "Title"
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF          # round H UX 4: one line, ellipsis
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.custom_minimum_size.x = 1.0
 	info.add_child(name_l)
 	var meta := Label.new()
 	var bits: Array = []
@@ -566,7 +628,9 @@ func _chip(text: String, selected: bool) -> Button:
 			b.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 		sb.set_corner_radius_all(16)
 		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
-		sb.set_border_width_all(2)
+		sb.set_border_width_all(int(maxf(1.0, ScreenLayout.dp(1.5))))
+		sb.content_margin_left = ScreenLayout.dp(CHIP_PAD_DP)    # round H UX 4: 12 dp chip padding
+		sb.content_margin_right = ScreenLayout.dp(CHIP_PAD_DP)
 		b.add_theme_stylebox_override(st, sb)
 	return b
 

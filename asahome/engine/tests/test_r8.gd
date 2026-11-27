@@ -20,6 +20,8 @@ func run(t) -> void:
 	await _week(t, main)
 	await _rain(t, main)
 	await _tea(t, main)
+	await _shop(t, main)
+	_dp_strokes(t)
 	main.queue_free()
 	await t.process_frame
 	await _ux_overlap(t)
@@ -544,3 +546,49 @@ func _tea(t, main) -> void:
 	t.check(r2.micro.get_global_rect().position.distance_to(tr.get_center()) < 1200.0, "UX3: ... and near it")
 	await _ov(t, main, "tea moment")
 	r2.cancel_micro()
+
+# ---------------------------------------------------------------- UX 4: shop
+func _shop(t, main) -> void:
+	var shop = main.room_shop
+	var items: Array = []
+	for i in 14:
+		items.append({"furnitureId": "decor_plant_%d" % i, "name": "Chậu cây xinh xắn số %d với một cái tên thật dài thật dài" % i, "category": ["DECOR", "PLANT", "RUG", "LIGHT", "TABLE", "SEATING", "WALL"][i % 7], "price": 100 + i * 50, "unlocked": true, "owned": 0})
+	shop.set_items(items)
+	shop.open()
+	await t.process_frame
+	await t.process_frame
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	t.check(shop.panel.size.x >= vs.x * 0.40 - 0.5, "UX4: shop >= 40 %% of the width (%.0f of %.0f)" % [shop.panel.size.x, vs.x])
+	var chip: Button = shop.cat_bar.get_child(0)
+	var sb: StyleBox = chip.get_theme_stylebox("normal")
+	t.check(absf(sb.get_margin(SIDE_LEFT) - ScreenLayout.dp(12.0)) < 0.5 and absf(sb.get_margin(SIDE_RIGHT) - ScreenLayout.dp(12.0)) < 0.5, "UX4: 12 dp chip padding")
+	t.check(shop.fades_shown()[0], "UX4: the category row shows a scroll-edge fade + arrow")
+	var thumbs: Array = []
+	var one_line := true
+	for row in shop.list.get_children():
+		var th: Control = row.find_child("Thumb", true, false)
+		thumbs.append(th.size)
+		var art: Control = th.get_node_or_null("Art")
+		if art != null and absf(art.position.x - ScreenLayout.dp(4.0)) > 0.5:
+			thumbs.append(Vector2.ZERO)
+		var tl: Label = row.find_child("Title", true, false)
+		if tl.autowrap_mode != TextServer.AUTOWRAP_OFF or tl.text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS or tl.size.y > tl.get_line_height() * 1.6:
+			one_line = false
+	t.check(not thumbs.is_empty() and thumbs.all(func(s): return absf(s.x - ScreenLayout.dp(56.0)) < 0.5 and absf(s.y - ScreenLayout.dp(56.0)) < 0.5), "UX4: uniform 56 dp thumbnails, 4 dp inset")
+	t.check(one_line, "UX4: one-line ellipsis titles")
+	shop.close()
+
+# ---------------------------------------------------------------- UX 7: dp strokes on every screen-space drawing
+func _dp_strokes(t) -> void:
+	var re := RegEx.new()
+	re.compile("draw_(line|arc|polyline|polyline_colors)\\(.*, [0-9.]+(, true)?\\)\\s*$")
+	var bad: Array = []
+	for f in ["room/room_r2.gd", "room/guest_play.gd", "room/room_hud.gd", "room/room_companion.gd", "room/room_round_f.gd",
+			"room/room_round_h.gd", "room/room_shop.gd", "room/room_care_menu.gd", "asa/asa_speech.gd"]:
+		var src := FileAccess.get_file_as_string("res://" + f)
+		var n := 0
+		for line in src.split("\n"):
+			n += 1
+			if re.search(line) != null:
+				bad.append("%s:%d" % [f, n])
+	t.check(bad.is_empty(), "UX7: no fixed-px stroke widths in screen-space drawing %s" % str(bad))
