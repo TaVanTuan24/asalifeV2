@@ -73,6 +73,19 @@ const POOLS := {
 	"midautumn": [
 		["g_ma_1", "Trăng rằm tròn ghê, mình ngắm trăng nha.", "The full moon is so round, let's watch it."],
 	],
+	# art p8_v3: the shy reaction (a compliment, a guest's first name, the end of a hug, a bond level)
+	"complimented": [
+		["g_cp_1", "Ơ... bạn nói vậy Asa ngại lắm đó.", "Oh... you're making me blush."],
+		["g_cp_2", "Hihi, cảm ơn bạn nha. Asa vui ghê.", "Hehe, thank you. That makes me so happy."],
+		["g_cp_3", "Bạn khen hoài Asa đỏ mặt mất.", "Keep saying that and I'll turn red."],
+		["g_cp_4", "Thật hả? Vậy mai Asa cũng cố nha.", "Really? Then I'll do my best tomorrow too."],
+	],
+	"shy_name": [
+		["g_sn_1", "Tên %s dễ thương ghê, Asa ngại thay bạn ấy luôn.", "%s is such a cute name, I'm blushing for them."],
+	],
+	"shy_hug": [
+		["g_sh_1", "Ôm xong rồi... Asa hơi ngại xíu.", "That was a nice hug... I'm a little shy now."],
+	],
 	# GAME 4: next week's greeting remembers the pick
 	"story_recall": [
 		["g_sr_1", "Asa vẫn nhớ lựa chọn của bạn trong truyện tuần trước đó.", "Asa still remembers your pick in last week's story."],

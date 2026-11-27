@@ -185,12 +185,16 @@ func submit_name(raw: String) -> void:
 	close_name_prompt()
 	if kind == "" or raw.strip_edges() == "":
 		return
+	var first_name := named.filter(func(n): return str(n[0]) == kind).is_empty()
 	named.append([kind, raw.strip_edges()])
 	if main.room_companion != null:
 		main.room_companion.set_guest_name(kind, raw)
 	var ctl = _ctl()
 	if ctl != null:
 		ctl.say_pool("guest_named", [raw.strip_edges().substr(0, 16)])
+		# round G (art p8_v3): naming a guest for the first time makes Asa shy
+		if first_name and ctl.has_method("react_shy"):
+			ctl.react_shy("name")
 
 func close_name_prompt() -> void:
 	if name_prompt != null:

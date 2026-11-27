@@ -1087,6 +1087,9 @@ func _finish_outcome(kind: String, r: Dictionary) -> void:
 		last_quality = ""
 		show_tier(q)
 	var ctl = _ctl()
+	# round G (art p8_v3): the end of a hug makes her shy (replaces the tier bounce)
+	if kind == "teddy" and ctl != null and ctl.has_method("react_shy"):
+		ctl.react_shy("hug")
 	var t := _t()
 	haptic()
 	match moment:

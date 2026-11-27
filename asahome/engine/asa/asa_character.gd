@@ -191,6 +191,23 @@ func play_happy() -> String:
 		return "wave"
 	return ""
 
+## Round G (asa_sheets_p8_v3, md5 297efd64): the shy reaction, shoulders up and hands clasped,
+## 8 frames at 8 fps played once; f0 and f7 are idle f0, so it returns straight to idle.
+## Reduced motion (or an outfit without the strip): the react pose instead.
+var shies := 0
+func play_shy() -> String:
+	if not reduced_motion and play_oneshot("shy", 0.0):
+		shies += 1
+		return "shy"
+	if play_oneshot("react"):
+		return "react"
+	if play_oneshot("wave"):
+		return "wave"
+	return ""
+
+func is_shy() -> bool:
+	return _oneshot == "shy"
+
 func is_bouncing() -> bool:
 	return _oneshot == "bounce"
 

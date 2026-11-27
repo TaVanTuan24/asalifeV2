@@ -293,6 +293,9 @@ func apply_presence(p: Dictionary, first := false) -> void:
 		_fly_coins_from_asa(int(p.get("coinsGranted", 0)))
 	if bond.has("justLeveled"):
 		_queue_line("bond_up", [], "heart")
+		# round G (art p8_v3): a new affection level makes her shy
+		if ctl != null and ctl.has_method("react_shy"):
+			ctl.react_shy("bond")
 	_apply_walk(p.get("walk", {}), first)
 	for s in p.get("sets", []):
 		if typeof(s) == TYPE_DICTIONARY and bool(s.get("justDone", false)):

@@ -1150,6 +1150,30 @@ func _on_asa_tapped() -> void:
 		care_hint_shown = true
 		main.room_hud.toast("Nhấn giữ Asa (hoặc nút Chăm sóc) để chăm sóc nha" if not locale.begins_with("en") else "Long-press Asa (or Care) to take care of her", 2.6)
 
+# ---------------------------------------------------------------- round G: the shy reaction (art p8_v3)
+## A compliment, a guest's first name, the end of a hug or a new bond level make Asa shy:
+## the shy one-shot (react with reduced motion), a blush-pink heart and, when asked, a line.
+var shy_reasons: Array = []        # tests: why she was shy, in order
+func react_shy(reason: String, pool := "", fmt: Array = []) -> String:
+	shy_reasons.append(reason)
+	var how := ""
+	if asa != null:
+		how = asa.play_shy()
+	if emote != null:
+		emote.pop("heart")
+	if pool != "" and speech != null:
+		say_pool(pool, fmt)
+	return how
+
+## Round G: "Khen Asa" in the care menu (engine-only: no cooldown, no coins).
+var compliments := 0
+func compliment() -> String:
+	compliments += 1
+	_idle_t = 0.0
+	_user_override_t = USER_OVERRIDE
+	face_player()
+	return react_shy("compliment", "complimented")
+
 # ---------------------------------------------------------------- round F: long-press -> care menu
 const LONG_PRESS_S := 0.5
 var session_taps := 0

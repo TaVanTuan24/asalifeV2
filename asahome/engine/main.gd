@@ -192,6 +192,7 @@ func _ready() -> void:
 	room_decor_f = RoomDecorF.new()
 	room_decor_f.name = "RoomDecorF"
 	room_decor_f.room = room
+	room_decor_f.garland = room_garland
 	room.add_child(room_decor_f)
 	# round G GAME 5: the Christmas star you place on the tree is kept by Kotlin (a flag)
 	room_decor_f.on_place_star = func(flag: String):

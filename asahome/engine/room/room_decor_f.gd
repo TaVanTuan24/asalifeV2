@@ -28,6 +28,17 @@ var variants := {}                # keepsake id -> 0 / 1 (the story's choice)
 var xmas := {}                    # life.xmas: ornaments, starReady, starPlaced, starFlag
 var star_placed_now := false      # tapped this session (before Kotlin's answer)
 var on_place_star: Callable       # main: LOCAL_SET flags <starFlag> = true
+## Round G art: the approved Christmas sprites replace the code-drawn tree and lights (kept as
+## the fallback when the art is missing). The tree is an Entities node (depth-sorted), the light
+## strings sit on WallItems; RoomGarland is suppressed while they show.
+var art: RoomXmasArt = null
+var use_art := true                 # tests: false forces the code-drawn fallback
+var sprite_mode := false            # the sprites are showing now
+var tree_cell := Vector2i(-1, -1)
+var tree_node: RoomXmasArt.TreeNode = null
+var light_nodes: Array = []         # RoomXmasArt.LightsNode
+var light_segments: Array = []      # [side, Vector2i pos] of each [2,1] string
+var garland                         # main: RoomGarland (suppressed while the sprites show)
 const LIGHT_SEGMENTS := 4
 const LIGHT_SAG := 10.0
 
@@ -135,7 +146,17 @@ func relayout() -> void:
 			if found:
 				break
 		shelf_blocked = not found
-	if decor == "xmas" and room != null:
+	sprite_mode = false
+	if decor == "xmas" and room != null and use_art:
+		if art == null:
+			art = RoomXmasArt.get_art()
+		if art.ok:
+			_layout_art()
+	if not sprite_mode:
+		_clear_art()
+	if garland != null and garland.has_method("set_suppressed"):
+		garland.set_suppressed(sprite_mode)
+	if decor == "xmas" and room != null and not sprite_mode:
 		var sz: Vector2i = room.size
 		var tall := _blockers(60.0)
 		var cands: Array = []
@@ -154,12 +175,120 @@ func relayout() -> void:
 				tree_at = foot
 				break
 
+## Round G art: a free floor cell for the tree (by the back walls first, its sprite clear of the
+## doors / windows / wall pieces when possible) and the light strings along both back walls, two
+## cells each, skipping any stretch over window_curtain_pink or a door.
+func _layout_art() -> void:
+	var sz: Vector2i = room.size
+	var taken := {}
+	var blocked = room.get("_blocked")
+	if typeof(blocked) == TYPE_DICTIONARY:
+		for c in blocked:
+			taken[c] = true
+	var doors = room.get("_doors")
+	if doors is Array:
+		for d in doors:
+			taken[d] = true
+	var cells: Array = []
+	for y in sz.y:
+		for x in sz.x:
+			if not taken.has(Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	cells.sort_custom(func(u, v): return mini(u.x, u.y) * 10 + u.x + u.y < mini(v.x, v.y) * 10 + v.x + v.y)
+	var bl := _blockers(60.0)
+	tree_cell = Vector2i(-1, -1)
+	for c in cells:
+		var top := Iso.tile_top(c)
+		if _clear(Rect2(top + Vector2(-28, -84), Vector2(56, 150)), bl):
+			tree_cell = c
+			break
+	if tree_cell.x < 0 and not cells.is_empty():
+		tree_cell = cells[0]
+	light_segments = []
+	var wall_cells := {"R": {}, "L": {}}
+	for n in room.placement_nodes():
+		if n is FurnitureNode and is_instance_valid(n) and n.layer == "WALL" and str(n.furniture_id) in RoomXmasArt.AVOID_WALL_IDS:
+			var side := "R" if (n.rotation_q & 1) == 0 else "L"
+			for yy in range(n.tile_rect.position.y, n.tile_rect.end.y):
+				for xx in range(n.tile_rect.position.x, n.tile_rect.end.x):
+					wall_cells[side][Vector2i(xx, yy)] = true
+	if doors is Array:
+		for d in doors:
+			if d.y <= 0:
+				wall_cells["R"][Vector2i(d.x, 0)] = true
+			if d.x <= 0:
+				wall_cells["L"][Vector2i(0, d.y)] = true
+	var x := 0
+	while x + 2 <= sz.x:
+		if not wall_cells["R"].has(Vector2i(x, 0)) and not wall_cells["R"].has(Vector2i(x + 1, 0)):
+			light_segments.append(["R", Vector2i(x, 0)])
+		x += 2
+	var y := 0
+	while y + 2 <= sz.y:
+		if not wall_cells["L"].has(Vector2i(0, y)) and not wall_cells["L"].has(Vector2i(0, y + 1)):
+			light_segments.append(["L", Vector2i(0, y)])
+		y += 2
+	sprite_mode = tree_cell.x >= 0 or not light_segments.is_empty()
+	tree_at = Iso.tile_top(tree_cell) if tree_cell.x >= 0 else Vector2.INF
+	_sync_art()
+
+func _sync_art() -> void:
+	if tree_cell.x >= 0:
+		if tree_node == null or not is_instance_valid(tree_node):
+			tree_node = RoomXmasArt.TreeNode.new()
+			tree_node.name = "XmasTree"
+			tree_node.art = art
+		tree_node.position = Iso.tile_top(tree_cell)
+		room.add_entity(tree_node, Rect2(Vector2(tree_cell), Vector2(1, 1)), 0)
+		tree_node.reduced_motion = reduced_motion
+		tree_node.ornaments_shown = clampi(int(xmas.get("ornaments", 0)), 0, RoomXmasArt.ORNAMENT_BOXES.size())
+		tree_node.star_on = star_up()
+		tree_node.star_waiting = can_place_star()
+		tree_node.queue_redraw()
+	elif tree_node != null and is_instance_valid(tree_node):
+		room.remove_entity(tree_node)
+		tree_node.queue_free()
+		tree_node = null
+	while light_nodes.size() > light_segments.size():
+		var ln = light_nodes.pop_back()
+		if is_instance_valid(ln):
+			ln.queue_free()
+	var parent: Node = room.get("wall_items") if room.get("wall_items") != null else room
+	for i in light_segments.size():
+		if i >= light_nodes.size():
+			var ln := RoomXmasArt.LightsNode.new()
+			ln.name = "XmasLights%d" % i
+			ln.art = art
+			parent.add_child(ln)
+			light_nodes.append(ln)
+		var node: RoomXmasArt.LightsNode = light_nodes[i]
+		node.side = str(light_segments[i][0])
+		node.position = Iso.tile_top(light_segments[i][1])
+		node.reduced_motion = reduced_motion
+		node.queue_redraw()
+
+func _clear_art() -> void:
+	if tree_node != null and is_instance_valid(tree_node):
+		if room != null:
+			room.remove_entity(tree_node)
+		tree_node.queue_free()
+	tree_node = null
+	tree_cell = Vector2i(-1, -1)
+	for ln in light_nodes:
+		if is_instance_valid(ln):
+			ln.queue_free()
+	light_nodes = []
+	light_segments = []
+
 func _process(delta: float) -> void:
 	_relayout_t += delta
 	if _relayout_t >= 1.0 and (not keepsakes.is_empty() or decor == "xmas"):
 		_relayout_t = 0.0
 		relayout()
 		queue_redraw()
+	if sprite_mode and tree_node != null and is_instance_valid(tree_node) and tree_node.star_waiting != can_place_star():
+		tree_node.star_waiting = can_place_star()
+		tree_node.queue_redraw()
 	if decor == "" or reduced_motion:
 		return
 	_t += delta
@@ -219,6 +348,12 @@ func light_string() -> PackedVector2Array:
 ## Bulbs along the string, skipping any over a wall feature.
 func light_bulbs() -> Array:
 	var out: Array = []
+	if sprite_mode:
+		for sgm in light_segments:
+			var anc: Vector2 = RoomXmasArt.LIGHTS_ANCHOR_R if str(sgm[0]) == "R" else RoomXmasArt.LIGHTS_ANCHOR_L
+			for b in RoomXmasArt.bulbs(str(sgm[0])):
+				out.append(Iso.tile_top(sgm[1]) - anc + (b as Vector2))
+		return out
 	var s := light_string()
 	var bl := _blockers()
 	for i in range(2, s.size() - 1, 3):
@@ -229,7 +364,15 @@ func light_bulbs() -> Array:
 
 ## The star's room-local spot on the tree (place it when the 7 ornaments are up).
 func star_point() -> Vector2:
+	if sprite_mode and tree_at != Vector2.INF:
+		return tree_at + RoomXmasArt.TreeNode.top_star_point()
 	return tree_at + Vector2(0, -58) if tree_at != Vector2.INF else Vector2.INF
+
+## Where the waiting star is drawn (and tapped).
+func waiting_star_point() -> Vector2:
+	if sprite_mode and tree_at != Vector2.INF:
+		return tree_at + RoomXmasArt.TreeNode.waiting_star_point()
+	return star_point() + Vector2(26, 6)
 
 func star_up() -> bool:
 	return bool(xmas.get("starPlaced", false)) or star_placed_now
@@ -242,6 +385,10 @@ func place_star() -> bool:
 	if not can_place_star():
 		return false
 	star_placed_now = true
+	if tree_node != null and is_instance_valid(tree_node):
+		tree_node.star_on = true
+		tree_node.star_waiting = false
+		tree_node.queue_redraw()
 	if on_place_star.is_valid():
 		on_place_star.call(str(xmas.get("starFlag", "")))
 	queue_redraw()
@@ -254,7 +401,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not pressed:
 		return
 	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * (ev.position as Vector2)
-	if local.distance_to(star_point() + Vector2(26, 6)) <= 26.0:
+	if local.distance_to(waiting_star_point()) <= maxf(26.0, ScreenLayout.dp(24.0)):
 		place_star()
 		get_viewport().set_input_as_handled()
 
@@ -367,6 +514,8 @@ func _draw_lights(cols: Array) -> void:
 			draw_circle(bulbs[i], 7.0, Color(c.r, c.g, c.b, 0.18))
 
 func _draw_xmas() -> void:
+	if sprite_mode:
+		return   # the sprites draw themselves (tree in Entities, strings on WallItems)
 	_draw_lights([Color(1, 0.4, 0.4), Color(1, 0.85, 0.4), Color(0.5, 0.9, 0.6), Color(0.6, 0.7, 1)])
 	if tree_at == Vector2.INF:
 		return
@@ -397,6 +546,10 @@ func ornament_points() -> Array:
 	if tree_at == Vector2.INF:
 		return out
 	var n := clampi(int(xmas.get("ornaments", 0)), 0, 7)
+	if sprite_mode:
+		for i in n:
+			out.append(tree_at - RoomXmasArt.TREE_ANCHOR + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center())
+		return out
 	var tr := tree_at + Vector2(0, -8)
 	var spots := [Vector2(-12, -4), Vector2(10, -6), Vector2(-6, -16), Vector2(8, -20), Vector2(-9, -30), Vector2(5, -34), Vector2(0, -44)]
 	for i in n:

@@ -1,0 +1,216 @@
+{
+ "group": "christmas",
+ "status": "PREVIEW_ONLY_PENDING_APPROVAL",
+ "projection": "manifest.json projection (tile 128x64, wallHeightPx 176)",
+ "items": {
+  "xmas_tree_bare.png": {
+   "kind": "tree",
+   "variant": "bare",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "md5": "516756fbc91b2eed0eacabc6d2cd842a"
+  },
+  "xmas_tree_ornaments_layer.png": {
+   "kind": "layer",
+   "variant": "ornaments (7)",
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "ornaments": 7,
+   "note": "own layer, same canvas and anchor as the bare tree; every ornament pixel lies on fully opaque tree pixels",
+   "md5": "da69678076fd09e507ff6f49d66a4681"
+  },
+  "xmas_tree_decorated.png": {
+   "kind": "tree",
+   "variant": "decorated = bare + ornaments layer (PIL alpha_composite)",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "md5": "329c2fe219b10b5c008a7ca39c6a5086"
+  },
+  "xmas_star_topper_layer.png": {
+   "kind": "layer",
+   "variant": "star, tree topper (chosen over a wall star)",
+   "drawAbove": "xmas_tree_bare.png or xmas_tree_decorated.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "starBox": [
+    31,
+    4,
+    19,
+    18
+   ],
+   "treeTip": [
+    40,
+    11
+   ],
+   "note": "same canvas and anchor as the tree; the 10 empty top rows of the tree canvas exist to hold it",
+   "md5": "7bb74e4adc5f40c70831af32ebb293f8"
+  },
+  "xmas_lights_wall_R.png": {
+   "kind": "wall_lights",
+   "layer": "WALL",
+   "wallSide": "R",
+   "rotation": 0,
+   "wallFace": "right iso wall face: y==0 wall, screen NE (manifest wallSprites frame R, rotation 0)",
+   "footprint": [
+    2,
+    1
+   ],
+   "size": [
+    134,
+    76
+   ],
+   "anchor": [
+    3,
+    165
+   ],
+   "anchorMeaning": "wall attach point = floor-level top vertex of the origin tile (like painting_sakura / window_curtain_pink); sprite drawn at P(pos) - anchor",
+   "hookHeightPx": 162,
+   "lowestPixelAboveFloorPx": 148,
+   "hooks": [
+    [
+     3.0,
+     3.0
+    ],
+    [
+     35.0,
+     19.0
+    ],
+    [
+     67.0,
+     35.0
+    ],
+    [
+     99.0,
+     51.0
+    ],
+    [
+     131.0,
+     67.0
+    ]
+   ],
+   "slope": "+1/2 (down-right, 64 px x / 32 px y per tile)",
+   "bulbs": 12,
+   "sagPx": 7,
+   "tileable": "2 tiles per sprite; end hooks sit exactly on tile boundaries, so pos 0,2,4... chain seamlessly; R and L meet at the back corner at the same height",
+   "md5": "c6020f0d2276e383ae1e063bf5cb70c1"
+  },
+  "xmas_lights_wall_L.png": {
+   "kind": "wall_lights",
+   "layer": "WALL",
+   "wallSide": "L",
+   "rotation": 1,
+   "wallFace": "left iso wall face: x==0 wall, screen NW (manifest wallSprites frame L, rotation 1)",
+   "footprint": [
+    2,
+    1
+   ],
+   "size": [
+    134,
+    76
+   ],
+   "anchor": [
+    131,
+    165
+   ],
+   "anchorMeaning": "wall attach point = floor-level top vertex of the origin tile (like painting_sakura / window_curtain_pink); sprite drawn at P(pos) - anchor",
+   "hookHeightPx": 162,
+   "lowestPixelAboveFloorPx": 148,
+   "hooks": [
+    [
+     131.0,
+     3.0
+    ],
+    [
+     99.0,
+     19.0
+    ],
+    [
+     67.0,
+     35.0
+    ],
+    [
+     35.0,
+     51.0
+    ],
+    [
+     3.0,
+     67.0
+    ]
+   ],
+   "slope": "-1/2 (down-left, 64 px x / 32 px y per tile)",
+   "bulbs": 12,
+   "sagPx": 7,
+   "tileable": "2 tiles per sprite; end hooks sit exactly on tile boundaries, so pos 0,2,4... chain seamlessly; R and L meet at the back corner at the same height",
+   "md5": "9959da4bc15c0c2184543f3d1ee7364a"
+  }
+ }
+}

@@ -31,8 +31,14 @@ func set_effects(e: Array) -> void:
 		if PALETTES.has(str(x)) and not clean.has(str(x)):
 			clean.append(str(x))
 	effects = clean
-	visible = not effects.is_empty()
+	visible = not effects.is_empty() and not suppressed
 	queue_redraw()
+
+## Round G: hidden while the Christmas light sprites hang on the same walls.
+var suppressed := false
+func set_suppressed(on: bool) -> void:
+	suppressed = on
+	visible = not effects.is_empty() and not suppressed
 
 func bulb_count() -> int:
 	return bulbs().size()

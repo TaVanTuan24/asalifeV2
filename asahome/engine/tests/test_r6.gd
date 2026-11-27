@@ -340,7 +340,7 @@ func _game(t, main) -> void:
 	t.check(df.decor == "xmas" and df.decor_points().size() >= 3 and df.light_bulbs().size() >= 4, "event: Christmas decor in the room")
 	var blk: Array = df._blockers()
 	t.check(df.shelf_ab.size() == 2 and RoomDecorF._clear(RoomDecorF.shelf_box(df.shelf_ab[0], df.shelf_ab[1]), blk), "shelf: on a wall stretch clear of the door / frames / window")
-	t.check(df.tree_at != Vector2.INF and RoomDecorF._clear(Rect2(df.tree_at + Vector2(-24, -66), Vector2(48, 70)), df._blockers(60.0)), "xmas: the tree stands on a free floor spot")
+	t.check(df.tree_at != Vector2.INF and (RoomDecorF._clear(Rect2(df.tree_at + Vector2(-24, -66), Vector2(48, 70)), df._blockers(60.0)) if not df.sprite_mode else not main.room.get("_blocked").has(df.tree_cell)), "xmas: the tree stands on a free floor spot")
 	var doors: Array = main.room.room_def.get("doors", [])
 	t.check(doors.is_empty() or blk.size() > main.room.placement_nodes().size(), "shelf: the doors count as wall blockers")
 	df.apply_life({"keepsakes": []})

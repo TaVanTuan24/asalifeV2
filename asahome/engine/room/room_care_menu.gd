@@ -207,6 +207,50 @@ func _build() -> void:
 		bw = maxf(bw, (buttons[k] as Button).get_combined_minimum_size().x)
 	for k in order:
 		(buttons[k] as Button).custom_minimum_size.x = bw
+	# round G (art p8_v3): "Khen Asa", engine-only (no cooldown): she gets shy
+	var cb := Button.new()
+	cb.name = "Care_compliment"
+	cb.text = "Khen Asa" if not english else "Compliment Asa"
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var cic := HudIcon.make("heart", icon_px())
+	cic.name = "Icon"
+	cb.add_child(cic)
+	cb.resized.connect(func(): cic.position = Vector2(10, (cb.size.y - cic.size.y) * 0.5))
+	cb.custom_minimum_size = Vector2(maxf(bw, touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
+	cb.add_theme_font_size_override("font_size", ScreenLayout.type(16))
+	for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
+		cb.add_theme_color_override(fc, RoomHud.INK)
+	for st in ["normal", "hover", "pressed"]:
+		var s3 := StyleBoxFlat.new()
+		s3.bg_color = Color(1, 0.95, 0.97)
+		s3.border_color = Color(0.93, 0.55, 0.7)
+		s3.set_border_width_all(1)
+		s3.set_corner_radius_all(18)
+		s3.content_margin_left = 16 + icon_px()
+		s3.content_margin_right = 10
+		cb.add_theme_stylebox_override(st, s3)
+	cb.pressed.connect(compliment)
+	var cl := HBoxContainer.new()
+	cl.name = "CareRowCompliment"
+	cl.alignment = BoxContainer.ALIGNMENT_CENTER
+	cl.add_child(cb)
+	# its own line under the grid (the care grid stays 3 + 2, even widths)
+	if compliment_row != null and is_instance_valid(compliment_row):
+		compliment_row.get_parent().remove_child(compliment_row)
+		compliment_row.queue_free()
+	compliment_row = cl
+	row.get_parent().add_child(cl)
+	compliment_btn = cb
+
+var compliment_btn: Button = null
+var compliment_row: HBoxContainer = null
+func compliment() -> void:
+	chosen.append("compliment")
+	close()
+	var ctl = _ctl()
+	if ctl != null and ctl.has_method("compliment"):
+		ctl.compliment()
 
 ## Review r3: the button order (ready, later, missing) for tests and previews.
 var order: Array = []
