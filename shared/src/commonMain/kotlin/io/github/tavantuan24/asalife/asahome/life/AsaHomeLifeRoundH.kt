@@ -14,8 +14,9 @@ import kotlinx.datetime.LocalDate
 object AsaHomeLifeRoundH {
 
     // ---------------------------------------------------------------- GAME 1: skill integrity
-    /** The cares whose micro-moment is a real skill check; sit and read never grant "perfect". */
-    val PERFECT_CARES = setOf("tea", "cook", "teddy")
+    /** The cares whose micro-moment is a real skill check; sit never grants "perfect". Review round I
+     *  (game 7.2): read's page turn on the beat is a skill too, so its perfect carries through. */
+    val PERFECT_CARES = setOf("tea", "cook", "teddy", "read")
     fun perfectCounts(care: String, quality: String): Boolean = quality == "perfect" && care in PERFECT_CARES
 
     // ---------------------------------------------------------------- GAME 2: the Christmas chain
@@ -128,14 +129,36 @@ object AsaHomeLifeRoundH {
         "bird" to listOf("millet", "seed", "acorn"), "puppy" to listOf("bone", "carrot", "fish"),
         "hamster" to listOf("seed", "carrot", "acorn"), "squirrel" to listOf("acorn", "seed", "carrot"),
     )
+    /** Review round I: fnv1a(kind|week) so the species do not rotate in lockstep. */
     fun favorite(kind: String, isoWeek: String): String? {
         val m = MENU[kind] ?: return null
-        val n = isoWeek.substringAfter("-W").toIntOrNull() ?: 0
-        return m[(n * 7 + kind.length * 3).mod(m.size)]
+        return m[(AsaHomeLifeExtras.fnv1a("$kind|$isoWeek") % m.size).toInt()]
     }
+    val GUEST_WORD_EN = mapOf("cat" to "Kitty", "rabbit" to "Bunny", "bird" to "Little bird", "puppy" to "Puppy", "hamster" to "Hamster", "squirrel" to "Squirrel")
     val GUEST_WORD = mapOf("cat" to "bé mèo", "rabbit" to "bé thỏ", "bird" to "bạn chim", "puppy" to "cún con", "hamster" to "bé hamster", "squirrel" to "bé sóc")
+    /** Review round I: no literal answer. The album / the room give a riddle about the favourite;
+     *  after a wrong treat a softer second clue. */
+    val RIDDLES = mapOf(
+        "fish" to ("Món gì đến từ biển, thơm thơm mằn mặn?" to "Gợi ý nè: nó từng bơi dưới nước đó."),
+        "carrot" to ("Món gì màu cam, mọc dưới đất, cắn nghe giòn rụm?" to "Gợi ý nè: lá xanh ở trên, củ cam ở dưới."),
+        "millet" to ("Món gì nhỏ xíu, vàng vàng, rắc một nắm là đủ no?" to "Gợi ý nè: hạt nhỏ li ti, chim nào cũng mê."),
+        "bone" to ("Món gì giòn tan, hình khúc xương mà không phải xương?" to "Gợi ý nè: nó là bánh, nướng hình khúc xương."),
+        "seed" to ("Món gì nằm trong bông hoa to, quay theo mặt trời?" to "Gợi ý nè: bóc vỏ đen ra là hạt trắng bên trong."),
+        "acorn" to ("Món gì đội mũ nhỏ, rụng từ cây sồi?" to "Gợi ý nè: tròn tròn, có cái mũ bé xíu trên đầu."),
+    )
+    val RIDDLES_EN = mapOf(
+        "fish" to ("What comes from the sea and smells a little salty?" to "A hint: it used to swim."),
+        "carrot" to ("What is orange, grows underground and goes crunch?" to "A hint: green leaves on top, orange below."),
+        "millet" to ("What is tiny and golden, and a handful is a meal?" to "A hint: tiny grains every bird loves."),
+        "bone" to ("What is crunchy and bone-shaped but not a bone?" to "A hint: it's a biscuit baked like a bone."),
+        "seed" to ("What hides in the big flower that follows the sun?" to "A hint: crack the black shell, the seed is inside."),
+        "acorn" to ("What wears a tiny cap and falls from an oak?" to "A hint: round, with a little hat on top."),
+    )
+    fun riddle(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES[it]?.first }.orEmpty()
+    fun riddleEn(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES_EN[it]?.first }.orEmpty()
+    fun clue2(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES[it]?.second }.orEmpty()
     fun hint(kind: String, isoWeek: String): String =
-        favorite(kind, isoWeek)?.let { f -> "Tuần này ${GUEST_WORD[kind] ?: kind} đang mê ${treat(f)?.name ?: f}" }.orEmpty()
+        riddle(kind, isoWeek).takeIf { it.isNotEmpty() }?.let { "${(GUEST_WORD[kind] ?: kind).replaceFirstChar { c -> c.uppercase() }}: $it" }.orEmpty()
     /** The special line when the right treat comes, and the gentle one otherwise. */
     val FAV_LINES = mapOf(
         "cat" to "Đúng món bé mèo mê rồi! Nó dụi đầu vào tay Asa, rừ rừ không ngớt.",
@@ -146,6 +169,8 @@ object AsaHomeLifeRoundH {
         "squirrel" to "Bé sóc ôm món quà vào lòng, đuôi xù phồng lên vì vui.",
     )
     fun wrongLine(kind: String): String = "${(GUEST_WORD[kind] ?: "Bé").replaceFirstChar { it.uppercase() }} ăn ngon lành, nhưng hình như tuần này thích món khác hơn."
+    /** Review round I: the wrong treat's line carries a softer second clue. */
+    fun wrongLine(kind: String, isoWeek: String): String = clue2(kind, isoWeek).let { c -> if (c.isEmpty()) wrongLine(kind) else "${wrongLine(kind)} $c" }
     /** At most this many right treats a day count (souvenir + special line). */
     const val FAV_PER_DAY = 2
 
@@ -169,6 +194,19 @@ object AsaHomeLifeRoundH {
     /** Moment variants unlock at these visit counts (the first moment is always there). */
     val MOMENT_UNLOCKS = listOf(3, 10, 25)
     fun momentsUnlocked(visits: Int): Int = 1 + MOMENT_UNLOCKS.count { visits >= it }
+    /** Review round I: a "great" play (once a day per species) counts toward the unlocks too. */
+    fun momentsUnlocked(visits: Int, playGreats: Int): Int = momentsUnlocked(visits + playGreats)
+    /** Review round I T5: plays counted per species per day. */
+    const val PLAYS_PER_DAY = 3
+    /** Lines only a great play brings (once a day per species). */
+    val PLAY_GREAT_LINES = mapOf(
+        "cat" to "Bé mèo vồ trúng dải ruy băng rồi lăn một vòng, nhìn Asa như muốn chơi nữa.",
+        "rabbit" to "Bé thỏ nhảy đúng lúc, đớp được cà rốt, tai vẫy vẫy khoái chí.",
+        "bird" to "Bạn chim hót lại đúng ba nốt của bạn, rồi thêm một nốt riêng tặng Asa.",
+        "puppy" to "Cún con bắt bóng gọn gàng rồi chạy về đặt bóng ngay chân Asa.",
+        "hamster" to "Bánh xe quay tít đúng nhịp, bé hamster chạy xong còn vẫy tay chào.",
+        "squirrel" to "Bé sóc tìm đúng chậu, ôm hạt dẻ chạy một vòng quanh phòng.",
+    )
     /** "Ngồi cạnh bé": bond +1 (inside the daily care cap) and a talk about that guest opens. */
     val GUEST_TALKS: Map<String, AsaHomeLifeRoundE.Talk> = mapOf(
         "cat" to talk("tg_cat", "Bạn nghĩ bé mèo thích nằm chỗ nào nhất?", "Bên cửa sổ" to "Asa cũng đoán vậy, chỗ đó nắng ấm cả chiều.", "Trên giường" to "Hèn chi chăn của Asa toàn lông mèo!"),

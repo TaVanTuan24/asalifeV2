@@ -170,6 +170,9 @@ data class LifeState(
     val favWeek: Map<String, Int> = emptyMap(),               // ISO week -> right treats
     val guestTalks: List<String> = emptyList(),               // kinds whose talk "Ngồi cạnh bé" opened
     val guestPlays: Map<String, Int> = emptyMap(),            // kind -> 3 s plays
+    val playGreatDay: Map<String, String> = emptyMap(),       // review round I: kind -> last date a great play counted
+    val playGreats: Map<String, Int> = emptyMap(),
+    val playDay: Map<String, Int> = emptyMap(),               // review round I T5: "date|kind" -> plays that day            // review round I: kind -> great plays counted (moment unlocks)
     val weekCare: Map<String, Int> = emptyMap(),              // ISO week -> care moments (recap)
     val weekChapters: Map<String, Int> = emptyMap(),          // ISO week -> chapters read (recap)
 )
@@ -767,6 +770,7 @@ class AsaHomeLife(
             "treat" -> {
                 val menu = AsaHomeLifeRoundH.MENU[key] ?: return@locked LifeResult(accepted = false, reason = "unknown_guest")
                 if (value !in menu) return@locked LifeResult(accepted = false, reason = "unknown_treat")
+                if (!presentToday(s, key)) return@locked LifeResult(accepted = false, reason = "not_here")   // review round I T5
                 val d = today().toString()
                 val wk = isoWeek(today())
                 val fav = AsaHomeLifeRoundH.favorite(key, wk) == value
@@ -779,13 +783,14 @@ class AsaHomeLife(
                     left.firstOrNull()?.let { sv -> s = s.copy(souvenirs = s.souvenirs + LifeSouvenir(key, sv.id, d)) }
                     special = LifeResult(kind = "treat_fav", line = AsaHomeLifeRoundH.FAV_LINES[key])
                 } else {
-                    special = LifeResult(kind = if (fav) "treat_fav" else "treat", line = if (fav) AsaHomeLifeRoundH.FAV_LINES[key] else AsaHomeLifeRoundH.wrongLine(key))
+                    special = LifeResult(kind = if (fav) "treat_fav" else "treat", line = if (fav) AsaHomeLifeRoundH.FAV_LINES[key] else AsaHomeLifeRoundH.wrongLine(key, wk))
                 }
                 event = "treat"
             }
             // Review round H: "Ngồi cạnh bé" (key = kind): bond inside the daily care cap + that guest's talk
             "guestSit" -> {
                 if (key !in AsaHomeLifeExtras.ALBUM_KINDS) return@locked LifeResult(accepted = false, reason = "unknown_guest")
+                if (!presentToday(s, key)) return@locked LifeResult(accepted = false, reason = "not_here")
                 val d = today().toString()
                 val bondToday = s.careBondDay[d] ?: 0
                 if (bondToday < AsaHomeLifeContent.CARE_BOND_PER_DAY) s = s.copy(careBondDay = s.careBondDay + (d to bondToday + 1), carePoints = s.carePoints + 1)
@@ -796,9 +801,20 @@ class AsaHomeLife(
             // Review round H: a guest's 3 s play (key = kind, value = tier): counts as greeting it
             "guestPlay" -> {
                 if (key !in AsaHomeLifeExtras.ALBUM_KINDS) return@locked LifeResult(accepted = false, reason = "unknown_guest")
-                s = s.copy(guestPlays = s.guestPlays + (key to (s.guestPlays[key] ?: 0) + 1), petCount = s.petCount + (key to (s.petCount[key] ?: 0) + 1))
-                special = LifeResult(kind = "guest_play")
-                event = "guest"
+                if (!presentToday(s, key)) return@locked LifeResult(accepted = false, reason = "not_here")
+                // review round I T5: a few plays a day per species; a play is not a pet (no daily guest task)
+                val pk = "${today()}|$key"
+                val played = s.playDay[pk] ?: 0
+                if (played >= AsaHomeLifeRoundH.PLAYS_PER_DAY) return@locked LifeResult(accepted = false, reason = "played_enough")
+                val cutP = today().minus(DatePeriod(days = 7)).toString()
+                s = s.copy(guestPlays = s.guestPlays + (key to (s.guestPlays[key] ?: 0) + 1),
+                    playDay = s.playDay.filterKeys { it.substringBefore('|') >= cutP } + (pk to played + 1))
+                // Review round I: a great play counts once a day per species: its own line + a moment unlock step
+                val d = today().toString()
+                special = if (value == "great" && s.playGreatDay[key] != d) {
+                    s = s.copy(playGreatDay = s.playGreatDay + (key to d), playGreats = s.playGreats + (key to (s.playGreats[key] ?: 0) + 1))
+                    LifeResult(kind = "guest_play_great", line = AsaHomeLifeRoundH.PLAY_GREAT_LINES[key])
+                } else LifeResult(kind = "guest_play")
             }
             else -> return@locked LifeResult(accepted = false, reason = "unknown_section")
         }
@@ -837,6 +853,9 @@ class AsaHomeLife(
         val out = r.copy(justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
         special?.let { sp -> out.copy(kind = sp.kind, line = sp.line ?: out.line, story = sp.story.ifEmpty { out.story }, chapter = sp.chapter ?: out.chapter, coins = out.coins + sp.coins, talk = sp.talk ?: out.talk) } ?: out
     }
+
+    /** Review round I T5: the treat / sit / play act on a guest the player saw here today. */
+    private fun presentToday(s: LifeState, kind: String): Boolean = "${today()}|$kind" in s.seenVisits
 
     /** Review round H: a visit the player saw live (engine arrival or the napping guest), for the weekly goal. */
     private fun seen(s: LifeState, kind: String): LifeState {
@@ -1514,7 +1533,14 @@ class AsaHomeLife(
                     AsaHomeLifeRoundH.MENU[g.kind]?.let { m ->
                         add(buildJsonObject {
                             put("kind", g.kind); put("hint", AsaHomeLifeRoundH.hint(g.kind, week))
-                            put("visits", s.guestVisits[g.kind] ?: 0); put("moments", AsaHomeLifeRoundH.momentsUnlocked(s.guestVisits[g.kind] ?: 0))
+                            // review round I: the in-room riddle (Asa says it as the guest sniffs the treats)
+                            put("clue", AsaHomeLifeRoundH.riddle(g.kind, week)); put("clueEn", AsaHomeLifeRoundH.riddleEn(g.kind, week))
+                            put("name", (AsaHomeLifeRoundH.GUEST_WORD[g.kind] ?: g.kind).replaceFirstChar { it.uppercase() }); put("nameEn", AsaHomeLifeRoundH.GUEST_WORD_EN[g.kind] ?: g.kind)
+                            put("visits", s.guestVisits[g.kind] ?: 0); put("moments", AsaHomeLifeRoundH.momentsUnlocked(s.guestVisits[g.kind] ?: 0, s.playGreats[g.kind] ?: 0))
+                            put("playGreats", s.playGreats[g.kind] ?: 0)
+                            put("momentAt", buildJsonArray { AsaHomeLifeRoundH.MOMENT_UNLOCKS.forEach { add(JsonPrimitive(it)) } })
+                            // review round I GAME 3: the album page of this species: its souvenirs, got or not
+                            put("souvenirs", buildJsonArray { g.souvenirs.forEach { sv -> add(buildJsonObject { put("id", sv.id); put("name", sv.name); put("nameEn", sv.nameEn); put("got", s.souvenirs.any { it.id == sv.id }) }) } })
                             put("talkOpen", g.kind in s.guestTalks)
                             put("options", buildJsonArray { m.forEach { id -> AsaHomeLifeRoundH.treat(id)?.let { t -> add(buildJsonObject { put("id", t.id); put("name", t.name); put("nameEn", t.nameEn) }) } } })
                         })

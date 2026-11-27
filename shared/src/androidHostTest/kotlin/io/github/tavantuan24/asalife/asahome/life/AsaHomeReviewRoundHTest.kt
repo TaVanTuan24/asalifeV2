@@ -42,10 +42,10 @@ class AsaHomeReviewRoundHTest {
     // ---------------------------------------------------------------- GAME 1
     @Test
     fun perfect_onlyOnSkillCares() {
-        assertEquals(setOf("tea", "cook", "teddy"), AsaHomeLifeRoundH.PERFECT_CARES)
+        assertEquals(setOf("tea", "cook", "teddy", "read"), AsaHomeLifeRoundH.PERFECT_CARES)   // round I: read's beat counts
         assertTrue(AsaHomeLifeRoundH.perfectCounts("tea", "perfect"))
         assertFalse(AsaHomeLifeRoundH.perfectCounts("sit", "perfect"), "sit has no tier")
-        assertFalse(AsaHomeLifeRoundH.perfectCounts("read", "perfect"), "read's page-turn is not a perfect grant")
+        assertTrue(AsaHomeLifeRoundH.perfectCounts("read", "perfect"), "round I: read's page turn on the beat carries through")
         assertFalse(AsaHomeLifeRoundH.perfectCounts("tea", "ok"))
     }
 
@@ -109,15 +109,16 @@ class AsaHomeReviewRoundHTest {
         for ((k, m) in AsaHomeLifeRoundH.MENU) {
             assertTrue(m.size in 2..3, "$k offers 2-3 treats")
             assertTrue(AsaHomeLifeRoundH.favorite(k, wk) in m)
-            assertTrue(AsaHomeLifeRoundH.hint(k, wk).contains(AsaHomeLifeRoundH.treat(AsaHomeLifeRoundH.favorite(k, wk)!!)!!.name))
+            assertTrue(AsaHomeLifeRoundH.hint(k, wk).contains(AsaHomeLifeRoundH.riddle(k, wk)), "round I: the hint is a riddle")
         }
         // the favourite changes over the weeks
         assertTrue((1..8).map { AsaHomeLifeRoundH.favorite("cat", "2026-W$it") }.toSet().size >= 2)
+        l.localSet("u", "guests", "puppy", "")   // round I T5: the guest is here today
         val fav = AsaHomeLifeRoundH.favorite("puppy", wk)!!
         val wrong = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav }
         val w = l.localSet("u", "treat", "puppy", wrong)
         assertTrue(w.accepted); assertEquals("treat", w.kind); assertNull(w.souvenir)
-        assertEquals(AsaHomeLifeRoundH.wrongLine("puppy"), w.line)
+        assertEquals(AsaHomeLifeRoundH.wrongLine("puppy", wk), w.line)
         val r = l.localSet("u", "treat", "puppy", fav)
         assertEquals("treat_fav", r.kind)
         assertEquals(AsaHomeLifeRoundH.FAV_LINES["puppy"], r.line)
@@ -128,7 +129,7 @@ class AsaHomeReviewRoundHTest {
         val snap = l.snapshot("u")
         val tr = snap["treats"]!!.jsonArray.map { it.jsonObject }.first { it["kind"]!!.jsonPrimitive.content == "puppy" }
         assertTrue(tr["options"]!!.jsonArray.size in 2..3)
-        assertTrue(tr["hint"]!!.jsonPrimitive.content.startsWith("Tuần này"))
+        assertTrue(tr["hint"]!!.jsonPrimitive.content.startsWith("Cún con:") && tr["clue"]!!.jsonPrimitive.content.isNotEmpty(), "round I: a riddle, not the answer")
     }
 
     @Test
@@ -169,6 +170,8 @@ class AsaHomeReviewRoundHTest {
         val l = life()
         fixture.epochMillis = monday + 9 * hour
         val p0 = l.snapshot("u")["carePoints"]!!.jsonPrimitive.int
+        l.localSet("u", "guests", "cat", "")
+        l.localSet("u", "guests", "puppy", "")
         val r = l.localSet("u", "guestSit", "cat", "")
         assertEquals("guest_sit", r.kind)
         assertEquals(AsaHomeLifeRoundH.SIT_LINES["cat"], r.line)
@@ -177,8 +180,7 @@ class AsaHomeReviewRoundHTest {
         assertEquals("tg_cat", talks.first(), "the guest's talk opens: $talks")
         assertEquals(AsaHomeLifeRoundH.GUEST_TALKS["cat"]!!.replies[0].answer, l.care("u", "sit", choice = "tg_cat:0").talk, "the guest talk answers like any sit talk")
         val play = l.localSet("u", "guestPlay", "puppy", "great")
-        assertEquals("guest_play", play.kind)
-        assertTrue(l.snapshot("u")["petCount"]!!.jsonObject["puppy"]!!.jsonPrimitive.int >= 1)
+        assertEquals("guest_play_great", play.kind, "round I: a great play has its own line once a day")
     }
 
     // ---------------------------------------------------------------- GAME 6
