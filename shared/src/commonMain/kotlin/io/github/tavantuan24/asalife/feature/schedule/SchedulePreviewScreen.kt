@@ -107,7 +107,8 @@ internal fun SchedulePreviewScreen(
             if (error != null) {
                 AsaStatusMessage(scheduleMessage(error), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("schedule_preview_blocked"))
             }
-            ScheduleWeekHeader(today = null)
+            val gridScroll = rememberScrollState()
+            ScheduleWeekHeader(today = null, scroll = gridScroll)
             ScheduleWeekGrid(
                 blocks = previewGridBlocks(existingRules, preview),
                 today = null,
@@ -116,6 +117,7 @@ internal fun SchedulePreviewScreen(
                     scope.launch { rowRequesters.getOrNull(index)?.bringIntoView() }
                 },
                 onEmpty = null,
+                scroll = gridScroll,
             )
             preview.events.forEachIndexed { index, event ->
                 PreviewRow(

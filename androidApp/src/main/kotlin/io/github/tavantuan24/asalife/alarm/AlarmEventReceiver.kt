@@ -14,12 +14,13 @@ class AlarmEventReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         if (action !in ALLOWED) return
         AlarmProcessStart.markBackground()
-        val pending = goAsync()
+        // Null only when onReceive is called directly (tests), not on a system delivery.
+        val pending: PendingResult? = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 runCatching { handle(context, action) }
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -120,6 +123,97 @@ class Wp4ScheduleUiTest {
         composeRule.wp4IdleUntil("schedule_event_sat_SATURDAY")
         composeRule.onNodeWithTag("schedule_event_sat_SATURDAY").assertExists()
         composeRule.onAllNodesWithTag("schedule_legacy_sat").assertCountEquals(0)
+    }
+
+    @Test
+    fun adjacentShortRules_haveDistinctReachableEditActions() {
+        insertRules(
+            ScheduleWeekday.MONDAY.bit to Triple("water", "Uống nước", 8 * 60 to 8 * 60 + 15),
+            ScheduleWeekday.MONDAY.bit to Triple("stretch", "Vươn vai", 8 * 60 + 15 to 8 * 60 + 30),
+        )
+        val before = composeRule.wp4Rules().map { listOf(it.id, it.startMinute, it.endMinute, it.weekdaysMask) }.sortedBy { it[0].toString() }
+        composeRule.wp4OpenSchedule()
+        composeRule.wp4IdleUntil("schedule_event_stretch_MONDAY")
+        // Drawn 14dp apart: the earlier box may not reach into the later one, so 08:00-08:15 has no
+        // grid tap; 08:15-08:30 has free time below it and keeps a full 48dp grid target.
+        val water = composeRule.onNodeWithTag("schedule_event_water_MONDAY").getUnclippedBoundsInRoot()
+        val stretch = composeRule.onNodeWithTag("schedule_event_stretch_MONDAY").getUnclippedBoundsInRoot()
+        assertTrue(water.bottom <= stretch.top + 0.5.dp, "grid boxes overlap: $water / $stretch")
+        assertFalse(onClickOf("schedule_event_water_MONDAY"))
+        assertTrue(onClickOf("schedule_event_stretch_MONDAY"))
+        // The grid opens at the current hour, so 08:15 may sit above the viewport; check its box, not its visibility.
+        assertTrue(stretch.bottom - stretch.top >= 47.dp && stretch.right - stretch.left >= 47.dp, "stretch target $stretch")
+        showRule("stretch")
+        composeRule.wp4NoOverlap(listOf("schedule_rule_water", "schedule_rule_stretch"))
+        listOf("water" to "Uống nước", "stretch" to "Vươn vai").forEach { (id, title) ->
+            showRule(id)
+            composeRule.wp4Operational("schedule_rule_$id")
+            composeRule.onNodeWithTag("schedule_rule_$id").assertTextContains(title, substring = true)
+            composeRule.onNodeWithTag("schedule_rule_$id").performScrollTo().performClick()
+            composeRule.wp4IdleUntil("schedule_editor_title")
+            composeRule.onNodeWithTag("schedule_editor_title").assertTextContains(title)
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.wp4IdleUntil("schedule_list")
+        }
+        val after = composeRule.wp4Rules().map { listOf(it.id, it.startMinute, it.endMinute, it.weekdaysMask) }.sortedBy { it[0].toString() }
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun allWeeklyRules_areAvailableAsOrdered48DpListActions_at200Percent() {
+        RuntimeEnvironment.setQualifiers("w360dp-h800dp-mdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        composeRule.activityRule.scenario.recreate()
+        insertRules(
+            ScheduleWeekday.SUNDAY.bit to Triple("sun", "Dọn phòng", 9 * 60 to 10 * 60),
+            ScheduleWeekday.SATURDAY.bit to Triple("sat", "Bơi", 8 * 60 to 9 * 60),
+            ScheduleWeekday.FRIDAY.bit to Triple("fri", "Họp nhóm", 14 * 60 to 15 * 60),
+            ScheduleWeekday.THURSDAY.bit to Triple("thu", "Chạy bộ", 18 * 60 to 19 * 60),
+            ScheduleWeekday.WEDNESDAY.bit to Triple("wed", "Đọc sách", 20 * 60 to 21 * 60),
+            (ScheduleWeekday.MONDAY.bit or ScheduleWeekday.TUESDAY.bit) to Triple("lane1", "Học Toán", 8 * 60 to 10 * 60),
+            ScheduleWeekday.MONDAY.bit to Triple("lane2", "Học Văn", 8 * 60 + 30 to 9 * 60 + 30),
+            ScheduleWeekday.MONDAY.bit to Triple("lane3", "Ăn sáng", 9 * 60 to 9 * 60 + 15),
+        )
+        composeRule.wp4OpenSchedule()
+        composeRule.wp4IdleUntil("schedule_event_sun_SUNDAY")
+        // Overlapping lanes are too narrow to be grid taps at 360dp; only the list opens them.
+        listOf("lane1", "lane2", "lane3").forEach { id -> assertFalse(onClickOf("schedule_event_${id}_MONDAY"), id) }
+        showRule("sun")
+        val ordered = listOf("lane1", "lane2", "lane3", "wed", "thu", "fri", "sat", "sun")
+        ordered.forEach { id ->
+            showRule(id)
+            composeRule.wp4Operational("schedule_rule_$id")
+        }
+        // Rows sit in reading order: first day, then start time.
+        ordered.zipWithNext().forEach { (a, b) ->
+            composeRule.onNodeWithTag("schedule_rule_$a").performScrollTo()
+            val upper = composeRule.onNodeWithTag("schedule_rule_$a").getUnclippedBoundsInRoot()
+            val lower = composeRule.onNodeWithTag("schedule_rule_$b").getUnclippedBoundsInRoot()
+            assertTrue(upper.bottom <= lower.top + 0.5.dp, "$a before $b")
+        }
+        composeRule.onNodeWithTag("schedule_rule_lane3").performScrollTo().performClick()
+        composeRule.wp4IdleUntil("schedule_editor_title")
+        composeRule.onNodeWithTag("schedule_editor_title").assertTextContains("Ăn sáng")
+    }
+
+    private fun onClickOf(tag: String): Boolean =
+        composeRule.onNodeWithTag(tag).fetchSemanticsNode().config.contains(SemanticsActions.OnClick)
+
+    /** The weekly list is a lazy item below the 07–22 grid; scroll to it the way a reader would. */
+    private fun showRule(id: String) {
+        composeRule.onNodeWithTag("schedule_list").performScrollToNode(hasTestTag("schedule_rule_$id"))
+        composeRule.waitForIdle()
+    }
+
+    private fun insertRules(vararg rules: Pair<Int, Triple<String, String, Pair<Int, Int>>>) {
+        runBlocking {
+            val dao = composeRule.wp4App().ownedContainer.database.scheduleDao()
+            val user = composeRule.wp4UserId()
+            rules.forEach { (mask, rule) ->
+                val (id, title, span) = rule
+                dao.insert(ScheduleRuleEntity(id, user, title, "STUDY", mask, span.first, span.second, null, "", 1L))
+            }
+        }
     }
 
     @Test
