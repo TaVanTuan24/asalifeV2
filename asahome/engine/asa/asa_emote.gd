@@ -98,7 +98,7 @@ func zoom() -> float:
 
 ## Round H UX 1: f() -> [Rect2] rects the badge stays out of (toast, panels, guest bubbles).
 var avoid: Callable
-var side := "right"     # tests: right | left | above | bubble_right | bubble_left | bubble_above
+var side := "right"     # tests: right | left | right_low | left_low | above | bubble_right | bubble_left | bubble_above
 
 static func _box(base: Vector2, z: float) -> Rect2:
 	return Rect2(base + Vector2(-20.0, -46.0) * z, Vector2(40.0, 50.0) * z)
@@ -111,13 +111,17 @@ func base_pos() -> Vector2:
 	var head := anchor_screen()
 	var cands: Array = []
 	var bub := Rect2()
+	# round L UX P3 1: anchored to Asa: beside her head first (level, then by her cheek), the
+	# bubble's corners only when her head is boxed in, then above
+	cands.append(["right", head + Vector2(26.0 * z, -18.0 * z)])
+	cands.append(["left", head + Vector2(-26.0 * z, -18.0 * z)])
+	cands.append(["right_low", head + Vector2(34.0 * z, 8.0 * z)])
+	cands.append(["left_low", head + Vector2(-34.0 * z, 8.0 * z)])
 	if speech != null and speech.is_showing():
 		bub = speech.panel.get_global_rect()
 		cands.append(["bubble_right", Vector2(bub.end.x + 32.0 * z, bub.position.y + 34.0 * z)])
 		cands.append(["bubble_left", Vector2(bub.position.x - 32.0 * z, bub.position.y + 34.0 * z)])
 		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 14.0 * z)])
-	cands.append(["right", head + Vector2(26.0 * z, -18.0 * z)])
-	cands.append(["left", head + Vector2(-26.0 * z, -18.0 * z)])
 	cands.append(["above", head + Vector2(0.0, -58.0 * z)])
 	var occ: Array = avoid.call() if avoid.is_valid() else []
 	if bub.has_area():
@@ -198,7 +202,7 @@ func _bubble(base: Vector2, z: float, fill := Color(1, 1, 1, 0.97)) -> void:
 	canvas.draw_circle(c, 19.0 * z, Color(INK.r, INK.g, INK.b, 0.55))
 	canvas.draw_circle(c, 17.0 * z, fill)
 	# tail dots toward Asa's head
-	var sx := -1.0 if side in ["left", "bubble_left"] else 1.0
+	var sx := -1.0 if anchor_screen().x > base.x else 1.0   # round L: the tail points at her head
 	canvas.draw_circle(base + Vector2(-12 * sx, 2) * z, 4.0 * z, fill)
 	canvas.draw_circle(base + Vector2(-19 * sx, 9) * z, 2.5 * z, fill)
 

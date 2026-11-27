@@ -28,6 +28,9 @@ func run(t) -> void:
 	await _top_chips(t, main)
 	await _bird_line(t, main)
 	await _lixi_off_tray(t, main)
+	await _anchored_to_asa(t, main)
+	_bubble_balance(t, main)
+	await _tet_title_once(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -592,3 +595,69 @@ func _lixi_off_tray(t, main) -> void:
 	main.overlay.release("lixi")
 	r10._life_with(main, {"event": {"decor": ""}})
 	df.relayout()
+
+# ---------------------------------------------------------------- UX P3 1: the tier pill + heart anchored to Asa
+var _owner_p := Vector2(600, 600)
+func _anchored_to_asa(t, main) -> void:
+	var ctl = main.asa_controller()
+	var hud = main.room_hud
+	main.camera.reset_view()
+	await t.process_frame
+	ctl.speech.say("Bạn chim nghiêng đầu nhìn mình kìa.", ctl.asa)
+	ctl.emote.pop("heart")
+	await t.process_frame
+	await t.process_frame
+	var b: Rect2 = ctl.emote.badge_rect()
+	var head: Vector2 = ctl.emote.anchor_screen()
+	var z: float = ctl.emote.zoom() * 1.15
+	t.check(ctl.emote.side in ["right", "left", "right_low", "left_low"] and b.get_center().distance_to(head) < 80.0 * z, "UX P3 1: the heart sits beside Asa's head with her bubble up (%s, %.0f px from her head)" % [ctl.emote.side, b.get_center().distance_to(head)])
+	t.check(not b.intersects(ctl.speech.panel.get_global_rect()), "UX P3 1: ...clear of the bubble")
+	ctl.speech.clear()
+	ctl.emote.clear()
+	# the pill follows its owner
+	_owner_p = Vector2(600, 600)
+	hud.show_tier_slot("Rất tốt!", 2.0, "asa", func(): return _owner_p)
+	await t.process_frame
+	var p0: Vector2 = hud.tier_label.position
+	var f0: int = hud.tier_follows
+	_owner_p += Vector2(40, -20)
+	await t.process_frame
+	await t.process_frame
+	var moved: Vector2 = hud.tier_label.position - p0
+	t.check(hud.tier_follows > f0 and moved.distance_to(Vector2(40, -20)) < 2.0, "UX P3 1: the tier pill moves with Asa (%s)" % moved)
+	hud.hide_tier()
+
+# ---------------------------------------------------------------- UX P3 2: balanced bubble lines
+func _bubble_balance(t, main) -> void:
+	var ctl = main.asa_controller()
+	var line := "Hôm nay mình đã tưới cây và lau bàn rồi, giờ ngồi đọc sách một chút thôi nhé, đọc thật kỹ."
+	ctl.speech.say(line, ctl.asa)
+	var lines: PackedStringArray = ctl.speech.label.text.split("\n")
+	var lone := false
+	for l in lines:
+		if l.strip_edges().split(" ", false).size() < 2:
+			lone = true
+	t.check(lines.size() >= 2 and not lone, "UX P3 2: a long bubble line breaks evenly, no line of one word (%s)" % [lines])
+	t.check(ctl.speech.said == line and ctl.speech.label.text.replace("\n", " ") == line, "UX P3 2: ...the words are the line as spoken")
+	var f: Font = ctl.speech.label.get_theme_font("font")
+	var fs: int = ctl.speech.label.get_theme_font_size("font_size")
+	var widest := 0.0
+	for l in lines:
+		widest = maxf(widest, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	t.check(widest <= AsaSpeech.MAX_W + 0.5, "UX P3 2: ...each line within the bubble (%.0f <= %.0f)" % [widest, AsaSpeech.MAX_W])
+	ctl.speech.clear()
+
+# ---------------------------------------------------------------- UX P3 3: the Mùng 1 title is not repeated
+func _tet_title_once(t, main) -> void:
+	var ctl = main.asa_controller()
+	var r2 = main.room_r2
+	ctl.speech.clear()
+	var n0: int = r2.stories_told.size()
+	main.home_life.result.emit({"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": ["Sáng mùng một", "Câu một. Câu hai. Câu ba. Câu bốn."]})
+	await t.process_frame
+	t.check(r2.stories_told.size() == n0 and not ctl.speech.said.contains("Sáng mùng một"), "UX P3 3: the Tết chapter title is on its card, not repeated in the bubble ('%s')" % ctl.speech.said)
+	var rj = main.room_round_j
+	if rj.chapter_up():
+		rj.chapter_card.visible = false
+	main.overlay.release("lixi")
+	ctl.speech.clear()

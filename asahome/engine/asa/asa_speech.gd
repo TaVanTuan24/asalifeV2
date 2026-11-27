@@ -66,12 +66,25 @@ func say(text: String, follow: Node2D = null) -> void:
 		suppressed += 1
 		return
 	_follow = follow
+	said = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = text
-	label.custom_minimum_size = Vector2(bubble_width(text), 0)
+	var w := bubble_width(text)
+	if w >= MAX_W:
+		# round L UX P3 2: a long line breaks into even lines (each 2+ words; no lone "kỹ." at the end)
+		var bal := UiKit.balanced(text, label, MAX_W)
+		if bal != text:
+			label.text = bal
+			w = 80.0
+			for line in bal.split("\n"):
+				w = maxf(w, bubble_width(line))
+	label.custom_minimum_size = Vector2(w, 0)
 	label.size = Vector2.ZERO
 	panel.visible = true
 	_t = HOLD
 	_place()
+
+var said := ""   # the line as spoken (label.text may carry the balanced breaks)
 
 ## One line up to MAX_W, then wrap (fixes the one-word-per-line column).
 const MAX_W := 360.0

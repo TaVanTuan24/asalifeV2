@@ -69,7 +69,7 @@ func run(t) -> void:
 	ctl.schedule_slot = ""
 	ctl.speech.clear()
 	ctl.maybe_greet()
-	t.check(ctl.speech.is_showing() and AsaLines.pool("rain").any(func(l): return l[1] == ctl.speech.label.text), "G5: Asa greets with a rain line when it rains in the garden: %s" % ctl.speech.label.text)
+	t.check(ctl.speech.is_showing() and AsaLines.pool("rain").any(func(l): return l[1] == ctl.speech.said), "G5: Asa greets with a rain line when it rains in the garden: %s" % ctl.speech.label.text)
 	garden.set_weather("clear")
 	ctl.speech.clear()
 

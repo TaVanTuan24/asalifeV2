@@ -1827,11 +1827,19 @@ func _place_tier() -> void:
 				if ok:
 					tier_label.position = cc.floor()
 					tier_places += 1
+					_tier_off = tier_label.position - hp
 					return
 	tier_label.position = place_clear(want, sz, occ, view, g, 8.0).floor()
 	tier_places += 1
+	_tier_off = Vector2.INF
+	if _tier_owner_at.is_valid():
+		var hp2 = _tier_owner_at.call()
+		if hp2 is Vector2:
+			_tier_off = tier_label.position - (hp2 as Vector2)
 
 var tier_places := 0   # tests
+var tier_follows := 0  # tests
+var _tier_off := Vector2.INF   # the pill's offset from its owner's head when placed
 var _tier_recheck := 0.0
 func _tier_occ() -> Array:
 	var occ: Array = []
@@ -1859,6 +1867,16 @@ func _tick_tier(delta: float) -> void:
 	if _tier_t <= 0.0:
 		tier_label.visible = false
 		return
+	# round L UX P3 1: the pill moves with its owner (Asa walks / the camera eases), keeping its offset
+	if _tier_owner_at.is_valid() and _tier_off != Vector2.INF:
+		var p = _tier_owner_at.call()
+		if p is Vector2:
+			var view := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+			var top := (status_rect().end.y if status_bar != null and status_bar.visible else 12.0) + ScreenLayout.dp(10.0)
+			var to: Vector2 = ((p as Vector2) + _tier_off).clamp(Vector2(8, top), (view - tier_label.size - Vector2(8, 8)).max(Vector2(8, top))).floor()
+			if to.distance_to(tier_label.position) >= 1.0:
+				tier_label.position = to
+				tier_follows += 1
 	_tier_recheck -= delta
 	if _tier_recheck <= 0.0:
 		_tier_recheck = 0.2
