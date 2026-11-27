@@ -20,11 +20,12 @@ signal diary_pressed()    # P1 A4: Asa's diary
 signal more_pressed()     # wave 1: dock expand / collapse
 signal care_pressed()     # review r2: persistent care / heart button on the dock
 signal settings_pressed() # review r2: Lời mời / Nhạc nền moved out of the journal
+signal help_pressed()     # round H UX 6: replay the onboarding tips from Khác…
 signal tasks_pressed()    # review r2: "Việc nhỏ x/3 · ước y/1" chip opens the checklist
 
 const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d", "chain_chip": "truyện %d/%d", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
 	"moods": {"happy": "vui", "ok": "bình thường", "tired": "mệt", "sad": "buồn", "stressed": "căng thẳng"}, "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
-	"wish": "Asa mong", "diary": "Nhật ký", "gift": "Quà",
+	"wish": "Asa mong", "diary": "Nhật ký", "gift": "Quà", "help": "Hướng dẫn",
 	"comfort": "Phòng ấm cúng %d điểm", "collection": "có %d trên %d món đồ", "got_it": "Đã hiểu",
 	"tasks": "Nhiệm vụ %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Tối đa", "project": "Dự án: %s",
 	"streak": "%d ngày bên nhau", "gift_today": "Quà hôm nay: +%d xu",
@@ -41,7 +42,7 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
 const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d", "chain_chip": "story %d/%d", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
 	"moods": {"happy": "happy", "ok": "okay", "tired": "tired", "sad": "sad", "stressed": "stressed"}, "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
-	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
+	"wish": "Wishes", "diary": "Diary", "gift": "Gift", "help": "Help",
 	"comfort": "Cosy room, %d points", "collection": "%d of %d items", "got_it": "Got it",
 	"tasks": "Tasks %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Max", "project": "Project: %s",
 	"streak": "%d days together", "gift_today": "Today's gift: +%d coins",
@@ -74,6 +75,8 @@ var row: GridContainer          # dock buttons (review r2: wraps to two rows ins
 var btn_back: Button
 var btn_shop: Button
 var btn_inventory: Button
+var btn_help: Button
+var btn_more_items: Button
 var btn_style: Button
 var btn_wish: Button
 var btn_diary: Button
@@ -183,6 +186,10 @@ func _ready() -> void:
 	btn_gift = _dock_button("gift", "gift", gift_pressed)
 	btn_care = _dock_button("care", "heart", care_pressed)
 	btn_settings = _dock_button("settings", "gear", settings_pressed)
+	# round H UX 6: Khác… holds Cài đặt, Nhật ký, Kho đồ (when the dock is collapsed) and Hướng dẫn
+	btn_help = _dock_button("help", "help", help_pressed)
+	btn_more_items = _dock_button("more_items", "box", inventory_pressed)
+	help_pressed.connect(replay_tips)
 	btn_more = _dock_button("more", "dots", more_pressed)
 	more_badge = _badge(btn_more)
 	more_pressed.connect(func(): set_more_open(not more_open))
@@ -208,7 +215,7 @@ func _ready() -> void:
 	gift_badge = _badge(btn_gift)
 	wish_badge = _badge(btn_wish)
 	style_toggle_pressed.connect(func(): _toggle_style_panel())
-	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_settings]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_settings, btn_help, btn_more_items]:
 		_want_vis[b] = true
 	for b in [btn_style, btn_wish, btn_diary, btn_gift]:
 		_want_vis[b] = false
@@ -229,7 +236,7 @@ func _ready() -> void:
 	more_row.add_theme_constant_override("v_separation", 6)
 	more_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	more_panel.add_child(more_row)
-	for b in [btn_style, btn_wish, btn_diary, btn_gift, btn_settings]:
+	for b in [btn_more_items, btn_diary, btn_style, btn_wish, btn_gift, btn_settings, btn_help]:
 		more_row.add_child(b)
 		b.pressed.connect(func(): set_more_open(false))
 	# ---- top: coin jar, status, bond, info chips
@@ -528,6 +535,8 @@ func _apply_dock_visibility() -> void:
 			on = on and (b == btn_back or b == btn_care)
 		if b.get_parent() == more_row:
 			on = on and more_open and not _edit_mode
+		if b == btn_more_items:
+			on = on and not dock_expanded   # the dock's Kho đồ shows when expanded
 		b.visible = on
 	btn_more.visible = true
 	btn_more.text = "" if dock_level >= 3 else _texts["more"]
@@ -558,6 +567,7 @@ func _place_more_panel() -> void:
 
 func _process(delta: float) -> void:
 	_tick_toast(delta)
+	_tick_tier(delta)
 	_tick_coins(delta)
 	_tick_pointer(delta)
 	_tick_tip(delta)
@@ -744,6 +754,9 @@ var world_rects: Callable
 var sheet_fallbacks := 0
 func place_panel(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
 	var occ := occupied_rects()
+	for tr in [tier_rect(), toast_rect()]:   # round H UX 1/6: panels keep off the tier slot and toast
+		if (tr as Rect2).has_area():
+			occ.append(tr)
 	var p := place_clear(want, sz, occ, view)
 	var r := Rect2(p, sz)
 	var hit := false
@@ -755,7 +768,32 @@ func place_panel(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
 		return p
 	sheet_fallbacks += 1
 	var bottom := (dock_rect().position.y if dock != null and dock.is_visible_in_tree() else view.y) - 10.0
-	return Vector2(floor((view.x - sz.x) * 0.5), maxf(12.0, bottom - sz.y)).floor()
+	if btn_collapse != null and btn_collapse.is_visible_in_tree():
+		bottom = minf(bottom, btn_collapse.get_global_rect().position.y - 10.0)   # round H: above the tab
+	var y := maxf(12.0, bottom - sz.y)
+	# round H UX 1: slide the sheet sideways (or up) until it clears Asa, the prop and the guest
+	var tries: Array = [Vector2(floor((view.x - sz.x) * 0.5), y), Vector2(12.0, y), Vector2(view.x - sz.x - 12.0, y)]
+	for f in (focus_rects.call() if focus_rects.is_valid() else []):
+		if f is Rect2 and (f as Rect2).has_area():
+			var g: Rect2 = (f as Rect2).grow(10.0)
+			tries.append(Vector2(g.end.x, y))
+			tries.append(Vector2(g.position.x - sz.x, y))
+			tries.append(Vector2(floor((view.x - sz.x) * 0.5), g.position.y - sz.y))
+	var lo := Vector2(12.0, 12.0)
+	var hi := (view - sz - Vector2(12.0, 12.0)).max(lo)
+	for c in tries:
+		var cc: Vector2 = (c as Vector2).clamp(lo, Vector2(hi.x, minf(hi.y, y)))
+		var rr := Rect2(cc, sz)
+		var clear := true
+		for o in occ:
+			if (o as Rect2).has_area() and rr.intersects((o as Rect2).grow(4.0)):
+				clear = false
+				break
+		if clear:
+			return cc.floor()
+	sheet_overlaps += 1
+	return (tries[0] as Vector2).floor()
+var sheet_overlaps := 0   # tests: sheets that could not clear everything
 
 ## Review r3 UX: the nearest spot for a panel of [sz] (wanted at [want]) that clears every rect in
 ## [occupied] by [pad] and stays on screen; [want] when nothing fits.
@@ -808,7 +846,7 @@ var dock_level := 0
 var _dock_base := DOCK_BTN
 
 func _dock_buttons() -> Array:
-	return [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]
+	return [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_help, btn_more_items, btn_more]
 
 func _dock_compact(lvl: int, bsz: Vector2, short: bool) -> void:
 	var gap: float = [10.0, 6.0, 4.0, 4.0][lvl]
@@ -858,7 +896,7 @@ func apply_layout(l: ScreenLayout) -> void:
 	var bsz := DOCK_BTN_SHORT if short else DOCK_BTN
 	touch_min = maxf(48.0, ScreenLayout.dp(48.0))
 	bsz = Vector2(maxf(bsz.x, touch_min), maxf(bsz.y, touch_min))
-	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_help, btn_more_items, btn_more]:
 		b.custom_minimum_size = bsz
 		b.add_theme_font_size_override("font_size", ScreenLayout.type(CAPTION_FONT if short else MIN_FONT))
 	# review r3: room between dock buttons (10 dp) and a touch-sized chevron
@@ -897,6 +935,9 @@ func apply_layout(l: ScreenLayout) -> void:
 		tip_panel.position = Vector2(free_x, below + 14.0)
 		tip_panel.size = Vector2(minf(520.0, free_w), 0)
 		tip_panel.reset_size()
+		_tip_placed_at = Vector2(-1e5, -1e5)
+		if tip_panel.visible:
+			_place_tip(true)
 	_place_toast()
 	_place_style_panel()
 
@@ -940,7 +981,7 @@ func _layout_top() -> void:
 			tasks_chip.position = Vector2(x0, below_y + 8.0)
 			below_y = tasks_chip.position.y + tsz.y
 		else:
-			tasks_chip.position = Vector2(tx, y0 + (sz.y - tsz.y) * 0.5)
+			tasks_chip.position = Vector2(tx, maxf(2.0, y0 + (sz.y - tsz.y) * 0.5))   # round H: the taller touch box never goes off the top
 		tasks_chip.size = tsz
 	# round E: the item Asa and you are saving for, under the status chip
 	if saving_chip != null:
@@ -1059,11 +1100,15 @@ func _place_toast() -> void:
 		ty = status_rect().end.y + 10.0
 	if tasks_chip != null and tasks_chip.visible:
 		ty = maxf(ty, tasks_chip.position.y + tasks_chip.size.y + 10.0)
-	if tip_panel != null and tip_panel.visible:
-		ty = maxf(ty, tip_panel.position.y + tip_panel.get_combined_minimum_size().y + 12.0)
 	if saving_chip != null and saving_chip.visible:
 		ty = maxf(ty, saving_chip.position.y + saving_chip.size.y + 10.0)
-	toast_label.position = Vector2(floor((l.view.x - sz.x) * 0.5), ty)
+	# round H UX 1: clear of the bubble, the badge, Asa, the guest bar and the HUD
+	var occ: Array = occupied_rects(true) if toast_label.visible else []
+	if tier_rect().has_area():
+		occ.append(tier_rect())
+	if tip_panel != null and tip_panel.visible:
+		occ.append(tip_panel.get_global_rect())
+	toast_label.position = place_clear(Vector2(floor((l.view.x - sz.x) * 0.5), ty), sz, occ, l.view, 8.0, 8.0).floor()
 	toast_label.size = sz
 
 ## Round E UX: a toast is at most 3 lines tall (and never over a fifth of the screen).
@@ -1221,7 +1266,7 @@ func set_fps(fps: int, draw_calls: int) -> void:
 		fps_label.visible = true
 
 func blocks(viewport_pos: Vector2) -> bool:
-	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, tasks_chip]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_help, btn_more_items, tasks_chip]:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	if dock != null and dock.is_visible_in_tree() and dock.get_global_rect().has_point(viewport_pos):
@@ -1263,6 +1308,8 @@ func _refresh_texts() -> void:
 	_render_tasks_chip()
 	btn_shop.text = _texts["shop"]
 	btn_inventory.text = _texts["inventory"]
+	btn_more_items.text = _texts["inventory"]
+	btn_help.text = _texts["help"]
 	btn_outfit.text = _texts["outfit"]
 	btn_coins.text = _texts["grant"]
 	btn_style.text = _texts["style"]
@@ -1470,6 +1517,65 @@ func set_gift_waiting(on: bool) -> void:
 
 ## Review r2: while a dialog, menu or bubble is up, toasts wait in a short queue (newest kept,
 ## at most 3) and show one after another once it closes.
+## Round H UX 6: the tier result (Tốt / Rất tốt / Hoàn hảo) has its own slot under the status
+## chip, so a toast never replaces it; the toast places itself clear of it.
+var tier_label: Label
+var _tier_t := 0.0
+var tier_texts: Array = []      # tests
+func show_tier_slot(text: String, seconds := 2.4) -> void:
+	if text == "":
+		return
+	if tier_label == null:
+		tier_label = _label(24)
+		tier_label.name = "TierSlot"
+		tier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tier_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tier_label.add_theme_constant_override("outline_size", 0)
+		tier_label.add_theme_color_override("font_color", Color(0.36, 0.22, 0.40))
+		var sb := toast_style()
+		sb.bg_color = Color(1.0, 0.93, 0.70, 0.96)
+		sb.border_color = Color(0.93, 0.62, 0.30, 0.9)
+		sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2.0))))
+		tier_label.add_theme_stylebox_override("normal", sb)
+		tier_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(tier_label)
+	tier_texts.append(text)
+	tier_label.text = "★ " + text
+	tier_label.visible = true
+	_tier_t = seconds
+	_place_tier()
+	if toast_label != null and toast_label.visible:
+		_place_toast()
+
+func hide_tier() -> void:
+	if tier_label != null:
+		tier_label.visible = false
+
+func tier_rect() -> Rect2:
+	if tier_label == null or not tier_label.is_visible_in_tree():
+		return Rect2()
+	return tier_label.get_global_rect()
+
+func _place_tier() -> void:
+	if tier_label == null or not tier_label.visible:
+		return
+	tier_label.reset_size()
+	var sz := tier_label.get_combined_minimum_size()
+	var view := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	var top := (status_rect().end.y if status_bar != null and status_bar.visible else 12.0) + ScreenLayout.dp(10.0)
+	var occ: Array = occupied_rects(true)
+	if tip_panel != null and tip_panel.visible:
+		occ.append(tip_panel.get_global_rect())
+	tier_label.size = sz
+	tier_label.position = place_clear(Vector2((view.x - sz.x) * 0.5, top), sz, occ, view, 8.0, 8.0).floor()
+
+func _tick_tier(delta: float) -> void:
+	if tier_label == null or not tier_label.visible:
+		return
+	_tier_t -= delta
+	if _tier_t <= 0.0:
+		tier_label.visible = false
+
 func toast(text: String, seconds := 2.4) -> void:
 	if text == "":
 		toast_label.visible = false
@@ -1669,6 +1775,14 @@ func _make_tip_panel() -> void:
 	col.add_child(tip_got)
 	root.add_child(tip_panel)
 
+## Round H UX 6: Khác… -> Hướng dẫn shows the step tips again.
+var tips_replayed := 0
+func replay_tips() -> void:
+	set_more_open(false)
+	tips_replayed += 1
+	_tip_i = 0
+	_show_tip()
+
 func tips_done() -> bool:
 	var cf := ConfigFile.new()
 	if cf.load("user://asahome_vc22.cfg") != OK:
@@ -1761,11 +1875,62 @@ func _tick_tip(delta: float) -> void:
 		return
 	_tip_pulse += delta
 	tip_target = tip_target_for(tip_key)
+	_place_tip()
 	tip_highlight.position = Vector2.ZERO
 	tip_highlight.size = root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
 	tip_highlight.queue_redraw()
 
-## The arrow starts on the tip panel's edge closest to the target and ends on the ring.
+## Round H UX 1: the tip sits next to what it explains (place_clear around the HUD, Asa, the
+## guest and the target's ring), below it when there is room, else above / beside.
+var _tip_placed_at := Vector2(-1e5, -1e5)
+var tip_places := 0                 # tests
+const TIP_ARROW_MAX_DP := 64.0
+func _place_tip(force := false) -> void:
+	if tip_panel == null or not tip_panel.visible:
+		return
+	var t := tip_target_for(tip_key)
+	if not t.has_area():
+		return
+	if not force and t.get_center().distance_to(_tip_placed_at) < ScreenLayout.dp(16.0):
+		return
+	_tip_placed_at = t.get_center()
+	tip_places += 1
+	tip_panel.reset_size()
+	var sz := tip_panel.get_combined_minimum_size().max(tip_panel.size)
+	var view := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	var ring := t.grow(ScreenLayout.dp(14.0))
+	var occ: Array = occupied_rects()
+	occ.append(ring)
+	var gap := ScreenLayout.dp(28.0)
+	var wants: Array = [
+		Vector2(t.get_center().x - sz.x * 0.5, ring.end.y + gap),
+		Vector2(t.get_center().x - sz.x * 0.5, ring.position.y - gap - sz.y),
+		Vector2(ring.end.x + gap, t.get_center().y - sz.y * 0.5),
+		Vector2(ring.position.x - gap - sz.x, t.get_center().y - sz.y * 0.5),
+	]
+	var best := Vector2.ZERO
+	var best_d := INF
+	for w in wants:
+		var p := place_clear(w, sz, occ, view, 10.0, 12.0)
+		var r := Rect2(p, sz)
+		var clear := true
+		for o in occ:
+			if (o as Rect2).has_area() and r.intersects(o as Rect2):
+				clear = false
+				break
+		var d := _rect_gap(r, ring) + (0.0 if clear else 1e5)
+		if d < best_d:
+			best_d = d
+			best = p
+	tip_panel.position = best.floor()
+
+static func _rect_gap(a: Rect2, b: Rect2) -> float:
+	var dx := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x))
+	var dy := maxf(0.0, maxf(b.position.y - a.end.y, a.position.y - b.end.y))
+	return Vector2(dx, dy).length()
+
+## The arrow starts on the tip panel's edge closest to the target and ends on the ring; round H
+## UX 1: a short arrow (at most 64 dp), starting at the panel.
 func tip_arrow() -> PackedVector2Array:
 	if not tip_target.has_area() or tip_panel == null:
 		return PackedVector2Array()
@@ -1778,12 +1943,27 @@ func tip_arrow() -> PackedVector2Array:
 	var to := Vector2(clampf(from.x, ring.position.x, ring.end.x), clampf(from.y, ring.position.y, ring.end.y))
 	if to.distance_to(from) < 8.0:
 		return PackedVector2Array()
+	var cap := ScreenLayout.dp(TIP_ARROW_MAX_DP)
+	if to.distance_to(from) > cap:
+		to = from + (to - from).normalized() * cap
 	return PackedVector2Array([from, to])
+
+## Round H UX 1: the dim scrim around the target's ring (four rects; the ring stays bright).
+const TIP_SCRIM := Color(0.10, 0.06, 0.14, 0.34)
+func tip_scrim_rects(view: Vector2) -> Array:
+	if not tip_target.has_area():
+		return []
+	var h := tip_target.grow(ScreenLayout.dp(8.0)).intersection(Rect2(Vector2.ZERO, view))
+	return [Rect2(0, 0, view.x, h.position.y), Rect2(0, h.end.y, view.x, view.y - h.end.y),
+		Rect2(0, h.position.y, h.position.x, h.size.y), Rect2(h.end.x, h.position.y, view.x - h.end.x, h.size.y)]
 
 func _draw_tip_highlight() -> void:
 	if not tip_target.has_area():
 		return
 	var pink := Color(0.93, 0.42, 0.58)
+	for s in tip_scrim_rects(tip_highlight.size):
+		if (s as Rect2).has_area():
+			tip_highlight.draw_rect(s, TIP_SCRIM)
 	var pulse := 0.0 if reduced_motion else (0.5 + 0.5 * sin(_tip_pulse * 4.0)) * ScreenLayout.dp(4.0)
 	var ring := tip_target.grow(ScreenLayout.dp(8.0) + pulse)
 	var sb := StyleBoxFlat.new()

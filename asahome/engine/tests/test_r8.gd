@@ -20,6 +20,7 @@ func run(t) -> void:
 	await _week(t, main)
 	main.queue_free()
 	await t.process_frame
+	await _ux_overlap(t)
 
 # ---------------------------------------------------------------- T1 life-only resync timeout
 func _life_timeout(t, main) -> void:
@@ -380,3 +381,100 @@ func _week(t, main) -> void:
 	t.check(not rh.recap_up() and not ls.is_empty() and not rh.recap_due(), "G6: closing keeps flags recap_<week> (once a week)")
 	t.check(rh.album_hints() == ["Tuần này bé mèo đang mê cá khô"], "G4: the album hints this week's favourite of seen guests")
 	t.check(rh.weekly_line().contains("2/3") and rh.weekly_line().contains("+25"), "G4: the weekly goal line (%s)" % rh.weekly_line())
+
+# ---------------------------------------------------------------- UX 1: tips, badges, tier slot, REAL pairwise overlap
+func _ov(t, main, what: String) -> void:
+	await t.process_frame
+	await t.process_frame
+	var bad: Array = UiOverlap.check(main)
+	t.check(bad.is_empty(), "UX1 pairwise: %s clear %s" % [what, str(bad)])
+
+func _ux_overlap(t) -> void:
+	var rootw: Window = t.root
+	var mode0 := rootw.content_scale_mode
+	var size0 := rootw.size
+	for sc in ["1.65", "1.83", "native"]:
+		if sc == "native":
+			ScreenLayout.forced_cpd = 1.65
+			rootw.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+			rootw.size = Vector2i(2400, 1080)
+		else:
+			ScreenLayout.forced_cpd = float(sc)
+			rootw.size = Vector2i(2400, 1080)   # a 20:9 phone, stretched like the r8 stills
+		var main = await _boot(t)
+		var hud: RoomHud = main.room_hud
+		var tag: String = " @" + str(sc)
+		main.apply_screen_layout()
+		await t.process_frame
+		var cf := ConfigFile.new()
+		cf.load("user://asahome_vc22.cfg")
+		cf.set_value("tips", "done", false)
+		cf.save("user://asahome_vc22.cfg")
+		hud.set_flag("tip_guest", false)
+		hud.maybe_show_tips()
+		var steps := 0
+		while hud.tip_panel.visible and steps < 8:
+			await t.process_frame
+			await t.process_frame
+			var ring := hud.tip_target.grow(ScreenLayout.dp(14.0))
+			var pr := hud.tip_panel.get_global_rect()
+			t.check(not pr.intersects(hud.tip_target), "UX1: tip %s does not cover its target%s" % [hud.tip_key, tag])
+			t.check(RoomHud._rect_gap(pr, ring) <= ScreenLayout.dp(120.0), "UX1: tip %s sits next to its target (%.0f px)%s" % [hud.tip_key, RoomHud._rect_gap(pr, ring), tag])
+			var a := hud.tip_arrow()
+			t.check(a.size() < 2 or a[0].distance_to(a[1]) <= ScreenLayout.dp(RoomHud.TIP_ARROW_MAX_DP) + 0.5, "UX1: short arrow%s" % tag)
+			t.check(hud.tip_scrim_rects(rootw.get_visible_rect().size).size() == 4, "UX1: dim scrim around the ring%s" % tag)
+			await _ov(t, main, "tip " + hud.tip_key + tag)
+			hud._on_tip_got()
+			steps += 1
+		# a guest with its bar, Asa speaking with a heart, a toast and a tier at once
+		var g = main.room_guests
+		main.home_life.life["treats"] = [{"kind": "cat", "hint": "x", "visits": 4, "moments": 2, "options": [{"id": "fish", "name": "cá khô"}, {"id": "millet", "name": "hạt kê"}]}]
+		g.arrive("cat")
+		g.phase = "stay"
+		g.pos = g._to
+		g._t = 0.0
+		g._stay = 60.0
+		main.room_round_f._tick_guest_bar()
+		var ctl = main.asa_controller()
+		ctl.speech.say("Bé mèo tới chơi rồi kìa, Asa vui ghê!", ctl.asa)
+		ctl.emote.pop("heart")
+		hud.toast("Đã cất vào túi đồ", 3.0)
+		main.room_r2.show_tier("great")
+		await t.process_frame
+		t.check(hud.tier_rect().has_area(), "UX6: the tier shows in its own slot while a bubble holds the toast back%s" % tag)
+		await _ov(t, main, "guest + bubble + badge + tier" + tag)
+		ctl.speech.clear()
+		hud._toast_queue.clear()
+		hud.toast("Đã cất vào túi đồ", 3.0)
+		ctl.emote.pop("heart")
+		await t.process_frame
+		t.check(hud.tier_rect().has_area() and hud.toast_rect().has_area(), "UX6: the tier keeps its slot when a toast shows%s" % tag)
+		t.check(not hud.tier_rect().intersects(hud.toast_rect()), "UX6: the toast never replaces / covers the tier%s" % tag)
+		var br: Rect2 = ctl.speech.bubble_rect()
+		t.check(not ctl.emote.badge_rect().intersects(br) and not ctl.emote.badge_rect().intersects(hud.toast_rect()), "UX1: the heart badge is out of the bubble and the toast (%s)%s" % [ctl.emote.side, tag])
+		await _ov(t, main, "guest + bubble + badge + toast + tier" + tag)
+		main.open_care_menu(true)
+		await _ov(t, main, "care menu" + tag)
+		var cm = main.care_menu
+		var ws: Array = []
+		for l in cm.row.get_children():
+			t.check(l.get_child_count() == cm.grid_cols, "UX6: even care grid row (%d of %d)%s" % [l.get_child_count(), cm.grid_cols, tag])
+			for b in l.get_children():
+				ws.append((b as Button).size)
+		t.check(ws.all(func(s): return s.is_equal_approx(ws[0])), "UX6: every care cell the same size%s" % tag)
+		cm.close()
+		hud.set_more_open(true)
+		await t.process_frame
+		t.check(hud.btn_help.is_visible_in_tree() and hud.btn_settings.is_visible_in_tree(), "UX6: Khác… holds Hướng dẫn and Cài đặt%s" % tag)
+		t.check(hud.btn_more_items.is_visible_in_tree() != hud.dock_expanded, "UX6: Kho đồ is in Khác… when the dock is collapsed%s" % tag)
+		await _ov(t, main, "Khác… panel" + tag)
+		hud.btn_help.pressed.emit()
+		await t.process_frame
+		t.check(hud.tip_panel.visible and hud.tips_replayed == 1 and not hud.more_open, "UX6: Hướng dẫn replays the tips%s" % tag)
+		while hud.tip_panel.visible:
+			hud._on_tip_got()
+		main.queue_free()
+		await t.process_frame
+	ScreenLayout.forced_cpd = 0.0
+	rootw.content_scale_mode = mode0
+	rootw.size = size0

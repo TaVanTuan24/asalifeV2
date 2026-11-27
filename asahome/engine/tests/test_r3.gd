@@ -321,7 +321,7 @@ func run(t) -> void:
 			icons += 1
 	t.check(ws.max() - ws.min() < 0.5, "care: even widths")
 	t.check(icons == main.care_menu.buttons.size(), "care: every choice has a drawn icon")
-	t.check(main.care_menu.row.get_child_count() == 2 and main.care_menu.row.get_child(1).get_child_count() == 2, "care: 3 + 2 rows, no empty cell")
+	t.check(main.care_menu.row.get_children().all(func(l): return l.get_child_count() == main.care_menu.grid_cols), "care: an even grid (round H), no empty cell")
 	main.care_menu.close()
 
 	main.queue_free()

@@ -240,6 +240,12 @@ func _draw() -> void:
 			_poly([Vector2(13, 12), Vector2(27, 12), Vector2(31, 21), Vector2(27, 30), Vector2(13, 30), Vector2(9, 21)], Color(0.95, 0.35, 0.3), w)
 			draw_line(Vector2(20, 5), Vector2(20, 12), OUTLINE, w, true)
 			draw_line(Vector2(20, 30), Vector2(20, 36), GOLD, 2.0, true)
+		"help":   # round H UX 6: Khác… -> Hướng dẫn
+			draw_circle(Vector2(20, 20), 14.0, Color(0.80, 0.90, 1.0))
+			draw_arc(Vector2(20, 20), 14.0, 0, TAU, 28, OUTLINE, w, true)
+			draw_arc(Vector2(20, 16), 5.0, PI * 1.05, TAU + PI * 0.35, 12, OUTLINE, w + 0.4, true)
+			draw_line(Vector2(21.5, 20.5), Vector2(20, 24), OUTLINE, w + 0.4, true)
+			draw_circle(Vector2(20, 28.5), 1.8, OUTLINE)
 		_:
 			for x in [11.0, 20.0, 29.0]:
 				draw_circle(Vector2(x, 20), 3.4, OUTLINE)

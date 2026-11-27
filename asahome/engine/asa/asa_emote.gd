@@ -96,28 +96,63 @@ func zoom() -> float:
 		return 1.0
 	return clampf(asa.get_global_transform_with_canvas().get_scale().x, 0.25, 3.0)
 
-## Where the emote badge is drawn (screen): beside the head, or at the bubble's corner.
+## Round H UX 1: f() -> [Rect2] rects the badge stays out of (toast, panels, guest bubbles).
+var avoid: Callable
+var side := "right"     # tests: right | left | above | bubble_right | bubble_left | bubble_above
+
+static func _box(base: Vector2, z: float) -> Rect2:
+	return Rect2(base + Vector2(-20.0, -46.0) * z, Vector2(40.0, 50.0) * z)
+
+## Where the emote badge is drawn (screen): beside the head, or at the bubble's corner. Round H
+## UX 1: the first spot clear of the bubble, the toast and open panels wins.
 func base_pos() -> Vector2:
 	var z := zoom() * 1.15
 	var bob := 0.0 if reduced_motion else sin(_t * 3.2) * 3.0
-	var base := anchor_screen() + Vector2(26.0 * z, -18.0 * z + bob)
+	var head := anchor_screen()
+	var cands: Array = []
+	var bub := Rect2()
 	if speech != null and speech.is_showing():
-		var r := speech.panel.get_global_rect()
-		base = Vector2(r.end.x + 6.0 * z, r.position.y + 34.0 * z + bob)
-	return base
+		bub = speech.panel.get_global_rect()
+		cands.append(["bubble_right", Vector2(bub.end.x + 26.0 * z, bub.position.y + 34.0 * z)])
+		cands.append(["bubble_left", Vector2(bub.position.x - 26.0 * z, bub.position.y + 34.0 * z)])
+		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 8.0 * z)])
+	cands.append(["right", head + Vector2(26.0 * z, -18.0 * z)])
+	cands.append(["left", head + Vector2(-26.0 * z, -18.0 * z)])
+	cands.append(["above", head + Vector2(0.0, -58.0 * z)])
+	var occ: Array = avoid.call() if avoid.is_valid() else []
+	if bub.has_area():
+		occ.append(bub)
+	var view := Vector2(1e6, 1e6)
+	if canvas != null and canvas.is_inside_tree():
+		view = canvas.get_viewport_rect().size
+	for c in cands:
+		var r := _box(c[1], z).grow(3.0 + absf(3.0 * z))
+		var bad: bool = r.position.x < 0 or r.position.y < 0 or r.end.x > view.x or r.end.y > view.y
+		for o in occ:
+			if bad:
+				break
+			if o is Rect2 and (o as Rect2).has_area() and r.intersects(o as Rect2):
+				bad = true
+		if not bad:
+			side = c[0]
+			return (c[1] as Vector2) + Vector2(0, bob)
+	side = "hidden"   # round H UX 1: no clear spot -> the badge waits instead of covering a panel
+	return (cands[0][1] as Vector2) + Vector2(0, bob)
 
 ## Round F UX: the badge's screen box (empty when nothing shows), for occupied_rects.
 func badge_rect() -> Rect2:
 	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
 		return Rect2()
-	var z := zoom() * 1.15
-	return Rect2(base_pos() + Vector2(-20.0, -46.0) * z, Vector2(40.0, 50.0) * z)
+	var b := base_pos()
+	return Rect2() if side == "hidden" else _box(b, zoom() * 1.15)
 
 func _draw_emote() -> void:
 	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
 		return
 	var z := zoom() * 1.15
 	var base := base_pos()
+	if side == "hidden":
+		return
 	match current:
 		"zzz":
 			for i in 3:
@@ -161,8 +196,9 @@ func _bubble(base: Vector2, z: float, fill := Color(1, 1, 1, 0.97)) -> void:
 	canvas.draw_circle(c, 19.0 * z, Color(INK.r, INK.g, INK.b, 0.55))
 	canvas.draw_circle(c, 17.0 * z, fill)
 	# tail dots toward Asa's head
-	canvas.draw_circle(base + Vector2(-12, 2) * z, 4.0 * z, fill)
-	canvas.draw_circle(base + Vector2(-19, 9) * z, 2.5 * z, fill)
+	var sx := -1.0 if side in ["left", "bubble_left"] else 1.0
+	canvas.draw_circle(base + Vector2(-12 * sx, 2) * z, 4.0 * z, fill)
+	canvas.draw_circle(base + Vector2(-19 * sx, 9) * z, 2.5 * z, fill)
 
 func _zee(p: Vector2, s: float, col: Color) -> void:
 	var pts := PackedVector2Array([p + Vector2(-s, -s), p + Vector2(s, -s), p + Vector2(-s, s), p + Vector2(s, s)])

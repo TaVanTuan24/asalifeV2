@@ -103,6 +103,9 @@ func open() -> bool:
 		return false
 	if main.room_companion != null and (main.room_companion.is_open() or main.room_companion.mood_is_bubble()):
 		return false
+	want_cols = COLUMNS
+	if main != null and main.room_hud != null:
+		main.room_hud.hide_tier()   # the menu is the next choice: the last result steps aside
 	_build()
 	panel.visible = true
 	_t = AUTO_CLOSE_S
@@ -191,22 +194,6 @@ func _build() -> void:
 		b.pressed.connect(choose.bind(kind))
 		buttons[kind] = b
 		order.append(kind)
-	# equal widths: every button as wide as the widest one; rows of 3 (5 = 3 + 2, centred)
-	var line: HBoxContainer = null
-	for i in order.size():
-		if i % COLUMNS == 0:
-			line = HBoxContainer.new()
-			line.name = "CareRow%d" % (i / COLUMNS)
-			line.alignment = BoxContainer.ALIGNMENT_CENTER
-			line.add_theme_constant_override("separation", 8)
-			row.add_child(line)
-		line.add_child(buttons[order[i]])
-	# measured in the tree (theme font), then every button gets the widest width
-	var bw := 0.0
-	for k in order:
-		bw = maxf(bw, (buttons[k] as Button).get_combined_minimum_size().x)
-	for k in order:
-		(buttons[k] as Button).custom_minimum_size.x = bw
 	# round G (art p8_v3): "Khen Asa", engine-only (no cooldown): she gets shy
 	var cb := Button.new()
 	cb.name = "Care_compliment"
@@ -217,7 +204,7 @@ func _build() -> void:
 	cic.name = "Icon"
 	cb.add_child(cic)
 	cb.resized.connect(func(): cic.position = Vector2(10, (cb.size.y - cic.size.y) * 0.5))
-	cb.custom_minimum_size = Vector2(maxf(bw, touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
+	cb.custom_minimum_size = Vector2(maxf(ScreenLayout.w(128.0), touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
 	cb.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 	for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
 		cb.add_theme_color_override(fc, RoomHud.INK)
@@ -231,18 +218,41 @@ func _build() -> void:
 		s3.content_margin_right = 10
 		cb.add_theme_stylebox_override(st, s3)
 	cb.pressed.connect(compliment)
-	var cl := HBoxContainer.new()
-	cl.name = "CareRowCompliment"
-	cl.alignment = BoxContainer.ALIGNMENT_CENTER
-	cl.add_child(cb)
-	# its own line under the grid (the care grid stays 3 + 2, even widths)
 	if compliment_row != null and is_instance_valid(compliment_row):
 		compliment_row.get_parent().remove_child(compliment_row)
 		compliment_row.queue_free()
-	compliment_row = cl
-	row.get_parent().add_child(cl)
+		compliment_row = null
 	compliment_btn = cb
+	# round H UX 6: an even grid: the care buttons + "Khen Asa" in rows of 3 (6 = 3 + 3), every
+	# cell as wide and as tall as the biggest one
+	var cells: Array = []
+	for k in order:
+		cells.append(buttons[k])
+	cells.append(cb)
+	var cols := want_cols if cells.size() % want_cols == 0 else (COLUMNS if cells.size() % COLUMNS == 0 else 2)
+	if cells.size() == 4:
+		cols = 2
+	var line: HBoxContainer = null
+	for i in cells.size():
+		if i % cols == 0:
+			line = HBoxContainer.new()
+			line.name = "CareRow%d" % (i / cols)
+			line.alignment = BoxContainer.ALIGNMENT_CENTER
+			line.add_theme_constant_override("separation", 8)
+			row.add_child(line)
+		line.add_child(cells[i])
+	var bw := 0.0
+	var bh := 0.0
+	for b in cells:
+		var m: Vector2 = (b as Button).get_combined_minimum_size()
+		bw = maxf(bw, m.x)
+		bh = maxf(bh, m.y)
+	for b in cells:
+		(b as Button).custom_minimum_size = Vector2(bw, bh)
+	grid_cols = cols
 
+var grid_cols := 3                 # tests
+var want_cols := 3                 # round H: 2 when 3 across cannot clear Asa / the guest
 var compliment_btn: Button = null
 var compliment_row: HBoxContainer = null
 func compliment() -> void:
@@ -372,7 +382,13 @@ func _place() -> void:
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
 	if hud != null:
+		var o0: int = hud.sheet_overlaps
 		pos = hud.place_panel(pos, sz, vs)
+		if hud.sheet_overlaps > o0 and want_cols > 2:
+			want_cols = 2
+			_build()
+			_place()
+			return
 	panel.position = pos.floor()
 	tail.visible = care_c.x >= 0.0 and care_c.y > pos.y + sz.y
 	tail.position = Vector2(clampf(care_c.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 2.0)

@@ -1184,7 +1184,7 @@ func show_tier(q: String) -> void:
 			ctl.emote.pop("note" if q == "good" else "heart")
 	_sparkle_asa(4 if q == "good" else 9)
 	if main != null and main.room_hud != null:
-		main.room_hud.toast(str(_t().get("tier_" + q, "")), 2.0)
+		main.room_hud.show_tier_slot(str(_t().get("tier_" + q, "")), 2.2)
 
 func show_perfect() -> void:
 	perfect_shows += 1
@@ -1196,7 +1196,7 @@ func show_perfect() -> void:
 			ctl.emote.pop("heart")
 	_sparkle_asa(14)
 	if main != null and main.room_hud != null:
-		main.room_hud.toast(_t().get("perfect", "Hoàn hảo! Asa vui lắm"), 2.4)
+		main.room_hud.show_tier_slot(_t().get("perfect", "Hoàn hảo! Asa vui lắm"), 2.4)
 
 func _finish_outcome(kind: String, r: Dictionary) -> void:
 	var moment := str(r.get("moment", "normal"))

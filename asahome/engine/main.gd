@@ -288,6 +288,8 @@ func _ready() -> void:
 			var f := focus_rects()
 			return f[0] if not f.is_empty() else Rect2()
 		asa_ctl.speech.hidden_by = bubbles_hidden
+	if asa_ctl != null and asa_ctl.get("emote") != null:
+		asa_ctl.emote.avoid = badge_avoid
 	room_traces = RoomTraces.new()
 	room_traces.name = "RoomTraces"
 	add_child(room_traces)
@@ -939,6 +941,8 @@ func modal_up() -> bool:
 		return true
 	if room_round_h != null and room_round_h.recap_up():
 		return true
+	if room_hud != null and room_hud.tip_panel != null and room_hud.tip_panel.visible:
+		return true   # round H UX 1: an onboarding tip (with its scrim) holds the bubbles back
 	if handshake_card != null and is_instance_valid(handshake_card) and handshake_card.is_visible_in_tree():
 		return true
 	if room_r2 != null and room_r2.is_checklist_open():
@@ -1004,6 +1008,20 @@ func pin_rects() -> Array:
 		var sp: Vector2 = room_decor_f.get_global_transform_with_canvas() * room_decor_f.waiting_star_point()
 		var r := ScreenLayout.dp(24.0)
 		out.append(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0))
+	return out
+
+## Round H UX 1: the emote / heart badge keeps out of the HUD, the toast, open panels and pins.
+func badge_avoid() -> Array:
+	if room_hud == null:
+		return []
+	var out: Array = room_hud.occupied_rects(false) + modal_rects() + pin_rects()
+	for r in [room_hud.toast_rect(), room_hud.tier_rect()]:
+		if (r as Rect2).has_area():
+			out.append(r)
+	if room_hud.tip_panel != null and room_hud.tip_panel.visible:
+		out.append(room_hud.tip_panel.get_global_rect())
+	if care_menu != null and care_menu.is_open():
+		out.append(care_menu.panel.get_global_rect())
 	return out
 
 func world_rects() -> Array:
