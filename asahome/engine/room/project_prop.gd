@@ -9,9 +9,27 @@ var project_id := ""
 var stage := 1
 var stages := 5
 
+## Round L game P2 4: the prop reads from stage 1 (drawn at READ_SCALE on a soft base) and sits at
+## the far END of its furniture (the last tile of the longer side), not at the seat where Asa sits
+## or works. A painted set drops in as ART_DIR/project_<id>_<stage>.png (bottom-centre anchored,
+## drawn at 1/ART_K so a 2x/3x painting keeps this size).
+const READ_SCALE := 1.5
+const ART_K := 2.0
 static func anchor_for(node) -> Vector2:
 	var h: float = node.surface_height() if node.has_method("surface_height") else 0.0
-	return Vector2(10.0, -maxf(h, 6.0) - 2.0)
+	var lift := -maxf(h, 6.0) - 2.0
+	var tr = node.get("tile_rect")
+	if tr is Rect2i and (tr as Rect2i).size != Vector2i.ZERO:
+		var r := Rect2(tr as Rect2i)
+		var o := Vector2(node.get("pos"))
+		var c := r.get_center()
+		# the end of the longer side (a 1x1 thing: just past its right corner)
+		var end := Vector2(r.end.x - 0.15, c.y) if r.size.x >= r.size.y else Vector2(c.x, r.end.y - 0.15)
+		if r.size.x <= 1.0 and r.size.y <= 1.0:
+			end = c + Vector2(0.62, 0.0)
+		# the node's origin is the top corner of its first tile (FurnitureNode: Iso.tile_top(pos))
+		return Iso.grid_to_local(end - o) + Vector2(0.0, lift)
+	return Vector2(22.0, lift)
 
 func art() -> Texture2D:
 	var p := ART_DIR + "project_%s_%d.png" % [project_id, stage]
@@ -20,8 +38,13 @@ func art() -> Texture2D:
 func _draw() -> void:
 	var t := art()
 	if t != null:
-		draw_texture(t, -Vector2(t.get_width() * 0.5, t.get_height()))
+		var sz := Vector2(t.get_size()) / ART_K
+		draw_texture_rect(t, Rect2(-Vector2(sz.x * 0.5, sz.y), sz), false)
 		return
+	# a soft base so even stage 1 reads against a busy sofa / desk
+	draw_set_transform(Vector2(0, 1), 0.0, Vector2(1.0, 0.36))
+	draw_circle(Vector2.ZERO, 11.0 * READ_SCALE, Color(0.36, 0.22, 0.3, 0.16))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 	var k := clampi(stage, 1, stages)
 	match project_id:
 		"scarf":
@@ -39,6 +62,11 @@ func _yarn(k: int) -> void:
 	draw_circle(Vector2(-6, -6), 6.0, Color(0.96, 0.62, 0.62))
 	draw_arc(Vector2(-6, -6), 6.0, 0.0, TAU, 18, INK, 1.2, true)
 	draw_arc(Vector2(-6, -6), 3.5, 0.6, 2.6, 8, Color(1, 0.85, 0.85), 1.0, true)
+	# stage 1 already has the needles and a first row (the project is started, not just a ball)
+	if k == 1:
+		draw_rect(Rect2(2, -10, 7, 3), Color(0.98, 0.72, 0.7))
+		draw_line(Vector2(0, -14), Vector2(10, -8), Color(0.75, 0.6, 0.45), 1.4)
+		draw_line(Vector2(11, -14), Vector2(1, -8), Color(0.75, 0.6, 0.45), 1.4)
 	if k >= 2:
 		var len := 4.0 + 5.0 * float(k - 1)
 		draw_rect(Rect2(2, -10, 7, len), Color(0.98, 0.72, 0.7))
@@ -51,6 +79,10 @@ func _plant(k: int) -> void:
 	# a pot, a sprout, leaves, a bud, a flower
 	draw_colored_polygon(PackedVector2Array([Vector2(-6, -8), Vector2(6, -8), Vector2(4, 0), Vector2(-4, 0)]), Color(0.84, 0.52, 0.4))
 	draw_line(Vector2(-6, -8), Vector2(6, -8), INK, 1.2)
+	draw_rect(Rect2(-5, -9, 10, 1.5), Color(0.45, 0.32, 0.25))   # soil
+	if k == 1:
+		draw_line(Vector2(0, -9), Vector2(0, -12), Color(0.38, 0.6, 0.32), 1.5)   # a seedling at once
+		draw_circle(Vector2(1.5, -12.5), 1.6, Color(0.45, 0.72, 0.4))
 	if k >= 2:
 		draw_line(Vector2(0, -8), Vector2(0, -8 - 3.0 * k), Color(0.38, 0.6, 0.32), 1.5)
 	if k >= 3:

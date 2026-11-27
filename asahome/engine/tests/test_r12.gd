@@ -17,6 +17,7 @@ func run(t) -> void:
 	await _play_visible(t, main)
 	await _tea_card(t, main)
 	await _status_strip(t, main)
+	await _project_prop(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -248,3 +249,23 @@ func _status_strip(t, main) -> void:
 	rj._process(91.0)
 	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: ...and leaves the moment the work ends (%s)" % hud.status_label.text)
 
+
+# ---------------------------------------------------------------- game P2 4: the project prop
+func _project_prop(t, main) -> void:
+	var rj = main.room_round_j
+	r11._life_with(main, {"project": r11._proj(1)})
+	await t.process_frame
+	rj.sync_project_prop()
+	var pp = rj.project_prop
+	if pp == null or not is_instance_valid(pp):
+		t.check(false, "P2 4: the prop is placed")
+		return
+	var node = pp.get_parent()
+	var r := Rect2(node.tile_rect)
+	var o := Vector2(node.pos)
+	var seat := Iso.grid_to_local(r.get_center() - o)
+	var d: float = absf(pp.position.x - seat.x)
+	t.check(d >= Iso.HALF_W * 0.75, "P2 4: the prop sits at the furniture's end, clear of the seat Asa uses (%.0f px from its centre)" % d)
+	var px: float = 23.0 * ProjectProp.READ_SCALE * (pp.get_global_transform_with_canvas().get_scale().x as float)
+	t.check(pp.stage == 1 and px >= 30.0, "P2 4: stage 1 reads (about %.0f screen px wide, a soft base, needles + first row)" % px)
+	t.check(pp.art() == null and ProjectProp.ART_DIR.begins_with("res://") and ProjectProp.ART_K >= 1.0, "P2 4: the painted-art hook (project_<id>_<stage>.png at 1/ART_K) stays")
