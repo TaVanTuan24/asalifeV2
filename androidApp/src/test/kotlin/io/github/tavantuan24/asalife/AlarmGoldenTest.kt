@@ -122,7 +122,7 @@ class AlarmGoldenTest {
     private fun showList(
         dark: Boolean,
         rows: List<AlarmRowUi> = listOf(
-            AlarmRowUi("a", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Hai 07:00, 15/6"),
+            AlarmRowUi("a", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Hai 07:00, 15/6", 31),
         ),
     ) {
         composeRule.activity.setContent {
@@ -134,7 +134,6 @@ class AlarmGoldenTest {
                             alarms = rows,
                             permissions = AlarmPermissionSnapshot(exactGranted = false, notificationsEnabled = true),
                         ),
-                        onBack = {},
                         onAdd = {},
                         onToggle = { _, _ -> },
                         onEdit = {},

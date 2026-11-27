@@ -46,7 +46,8 @@ private val dialBody = 400.dp
 @Composable
 internal fun TimeScreenScaffold(
     title: String,
-    onBack: () -> Unit,
+    /** Null drops the header: the screen sits under a tab that already names it. */
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     backTag: String = "time_back",
     actions: (@Composable ColumnScope.() -> Unit)?,
@@ -65,7 +66,7 @@ internal fun TimeScreenScaffold(
         val remaining = (maxHeight - action).coerceAtLeast(0.dp)
         val body = (maxHeight - header - action).coerceAtLeast(0.dp)
         val tight = body < Wp4Layout.phraseMinHeight
-        val constrained = headerPx > 0 && actionPx > 0 && body < dialBody
+        val constrained = (onBack == null || headerPx > 0) && actionPx > 0 && body < dialBody
         // Two pinned buttons on a short landscape window leave no slot for a control.
         // Width distinguishes that 640dp window from a portrait editor squeezed by the keyboard.
         val scrollTogether = constrained && maxWidth >= 600.dp && body < 40.dp
@@ -78,7 +79,7 @@ internal fun TimeScreenScaffold(
                     .verticalScroll(scroll)
                     .testTag("time_screen_scroll"),
             ) {
-                TimeScreenHeader(title, onBack, backTag, onHeight = { headerPx = it })
+                onBack?.let { TimeScreenHeader(title, it, backTag, onHeight = { headerPx = it }) }
                 Box(Modifier.fillMaxWidth().height(window)) {
                     content(PaddingValues())
                 }
@@ -97,7 +98,7 @@ internal fun TimeScreenScaffold(
                         .verticalScroll(scroll)
                         .testTag("time_screen_scroll"),
                 ) {
-                    TimeScreenHeader(title, onBack, backTag, onHeight = { headerPx = it })
+                    onBack?.let { TimeScreenHeader(title, it, backTag, onHeight = { headerPx = it }) }
                     Box(Modifier.fillMaxWidth().height(remaining)) {
                         content(PaddingValues())
                     }
@@ -107,13 +108,15 @@ internal fun TimeScreenScaffold(
         } else {
             Box(Modifier.fillMaxSize()) {
                 content(PaddingValues(top = header, bottom = action))
-                TimeScreenHeader(
-                    title,
-                    onBack,
-                    backTag,
-                    Modifier.align(Alignment.TopCenter),
-                    onHeight = { headerPx = it },
-                )
+                onBack?.let { back ->
+                    TimeScreenHeader(
+                        title,
+                        back,
+                        backTag,
+                        Modifier.align(Alignment.TopCenter),
+                        onHeight = { headerPx = it },
+                    )
+                }
                 actions?.let {
                     TimeScreenActions(
                         it,

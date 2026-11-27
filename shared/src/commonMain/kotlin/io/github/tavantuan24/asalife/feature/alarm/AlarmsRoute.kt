@@ -31,7 +31,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AlarmsRoute(
     container: AppContainer,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val alarms = container.alarmRepository
@@ -39,7 +38,6 @@ fun AlarmsRoute(
     if (alarms == null || reschedule == null) {
         AlarmsScreen(
             state = AlarmsUiState(loading = false, supported = false),
-            onBack = onBack,
             onAdd = {},
             onToggle = { _, _ -> },
             onEdit = {},
@@ -78,7 +76,6 @@ fun AlarmsRoute(
     when (state.page) {
         AlarmPage.LIST -> AlarmsScreen(
             state = state,
-            onBack = onBack,
             onAdd = viewModel::startCreate,
             onTrial = viewModel::startTrial,
             onToggle = viewModel::toggle,

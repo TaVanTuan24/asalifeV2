@@ -488,6 +488,7 @@ class AlarmsViewModel(
                     repeat = WeekdayMask.shortLabel(alarm.weekdays),
                     enabled = alarm.enabled,
                     nextTrigger = next?.let { formatNextTrigger(it, snapshot.zone) },
+                    weekdays = alarm.weekdays,
                 )
             },
         )
