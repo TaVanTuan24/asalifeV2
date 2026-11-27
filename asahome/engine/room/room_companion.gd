@@ -1222,7 +1222,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else MOOD_LATER_INK)
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = MOOD_CHIP_ON if m == cur else MOOD_CHIP
+			sb.bg_color = MOOD_CHIP_ON if (m == cur or st == "pressed") else MOOD_CHIP
 			sb.border_color = Color(0.78, 0.45, 0.58) if m == cur else Color(0.8, 0.62, 0.7)
 			sb.set_border_width_all(2 if m == cur else 1)
 			sb.set_corner_radius_all(22)
@@ -1230,6 +1230,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 			sb.content_margin_right = 12
 			b.add_theme_stylebox_override(st, sb)
 		if m == "later":
+			UiKit.style_secondary(b, 22)   # round F UX: outlined cream, plum text
 			b.pressed.connect(skip_mood)
 		else:
 			b.pressed.connect(set_mood.bind(m))
@@ -1600,17 +1601,7 @@ func _button(text: String, w: float) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(56))
 	b.add_theme_font_size_override("font_size", ScreenLayout.type(22))
-	b.add_theme_color_override("font_color", RoomHud.INK)
-	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.4))
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 0.86, 0.9) if st in ["normal", "hover"] else Color(0.94, 0.8, 0.86)
-		if st == "disabled":
-			sb.bg_color = Color(0.95, 0.93, 0.94)
-		sb.set_corner_radius_all(18)
-		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
-		sb.set_border_width_all(2)
-		b.add_theme_stylebox_override(st, sb)
+	UiKit.style_primary(b, 18)
 	b.pressed.connect(func():
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("click"))
@@ -1787,11 +1778,11 @@ func guest_row(lu: Dictionary, met: bool) -> VBoxContainer:
 		le.max_length = 16
 		le.text = str(lu.get("name", ""))
 		le.placeholder_text = "Đặt tên cho bé…" if not english else "Name this guest…"
-		le.custom_minimum_size = Vector2(ScreenLayout.w(260), ScreenLayout.touch(48))
-		le.add_theme_font_size_override("font_size", ScreenLayout.type(17))
+		le.custom_minimum_size = Vector2(ScreenLayout.w(260), ScreenLayout.touch(52))
+		UiKit.style_line_edit(le, 17)   # round F UX: cream + pink, plum text, pink focus, ✎
 		le.text_submitted.connect(func(txt): set_guest_name(k, txt))
 		le.focus_exited.connect(func(): set_guest_name(k, le.text))
-		row.add_child(le)
+		row.add_child(UiKit.captioned("Đặt tên" if not english else "Name", le))
 		v.add_child(row)
 	# round E: the mini-story of every milestone reached (3 lines each)
 	for st in lu.get("stories", []):
@@ -1906,29 +1897,35 @@ func _keepsake_info(id: String) -> Dictionary:
 	return {"id": id}
 
 ## Review r3 UX: keepsakes are Buttons; a tap opens a small detail popover (no id tooltip).
+const KEEPSAKE_VISUAL_DP := 35.0
+const KEEPSAKE_GAP_DP := 9.0
 func _keepsake_icon(id: String, got: bool) -> Control:
 	var c := Button.new()
 	c.name = "Keepsake_" + (id if id != "" else "empty")
 	c.flat = true
 	c.focus_mode = Control.FOCUS_NONE
-	var side := maxf(56.0, ScreenLayout.touch(48))
+	# round F UX: ~35 dp visual inside a 48 dp hit area (slots sit KEEPSAKE_GAP_DP apart)
+	var side := ScreenLayout.touch(48)
 	c.custom_minimum_size = Vector2(side, side)
 	c.disabled = id == ""
+	c.set_meta("visual", ScreenLayout.dp(KEEPSAKE_VISUAL_DP))
 	c.draw.connect(func():
 		var ctr := c.size * 0.5
+		var rad := ScreenLayout.dp(KEEPSAKE_VISUAL_DP) * 0.5
 		var col := Color(0.98, 0.78, 0.84) if got else Color(0.9, 0.88, 0.88)
-		c.draw_circle(ctr, 24, col)
-		c.draw_arc(ctr, 24, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), 2.0, true)
+		c.draw_circle(ctr, rad, col)
+		c.draw_arc(ctr, rad, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), 2.0, true)
 		if got:
 			# placeholder glyph (no new art): a small star
 			var pts := PackedVector2Array()
 			for i in 10:
-				var r := 12.0 if i % 2 == 0 else 5.0
+				var r := rad * (0.5 if i % 2 == 0 else 0.21)
 				var a := -PI / 2 + TAU * float(i) / 10.0
 				pts.append(ctr + Vector2(cos(a), sin(a)) * r)
 			c.draw_colored_polygon(pts, Color(1, 0.95, 0.7))
 		else:
-			c.draw_string(ThemeDB.fallback_font, ctr + Vector2(-6, 8), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MUTED))
+			var qs := int(rad * 1.1)
+			c.draw_string(ThemeDB.fallback_font, ctr + Vector2(-qs * 0.28, qs * 0.36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, qs, MUTED))
 	if id != "":
 		c.pressed.connect(func(): show_keepsake(id, got, c.get_global_rect()))
 	return c
@@ -2019,7 +2016,7 @@ func _render_collect() -> void:
 	var shelf: Array = life.get("shelf", [])
 	var srow := HBoxContainer.new()
 	srow.name = "Shelf"
-	srow.add_theme_constant_override("separation", 8)
+	srow.add_theme_constant_override("separation", int(ceilf(ScreenLayout.dp(KEEPSAKE_GAP_DP))))
 	for i in 6:
 		var id := str(shelf[i]) if i < shelf.size() else ""
 		srow.add_child(_keepsake_icon(id, id != ""))
@@ -2034,7 +2031,8 @@ func _render_collect() -> void:
 	var grid := GridContainer.new()
 	grid.name = "Keepsakes"
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("h_separation", int(ceilf(ScreenLayout.dp(KEEPSAKE_GAP_DP))) + 1)
+	grid.add_theme_constant_override("v_separation", int(ceilf(ScreenLayout.dp(KEEPSAKE_GAP_DP))))
 	for k in ks:
 		var has: bool = k.has("date")
 		var cell := HBoxContainer.new()

@@ -544,6 +544,8 @@ func _place_more_panel() -> void:
 
 func _process(delta: float) -> void:
 	_tick_toast(delta)
+	_tick_coins(delta)
+	_tick_pointer(delta)
 	if dock_expanded and not _edit_mode and not _style_open and not (tip_panel != null and tip_panel.visible):
 		_dock_idle_t += delta
 		if _dock_idle_t >= DOCK_COLLAPSE_S and not more_open:
@@ -632,7 +634,7 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 	var b := Button.new()
 	b.name = "Btn_" + key
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(w, 48)
+	b.custom_minimum_size = Vector2(w, ScreenLayout.touch(48))
 	b.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 	b.pressed.connect(func():
 		_click()
@@ -688,8 +690,14 @@ func _place_collapse_tab() -> void:
 ## Review r3 UX: every HUD piece that other panels (care menu, micro-moments, bubbles) must not
 ## cover: status chip, tasks chip, dock + its chevron tab, the Thêm panel and Sắp xếp.
 var arrange_button: Control = null   # main sets the editor's Sắp xếp toggle
-func occupied_rects() -> Array:
+## Round F UX: [world] adds the world-space overlays (speech bubble, emote badge, saving sign)
+## and Asa / the prop. The bubble itself asks with world=false so it does not avoid itself.
+func occupied_rects(world := true) -> Array:
 	var out: Array = []
+	if world and world_rects.is_valid():
+		for r in world_rects.call():
+			if r is Rect2 and (r as Rect2).has_area():
+				out.append(r)
 	if status_bar != null and status_bar.visible:
 		out.append(status_rect())
 	if tasks_chip != null and tasks_chip.visible:
@@ -705,7 +713,7 @@ func occupied_rects() -> Array:
 	if saving_chip != null and saving_chip.visible:
 		out.append(saving_chip.get_global_rect())
 	# round E UX: what a panel acts on (Asa, the prop she uses) is never covered
-	if focus_rects.is_valid():
+	if world and focus_rects.is_valid():
 		for r in focus_rects.call():
 			if r is Rect2 and (r as Rect2).has_area():
 				out.append(r)
@@ -713,6 +721,8 @@ func occupied_rects() -> Array:
 
 ## Round E UX: f() -> [Rect2] screen rects of Asa and the prop of the current moment (main).
 var focus_rects: Callable
+## Round F UX: f() -> [Rect2] world overlays: speech bubble, emote badge, saving sign (main).
+var world_rects: Callable
 
 ## Round E UX: place a panel clear of the HUD and of Asa / the prop. When nothing fits beside
 ## them it becomes a bottom sheet above the dock (centred), so the room stays visible above it.
@@ -889,6 +899,10 @@ func _layout_top() -> void:
 	_set_shown(status_label, status_label.text != "" and not _edit_mode)
 	_set_shown(affection_label, affection_label.text != "" and not _edit_mode)
 	_set_shown(coins_label, _coins >= 0)
+	# round F UX: the status text has a fixed width and truncates with "…", so the HUD never jumps
+	status_label.clip_text = true
+	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status_label.custom_minimum_size.x = status_text_w(x_max - x0)
 	_sync_separators()
 	status_bar.visible = _shown(coins_label) or _shown(status_label) or _shown(affection_label)
 	status_bar.reset_size()
@@ -984,9 +998,10 @@ func _layout_debug() -> void:
 	var y := l.bottom_y()
 	for b in [btn_coins, btn_outfit]:
 		if b != null and b.visible:
-			b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, 48.0)
+			var bh := ScreenLayout.touch(48)
+			b.custom_minimum_size = Vector2(ScreenLayout.LEFT_W, bh)
 			b.reset_size()
-			y -= 48.0
+			y -= bh
 			b.position = Vector2(l.left_column_x(), y)
 			y -= 6.0
 
@@ -1081,12 +1096,109 @@ func set_locale(locale: String) -> void:
 	_texts = EN if _english else VI
 	_refresh_texts()
 
+## Round F juice: a reward ticks the counter up (0.7 s) with a little pop; spending or the first
+## value set it at once. Reduced motion: no tick.
+const COIN_TICK_S := 0.7
+var reduced_motion := false
+var coin_shown := -1.0
+var _coin_from := 0.0
+var _coin_t := -1.0
+var coin_ticks := 0
 func set_coins(v: int) -> void:
+	var old := _coins
 	_coins = v
-	coins_label.text = _texts["coins"] % _group(v)
+	if old >= 0 and v > old and not reduced_motion and coins_label.is_inside_tree():
+		_coin_from = coin_shown if coin_shown >= 0.0 else float(old)
+		_coin_t = 0.0
+		coin_ticks += 1
+	else:
+		_coin_t = -1.0
+		coin_shown = float(v)
+		coins_label.text = _texts["coins"] % _group(v)
 	_set_shown(coins_label, v >= 0)
 	if _layout != null:
 		_layout_top()
+
+## Round F UX: "Có khách nhỏ ghé chơi" points at the guest: a bouncing marker over it when it is in
+## the free view, else an arrow on the edge of the free view pointing toward it (POINT_S seconds).
+const POINT_S := 4.0
+var pointer: Control
+var _point_fn: Callable
+var _point_t := 0.0
+var pointer_offscreen := false
+var pointer_at := Vector2.ZERO
+func point_at(fn: Callable, secs := POINT_S) -> void:
+	_point_fn = fn
+	_point_t = secs
+	if pointer == null:
+		pointer = Control.new()
+		pointer.name = "GuestPointer"
+		pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pointer.draw.connect(_draw_pointer)
+		root.add_child(pointer)
+	pointer.visible = true
+	_tick_pointer(0.0)
+
+func free_view() -> Rect2:
+	var view := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	var top := status_rect().end.y + 8.0 if status_bar != null and status_bar.visible else 8.0
+	var bot := dock_rect().position.y - 8.0 if dock != null and dock.is_visible_in_tree() else view.y - 8.0
+	return Rect2(Vector2(12.0, top), Vector2(view.x - 24.0, maxf(40.0, bot - top)))
+
+func _tick_pointer(delta: float) -> void:
+	if pointer == null or not pointer.visible:
+		return
+	_point_t -= delta
+	if _point_t <= 0.0 or not _point_fn.is_valid():
+		pointer.visible = false
+		return
+	var p = _point_fn.call()
+	if not (p is Vector2):
+		pointer.visible = false
+		return
+	var fv := free_view()
+	pointer_offscreen = not fv.grow(-24.0).has_point(p)
+	pointer_at = p
+	pointer.position = Vector2.ZERO
+	pointer.size = root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	pointer.queue_redraw()
+
+func _draw_pointer() -> void:
+	var fv := free_view().grow(-ScreenLayout.dp(22.0))
+	var r := ScreenLayout.dp(16.0)
+	var pink := Color(0.93, 0.42, 0.58)
+	var bob := 0.0 if reduced_motion else sin(Time.get_ticks_msec() / 160.0) * ScreenLayout.dp(4.0)
+	if not pointer_offscreen:
+		var c := pointer_at + Vector2(0, -ScreenLayout.dp(30.0) + bob)
+		pointer.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.6), c + Vector2(r * 0.7, -r * 0.6), c + Vector2(0, r * 0.5)]), pink)
+		return
+	var ctr := fv.get_center()
+	var d := (pointer_at - ctr)
+	if d.length() < 1.0:
+		return
+	var dir := d.normalized()
+	# where the ray from the centre leaves the free view
+	var tx := (fv.size.x * 0.5) / maxf(absf(dir.x), 0.001)
+	var ty := (fv.size.y * 0.5) / maxf(absf(dir.y), 0.001)
+	var at := ctr + dir * minf(tx, ty) + dir * bob
+	pointer.draw_circle(at, r * 1.25, Color(1, 0.97, 0.92, 0.95))
+	pointer.draw_arc(at, r * 1.25, 0, TAU, 32, pink, 2.0, true)
+	var n := Vector2(-dir.y, dir.x)
+	pointer.draw_colored_polygon(PackedVector2Array([at + dir * r * 0.8, at - dir * r * 0.5 + n * r * 0.6, at - dir * r * 0.5 - n * r * 0.6]), pink)
+
+func _tick_coins(delta: float) -> void:
+	if _coin_t < 0.0:
+		return
+	_coin_t += delta
+	var k := clampf(_coin_t / COIN_TICK_S, 0.0, 1.0)
+	coin_shown = lerpf(_coin_from, float(_coins), 1.0 - pow(1.0 - k, 3.0))
+	coins_label.text = _texts["coins"] % _group(int(round(coin_shown)))
+	coins_label.pivot_offset = coins_label.size * 0.5
+	coins_label.scale = Vector2.ONE * (1.0 + 0.18 * sin(k * PI))
+	if k >= 1.0:
+		_coin_t = -1.0
+		coins_label.scale = Vector2.ONE
+		coins_label.text = _texts["coins"] % _group(_coins)
 
 func set_fps(fps: int, draw_calls: int) -> void:
 	if debug_enabled():
@@ -1177,6 +1289,10 @@ func set_time_left(minutes: int, working := false) -> void:
 	if working and minutes > 0:
 		status_base = _texts["work_with"]
 	_render_status()
+
+## Round F UX: the fixed width of the status text (a share of the top row, never wider).
+func status_text_w(row_w: float) -> float:
+	return floorf(clampf(ScreenLayout.w(230.0), 80.0, maxf(80.0, row_w * 0.42)))
 
 func _render_status() -> void:
 	if status_label == null:
@@ -1523,7 +1639,7 @@ func _make_tip_panel() -> void:
 	tip_got.name = "GotIt"
 	tip_got.focus_mode = Control.FOCUS_NONE
 	tip_got.text = "Đã hiểu"
-	tip_got.custom_minimum_size = Vector2(140, 48)
+	tip_got.custom_minimum_size = Vector2(140, ScreenLayout.touch(48))
 	tip_got.add_theme_font_size_override("font_size", ScreenLayout.type(22))
 	tip_got.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed"]:

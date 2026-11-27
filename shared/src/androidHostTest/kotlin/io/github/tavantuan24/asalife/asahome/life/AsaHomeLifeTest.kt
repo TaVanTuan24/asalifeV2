@@ -56,13 +56,13 @@ class AsaHomeLifeTest {
             val a = e.life.tasksFor(e.userId, d).map { it.id }
             assertEquals(a, e.life.tasksFor(e.userId, d).map { it.id }, "stable for the day")
             assertEquals(3, a.size)
-            assertEquals("visit", a.first())
+            assertEquals("notice", a.first(), "round F: notice a trace / read Asa's note replaces Ghé nhà")
             assertEquals(3, a.toSet().size)
             assertTrue(a.all { id -> AsaHomeLifeContent.TASKS.any { it.id == id } })
             a.toSet()
         }
         assertTrue(sets.toSet().size >= 4, "tasks rotate across days (${sets.toSet().size} sets)")
-        assertEquals(12, AsaHomeLifeContent.TASKS.size)
+        assertEquals(13, AsaHomeLifeContent.TASKS.size)   // round F: + "notice"
     }
 
     @Test
@@ -127,9 +127,8 @@ class AsaHomeLifeTest {
             }
             fixture.epochMillis += day
         }
-        // Review round E: Mon-Fri 1 a day + Sat 2 = 7 reads finish the story on Saturday; the next story
-        // waits for Monday, so Sunday reads nothing new.
-        assertEquals(7, read, "1 chapter a weekday, 2 on Saturday, then wait for Monday")
+        // Review round F: 2 chapters every day and the next story starts right away: 14 reads = 2 stories.
+        assertEquals(14, read, "2 chapters every day, no wait for Monday")
         assertTrue(coins >= AsaHomeLifeContent.QUEST_REWARD)
         assertTrue(keepsakes.any { it.startsWith("quest_") })
         assertTrue(e.feature.dailyRewards!!.isGranted(AsaHomeLife.questKey(e.userId, week)))

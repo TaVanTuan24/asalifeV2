@@ -514,7 +514,22 @@ func leave() -> void:
 func _process(delta: float) -> void:
 	step(delta)
 
+## Round F juice: on arrival the guest squashes and settles (SETTLE_S), particles come from main.
+const SETTLE_S := 0.5
+var settle_t := -1.0
+var settles := 0
+func settle_scale() -> Vector2:
+	if settle_t < 0.0 or settle_t >= SETTLE_S:
+		return Vector2.ONE
+	var u := settle_t / SETTLE_S
+	var q := sin(u * PI * 2.5) * (1.0 - u) * 0.16
+	return Vector2(1.0 + q, 1.0 - q)
+
 func step(delta: float) -> void:
+	if settle_t >= 0.0:
+		settle_t += delta
+		if settle_t >= SETTLE_S:
+			settle_t = -1.0
 	if not reduced_motion:
 		_anim += delta   # review r4: reduced motion keeps the guest still
 	match phase:
@@ -542,6 +557,8 @@ func step(delta: float) -> void:
 				pos = _to
 				phase = "stay"
 				_t = 0.0
+				settle_t = 0.0 if not reduced_motion else -1.0   # round F juice: squash + settle
+				settles += 1
 				var first := mark_seen(kind)
 				if on_seen.is_valid():
 					on_seen.call(kind, HomeClock.date_string())
@@ -696,7 +713,11 @@ func _draw_sheet() -> bool:
 			f = GuestSheets.frame_at(st, _pet_anim)
 		else:
 			f = GuestSheets.frame_at(st, _anim)
+	var sc := settle_scale()
+	if sc != Vector2.ONE:
+		draw_set_transform(pos * (Vector2.ONE - sc), 0.0, sc)
 	gs.draw(self, st, f, pos + Vector2(0, -nap_lift), bool(sel["flip"]))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true
 
 ## Round E: facing letter. Walking: the dominant grid axis of the move; staying: toward the camera.

@@ -369,7 +369,7 @@ func run(t) -> void:
 	main.room_r2.open_checklist()
 	var clr: Rect2 = main.room_r2.checklist.get_global_rect()
 	var clash := false
-	for o in main.room_hud.occupied_rects():
+	for o in main.room_hud.occupied_rects(false):
 		if (o as Rect2).has_area() and clr.intersects(o as Rect2):
 			clash = true
 	t.check(not clash, "checklist: centred in the free band, clear of the chips, dock and chevron")

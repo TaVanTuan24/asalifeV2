@@ -68,8 +68,9 @@ class AsaHomeReviewR2Test {
         assertEquals("2026-W53", e.life.isoWeek(LocalDate(2026, 12, 31)))
         assertEquals("2026-W53", e.life.isoWeek(LocalDate(2027, 1, 3)))
         assertEquals("2027-W01", e.life.isoWeek(LocalDate(2027, 1, 4)))
-        assertEquals(1, e.life.chaptersPerDay(LocalDate(2026, 12, 3)))   // Thursday
-        assertEquals(1, e.life.chaptersPerDay(LocalDate(2026, 12, 4)))   // Friday
+        // Review round F: 2 chapters every day
+        assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 3)))   // Thursday
+        assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 4)))   // Friday
         assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 5)))   // Saturday
         assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 6)))   // Sunday
         assertEquals(LocalDate(2026, 12, 7), e.life.nextMonday(LocalDate(2026, 12, 5)))
@@ -77,35 +78,35 @@ class AsaHomeReviewR2Test {
         fixture.epochMillis = monday + 9 * hour
         val first = e.life.snapshot(e.userId)["quest"]!!.jsonObject["story"]!!.jsonPrimitive.content
         val perDay = mutableListOf<Int>()
-        repeat(7) {
+        repeat(4) {
             perDay += readAll(e)
             fixture.epochMillis += day
         }
-        assertEquals(listOf(1, 1, 1, 1, 1, 2, 0), perDay, "weekdays 1, Saturday 2 finishes, Sunday waits for Monday")
+        // 7 chapters at 2 a day: done on Thursday's first read, the second story opens the same day.
+        assertEquals(listOf(2, 2, 2, 2), perDay, "2 chapters every day; the next story starts right away")
         assertEquals(1, storyPays, "60 xu once")
         val q = e.life.snapshot(e.userId)["quest"]!!.jsonObject
         assertTrue(q["story"]!!.jsonPrimitive.content != first, "the next story is chosen once the first is finished")
-        assertEquals(0, q["read"]!!.jsonPrimitive.int)
-        assertEquals(1, readAll(e), "Monday: the next story opens")
-        // finish the second story in the next ISO week: paid again (new week key)
-        fixture.epochMillis += day
-        repeat(6) { readAll(e); fixture.epochMillis += day }
-        assertEquals(2, storyPays, "the second story, finished in a new ISO week, pays again")
+        assertEquals(1, q["read"]!!.jsonPrimitive.int, "the second story already has its first chapter")
+        assertFalse(e.feature.dailyRewards!!.isGranted(AsaHomeLife.questKey2(e.userId, "2026-W49")))
+        repeat(3) { readAll(e); fixture.epochMillis += day }   // Fri..Sun: the second story ends Sunday (same week)
+        assertTrue(e.feature.dailyRewards!!.isGranted(AsaHomeLife.questKey2(e.userId, "2026-W49")), "a second story in a week pays the half reward")
         val q2 = e.life.snapshot(e.userId)["quest"]!!.jsonObject
-        // review r3: eight stories now, so the third one starts (the cycle test lives in AsaHomeReviewR3Test)
         assertEquals(AsaHomeLifeContent.STORIES[2].id, q2["story"]!!.jsonPrimitive.content, "the next unfinished story starts")
         assertEquals(0, q2["cycle"]!!.jsonPrimitive.int)
+        assertEquals(AsaHomeLifeRoundF.SECOND_STORY_REWARD.toInt(), q2["secondReward"]!!.jsonPrimitive.int)
     }
 
     @Test
     fun story_onePerWeek_nextWaitsForMonday_rereadOpen() = runBlocking<Unit> {
         val e = env()
         fixture.epochMillis = monday + 9 * hour
-        repeat(6) { readAll(e); fixture.epochMillis += day }   // Mon..Sat: 5 + 2 = 7, finished Saturday
+        repeat(3) { readAll(e); fixture.epochMillis += day }   // Mon..Wed: 6 chapters
+        assertEquals(0, storyPays)
+        assertEquals(2, readAll(e), "Thursday: the last chapter, then the next story opens at once (round F)")
         assertEquals(1, storyPays)
         val q = e.life.snapshot(e.userId)["quest"]!!.jsonObject
-        assertEquals("2026-12-07", q["nextRelease"]!!.jsonPrimitive.content, "the snapshot says when the next story opens")
-        assertEquals(0, readAll(e), "Sunday: nothing new to read")
+        assertNull(q["nextRelease"], "no wait for Monday")
         assertTrue(e.life.snapshot(e.userId).toString().contains(AsaHomeLifeContent.STORIES[0].id), "the finished story stays for rereading")
     }
 

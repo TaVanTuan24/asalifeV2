@@ -16,7 +16,12 @@ const MICRO_MAX_S := 5.0
 const MICRO_MIN_S := 3.0
 const POUR_S := 1.6
 const BEAT_S := 0.6
-const BEAT_WINDOW := 0.2
+const BEAT_WINDOW := 0.05         # round F GAME: +-0.05 s = a 0.1 s window; a miss resets the count
+const TEA_LINE := 0.78             # round F GAME: stop pouring at the line on the cup
+const TEA_TOL := 0.07
+const TEA_MIN_POUR := 0.15
+const HUG_ZOOM := 1.3              # round F art: closer camera while Asa hugs (hides the teddy swap)
+const REVEAL_S := 0.6
 const STIR_HITS := 4
 const PROPOSE_FIRST_S := 45.0
 const PROPOSE_GAP_S := 150.0
@@ -175,20 +180,11 @@ func _button(text: String, w := 0.0, on := true) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(52))
 	b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
-	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(k, RoomHud.INK if on else Color(RoomHud.INK, 0.75))
-	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.75))
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 0.86, 0.9) if on and st != "disabled" else Color(0.95, 0.93, 0.94)
-		if st == "pressed":
-			sb.bg_color = Color(0.96, 0.76, 0.84)
-		sb.set_corner_radius_all(20)
-		sb.border_color = Color(0.9, 0.62, 0.72)
-		sb.set_border_width_all(2)
-		sb.content_margin_left = 14
-		sb.content_margin_right = 14
-		b.add_theme_stylebox_override(st, sb)
+	# round F UX: secondary ("Để sau", "Thôi") is outlined cream with plum text; grey = disabled only
+	if on:
+		UiKit.style_primary(b)
+	else:
+		UiKit.style_secondary(b)
 	b.pressed.connect(func():
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("click"))
@@ -401,6 +397,8 @@ func start_care(kind: String, r: Dictionary) -> void:
 	micro_hits = 0
 	micro_choice = -1
 	micro_holding = false
+	tea_stopped = false
+	reveal_t = -1.0
 	_beat_t = 0.0
 	_build_micro()
 	micro.visible = true
@@ -427,6 +425,7 @@ func cancel_micro() -> void:
 	var k := micro_kind
 	micro_kind = ""
 	micro_waiting = false
+	hug_camera(false)
 	var ctl = _ctl()
 	if ctl != null and ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.POSE:
 		ctl.asa.stop()
@@ -440,8 +439,18 @@ func micro_quality() -> String:
 			return "perfect" if micro_choice >= 0 else "ok"
 		"cook":
 			return "perfect" if micro_hits >= STIR_HITS else "ok"
+		"tea":
+			return "perfect" if tea_result() == "line" else "ok"
 		_:
 			return "perfect" if micro_progress >= 0.999 else "ok"
+
+## Round F GAME: where the pour stopped: "line" (at the line), "under", or "over" (spilled).
+func tea_result() -> String:
+	if micro_progress > TEA_LINE + TEA_TOL:
+		return "over"
+	if micro_progress >= TEA_LINE - TEA_TOL:
+		return "line"
+	return "under"
 
 func _progress_text() -> String:
 	var t := _t()
@@ -459,6 +468,13 @@ func _progress_text() -> String:
 
 func micro_active() -> bool:
 	return micro != null and micro.visible
+
+## Round F UX: a choice panel (pick a book, a talk reply, a proposal) is open -> world bubbles hide,
+## so the question shows once, in the panel.
+func choice_open() -> bool:
+	if micro_active() and micro_kind in ["read", "sit"]:
+		return true
+	return proposal != null and is_instance_valid(proposal) and proposal.visible
 
 func _build_micro() -> void:
 	for c in micro_box.get_children():
@@ -487,9 +503,6 @@ func _build_micro() -> void:
 			rrow.add_child(rb)
 		micro_box.add_child(rrow)
 		micro_box.move_child(micro_box.get_node("MicroFooter"), -1)
-		var ctl0 = _ctl()
-		if ctl0 != null and ctl0.speech != null and ctl0.asa != null:
-			ctl0.speech.say(str(tk.get("ask", "")), ctl0.asa)
 		return
 	if micro_kind == "sit":
 		# review r4: three talk topics, Asa answers from her existing line pools
@@ -577,8 +590,13 @@ func _on_gauge_input(ev: InputEvent) -> void:
 ## Tea: hold to pour (POUR_S of holding fills the cup).
 func hold(on: bool) -> void:
 	micro_holding = on
+	if not on and micro_kind == "tea" and micro_progress >= TEA_MIN_POUR:
+		tea_stopped = true
 
-## Cook: a tap close to the beat counts.
+var tea_stopped := false
+var stir_misses := 0
+
+## Cook: a tap within BEAT_WINDOW of the beat counts; a miss starts the count over.
 func stir_tap() -> bool:
 	var phase := fmod(_beat_t, BEAT_S)
 	var near := minf(phase, BEAT_S - phase) <= BEAT_WINDOW
@@ -587,6 +605,9 @@ func stir_tap() -> bool:
 		_beat_flash = 0.25
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("pop")
+	else:
+		stir_misses += 1
+		micro_hits = 0
 	if gauge != null:
 		gauge.queue_redraw()
 	return near
@@ -595,6 +616,9 @@ func stir_tap() -> bool:
 func pick_book(i: int) -> void:
 	micro_choice = i
 	micro_progress = 1.0
+	last_book = i   # round F GAME: Kotlin keeps it (prefs "read_book"); later lines refer to it
+
+var last_book := -1
 
 ## Review r4: sit: one of three talk topics; Asa answers from an existing pool (hobby, the hour,
 ## the weather) right away.
@@ -671,13 +695,29 @@ func _draw_gauge() -> void:
 		for p in pts:
 			filled.append(Vector2(p.x, maxf(p.y, fill_y)))
 		gauge.draw_colored_polygon(filled, Color(0.93, 0.42, 0.56))
+		# round F juice: a reveal when the ring completes (expanding ring + rays)
+		if reveal_t >= 0.0:
+			var u := clampf(reveal_t / REVEAL_S, 0.0, 1.0)
+			gauge.draw_arc(c, r * (1.0 + 0.35 * u), 0, TAU, 48, Color(1.0, 0.84, 0.4, 1.0 - u), 6.0 * (1.0 - u) + 1.0, true)
+			for i in 8:
+				var a := TAU * float(i) / 8.0 + 0.2
+				gauge.draw_line(c + Vector2.from_angle(a) * r * (0.7 + 0.4 * u), c + Vector2.from_angle(a) * r * (0.9 + 0.5 * u), Color(1, 0.9, 0.55, 1.0 - u), 3.0, true)
 		return
 	if micro_kind == "tea":
 		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.72, 0.46, 0.26), 8.0, true)
 		# cup (code-drawn)
 		var cup := Rect2(c + Vector2(-r * 0.32, -r * 0.1), Vector2(r * 0.64, r * 0.5))
 		gauge.draw_rect(cup, Color(1, 1, 1))
-		gauge.draw_rect(Rect2(cup.position + Vector2(0, cup.size.y * (1.0 - micro_progress)), Vector2(cup.size.x, cup.size.y * micro_progress)), Color(0.78, 0.52, 0.3))
+		var fill := minf(micro_progress, 1.0)
+		gauge.draw_rect(Rect2(cup.position + Vector2(0, cup.size.y * (1.0 - fill)), Vector2(cup.size.x, cup.size.y * fill)), Color(0.78, 0.52, 0.3))
+		# round F GAME: the line to stop at (dashed pink), and a spill when it went over
+		var ly := cup.position.y + cup.size.y * (1.0 - TEA_LINE)
+		var x := cup.position.x - 4.0
+		while x < cup.end.x + 4.0:
+			gauge.draw_line(Vector2(x, ly), Vector2(minf(x + 5.0, cup.end.x + 4.0), ly), Color(0.93, 0.36, 0.52), 2.0)
+			x += 8.0
+		if micro_progress > TEA_LINE + TEA_TOL:
+			gauge.draw_circle(Vector2(cup.end.x + 2.0, cup.end.y + 4.0), 4.0, Color(0.78, 0.52, 0.3, 0.8))
 		gauge.draw_arc(cup.position + Vector2(cup.size.x + 4.0, cup.size.y * 0.4), r * 0.14, -PI / 2.0, PI / 2.0, 12, Color(1, 1, 1), 3.0)
 	else:
 		var beat := 1.0 - fmod(_beat_t, BEAT_S) / BEAT_S
@@ -699,10 +739,20 @@ func tick_micro(delta: float) -> void:
 	micro_t += delta
 	_beat_t += delta
 	_beat_flash = maxf(0.0, _beat_flash - delta)
+	if reveal_t >= 0.0:
+		reveal_t += delta
+		if reveal_t >= REVEAL_S:
+			reveal_t = -1.0
 	if micro_kind == "tea" and micro_holding:
-		micro_progress = minf(1.0, micro_progress + delta / POUR_S)
+		micro_progress = minf(1.12, micro_progress + delta / POUR_S)
+		if micro_progress >= 1.12:
+			tea_stopped = true   # kept pouring: it spills over
 	elif micro_kind == "teddy" and micro_holding and hugging_now():
+		hug_camera(true)
+		var was := micro_progress
 		micro_progress = minf(1.0, micro_progress + delta / HUG_S)
+		if was < 1.0 and micro_progress >= 1.0:
+			hug_complete()
 	elif micro_kind == "cook":
 		micro_progress = float(micro_hits) / float(STIR_HITS)
 	if gauge != null:
@@ -710,6 +760,8 @@ func tick_micro(delta: float) -> void:
 	if micro_progress_label != null and is_instance_valid(micro_progress_label):
 		micro_progress_label.text = _progress_text()
 	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind in ["read", "sit"] else MICRO_MIN_S)
+	if micro_kind == "tea":
+		complete = tea_stopped
 	if complete or micro_t >= MICRO_MAX_S:
 		finish_micro()
 	else:
@@ -717,6 +769,60 @@ func tick_micro(delta: float) -> void:
 
 ## Round E UX: the heart fills only while Asa really holds the teddy (not while she walks to it).
 ## Without the hug clip (tests, old art) it fills as before.
+var tea_overfills := 0
+var reveal_t := -1.0
+var hug_reveals := 0
+var hug_cam_on := false
+var _hug_cam_prev := 0.0
+
+## Round F art: the held teddy is part of Asa's hug strip and cannot be rescaled to the prop, so
+## the camera moves closer (HUG_ZOOM) while she hugs, centred on her; it eases back after.
+func hug_camera(on: bool) -> void:
+	if main == null or main.camera == null or on == hug_cam_on:
+		return
+	var cam = main.camera
+	var ctl = _ctl()
+	if on:
+		if ctl == null or ctl.asa == null:
+			return
+		hug_cam_on = true
+		_hug_cam_prev = cam.target_zoom
+		var at: Vector2 = ctl.asa.get_global_transform_with_canvas() * (ctl.asa.head_point() * 0.5)
+		cam.set_zoom_target(_hug_cam_prev * HUG_ZOOM, at)
+	else:
+		hug_cam_on = false
+		if _hug_cam_prev > 0.0:
+			cam.set_zoom_target(_hug_cam_prev)
+
+## Round F juice: the hug ring completes: a reveal on the ring, sparkles, Asa squashes and settles.
+func hug_complete() -> void:
+	hug_reveals += 1
+	reveal_t = 0.0
+	if main != null and main.room_juice != null and gauge != null and is_instance_valid(gauge):
+		main.room_juice.sparkles(gauge.get_global_rect().get_center(), 14)
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("pop")
+	_sparkle_asa(8)
+	var ctl = _ctl()
+	if ctl != null and ctl.asa != null and not (main != null and main.reduced_motion):
+		if ctl.asa.has_method("squash"):
+			ctl.asa.squash()
+		else:
+			squash(ctl.asa)
+
+## A squash-and-settle on a node (keeps its own scale).
+static func squash(n: Node2D) -> void:
+	if n == null or not n.is_inside_tree():
+		return
+	var base := n.scale
+	if n.has_meta("squash_base"):
+		base = n.get_meta("squash_base")
+	n.set_meta("squash_base", base)
+	var tw := n.create_tween()
+	tw.tween_property(n, "scale", base * Vector2(1.1, 0.9), 0.08).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", base * Vector2(0.96, 1.05), 0.12)
+	tw.tween_property(n, "scale", base, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func hugging_now() -> bool:
 	var ctl = _ctl()
 	if ctl == null or ctl.asa == null or not ctl.asa.has_own_clip("teddy"):
@@ -731,6 +837,12 @@ func finish_micro() -> void:
 		return
 	micro.visible = false
 	var k := micro_kind
+	hug_camera(false)
+	if k == "tea" and tea_result() == "over":
+		tea_overfills += 1
+		var c0 = _ctl()
+		if c0 != null:
+			c0.say_pool("tea_overfill")   # round F GAME: a funny line instead of "perfect"
 	if micro_waiting:
 		# review r3: now ask Kotlin, with how the moment went and which book
 		var q := micro_quality()
@@ -1098,21 +1210,72 @@ func sync_saving_note(sv: Dictionary) -> void:
 		saving_note.draw.connect(_draw_saving_note)
 		main.room.add_child(saving_note)
 	saving_note.set_meta("name", str(sv.get("name", "")))
-	saving_note.position = Iso.grid_to_local(Vector2(0.0, 1.4)) + Vector2(0, -118)
+	saving_note.position = Iso.grid_to_local(Vector2(0.0, 1.4)) + Vector2(0, SIGN_LIFTS[0])
+	place_saving_sign()
 	saving_note.queue_redraw()
+
+## Round F UX: the sign is an icon (heart over a sofa glyph), no text. It sits on the left wall
+## and steps down the wall when its screen box would enter the HUD safe band (status / chips).
+const SIGN_R := 15.0
+const SIGN_LIFTS := [-118.0, -96.0, -76.0, -58.0]
+var sign_moves := 0
+func saving_sign_rect() -> Rect2:
+	if saving_note == null or not is_instance_valid(saving_note) or not saving_note.is_visible_in_tree():
+		return Rect2()
+	var xf := saving_note.get_global_transform_with_canvas()
+	var a := xf * Vector2(-SIGN_R - 2, -SIGN_R - 2)
+	var b := xf * Vector2(SIGN_R + 2, SIGN_R + 2)
+	return Rect2(a, b - a).abs()
+
+func hud_band() -> Array:
+	var out: Array = []
+	if main == null or main.room_hud == null:
+		return out
+	var view: Vector2 = main.get_viewport().get_visible_rect().size
+	out.append(Rect2(0, 0, view.x, main.speech_top()))
+	out.append_array(main.room_hud.occupied_rects(false))
+	return out
+
+func place_saving_sign() -> void:
+	if saving_note == null or not is_instance_valid(saving_note):
+		return
+	var base := Iso.grid_to_local(Vector2(0.0, 1.4))
+	var band := hud_band()
+	for lift in SIGN_LIFTS:
+		var p: Vector2 = base + Vector2(0, lift)
+		if saving_note.position != p:
+			saving_note.position = p
+		var r := saving_sign_rect()
+		var clear := true
+		for h in band:
+			if (h as Rect2).has_area() and r.intersects(h as Rect2):
+				clear = false
+				break
+		if clear:
+			saving_note.visible = true
+			return
+	sign_moves += 1
+	saving_note.visible = false   # nowhere clear on the wall at this framing: hide rather than collide
 
 func _draw_saving_note() -> void:
 	var n := saving_note
-	var f := ThemeDB.fallback_font
-	var nm := str(n.get_meta("name", ""))
-	var w := clampf(f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0, 44.0, 96.0)
-	n.draw_set_transform(Vector2.ZERO, 0.46, Vector2(1, 1))   # along the left wall
-	n.draw_rect(Rect2(Vector2(-w * 0.5, -18), Vector2(w, 34)), Color(1, 0.96, 0.78))
-	n.draw_rect(Rect2(Vector2(-w * 0.5, -18), Vector2(w, 34)), Color(0.85, 0.7, 0.5), false, 1.0)
-	n.draw_circle(Vector2(0, -18), 2.5, Color(0.93, 0.42, 0.56))
-	n.draw_string(f, Vector2(-w * 0.5 + 5, -4), "♡ để dành", HORIZONTAL_ALIGNMENT_LEFT, w - 8, 9, Color(0.55, 0.28, 0.42))
-	n.draw_string(f, Vector2(-w * 0.5 + 5, 10), nm, HORIZONTAL_ALIGNMENT_LEFT, w - 8, 11, Color(0.3, 0.2, 0.36))
-	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var r := SIGN_R
+	n.draw_circle(Vector2.ZERO, r + 2.0, Color(0.93, 0.42, 0.56, 0.9))
+	n.draw_circle(Vector2.ZERO, r, Color(1.0, 0.96, 0.86))
+	# sofa glyph
+	var ink := Color(0.45, 0.28, 0.48)
+	n.draw_rect(Rect2(Vector2(-8, 1), Vector2(16, 5)), ink)          # seat
+	n.draw_rect(Rect2(Vector2(-7, -3), Vector2(14, 4)), ink)         # back
+	n.draw_rect(Rect2(Vector2(-10, -1), Vector2(3, 7)), ink)         # arms
+	n.draw_rect(Rect2(Vector2(7, -1), Vector2(3, 7)), ink)
+	n.draw_rect(Rect2(Vector2(-8, 6), Vector2(2, 2)), ink)           # feet
+	n.draw_rect(Rect2(Vector2(6, 6), Vector2(2, 2)), ink)
+	# heart above
+	var hc := Vector2(0, -8)
+	var pink := Color(0.93, 0.36, 0.52)
+	n.draw_circle(hc + Vector2(-2.2, 0), 2.6, pink)
+	n.draw_circle(hc + Vector2(2.2, 0), 2.6, pink)
+	n.draw_colored_polygon(PackedVector2Array([hc + Vector2(-4.6, 0.8), hc + Vector2(4.6, 0.8), hc + Vector2(0, 5.4)]), pink)
 
 # ---------------------------------------------------------------- round E: Asa and a guest
 
@@ -1412,5 +1575,6 @@ func _process(delta: float) -> void:
 	tick_proposals(delta)
 	_tick_once(delta)
 	_tick_moment(delta)
+	place_saving_sign()
 	if gift_node != null and is_instance_valid(gift_node):
 		gift_node.queue_redraw()

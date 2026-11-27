@@ -175,7 +175,7 @@ func _ready() -> void:
 	var filt_scroll := ScrollContainer.new()
 	filt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	filt_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	filt_scroll.custom_minimum_size = Vector2(0, 48)
+	filt_scroll.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
 	col.add_child(filt_scroll)
 	filter_bar = HBoxContainer.new()
 	filter_bar.name = "Filters"
@@ -520,7 +520,7 @@ func _item_row(it: Dictionary) -> Control:
 	info.add_child(meta)
 	if _mode == "inventory":
 		var place := _chip(_texts["place"], false)
-		place.custom_minimum_size = Vector2(88, 48)
+		place.custom_minimum_size = Vector2(maxf(88, ScreenLayout.touch(48)), ScreenLayout.touch(48))
 		place.disabled = stored <= 0
 		if stored <= 0:
 			place.modulate = Color(1, 1, 1, 0.55)
@@ -529,7 +529,7 @@ func _item_row(it: Dictionary) -> Control:
 		h.add_child(place)
 	elif unlocked:
 		var buy := _chip(_texts["buy"], false)
-		buy.custom_minimum_size = Vector2(88, 48)
+		buy.custom_minimum_size = Vector2(maxf(88, ScreenLayout.touch(48)), ScreenLayout.touch(48))
 		if not afford:
 			buy.modulate = Color(1, 1, 1, 0.7)
 		var fid := str(it.get("furnitureId", ""))
@@ -539,7 +539,7 @@ func _item_row(it: Dictionary) -> Control:
 			var sv := _chip("♡ Để dành" if fid != saving_id else "♥ Đang dành", fid == saving_id)
 			sv.name = "Save_" + fid
 			sv.tooltip_text = "Cùng để dành"
-			sv.custom_minimum_size = Vector2(0, 48)
+			sv.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
 			sv.add_theme_font_size_override("font_size", ScreenLayout.font(16))
 			var nm := str(it.get("name", fid))
 			var pr := int(it.get("price", 0))
@@ -554,7 +554,7 @@ func _chip(text: String, selected: bool) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 48)
+	b.custom_minimum_size = Vector2(ScreenLayout.touch(48), ScreenLayout.touch(48))
 	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()

@@ -129,6 +129,14 @@ func hearts(at: Vector2, count := 7) -> void:
 		particles.append({"p": at + Vector2(randf_range(-10, 10), 0), "v": Vector2.from_angle(ang) * randf_range(60, 120), "life": 0.0,
 			"max": randf_range(0.7, 1.0), "kind": "heart", "col": Color(0.95, 0.45, 0.58) if i % 2 == 0 else Color(1.0, 0.68, 0.76), "size": randf_range(7, 11)})  # review r2: 14-22 px
 
+## Round F juice: a sparkle burst at a screen point (guest arrival, hug complete).
+var sparkle_bursts := 0
+func sparkles(at: Vector2, n := 12, z := 1.0) -> void:
+	if reduced_motion:
+		return
+	sparkle_bursts += 1
+	_burst(at, z, n, "sparkle")
+
 func _burst(at: Vector2, z: float, n: int, kind: String) -> void:
 	for i in n:
 		var ang := TAU * i / n + randf_range(-0.2, 0.2)

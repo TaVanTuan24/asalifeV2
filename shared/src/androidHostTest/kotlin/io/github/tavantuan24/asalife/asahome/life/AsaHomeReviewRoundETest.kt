@@ -105,7 +105,8 @@ class AsaHomeReviewRoundETest {
 
     @Test
     fun pacing_constants() {
-        assertTrue(AsaHomeLifeRoundE.STORY_WAITS_FOR_MONDAY)
+        assertFalse(AsaHomeLifeRoundE.STORY_WAITS_FOR_MONDAY)   // round F (t286u)
+        assertEquals(2, AsaHomeLifeRoundF.CHAPTERS_PER_DAY)
         assertEquals(1, AsaHomeLifeExtras.CHAPTERS_WEEKDAY)
         assertEquals(2, AsaHomeLifeExtras.CHAPTERS_WEEKEND)
     }

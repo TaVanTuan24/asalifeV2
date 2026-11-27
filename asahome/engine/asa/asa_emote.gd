@@ -96,15 +96,28 @@ func zoom() -> float:
 		return 1.0
 	return clampf(asa.get_global_transform_with_canvas().get_scale().x, 0.25, 3.0)
 
-func _draw_emote() -> void:
-	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
-		return
+## Where the emote badge is drawn (screen): beside the head, or at the bubble's corner.
+func base_pos() -> Vector2:
 	var z := zoom() * 1.15
 	var bob := 0.0 if reduced_motion else sin(_t * 3.2) * 3.0
 	var base := anchor_screen() + Vector2(26.0 * z, -18.0 * z + bob)
 	if speech != null and speech.is_showing():
 		var r := speech.panel.get_global_rect()
 		base = Vector2(r.end.x + 6.0 * z, r.position.y + 34.0 * z + bob)
+	return base
+
+## Round F UX: the badge's screen box (empty when nothing shows), for occupied_rects.
+func badge_rect() -> Rect2:
+	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
+		return Rect2()
+	var z := zoom() * 1.15
+	return Rect2(base_pos() + Vector2(-20.0, -46.0) * z, Vector2(40.0, 50.0) * z)
+
+func _draw_emote() -> void:
+	if current == "" or asa == null or not is_instance_valid(asa) or not asa.is_visible_in_tree():
+		return
+	var z := zoom() * 1.15
+	var base := base_pos()
 	match current:
 		"zzz":
 			for i in 3:

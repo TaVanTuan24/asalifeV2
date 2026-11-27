@@ -115,6 +115,7 @@ func _process(delta: float) -> void:
 		if asa.sprites.poll() > 0:
 			asa._frame_key = ""
 			asa.queue_redraw()
+	tick_long_press(delta)
 	tick(delta)
 
 func tick(delta: float) -> void:
@@ -1100,6 +1101,9 @@ func tap_juice() -> void:
 			_send("event.ui", {"action": "HAPTIC", "kind": "tap"})
 
 func _on_asa_tapped() -> void:
+	if long_fired:
+		long_fired = false   # the release of a long-press is not a tap
+		return
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
 	watch_t = 0.0
@@ -1139,8 +1143,56 @@ func _on_asa_tapped() -> void:
 			if main != null and main.home_sfx != null:
 				main.home_sfx.play("speech", 10)
 	_send("event.interaction", {"kind": "TALK", "phase": "STARTED", "placementId": ""})
+	# round F GAME (less checklist): a tap is a reaction and a line; the care menu opens from a
+	# long-press on Asa or the dock. The second tap of a session shows that hint once.
+	session_taps += 1
+	if session_taps == 2 and main != null and main.room_hud != null and not care_hint_shown:
+		care_hint_shown = true
+		main.room_hud.toast("Nhấn giữ Asa (hoặc nút Chăm sóc) để chăm sóc nha" if not locale.begins_with("en") else "Long-press Asa (or Care) to take care of her", 2.6)
+
+# ---------------------------------------------------------------- round F: long-press -> care menu
+const LONG_PRESS_S := 0.5
+var session_taps := 0
+var care_hint_shown := false
+var long_presses := 0
+var long_fired := false
+var _lp_t := -1.0
+var _lp_pos := Vector2.ZERO
+
+func _input(ev: InputEvent) -> void:
+	if edit_mode or paused or away or asa == null:
+		return
+	if ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT):
+		if ev.pressed:
+			if (not (ev is InputEventScreenTouch) or ev.index == 0) and _asa_hit(ev.position):
+				_lp_t = 0.0
+				_lp_pos = ev.position
+				long_fired = false
+		else:
+			_lp_t = -1.0
+	elif (ev is InputEventScreenDrag or ev is InputEventMouseMotion) and _lp_t >= 0.0:
+		if ev.position.distance_to(_lp_pos) > ScreenLayout.dp(14.0):
+			_lp_t = -1.0
+
+func tick_long_press(delta: float) -> void:
+	if _lp_t < 0.0:
+		return
+	_lp_t += delta
+	if _lp_t >= LONG_PRESS_S:
+		_lp_t = -1.0
+		long_press_asa()
+
+func long_press_asa() -> bool:
+	long_fired = true
+	long_presses += 1
+	face_player()
+	if asa != null:
+		asa.squash()
+	if main != null and main.home_sfx != null and (main.home_sfx.enabled):
+		_send("event.ui", {"action": "HAPTIC", "kind": "tap"})
 	if main != null and main.has_method("open_care_menu"):
-		main.open_care_menu()   # wave 2: tea / cook / teddy / read / sit together
+		return main.open_care_menu(true)
+	return false
 
 func maybe_greet() -> void:
 	if _greeted or edit_mode or paused or speech == null or asa == null or away:
@@ -1150,23 +1202,35 @@ func maybe_greet() -> void:
 	_greeted = true
 	if asa != null:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
-	# review r4: an unlocked season line pool really gets used when you come home
-	var has_season: bool = main != null and main.get("home_life") != null and main.home_life != null and not main.home_life.season_pools().is_empty()
-	var sl := season_line() if has_season and rng.randf() < 0.4 else ""
-	if sl != "":
-		speech.say(sl, asa)
-		if main != null and main.home_sfx != null:
-			main.home_sfx.play("speech")
-		return
 	# round E memory: Kotlin's arrival callback (yesterday's mood, the last thing bought, the last
-	# guest, the last story, days away) is the greeting, once a day
+	# guest, the last story, days away, a remembered preference) is the greeting, once a day.
+	# Round F: the callback outranks the seasonal event line and the season pools.
 	var cb := callback_line()
 	if cb != "":
 		callback_said = cb
+		greet_kind = "callback"
 		speech.say(cb, asa)
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("speech")
 		return
+	# round F: a seasonal event (Tết, rainy season, Christmas) line
+	var ev_line := event_line()
+	if ev_line != "":
+		greet_kind = "event"
+		speech.say(ev_line, asa)
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("speech")
+		return
+	# review r4: an unlocked season line pool really gets used when you come home
+	var has_season: bool = main != null and main.get("home_life") != null and main.home_life != null and not main.home_life.season_pools().is_empty()
+	var sl := season_line() if has_season and rng.randf() < 0.4 else ""
+	if sl != "":
+		greet_kind = "season"
+		speech.say(sl, asa)
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("speech")
+		return
+	greet_kind = "plain"
 	if bond_level >= 5:
 		say_pool("greet_close")
 		return
@@ -1186,6 +1250,19 @@ func maybe_greet() -> void:
 		main.home_sfx.play("speech")
 
 var callback_said := ""
+var greet_kind := ""
+
+## Round F: a line from today's seasonal event (life.event.lines), no repeats until all were said.
+func event_line() -> String:
+	if main == null or main.get("home_life") == null or main.home_life == null:
+		return ""
+	var ev = main.home_life.life.get("event", {})
+	if typeof(ev) != TYPE_DICTIONARY or ev.is_empty():
+		return ""
+	var opts: Array = ev.get("linesEn" if locale.begins_with("en") else "lines", [])
+	if opts.is_empty():
+		return ""
+	return AsaLines.pick_text("event:" + str(ev.get("id", "")), opts, rng)
 
 ## Round E: today's callback text from life.callback ("" when none, English, or already said today).
 func callback_line() -> String:

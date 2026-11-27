@@ -8,7 +8,7 @@ package io.github.tavantuan24.asalife.asahome.life
 object AsaHomeLifeRoundE {
     // ---------------------------------------------------------------- pacing
     /** Reversible: false = the next story starts right after the last chapter (round 4 behaviour). */
-    const val STORY_WAITS_FOR_MONDAY = true
+    const val STORY_WAITS_FOR_MONDAY = false   // round F (t286u): the next story starts right away
     const val CHAPTERS_WEEKDAY = 1
     const val CHAPTERS_WEEKEND = 2          // Saturday and Sunday
 
@@ -40,7 +40,7 @@ object AsaHomeLifeRoundE {
         Callback("cb_days_3", "{days} ngày rồi đó, Asa nhớ bạn ghê. Không sao, bạn về là vui rồi.", setOf("days_3")),
         Callback("cb_days_7", "Lâu lắm mới gặp nè. Asa tưới cây đều, chờ bạn về đó.", setOf("days_7")),
         Callback("cb_daily_1", "Hôm qua gặp, hôm nay lại gặp. Asa thích nhịp này lắm.", setOf("days_1")),
-        Callback("cb_daily_2", "Bạn ghé đều ghê, Asa để dành chỗ ngồi quen cho bạn rồi.", setOf("days_1")),
+        Callback("cb_daily_2", "Bạn ghé đều ghê, Asa để dành chỗ ngồi quen cho bạn rồi.", setOf("days_1", "streak_3")),   // round F: a real streak
         Callback("cb_item_guest", "{guest} hôm trước ngồi ngay cạnh {item} đó, nhìn đáng yêu lắm.", setOf("item", "guest")),
         Callback("cb_story_mood", "Hôm qua bạn {mood}, nên Asa chọn sẵn một đoạn trong {story} để đọc cùng.", setOf("story", "mood_low")),
     )

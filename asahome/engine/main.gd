@@ -90,6 +90,10 @@ func _exit_tree() -> void:
 		client.detach()
 
 func _ready() -> void:
+	# round F UX: press state (squash + spring) on every button built anywhere at runtime
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is BaseButton:
+			UiKit.add_press(n))
 	entry_mark("ready")
 	_frame_ms.resize(300)
 	if DisplayServer.get_name() != "headless":
@@ -144,6 +148,7 @@ func _ready() -> void:
 	room_hud.tasks_pressed.connect(func(): if room_r2 != null: room_r2.open_checklist())
 	room_hud.toast_blocker = toast_blocked
 	room_hud.focus_rects = focus_rects
+	room_hud.world_rects = world_rects
 	room_hud.diary_pressed.connect(func(): _open_companion("diary"))
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
@@ -251,6 +256,11 @@ func _ready() -> void:
 		asa_ctl.speech.blocker = quiet_mode
 		asa_ctl.speech.top_limit = speech_top
 		asa_ctl.speech.zoomed_out = func() -> bool: return camera != null and not camera.companion and camera.zoom.x <= camera.fit_zoom * 1.15
+		asa_ctl.speech.avoid = func() -> Array: return room_hud.occupied_rects(false) + modal_rects() if room_hud != null else []
+		asa_ctl.speech.subject = func() -> Rect2:
+			var f := focus_rects()
+			return f[0] if not f.is_empty() else Rect2()
+		asa_ctl.speech.hidden_by = bubbles_hidden
 	room_traces = RoomTraces.new()
 	room_traces.name = "RoomTraces"
 	add_child(room_traces)
@@ -462,6 +472,8 @@ func handle_message(env: Dictionary) -> void:
 				home_life.apply(p["life"])
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
+			if room_hud != null:
+				room_hud.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
 			if room_ambient != null:
 				room_ambient.reduced_motion = reduced_motion
@@ -700,11 +712,15 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
 	if ctl.emote != null:
 		ctl.emote.pop("heart")
+	if room_juice != null and room_guests != null:
+		room_juice.sparkles(room_guests.head_point(), 12)   # round F juice: arrival particles
 	guest_reactions += 1
 	if room_r2 != null:
 		room_r2.queue_guest_moment(kind)
 	if room_hud != null:
 		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
+		# round F UX: the toast points at the guest (marker over it, or an edge arrow when off view)
+		room_hud.point_at(func(): return room_guests.head_point() if room_guests != null and room_guests.kind != "" else null)
 	if ctl.speech == null or ctl.speech.is_showing():
 		return
 	if room_companion != null and room_companion.is_open():
@@ -750,6 +766,53 @@ func quiet_mode() -> bool:
 		return true
 	var ctl = asa_controller()
 	return ctl != null and ctl.edit_mode
+
+## Round F UX: a modal (book, shop, handshake) or a choice panel is up -> world bubbles hide.
+func modal_up() -> bool:
+	if room_companion != null and room_companion.is_open():
+		return true
+	if room_shop != null and room_shop.has_method("is_open") and room_shop.is_open():
+		return true
+	if handshake_card != null and is_instance_valid(handshake_card) and handshake_card.is_visible_in_tree():
+		return true
+	if room_r2 != null and room_r2.is_checklist_open():
+		return true
+	return false
+
+func choice_up() -> bool:
+	if room_r2 != null and room_r2.has_method("choice_open") and room_r2.choice_open():
+		return true
+	if care_menu != null and care_menu.is_open():
+		return true
+	return false
+
+func bubbles_hidden() -> bool:
+	return modal_up() or choice_up()
+
+## Screen rects of open panels (choice cards, sheets), which bubbles / badges must not cover.
+func modal_rects() -> Array:
+	var out: Array = []
+	if room_r2 != null:
+		for p in [room_r2.micro, room_r2.proposal]:
+			if p != null and is_instance_valid(p) and p.is_visible_in_tree():
+				out.append(p.get_global_rect())
+	return out
+
+## Round F UX: world overlays for HUD placement (bubble, emote badge, saving sign).
+func world_rects() -> Array:
+	var out: Array = []
+	var ctl = asa_controller()
+	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
+		out.append(ctl.speech.bubble_rect())
+	if ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
+		var e: Rect2 = ctl.emote.badge_rect()
+		if e.has_area():
+			out.append(e)
+	if room_r2 != null and room_r2.has_method("saving_sign_rect"):
+		var s: Rect2 = room_r2.saving_sign_rect()
+		if s.has_area():
+			out.append(s)
+	return out
 
 ## Review r3: speech bubbles stay under the status chip.
 func speech_top() -> float:

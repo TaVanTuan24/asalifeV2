@@ -198,16 +198,16 @@ object AsaHomeLifeExtras {
                 Souvenir("sv_bird_twig", "Cành cây nhỏ", "A little twig"),
             ),
         ),
-        // Review r4: ready from data, hidden until their sprite sheets exist (no art in this round).
+        // Review round F (t286u): the puppy (p8 v6, front-facing S) and the hamster (p8 v8) are approved.
         Guest(
-            "puppy", "Cún con ghé khi có thảm chùi chân và một băng ghế", "The puppy visits when there is a doormat and a bench", "",
+            "puppy", "Cún con ghé khi có thảm chùi chân và một băng ghế", "The puppy visits when there is a doormat and a bench", "puppy_ball",
             listOf(Need(listOf("rug_doormat")), Need(listOf("bench_"))), setOf(AsaHomeAmbient.DAWN, AsaHomeAmbient.DAY, AsaHomeAmbient.DUSK),
-            rainOk = true, hasSprite = false,
+            rainOk = true, hasSprite = true,
         ),
         Guest(
-            "hamster", "Bé hamster ghé buổi tối khi có kệ sách và một chồng sách", "The hamster visits in the evening when there is a bookshelf and a stack of books", "",
+            "hamster", "Bé hamster ghé buổi tối khi có kệ sách và một chồng sách", "The hamster visits in the evening when there is a bookshelf and a stack of books", "hamster_seed",
             listOf(Need(listOf("bookshelf_")), Need(listOf("books_"))), setOf(AsaHomeAmbient.DUSK, AsaHomeAmbient.NIGHT),
-            rainOk = true, hasSprite = false,
+            rainOk = true, hasSprite = true,
         ),
         Guest(
             "squirrel", "Sóc nhỏ ghé ban ngày khi có cửa sổ và từ 2 chậu cây", "The squirrel visits by day when there is a window and 2 or more plants", "",
@@ -458,6 +458,7 @@ object AsaHomeLifeExtras {
     /** Small no-coin action hint per task id, used by the checklist "Làm ngay" button. */
     fun actionFor(taskId: String): String = when (taskId) {
         "visit" -> "none"
+        "notice" -> "notice"
         "talk" -> "talk"
         "place" -> "arrange"
         "tea", "cook", "teddy", "read", "sit" -> "care_$taskId"

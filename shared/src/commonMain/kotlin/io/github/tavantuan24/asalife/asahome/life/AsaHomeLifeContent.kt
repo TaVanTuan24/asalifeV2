@@ -23,10 +23,13 @@ object AsaHomeLifeContent {
     data class Task(val id: String, val name: String, val nameEn: String, val reward: Long, val event: String)
 
     const val TASK_VISIT = "visit"
+    /** Review round F: the fixed first task (replaces "Ghé nhà"): notice a guest's trace or read Asa's note. */
+    const val TASK_FIRST = "notice"
 
     /** 12 light tasks; every day shows "visit" + 2 more picked per user+date (stable for the day). */
     val TASKS = listOf(
-        Task(TASK_VISIT, "Ghé nhà", "Visit home", 10, "visit"),
+        Task(TASK_FIRST, "Tìm dấu vết khách hoặc đọc mẩu giấy của Asa", "Find a guest's trace or read Asa's note", 10, "notice"),
+        Task(TASK_VISIT, "Ghé nhà", "Visit home", 10, "visit"),   // kept so old task sets still resolve
         Task("talk", "Trò chuyện với Asa", "Talk to Asa", 10, "talk"),
         Task("place", "Đặt một món đồ", "Place a furniture item", 15, "place"),
         Task("tea", "Pha trà cùng Asa", "Make tea with Asa", 10, "care_tea"),
@@ -175,7 +178,7 @@ object AsaHomeLifeContent {
         Keepsake("quest_scarf", "Khăn len xanh", "Blue scarf", "Đọc hết truyện \"Chiếc khăn len dang dở\"", "Finish \"The unfinished scarf\""),
         Keepsake("quest_cakeplate", "Đĩa sứ hoa", "Flowered plate", "Đọc hết truyện \"Chiếc bánh sinh nhật\"", "Finish \"The birthday cake\""),
         Keepsake("quest_starmap", "Bản đồ sao", "Star map", "Đọc hết truyện \"Đêm đếm sao\"", "Finish \"The night of counting stars\""),
-    )
+    ) + AsaHomeLifeRoundF.GUEST_KEEPSAKES + AsaHomeLifeRoundF.EVENT_KEEPSAKES   // round F
     const val SHELF_SLOTS = 6
 
     data class Goal(val id: String, val name: String, val nameEn: String)

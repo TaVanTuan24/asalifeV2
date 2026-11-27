@@ -386,7 +386,7 @@ class AsaHomeHostSession(
         val lures = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.luresMet(ids)
         // Review r3: what the room can do filters today's tasks and the return card.
         val caps = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.capabilities(ids)
-        runCatching { life.arrive(uid, lures, scheduleSlot(), caps) }.onFailure { if (it is CancellationException) throw it }
+        runCatching { life.arrive(uid, lures, scheduleSlot(), caps, ids) }.onFailure { if (it is CancellationException) throw it }
     }
 
     // ------------------------------------------------------------------ outgoing builders
@@ -610,7 +610,7 @@ class AsaHomeHostSession(
 
     companion object {
         /** Wave 2: engine moments accepted by `LIFE_EVENT` (care, story, photo, guests have their own actions). */
-        val LIFE_EVENTS = setOf("water")
+        val LIFE_EVENTS = setOf("water", "notice")   // round F: "notice" = a guest trace tapped or Asa's note read
         const val PROTOCOL_VERSION = 1
         private val FACINGS = setOf("N", "E", "S", "W")
 

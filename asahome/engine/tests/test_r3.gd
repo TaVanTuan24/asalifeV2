@@ -152,9 +152,9 @@ func run(t) -> void:
 	r2.cancel_micro()
 	t.check(not r2.micro_active() and r2.cancels == 1 and _count(main, "CARE") == n_care, "care moment: 'Thôi' sends nothing (no cooldown spent)")
 	r2.begin_micro("tea")
-	r2.micro_progress = 1.0
+	r2.micro_progress = RoomR2.TEA_LINE
 	r2.finish_micro()
-	t.check(_count(main, "CARE") == n_care + 1 and str(_last(main, "CARE").get("quality", "")) == "perfect", "care: a full cup goes out as quality perfect")
+	t.check(_count(main, "CARE") == n_care + 1 and str(_last(main, "CARE").get("quality", "")) == "perfect", "care: a cup poured to the line goes out as quality perfect")
 	r2.on_care_answer("tea", {"accepted": true, "moment": "normal"})
 	r2.begin_micro("read")
 	r2.pick_book(1)

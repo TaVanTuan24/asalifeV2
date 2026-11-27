@@ -98,8 +98,23 @@ func _process(delta: float) -> void:
 		return
 	_place()
 
+## Round F UX: [avoid] -> [Rect2] HUD rects the bubble must stay off; [subject] -> Rect2 of the
+## speaker (the bubble never covers it); [hidden_by] -> true while a modal or choice panel is up.
+var avoid: Callable
+var subject: Callable
+var hidden_by: Callable
+var side := "above"            # above | right | left | below (where the bubble went)
+var hidden_count := 0
+
+func bubble_rect() -> Rect2:
+	return panel.get_global_rect() if is_showing() else Rect2()
+
 func _place() -> void:
 	if _follow == null or not is_instance_valid(_follow):
+		return
+	if hidden_by.is_valid() and bool(hidden_by.call()):
+		hidden_count += 1
+		clear()
 		return
 	var xf: Transform2D = _follow.get_global_transform_with_canvas()
 	var head: Vector2 = _follow.head_point() if _follow.has_method("head_point") else Vector2(0, -118)
@@ -111,46 +126,97 @@ func _place() -> void:
 	var top := 8.0
 	if top_limit.is_valid():
 		top = maxf(top, float(top_limit.call()))
-	var gap := 34.0 * k
-	var pos := vp + Vector2(-sz.x * 0.5, -sz.y - gap)
-	# zoomed out (or no room above): beside the head, right side first
+	var subj := Rect2(vp - Vector2(20, 6) * k, Vector2(40, 60) * k)
+	if subject.is_valid():
+		var sr = subject.call()
+		if sr is Rect2 and (sr as Rect2).has_area():
+			subj = sr
+	var hud: Array = avoid.call() if avoid.is_valid() else []
+	var gap := 14.0 * k + 8.0
+	var sidegap := 10.0 + 6.0 * k
+	var cands := {
+		"above": Vector2(vp.x - sz.x * 0.5, minf(vp.y, subj.position.y) - sz.y - gap),
+		"right": Vector2(subj.end.x + sidegap, vp.y - sz.y * 0.5),
+		"left": Vector2(subj.position.x - sidegap - sz.x, vp.y - sz.y * 0.5),
+		"below": Vector2(vp.x - sz.x * 0.5, subj.end.y + gap),
+	}
 	var far: bool = bool(zoomed_out.call()) if zoomed_out.is_valid() else k < ZOOMED_OUT
-	beside = far or pos.y < top
-	if beside:
-		var side := 26.0 + 10.0 * k
-		pos = Vector2(vp.x + side, vp.y - sz.y * 0.5)
-		if pos.x + sz.x > view.x - 8.0:
-			pos.x = vp.x - side - sz.x
-	pos.x = clampf(pos.x, 8.0, maxf(8.0, view.x - sz.x - 8.0))
-	pos.y = clampf(pos.y, top, maxf(top, view.y - sz.y - 8.0))
-	panel.position = pos
-	tail_tip = vp + (Vector2(0, -gap * 0.35) if not beside else Vector2.ZERO)
+	var order := ["right", "left", "above", "below"] if far else ["above", "right", "left", "below"]
+	var lo := Vector2(8.0, top)
+	var hi := (view - sz - Vector2(8.0, 8.0)).max(lo)
+	var pick := ""
+	var pos := Vector2.ZERO
+	for o in order:
+		var c: Vector2 = (cands[o] as Vector2).clamp(lo, hi)
+		var r := Rect2(c, sz)
+		if r.intersects(subj.grow(-2.0)):
+			continue
+		var bad := false
+		for h in hud:
+			if h is Rect2 and (h as Rect2).has_area() and r.intersects(h as Rect2):
+				bad = true
+				break
+		if bad:
+			continue
+		pick = o
+		pos = c
+		break
+	if pick == "":
+		pick = order[0]
+		pos = (cands[pick] as Vector2).clamp(lo, hi)
+	side = pick
+	beside = pick == "right" or pick == "left"
+	panel.position = pos.floor()
+	tail_tip = vp
 	tail.position = Vector2.ZERO
 	tail.size = view
 	tail.visible = true
 	tail.queue_redraw()
 
-## Review r3: a small tail from the bubble edge toward Asa's head.
+## Which edge of the bubble faces the speaker (bottom / top / left / right).
+func tail_edge() -> String:
+	var r := Rect2(panel.position, panel.size)
+	if tail_tip.y >= r.end.y:
+		return "bottom"
+	if tail_tip.x <= r.position.x:
+		return "left"
+	if tail_tip.x >= r.end.x:
+		return "right"
+	return "top"
+
+## Review r3 + round F: a small tail from the edge that faces the speaker, pointing at the head.
 func _draw_tail() -> void:
 	var r := Rect2(panel.position, panel.size)
 	var base_c: Vector2
 	var a: Vector2
 	var b: Vector2
 	var w := 11.0
-	if not beside:
-		var bx := clampf(tail_tip.x, r.position.x + 22.0, r.end.x - 22.0)
-		base_c = Vector2(bx, r.end.y - 1.0)
-		a = base_c + Vector2(-w, 0)
-		b = base_c + Vector2(w, 0)
-	else:
-		var left := tail_tip.x < r.position.x
-		var by := clampf(tail_tip.y, r.position.y + 16.0, r.end.y - 16.0)
-		base_c = Vector2(r.position.x + 1.0 if left else r.end.x - 1.0, by)
-		a = base_c + Vector2(0, -w)
-		b = base_c + Vector2(0, w)
+	match tail_edge():
+		"bottom", "top":
+			var bot := tail_edge() == "bottom"
+			var bx := clampf(tail_tip.x, r.position.x + 22.0, r.end.x - 22.0)
+			base_c = Vector2(bx, (r.end.y - 1.0) if bot else (r.position.y + 1.0))
+			a = base_c + Vector2(-w, 0)
+			b = base_c + Vector2(w, 0)
+		_:
+			var left := tail_edge() == "left"
+			var by := clampf(tail_tip.y, r.position.y + 16.0, r.end.y - 16.0)
+			base_c = Vector2(r.position.x + 1.0 if left else r.end.x - 1.0, by)
+			a = base_c + Vector2(0, -w)
+			b = base_c + Vector2(0, w)
 	var tip := tail_tip
 	var d := tip - base_c
 	if d.length() > 26.0:
 		tip = base_c + d.normalized() * 26.0
 	tail.draw_colored_polygon(PackedVector2Array([a, tip, b]), BG)
 	tail.draw_polyline(PackedVector2Array([a, tip, b]), BORDER, 2.0, true)
+
+## Round F: the tail's tip direction (unit vector) and whether it points at the speaker's head.
+func tail_points_at_speaker() -> bool:
+	var r := Rect2(panel.position, panel.size)
+	var c := r.get_center()
+	match tail_edge():
+		"bottom": return tail_tip.y >= r.end.y
+		"top": return tail_tip.y <= r.position.y
+		"left": return tail_tip.x <= r.position.x
+		_: return tail_tip.x >= r.end.x and c.x < tail_tip.x

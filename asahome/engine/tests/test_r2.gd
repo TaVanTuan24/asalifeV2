@@ -133,10 +133,12 @@ func run(t) -> void:
 	t.check(r2.micro_active() and r2.micro_kind == "tea", "care: tea starts the hold-to-pour moment")
 	var h0 := r2.haptics
 	r2.hold(true)
-	for i in 20:
-		r2.tick_micro(0.1)
-	t.check(r2.micro_active() and r2.micro_progress >= 0.99, "care: holding fills the cup (%.2f)" % r2.micro_progress)
 	for i in 12:
+		r2.tick_micro(0.1)
+	# round F: pour up to the line on the cup, then let go
+	t.check(r2.micro_active() and absf(r2.micro_progress - RoomR2.TEA_LINE) <= RoomR2.TEA_TOL, "care: holding fills the cup up to the line (%.2f)" % r2.micro_progress)
+	r2.hold(false)
+	for i in 3:
 		r2.tick_micro(0.1)
 	t.check(not r2.micro_active() and _count(main, "CARE") == n0 + 1 and str(_last(main, "CARE").get("kind", "")) == "tea" and str(_last(main, "CARE").get("quality", "")) == "perfect",
 		"care (r3): the moment ends, then CARE goes out with quality perfect %s" % str(_last(main, "CARE")))

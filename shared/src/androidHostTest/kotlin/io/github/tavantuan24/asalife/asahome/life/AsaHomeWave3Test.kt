@@ -100,7 +100,10 @@ class AsaHomeWave3Test {
         session.onEngineMessage("engine.ready", "e1", JsonObject(emptyMap()))
         assertTrue(refreshed >= 1, "entering refreshes the widget")
         assertTrue(feature.glance()!!.visitedToday)
-        assertTrue(feature.glance()!!.tasksDone >= 1, "visit counts on the widget")
+        // Review round F: entering no longer completes a task; noticing a trace / Asa's note does.
+        assertEquals(0, feature.glance()!!.tasksDone)
+        session.onEngineMessage("event.ui", "e1b", buildJsonObject { put("action", "LIFE_EVENT"); put("event", "notice") })
+        assertTrue(feature.glance()!!.tasksDone >= 1, "notice counts on the widget")
 
         val save = session.onEngineMessage("event.ui", "e2", buildJsonObject { put("action", "PHOTO_SAVE"); put("path", "/data/x/files/photos/asahome_1.png") })
         assertTrue(save.single { it.type == "photo.result" }.payload["ok"]!!.jsonPrimitive.boolean)
