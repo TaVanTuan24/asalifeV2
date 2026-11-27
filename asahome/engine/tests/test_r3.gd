@@ -268,8 +268,8 @@ func run(t) -> void:
 	t.check(comp.body.find_child("CollectScroll", true, false) == null, "book: no scroll inside the scroll")
 	var rb: Button = comp.body.find_child("Reread_letters", true, false)
 	t.check(comp.body.find_child("RereadTitle", true, false) != null and rb != null, "Sưu tập: 'Truyện đã đọc' lists finished stories")
-	var lure: Label = comp.body.find_child("Lure_cat", true, false)
-	t.check(lure != null and "\n" in lure.text and not " · " in lure.text, "lures: one fact per line")
+	var lure = comp.body.find_child("Lure_cat", true, false)
+	t.check(lure != null and lure.get_node_or_null("Head") is Label and lure.get_node_or_null("Progress") is ProgressBar and lure.get_node_or_null("Hint") is Label, "lures: head, progress bar, how-to line")
 	rb.pressed.emit()
 	await t.process_frame
 	var all_txt := ""
