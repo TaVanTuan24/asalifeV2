@@ -55,6 +55,9 @@ if [ -f "$ASSETS/manifest.json" ]; then
     fi
     for f in "$PROJECT"/assets/atlases/asahome_furniture_painted_[a-e].webp; do python3 "$ROOT/scripts/asahome-defringe.py" "$f"; done
     echo "defringe: painted a-e"
+    # Review round J U4: the rain window v2 frames (window_*_rain_v2_f*.png) had a light alpha fringe
+    for f in "$PROJECT"/assets/seasonal/rain_window/window_*_rain_v2_f*.png; do [ -f "$f" ] && python3 "$ROOT/scripts/asahome-defringe.py" "$f"; done
+    echo "defringe: rain window v2"
   else
     echo "defringe: skipped (ASAHOME_DEFRINGE=0)"
   fi

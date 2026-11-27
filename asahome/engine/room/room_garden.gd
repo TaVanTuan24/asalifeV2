@@ -228,9 +228,9 @@ func _init_motion() -> void:
 		var near := i % 7 < 3
 		_rain.append({
 			"p": Vector2(b.position.x + rng.randf() * b.size.x, b.position.y + rng.randf() * b.size.y),
-			"len": rng.randf_range(24, 34) if near else rng.randf_range(12, 18),   # dp
+			"len": rng.randf_range(38, 52) if near else rng.randf_range(20, 28),   # dp (review round J U4: longer)
 			"w": 3.0 if near else 2.0,                                                    # dp
-			"a": 0.70 if near else 0.30,   # round I UX minor: near streaks 0.7, a little darker
+			"a": 0.85 if near else 0.45,   # review round J U4: higher alpha outdoors
 			"sp": rng.randf_range(420, 520) if near else rng.randf_range(260, 330),
 			"ground": b.position.y + b.size.y * rng.randf_range(0.35, 1.0),
 			"near": near,
@@ -761,12 +761,19 @@ func _outside_room(p: Vector2) -> bool:
 	var rb := Iso.room_bounds(size)
 	return not rb.grow(8.0).has_point(p)
 
+const RAIN_WASH := Color(0.48, 0.54, 0.64, 0.20)
+var rain_washes := 0
 func _draw_rain() -> void:
 	if not is_raining():
 		return
 	var k: float = maxf(0.3, cv.get_global_transform_with_canvas().get_scale().x) if cv.is_inside_tree() else 1.0
 	var dpw := ScreenLayout.dp(1.0) / k          # one dp in world units at this zoom
 	var slant := Vector2(0.16, 1.0)
+	# review round J U4: the grey wash covers the garden only (this layer is behind the room)
+	var isl := _island_pts()
+	if isl.size() >= 3:
+		cv.draw_colored_polygon(isl, RAIN_WASH)
+		rain_washes += 1
 	# round I UX minor: soft puddles first (splashes ring on them)
 	for pd in _puddles:
 		var pr: float = float(pd["r"])

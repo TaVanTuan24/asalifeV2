@@ -111,7 +111,7 @@ func set_cozy(on: bool) -> void:
 	_rebuild_glows()
 
 func lamps_lit() -> bool:
-	return is_nightish() or cozy
+	return is_nightish() or cozy or raining   # review round J U4: a rainy day lights the lamps
 
 func _apply_tint() -> void:
 	var key := lighting
@@ -123,20 +123,23 @@ func _apply_tint() -> void:
 		c = c.lerp(COZY_TINT, 0.6) if a > 0.0 else COZY_TINT
 		c.a = maxf(a, 0.0) + COZY_TINT.a * 0.8
 	if raining:
+		# review round J U4: the grey wash is only outside (sky + garden); the room stays warm and
+		# a touch dimmer, with the lamps on
 		var a2 := c.a
-		c = c.lerp(RAIN_TINT, 0.7) if a2 > 0.0 else RAIN_TINT
-		c.a = clampf(RAIN_TINT.a + maxf(a2, 0.0) * 0.5, 0.0, 0.5)   # round H UX 2: ~0.22 on a day
+		c = c.lerp(RAIN_TINT, 0.5) if a2 > 0.0 else RAIN_TINT
+		c.a = clampf(RAIN_TINT.a + maxf(a2, 0.0) * 0.5, 0.0, 0.4)
 	overlay.color = c
 	_apply_vignette()
 
 ## Round G UX 11: rain cools and slightly dims the room's light.
-const RAIN_TINT := Color(0.46, 0.56, 0.76, 0.22)   # round I UX minor: a cooler grade
+const RAIN_TINT := Color(1.0, 0.84, 0.66, 0.08)   # review round J U4: warm inside (the grey is outside only)
 var raining := false
 func set_rain(on: bool) -> void:
 	if raining == on:
 		return
 	raining = on
 	_apply_tint()
+	_rebuild_glows()
 
 func vignette_strength() -> float:
 	var v: float = VIGNETTE.get(lighting, 0.2)
@@ -209,7 +212,8 @@ func _sync_glow_positions() -> void:
 		bulb.position = Vector2(0, -head)
 		bulb.scale = Vector2.ONE * pulse * (1.15 if night else 0.85)
 		var pool: Node2D = glow.get_node("Pool")
-		pool.scale = Vector2(1.0, 0.5) * (1.1 if night else 0.8) * pulse
+		# review round J minor: at night the light falls off over a wider pool around the lamp
+		pool.scale = Vector2(1.0, 0.5) * (1.7 if night else 0.8) * pulse
 		glow.visible = true
 
 ## Lamp light (G1): a warm additive halo at the bulb and an elliptical light pool on the floor.

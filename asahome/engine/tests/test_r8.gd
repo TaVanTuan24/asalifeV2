@@ -506,7 +506,9 @@ func _rain(t, main) -> void:
 	amb.cozy = false
 	amb.lighting = "DAY"
 	amb._apply_tint()
-	t.check(absf(amb.overlay.color.a - 0.22) < 0.03, "UX2: rain tint about 0.22 (%.2f)" % amb.overlay.color.a)
+	# review round J U4: the grey wash moved outside; inside stays warm (low alpha, warm hue) with the lamps on
+	t.check(amb.overlay.color.a <= 0.12 and amb.overlay.color.r > amb.overlay.color.b, "round J U4: a warm, light interior on a rainy day (%s)" % amb.overlay.color)
+	t.check(amb.lamps_lit(), "round J U4: the lamps are on in the rain")
 	t.check(main.room_life.shafts_enabled() and main.room_life.shaft_strength() < 0.4, "UX2: a dimmer window shaft")
 	var sky = main.room_surround.sky
 	sky.rain_k = 1.0   # round I art: the painted rain clouds (crossfade done)
