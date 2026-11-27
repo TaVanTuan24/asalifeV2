@@ -125,11 +125,30 @@ func apply(l: Dictionary) -> void:
 	if main != null and main.home_bgm != null:
 		main.home_bgm.set_enabled(flag("bgm"))
 	_sync_photos(first)
+	_sync_weather()
 	# review r3 UX: the save-file warning is a one-time toast per session, not a settings line
 	if storage_blocked() and not storage_warned:
 		storage_warned = true
 		storage_warning.emit()
 	changed.emit(life)
+
+## Review r4: Kotlin's weather for today and its guest rules (one source for both sides).
+func _sync_weather() -> void:
+	if main == null:
+		return
+	var w := str(life.get("weather", ""))
+	if main.room_guests != null:
+		if w in ["rain", "clear"]:
+			main.room_guests.weather = w
+		main.room_guests.set_rules(life.get("guestRules", {}))
+	if w in ["rain", "clear"] and main.room_surround != null and main.room_surround.garden != null and str(main.room_surround.garden.weather) != w:
+		main.room_surround.set_weather(w)
+
+func souvenirs() -> Array:
+	return life.get("souvenirs", [])
+
+func season_pools() -> Array:
+	return life.get("seasonPools", [])
 
 func on_update(p: Dictionary) -> void:
 	var op := str(p.get("op", ""))

@@ -1484,7 +1484,7 @@ func _render_return(t: Dictionary) -> void:
 
 ## Review r3: Kotlin sends a clear line and an optional rainy twin; the engine knows the weather.
 func raining() -> bool:
-	return main != null and main.room_surround != null and main.room_surround.garden != null and main.room_surround.garden.is_raining()
+	return main != null and main.room_surround != null and main.room_surround.garden != null and main.room_surround.garden.rain_today()
 
 func return_item_text(it: Dictionary) -> String:
 	var src: Dictionary = it

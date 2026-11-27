@@ -84,14 +84,20 @@ object AsaHomeCompanion {
         BondLevel(2, "Quen dần", "Getting closer", 5, 10, "Asa kể về sở thích của mình", "Asa shares her hobbies"),
         BondLevel(3, "Thân thiện", "Friendly", 15, 20, "Asa có điều ước thứ hai mỗi ngày", "A second daily wish"),
         BondLevel(4, "Bạn thân", "Close friends", 30, 30, "Nhật ký của Asa có thêm tâm sự", "Asa's diary gets more personal"),
-        BondLevel(5, "Tri kỷ", "Kindred spirits", 50, 40, "Asa chào bạn bằng biệt danh thân mật", "Asa greets you with a pet name"),
-        BondLevel(6, "Như người nhà", "Family", 80, 50, "Hộp quà có cơ hội lớn hơn", "Bigger gift box chances"),
-        BondLevel(7, "Mãi bên nhau", "Always together", 120, 80, "Danh hiệu đặc biệt trong nhật ký", "A special title in the diary"),
+        // Review r4: a little slower after level 4 (50/80/120 -> 55/95/140); levels already earned stay
+        // (AsaHomeDailyRewards floors the level at the highest one claimed in the ledger).
+        BondLevel(5, "Tri kỷ", "Kindred spirits", 55, 40, "Asa chào bạn bằng biệt danh thân mật", "Asa greets you with a pet name"),
+        BondLevel(6, "Như người nhà", "Family", 95, 50, "Hộp quà có cơ hội lớn hơn", "Bigger gift box chances"),
+        BondLevel(7, "Mãi bên nhau", "Always together", 140, 80, "Danh hiệu đặc biệt trong nhật ký", "A special title in the diary"),
     )
 
-    fun bondLevel(points: Int): BondLevel = BOND_LEVELS.last { points >= it.at }
+    /** [floor] = the highest level already earned (never shown lower after a threshold change). */
+    fun bondLevel(points: Int, floor: Int = 1): BondLevel {
+        val byPoints = BOND_LEVELS.last { points >= it.at }
+        return if (floor > byPoints.level) BOND_LEVELS.lastOrNull { it.level <= floor } ?: byPoints else byPoints
+    }
 
-    fun nextBond(points: Int): BondLevel? = BOND_LEVELS.firstOrNull { it.at > points }
+    fun nextBond(points: Int, floor: Int = 1): BondLevel? = BOND_LEVELS.firstOrNull { it.at > points && it.level > floor }
 
     /** Bond points: 1 per visit / talk / place day-task, 2 per fulfilled wish, 1 per opened gift box. */
     fun bondPoints(dayTasks: Int, wishes: Int, gifts: Int): Int = dayTasks + wishes * 2 + gifts

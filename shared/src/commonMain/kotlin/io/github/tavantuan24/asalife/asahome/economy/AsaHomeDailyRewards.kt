@@ -52,7 +52,14 @@ class AsaHomeDailyRewards(
     /** Review r2: total bond points (ledger + care) for the season levels after level 7. */
     suspend fun bondPointsWith(userId: String, carePoints: Int): Int = bondPointsOf(ledger(userId)) + carePoints
 
-    suspend fun bondLevelWith(userId: String, carePoints: Int): Int = AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId)) + carePoints).level
+    suspend fun bondLevelWith(userId: String, carePoints: Int): Int = AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId)) + carePoints, earnedLevel(userId)).level
+
+    /** Review r4: the highest bond level already claimed in the ledger (a later threshold change never lowers it). */
+    suspend fun earnedLevel(userId: String): Int {
+        var top = 1
+        for (lv in AsaHomeCompanion.BOND_LEVELS) if (lv.level >= 2 && has(Keys.bond(userId, lv.level))) top = lv.level
+        return top
+    }
 
     private suspend fun points(userId: String, l: Ledger): Int = bondPointsOf(l) + (life?.carePoints(userId) ?: 0)
 
@@ -89,7 +96,7 @@ class AsaHomeDailyRewards(
     /** Opens today's gift box once (R1). Amount rolled per user+day (stable); idempotent per day. */
     suspend fun openGift(userId: String): AsaHomePresence {
         val date = today()
-        val level = AsaHomeCompanion.bondLevel(points(userId, ledger(userId))).level
+        val level = AsaHomeCompanion.bondLevel(points(userId, ledger(userId)), earnedLevel(userId)).level
         val amount = giftAmountFor(userId, date, level)
         val opened = claim(userId, Keys.gift(userId, date), amount, "daily_gift")
         return snapshot(userId, justGift = opened)
@@ -135,8 +142,9 @@ class AsaHomeDailyRewards(
         }
         val affection = affectionOf(visitDone, talkDone, placeDone, achievements.count { it.unlocked })
         val points = points(userId, led)
-        val level = AsaHomeCompanion.bondLevel(points)
-        val next = AsaHomeCompanion.nextBond(points)
+        val earned = earnedLevel(userId)
+        val level = AsaHomeCompanion.bondLevel(points, earned)
+        val next = AsaHomeCompanion.nextBond(points, earned)
         val giftAmount = led.gifts[localToday] ?: giftAmountFor(userId, date, level.level)
         val streak = AsaHomeCompanion.streak(led.visits, localToday)
         val coinsGranted =
@@ -345,7 +353,7 @@ class AsaHomeDailyRewards(
     /** Today's wishes; one the day now satisfies is fulfilled (GRANT, once per wish per day). */
     private suspend fun evaluateWishes(userId: String, date: String, talkedToday: Boolean): List<AsaHomeWish> {
         val ctx = wishContext(userId, talkedToday)
-        val slots = AsaHomeCompanion.wishSlots(AsaHomeCompanion.bondLevel(points(userId, ledger(userId))).level)
+        val slots = AsaHomeCompanion.wishSlots(AsaHomeCompanion.bondLevel(points(userId, ledger(userId)), earnedLevel(userId)).level)
         return AsaHomeCompanion.todaysWishIds(userId, date, slots).mapNotNull { id ->
             val def = AsaHomeCompanion.wish(id) ?: return@mapNotNull null
             val key = Keys.wish(userId, date, id)

@@ -1,7 +1,7 @@
 ## Phase 2 C5: a small visitor in the garden (procedural, no Asa art, no art files).
 ## A little bird flies in from the sky, lands on the front-right grass, hops and pecks
-## for a while, then flies off. Day and dusk only, never at night or in the rain, and
-## not at all with reduced motion. Asa may notice it once per visit (speech line only).
+## for a while, then flies off. Day and dusk only, never at night or in the rain. Review r4:
+## with reduced motion it still visits, shown perched and still (no flight, no hops). Asa may notice it once per visit (speech line only).
 ## Purely decorative: no coins, no ledger, nothing sent to Kotlin.
 class_name RoomVisitor
 extends Node2D
@@ -46,14 +46,14 @@ func _ready() -> void:
 	visible = false
 
 func allowed() -> bool:
-	if reduced_motion or room == null:
+	if room == null:
 		return false
 	var l := lighting.to_upper()
 	if ambient != null:
 		l = str(ambient.lighting).to_upper()
 	if l != "DAY" and l != "DUSK":
 		return false
-	if garden != null and garden.has_method("is_raining") and garden.is_raining():
+	if garden != null and garden.has_method("rain_today") and garden.rain_today():
 		return false
 	return true
 
@@ -79,6 +79,9 @@ func arrive() -> void:
 	_stay = rng.randf_range(STAY.x, STAY.y)
 	visits += 1
 	visible = true
+	if reduced_motion:
+		pos = _to
+		_t = FLY_TIME
 
 func leave() -> void:
 	if phase == "idle" or phase == "out":
@@ -87,12 +90,15 @@ func leave() -> void:
 	_to = pos + Vector2(300.0 * _face, -340.0)
 	phase = "out"
 	_t = 0.0
+	if reduced_motion:
+		_t = FLY_TIME
 
 func _process(delta: float) -> void:
 	step(delta)
 
 func step(delta: float) -> void:
-	_anim += delta
+	if not reduced_motion:
+		_anim += delta
 	match phase:
 		"idle":
 			if not allowed():
@@ -114,7 +120,7 @@ func step(delta: float) -> void:
 			_t += delta
 			_hop = maxf(0.0, _hop - delta)
 			_peck = maxf(0.0, _peck - delta)
-			if _hop <= 0.0 and _peck <= 0.0 and rng.randf() < delta * 0.9:
+			if not reduced_motion and _hop <= 0.0 and _peck <= 0.0 and rng.randf() < delta * 0.9:
 				if rng.randf() < 0.5:
 					_peck = 0.5
 				else:

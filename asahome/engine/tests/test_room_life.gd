@@ -31,6 +31,7 @@ func run(t) -> void:
 	await t.process_frame
 	await t.process_frame
 	t.check(main.room_life != null, "RoomLife is attached")
+	main.room_surround.garden.set_weather("clear")   # review r4: date-hash weather may be rain today
 	main.room_life.set_ambient("DAY", 10, true, "vi")
 	t.check(main.room_life._clocks.size() >= 1, "starter clock has hands: %d" % main.room_life._clocks.size())
 	t.check(main.room_life._shafts.size() >= 1, "starter window has a light shaft: %d" % main.room_life._shafts.size())

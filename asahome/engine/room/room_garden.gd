@@ -155,16 +155,20 @@ func set_weather(kind: String) -> void:
 		_init_motion()
 	queue_redraw_all()
 
+## Drawn rain (none with reduced motion: no falling drops).
 func is_raining() -> bool:
 	if reduced_motion:
 		return false
+	return rain_today()
+
+## Review r4: today's weather for the game rules (guests, tasks), reduced motion or not: Kotlin's
+## life.weather when it came, else the same FNV-1a date hash Kotlin uses (no theme in the key).
+func rain_today() -> bool:
 	if weather == "rain":
 		return true
 	if weather == "clear":
 		return false
-	var d: Dictionary = HomeClock.date_dict()
-	var key := "%d-%02d-%02d-%s" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1)), theme]
-	return absi(hash(key)) % 100 < 32
+	return RoomGuests.weather_for(HomeClock.date_string()) == "rain"
 
 func _process(delta: float) -> void:
 	if not reduced_motion:

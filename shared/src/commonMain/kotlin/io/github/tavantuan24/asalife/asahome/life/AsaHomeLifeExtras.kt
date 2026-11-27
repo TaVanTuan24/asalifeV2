@@ -1,5 +1,7 @@
 package io.github.tavantuan24.asalife.asahome.life
 
+import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeAmbient
+
 /**
  * Review round 2 (t283u) content: per-story chapter rules, care outcomes and secret diary pages,
  * guest lures and visit milestones, the "Hôm nay Asa đã…" return card, endless season levels after
@@ -117,26 +119,133 @@ object AsaHomeLifeExtras {
     /** Review r3: 10 / 15 / 25 xu, so a milestone feels worth a tap. */
     fun milestoneCoins(m: Int): Long = when (m) { 3 -> 10L; 10 -> 15L; else -> 25L }
 
-    data class Lure(val kind: String, val text: String, val textEn: String)
+    // ---------------------------------------------------------------- weather (review r4)
+    const val RAIN = "rain"
+    const val CLEAR = "clear"
+    const val RAIN_PCT = 32
 
-    val LURES = listOf(
-        Lure("cat", "Bé mèo thích một tấm thảm mềm và một chỗ ngồi có nệm, ghé cả ban đêm", "The kitty likes a soft rug and a cushioned seat, day or night"),
-        Lure("rabbit", "Bé thỏ ghé ban ngày khi trong phòng có từ 3 chậu cây", "The bunny visits by day when the room has 3 or more plants"),
-        Lure("bird", "Bạn chim ghé vườn vào ngày nắng", "The bird visits the garden on clear days"),
+    /** FNV-1a 32 over the chars of [s], unsigned. The engine's RoomGuests.fnv1a is the same hash. */
+    fun fnv1a(s: String): Long {
+        var h = 0x811C9DC5L
+        for (ch in s) {
+            h = h xor ch.code.toLong()
+            h = (h * 0x01000193L) and 0xFFFFFFFFL
+        }
+        return h
+    }
+
+    /** Review r4: one weather per date ("YYYY-MM-DD"), computed here and sent to the engine. */
+    fun weatherFor(date: String): String = if (fnv1a(date) % 100 < RAIN_PCT) RAIN else CLEAR
+
+    // ---------------------------------------------------------------- guests from data (review r4)
+    /** A lure requirement: at least [min] placed ids starting with one of [prefixes] (minus [exclude]). */
+    data class Need(val prefixes: List<String>, val min: Int = 1, val exclude: List<String> = emptyList()) {
+        fun count(ids: List<String>): Int = ids.count { id -> id !in exclude && prefixes.any { id.startsWith(it) } }
+        fun met(ids: List<String>): Boolean = count(ids) >= min
+    }
+
+    data class Souvenir(val id: String, val name: String, val nameEn: String)
+
+    /**
+     * One guest species. [needs] null = not lured by furniture (the bird visits the garden).
+     * [hours] = AsaHomeAmbient.lighting values it comes in; [rainOk] = it still comes indoors in
+     * the rain; [hasSprite] = false keeps it hidden everywhere until its sprite sheet exists.
+     */
+    data class Guest(
+        val kind: String,
+        val text: String,
+        val textEn: String,
+        val keepsake: String,
+        val needs: List<Need>?,
+        val hours: Set<String>,
+        val rainOk: Boolean,
+        val hasSprite: Boolean = true,
+        val souvenirs: List<Souvenir> = emptyList(),
     )
+
+    /** Review r4: the bunny keeps to daylight (dawn or day), on both sides. */
+    val DAYLIGHT: Set<String> = setOf(AsaHomeAmbient.DAWN, AsaHomeAmbient.DAY)
+    val ANY_HOUR: Set<String> = AsaHomeAmbient.LIGHTING
 
     private val CUSHION = listOf("sofa_", "armchair_", "bench_cushion", "chair_cushion")
 
-    /** Same rules as the engine's RoomGuests: cat = rug (not a doormat) + cushioned seat, rabbit = 3+ plants. */
-    fun luresMet(furnitureIds: List<String>): Set<String> {
-        val rug = furnitureIds.any { it.startsWith("rug_") && it != "rug_doormat" }
-        val seat = furnitureIds.any { id -> CUSHION.any { id.startsWith(it) } }
-        val plants = furnitureIds.count { it.startsWith("plant_") }
-        return buildSet {
-            if (rug && seat) add("cat")
-            if (plants >= 3) add("rabbit")
-        }
-    }
+    val GUESTS = listOf(
+        Guest(
+            "cat", "Bé mèo thích một tấm thảm mềm và một chỗ ngồi có nệm, ghé cả ban đêm và ngày mưa",
+            "The kitty likes a soft rug and a cushioned seat, day or night, rain or shine", "cat_bell",
+            listOf(Need(listOf("rug_"), exclude = listOf("rug_doormat")), Need(CUSHION)), ANY_HOUR, rainOk = true,
+            souvenirs = listOf(
+                Souvenir("sv_cat_yarn", "Cuộn len tí hon", "A tiny ball of yarn"),
+                Souvenir("sv_cat_leaf", "Chiếc lá vàng", "A golden leaf"),
+                Souvenir("sv_cat_button", "Chiếc cúc áo xanh", "A blue button"),
+            ),
+        ),
+        Guest(
+            "rabbit", "Bé thỏ ghé lúc sáng sớm và ban ngày khi trong phòng có từ 3 chậu cây, trời mưa thì ở nhà",
+            "The bunny visits at dawn and by day when the room has 3 or more plants, not in the rain", "rabbit_clover",
+            listOf(Need(listOf("plant_"), min = 3)), DAYLIGHT, rainOk = false,
+            souvenirs = listOf(
+                Souvenir("sv_rabbit_daisy", "Bông cúc dại", "A wild daisy"),
+                Souvenir("sv_rabbit_carrot", "Củ cà rốt nhỏ", "A little carrot"),
+            ),
+        ),
+        Guest(
+            "bird", "Bạn chim ghé vườn vào ngày nắng", "The bird visits the garden on clear days", "bird_feather",
+            null, setOf(AsaHomeAmbient.DAY, AsaHomeAmbient.DUSK), rainOk = false,
+            souvenirs = listOf(
+                Souvenir("sv_bird_seed", "Hạt hướng dương", "A sunflower seed"),
+                Souvenir("sv_bird_twig", "Cành cây nhỏ", "A little twig"),
+            ),
+        ),
+        // Review r4: ready from data, hidden until their sprite sheets exist (no art in this round).
+        Guest(
+            "puppy", "Cún con ghé khi có thảm chùi chân và một băng ghế", "The puppy visits when there is a doormat and a bench", "",
+            listOf(Need(listOf("rug_doormat")), Need(listOf("bench_"))), setOf(AsaHomeAmbient.DAWN, AsaHomeAmbient.DAY, AsaHomeAmbient.DUSK),
+            rainOk = true, hasSprite = false,
+        ),
+        Guest(
+            "hamster", "Bé hamster ghé buổi tối khi có kệ sách và một chồng sách", "The hamster visits in the evening when there is a bookshelf and a stack of books", "",
+            listOf(Need(listOf("bookshelf_")), Need(listOf("books_"))), setOf(AsaHomeAmbient.DUSK, AsaHomeAmbient.NIGHT),
+            rainOk = true, hasSprite = false,
+        ),
+        Guest(
+            "squirrel", "Sóc nhỏ ghé ban ngày khi có cửa sổ và từ 2 chậu cây", "The squirrel visits by day when there is a window and 2 or more plants", "",
+            listOf(Need(listOf("window_")), Need(listOf("plant_"), min = 2)), DAYLIGHT,
+            rainOk = false, hasSprite = false,
+        ),
+    )
+
+    /** Guests that may show up now (their sprite exists). */
+    val VISIBLE_GUESTS: List<Guest> get() = GUESTS.filter { it.hasSprite }
+    val ALBUM_KINDS: List<String> get() = VISIBLE_GUESTS.map { it.kind }
+    /** The "every guest" goal keeps its original three, so a new species never takes it away. */
+    val GUEST_GOAL_KINDS = listOf("cat", "rabbit", "bird")
+
+    fun guest(kind: String): Guest? = GUESTS.firstOrNull { it.kind == kind }
+
+    data class Lure(val kind: String, val text: String, val textEn: String)
+
+    val LURES: List<Lure> get() = VISIBLE_GUESTS.map { Lure(it.kind, it.text, it.textEn) }
+
+    /** Same rules as the engine's RoomGuests (sent to it as life.guestRules). */
+    fun luresMet(furnitureIds: List<String>, includeHidden: Boolean = false): Set<String> =
+        GUESTS.filter { (includeHidden || it.hasSprite) && it.needs != null && it.needs.all { n -> n.met(furnitureIds) } }
+            .map { it.kind }.toSet()
+
+    /** Review r4: the one hour rule (AsaHomeAmbient.lighting) shared with the engine. */
+    fun guestTimeOk(kind: String, lighting: String): Boolean = guest(kind)?.hours?.contains(lighting.uppercase()) ?: false
+
+    /** Review r4: rain blocks only guests that stay outside (bunny, bird); the kitty comes indoors. */
+    fun guestWeatherOk(kind: String, raining: Boolean): Boolean = !raining || guest(kind)?.rainOk == true
+
+    /** Review r4: a big potted plant makes the bunny come more often (away visits +15 points). */
+    const val RABBIT_PLANT = "plant_potted"
+    const val RABBIT_PLANT_BONUS = 15
+
+    /** Review r4: about 5% of counted visits are special and bring a souvenir. */
+    const val SPECIAL_VISIT_PCT = 5
+    /** Review r4: at most 2 visits per guest per day count toward the milestones. */
+    const val COUNTED_VISITS_PER_DAY = 2
 
     private val SEAT = CUSHION + listOf("chair_", "bench_", "stool_")
 
@@ -151,21 +260,36 @@ object AsaHomeLifeExtras {
         if (furnitureIds.any { id -> SEAT.any { id.startsWith(it) } }) add("seat")
         if (furnitureIds.any { it.startsWith("plant_") }) add("plant")
         luresMet(furnitureIds).forEach { add("lure_$it") }
+        if (RABBIT_PLANT in furnitureIds) add("rabbit_plant")
+        if (furnitureIds.any { it.startsWith("window_") }) add("window")
     }
 
-    /** Review r3: guests by time. The cat comes day or night; the bunny only by day (6:00 to 19:59). */
-    fun guestPossible(caps: Set<String>, hour: Int): Boolean =
-        "lure_cat" in caps || ("lure_rabbit" in caps && hour in 6..19)
+    /**
+     * Review r4: a guest can come now when its lure is in the room, the hour fits its lighting
+     * rule (AsaHomeAmbient.lighting) and the weather lets it in.
+     */
+    fun guestPossible(caps: Set<String>, hour: Int, raining: Boolean = false): Boolean =
+        VISIBLE_GUESTS.any { g ->
+            "lure_${g.kind}" in caps && guestTimeOk(g.kind, AsaHomeAmbient.lighting(hour)) && guestWeatherOk(g.kind, raining)
+        }
 
-    /** Review r3: can today's room support task [taskId]? */
-    fun taskPossible(taskId: String, caps: Set<String>, hour: Int): Boolean = when (taskId) {
+    /** Review r3/r4: can today's room (and weather) support task [taskId]? */
+    fun taskPossible(taskId: String, caps: Set<String>, hour: Int, raining: Boolean = false): Boolean = when (taskId) {
         "cook" -> "stove" in caps
         "teddy" -> "teddy" in caps
         "read" -> "book" in caps || "seat" in caps
         "sit" -> "seat" in caps
         "water" -> "plant" in caps
-        "guest" -> guestPossible(caps, hour)
+        "guest" -> guestPossible(caps, hour, raining)
         else -> true
+    }
+
+    /** Review r4: a wish is offered only when the room and the weather can make it happen. */
+    fun wishPossible(w: Wish, caps: Set<String>?, hour: Int, raining: Boolean): Boolean = when (w.needs) {
+        "" -> true
+        "pet_cat" -> caps == null || ("lure_cat" in caps && guestWeatherOk("cat", raining))
+        "window" -> caps == null || "window" in caps
+        else -> caps == null || w.needs in caps
     }
 
     /** Offline visits: at most one per guest per day, only after 3 h away, ~45% of days (deterministic). */
@@ -243,7 +367,7 @@ object AsaHomeLifeExtras {
     }
 
     // ---------------------------------------------------------------- season levels (after bond 7)
-    const val SEASON_START = 120          // bond level 7 threshold (AsaHomeCompanion.BOND_LEVELS)
+    const val SEASON_START = 140          // bond level 7 threshold (AsaHomeCompanion.BOND_LEVELS, review r4)
     const val SEASON_STEP = 60
 
     fun seasonOf(points: Int): Int = if (points < SEASON_START + SEASON_STEP) 0 else (points - SEASON_START) / SEASON_STEP
@@ -260,14 +384,46 @@ object AsaHomeLifeExtras {
         "Asa ghi tên mùa này vào sổ tay rồi, có cả tên bạn nữa.",
     )
 
+    /**
+     * Review r4: every season level unlocks a real line pool that Asa then uses when you come home
+     * (sent as life.seasonPools). Pools rotate; once unlocked they stay.
+     */
+    data class SeasonPool(val id: String, val name: String, val nameEn: String, val lines: List<String>, val linesEn: List<String>)
+
+    val SEASON_POOLS = listOf(
+        SeasonPool(
+            "sp_tea", "Chuyện bên ấm trà", "Tea time talk",
+            listOf("Asa pha sẵn trà rồi, ngồi xuống đi nè.", "Hôm nay thử trà hoa cúc nha, thơm lắm.", "Tách này Asa để dành cho bạn đó.", "Uống trà xong mình kể chuyện tiếp nhé."),
+            listOf("The tea is ready, come sit.", "Let's try chamomile today, it smells lovely.", "I saved this cup for you.", "Tea first, then stories."),
+        ),
+        SeasonPool(
+            "sp_stars", "Chuyện ngắm sao", "Stargazing talk",
+            listOf("Tối qua Asa đếm được mười ngôi sao.", "Nếu trời trong, tối nay mình ngắm sao nha.", "Asa đặt tên một ngôi sao theo tên bạn rồi.", "Sao sáng nhất là sao nhớ nhà đó."),
+            listOf("I counted ten stars last night.", "If the sky is clear, let's watch the stars tonight.", "I named a star after you.", "The brightest star is the homesick one."),
+        ),
+        SeasonPool(
+            "sp_garden", "Chuyện khu vườn", "Garden talk",
+            listOf("Mấy chậu cây lớn thêm một chút rồi.", "Asa nghe tiếng chim ngoài vườn từ sáng.", "Bạn có thấy lá mới không? Xanh ghê.", "Mai mình tưới cây cùng nhau nha."),
+            listOf("The plants grew a little more.", "I heard birds in the garden this morning.", "See the new leaf? So green.", "Let's water the plants together tomorrow."),
+        ),
+        SeasonPool(
+            "sp_cozy", "Chuyện ngày lười", "Lazy day talk",
+            listOf("Hôm nay Asa chỉ muốn cuộn tròn trong chăn.", "Ngày chậm rãi cũng là ngày đẹp.", "Mình nghe nhạc nhẹ một lát nha.", "Có bạn ghé là phòng ấm hẳn lên."),
+            listOf("Today I just want to curl up in a blanket.", "A slow day is a good day too.", "Let's listen to soft music for a bit.", "The room feels warmer when you visit."),
+        ),
+    )
+
+    fun seasonPoolFor(n: Int): SeasonPool = SEASON_POOLS[(n - 1).mod(SEASON_POOLS.size)]
+
     // ---------------------------------------------------------------- "Mong muốn nhỏ" (no coins)
-    data class Wish(val id: String, val name: String, val nameEn: String, val event: String, val action: String)
+    /** Review r4: [needs] = "" (always), "pet_cat" (the kitty can come today) or a room capability. */
+    data class Wish(val id: String, val name: String, val nameEn: String, val event: String, val action: String, val needs: String = "")
 
     val WISHES = listOf(
         Wish("w_rearrange", "Sắp xếp lại một món đồ", "Rearrange something", "place", "arrange"),
         Wish("w_window_photo", "Chụp ảnh Asa bên cửa sổ", "Photo of Asa by the window", "photo_window", "photo"),
-        Wish("w_evening_sit", "Ngồi cùng Asa buổi tối", "Sit with Asa in the evening", "care_sit_evening", "care_sit"),
-        Wish("w_pet_cat", "Vuốt ve bé mèo", "Pet the kitty", "pet_cat", "pet"),
+        Wish("w_evening_sit", "Ngồi cùng Asa buổi tối", "Sit with Asa in the evening", "care_sit_evening", "care_sit", needs = "seat"),
+        Wish("w_pet_cat", "Vuốt ve bé mèo", "Pet the kitty", "pet_cat", "pet", needs = "pet_cat"),
     )
 
     /** Small no-coin action hint per task id, used by the checklist "Làm ngay" button. */

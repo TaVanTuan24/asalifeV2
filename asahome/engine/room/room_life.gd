@@ -167,7 +167,8 @@ func shafts_enabled() -> bool:
 
 ## In-game rain of the garden (the island weather; there is no real weather source on device).
 func raining() -> bool:
-	return garden != null and garden.has_method("is_raining") and garden.is_raining()
+	# review r4: the game weather (Kotlin's life.weather / the shared date hash), reduced motion or not
+	return garden != null and garden.has_method("rain_today") and garden.rain_today()
 
 # ---------------------------------------------------------------- G5 window view
 

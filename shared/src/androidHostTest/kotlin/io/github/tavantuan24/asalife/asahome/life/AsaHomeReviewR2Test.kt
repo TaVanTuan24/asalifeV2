@@ -155,7 +155,11 @@ class AsaHomeReviewR2Test {
         assertTrue(p.accepted)
         if ("guest" in tasksToday) assertTrue("guest" in p.justTasks, "petting counts the guest task")
         assertFalse(e.life.pet(e.userId, "dragon").accepted)
-        repeat(2) { e.life.localSet(e.userId, "guests", "cat", today) }
+        // review r4: at most 2 visits a day count, so the 3rd counted visit is tomorrow
+        e.life.localSet(e.userId, "guests", "cat", today)
+        fixture.epochMillis += 24 * hour
+        e.life.localSet(e.userId, "guests", "cat", fixture.time.snapshot().localDate.toString())
+        fixture.epochMillis -= 24 * hour
         val gifts = e.life.snapshot(e.userId)["gifts"]!!.jsonArray
         assertEquals(1, gifts.size, "the 3rd visit leaves a sparkle gift")
         val before = e.balance()
@@ -196,7 +200,7 @@ class AsaHomeReviewR2Test {
         fixture.epochMillis = monday + 18 * hour
         life.care("u", "sit")
         assertEquals(0, life.snapshot("u")["season"]!!.jsonPrimitive.int)
-        points = 120 + 60 * 3 + 5
+        points = 140 + 60 * 3 + 5   // review r4: level 7 moved to 140
         fixture.epochMillis += 5 * hour
         life.care("u", "teddy")
         val snap = life.snapshot("u")

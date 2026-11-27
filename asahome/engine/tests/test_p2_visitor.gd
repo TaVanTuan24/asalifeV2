@@ -76,7 +76,10 @@ func run(t) -> void:
 	v.lighting = "DAY"
 	_push(tr, "host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": true, "soundEnabled": false, "authoritative": "kotlin", "coins": 500})
 	await t.process_frame
-	t.check(v.reduced_motion and not v.allowed(), "reduced motion: no visitor")
+	if v.garden != null:
+		v.garden.set_weather("clear")
+	t.check(v.reduced_motion and v.allowed(), "reduced motion (review r4): the bird still visits, shown still")
+	v.reduced_motion = false
 	v.reduced_motion = false
 	# rain (garden weather) -> no visitor
 	v.garden = main.room_surround.garden

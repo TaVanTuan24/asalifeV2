@@ -1,13 +1,42 @@
 ## C5 visitors tied to items (procedural, no Asa art, no art files). A cat comes to nap on the
 ## front-left grass when the room has a rug and a cushioned seat; a rabbit comes to nibble the
-## grass when there are 3 or more plants. Never in the rain; not at all with reduced motion.
+## grass when there are 3 or more plants.
+## Review r4: the rules are data (GUEST_DEFS, replaced by Kotlin's life.guestRules when present):
+## the cat comes indoors in the rain (only the bunny and bird stay away); with reduced motion the
+## guests still come but are shown still; the bunny keeps to DAWN / DAY lighting. New species
+## (puppy, hamster, squirrel) are ready from data and stay hidden until a guest sheet exists.
+## Guest sheets (review r4, no art in this round): res://assets/guests/guest_sheets.json lists
+## strips named guest_<kind>_<anim>_<E|S>_<n>f_144 (anim walk / idle / sleep / pet, 144 px cells);
+## a missing sheet falls back to the code-drawn cat and rabbit.
 ## Purely decorative: no coins, no ledger, nothing sent to Kotlin. The first visit of each guest
 ## is remembered on device (user://guests.json) for the album's "Khách ghé chơi" row.
 class_name RoomGuests
 extends Node2D
 
-const KINDS := ["cat", "rabbit"]
+const KINDS := ["cat", "rabbit"]                 # code-drawn guests (always have a look)
 const ALBUM_KINDS := ["bird", "cat", "rabbit"]   # the bird (RoomVisitor) is remembered here too
+## Review r4: the same rules as Kotlin's AsaHomeLifeExtras.GUESTS (needs, lighting hours, rain).
+const DAYLIGHT := ["DAWN", "DAY"]
+const GUEST_DEFS := {
+	"cat": {"needs": [{"prefixes": ["rug_"], "min": 1, "exclude": ["rug_doormat"]}, {"prefixes": ["sofa_", "armchair_", "bench_cushion", "chair_cushion"], "min": 1}],
+		"hours": ["DAWN", "DAY", "DUSK", "NIGHT"], "rainOk": true, "sprite": true},
+	"rabbit": {"needs": [{"prefixes": ["plant_"], "min": 3}], "hours": DAYLIGHT, "rainOk": false, "sprite": true},
+	"bird": {"hours": ["DAY", "DUSK"], "rainOk": false, "sprite": true},
+	"puppy": {"needs": [{"prefixes": ["rug_doormat"], "min": 1}, {"prefixes": ["bench_"], "min": 1}], "hours": ["DAWN", "DAY", "DUSK"], "rainOk": true, "sprite": false},
+	"hamster": {"needs": [{"prefixes": ["bookshelf_"], "min": 1}, {"prefixes": ["books_"], "min": 1}], "hours": ["DUSK", "NIGHT"], "rainOk": true, "sprite": false},
+	"squirrel": {"needs": [{"prefixes": ["window_"], "min": 1}, {"prefixes": ["plant_"], "min": 2}], "hours": DAYLIGHT, "rainOk": false, "sprite": false},
+}
+const RAIN_PCT := 32
+## Review r4: the rug decides how long the cat naps and where on it.
+const RUG_STAY := {"rug_round_pink": 1.4, "rug_rounded_lavender": 1.2, "rug_rect_mint": 1.0}
+const RUG_EDGE := ["rug_rect_mint"]          # long rugs: the cat naps at the edge, not the middle
+const RABBIT_PLANT := "plant_potted"         # this plant makes the bunny come twice as often
+const SEAT_NAP := ["sofa_", "armchair_"]
+const BED_NAP := ["bed_"]
+const SHEETS_PATH := "res://assets/guests/guest_sheets.json"
+const SHEET_CELL := 144
+const SHEET_ANIMS := ["walk", "idle", "sleep", "pet"]
+const SHEET_KINDS := ["cat", "rabbit", "bird", "puppy", "hamster", "squirrel"]
 const FIRST_DELAY := Vector2(40.0, 70.0)
 const GAP := Vector2(240.0, 360.0)
 ## Review r3: while today's guest task or "pet the kitty" wish is open, guests come sooner.
@@ -59,6 +88,12 @@ var rng := RandomNumberGenerator.new()
 var eager := false          # review r3: a guest task / wish is open today
 var night_nap := false      # review r3: the cat came at night and sleeps on the rug
 var summons := 0
+var rules: Dictionary = GUEST_DEFS.duplicate(true)   # review r4: Kotlin's life.guestRules win
+var weather := ""            # review r4: "rain" / "clear" from Kotlin (life.weather), "" = date hash
+var nap_on := ""             # review r4: rug | seat | bed | floor (where the cat sleeps this visit)
+var nap_lift := 0.0          # review r4: px up when napping on a seat or bed
+var sheets := {}             # review r4: kind -> anim -> dir -> {tex, frames}
+var sheets_path := SHEETS_PATH
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
@@ -66,7 +101,114 @@ func _ready() -> void:
 	rng.randomize()
 	visible = false
 	_load_seen()
+	load_sheets()
 	_wait = FIRST_CAT_S if not has_seen("cat") else rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
+
+# ---------------------------------------------------------------- review r4: rules, weather, sheets
+
+## Kotlin's rules (life.guestRules): {kind: {needs, hours, rainOk, sprite}}.
+func set_rules(r: Dictionary) -> void:
+	if r.is_empty():
+		return
+	var out := {}
+	for k in r:
+		if typeof(r[k]) == TYPE_DICTIONARY:
+			out[str(k)] = r[k]
+	if not out.is_empty():
+		rules = out
+
+## FNV-1a 32 over the chars of [s] (same as Kotlin's AsaHomeLifeExtras.fnv1a).
+static func fnv1a(s: String) -> int:
+	var h := 0x811C9DC5
+	for i in s.length():
+		h = h ^ s.unicode_at(i)
+		h = (h * 0x01000193) & 0xFFFFFFFF
+	return h
+
+static func weather_for(date: String) -> String:
+	return "rain" if fnv1a(date) % 100 < RAIN_PCT else "clear"
+
+## Today's weather for the guests: Kotlin's value, else the garden's forced one, else the date hash.
+func raining_today() -> bool:
+	if weather != "":
+		return weather == "rain"
+	if garden != null and garden.has_method("rain_today"):
+		return garden.rain_today()
+	return weather_for(HomeClock.date_string()) == "rain"
+
+## A kind may appear only when it has a look: the code-drawn cat / rabbit or a loaded sheet.
+func has_look(k: String) -> bool:
+	if k in KINDS:
+		return true
+	return sheets.has(k) and bool((rules.get(k, {}) as Dictionary).get("sprite", true))
+
+## Kinds lured by furniture (the bird is a garden visitor).
+func lure_kinds() -> Array:
+	var out: Array = []
+	for k in rules:
+		var d: Dictionary = rules[k]
+		if d.has("needs") and has_look(str(k)):
+			out.append(str(k))
+	out.sort()
+	return out
+
+static func needs_met(needs: Array, ids: Array) -> bool:
+	for n in needs:
+		var prefixes: Array = n.get("prefixes", [])
+		var exclude: Array = n.get("exclude", [])
+		var c := 0
+		for pid in ids:
+			if not pid in exclude and _starts(str(pid), prefixes):
+				c += 1
+		if c < int(n.get("min", 1)):
+			return false
+	return true
+
+## Guest sheets: a JSON {"cell": 144, "strips": ["guest_cat_walk_E_8f_144.webp", ...]} next to the
+## strips. Names are parsed (guest_<kind>_<anim>_<E|S>_<n>f_144); anything missing stays code-drawn.
+func load_sheets() -> void:
+	sheets = {}
+	if not ResourceLoader.exists(sheets_path) and not FileAccess.file_exists(sheets_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(sheets_path))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var dir := sheets_path.get_base_dir()
+	for name in d.get("strips", []):
+		var info := parse_strip(str(name))
+		if info.is_empty():
+			continue
+		var path := dir.path_join(str(name))
+		if not ResourceLoader.exists(path):
+			continue
+		var tex = load(path)
+		if not tex is Texture2D:
+			continue
+		var k: String = info["kind"]
+		if not sheets.has(k):
+			sheets[k] = {}
+		if not (sheets[k] as Dictionary).has(info["anim"]):
+			sheets[k][info["anim"]] = {}
+		sheets[k][info["anim"]][info["dir"]] = {"tex": tex, "frames": int(info["frames"])}
+
+static func parse_strip(name: String) -> Dictionary:
+	var re := RegEx.new()
+	re.compile("^guest_([a-z]+)_([a-z]+)_([ES])_(\\d+)f_" + str(SHEET_CELL) + "(\\.[a-z0-9]+)?$")
+	var m := re.search(name)
+	if m == null:
+		return {}
+	if not m.get_string(1) in SHEET_KINDS or not m.get_string(2) in SHEET_ANIMS:
+		return {}
+	return {"kind": m.get_string(1), "anim": m.get_string(2), "dir": m.get_string(3), "frames": int(m.get_string(4))}
+
+func sheet_anim() -> String:
+	if walking():
+		return "walk"
+	if _pet_t > 0.0:
+		return "pet"
+	if phase == "stay" and kind == "cat":
+		return "sleep"
+	return "idle"
 
 # ---------------------------------------------------------------- who may come
 
@@ -88,38 +230,68 @@ func placed_ids() -> Array:
 ## Kinds whose items are in the room right now.
 func eligible() -> Array:
 	var ids := placed_ids()
-	var rug := false
-	var seat := false
-	var plants := 0
-	for pid in ids:
-		if pid.begins_with(RUG_PREFIX) and not pid in NOT_RUG:
-			rug = true
-		if _starts(pid, CUSHION):
-			seat = true
-		if pid.begins_with(PLANT_PREFIX):
-			plants += 1
 	var out: Array = []
-	if rug and seat:
-		out.append("cat")
-	if plants >= 3:
-		out.append("rabbit")
+	for k in lure_kinds():
+		if needs_met((rules[k] as Dictionary).get("needs", []), ids):
+			out.append(k)
 	return out
 
-func weather_ok() -> bool:
-	if reduced_motion or room == null:
+## Review r4: rain keeps away only the guests that stay outside (bunny, bird); the kitty comes in.
+## Reduced motion no longer hides guests (they are shown still). k = "" asks "can anyone come".
+func weather_ok(k := "") -> bool:
+	if room == null:
 		return false
-	if garden != null and garden.has_method("is_raining") and garden.is_raining():
+	if not raining_today():
+		return true
+	if k == "":
+		for kk in rules:
+			if bool((rules[kk] as Dictionary).get("rainOk", false)):
+				return true
 		return false
-	return true
+	return bool((rules.get(k, {}) as Dictionary).get("rainOk", false))
 
-## Rabbits keep to daylight. Review r3: the cat comes day or night (at night it sleeps on the rug).
+## Review r4: one hour rule shared with Kotlin: the guest's lighting list (bunny = DAWN or DAY).
 func time_ok(k: String) -> bool:
-	if k == "rabbit":
-		return not is_night() and _lighting() != "DUSK"
-	return true
+	var hours: Array = (rules.get(k, {}) as Dictionary).get("hours", ["DAWN", "DAY", "DUSK", "NIGHT"])
+	var l := _lighting()
+	if l.begins_with("NIGHT"):
+		l = "NIGHT"
+	return l in hours
 
 func _lighting() -> String:
 	return str(ambient.lighting).to_upper() if ambient != null else "DAY"
+
+func _can_come(k: String) -> bool:
+	return time_ok(k) and weather_ok(k)
+
+var last_kind := ""
+var _nap_seed := 0
+
+## Review r4: who comes next. Guests take turns (never the same one twice in a row when another
+## may come); the big potted plant doubles the bunny's weight among the rest and shortens the wait
+## after a visit while the bunny may come (rabbit_boost()).
+func _pick(opts: Array) -> String:
+	var rest := opts.filter(func(k): return k != last_kind)
+	if rest.is_empty():
+		rest = opts
+	if rest.size() == 1:
+		return rest[0]
+	var boost := RABBIT_PLANT in placed_ids()
+	var total := 0.0
+	for k in rest:
+		total += 2.0 if (k == "rabbit" and boost) else 1.0
+	var r := rng.randf() * total
+	for k in rest:
+		r -= 2.0 if (k == "rabbit" and boost) else 1.0
+		if r <= 0.0:
+			return k
+	return rest[rest.size() - 1]
+
+## Review r4: the potted plant raises the bunny's rate (shorter gaps while it may come).
+func rabbit_boost() -> float:
+	if RABBIT_PLANT in placed_ids() and "rabbit" in eligible() and _can_come("rabbit"):
+		return 0.7
+	return 1.0
 
 func is_night() -> bool:
 	return _lighting().begins_with("NIGHT")
@@ -134,9 +306,9 @@ func set_eager(on: bool) -> void:
 
 ## Review r3: "Làm ngay" with the lure met: a guest that may come now arrives in a few seconds.
 func summon() -> bool:
-	if phase != "idle" or not weather_ok():
+	if phase != "idle" or room == null:
 		return false
-	var opts := (eligible() as Array).filter(func(k): return time_ok(k))
+	var opts := (eligible() as Array).filter(func(k): return _can_come(k))
 	if opts.is_empty():
 		return false
 	_wait = minf(_wait, SUMMON_S)
@@ -144,10 +316,10 @@ func summon() -> bool:
 	return true
 
 func can_summon() -> bool:
-	return phase == "idle" and weather_ok() and not (eligible() as Array).filter(func(k): return time_ok(k)).is_empty()
+	return phase == "idle" and room != null and not (eligible() as Array).filter(func(k): return _can_come(k)).is_empty()
 
 func allowed(k: String) -> bool:
-	return weather_ok() and time_ok(k) and k in eligible()
+	return _can_come(k) and k in eligible()
 
 # ---------------------------------------------------------------- where
 
@@ -190,14 +362,41 @@ func inside_tile(k: String) -> Vector2i:
 		asa_t = ctl.asa.tile
 	var free := func(t: Vector2i) -> bool:
 		return t.x >= 0 and t.y >= 0 and t.x < room.size.x and t.y < room.size.y and not blocked.has(t) and t != asa_t
+	nap_on = ""
+	nap_lift = 0.0
 	if k == "cat":
+		# review r4: the cat's nap spot varies with the furniture: a rug, a sofa / armchair or a bed,
+		# picked per date + visit so it changes from visit to visit
+		var opts: Array = []
 		for rug in rugs:
-			var r: Rect2i = rug.tile_rect
-			var c := r.position + r.size / 2
-			for t in [c, c + Vector2i(-1, 0), c + Vector2i(0, -1), r.position]:
-				if free.call(t):
-					on_rug = true
-					return t
+			opts.append(["rug", rug])
+		for n in room.placement_nodes():
+			if n is FurnitureNode and n.layer == "FLOOR":
+				var fid := str(n.furniture_id)
+				if _starts(fid, SEAT_NAP):
+					opts.append(["seat", n])
+				elif _starts(fid, BED_NAP) and not fid.ends_with("__front"):
+					opts.append(["bed", n])
+		if not opts.is_empty():
+			var start := _nap_seed % opts.size()
+			for i in opts.size():
+				var o: Array = opts[(start + i) % opts.size()]
+				var r: Rect2i = o[1].tile_rect
+				if o[0] == "rug":
+					var c := r.position + r.size / 2
+					var order: Array = [r.position, c, c + Vector2i(-1, 0)] if str(o[1].furniture_id) in RUG_EDGE else [c, c + Vector2i(-1, 0), c + Vector2i(0, -1), r.position]
+					for t in order:
+						if free.call(t):
+							on_rug = true
+							nap_on = "rug"
+							return t
+				else:
+					# on top of the seat / bed: its own tile (blocked for walking, fine for a cat)
+					var t2: Vector2i = r.position + r.size / 2
+					if t2 != asa_t:
+						nap_on = o[0]
+						nap_lift = 22.0 if o[0] == "seat" else 18.0
+						return t2
 	if k == "rabbit":
 		for pl in plants:
 			var r: Rect2i = pl.tile_rect
@@ -235,6 +434,7 @@ func arrive(k: String) -> void:
 	if room == null:
 		return
 	kind = k
+	_nap_seed = fnv1a("%s|%d" % [HomeClock.date_string(), int(visits.get(k, 0))])
 	_to = spot(k)
 	_from = _entry_point(_to)
 	_apply_depth()
@@ -242,13 +442,28 @@ func arrive(k: String) -> void:
 	_face = 1.0
 	phase = "in"
 	_t = 0.0
-	var st: Vector2 = STAY[k]
+	var st: Vector2 = STAY.get(k, Vector2(25.0, 40.0))
 	_stay = rng.randf_range(st.x, st.y)
+	# review r4: the rug sets the stay length (a round pink rug is the comfiest)
+	if k == "cat" and nap_on == "rug":
+		_stay *= rug_stay_factor()
 	night_nap = k == "cat" and is_night()
 	if night_nap:
 		_stay *= 2.0   # a night nap lasts longer
-	visits[k] = int(visits[k]) + 1
+	visits[k] = int(visits.get(k, 0)) + 1
 	visible = true
+	if reduced_motion:
+		# review r4: reduced motion shows the guest at its spot, no walking
+		pos = _to
+		_t = WALK_TIME
+
+func rug_stay_factor() -> float:
+	if room == null or spot_tile.x < 0:
+		return 1.0
+	for n in room.placement_nodes():
+		if n is FurnitureNode and n.tile_rect.has_point(spot_tile) and str(n.furniture_id).begins_with(RUG_PREFIX):
+			return float(RUG_STAY.get(str(n.furniture_id), 1.0))
+	return 1.0
 
 func leave() -> void:
 	if phase == "idle" or phase == "out":
@@ -260,26 +475,31 @@ func leave() -> void:
 	_face = -1.0
 	phase = "out"
 	_t = 0.0
+	if reduced_motion:
+		_t = WALK_TIME   # review r4: gone at once, no walk out
 
 func _process(delta: float) -> void:
 	step(delta)
 
 func step(delta: float) -> void:
-	_anim += delta
+	if not reduced_motion:
+		_anim += delta   # review r4: reduced motion keeps the guest still
 	match phase:
 		"idle":
-			if not weather_ok():
+			if room == null:
 				return
 			_wait -= delta
 			if _wait > 0.0:
 				return
-			var opts := (eligible() as Array).filter(func(k): return time_ok(k))
+			var opts := (eligible() as Array).filter(func(k): return _can_come(k))
 			if not has_seen("cat") and not "cat" in opts:
-				opts = ["cat"]   # wave 2: the first cat visit is guaranteed, even in the starter room
+				opts = ["cat"]   # wave 2: the first cat visit is guaranteed (review r4: whatever the weather)
 			if opts.is_empty():
 				_wait = 20.0
 				return
-			arrive(opts[_next % opts.size()])
+			var who := _pick(opts)
+			last_kind = who
+			arrive(who)
 			_next += 1
 		"in":
 			_t += delta
@@ -298,13 +518,13 @@ func step(delta: float) -> void:
 			_t += delta
 			_pet_t = maxf(0.0, _pet_t - delta)
 			_hop = maxf(0.0, _hop - delta)
-			if kind == "rabbit" and _hop <= 0.0 and rng.randf() < delta * 0.5:
+			if kind == "rabbit" and not reduced_motion and _hop <= 0.0 and rng.randf() < delta * 0.5:
 				_hop = 0.4
 				_face = -_face if rng.randf() < 0.4 else _face
 				var home := spot("rabbit")
 				var nx := clampf(pos.x + _face * 12.0, home.x - 36.0, home.x + 36.0)
 				pos = Vector2(nx, home.y - (nx - home.x) * 0.5)
-			if _t >= _stay or (not allowed(kind) and not (INSIDE and weather_ok())):
+			if _t >= _stay or (not allowed(kind) and not (INSIDE and weather_ok(kind))):
 				leave()
 		"out":
 			_t += delta
@@ -315,7 +535,7 @@ func step(delta: float) -> void:
 				kind = ""
 				visible = false
 				var gap: Vector2 = EAGER_GAP if eager else GAP
-				_wait = rng.randf_range(gap.x, gap.y)
+				_wait = rng.randf_range(gap.x, gap.y) * rabbit_boost()
 	queue_redraw()
 
 func walking() -> bool:
@@ -403,11 +623,38 @@ func _draw() -> void:
 	draw_set_transform(pos + Vector2(0, 2), 0.0, Vector2(1.0, 0.32))
 	draw_circle(Vector2.ZERO, 14.0 * SCALE, Color(0, 0, 0, 0.16))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _draw_sheet():
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if kind == "cat":
 		_draw_cat()
-	else:
+	elif kind == "rabbit":
 		_draw_rabbit()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Review r4: a frame from the guest's sheet (144 px cells, E strips mirrored for the west, S for
+## facing the camera while it stays). False when no strip is loaded for this kind / anim.
+func _draw_sheet() -> bool:
+	if not sheets.has(kind):
+		return false
+	var anims: Dictionary = sheets[kind]
+	var a := sheet_anim()
+	if not anims.has(a):
+		a = "idle" if anims.has("idle") else ("walk" if anims.has("walk") else "")
+	if a == "":
+		return false
+	var dirs: Dictionary = anims[a]
+	var d := "E" if walking() or not dirs.has("S") else "S"
+	if not dirs.has(d):
+		d = dirs.keys()[0]
+	var st: Dictionary = dirs[d]
+	var frames := maxi(1, int(st["frames"]))
+	var f := 0 if reduced_motion else int(_anim * 8.0) % frames
+	var cell := float(SHEET_CELL)
+	var flip := -1.0 if (d == "E" and _face < 0.0) else 1.0
+	draw_set_transform(pos + Vector2(0, -nap_lift), 0.0, Vector2(flip, 1.0))
+	draw_texture_rect_region(st["tex"], Rect2(Vector2(-cell * 0.5, -cell + 12.0), Vector2(cell, cell)), Rect2(Vector2(f * cell, 0), Vector2(cell, cell)))
+	return true
 
 func _oval(c: Vector2, r: Vector2, col: Color, rot := 0.0) -> void:
 	var pts := PackedVector2Array()
@@ -418,12 +665,13 @@ func _oval(c: Vector2, r: Vector2, col: Color, rot := 0.0) -> void:
 
 func _draw_cat() -> void:
 	var step_b := sin(_anim * 10.0) * 1.5 if walking() else 0.0
-	draw_set_transform(pos, 0.0, Vector2(_face, 1.0) * SCALE)
+	var at := pos + Vector2(0, -nap_lift)
+	draw_set_transform(at, 0.0, Vector2(_face, 1.0) * SCALE)
 	if phase == "stay":
 		# curled up napping: body loaf, tail wrapped, slow breathing, ear twitch now and then
 		var br := 1.0 + sin(_anim * 1.6) * 0.03
 		var tail := sin(_anim * 0.9) * 0.25
-		draw_set_transform(pos, 0.0, Vector2(_face * br, br) * SCALE)
+		draw_set_transform(at, 0.0, Vector2(_face * br, br) * SCALE)
 		_oval(Vector2(0, -8), Vector2(14, 8), CAT_FUR)
 		_oval(Vector2(-3, -10), Vector2(3, 6), CAT_STRIPE, 0.2)
 		_oval(Vector2(4, -10), Vector2(3, 6), CAT_STRIPE, 0.2)
