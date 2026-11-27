@@ -17,6 +17,8 @@ func run(t) -> void:
 	await _project_prop_status(t, main)
 	await _play_rounds(t, main)
 	await _tea(t, main)
+	_tech(t, main)
+	await _lixi_clear(t, main)
 	_treat_icons(t)
 	if main.home_sfx != null:
 		main.home_sfx.set_enabled(false)
@@ -220,3 +222,58 @@ func _tea(t, main) -> void:
 	t.check(TeaCupArt.pick_k(3.4) == 1 or TeaCupArt.pick_k(3.4) >= 2, "UX 3: the cup goes through the k chooser (1x until a 2x-4x set lands)")
 	t.check(UiBars.KS.has(4), "UX 3: the chooser accepts a 4x")
 	r2.cancel_micro()
+
+# ---------------------------------------------------------------- tech P3 6 / 7 / 9
+func _tech(t, main) -> void:
+	var b0 := UiBars.boxes_built
+	var ci := Control.new()
+	main.add_child(ci)
+	var a := UiBars._nine_box("ui_guest_panel_9s", 2)
+	var b := UiBars._nine_box("ui_guest_panel_9s", 2)
+	var c := UiBars._nine_box("ui_guest_panel_9s", 1)
+	t.check(a != null and a == b and a != c, "T6: one StyleBoxTexture per (name, k), reused")
+	t.check(UiBars.boxes_built - b0 <= 2, "T6: ... built once each (%d)" % (UiBars.boxes_built - b0))
+	ci.queue_free()
+	var ctl = main.asa_controller()
+	var ss: AsaSpriteSet = ctl.asa.sprites
+	t.check(ss != null and ss.has_method("drain_pending"), "T7: Asa's sprite set can drain its strip loads")
+	if ss != null:
+		var was := ss.threaded
+		ss.threaded = true
+		var c0 := ss.pending_count()
+		var n_req := 0
+		for st in ["read", "sleep", "sit"]:
+			var clip: Dictionary = ss.clip(str(ctl.asa.outfit), st, "E")
+			if not clip.is_empty() and clip.get("texture") == null:
+				ss._request(clip)
+				n_req += 1
+		var drained := ss.drain_pending()
+		t.check(ss.pending_count() == 0 and drained >= ss.pending_count(), "T7: drain_pending leaves nothing in flight (%d drained, %d asked)" % [drained, n_req])
+		ss.threaded = was
+	var src := FileAccess.get_file_as_string("res://main.gd")
+	t.check(src.contains("sprites.drain_pending()"), "T7: main drains Asa's strips at exit")
+
+# ---------------------------------------------------------------- UX 4: the lì xì card keeps off the tray
+func _lixi_clear(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var df = main.room_decor_f
+	main.room_hud.tip_panel.visible = false
+	_life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	df.relayout()
+	await t.process_frame
+	main.overlay.release("lixi")
+	var tray = df.tray_node
+	if tray == null or not is_instance_valid(tray):
+		t.check(true, "UX 4: (no tray in this room)")
+		return
+	t.check(main.overlay.subject_rects().size() >= 1, "UX 4: the arbiter knows the tray is the subject")
+	rj.show_lixi()
+	await t.process_frame
+	var cr: Rect2 = rj.lixi_card.get_global_rect()
+	var tr: Rect2 = tray.screen_rect()
+	t.check(not cr.intersects(tr), "UX 4: the lì xì card keeps clear of the fruit tray (%s vs %s)" % [cr, tr])
+	t.check(rj.envelope_sprites == 0 or rj.envelope_sprites == 3, "UX 4: envelope sprites when they land, else the drawn envelopes")
+	rj.lixi_card.visible = false
+	main.overlay.want("lixi", false)
+	main.overlay.release("lixi")
+	_life_with(main, {"event": {}, "tet": {}})

@@ -118,9 +118,24 @@ func slot(id: String, sz: Vector2, view: Vector2, want_at: Vector2) -> Vector2:
 		return s[1]
 	var at := want_at
 	if main != null and main.room_hud != null:
-		at = main.room_hud.place_best(want_at, sz, view)
+		at = main.room_hud.place_best(want_at, sz, view, subject_rects())
 	_slots[id] = [view, at]
 	return at
+
+## Review round K UX 4: what the scene is about right now (the Tết fruit tray while Tết is on, the
+## guest in its close-up): a card's slot keeps clear of these too.
+func subject_rects() -> Array:
+	var out: Array = []
+	if main == null:
+		return out
+	var df = main.get("room_decor_f")
+	if df != null and df.get("tray_node") != null and is_instance_valid(df.tray_node) and df.tray_node.is_visible_in_tree():
+		out.append(df.tray_node.screen_rect())
+	if bool(main.get("guest_cam_on")) and main.room_guests != null and str(main.room_guests.kind) != "":
+		var gr: Rect2 = main.room_guests.screen_rect()
+		var gx: float = main.room_guests.head_point().x
+		out.append(Rect2(gx - gr.size.x * 0.3, main.room_guests.head_point().y - gr.size.y * 0.1, gr.size.x * 0.6, gr.end.y - main.room_guests.head_point().y + gr.size.y * 0.1))
+	return out
 
 func has_slot(id: String) -> bool:
 	return _slots.has(id)

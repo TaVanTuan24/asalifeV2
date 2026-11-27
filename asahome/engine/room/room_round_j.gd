@@ -39,6 +39,16 @@ var _choice_local := -1
 var worked_slots := {}       # "date|hour" -> true (seeded from Kotlin's project.worked)
 var slot_sends: Array = []   # tests: hours sent as LOCAL_SET project work
 var project_prop: ProjectProp = null
+## Review round K (game 6 / UX 4): the picked envelope opens and reveals the coins before the card
+## closes (REVEAL_S after the result; at once with reduced motion); envelope sprites drop in later.
+const REVEAL_S := 1.3
+const ENV_DIR := "res://assets/tet_lixi/"   # lixi_envelope_<i>_<k>x.png / lixi_envelope_<i>_open_<k>x.png
+var revealing := -1          # the envelope opening (-1: none)
+var reveal_t := -1.0         # seconds left of the reveal once the coins are known
+var reveal_coins := 0
+var _reveal_story: Array = []
+var reveals := 0             # tests
+var envelope_sprites := 0    # tests: envelopes drawn from sprites
 
 func setup(p_main) -> void:
 	main = p_main
@@ -84,6 +94,7 @@ func _process(delta: float) -> void:
 	if project_chip != null and is_instance_valid(project_chip):
 		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
 	_tick_lixi()
+	_tick_reveal(delta)
 	_tick_tet_line()
 	_work_status_t = maxf(0.0, _work_status_t - delta)
 	_work_t -= delta
@@ -155,6 +166,19 @@ func show_lixi() -> bool:
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = str(e.get("nameEn" if english else "name", "")).replace("Phong bao ", "")
 		b.custom_minimum_size = Vector2(ScreenLayout.dp(96), ScreenLayout.touch(120))
+		b.pivot_offset = b.custom_minimum_size * 0.5
+		# review round K UX 4: an envelope sprite when the art lands (else the drawn envelope)
+		var tex: Texture2D = UiBars.tex_for(ENV_DIR, "lixi_envelope_%d" % i, b.custom_minimum_size.y, 120.0, b) if not UiBars.available(ENV_DIR, "lixi_envelope_%d" % i).is_empty() else null
+		if tex != null:
+			var tr := TextureRect.new()
+			tr.name = "Sprite"
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			b.add_child(tr)
+			envelope_sprites += 1
 		b.add_theme_font_size_override("font_size", ScreenLayout.type(14))
 		b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 		for stn in ["normal", "hover", "pressed"]:
@@ -186,13 +210,91 @@ func pick_lixi(i: int) -> void:
 	lixi_picks.append(i)
 	if main.home_life != null:
 		main.home_life.set_local("tet", "lixi", str(i))
+	# review round K (game 6): the envelope opens on the card (the others step back) and the
+	# coins are revealed when Kotlin answers; the card closes after the reveal
+	if lixi_up() and not bool(main.get("reduced_motion")):
+		revealing = i
+		reveal_t = -1.0
+		_open_envelope(i)
+		return
+	_close_lixi()
+
+func _close_lixi() -> void:
+	revealing = -1
+	reveal_t = -1.0
 	if lixi_up():
 		lixi_card.visible = false
 	if main.get("overlay") != null:
 		main.overlay.want("lixi", false)
 		main.overlay.release("lixi")
-	if main.get("overlay") != null:
 		main.overlay.season_moment(4.0)
+	if _reveal_story.size() >= 2:
+		var st := _reveal_story
+		_reveal_story = []
+		show_chapter(str(st[0]), str(st[1]))
+
+## The picked envelope lifts and its flap opens (a gold slip rises out of it); the others fade.
+func _open_envelope(i: int) -> void:
+	var row := lixi_card.find_child("Envelope%d" % i, true, false) as Button
+	if row == null:
+		return
+	for b in row.get_parent().get_children():
+		(b as Button).disabled = true
+		if b != row:
+			create_tween().tween_property(b, "modulate:a", 0.35, 0.25)
+	var tw := create_tween()
+	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var slip := Control.new()
+	slip.name = "Reveal"
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.size = row.custom_minimum_size
+	slip.set_meta("u", 0.0)
+	slip.draw.connect(func():
+		var u: float = slip.get_meta("u", 0.0)
+		var w := slip.size.x
+		var h := slip.size.y
+		# the open flap (a darker triangle folded up) and a gold slip rising out of the envelope
+		slip.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.08, h * 0.2), Vector2(w * 0.92, h * 0.2), Vector2(w * 0.5, h * (0.2 - 0.22 * u))]), Color(0.6, 0.08, 0.08))
+		var sh := h * 0.42
+		var top := h * 0.2 - sh * u * 0.9
+		slip.draw_rect(Rect2(w * 0.2, top, w * 0.6, sh), Color(1.0, 0.86, 0.42))
+		slip.draw_rect(Rect2(w * 0.2, top, w * 0.6, sh), Color(0.8, 0.55, 0.14), false, maxf(1.0, ScreenLayout.dp(1.5)))
+		var n := int(slip.get_meta("coins", 0))
+		if n > 0:
+			var f := ThemeDB.fallback_font
+			var fs := ScreenLayout.type(15)
+			var s := "+%d" % n
+			var sw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			slip.draw_string(f, Vector2((w - sw) * 0.5, top + sh * 0.62), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.62, 0.12, 0.1)))
+	row.add_child(slip)
+	var t2 := create_tween()
+	t2.tween_method(func(v: float): slip.set_meta("u", v); slip.queue_redraw(), 0.0, 1.0, 0.45).set_delay(0.12)
+	reveals += 1
+
+func _tick_reveal(delta: float) -> void:
+	if revealing < 0:
+		return
+	if not lixi_up():
+		revealing = -1
+		return
+	if reveal_t > 0.0:
+		reveal_t -= delta
+		if reveal_t <= 0.0:
+			_close_lixi()
+
+## Kotlin's lì xì answer: the coins appear on the slip, then the card closes (chapter next).
+func _reveal_result(coins: int, story: Array) -> bool:
+	if revealing < 0 or not lixi_up():
+		return false
+	reveal_coins = coins
+	_reveal_story = story
+	var row := lixi_card.find_child("Envelope%d" % revealing, true, false)
+	var slip = row.find_child("Reveal", false, false) if row != null else null
+	if slip != null:
+		slip.set_meta("coins", coins)
+		slip.queue_redraw()
+	reveal_t = REVEAL_S
+	return true
 
 ## The Tết chapter (4 sentences) and its one choice, after the envelope.
 func show_chapter(title: String, text: String) -> bool:
@@ -261,6 +363,9 @@ func on_result(r: Dictionary) -> void:
 				main.room_hud.toast(_t()["coins"] % coins, 2.6)
 			_say(str(r.get("line", "")))
 			var story: Array = r.get("story", [])
+			# review round K: the coins are revealed on the open envelope, the chapter after it
+			if _reveal_result(coins, story):
+				return
 			if story.size() >= 2:
 				show_chapter(str(story[0]), str(story[1]))
 		"project_work":

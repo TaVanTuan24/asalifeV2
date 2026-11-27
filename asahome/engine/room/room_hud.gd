@@ -834,9 +834,10 @@ var sheet_overlaps := 0   # tests: sheets that could not clear everything
 
 ## Round H UX 1: place_panel, then (when it still covers something) the spot on a coarse grid that
 ## covers the least of the HUD, Asa, the prop, the guest, the toast and the tier.
-func place_best(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
+func place_best(want: Vector2, sz: Vector2, view: Vector2, extra: Array = []) -> Vector2:
 	var p := place_panel(want, sz, view)
 	var occ := occupied_rects()
+	occ.append_array(extra)   # round K UX 4: e.g. the close-up subject (the Tết tray)
 	for tr in [tier_rect(), toast_rect()]:
 		if (tr as Rect2).has_area():
 			occ.append(tr)

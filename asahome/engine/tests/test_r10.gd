@@ -22,7 +22,7 @@ func run(t) -> void:
 	await _world_play(t, main)
 	await _bar_album(t, main)
 	await _life_cap(t, main)
-	_deferred_and_drain(t)
+	await _deferred_and_drain(t)
 	await _rain_mirror(t, main)
 	_texloader(t)
 	await _u4_rain(t, main)
@@ -153,12 +153,18 @@ func _tet(t, main) -> void:
 	t.check(row is Button and (row as Button).get_global_rect().size.y >= ScreenLayout.dp(48) - 1.0, "Tết: envelopes are real touch targets")
 	t.check(main.overlay.showing().has("lixi"), "Tết: the arbiter knows the lì xì card")
 	(row as Button).pressed.emit()
-	t.check(rj.lixi_picks == [2] and not rj.lixi_up(), "Tết: one pick, the card closes")
+	t.check(rj.lixi_picks == [2] and (rj.revealing == 2 or not rj.lixi_up()), "Tết: one pick (round K: the envelope opens on the card)")
 	var lx := _sent_local("tet")
 	t.check(str(lx[-1]["key"]) == "lixi" and str(lx[-1]["value"]) == "2", "Tết: LOCAL_SET tet lixi 2")
 	rj.pick_lixi(0)
 	t.check(rj.lixi_picks == [2], "Tết: only once")
 	_result(main, {"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": ["Sáng mùng một", "Câu một. Câu hai. Câu ba. Câu bốn."]})
+	if rj.revealing >= 0:
+		t.check(rj.lixi_up() and rj.reveal_coins == 42 and not rj.chapter_up(), "round K: the coins are revealed on the open envelope first")
+		var slip = rj.lixi_card.find_child("Reveal", true, false)
+		t.check(slip != null and int(slip.get_meta("coins", 0)) == 42, "round K: ... drawn on the gold slip")
+		await t.create_timer(RoomRoundJ.REVEAL_S + 0.3).timeout
+		t.check(not rj.lixi_up() and rj.revealing < 0, "round K: then the card closes")
 	t.check(rj.chapter_up(), "Tết: the Tết chapter opens after the envelope")
 	var opt = rj.chapter_card.find_child("TetOption1", true, false)
 	t.check(opt is Button, "Tết: the chapter has its one choice (2 options)")
@@ -482,8 +488,22 @@ func _deferred_and_drain(t) -> void:
 	gs.deferred.clear()
 	gs.request("bird")
 	var pend := gs.pending.size()
+	# round K T8: one load surely in flight (a real texture path through TexLoader)
+	var fake := "res://assets/ui_bars/ui_tea_plate_1x.png"
+	if TexLoader.request(fake) == OK:
+		gs.pending[fake] = ["bird", "idle", "E", 0]
+		GuestSheets.in_flight[fake] = {"kind": "bird", "bytes": 4096}
+	pend = gs.pending.size()
+	var t0 := Time.get_ticks_usec()
 	var n := gs.drain()
-	t.check(n == pend and gs.pending.is_empty() and GuestSheets.in_flight_bytes() == 0, "T5: drain() fetches and forgets in-flight bytes (%d)" % n)
+	t.check(n == pend and gs.pending.is_empty(), "T5: drain() hands over this guest's in-flight loads (%d)" % n)
+	t.check(GuestSheets.orphans.size() >= 1 and GuestSheets.in_flight.has(fake) and Time.get_ticks_usec() - t0 < 20000, "round K T8: ... without blocking (left to finish in the background: %d)" % GuestSheets.orphans.size())
+	for i in 20:
+		await t.process_frame
+		GuestSheets.poll_orphans()
+		if GuestSheets.orphans.is_empty():
+			break
+	t.check(GuestSheets.orphans.is_empty() and GuestSheets.in_flight_bytes() == 0, "round K T8: the finished loads are discarded and their bytes forgotten")
 	gs.release("bird")
 	var v := RoomVisitor.new()
 	t.check(v.has_method("_exit_tree") and "drained_on_exit" in v, "T5: RoomVisitor drains on exit")

@@ -42,6 +42,13 @@ func _process(delta: float) -> void:
 	if waiting or _pop_t >= 0.0:
 		queue_redraw()
 
+## Review round K UX 4: the tray and its fruit on screen (cards keep clear of it).
+func screen_rect() -> Rect2:
+	var xf := get_global_transform_with_canvas()
+	var a: Vector2 = xf * Vector2(-42, -40)
+	var b: Vector2 = xf * Vector2(42, 16)
+	return Rect2(a, b - a).abs()
+
 func _draw() -> void:
 	# shadow + tray (red lacquer with a gold rim)
 	_ellipse(Vector2(0, 4), Vector2(34, 12), Color(0.2, 0.1, 0.1, 0.22))
