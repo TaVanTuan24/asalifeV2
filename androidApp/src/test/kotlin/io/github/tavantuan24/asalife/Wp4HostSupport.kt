@@ -207,8 +207,28 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
 
 /** Descendant text of an on-screen control: no overflow, ellipsis, or content larger than its box. */
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4LabelFits(tag: String) {
+    // Judge what a user can bring on screen, as wp4Complete does.
+    runCatching { onNodeWithTag(tag).performScrollTo() }
+    waitForIdle()
     val node = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
-    val found = wp4WalkText(node, tag)
+    val visible = onNodeWithTag(tag).getBoundsInRoot()
+    val root = generateSequence(node) { it.parent }.last().id
+    // Pinned bars drawn over scrolling content in the same window; a label under one is not readable.
+    val bars = wp4PinnedBars.flatMap { bar ->
+        onAllNodes(hasTestTag(bar), useUnmergedTree = true).fetchSemanticsNodes()
+            .filter { generateSequence(it) { n -> n.parent }.last().id == root }
+            .filter { barNode -> generateSequence(node) { it.parent }.none { it.id == barNode.id } }
+            .map { bar to wp4Rect(it) }
+            .filter { (_, rect) -> rect.width > 1f && rect.height > 1f }
+    }
+    val density = activity.resources.displayMetrics.density
+    val box = androidx.compose.ui.geometry.Rect(
+        visible.left.value * density, visible.top.value * density,
+        visible.right.value * density, visible.bottom.value * density,
+    )
+    // An outlined field's floating label sits on its top outline by design, half above it at most.
+    val field = onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText) != null
+    val found = wp4WalkText(node, tag, box, bars, field = field)
     if (tag in wp4IconOnly) {
         assertEquals(0, found, tag + " is icon-only and should not expose a text layout")
     } else {
@@ -390,7 +410,27 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     return (node.bottom - bar.top).value.coerceAtLeast(0f)
 }
 
-private fun wp4WalkText(node: SemanticsNode, tag: String): Int {
+/** Bars that stay put while content scrolls under them. */
+private val wp4PinnedBars = listOf("time_actions", "detail_top_bar", "schedule_grid_header_days")
+
+/** A node's laid-out box in root pixels, before any parent clip. */
+private fun wp4Rect(node: SemanticsNode) = androidx.compose.ui.geometry.Rect(
+    node.positionInRoot.x, node.positionInRoot.y,
+    node.positionInRoot.x + node.size.width, node.positionInRoot.y + node.size.height,
+)
+
+/**
+ * Checks every text layout under [node]: no overflow or ellipsis, its laid-out box inside the
+ * control's visible [box] (root pixels), and clear of the pinned [bars].
+ */
+private fun wp4WalkText(
+    node: SemanticsNode,
+    tag: String,
+    box: androidx.compose.ui.geometry.Rect,
+    bars: List<Pair<String, androidx.compose.ui.geometry.Rect>>,
+    scrolled: Boolean = false,
+    field: Boolean = false,
+): Int {
     var found = 0
     val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
     if (action != null) {
@@ -398,6 +438,24 @@ private fun wp4WalkText(node: SemanticsNode, tag: String): Int {
         action.invoke(results)
         assertTrue(results.isNotEmpty(), tag + " exposes no text layout")
         found += results.size
+        val text = wp4Rect(node)
+        val slack = 1f
+        val label = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+            ?: node.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        // Text inside a scroller of the control is reached by scrolling it; only its own layout is judged.
+        if (!scrolled) {
+            val topSlack = if (field) maxOf(slack, text.height / 2f) else slack
+            assertTrue(
+                text.left >= box.left - slack && text.top >= box.top - topSlack &&
+                    text.right <= box.right + slack && text.bottom <= box.bottom + slack,
+                tag + " text '" + label + "' " + text + " is outside the visible control " + box,
+            )
+            bars.forEach { (bar, rect) ->
+                val covered = text.left + slack < rect.right && rect.left + slack < text.right &&
+                    text.top + slack < rect.bottom && rect.top + slack < text.bottom
+                assertTrue(!covered, tag + " text '" + label + "' " + text + " is under the pinned " + bar + " " + rect)
+            }
+        }
         results.forEach { layout ->
             // Paragraph width is the max constraint, not the glyphs, so a short label in a wide box is not overflow.
             val heightOver = layout.multiParagraph.height - layout.size.height
@@ -410,7 +468,9 @@ private fun wp4WalkText(node: SemanticsNode, tag: String): Int {
             }
         }
     }
-    node.children.forEach { child -> found += wp4WalkText(child, tag) }
+    val scroller = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
+        node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+    node.children.forEach { child -> found += wp4WalkText(child, tag, box, bars, scrolled || scroller, field) }
     return found
 }
 

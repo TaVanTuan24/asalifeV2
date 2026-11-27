@@ -2,6 +2,13 @@ package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import kotlin.test.assertFailsWith
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -13,6 +20,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,6 +34,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.core.app.ApplicationProvider
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
@@ -435,7 +444,63 @@ class Wp4ScheduleUiTest {
                 composeRule.wp4AboveIme("schedule_save", imePx)
                 composeRule.wp4AboveIme("schedule_back", imePx)
             }
+            ScheduleWeekday.entries.forEach { day -> composeRule.wp4Operational("schedule_weekday_" + day.name) }
+            // Each picker, in both modes, is fully usable after scrolling to it. Semantic clicks: a touch in the
+            // short landscape scaffold scrolls it instead of pressing the chip.
+            listOf("schedule_editor_start", "schedule_editor_end").forEach { field ->
+                composeRule.wp4Operational(field)
+                composeRule.onNodeWithTag(field).performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.wp4IdleUntil("schedule_time_picker")
+                composeRule.wp4Operational("alarm_time_numeric_mode")
+                composeRule.onNodeWithTag("alarm_time_numeric_mode").performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.wp4IdleUntil("alarm_hour_input")
+                listOf("alarm_time_dial_mode", "alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
+                composeRule.onNodeWithTag("alarm_time_dial_mode").performSemanticsAction(SemanticsActions.OnClick)
+                runCatching { composeRule.wp4IdleUntil("alarm_time_dial") }.onFailure {
+                    val chips = composeRule.onAllNodesWithTag("alarm_time_dial_mode").fetchSemanticsNodes().map { n -> n.config }
+                    throw AssertionError("dial did not open for $field at $qualifiers ime=$imePx: $chips", it)
+                }
+                composeRule.wp4Operational("alarm_time_numeric_mode")
+                composeRule.onNodeWithTag("alarm_time_dial").performScrollTo()
+                composeRule.waitForIdle()
+                val dial = composeRule.onNodeWithTag("alarm_time_dial").getUnclippedBoundsInRoot()
+                val shown = composeRule.onNodeWithTag("alarm_time_dial").getBoundsInRoot()
+                val body = composeRule.onNodeWithTag("editor_body_scroll").getBoundsInRoot()
+                if (shown.height + 1.dp >= dial.height) {
+                    composeRule.wp4Complete("alarm_time_dial", scroll = false)
+                } else {
+                    // Known issue (docs/KNOWN_ISSUES.md): at 360dp/200% the dial is taller than the body, so it is
+                    // scrolled through, never whole. 200% opens in numeric mode, which fits (checked above).
+                    assertTrue(dial.height > body.height + 1.dp, "dial $dial is cut although the body $body could hold it at $qualifiers")
+                    assertTrue(shown.height + 1.dp >= body.height, "dial does not fill the body at $qualifiers")
+                }
+                composeRule.wp4Operational(field)
+                composeRule.onNodeWithTag(field).performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("schedule_time_picker").fetchSemanticsNodes().isEmpty() }
+            }
         }
+    }
+
+    @Test
+    fun labelFits_rejectsTextOutsideOrUnderAPinnedBar() {
+        composeRule.activity.setContent {
+            AsaV2Theme {
+                Column {
+                    Box(Modifier.size(160.dp, 48.dp).testTag("probe_fits")) { Text("Lưu") }
+                    Box(Modifier.size(160.dp, 48.dp).testTag("probe_offset")) { Text("Lưu", Modifier.offset(y = 40.dp)) }
+                    Box(Modifier.size(160.dp, 48.dp)) {
+                        Box(Modifier.size(160.dp, 48.dp).testTag("probe_covered")) { Text("Lưu") }
+                        Box(Modifier.size(160.dp, 24.dp).testTag("time_actions"))
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.wp4LabelFits("probe_fits")
+        val offset = assertFailsWith<AssertionError> { composeRule.wp4LabelFits("probe_offset") }
+        assertTrue(offset.message.orEmpty().contains("outside the visible control"), offset.message)
+        val covered = assertFailsWith<AssertionError> { composeRule.wp4LabelFits("probe_covered") }
+        assertTrue(covered.message.orEmpty().contains("under the pinned time_actions"), covered.message)
     }
 
     private fun showFailingSave() {

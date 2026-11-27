@@ -353,6 +353,8 @@ class Wp4AlarmUiTest {
             ScheduleWeekday.entries.forEach { day ->
                 composeRule.wp4Operational("alarm_weekday_" + day.name)
             }
+            // 200% text opens the picker in numeric mode; both fields are real, labelled controls.
+            listOf("alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
             composeRule.wp4NoOverlap(listOf("save_alarm", "time_back"))
             if (imePx > 0) {
                 composeRule.wp4AboveIme("save_alarm", imePx)
