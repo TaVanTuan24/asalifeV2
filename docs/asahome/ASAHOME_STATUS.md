@@ -509,3 +509,52 @@ VRAM experiment (scratch copy `/workspace/vram-exp`, all 159 `assets/*.import` s
 - APK: built locally (arm64) and verified with apksigner only, not uploaded or delivered (t283u).
 
 Verification round 4: engine 2001/0 (`test_r4` 83 checks), bridge 0 failures; Kotlin AsaHome shared 26 classes 167/0; `:asahome-godot` unit tests 15/0; `AsaHomeR2/R3/R4PlatformTest` 12/0. PCK 12,085,956 B sha256 `65c24ecf…466d`. Previews `/workspace/asahome-int-preview/r4_*.png` (20 at cpd 1.65, 8 `r4_cpd183_*` at cpd 1.83, 3 `r4_vram_*`), 2400x1080.
+
+## Review round E (t283u, 2026-11-27 11:09-11:38 UTC+7): game / UX / tech lists, P8 guest art approved (t285u)
+
+Built on `3a59ed81`. Code + content only; the only new art is the user-approved P8 guest strips (cat, rabbit, bird from `guest_sheets_p8_v4.json`). Puppy (v6) is not approved and not shipped; the loader already reads v6-style manifests. Commits: `5050d48f` (Kotlin game), `0b64cd37`, `75691c80` (engine game + guests), `44c5c8db`, `1d76a1c9` (UX), `e665e2e0` (guest fps fix, pools, textures, test_r5), `f6624555`, `d3ca81b6` (tech), `2d1a898f` (previews, movie, zoom), plus this STATUS / PCK commit.
+
+### Game
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| GE-01 | Pacing: next story on the next ISO Monday (`STORY_WAITS_FOR_MONDAY`, reversible), 1 chapter on weekdays, 2 on weekends | DONE | `AsaHomeReviewRoundETest`, `AsaHomeReviewR2Test`, `AsaHomeLifeTest` |
+| GE-02 | Daily line pools 6+ Vietnamese lines; voiced (Ami) lines are dealt first in a fresh bag so the approved voice is still heard; `mood_ask` stays the single voiced cue | DONE | `test_r5` (pool check), `test_p2_tea_voice`, `test_p6_*` |
+| GE-03 | Memory: yesterday's mood, last purchase / guest / story, days away; 22 arrival callbacks; 30 two-step sit exchanges (Kotlin text, engine shows ask then answer); low mood offers tea or sitting at once; a perfect care result shows a pose + emote | DONE | `AsaHomeReviewRoundETest`, `test_r5`, `r5_sit_talk.png`, `r5_comfort_offer.png` |
+| GE-04 | One "Asa mong…" wish list (20, +5 / +10 xu), C1 retired, goals in Sưu tập, previews from a real Kotlin snapshot | DONE | `AsaHomeReviewRoundETest`, `r5_wish_list.png`, `r5_life.json` |
+| GE-05 | Guests: nap guarantee (one live meeting a day: the cat is still napping when you open the room), 3-line milestone stories, guest names (saved in Kotlin), one Asa-and-guest moment per species, clear-floor spawn | DONE | `AsaHomeReviewRoundETest`, `test_r4`/`test_r5`, `r5_cat_napping.png`, `r5_guest_names.png` |
+| GE-06 | Honest invites: cat line only when the roll says the cat is there, story line only when a chapter is readable | DONE | `AsaHomeReviewRoundETest` |
+| GE-07 | "Cùng để dành" pin (shop chip), HUD chip + wall note, cleared when bought | DONE | `AsaHomeReviewRoundETest`, `r5_home_saving.png` |
+| GE-08 | Approved guest art: strips + manifest copied, W/N = E/S mirrored (`GuestSheets.MIRROR_WN`, reversible), walk fps fitted to WALK_TIME, **per-clip fps / loop and per-strip frame counts** (reviewer bug: every clip ran at 8 fps), pet plays once, code-drawn fallback kept for puppy / hamster / squirrel, pet = hearts + existing "pop" SFX + haptic | DONE | `test_r5` (fps, frames, one-shot, mirror, v6 manifest with a 6/4-frame direction), `r5_cat_pet.png`, `r5_rabbit_*.png`, `r5_bird_garden.png` |
+| GE-09 | Second-story xu, seasonal events | NOT TOUCHED (user decisions) | |
+
+### UX
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| VE-01 | Toast: word-wrapped height measured at the final width (TextParagraph), capped at 3 lines / 20 % of the view, ellipsis; `toast_rect` in the capture check | DONE | `test_r5`, `capture_r5.gd`, `r5_toast_capped.png` |
+| VE-02 | Asa's and the prop's rects in `occupied_rects`; panels that cannot clear them become a bottom sheet above the dock; proposals avoid Asa too | DONE | `test_r5`, capture overlaps = 0 |
+| VE-03 | Hug pose held with the teddy while the moment is open; the heart fills only once she holds it | DONE | `test_r4`, `r5_hug_teddy.png`, movie |
+| VE-04 | Top chips step aside while a book is open | DONE | `test_r5` |
+| VE-05 | Handshake card: icon, title, scrim (above the HUD), toasts held | DONE | `test_r5`, `r5_handshake_card.png` |
+| VE-06 | Dock always one row: shrink steps (gaps, widths, captions) then icons only (caption as tooltip), chevron on the dock edge, row-count check | DONE | `test_r5` (cpd 1.65 / 1.83), capture `DOCK rows=1` (level 0 at 1.65, level 1 at 1.83) |
+| VE-07 | Defringe painted atlases a-e at export (alpha < 255 takes the nearest opaque RGB; alpha unchanged), before/after crop | DONE, see note | `scripts/asahome-defringe.py`, `r5_defringe_painted_a.png` |
+| VE-08 | Default zoom capped: Asa at most 2x screen px per art px, overview and companion view (pinch can still go closer); no new 288 px art requested | DONE, see note | `test_r5`, `r5_*.png` |
+| VE-09 | Contrast 4.5:1+ (OK_GREEN, HEAD_PINK, HEAD_PLUM, WARN_RED, MUTED, mood chips), mood chips equal width and deeper, back links 48 dp | DONE | `test_r5` |
+| VE-10 | `r5_moments.mp4` (greeting, pet, hug, photo) via `--write-movie` + ffmpeg | DONE | `/workspace/asahome-int-preview/r5_moments.mp4` |
+
+Notes: (1) the zoom cap makes Asa noticeably smaller on a 2400x1080 phone (the room fits with space around it); `IsoCamera.MAX_ART_SCALE` reverts it. Bigger Asa without blur needs bigger art (user decision). (2) The defringe removes the light halo but leaves some speckle on thin chair spindles in the crop; the source art is untouched (export-time only, `ASAHOME_DEFRINGE=0` turns it off).
+
+### Tech
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| TE-01 | Blocked store rejects with reason "storage" before the action; save under NonCancellable | DONE | `AsaHomeReviewRoundETest` |
+| TE-02 | engine.ready coalescing on the host (one onEnter, cached hello); engine stops resending after host.hello, attempt counter | DONE | `AsaHomeReviewRoundETest`, `test_r4`, `test_r5` |
+| TE-03 | Binder: DeadObjectException on a live binder (isBinderAlive + pingBinder) retried once without rebinding, both sides; bind the new connection before unbinding the old (`BindSwap`, stale callbacks ignored); 64 KB per transaction with chunked scene.load + `Reassembler` | DONE | `EngineRoundETest` (live retry, BindSwap, two-service Robolectric rebind, chunk + limit test, fuzz), `EngineHostLinkTest` |
+| TE-04 | Textures: threaded strip prefetch (`load_threaded_request`, Android only) keeping the last frame until ready; 24 MB byte-budget LRU with the worn outfit's idle + walk pinned; `stripLoads`, `stripLoadMsMax`, `framesOver33` in event.perf | DONE | `test_r5`, `test_r4` |
+| TE-05 | Build: export import loop + .import destination check, `asahome-verify-clean.sh` | DONE | export log |
+| TE-06 | Background: widget refresh debounce 2 s, invites resync only when canNotify flips, onInvites only after an accepted INVITES_SET, permission gate keeps order and prompts again for a second gated message | DONE | `AsaHomeR5PlatformTest`, `AsaHomeRoundETechTest`, `PermissionGateTest` |
+| TE-07 | Concurrency: widget + worker + host on one AsaHomeLife | DONE | `AsaHomeRoundETechTest` |
+
+Tests: engine 2057 / 0 (+ bridge 0 failures), Kotlin shared 28 classes 179 / 0, asahome-godot 21 / 0, platform (R2-R5) 14 / 0. Previews: `/workspace/asahome-int-preview/r5_*.png` and `r5_cpd183_*.png`, `r5_moments.mp4`, `r5_defringe_painted_a.png`. APK built locally only (not uploaded).
