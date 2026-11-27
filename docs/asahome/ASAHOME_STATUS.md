@@ -751,3 +751,21 @@ Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed
 - [ ] Bigger game items skipped: Tết chain, monthly project, story cycle 2, guest play out in the world (each needs content / art / design sign-off; the r9 ornament-hang capture is done)
 - [x] TECH flake fix: threaded texture loads go through `TexLoader` (main-thread collect under the dummy renderer, whose texture owner is not thread-safe) (`e442afdc`; 4 clean full runs)
 - [x] Tests (engine 2619/0, r9 115/0, Kotlin asahome 226/0, Android 68/0), clean deterministic PCK 14 956 500 bytes sha256 `b08ec5c5…d77b`, r9 previews in `/workspace/asahome-int-preview/r9/` at 1.65 / 1.83 / native + `r9_moments_2400x1080_native.mp4` (night / dusk, clean xmas / rain / ornament hang, rain window v2, tea v2, recap badge, goal pick)
+
+## Review round J (2026-11-27 18:51-19:43 UTC+7): Tết, Asa's project, story cycle 2, guest play in the room + UX / game / tech 7.1-7.6
+
+Built on `81605c13`, branch `feature/asahome`. Each item is committed and pushed on its own; nothing merged, deployed or force-pushed; the APK stays local.
+
+### Progress checklist
+
+- [x] 1 Tết chain: mâm ngũ quả (a fruit a day), mai vase placed by a tap, lì xì on mùng 1, the Tết chapter + choice, Asa's Tết line (Kotlin `ab49cb64`, engine `d9e14a75`)
+- [x] 2 Asa's monthly project: stages, the chip, her own work sessions, delight on completion (`ab49cb64`, `d9e14a75`)
+- [x] 3 Story cycle 2: epilogues with cross-story flags (`ab49cb64`)
+- [x] 4 Guest play in the room: puppy ball, cat ribbon (approved ribbon v2 + wand, scale 1.0), bird / rabbit hops, a small gauge beside the guest, play levels (`2439fb17`, `0967133a`, `ba75337a`)
+- [x] 5 Round I minors: stable Thêm count (dimmed slots), bird note badge clear of the bubble, story card shrinks (0.86 / 0.74) before it covers Asa / the guest, tier label keeps a gap and re-places when a bubble opens (`a2a3cd31`)
+- [x] UX U1-U3 (`2439fb17`, `d50cd50d`); U4 rain: grey wash on the garden only, warm interior with the lamps on, longer / brighter streaks, rain window v2 defringed at export (`82a9ddc6`); U5 chips step aside while the tree is the subject, ornament pop + sparkle (no ghost slot), one stacked toast style (`a2a3cd31`)
+- [x] UX minors: moon clear of Sắp xếp, night lamp falloff, one selected-chip colour (shop + album), moment lines match the beat, recap no-break spaces, 'Chậu cây nhỏ' (`d50cd50d`, `a2a3cd31`)
+- [x] ART: Asa delight (`d9e14a75`); ribbon v2 (`0967133a`)
+- [x] Rain window jaggies: the files are clean; the stair was the hard 0/255 glass overlay against the frame's cream rebate. The code glass is skipped completely while it rains; the export grows the overlay 1 px at 75 % and ramps the edge (`asahome-defringe.py --soften-alpha`, deterministic). Texture filter checked: linear everywhere, no SubViewport, captures are the 2400x1080 root texture (`0967133a`, `ba75337a`)
+- [x] GAME G1-G5, rewards only (`ab49cb64`, `d50cd50d`); r10_life.json from the real Kotlin life (`AsaHomeRoundJPreviewTest`, `7b438baf`)
+- [x] TECH T1-T5 (`ab49cb64`, `d9e14a75`); ledger soft-evict (idle seasonal caches first, then props; a cache in use is never touched), engine long-session soak (flat ledger / orphans, life size bound) + Kotlin year-long LifeState bound (`aaa567b0`)
