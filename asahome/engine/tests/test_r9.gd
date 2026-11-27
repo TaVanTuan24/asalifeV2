@@ -14,6 +14,7 @@ func run(t) -> void:
 	var main = await _boot(t)
 	await _arbiter(t, main)
 	await _guest_bar(t, main)
+	await _tea(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -138,3 +139,26 @@ func _guest_bar(t, main) -> void:
 	g.phase = "idle"
 	rf._tick_guest_bar()
 
+# ---------------------------------------------------------------- UX 3: tea gauge
+func _tea(t, main) -> void:
+	var r2 = main.room_r2
+	var hud = main.room_hud
+	hud.tip_panel.visible = false
+	if main.room_guests.phase != "idle":
+		main.room_guests.leave()
+		for i in 200:
+			main.room_guests.step(0.05)
+	var before: String = hud.status_label.text
+	t.check(r2.begin_micro("tea"), "UX3: tea starts")
+	r2.tick_micro(0.05)
+	await t.process_frame
+	t.check(hud.status_label.text == "Asa đang pha trà", "UX3: the status says 'Asa đang pha trà' (%s)" % hud.status_label.text)
+	r2.gauge.queue_redraw()
+	await t.process_frame
+	var g: Rect2 = r2.tea_band
+	t.check(r2.cup_rim_pale and g.has_area(), "UX3: a pale rim (no pink band) and a soft tolerance band")
+	t.check(g.size.y > 0.0 and g.size.y < r2.gauge.size.y * 0.5, "UX3: the band is around the line, not the whole cup (%s)" % g)
+	r2.cancel_micro()
+	r2.tick_micro(0.05)
+	await t.process_frame
+	t.check(hud.status_override == "" and hud.status_label.text != "Asa đang pha trà", "UX3: the usual status returns (%s / %s)" % [hud.status_label.text, before])

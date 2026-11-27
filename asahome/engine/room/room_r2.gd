@@ -968,8 +968,9 @@ func _draw_cup(c: Vector2, r: float) -> void:
 	var outline := body.duplicate()
 	outline.append(body[0])
 	gauge.draw_polyline(outline, CUP_OUTLINE, 2.0 * z, true)
-	# pink band + handle
-	gauge.draw_line(Vector2(c.x - w * 0.48, top + h * 0.14), Vector2(c.x + w * 0.48, top + h * 0.14), Color(0.98, 0.72, 0.78), 2.5 * z, true)
+	# round I UX 3: a pale porcelain rim (no pink band across the cup) + handle
+	gauge.draw_line(Vector2(c.x - w * 0.49, top + 1.5 * z), Vector2(c.x + w * 0.49, top + 1.5 * z), Color(1.0, 0.96, 0.97, 0.9), 2.0 * z, true)
+	cup_rim_pale = true
 	gauge.draw_arc(Vector2(c.x + w * 0.47, top + h * 0.40), h * 0.20, -PI / 2.0, PI / 2.0, 12, CUP_OUTLINE, 2.5 * z, true)
 	# steam
 	if micro_progress > 0.2:
@@ -983,6 +984,13 @@ func _draw_cup(c: Vector2, r: float) -> void:
 	var ly := top + h * (1.0 - tea_line)
 	var x0 := c.x - w * 0.56
 	var x1 := c.x + w * 0.56
+	# round I UX 3: a soft tolerance band behind the line (where a pour still counts as good)
+	var band_hi := top + h * (1.0 - minf(1.0, tea_line + TEA_TOL))
+	var band_lo := top + h * (1.0 - maxf(0.0, tea_line - TEA_TOL))
+	tea_band = Rect2(Vector2(c.x - w * 0.50, band_hi), Vector2(w, band_lo - band_hi))
+	gauge.draw_rect(tea_band, Color(1.0, 0.55, 0.72, 0.20))
+	gauge.draw_line(Vector2(c.x - w * 0.50, band_hi), Vector2(c.x + w * 0.50, band_hi), Color(1.0, 0.55, 0.72, 0.35), 1.0 * z, true)
+	gauge.draw_line(Vector2(c.x - w * 0.50, band_lo), Vector2(c.x + w * 0.50, band_lo), Color(1.0, 0.55, 0.72, 0.35), 1.0 * z, true)
 	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18), 4.0 * z, true)
 	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(1.0, 0.3, 0.55), 2.5 * z, true)
 	for ex in [x0, x1]:
@@ -999,9 +1007,13 @@ var cup_frac := 0.0              # tests: the cup's box / the gauge's box
 var tea_notch := false
 var tea_line_px := 0.0           # tests: the target line's width
 var cup_drawn := 0
+var cup_rim_pale := false
+var tea_band := Rect2()          # tests: the tolerance band (gauge space)
 
 func tick_micro(delta: float) -> void:
 	if not micro_active():
+		if main != null and main.room_hud != null and main.room_hud.status_override != "":
+			main.room_hud.set_status_override("")
 		return
 	# round E UX: the hug moment's clock starts when Asa holds the teddy (up to 8 s of walking)
 	if micro_kind == "teddy" and not hugging_now() and _hug_wait < 8.0:
@@ -1020,6 +1032,8 @@ func tick_micro(delta: float) -> void:
 		reveal_t += delta
 		if reveal_t >= REVEAL_S:
 			reveal_t = -1.0
+	if micro_kind == "tea" and main != null and main.room_hud != null:   # round I UX 3
+		main.room_hud.set_status_override(("Asa is making tea" if main.room_hud._english else "Asa đang pha trà") if not tea_stopped else "")
 	if micro_kind == "tea" and micro_holding:
 		micro_progress = minf(1.12, micro_progress + delta / pour_s)
 		if micro_progress >= 1.12:
@@ -1132,6 +1146,8 @@ func finish_micro() -> void:
 	micro.visible = false
 	var k := micro_kind
 	hug_camera(false)
+	if main != null and main.room_hud != null:
+		main.room_hud.set_status_override("")
 	if k == "tea" and tea_result() == "over":
 		tea_overfills += 1
 		var c0 = _ctl()

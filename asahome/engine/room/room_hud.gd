@@ -1426,11 +1426,21 @@ func set_time_left(minutes: int, working := false) -> void:
 func status_text_w(row_w: float) -> float:
 	return floorf(clampf(ScreenLayout.w(230.0), 80.0, maxf(80.0, row_w * 0.42)))
 
+## Round I UX 3: a moment's own status ("Asa đang pha trà" while pouring); "" = the usual one.
+var status_override := ""
+func set_status_override(text: String) -> void:
+	if text == status_override:
+		return
+	status_override = text
+	_render_status()
+
 func _render_status() -> void:
 	if status_label == null:
 		return
 	var t := status_base
-	var left := time_left_text(minutes_left)
+	if status_override != "":
+		t = status_override
+	var left := time_left_text(minutes_left) if status_override == "" else ""
 	if t != "" and left != "":
 		t += " · " + left
 	# review r3: the mood stays private to the mood strip; the status pill is about Asa only
