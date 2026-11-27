@@ -309,8 +309,8 @@ func _guests(t, main) -> void:
 	t.check(not rf.play_up() and rf.plays_done.back() == ["cat", "great"], "G5: the play ends great %s" % [rf.plays_done])
 	main.home_life.result.emit({"accepted": true, "kind": "guest_play_great", "line": "Bé mèo vồ trúng dải ruy băng!"})
 	ls = _sent("LOCAL_SET").filter(func(p): return str(p.get("section", "")) == "guestPlay")
-	t.check(not ls.is_empty() and str(ls.back().get("value", "")) == "great", "G5: LOCAL_SET guestPlay cat great")
-	t.check(not rf.guest_bar_up() or rf._guest_done.size() == 3, "G5: each act once per stay")
+	t.check(not ls.is_empty() and str(ls.back().get("value", "")).begins_with("great|1|1"), "G5: LOCAL_SET guestPlay cat great (round K: tier|round|streak)")
+	t.check(not rf.guest_bar_up() or (rf._guest_done.size() == 2 and rf.play_round == 2), "G5: treat / sit once per stay; play has more rounds (round K)")
 	# the other modes
 	var gp := GuestPlay.make("bird", 1)
 	for i in 3:

@@ -104,6 +104,12 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(s * 0.28, -s * 0.18), Vector2(s * 0.58, -s * 0.42), Vector2(s * 0.58, s * 0.06)]), body.darkened(0.25))
 			_soft(Vector2(-s * 0.05, -s * 0.18), Vector2(s * 0.36, s * 0.2), body)
 			_ellipse(Vector2(-s * 0.26, -s * 0.22), Vector2(s * 0.045, s * 0.045), Color(0.2, 0.2, 0.28))
+		"shrimp":   # review round K (code placeholder)
+			draw_arc(Vector2(0, -s * 0.2), s * 0.26, -PI * 0.1, PI * 1.1, 14, Color(0.98, 0.6, 0.48), maxf(2.0, s * 0.16))
+			_ellipse(Vector2(s * 0.24, -s * 0.3), Vector2(s * 0.04, s * 0.04), Color(0.2, 0.2, 0.28))
+		"chicken":
+			_soft(Vector2(0, -s * 0.18), Vector2(s * 0.34, s * 0.2), Color(1.0, 0.95, 0.86))
+			draw_line(Vector2(-s * 0.2, -s * 0.2), Vector2(s * 0.2, -s * 0.24), Color(0.9, 0.8, 0.68), maxf(1.0, s * 0.05))
 		"carrot":
 			var o := Color(0.97, 0.56, 0.22)
 			draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.2, -s * 0.42), Vector2(s * 0.2, -s * 0.42), Vector2(s * 0.03, s * 0.12), Vector2(-s * 0.03, s * 0.12)]), o.darkened(0.3))

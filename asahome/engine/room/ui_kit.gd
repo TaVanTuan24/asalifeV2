@@ -174,3 +174,55 @@ static func free_later(n: Node, secs: float) -> void:
 	var tw := n.create_tween()
 	tw.tween_interval(secs)
 	tw.tween_callback(n.queue_free)
+
+## Review round K: balanced wrapping. Text wider than [width] for [ctl]'s font is split into lines
+## of similar width at word boundaries (no line holds a single word); [ctl] gets autowrap off for
+## that text when the balanced lines fit, else word-smart autowrap as before.
+static func balanced(text: String, ctl: Control, width: float) -> String:
+	var font: Font = ctl.get_theme_font("font")
+	var fs := ctl.get_theme_font_size("font_size")
+	if font == null or text == "" or width <= 0.0:
+		return text
+	if ctl is Label:
+		(ctl as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	var full := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if full <= width:
+		return text
+	var words := text.split(" ", false)
+	if words.size() < 4:
+		if ctl is Label:
+			(ctl as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		return text
+	var n := int(ceil(full / width))
+	while n <= 4:
+		var out := _split_even(words, font, fs, n)
+		var ok := true
+		for line in out:
+			if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width or line.split(" ", false).size() < 2:
+				ok = false
+		if ok:
+			return "\n".join(out)
+		n += 1
+	if ctl is Label:
+		(ctl as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return text
+
+## [words] into [n] lines whose widths are as even as a greedy cut by the running target allows.
+static func _split_even(words: PackedStringArray, font: Font, fs: int, n: int) -> PackedStringArray:
+	var total := font.get_string_size(" ".join(words), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var out := PackedStringArray()
+	var cur := ""
+	var done := 0.0
+	for i in words.size():
+		var cand := words[i] if cur == "" else cur + " " + words[i]
+		var target := total * float(out.size() + 1) / float(n)
+		var w_c := done + font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if cur != "" and out.size() < n - 1 and w_c > target + font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5:
+			out.append(cur)
+			done += font.get_string_size(cur + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			cur = words[i]
+		else:
+			cur = cand
+	if cur != "":
+		out.append(cur)
+	return out

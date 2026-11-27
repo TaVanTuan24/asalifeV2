@@ -45,6 +45,12 @@ var land2_s := 0.0                  # the second beat (0 = none)
 var pots := 3
 ## Review round J U1: the play waits (no clock) until the guest's strip is loaded.
 var hold := false
+## Review round K: rounds of one visit and the good+ run so far (the streak meter; rewards only)
+const ROUNDS := 3
+var round_i := 1
+var streak := 0
+## Review round K UX 2: the card is wide enough that the instruction takes 2 balanced lines
+const CARD_DP := 210.0
 
 static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0) -> GuestPlay:
 	var g := GuestPlay.new()
@@ -89,16 +95,15 @@ func _build() -> void:
 	add_child(box)
 	var title := Label.new()
 	title.name = "Title"
-	title.text = str((T_EN if english else T_VI).get(mode, ""))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", ScreenLayout.type(13))
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size.x = ScreenLayout.touch(150)
+	title.custom_minimum_size.x = ScreenLayout.touch(CARD_DP)
+	title.text = UiKit.balanced(str((T_EN if english else T_VI).get(mode, "")), title, ScreenLayout.touch(CARD_DP))
 	title.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
 	box.add_child(title)
 	gauge = Control.new()
 	gauge.name = "Gauge"
-	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(150), ScreenLayout.touch(72))
+	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(CARD_DP), ScreenLayout.touch(72))
 	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
 	gauge.draw.connect(_draw_gauge)
 	gauge.gui_input.connect(_on_input)
@@ -209,6 +214,7 @@ func _draw_gauge() -> void:
 	# the time bar (review round J: at 0.88 h, inside the tray's bottom band)
 	var tb := clampf(t / PLAY_S, 0.0, 1.0)
 	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * TIME_BAR_Y), Vector2(sz.x * 0.84 * (1.0 - tb), 4.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
+	_draw_rounds(sz, z)
 	match mode:
 		"ball":
 			# arcs in from the left and lands at land_s on the target
@@ -257,6 +263,21 @@ func _draw_gauge() -> void:
 					_blob(Vector2(px, ground - 36 * z), 7 * z, Color(0.74, 0.5, 0.28), z)
 
 ## Review round J G3: the second beat's small marker (fills as it comes).
+## Review round K: the round / streak meter (top right): a filled heart per good round in a row,
+## a ring for this round, a dot for the rounds still to come.
+var rounds_drawn := 0   # tests
+func _draw_rounds(sz: Vector2, z: float) -> void:
+	rounds_drawn += 1
+	var r := 4.0 * z
+	for i in ROUNDS:
+		var c := Vector2(sz.x - (ROUNDS - i) * 12.0 * z - 4.0 * z, 10.0 * z)
+		if i < round_i - 1:
+			gauge.draw_circle(c, r, Color(0.93, 0.42, 0.56) if i >= round_i - 1 - streak else Color(0.8, 0.72, 0.75))
+		elif i == round_i - 1:
+			gauge.draw_arc(c, r, 0.0, TAU, 16, Color(0.93, 0.42, 0.56), 1.5 * z, true)
+		else:
+			gauge.draw_circle(c, r * 0.5, Color(0.8, 0.72, 0.75))
+
 func _beat_dot(p: Vector2, z: float, at: float) -> void:
 	var near := clampf(1.0 - absf(t - at) / 0.6, 0.0, 1.0)
 	gauge.draw_arc(p, 9 * z, 0, TAU, 24, Color(0.95, 0.4, 0.6, 0.5 + near * 0.4), maxf(1.0, STROKE_DP * z), true)

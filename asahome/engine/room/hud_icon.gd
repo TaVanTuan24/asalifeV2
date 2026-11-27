@@ -14,7 +14,8 @@ const WOOD := Color(0.86, 0.66, 0.48)
 const KINDS := ["home", "bag", "box", "brush", "book", "gift", "star", "jar", "heart", "coin", "dots",
 	"leaf", "flower", "pebble", "feather", "photo", "cone", "clover", "album", "lock",
 	"gear", "chevron_down", "chevron_up", "camera", "tea", "pot", "teddy", "cushion",   # review r3
-	"fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "ornament", "tree", "moon", "lantern"]   # round G
+	"fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "ornament", "tree", "moon", "lantern",   # round G
+	"shrimp", "chicken"]   # round K: the cat's plausible treats
 
 var kind := "home"
 var glow := 0.0        # 0..1, pulsing halo when something is waiting (gift box)
@@ -188,6 +189,13 @@ func _draw() -> void:
 			_poly([Vector2(30, 20), Vector2(37, 13), Vector2(37, 27)], Color(0.5, 0.7, 0.9), w)
 			draw_circle(Vector2(12, 19), 1.8, OUTLINE)
 			draw_line(Vector2(15, 23), Vector2(25, 23), Color(1, 1, 1, 0.6), 1.6, true)
+		"shrimp":   # review round K (code placeholder until an icon is approved)
+			draw_arc(Vector2(20, 22), 11.0, -PI * 0.15, PI * 1.15, 18, Color(0.98, 0.62, 0.5), 7.0, true)
+			draw_arc(Vector2(20, 22), 11.0, -PI * 0.15, PI * 1.15, 18, OUTLINE, 1.4, true)
+			draw_circle(Vector2(29, 17), 1.6, OUTLINE)
+		"chicken":
+			_poly([Vector2(8, 26), Vector2(12, 14), Vector2(24, 10), Vector2(33, 16), Vector2(30, 28), Vector2(16, 31)], Color(1.0, 0.95, 0.86), w)
+			draw_line(Vector2(14, 20), Vector2(28, 18), Color(0.9, 0.8, 0.68), 1.6, true)
 		"carrot":
 			_poly([Vector2(14, 12), Vector2(26, 12), Vector2(20, 36)], Color(0.96, 0.55, 0.2), w)
 			draw_line(Vector2(17, 19), Vector2(21, 19), Color(0.8, 0.4, 0.15), 1.6, true)

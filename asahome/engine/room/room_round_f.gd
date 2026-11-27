@@ -231,6 +231,10 @@ func _tick_guest_bar() -> void:
 		if key != _stay_key:
 			_stay_key = key
 			_guest_done = {}
+			play_round = 1
+			play_streak = 0
+			_play_stay = key
+			_sync_play_chip()
 			_bar_kind = ""
 			_clue_pending = true
 		show = not (_guest_done.has("treat") and _guest_done.has("sit") and _guest_done.has("play"))
@@ -649,16 +653,27 @@ var plays_done: Array = []          # tests: [kind, tier]
 func play_up() -> bool:
 	return play != null and is_instance_valid(play) and play.visible and not play.done
 
+## Review round K: 2-3 rounds a visit with a streak meter (rewards only; Kotlin caps plays a day)
+var play_round := 1
+var play_streak := 0
+var _play_stay := ""
 func play_with_guest() -> bool:
 	if not _guest_staying() or _guest_done.has("play") or play_up():
 		return false
-	_guest_done["play"] = true
+	if _play_stay != _stay_key:
+		_play_stay = _stay_key
+		play_round = 1
+		play_streak = 0
+	if play_round >= GuestPlay.ROUNDS:
+		_guest_done["play"] = true
 	var g = main.room_guests
 	g._stay += 15.0
 	if play != null and is_instance_valid(play):
 		play.queue_free()
 	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english, play_level(str(g.kind)))
 	play.reduced_motion = main.reduced_motion if main.get("reduced_motion") != null else false
+	play.round_i = play_round
+	play.streak = play_streak
 	play.on_beat_tap = func():
 		if main.has_method("_feedback"):
 			main._feedback("hit")
@@ -772,15 +787,27 @@ func _on_play_done(kind: String, tier: String) -> void:
 		play.visible = false
 		play.queue_free()
 	_end_world_play()
-	var g = main.room_guests
-	if g != null and g.kind == kind:
-		g.pet()
+	# review round K: no optimistic pet either; the guest reacts once Kotlin accepts the play.
 	# review round J T3: no optimistic hearts / happy: Kotlin's answer (guest_play / _great, or
 	# not_here / played_enough) decides in _on_guest_result
 	_play_pending = kind
 	_play_pending_tier = tier
+	play_streak = play_streak + 1 if tier != "ok" else 0
+	var sent := "%s|%d|%d" % [tier, play_round, play_streak]
+	play_round += 1
+	_sync_play_chip()
 	if main.home_life != null:
-		main.home_life.set_local("guestPlay", kind, tier)
+		main.home_life.set_local("guestPlay", kind, sent)
+
+## The play chip reads "Chơi tiếp (2/3)" between rounds.
+func _sync_play_chip() -> void:
+	if guest_bar == null:
+		return
+	var b := guest_bar.get_node_or_null("Acts/Play") as Button
+	if b == null:
+		return
+	var base := str(_t()["play"])
+	b.text = base if play_round <= 1 or play_round > GuestPlay.ROUNDS else ("%s (%d/%d)" % [("Chơi tiếp" if not english else "Play again"), play_round, GuestPlay.ROUNDS])
 
 ## Round H: Kotlin's answers to the guest bar (the line is the one it chose).
 var guest_lines: Array = []         # tests: [kind, line]
@@ -795,6 +822,8 @@ func _on_guest_result(r: Dictionary) -> bool:
 	if _play_pending != "" and not bool(r.get("accepted", true)) and reason in ["not_here", "played_enough"]:
 		play_rejects.append(reason)
 		_play_pending = ""
+		if reason == "played_enough":
+			_guest_done["play"] = true
 		var c0 = _ctl()
 		var rl := str((PLAY_REJECT_LINE_EN if english else PLAY_REJECT_LINE).get(reason, ""))
 		if c0 != null and c0.speech != null and not c0.away and rl != "":
@@ -803,6 +832,8 @@ func _on_guest_result(r: Dictionary) -> bool:
 	if k in ["guest_play", "guest_play_great"] and _play_pending != "":
 		var g0 = main.room_guests
 		var c1 = _ctl()
+		if g0 != null and g0.kind == _play_pending:
+			g0.pet()   # review round K: the guest's reaction waits for Kotlin's yes
 		if g0 != null and g0.kind == _play_pending and main.room_juice != null and k == "guest_play":
 			main.room_juice.hearts(g0.head_point(), 8 if _play_pending_tier == "great" else 4)
 		if c1 != null and c1.asa != null and _play_pending_tier != "ok":

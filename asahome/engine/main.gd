@@ -1199,7 +1199,11 @@ func _refresh_status() -> void:
 		room_hud.set_status(room_companion.walk_status())
 		room_hud.set_time_left(-1, false)
 		return
-	room_hud.set_status(RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en")))
+	var status := RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en"))
+	# review round K: while a project runs, resting / at home (or just worked on it) shows the project
+	if room_round_j != null and (anim in ["sit", "idle"] or room_round_j.working_now()) and room_round_j.project_status() != "":
+		status = room_round_j.project_status()
+	room_hud.set_status(status)
 	room_hud.set_time_left(ctl.block_minutes_left(), str(ctl.schedule_slot) == "WORK" and anim == "work")
 
 func _take_coins(p: Dictionary) -> void:

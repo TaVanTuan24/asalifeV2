@@ -29,11 +29,16 @@ var delights := 0
 var moment_photos: Array = []
 var frog_taps := 0
 var _chip_t := 0.0
+var _work_status_t := 0.0
 var _work_t := 0.0
 var _said_day := ""
 var _last_stage := -1
 var _lixi_local := -1
 var _choice_local := -1
+## Review round K: a project slot runs once per (date, hour), not every 20 s through the hour.
+var worked_slots := {}       # "date|hour" -> true (seeded from Kotlin's project.worked)
+var slot_sends: Array = []   # tests: hours sent as LOCAL_SET project work
+var project_prop: ProjectProp = null
 
 func setup(p_main) -> void:
 	main = p_main
@@ -57,7 +62,11 @@ func on_life(l: Dictionary) -> void:
 	var st := int(project.get("stage", 0))
 	if _last_stage < 0:
 		_last_stage = st
+	var today := HomeClock.date_string()
+	for h in (project.get("worked", []) if project.get("worked") is Array else []):
+		worked_slots["%s|%d" % [today, int(h)]] = true
 	_sync_frog()
+	sync_project_prop()
 
 func lixi_open() -> bool:
 	return bool(tet.get("lixiOpen", false)) and _lixi_local < 0
@@ -76,6 +85,7 @@ func _process(delta: float) -> void:
 		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
 	_tick_lixi()
 	_tick_tet_line()
+	_work_status_t = maxf(0.0, _work_status_t - delta)
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
@@ -253,10 +263,16 @@ func on_result(r: Dictionary) -> void:
 			var story: Array = r.get("story", [])
 			if story.size() >= 2:
 				show_chapter(str(story[0]), str(story[1]))
+		"project_work":
+			if bool(r.get("accepted", true)):
+				_say(str(r.get("line", "")))
 		"guest_moment":
 			auto_photo(str(main.room_guests.kind) if main.room_guests != null else "", int(r.get("chapter", 0)))
 	var pm := str(r.get("project", ""))
-	if pm != "":
+	if pm.begins_with("stage:") or pm == "done":
+		project["stage"] = int(pm.substr(6)) if pm.begins_with("stage:") else int(project.get("stages", 5))
+		sync_project_prop()
+	if pm != "" and pm != "point":
 		project_moves.append(pm)
 		show_project_chip(5.0)
 		if pm == "done":
@@ -269,6 +285,47 @@ func _say(line: String) -> void:
 	ctl.speech.say(line, ctl.asa)
 
 # ---------------------------------------------------------------- the monthly project
+## Review round K: what the status strip says while a project runs and Asa is resting / at home
+## ("Asa đang đan khăn len · 2/5"), else "".
+func project_status() -> String:
+	if project.is_empty() or bool(project.get("done", false)):
+		return ""
+	var s := str(project.get("statusEn" if english else "status", ""))
+	if s == "":
+		return ""
+	return "%s · %d/%d" % [s, int(project.get("stage", 1)), int(project.get("stages", 5))]
+
+func working_now() -> bool:
+	return _work_status_t > 0.0
+
+## Review round K: a code-drawn prop per stage beside the project's furniture (yarn / scarf,
+## pot / plant, sheet music, paper cranes). An approved sprite set can replace it later
+## (ProjectProp.ART_DIR, project_<id>_<stage>.png).
+func sync_project_prop() -> void:
+	if main == null or main.get("room") == null or main.room == null:
+		return
+	var pid := str(project.get("id", ""))
+	if pid == "":
+		if project_prop != null and is_instance_valid(project_prop):
+			project_prop.queue_free()
+		project_prop = null
+		return
+	var place: String = main.room_round_f._placement_for(str(project.get("prop", ""))) if main.room_round_f != null else ""
+	var node = main.room.placement_node(place) if place != "" else null
+	if node == null:
+		return
+	if project_prop == null or not is_instance_valid(project_prop) or project_prop.get_parent() != node:
+		if project_prop != null and is_instance_valid(project_prop):
+			project_prop.queue_free()
+		project_prop = ProjectProp.new()
+		project_prop.name = "ProjectProp"
+		node.add_child(project_prop)
+	project_prop.project_id = pid
+	project_prop.stage = int(project.get("stage", 1)) if not bool(project.get("done", false)) else int(project.get("stages", 5))
+	project_prop.stages = int(project.get("stages", 5))
+	project_prop.position = ProjectProp.anchor_for(node)
+	project_prop.queue_redraw()
+
 func show_project_chip(secs := 4.0) -> bool:
 	if project.is_empty():
 		return false
@@ -320,10 +377,11 @@ func maybe_work(force := false) -> bool:
 	var ctl = _ctl()
 	if ctl == null or ctl.away or ctl.asa == null:
 		return false
+	var h := int(ctl.get("clock_hour")) if ctl.get("clock_hour") != null else -1
+	var slot := "%s|%d" % [HomeClock.date_string(), h]
 	if not force:
 		var hours: Array = project.get("hours", []) if project.get("hours") is Array else []
-		var h := int(ctl.get("clock_hour")) if ctl.get("clock_hour") != null else -1
-		if not hours.has(h):
+		if not hours.has(h) or worked_slots.has(slot):
 			return false
 		if main.room_r2 != null and main.room_r2.is_busy():
 			return false
@@ -332,6 +390,13 @@ func maybe_work(force := false) -> bool:
 		if main.room_round_f != null and main.room_round_f.play_up():
 			return false
 	work_sessions += 1
+	if not force:
+		# review round K: Asa's own point for this slot (Kotlin keeps one per slot per day)
+		worked_slots[slot] = true
+		slot_sends.append(h)
+		if main.home_life != null:
+			main.home_life.set_local("project", "work", str(h))
+	_work_status_t = 90.0
 	var prop := str(project.get("prop", ""))
 	var pid: String = main.room_round_f._placement_for(prop) if main.room_round_f != null else ""
 	match str(project.get("pose", "")):
