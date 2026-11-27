@@ -4,6 +4,8 @@ class_name RoomShop
 extends CanvasLayer
 
 signal save_pressed(furniture_id: String, name: String, price: int)   # round E: "Cùng để dành"
+const PAINTED_PANEL := "ui_guest_panel_9s"
+var painted := false   # tests: the sheet wears the painted 9-slice
 var saving_id := ""
 signal buy_pressed(furniture_id: String)
 signal place_pressed(furniture_id: String)
@@ -142,6 +144,9 @@ func _ready() -> void:
 	sb.content_margin_top = 12
 	sb.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", sb)
+	# round L UX P3 4: the painted UI style (the hand-drawn cream 9-slice of the guest / tea cards);
+	# the flat box stays the fallback when the art is not staged
+	painted = UiBars.paint_panel(panel, PAINTED_PANEL, 16.0, 12.0)
 	root.add_child(panel)
 	var col := VBoxContainer.new()
 	col.name = "Col"

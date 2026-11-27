@@ -31,6 +31,7 @@ func run(t) -> void:
 	await _anchored_to_asa(t, main)
 	_bubble_balance(t, main)
 	await _tet_title_once(t, main)
+	await _shop_painted(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -661,3 +662,13 @@ func _tet_title_once(t, main) -> void:
 		rj.chapter_card.visible = false
 	main.overlay.release("lixi")
 	ctl.speech.clear()
+
+# ---------------------------------------------------------------- UX P3 4: the shop wears the painted UI
+func _shop_painted(t, main) -> void:
+	var shop = main.room_shop
+	shop.open()
+	await t.process_frame
+	var has_art: bool = not UiBars.available(UiBars.DIR, RoomShop.PAINTED_PANEL).is_empty()
+	t.check(not has_art or (shop.painted and str(shop.panel.get_meta("painted", "")) == RoomShop.PAINTED_PANEL), "UX P3 4: the shop sheet uses the painted 9-slice (%s)" % str(shop.panel.get_meta("painted", "")))
+	shop.close()
+	await t.process_frame
