@@ -20,6 +20,10 @@ android {
     lint {
         abortOnError = true
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = false
+    }
 }
 
 kotlin {
@@ -35,4 +39,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

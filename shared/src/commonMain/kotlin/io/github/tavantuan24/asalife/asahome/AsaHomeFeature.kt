@@ -136,6 +136,7 @@ class AsaHomeFeature(
         photoExport: suspend (String, String) -> String? = { _, _ -> "unsupported" },
         onInvites: (Boolean) -> Unit = {},
         onLifeChanged: () -> Unit = {},
+        notifyAllowed: () -> Boolean = { true },
         log: (String) -> Unit = {},
     ) = AsaHomeHostSession(
         userId = userId,
@@ -156,6 +157,7 @@ class AsaHomeFeature(
         photoExport = photoExport,
         onInvites = onInvites,
         onLifeChanged = onLifeChanged,
+        notifyAllowed = notifyAllowed,
         grantDebugCoins = { debugCoinGrant?.grant(userId()) },
         selectRoom = { roomId ->
             val state = home.state(userId())

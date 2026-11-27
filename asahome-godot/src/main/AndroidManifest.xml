@@ -13,7 +13,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|locale|layoutDirection"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|locale|layoutDirection|fontScale|fontWeightAdjustment|colorMode"
             android:resizeableActivity="false"
             android:theme="@style/AsaHomeEngineTheme" />
         <!-- Runs in the main process; Kotlin stays the only writer of app data. -->

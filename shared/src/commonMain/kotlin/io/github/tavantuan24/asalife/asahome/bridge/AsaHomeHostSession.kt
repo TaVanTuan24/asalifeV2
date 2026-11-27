@@ -106,6 +106,8 @@ class AsaHomeHostSession(
     private val onInvites: (enabled: Boolean) -> Unit = {},
     /** Wave 3: life or coins changed (refresh the home-screen widget). */
     private val onLifeChanged: () -> Unit = {},
+    /** r2: false when the system blocks notifications, so the settings show it and invites stay off. */
+    private val notifyAllowed: () -> Boolean = { true },
     private val log: (String) -> Unit = {},
 ) {
     private var trayActive = false
@@ -292,7 +294,7 @@ class AsaHomeHostSession(
                 "life.update",
                 buildJsonObject {
                     put("result", io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r))
-                    put("life", life.snapshot(uid))
+                    put("life", withNotify(life.snapshot(uid)))
                     if (!op.isNullOrBlank()) put("op", op)
                 },
             ),
@@ -302,7 +304,10 @@ class AsaHomeHostSession(
         return out
     }
 
-    private suspend fun lifeJson(): JsonObject? = dailyRewards?.life?.snapshot(userId())
+    private suspend fun lifeJson(): JsonObject? = dailyRewards?.life?.snapshot(userId())?.let(::withNotify)
+
+    private fun withNotify(snapshot: JsonObject): JsonObject =
+        JsonObject(snapshot + ("notifyAllowed" to kotlinx.serialization.json.JsonPrimitive(runCatching { notifyAllowed() }.getOrDefault(true))))
 
     private suspend fun arriveLife() {
         val life = dailyRewards?.life ?: return

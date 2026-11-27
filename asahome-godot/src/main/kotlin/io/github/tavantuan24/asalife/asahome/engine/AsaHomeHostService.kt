@@ -16,6 +16,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Main-process end of the bridge. The engine process binds here; every engine
@@ -23,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class AsaHomeHostService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    @Volatile
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
     private val ordered = Mutex()
@@ -59,7 +61,8 @@ class AsaHomeHostService : Service() {
                 ordered.withLock {
                     Log.i(TAG, "engine -> ${decoded.envelope.type}")
                     val t0 = android.os.SystemClock.elapsedRealtime()
-                    val replies = handler.onEngineMessage(decoded.envelope)
+                    // r2: the session reads/writes Room and life.json; keep that off the main thread.
+                    val replies = withContext(Dispatchers.IO) { handler.onEngineMessage(decoded.envelope) }
                     if (decoded.envelope.type == "engine.ready") {
                         Log.i(AsaHomeEntryTrace.TAG, "host built ${replies.map { it.type }} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     }

@@ -49,6 +49,13 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
             nowMs = now.toEpochMilliseconds(),
             visitedToday = glance.visitedToday,
         )
+        // r2: the user (or the system) blocked notifications. Stop the periodic work instead of
+        // waking up every 3 h for nothing; the settings in the room show the blocked state, and
+        // turning invites on again re-schedules it.
+        if (glance.invites && !facts.permission) {
+            stop(applicationContext)
+            return Result.success()
+        }
         if (AsaHomeInvites.decide(facts) != AsaHomeInvites.Decision.SEND) return Result.success()
         // No live guest state outside the room, so never the cat line here (catVisiting = false).
         val (title, body) = AsaHomeInvites.copyFor(local.date.toEpochDays().toLong(), sentToday, catVisiting = false)
@@ -74,9 +81,13 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
             return NotificationManagerCompat.from(context).areNotificationsEnabled()
         }
 
+        fun stop(context: Context) {
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
+        }
+
         fun setEnabled(context: Context, enabled: Boolean) {
             val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
-            if (!enabled) {
+            if (!enabled || !canNotify(context)) {
                 wm.cancelUniqueWork(WORK)
                 NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
                 return

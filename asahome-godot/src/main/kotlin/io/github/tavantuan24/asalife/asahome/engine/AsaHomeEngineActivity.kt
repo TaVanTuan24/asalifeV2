@@ -59,6 +59,7 @@ class AsaHomeEngineActivity : GodotActivity() {
                 return
             }
             AsaHomeEntryTrace.mark("host_connected")
+            rebindAttempt = 0
             while (outbox.isNotEmpty()) deliver(outbox.removeFirst())
             if (everConnected) {
                 // Wave 1 IPC: the main-process host restarted or rebound. Tell the engine so it asks
@@ -72,6 +73,38 @@ class AsaHomeEngineActivity : GodotActivity() {
         override fun onServiceDisconnected(name: ComponentName?) {
             host = null
         }
+
+        // r2: the binding itself is dead (host process crashed for good, or the app was updated).
+        // Android will not reconnect it on its own, so drop it and bind again with backoff.
+        override fun onBindingDied(name: ComponentName?) {
+            host = null
+            scheduleRebind("binding died")
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            host = null
+            scheduleRebind("null binding")
+        }
+    }
+
+    private var rebindAttempt = 0
+    private var rebindPending = false
+    private var destroyed = false
+
+    private fun scheduleRebind(why: String) {
+        if (destroyed || rebindPending) return
+        rebindPending = true
+        val delay = BridgeBackoff.delayMs(rebindAttempt++)
+        Log.w(AsaHomeHostService.TAG, "rebinding host in $delay ms ($why)")
+        main.postDelayed({
+            rebindPending = false
+            if (destroyed) return@postDelayed
+            runCatching { unbindService(connection) }
+            val ok = runCatching {
+                bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
+            }.getOrDefault(false)
+            if (!ok) scheduleRebind("bind refused")
+        }, delay)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +140,13 @@ class AsaHomeEngineActivity : GodotActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_RUNNING_LOW) postLifecycle("LOW_MEMORY")
+    }
+
+    @Deprecated("Still delivered on older devices")
+    override fun onLowMemory() {
+        @Suppress("DEPRECATION")
+        super.onLowMemory()
+        postLifecycle("LOW_MEMORY")
     }
 
     private fun postLifecycle(state: String) {
@@ -150,8 +190,12 @@ class AsaHomeEngineActivity : GodotActivity() {
         try {
             target.send(BridgeIpc.envelope(json))
         } catch (error: RemoteException) {
-            Log.w(AsaHomeHostService.TAG, "host gone", error)
+            // r2: never lose the message. Put it back at the front so order is kept, and it is the
+            // first thing delivered when the host connects again.
+            Log.w(AsaHomeHostService.TAG, "host gone, message kept for resend", error)
             host = null
+            BridgeOutbox.requeueFront(outbox, json, MAX_QUEUED)
+            scheduleRebind("send failed")
         }
     }
 
@@ -168,6 +212,8 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     override fun onDestroy() {
+        destroyed = true
+        main.removeCallbacksAndMessages(null)
         runCatching { unbindService(connection) }
         super.onDestroy()
         if (killAfterDestroy || isFinishing) {

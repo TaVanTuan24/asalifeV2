@@ -119,6 +119,7 @@ internal object AsaHomeEngineEntry {
                 photoExport = { action, path -> photoExport.run(action, path) },
                 onInvites = { on -> io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.setEnabled(appContext, on) },
                 onLifeChanged = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(appContext) },
+                notifyAllowed = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.canNotify(appContext) },
                 log = { Log.i(TAG, it) },
             )
             service.launchOnHost {
