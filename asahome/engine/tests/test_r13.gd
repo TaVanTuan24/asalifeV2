@@ -1,0 +1,222 @@
+## Round M (game 7.4 / UX 7.6): live project work for once-a-day players, the project line owned by
+## main._refresh_status and ending with the work, a readable prop, visible twists, the UX review fixes.
+## Pixel / capture checks for the visual claims live in capture_r13.gd (R13_PIXEL lines).
+extends RefCounted
+
+var r10 = load("res://tests/test_r10.gd").new()
+var r11 = load("res://tests/test_r11.gd").new()
+var tr
+var host: Node
+
+func _boot(t):
+	var main = await r10._boot(t)
+	tr = r10.tr
+	host = main
+	return main
+
+func run(t) -> void:
+	var main = await _boot(t)
+	await _live_slot(t, main)
+	await _forced_session(t, main)
+	await _status_owner(t, main)
+	_prop_colours(t)
+	await _twists_visible(t)
+	await _twists_in_room(t, main)
+	_ribbon_phase(t)
+	await _bird_scale(t, main)
+	for i in 3:
+		await t.process_frame
+
+func _life_with(main, extra: Dictionary) -> void:
+	r10._life_with(main, extra)
+
+func _clear_guest(main) -> void:
+	var g = main.room_guests
+	if g != null and str(g.kind) != "":
+		g.kind = ""
+
+# ---------------------------------------------------------------- P1 1: the live slot
+func _live_slot(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	ctl.away = false
+	_clear_guest(main)
+	rj.worked_slots = {}
+	ctl.clock_hour = 15
+	var p: Dictionary = r11._proj(2, [10])
+	p["liveSlot"] = 15
+	p["awaySlots"] = 1
+	p["awayLine"] = "Lúc bạn vắng, Asa đã đan thêm 1 đoạn khăn len."
+	rj._work_t = 20.0
+	_life_with(main, {"project": p})
+	await t.process_frame
+	t.check(rj._work_t <= RoomRoundJ.LIVE_DELAY_S + 0.01, "M P1 1: Kotlin's live slot brings Asa's work forward (%.1f s)" % rj._work_t)
+	var s0: int = rj.slot_sends.size()
+	var w0: int = rj.work_sessions
+	rj._process(RoomRoundJ.LIVE_DELAY_S + 0.1)
+	t.check(rj.work_sessions == w0 + 1 and rj.slot_sends.size() == s0 + 1 and int(rj.slot_sends.back()) == 15, "M P1 1: she works the 15:00 slot live, claiming it (its own point, not an extra) (%s)" % [rj.slot_sends])
+	t.check(rj.working_now(), "M P1 1: ...and the strip shows the project while she does")
+	rj._process(20.1)
+	t.check(rj.work_sessions == w0 + 1, "M P1 1: once (the slot is worked)")
+
+func _forced_session(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	ctl.clock_hour = 17
+	rj._forced_day = ""
+	rj._forced_pending = false
+	rj.away_shown = ""
+	var p: Dictionary = r11._proj(2, [10, 15])
+	p["awaySlots"] = 2
+	p["awayLine"] = "Lúc bạn vắng, Asa đã đan thêm 2 đoạn khăn len."
+	_life_with(main, {"project": p})
+	await t.process_frame
+	var f0: int = rj.forced_sessions
+	var s0: int = rj.slot_sends.size()
+	rj._process(RoomRoundJ.LIVE_DELAY_S + 0.1)
+	t.check(rj.forced_sessions == f0 + 1 and rj.slot_sends.size() == s0, "M P1 1: an open at 17:00 that credited slots plays one session on screen, sending no point (%d, sends %d -> %d)" % [rj.forced_sessions, s0, rj.slot_sends.size()])
+	_life_with(main, {"project": p})
+	await t.process_frame
+	rj._process(20.1)
+	t.check(rj.forced_sessions == f0 + 1, "M P1 1: once a day")
+
+# ---------------------------------------------------------------- P1 3: one owner of the strip
+func _status_owner(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var hud = main.room_hud
+	var ctl = main.asa_controller()
+	ctl.clock_hour = 17   # no work hour: no new slot session starts while the clock runs here
+	rj.worked_slots = {}
+	_life_with(main, {"project": r11._proj(2)})
+	await t.process_frame
+	rj.maybe_work(true)
+	t.check(hud.status_label.text.begins_with("Đan khăn len"), "M P1 3: the project line shows (%s)" % hud.status_label.text)
+	main._refresh_presence()   # an asa_state / interaction event used to overwrite the strip here
+	t.check(hud.status_label.text.begins_with("Đan khăn len"), "M P1 3: refresh_presence goes through main._refresh_status (%s)" % hud.status_label.text)
+	rj._process(91.0)
+	t.check(rj.working_now() == (rj._work_pid != ""), "M P1 3: no fixed 90 s timer while the interaction runs (pid '%s')" % rj._work_pid)
+	if rj._work_pid != "":
+		ctl._on_interaction(rj._work_pid, "SIT", "FINISHED", "")
+	else:
+		rj._process(RoomRoundJ.WORK_LINE_POSE_S)
+	rj._process(0.05)
+	t.check(not rj.working_now() and not hud.status_label.text.contains("ăn len"), "M P1 3: the line ends when her interaction ends (%s)" % hud.status_label.text)
+
+# ---------------------------------------------------------------- P1 4: the prop reads
+static func _hue_far(a: Color, b: Color) -> float:
+	var d := absf(a.h - b.h)
+	return minf(d, 1.0 - d)
+
+func _prop_colours(t) -> void:
+	var sofa_pink := Color(0.93, 0.66, 0.66)
+	t.check(_hue_far(ProjectProp.YARN, sofa_pink) > 0.25 and _hue_far(ProjectProp.SCARF, sofa_pink) > 0.25, "M P1 4: the yarn and scarf are teal, away from the sofa's pink (hue %.2f)" % _hue_far(ProjectProp.YARN, sofa_pink))
+	t.check(absf(ProjectProp.TRAY.get_luminance() - ProjectProp.TRAY_RIM.get_luminance()) > 0.4, "M P1 4: a cream tray with a dark rim under it")
+	t.check(ProjectProp.READ_SCALE >= 2.0, "M P1 4: drawn bigger (%.1f)" % ProjectProp.READ_SCALE)
+
+# ---------------------------------------------------------------- P1 5: every twist shows
+func _run_card(t, p: GuestPlay, until: float) -> void:
+	var dt := 0.05
+	p.gauge.size = p.gauge.custom_minimum_size
+	var vp := SubViewport.new()
+	vp.size = Vector2i(600, 300)
+	vp.add_child(p)
+	host.add_child(vp)
+	p.set_process(false)
+	while p.t < until:
+		p.tick(dt)
+		p.gauge.queue_redraw()
+		await t.process_frame
+	vp.queue_free()
+
+func _twists_visible(t) -> void:
+	await t.process_frame
+	# second-beat marker: cat ribbon + rabbit hop (round 2)
+	for k in ["cat", "rabbit"]:
+		var p := GuestPlay.make(k, 77, false, 0, 2)
+		t.check(p.land2_s > 0.0, "M P1 5 %s: round 2 has a second beat" % k)
+		await _run_card(t, p, p.land2_s + 0.2)
+		t.check(p.beat2_drawn > 0, "M P1 5 %s: the card marks the second beat (%d frames)" % [k, p.beat2_drawn])
+	# tempo change: bird / hamster round 3
+	for k in ["bird", "hamster"]:
+		var p := GuestPlay.make(k, 77, false, 0, 3)
+		t.check(p.twist == "moving", "M P1 5 %s: round 3 changes the tempo" % k)
+		t.check(is_equal_approx(p.beat_len(p.shift_at + 0.01), p.beat2_s) and is_equal_approx(p.beat_len(0.1), p.beat_s), "M P1 5 %s: the pulse runs on the faster beat after the shift" % k)
+		t.check(absf(p.beat_phase(p.shift_at + p.beat2_s) - 0.0) < 0.02 or absf(p.beat_phase(p.shift_at + p.beat2_s) - 1.0) < 0.02, "M P1 5 %s: the pulse peaks on the new beat" % k)
+		await _run_card(t, p, p.shift_at + 0.4)
+		t.check(p.tempo_drawn > 0, "M P1 5 %s: the card shows the change (amber 'faster' marks, %d frames)" % [k, p.tempo_drawn])
+	# 4 note slots for the bird's double round
+	var b2 := GuestPlay.make("bird", 77, false, 0, 2)
+	await _run_card(t, b2, 0.3)
+	t.check(b2.need_taps() == 4 and b2.notes_drawn == 4, "M P1 5: the bird's double round draws 4 note slots (%d)" % b2.notes_drawn)
+	var b1 := GuestPlay.make("bird", 77, false, 0, 1)
+	await _run_card(t, b1, 0.3)
+	t.check(b1.notes_drawn == 3, "M UX 8: the bird gauge shows music notes (3), not grey balls")
+	# the fake-out dips the REAL ball / carrot
+	for k in ["puppy", "rabbit", "cat"]:
+		var p := GuestPlay.make(k, 77, false, 0, 3)
+		t.check(p.twist == "fake" and p.fake_dip(p.fake_s) > 0.99 and p.fake_dip(p.land_s) == 0.0, "M P1 5 %s: the fake-out dips at fake_s only" % k)
+		await _run_card(t, p, p.fake_s + 0.3)
+		t.check(p.fake_dips_drawn > 0, "M P1 5 %s: the real prop dips on the card (%d frames)" % [k, p.fake_dips_drawn])
+
+func _twists_in_room(t, main) -> void:
+	var p := GuestPlay.make("puppy", 77, false, 0, 3)
+	var gp := GuestPlayProp.make(p, Vector2(0, 0), 1.0)
+	p.t = p.fake_s - 0.5
+	var y_before: float = gp.ball_pos().y
+	p.t = p.fake_s
+	var y_dip: float = gp.ball_pos().y
+	# where the ball would be with no dip (same t)
+	p.twist = ""
+	var y_plain: float = gp.ball_pos().y
+	p.twist = "fake"
+	t.check(y_dip > y_plain + 10.0, "M P1 5: in the room the real ball dips toward the floor on the fake-out (%.0f vs %.0f, before %.0f)" % [y_dip, y_plain, y_before])
+	var r := GuestPlay.make("rabbit", 77, false, 0, 3)
+	var gr := GuestPlayProp.make(r, Vector2(0, 0), 1.0)
+	r.t = r.fake_s
+	var cy: float = gr.ball_pos().y
+	r.t = r.land_s
+	t.check(cy > gr.ball_pos().y + 5.0, "M P1 5: the carrot bobs down on the fake-out")
+	var h := GuestPlay.make("hamster", 77, false, 0, 3)
+	var gh := GuestPlayProp.make(h, Vector2.ZERO, 1.0)
+	h.t = h.shift_at + h.beat2_s * 0.5
+	t.check(absf(gh.offset().y + 10.0) < 0.5, "M P1 5: the guest's hop follows the faster beat (top of a hop at half the new beat: %.1f)" % gh.offset().y)
+	var c := GuestPlay.make("cat", 77, false, 0, 2)
+	var gc := GuestPlayProp.make(c, Vector2.ZERO, 1.0)
+	host.add_child(gc)
+	c.t = c.land_s + 0.1
+	gc.queue_redraw()
+	await t.process_frame
+	t.check(gc.beat2_room > 0, "M P1 5: the room shows the second-beat '2' over the cat")
+	h.t = h.shift_at + 0.2
+	host.add_child(gh)
+	gh.queue_redraw()
+	await t.process_frame
+	t.check(gh.tempo_room > 0, "M P1 5: the room shows the faster tempo by the hamster")
+	for n in [gp, gr, gc, gh]:
+		n.queue_free()
+	for q in [p, r, h, c]:
+		q.free()
+
+# ---------------------------------------------------------------- P2 6: card ribbon in phase
+func _ribbon_phase(t) -> void:
+	var p := GuestPlay.make("cat", 77, false, 0, 1)
+	var gp := GuestPlayProp.make(p, Vector2.ZERO, 1.0)
+	var worst := 0.0
+	for i in 30:
+		p.t = i * 0.1
+		worst = maxf(worst, absf(p.ribbon_angle(p.t) - gp._swing_a(p.t)))
+	t.check(worst < 1e-4 and absf(p.ribbon_angle(p.land_s)) < 1e-4, "M P2 6: the card's mini ribbon swings with the room's (worst %.4f rad), lowest at land_s" % worst)
+	gp.free()
+	p.free()
+
+# ---------------------------------------------------------------- UX 8: the play bird's scale
+func _bird_scale(t, main) -> void:
+	var g = main.room_guests
+	r10._stay(main, "bird")
+	await t.process_frame
+	var bird_h: float = g.guest_rect_at(g.pos).size.y
+	g.kind = "cat"
+	var cat_h: float = g.guest_rect_at(g.pos).size.y
+	g.kind = "bird"
+	t.check(bird_h <= cat_h * 0.72, "M UX 8: the guest bird is garden-bird sized (%.0f px vs the cat's %.0f)" % [bird_h, cat_h])
+	_clear_guest(main)

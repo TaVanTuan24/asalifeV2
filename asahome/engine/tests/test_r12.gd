@@ -260,7 +260,12 @@ func _status_strip(t, main) -> void:
 		t.check(tw <= hud.status_label.size.x + 0.5, "P2 3 cpd %.2f: '%s' fits (%.0f <= %.0f), the count is not cut" % [cpd, hud.status_label.text, tw, hud.status_label.size.x])
 	ScreenLayout.forced_cpd = keep
 	hud._layout_top()
-	rj._process(91.0)
+	# round M P1 3: the line ends with Asa's work interaction (not a 90 s timer)
+	if rj._work_pid != "":
+		rj.on_interaction(rj._work_pid, "FINISHED")
+	else:
+		rj._process(RoomRoundJ.WORK_LINE_POSE_S + 0.1)
+	rj._process(0.05)
 	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: ...and leaves the moment the work ends (%s)" % hud.status_label.text)
 
 

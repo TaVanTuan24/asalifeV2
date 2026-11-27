@@ -52,12 +52,14 @@ func ball_pos() -> Vector2:
 			var to := guest_pos + Vector2(-26.0 * side, 4.0)
 			var u := clampf(t / land, 0.0, 1.0)
 			var p := from.lerp(to, u)
-			p.y -= 34.0 * sin(PI * u) if not reduced_motion else 0.0
+			# round M P1 5: the fake-out dips the real ball toward the floor and back up
+			p.y -= 34.0 * sin(PI * u) * (1.0 - 0.85 * play.fake_dip(t)) if not reduced_motion else 0.0
 			if t > land:   # rolls on a little, the guest after it
 				p += Vector2(-10.0 * side, 0) * clampf((t - land) / 0.5, 0.0, 1.0)
 			return p
 		"hop":
-			return guest_pos + Vector2(-30.0 * side, 4.0)
+			# round M P1 5: the carrot bobs down on the fake-out (and the bunny does not hop for it)
+			return guest_pos + Vector2(-30.0 * side, 4.0 + 8.0 * play.fake_dip(t))
 		"pots":
 			return guest_pos + Vector2(28.0 * side, 4.0)
 	return guest_pos
@@ -78,8 +80,8 @@ func offset() -> Vector2:
 		"ribbon":
 			return Vector2(0, -6.0 * paw())
 		"hop", "whistle", "wheel":
-			var beat: float = play.beat_s if play.mode != "hop" else land / 2.0
-			var ph := fmod(t, beat) / beat
+			# round M P1 5: the hops follow the real beat (faster after the tempo change)
+			var ph: float = play.beat_phase(t) if play.mode != "hop" else fmod(t, land / 2.0) / (land / 2.0)
 			var hop := sin(PI * ph)
 			var along := (t / maxf(0.1, GuestPlay.PLAY_S)) * 18.0
 			return Vector2(along * -side, -10.0 * hop)
@@ -141,8 +143,9 @@ static func ribbon_art() -> Array:
 func _swing_a(t: float) -> float:
 	if reduced_motion:
 		return 0.0
-	# 0 at the low point (t = land_s), +-0.9 rad at the ends of the swing
-	return 0.9 * sin(TAU * (t - _land()) / (_land() * 2.0))
+	# 0 at the low point (t = land_s), +-0.9 rad at the ends of the swing; round M P1 5: the
+	# fake-out swings it down toward the low point for a moment
+	return play.ribbon_angle(t) * (1.0 - play.fake_dip(t))
 
 ## Room-local pivot of the ribbon (the wand's tip).
 ## [ribbon_target] (room-local, set by RoomRoundF from the guest's drawn box): where the pompom
@@ -153,10 +156,32 @@ func ribbon_pivot() -> Vector2:
 		return ribbon_target - Vector2(0, 68.0 * RIBBON_SCALE)
 	return guest_pos + Vector2(26.0 * side, -PIVOT_UP)
 
+## Review round M P1 5: the twists show in the room too: a "2" ring over the guest for the second
+## beat (cat ribbon, rabbit hop, puppy ball) that fills as it comes, and amber "faster" chevrons
+## by the guest once the tempo changed (bird, hamster).
+var beat2_room := 0   # tests
+var tempo_room := 0   # tests
+func _room_cues(t: float) -> void:
+	var over := guest_pos + Vector2(-22.0 * side, -58.0)
+	if play.land2_s > 0.0 and play.mode in ["ball", "ribbon", "hop"] and t < play.land2_s + 0.3:
+		beat2_room += 1
+		var near := clampf(1.0 - absf(t - play.land2_s) / 0.6, 0.0, 1.0) if t > play.land_s else 0.0
+		draw_circle(over, 9.0, Color(1, 1, 1, 0.92))
+		draw_arc(over, 9.0, 0, TAU, 22, Color(0.95, 0.4, 0.6, 0.65 + near * 0.35), 2.2, true)
+		if near > 0.0:
+			draw_circle(over, 7.0 * near, Color(0.95, 0.4, 0.6, 0.85))
+		draw_string(ThemeDB.fallback_font, over + Vector2(-3.6, 4.6), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.5, 0.2, 0.32))
+	if play.tempo_changed(t):
+		tempo_room += 1
+		for i in 2:
+			var o := over + Vector2(i * 7.0, 0)
+			draw_polyline(PackedVector2Array([o + Vector2(-4, -5), o + Vector2(1, 0), o + Vector2(-4, 5)]), GuestPlay.PULSE_FAST, 2.4, true)
+
 func _draw() -> void:
 	if play == null or not is_instance_valid(play):
 		return
 	var t := _t()
+	_room_cues(t)
 	match play.mode:
 		"ribbon":
 			var art := ribbon_art()
@@ -175,7 +200,7 @@ func _draw() -> void:
 				return
 			# a wand held from Asa's side, a pink ribbon swinging over the cat
 			var top := guest_pos + Vector2(30.0 * side, -74.0)
-			var a := sin(TAU * (t - _land()) / (_land() * 2.0) + PI * 0.5) * 0.9 if not reduced_motion else 0.0
+			var a := _swing_a(t)   # round M P2 6: the same phase as the sprite ribbon and the card
 			var tip := top + Vector2(sin(a) * 30.0 - 18.0 * side, cos(a) * 46.0)
 			draw_line(top + Vector2(16.0 * side, -10.0), top, Color(0.55, 0.38, 0.26), 3.0, true)
 			var pts := PackedVector2Array()
@@ -186,8 +211,9 @@ func _draw() -> void:
 			draw_circle(tip, 4.0, Color(0.95, 0.6, 0.78))
 			draw_circle(tip + Vector2(-1, -1), 1.4, Color(1, 0.88, 0.94))
 		"whistle":
-			for i in 3:
-				var u := fmod(t * 0.8 + i * 0.33, 1.0)
+			var n := play.need_taps()   # round M P1 5: 4 notes on the double round
+			for i in n:
+				var u := fmod(t * 0.8 * (play.beat_s / play.beat_len(t)) + i / float(n), 1.0)
 				var p := guest_pos + Vector2((10.0 + 14.0 * i) * side, -40.0 - 30.0 * u)
 				var c := Color(0.45, 0.62, 0.86, 0.85 * (1.0 - u))
 				draw_circle(p, 3.2, c)

@@ -429,13 +429,15 @@ static func duration(strip: Dictionary) -> float:
 	return float(maxi(1, int(strip.get("frames", 1)))) / maxf(0.1, float(strip.get("fps", 8.0)))
 
 ## Draws frame [f] of [strip] on [ci] with its foot anchor at [at] (local), mirrored when [flip].
-func draw(ci: CanvasItem, strip: Dictionary, f: int, at: Vector2, flip: bool, scale := 1.0, modulate := Color.WHITE) -> void:
+func draw(ci: CanvasItem, strip: Dictionary, f: int, at: Vector2, flip: bool, scale := 1.0, modulate := Color.WHITE, squash := Vector2.ONE) -> void:
 	if strip.get("tex") == null:
 		return
 	var c := float(cell)
 	var anchor: Vector2 = strip.get("anchor", Vector2(c * 0.5, c - 16.0))
 	var s := scale * display_scale
-	ci.draw_set_transform(at, 0.0, Vector2(-s if flip else s, s))
+	# round M: [squash] (the settle bounce) is applied here; a draw_set_transform before this call
+	# was replaced by this one and never showed
+	ci.draw_set_transform(at, 0.0, Vector2(-s if flip else s, s) * squash)
 	ci.draw_texture_rect_region(strip["tex"], Rect2(-anchor, Vector2(c, c)), Rect2(Vector2(f * c, 0), Vector2(c, c)), modulate)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

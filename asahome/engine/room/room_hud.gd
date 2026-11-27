@@ -1623,6 +1623,11 @@ func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: A
 		places.append(state.placements[id])
 	var ev := RoomComfort.evaluate(catalog, places, shop, state.active_room_id)
 	set_comfort(ev)
+	# review round M P1 3: the status strip is main._refresh_status's (the project line must not be
+	# overwritten here); without main (unit tests) this still sets the plain status
+	var m = get_parent()
+	if m != null and m.has_method("_refresh_status"):
+		return
 	set_status(RoomComfort.status_of(anim, slot, _english))
 	if minutes_left > 0 and slot == "WORK" and anim == "work":
 		set_time_left(minutes_left, true)

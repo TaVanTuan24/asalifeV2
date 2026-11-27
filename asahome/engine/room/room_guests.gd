@@ -676,7 +676,7 @@ func pet() -> bool:
 
 func head_point() -> Vector2:
 	# round L UX P2 5: a guest napping on a seat is drawn nap_lift higher; so is its head
-	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE - nap_lift))
+	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE * kind_scale() - nap_lift))
 
 ## Round L UX P2 5: where a marker over the guest points: the top of its visible body (never its face).
 func mark_point() -> Vector2:
@@ -835,10 +835,7 @@ func _draw_sheet() -> bool:
 			f = GuestSheets.frame_at(st, _pet_anim)
 		else:
 			f = GuestSheets.frame_at(st, _anim)
-	var sc := settle_scale()
-	if sc != Vector2.ONE:
-		draw_set_transform(pos * (Vector2.ONE - sc), 0.0, sc)
-	gs.draw(self, st, f, pos + Vector2(0, -nap_lift), bool(sel["flip"]))
+	gs.draw(self, st, f, pos + Vector2(0, -nap_lift), bool(sel["flip"]), kind_scale(), Color.WHITE, settle_scale())
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true
 
@@ -848,14 +845,20 @@ func guest_facing() -> String:
 		return AsaFacing.from_vector(Iso.local_to_grid(_to) - Iso.local_to_grid(_from), "S")
 	return "S" if _face >= 0.0 else "W"
 
+## Review round M UX 8: the guest bird is drawn at the garden bird's scale (a small bird beside
+## Asa, not puppy-sized); its box, head and marker follow.
+const KIND_SCALE := {"bird": 0.68}
+func kind_scale() -> float:
+	return float(KIND_SCALE.get(kind, 1.0))
+
 ## Round E: the guest's drawn box (room-local) for "never behind furniture" checks.
 func guest_rect_at(at: Vector2) -> Rect2:
 	if gs != null and gs.has_kind(kind if kind != "" else "cat"):
 		var k := kind if kind != "" else "cat"
 		var sel: Dictionary = gs.strip_for(k, "idle" if gs.has_anim(k, "idle") else "walk", "S")
 		if not sel.is_empty():
-			return gs.local_rect(sel["strip"], at)
-	return Rect2(at + Vector2(-20, -30) * SCALE, Vector2(40, 32) * SCALE)
+			return gs.local_rect(sel["strip"], at, kind_scale())
+	return Rect2(at + Vector2(-20, -30) * SCALE * kind_scale(), Vector2(40, 32) * SCALE * kind_scale())
 
 func _oval(c: Vector2, r: Vector2, col: Color, rot := 0.0) -> void:
 	var pts := PackedVector2Array()
@@ -931,7 +934,7 @@ func _draw_generic() -> void:
 	if walking():
 		p.y -= absf(sin(_anim * 7.0)) * 4.0
 	var fur: Color = GENERIC_FUR.get(kind, Color(0.8, 0.7, 0.6))
-	draw_set_transform(p, 0.0, Vector2(_face, 1.0) * SCALE)
+	draw_set_transform(p, 0.0, Vector2(_face, 1.0) * SCALE * kind_scale())
 	var small := kind == "bird" or kind == "hamster"
 	var b := 0.7 if small else 1.0
 	_oval(Vector2(0, -8 * b), Vector2(11, 8) * b, fur.darkened(0.25))

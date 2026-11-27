@@ -1719,6 +1719,10 @@ func _on_interaction(pid: String, kind: String, phase: String, reason: String) -
 			main._refresh_presence()
 	elif phase in ["FINISHED", "CANCELLED"]:
 		_clear_highlight()
+		# review round M P1 3: the project line ends with Asa's work interaction
+		var rj = main.get("room_round_j") if main != null else null
+		if rj != null and rj.has_method("on_interaction"):
+			rj.on_interaction(pid, phase)
 	_queue_state({})
 
 func _queue_state(extra: Dictionary) -> void:

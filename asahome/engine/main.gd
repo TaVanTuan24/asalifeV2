@@ -1567,6 +1567,7 @@ func _refresh_presence() -> void:
 			anim = ctl.asa.sheet_state()
 	var shop: Array = room_shop._items if room_shop != null else []
 	room_hud.refresh_presence(state, anim, slot, shop)
+	_refresh_status()   # review round M P1 3: one owner of the status strip (the project line wins there)
 	if _pending_hud_toast != "":
 		room_hud.toast(_pending_hud_toast)
 		_pending_hud_toast = ""

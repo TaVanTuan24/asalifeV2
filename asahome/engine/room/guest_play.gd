@@ -122,6 +122,33 @@ func _apply_twist(rng: RandomNumberGenerator) -> void:
 			shift_at = beat_s * 2.0
 			beat2_s = snappedf(beat_s * 0.75, 0.01)
 
+## Review round M P1 5: the beat at [at] (0..1 phase) with the "moving" tempo change: the card's
+## pulse, the guest's hops and the room cue all use this (the change is visible, not only scored).
+func beat_phase(at: float) -> float:
+	if mode in ["whistle", "wheel"] and twist == "moving" and at > shift_at and beat2_s > 0.0:
+		return fmod(at - shift_at, beat2_s) / beat2_s
+	return fmod(at, beat_s) / beat_s
+
+func beat_len(at: float) -> float:
+	return beat2_s if mode in ["whistle", "wheel"] and twist == "moving" and at > shift_at and beat2_s > 0.0 else beat_s
+
+func tempo_changed(at: float) -> bool:
+	return twist == "moving" and mode in ["whistle", "wheel"] and at > shift_at
+
+## Review round M P1 5: the fake-out moves the REAL ball / carrot / ribbon: a 0..1 dip around
+## fake_s (0 elsewhere), so the player sees it dip and come back up.
+const FAKE_DIP_S := 0.22
+func fake_dip(at: float) -> float:
+	if twist != "fake" or reduced_motion:
+		return 0.0 if twist != "fake" else (1.0 if absf(at - fake_s) < FAKE_DIP_S * 0.5 else 0.0)
+	var d := absf(at - fake_s)
+	return clampf(1.0 - d / FAKE_DIP_S, 0.0, 1.0)
+
+## Review round M P2 6: the ribbon's swing angle, the SAME phase as the room's (0 at the low point
+## at land_s, +-0.9 at the ends); the card's mini ribbon was a quarter cycle off (+PI/2).
+func ribbon_angle(at: float) -> float:
+	return 0.9 * sin(TAU * (at - land_s) / (land_s * 2.0))
+
 func twist_text() -> String:
 	return str((T_TWIST_EN if english else T_TWIST_VI).get(twist, ""))
 
@@ -291,6 +318,7 @@ func _draw_gauge() -> void:
 	_draw_rounds(sz, z)
 	if twist == "fake" and absf(t - fake_s) < 0.25:
 		_fake_ring(Vector2(sz.x * 0.36, ground), z)   # round L P2 6: the fake-out flashes a decoy ring
+	var dip := fake_dip(t)   # round M P1 5: ...and the real ball / carrot / ribbon dips toward it
 	match mode:
 		"ball":
 			# arcs in from the left and lands at land_s on the target
@@ -299,36 +327,58 @@ func _draw_gauge() -> void:
 			var y := ground - sz.y * 0.6 * sin(PI * minf(u, 1.0)) - 10 * z
 			if u > 1.0:
 				y = ground - 10 * z - sz.y * 0.12 * sin(PI * (u - 1.0) * 5.0)
+			y = lerpf(y, ground - 10 * z, dip * 0.85)
+			if dip > 0.0:
+				fake_dips_drawn += 1
 			_target(Vector2(sz.x * 0.62, ground), z)
 			if land2_s > 0.0:
 				_beat_dot(Vector2(sz.x * 0.82, ground), z, land2_s)
 			_blob(Vector2(x, y), 10 * z, Color(0.98, 0.5, 0.56), z)
 		"ribbon":
-			var a := sin(TAU * (t - land_s) / (land_s * 2.0) + PI * 0.5) * 0.9
+			var a := ribbon_angle(t) * (1.0 - dip)   # round M P2 6: in phase with the room's ribbon
+			if dip > 0.0:
+				fake_dips_drawn += 1
 			var top := Vector2(sz.x * 0.5, sz.y * 0.08)
 			var tip := top + Vector2(sin(a) * sz.y * 0.6, cos(a) * sz.y * 0.62)
 			_target(Vector2(sz.x * 0.5, top.y + sz.y * 0.62), z)
+			if land2_s > 0.0:
+				_beat2_mark(Vector2(sz.x * 0.5, top.y + sz.y * 0.62), z)   # round M P1 5: the second beat
 			gauge.draw_line(top, tip, Color(0.9, 0.42, 0.6), sw, true)
 			_blob(tip, 6 * z, Color(0.95, 0.6, 0.78), z)
 		"hop":
 			var x2 := lerpf(sz.x * 0.1, sz.x * 0.9, clampf(t / (land_s * 2.0), 0.0, 1.0))
+			if land2_s > 0.0 and t > land_s:   # round M P1 5: the carrot comes back for the second beat
+				x2 = lerpf(sz.x * 0.9, sz.x * 0.5, clampf((t - land_s) / maxf(0.1, land2_s - land_s), 0.0, 1.0)) if t < land2_s else lerpf(sz.x * 0.5, sz.x * 0.2, clampf((t - land2_s) / 0.6, 0.0, 1.0))
 			_target(Vector2(sz.x * 0.5, ground), z)
+			if land2_s > 0.0:
+				_beat2_mark(Vector2(sz.x * 0.5, ground), z)
 			_blob(Vector2(sz.x * 0.5, ground - 20 * z), 12 * z, Color(0.96, 0.94, 0.94), z)   # the bunny
-			_blob(Vector2(x2, ground - 6 * z), 6 * z, Color(0.97, 0.56, 0.22), z)              # the carrot
+			var cy := ground - 6 * z + dip * 10.0 * z   # the fake-out: the carrot dips (a hop-like bob)
+			if dip > 0.0:
+				fake_dips_drawn += 1
+			_blob(Vector2(x2, cy), 6 * z, Color(0.97, 0.56, 0.22), z)                          # the carrot
 		"whistle", "wheel":
-			var ph := fmod(t, beat_s) / beat_s
+			# round M P1 5: the pulse follows the real beat (faster, and amber, after the tempo change)
+			var ph := beat_phase(t)
 			var pulse := maxf(0.0, 1.0 - ph * 3.0)
 			var c := Vector2(sz.x * 0.5, sz.y * 0.45)
 			var r := sz.y * 0.26
-			gauge.draw_arc(c, r + pulse * 6 * z, 0, TAU, 40, Color(0.9, 0.55, 0.68, 0.35 + pulse * 0.5), sw)
+			var pc := PULSE_FAST if tempo_changed(t) else PULSE
+			gauge.draw_arc(c, r + pulse * 6 * z, 0, TAU, 40, Color(pc, 0.35 + pulse * 0.5), sw)
+			if tempo_changed(t):
+				tempo_drawn += 1
+				_fast_mark(c + Vector2(r + 14 * z, -r), z)
 			if mode == "wheel":
 				for i in 6:
-					var ang := TAU * i / 6 + t * (2.0 + taps.size())
+					var ang := TAU * i / 6 + t * (2.0 + taps.size()) * (beat_s / beat_len(t))
 					gauge.draw_line(c, c + Vector2(cos(ang), sin(ang)) * r, Color(0.6, 0.5, 0.45), sw)
 			else:
-				for i in 3:
-					var on := i < taps.size()
-					_blob(c + Vector2((i - 1) * r * 0.9, 0), 7 * z, Color(0.5, 0.75, 0.95) if on else Color(0.85, 0.85, 0.9), z)
+				# round M UX 8 / P1 5: one music note per beat to whistle (4 on the double round)
+				var n := need_taps()
+				notes_drawn = n
+				var step := r * (0.9 if n <= 3 else 0.7)
+				for i in n:
+					_note(c + Vector2((i - (n - 1) * 0.5) * step, 2 * z), z, i < taps.size(), sw)
 		"pots":
 			for i in pots:
 				var px := sz.x * (1.0 + i) / (pots + 1.0)
@@ -355,6 +405,47 @@ func _draw_rounds(sz: Vector2, z: float) -> void:
 			gauge.draw_circle(c, r * 0.5, Color(0.8, 0.72, 0.75))
 
 var fake_drawn := 0   # tests
+var fake_dips_drawn := 0   # tests (round M): frames the real ball / carrot / ribbon dipped
+var tempo_drawn := 0       # tests (round M): frames the faster beat showed
+var notes_drawn := 0       # tests (round M): note slots on the whistle card
+var beat2_drawn := 0       # tests (round M): frames the second-beat marker showed
+const PULSE := Color(0.9, 0.55, 0.68)
+const PULSE_FAST := Color(0.95, 0.62, 0.2)
+const NOTE_ON := Color(0.3, 0.52, 0.86)
+const NOTE_OFF := Color(0.62, 0.58, 0.66)
+
+## Round M UX 8: a music note (head + stem + flag), filled once whistled, a soft outline before.
+func _note(c: Vector2, z: float, on: bool, sw: float) -> void:
+	var col := NOTE_ON if on else NOTE_OFF
+	var head := c + Vector2(-2 * z, 6 * z)
+	gauge.draw_set_transform(head, -0.35, Vector2(1.25, 0.9))
+	if on:
+		gauge.draw_circle(Vector2.ZERO, 5 * z, col)
+	else:
+		gauge.draw_arc(Vector2.ZERO, 4.4 * z, 0, TAU, 20, col, maxf(1.0, sw * 0.6), true)
+	gauge.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var st := head + Vector2(4.6 * z, -1 * z)
+	gauge.draw_line(st, st + Vector2(0, -16 * z), col, maxf(1.0, sw * 0.6), true)
+	gauge.draw_line(st + Vector2(0, -16 * z), st + Vector2(6 * z, -10 * z), col, maxf(1.0, sw * 0.6), true)
+
+## Round M P1 5: "faster" chevrons beside the pulse once the tempo changed.
+func _fast_mark(p: Vector2, z: float) -> void:
+	for i in 2:
+		var o := p + Vector2(i * 6 * z, 0)
+		gauge.draw_polyline(PackedVector2Array([o + Vector2(-3 * z, -4 * z), o + Vector2(1 * z, 0), o + Vector2(-3 * z, 4 * z)]), PULSE_FAST, maxf(1.0, 2.0 * z), true)
+
+## Round M P1 5: the second beat's marker on the target: a "2" ring that fills as the second
+## moment comes (and stays empty before the first).
+func _beat2_mark(p: Vector2, z: float) -> void:
+	beat2_drawn += 1
+	var near := clampf(1.0 - absf(t - land2_s) / 0.6, 0.0, 1.0) if t > land_s else 0.0
+	var q := p + Vector2(22 * z, -16 * z)
+	gauge.draw_circle(q, 8 * z, Color(1, 1, 1, 0.9))
+	gauge.draw_arc(q, 8 * z, 0, TAU, 20, Color(0.95, 0.4, 0.6, 0.6 + near * 0.4), maxf(1.0, 2.0 * z), true)
+	if near > 0.0:
+		gauge.draw_circle(q, 6 * z * near, Color(0.95, 0.4, 0.6, 0.85))
+	var f: Font = get_theme_default_font()
+	gauge.draw_string(f, q + Vector2(-3.5 * z, 4.5 * z), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * z), Color(0.5, 0.2, 0.32))
 func _fake_ring(p: Vector2, z: float) -> void:
 	fake_drawn += 1
 	gauge.draw_arc(p, 12 * z, 0, TAU, 24, Color(0.6, 0.55, 0.6, 0.55), maxf(1.0, STROKE_DP * z * 0.7), true)

@@ -30,6 +30,15 @@ var moment_photos: Array = []
 var frog_taps := 0
 var _chip_t := 0.0
 var _work_status_t := 0.0
+## Review round M P1 1 / P1 3: the live session after an open, and the project line that lasts as long
+## as Asa's work interaction (not a fixed 90 s)
+const LIVE_DELAY_S := 4.0
+const WORK_LINE_MAX_S := 180.0   # a safety cap if the interaction never reports its end
+const WORK_LINE_POSE_S := 8.0    # a pose with no furniture interaction (react / watering)
+var _forced_day := ""
+var _forced_pending := false
+var _work_pid := ""
+var forced_sessions := 0   # tests
 var away_shown := ""     # review round L: "date|slots" of the away line already said
 var away_said := ""
 var _work_t := 0.0
@@ -87,6 +96,16 @@ func on_life(l: Dictionary) -> void:
 		away_said = str(project.get("awayLineEn" if english else "awayLine", ""))
 		if away_said != "":
 			_say_away.call_deferred()
+	# review round M P1 1: a once-a-day player sees Asa work: the current hour's slot (Kotlin left it to
+	# us) is worked live a moment after the open; with no live slot, an open that credited slots plays
+	# one forced session (no extra point) after the away line
+	var live := int(project.get("liveSlot", -1))
+	if live >= 0 and not worked_slots.has("%s|%d" % [today, live]):
+		_work_t = minf(_work_t, LIVE_DELAY_S)
+	elif away > 0 and _forced_day != today and not bool(project.get("done", false)):
+		_forced_day = today
+		_forced_pending = true
+		_work_t = minf(_work_t, LIVE_DELAY_S)
 
 func lixi_open() -> bool:
 	return bool(tet.get("lixiOpen", false)) and _lixi_local < 0
@@ -114,7 +133,11 @@ func _process(delta: float) -> void:
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
-		maybe_work()
+		if not maybe_work() and _forced_pending:
+			if _free_to_work():
+				_forced_pending = false
+				forced_sessions += 1
+				maybe_work(true)
 
 ## Round L: the lì xì / chapter card keeps off the scene's subject (the Tết tray) while it is up:
 ## the camera may still be easing or following Asa after the card took its slot, so the tray can
@@ -537,6 +560,21 @@ func show_project_chip(secs := 4.0) -> bool:
 	project_chip.visible = true
 	return true
 
+func _free_to_work() -> bool:
+	if main.room_r2 != null and main.room_r2.is_busy():
+		return false
+	if main.room_guests != null and str(main.room_guests.kind) != "":
+		return false
+	if main.room_round_f != null and main.room_round_f.play_up():
+		return false
+	return true
+
+## Review round M P1 3: Asa's controller reports her interactions; the project line ends with hers.
+func on_interaction(pid: String, phase: String) -> void:
+	if _work_pid != "" and pid == _work_pid and phase in ["FINISHED", "CANCELLED"]:
+		_work_pid = ""
+		_work_status_t = minf(_work_status_t, 0.01)   # ends next frame (and refreshes the strip)
+
 ## Asa works at it by herself in the project's hours (and when [force]): she goes to the prop,
 ## plays its pose and an emote, the chip shows its stage.
 func maybe_work(force := false) -> bool:
@@ -551,11 +589,7 @@ func maybe_work(force := false) -> bool:
 		var hours: Array = project.get("hours", []) if project.get("hours") is Array else []
 		if not hours.has(h) or worked_slots.has(slot):
 			return false
-		if main.room_r2 != null and main.room_r2.is_busy():
-			return false
-		if main.room_guests != null and str(main.room_guests.kind) != "":
-			return false
-		if main.room_round_f != null and main.room_round_f.play_up():
+		if not _free_to_work():
 			return false
 	work_sessions += 1
 	if not force:
@@ -564,20 +598,23 @@ func maybe_work(force := false) -> bool:
 		slot_sends.append(h)
 		if main.home_life != null:
 			main.home_life.set_local("project", "work", str(h))
-	_work_status_t = 90.0
-	if main.has_method("_refresh_status"):
-		main._refresh_status()   # round L game P2 3: the strip shows the project line at once
 	var prop := str(project.get("prop", ""))
 	var pid: String = main.room_round_f._placement_for(prop) if main.room_round_f != null else ""
+	_work_pid = ""
+	_work_status_t = WORK_LINE_POSE_S
 	match str(project.get("pose", "")):
 		"water":
 			if pid == "" or not ctl.go_water(pid, false, false):
 				ctl.asa.play_oneshot("react")
 		_:
 			if pid != "":
+				_work_pid = pid
+				_work_status_t = WORK_LINE_MAX_S
 				ctl.handle_command({"command": "INTERACT", "placementId": pid})
 			else:
 				ctl.asa.play_oneshot("react")
+	if main.has_method("_refresh_status"):
+		main._refresh_status()   # round L game P2 3: the strip shows the project line at once
 	if ctl.emote != null:
 		ctl.emote.pop(str(project.get("emote", "sparkle")))
 	show_project_chip(6.0)

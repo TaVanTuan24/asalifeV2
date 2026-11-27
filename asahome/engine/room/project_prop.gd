@@ -13,7 +13,7 @@ var stages := 5
 ## the far END of its furniture (the last tile of the longer side), not at the seat where Asa sits
 ## or works. A painted set drops in as ART_DIR/project_<id>_<stage>.png (bottom-centre anchored,
 ## drawn at 1/ART_K so a 2x/3x painting keeps this size).
-const READ_SCALE := 1.5
+const READ_SCALE := 2.0   # round M P1 4: bigger, on a cream tray with a dark rim
 const ART_K := 2.0
 static func anchor_for(node) -> Vector2:
 	var h: float = node.surface_height() if node.has_method("surface_height") else 0.0
@@ -41,9 +41,12 @@ func _draw() -> void:
 		var sz := Vector2(t.get_size()) / ART_K
 		draw_texture_rect(t, Rect2(-Vector2(sz.x * 0.5, sz.y), sz), false)
 		return
-	# a soft base so even stage 1 reads against a busy sofa / desk
-	draw_set_transform(Vector2(0, 1), 0.0, Vector2(1.0, 0.36))
-	draw_circle(Vector2.ZERO, 11.0 * READ_SCALE, Color(0.36, 0.22, 0.3, 0.16))
+	# round M P1 4: a cream tray with a dark rim under the prop so it reads on any furniture (the
+	# pink yarn sank into the pink sofa); the props themselves use colours away from the sofa's pink
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2(0, 4), 14.0 * READ_SCALE, Color(0.2, 0.12, 0.16, 0.22))   # shadow
+	draw_circle(Vector2.ZERO, 13.0 * READ_SCALE, TRAY_RIM)
+	draw_circle(Vector2.ZERO, 11.6 * READ_SCALE, TRAY)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 	var k := clampi(stage, 1, stages)
 	match project_id:
@@ -56,22 +59,28 @@ func _draw() -> void:
 		"cranes":
 			_cranes(k)
 
-const INK := Color(0.42, 0.3, 0.36, 0.9)
+const INK := Color(0.3, 0.2, 0.26, 0.95)
+const TRAY := Color(0.99, 0.95, 0.84)
+const TRAY_RIM := Color(0.42, 0.3, 0.24)
+const YARN := Color(0.24, 0.62, 0.6)        # teal (round M: not pink on the pink sofa)
+const YARN_HI := Color(0.62, 0.88, 0.84)
+const SCARF := Color(0.32, 0.7, 0.66)
+const SCARF_ROW := Color(0.18, 0.48, 0.46)
 func _yarn(k: int) -> void:
 	# a ball of yarn, then a scarf growing from the needles
-	draw_circle(Vector2(-6, -6), 6.0, Color(0.96, 0.62, 0.62))
+	draw_circle(Vector2(-6, -6), 6.0, YARN)
 	draw_arc(Vector2(-6, -6), 6.0, 0.0, TAU, 18, INK, 1.2, true)
-	draw_arc(Vector2(-6, -6), 3.5, 0.6, 2.6, 8, Color(1, 0.85, 0.85), 1.0, true)
+	draw_arc(Vector2(-6, -6), 3.5, 0.6, 2.6, 8, YARN_HI, 1.0, true)
 	# stage 1 already has the needles and a first row (the project is started, not just a ball)
 	if k == 1:
-		draw_rect(Rect2(2, -10, 7, 3), Color(0.98, 0.72, 0.7))
+		draw_rect(Rect2(2, -10, 7, 3), SCARF)
 		draw_line(Vector2(0, -14), Vector2(10, -8), Color(0.75, 0.6, 0.45), 1.4)
 		draw_line(Vector2(11, -14), Vector2(1, -8), Color(0.75, 0.6, 0.45), 1.4)
 	if k >= 2:
 		var len := 4.0 + 5.0 * float(k - 1)
-		draw_rect(Rect2(2, -10, 7, len), Color(0.98, 0.72, 0.7))
+		draw_rect(Rect2(2, -10, 7, len), SCARF)
 		for i in int(len / 3.0):
-			draw_line(Vector2(2, -9 + i * 3.0), Vector2(9, -9 + i * 3.0), Color(0.86, 0.52, 0.52), 1.0)
+			draw_line(Vector2(2, -9 + i * 3.0), Vector2(9, -9 + i * 3.0), SCARF_ROW, 1.0)
 		draw_line(Vector2(0, -14), Vector2(10, -8), Color(0.75, 0.6, 0.45), 1.4)
 		draw_line(Vector2(11, -14), Vector2(1, -8), Color(0.75, 0.6, 0.45), 1.4)
 
