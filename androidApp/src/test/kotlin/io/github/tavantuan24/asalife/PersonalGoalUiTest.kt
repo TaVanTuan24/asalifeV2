@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,6 +20,8 @@ import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
 import io.github.tavantuan24.asalife.domain.model.QuestStatus
+import io.github.tavantuan24.asalife.feature.quest.GoalSave
+import io.github.tavantuan24.asalife.feature.quest.GoalSaveStatus
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
@@ -65,15 +68,17 @@ class PersonalGoalUiTest {
     fun settingAGoal_savesTheTextAndShowsIt() {
         val saved = mutableListOf<String>()
         var custom by mutableStateOf<String?>(null)
+        var save by mutableStateOf<GoalSave?>(null)
         composeRule.activity.setContent {
             AsaV2Theme {
                 QuestsScreen(
-                    state = QuestsUiState.Content(date, "UTC", 0L, 0L, 80L, listOf(wake, goal(custom)), null, null),
+                    state = QuestsUiState.Content(date, "UTC", 0L, 0L, 80L, listOf(wake, goal(custom)), null, null, goalSave = save),
                     onComplete = { _, _, _ -> },
                     onRetry = {},
                     onSaveGoal = { text ->
                         saved += text
                         custom = text.trim().ifBlank { null }
+                        save = GoalSave(saved.size, text, GoalSaveStatus.SAVED)
                     },
                 )
             }
@@ -95,6 +100,117 @@ class PersonalGoalUiTest {
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
         assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun failedGoalSave_keepsEditorTextAndRetry() {
+        val saved = mutableListOf<String>()
+        var save by mutableStateOf<GoalSave?>(null)
+        var failNext = true
+        showGoal({ save }) { text ->
+            saved += text
+            save = GoalSave(saved.size, text, if (failNext) GoalSaveStatus.FAILED else GoalSaveStatus.SAVED)
+        }
+        composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Chạy 2 km")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        // Still open, same text, with the error and a working Lưu.
+        composeRule.onNodeWithTag("goal_input").assertTextContains("Chạy 2 km")
+        composeRule.onNodeWithTag("goal_error").performScrollTo().assertIsDisplayed()
+        failNext = false
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("Chạy 2 km", "Chạy 2 km"), saved)
+        assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun heldGoalSave_doesNotCloseReplacementDraft() {
+        val saved = mutableListOf<String>()
+        var save by mutableStateOf<GoalSave?>(null)
+        showGoal({ save }) { text ->
+            saved += text
+            save = GoalSave(saved.size, text, GoalSaveStatus.SAVING)
+        }
+        composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Bản cũ")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("goal_save").assertIsNotEnabled()
+        // The user keeps typing while the first write is held.
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Bản mới")
+        save = GoalSave(1, "Bản cũ", GoalSaveStatus.SAVED)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("goal_editor").assertIsDisplayed()
+        composeRule.onNodeWithTag("goal_input").assertTextContains("Bản mới")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("Bản cũ", "Bản mới"), saved)
+        save = GoalSave(2, "Bản mới", GoalSaveStatus.SAVED)
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun recreation_duringFailedGoalSave_keepsDraft() {
+        val saved = mutableListOf<String>()
+        val save = mutableStateOf<GoalSave?>(null)
+        val onSave: (String) -> Unit = { text ->
+            saved += text
+            save.value = GoalSave(saved.size, text, GoalSaveStatus.FAILED)
+        }
+        showGoal({ save.value }, onSave)
+        composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Ngủ trước 23h")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.activityRule.scenario.recreate()
+        // The view model's state survives recreation; the screen's draft comes back from saved state.
+        showGoal({ save.value }, onSave)
+        composeRule.onNodeWithTag("goal_input").assertTextContains("Ngủ trước 23h")
+        composeRule.onNodeWithTag("goal_error").performScrollTo().assertIsDisplayed()
+        assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun processDeath_newViewModelSave_closesRestoredEditor() {
+        val save = mutableStateOf<GoalSave?>(null)
+        var requests = 0
+        val onSave: (String) -> Unit = { text -> save.value = GoalSave(++requests, text, GoalSaveStatus.SAVED) }
+        showGoal({ save.value }, onSave)
+        // Two earlier saves in this process: the screen has handled request 2.
+        repeat(2) { i ->
+            composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+            composeRule.onNodeWithTag("goal_input").performTextReplacement("Mục tiêu $i")
+            composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Đọc 10 trang")
+        // Process death: the saved editor comes back, the new view model has no save and counts from 1.
+        save.value = null
+        requests = 0
+        composeRule.activityRule.scenario.recreate()
+        showGoal({ save.value }, onSave)
+        composeRule.onNodeWithTag("goal_input").assertTextContains("Đọc 10 trang")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun showGoal(save: () -> GoalSave?, onSave: (String) -> Unit) {
+        composeRule.activity.setContent {
+            AsaV2Theme {
+                QuestsScreen(
+                    state = QuestsUiState.Content(date, "UTC", 0L, 0L, 50L, listOf(goal(null)), null, null, goalSave = save()),
+                    onComplete = { _, _, _ -> },
+                    onRetry = {},
+                    onSaveGoal = onSave,
+                )
+            }
+        }
+        composeRule.waitForIdle()
     }
 
     @Test
