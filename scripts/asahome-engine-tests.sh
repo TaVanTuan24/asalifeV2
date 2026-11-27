@@ -12,17 +12,23 @@ GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check
 # so no run reads or writes the shared ~/.local/share/.../asahome_vc22.cfg (or album, photos) of
 # another; it starts empty, which also proves the suite passes with no cfg present.
 # ASAHOME_ENGINE_USERDATA=<dir> keeps a chosen folder instead (e.g. to inspect it after a run).
+# Review round N tech P3 1: one run dir holds the user data AND the logs; the user data goes on
+# EXIT and on INT / TERM (a Ctrl-C no longer leaves temp user-data dirs behind), the logs stay.
+RUN_DIR="$(mktemp -d /tmp/asahome-engine-run.XXXX)"
 if [ -n "${ASAHOME_ENGINE_USERDATA:-}" ]; then
   export XDG_DATA_HOME="$ASAHOME_ENGINE_USERDATA"
 else
-  export XDG_DATA_HOME="$(mktemp -d /tmp/asahome-engine-userdata.XXXX)"
-  trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+  export XDG_DATA_HOME="$RUN_DIR/userdata"
+  mkdir -p "$XDG_DATA_HOME"
+  trap 'rm -rf "$RUN_DIR/userdata"' EXIT
+  trap 'rm -rf "$RUN_DIR/userdata"; exit 130' INT
+  trap 'rm -rf "$RUN_DIR/userdata"; exit 143' TERM
 fi
 USER_CFG="$XDG_DATA_HOME/godot/app_userdata/AsaHome/asahome_vc22.cfg"
 if [ -f "$USER_CFG" ]; then echo "engine tests: note: $USER_CFG exists before the run (ASAHOME_ENGINE_USERDATA reused)"; fi
 # Round M tech P2 3: a hung run fails (exit 124) instead of blocking CI
 TIMEOUT_S=${ASAHOME_ENGINE_TIMEOUT:-1800}
-LOG=${ASAHOME_TEST_LOG:-$(mktemp /tmp/asahome-engine-tests.XXXX.log)}
+LOG=${ASAHOME_TEST_LOG:-$RUN_DIR/engine-tests.log}
 # Review round J T5: runner args are user args; accept --suite=x without the leading "--".
 args=("$@")
 if [ ${#args[@]} -gt 0 ] && [[ " ${args[*]} " != *" -- "* ]]; then args=(-- "${args[@]}"); fi
@@ -47,6 +53,8 @@ if [ "$need_stage" = "1" ]; then
   fi
   grep -E "import pass|import check|assets:" "$LOG.stage" | tail -4
 fi
+# Review round N tech P1 1: the guest RNG is seeded (room_guests / room_visitor read ASAHOME_SEED)
+export ASAHOME_SEED=${ASAHOME_SEED:-1313}
 # Review round J T1: ASAHOME_ENGINE_DISPLAY=xvfb runs a real renderer (opengl3) under xvfb-run.
 if [ "${ASAHOME_ENGINE_DISPLAY:-}" = "xvfb" ]; then
   timeout --kill-after=30 "$TIMEOUT_S" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --rendering-driver opengl3 --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1

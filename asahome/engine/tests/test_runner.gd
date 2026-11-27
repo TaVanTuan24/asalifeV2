@@ -34,6 +34,36 @@ func tour_done() -> void:
 	cf.set_value("tips", "done", true)
 	cf.save(RoomHud.flags_path)
 
+## Review round N tech P1 2: a per-suite watchdog (a hung await / a runtime error that stops the
+## suite's coroutine) prints FAIL and quits 1.
+const SUITE_TIMEOUT_S := 600.0
+var _suite_serial := 0
+func _watch(serial: int, s: String, limit: float) -> void:
+	create_timer(limit, true, false, true).timeout.connect(func():
+		if _suite_serial == serial:
+			current = s
+			check(false, "watchdog: suite %s did not finish in %d s" % [s, int(limit)])
+			print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
+			quit(1))
+
+## Review round N tech P3 2: each suite starts without the previous suite's guests / album / mood /
+## photos (user:// under the run's temp XDG_DATA_HOME).
+const USER_DATA_FILES := ["user://guests.json", "user://mood.json"]
+const USER_DATA_DIRS := ["user://album", "user://photos"]
+var user_data_resets := 0
+func reset_user_data(_suite: String) -> void:
+	for f in USER_DATA_FILES:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+			user_data_resets += 1
+	for d in USER_DATA_DIRS:
+		var da := DirAccess.open(d)
+		if da == null:
+			continue
+		for fn in da.get_files():
+			da.remove(fn)
+			user_data_resets += 1
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -43,15 +73,39 @@ func _run() -> void:
 		if a.begins_with("--suite="):
 			only = a.substr(8).split(",", false)
 	print("ENGINE_TEXLOADER threaded=%s" % str(TexLoader.threaded()))
+	# review round N tech P1 3: an unknown suite name is a failure (not a silent green run)
+	for o in only:
+		if not SUITES.has(o):
+			current = o
+			check(false, "unknown suite '%s'" % o)
+	var limit := float(OS.get_environment("ASAHOME_SUITE_TIMEOUT_S")) if OS.get_environment("ASAHOME_SUITE_TIMEOUT_S") != "" else SUITE_TIMEOUT_S
 	for s in SUITES:
 		if not only.is_empty() and not only.has(s):
 			continue
 		current = s
 		reset_flags(s)
-		var suite = load("res://tests/test_%s.gd" % s).new()
+		reset_user_data(s)
+		# review round N tech P1 2: a suite that does not parse / load is a failure, never a hang
+		var path := "res://tests/test_%s.gd" % s
+		var scr = load(path) if ResourceLoader.exists(path) else null
+		if scr == null or not (scr is GDScript) or not (scr as GDScript).can_instantiate():
+			check(false, "suite %s failed to load (parse error?) %s" % [s, path])
+			continue
+		var suite = (scr as GDScript).new()
+		if suite == null or not suite.has_method("run"):
+			check(false, "suite %s has no run()" % s)
+			continue
+		_suite_serial += 1
+		_watch(_suite_serial, s, limit)
 		await suite.run(self)
+		_suite_serial += 1
+	# review round N tech P1 3: nothing passed is not green
+	if passes == 0:
+		current = "runner"
+		check(false, "no checks passed (passed == 0)")
 	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
 	GuestSheets.drain_all()   # round H: never quit with unfetched threaded loads
+	print("ENGINE_TEXLOADER drained=%d" % TexLoader.drain_all())   # round N tech P1 1: every other one too
 	# round I TECH 2: nodes left outside the tree are leaks (they become ObjectDB leaks at exit)
 	for c in root.get_children():
 		c.queue_free()

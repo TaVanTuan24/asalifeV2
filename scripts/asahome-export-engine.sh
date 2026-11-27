@@ -17,10 +17,21 @@ mkdir -p "$(dirname "$OUT")"
 asahome_stage_assets "$ROOT" "$PROJECT" || exit 1
 # round M tech P1: the bridge test runs on its own user data too (never the shared user://)
 BRIDGE_DATA="$(mktemp -d /tmp/asahome-bridge-userdata.XXXX)"
+# review round N tech P3 1: the temp user data goes on EXIT / INT / TERM too
+trap 'rm -rf "$BRIDGE_DATA"' EXIT
+trap 'rm -rf "$BRIDGE_DATA"; exit 130' INT
+trap 'rm -rf "$BRIDGE_DATA"; exit 143' TERM
 XDG_DATA_HOME="$BRIDGE_DATA" "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
 rm -rf "$BRIDGE_DATA"
 # round I (tech 2): fails on ERROR lines, ObjectDB leaks or orphan nodes, not only on failed checks
 GODOT="$GODOT" bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-engine-tests.sh" "$PROJECT" || exit 1
+# review round N tech P1 1: the real-renderer suite (xvfb + opengl3, worker-thread loads) gates too;
+# ASAHOME_SKIP_THREADED=1 only where no X server can run (it is reported, never silent)
+if [ "${ASAHOME_SKIP_THREADED:-}" = "1" ]; then
+  echo "export: WARNING: the real-renderer suite was skipped (ASAHOME_SKIP_THREADED=1)"
+else
+  GODOT="$GODOT" bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-engine-tests-threaded.sh" "$PROJECT" || exit 1
+fi
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"
 ls -l "$OUT"
 # Round F (tech 5): the sha of the export (verify-clean compares two clean exports and the tree's PCK)
