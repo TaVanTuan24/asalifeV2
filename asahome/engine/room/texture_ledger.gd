@@ -13,7 +13,7 @@ const BUDGET_BYTES := 96 * 1024 * 1024
 static var budget_bytes := BUDGET_BYTES
 static var budget_warnings := 0
 static var forgets := 0
-const KINDS := ["atlas", "backdrop", "seasonal", "guests", "asa"]
+const KINDS := ["atlas", "backdrop", "seasonal", "props", "guests", "asa"]
 static var asa_bytes_fn: Callable   # main: the controller's AsaSpriteSet strips (loaded_bytes w/o guests)
 
 static func bytes_of(t: Texture2D) -> int:

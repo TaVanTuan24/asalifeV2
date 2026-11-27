@@ -120,6 +120,7 @@ func _apply_palette() -> void:
 func _process(delta: float) -> void:
 	if not reduced_motion:
 		_t += delta
+	_tick_rain_fade(delta)
 	if _fx:
 		_fx.queue_redraw()
 
@@ -193,33 +194,80 @@ func cloud_color() -> Color:
 		return Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else (0.22 if lighting == "NIGHT" else 0.50))
 	return Color(0.66, 0.68, 0.74, 0.92 if lighting != "NIGHT" else 0.45)
 
+## Round I art (approved): painted clouds 01..04, a sun and a rain version each (identical alpha),
+## crossfaded over ~2 s when a rain spell starts or ends. They are about twice the old atlas
+## clouds, so the scales are halved. Round I fix (P2, pcloud_REPORT): every cloud wraps over
+## (view width + its own width) and starts at -its width, so it never jumps mid-screen or pops in
+## half-way at the left edge.
+const CLOUD_DIR := "res://assets/sky_clouds/"
+const CLOUD_SIZE := Vector2(340, 160)
+const RAIN_FADE_S := 2.0
+## [cloud index, start (share of the wrap), y (share of the view), scale, seconds per view width]
+const CLOUD_SPECS := [[0, 0.08, 0.07, 0.48, 9.0], [1, 0.48, 0.05, 0.41, 13.0], [2, 0.78, 0.14, 0.35, 8.0]]
+const RAIN_SPECS := [[3, 0.25, 0.12, 0.58, 18.0], [0, 0.62, 0.02, 0.55, 16.0]]
+static var _cloud_tex := {}     # "01_sun" -> Texture2D
+var rain_k := 0.0               # 0 = sun clouds, 1 = rain clouds (crossfade)
+var clouds_drawn := 0           # tests
+
+static func cloud_tex(i: int, weather: String) -> Texture2D:
+	var key := "%02d_%s" % [i + 1, weather]
+	if not _cloud_tex.has(key):
+		_cloud_tex[key] = RoomXmasArt._tex_at(CLOUD_DIR + "sky_cloud_%s.png" % key, "backdrop")
+	return _cloud_tex[key]
+
+static func pane_tex(i: int, weather: String) -> Texture2D:
+	var key := "%02d_%s_pane" % [i + 1, weather]
+	if not _cloud_tex.has(key):
+		_cloud_tex[key] = RoomXmasArt._tex_at(CLOUD_DIR + "sky_cloud_%s.png" % key, "backdrop")
+	return _cloud_tex[key]
+
+func _tick_rain_fade(delta: float) -> void:
+	var goal := 1.0 if raining else 0.0
+	if reduced_motion:
+		rain_k = goal
+	else:
+		rain_k = move_toward(rain_k, goal, delta / RAIN_FADE_S)
+
+## Screen x of a cloud: continuous, wrapping over (view width + cloud width), entering at -width.
+static func cloud_x(start: float, period: float, t: float, view_w: float, w: float) -> float:
+	var wrap := view_w + w
+	return fposmod(start * wrap + t / maxf(0.1, period) * view_w, wrap) - w
+
+## Every cloud this frame as [x, y, w, h, alpha] (tests: continuity).
+func cloud_rects(vs: Vector2) -> Array:
+	var out: Array = []
+	var specs: Array = CLOUD_SPECS.duplicate()
+	if rain_k > 0.0:
+		specs.append_array(RAIN_SPECS)
+	for i in specs.size():
+		var s: Array = specs[i]
+		var sz: Vector2 = CLOUD_SIZE * float(s[3])
+		var t := 0.0 if reduced_motion else _t
+		var x := cloud_x(float(s[1]), float(s[4]), t, vs.x, sz.x)
+		var extra: bool = i >= CLOUD_SPECS.size()
+		out.append([x, float(s[2]) * vs.y, sz.x, sz.y, rain_k if extra else 1.0, int(s[0])])
+	return out
+
 func _draw_clouds(vs: Vector2) -> void:
 	# Stay in the upper band; the whole sky layer is behind the room, so clouds
 	# only show in the empty corners / above the walls.
-	var specs := [
-		[CLOUD_A, 0.08, 0.07, 0.95, 9.0],
-		[CLOUD_B, 0.48, 0.05, 0.82, 13.0],
-		[CLOUD_A, 0.78, 0.14, 0.70, 8.0],
-	]
-	if raining:   # a low, heavier deck of rain clouds
-		specs.append([CLOUD_B, 0.25, 0.12, 1.15, 18.0])
-		specs.append([CLOUD_A, 0.62, 0.02, 1.10, 16.0])
-	for s in specs:
-		var region: Rect2 = s[0]
-		var drift := 0.0 if reduced_motion else fposmod(_t / float(s[4]), 1.0)
-		var ux := fposmod(float(s[1]) + drift, 1.20) - 0.10
-		var p := Vector2(ux * vs.x, float(s[2]) * vs.y)
-		var sc := float(s[3])
-		var sz := region.size * sc
-		var col := Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else 0.50)
-		if lighting == "NIGHT":
-			col.a = 0.22
-		if raining:
-			col = cloud_color()
-			soft_cloud(_fx, Rect2(p, sz), col, int(s[4]))   # round H UX 2: soft painted rain clouds
-			soft_clouds += 1
-		elif atlas != null:
-			_fx.draw_texture_rect_region(atlas, Rect2(p, sz), region, col)
+	var sun_a := 0.82 if lighting == "DAY" or lighting == "DAWN" else (0.22 if lighting == "NIGHT" else 0.50)
+	var rain_a := 0.92 if lighting != "NIGHT" else 0.45
+	clouds_drawn = 0
+	for c in cloud_rects(vs):
+		var r := Rect2(Vector2(c[0], c[1]), Vector2(c[2], c[3]))
+		var k: float = rain_k
+		var a: float = c[4]
+		var sun := cloud_tex(int(c[5]), "sun")
+		var rain := cloud_tex(int(c[5]), "rain")
+		if sun == null or rain == null:
+			soft_cloud(_fx, r, cloud_color(), int(c[5]))
+			continue
+		if k < 1.0:
+			_fx.draw_texture_rect(sun, r, false, Color(1, 1, 1, sun_a * (1.0 - k) * a))
+		if k > 0.0:
+			_fx.draw_texture_rect(rain, r, false, Color(1, 1, 1, rain_a * k * a))
+		clouds_drawn += 1
 
 ## Round H UX 2: a soft cloud: overlapping lobes, each a stack of faint discs (feathered edge,
 ## a slightly darker belly). No hard outline, no texture.

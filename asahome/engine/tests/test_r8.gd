@@ -150,7 +150,10 @@ func _xmas_tree(t, main) -> void:
 func _ledger(t, main) -> void:
 	var r := TextureLedger.report()
 	t.check(int(r["atlas"]) > 0 and int(r["backdrop"]) > 0 and int(r["asa"]) > 0, "T3: the ledger counts atlases, the backdrop and Asa %s" % [r])
-	t.check(int(r["total"]) == int(r["atlas"]) + int(r["backdrop"]) + int(r["seasonal"]) + int(r["guests"]) + int(r["asa"]), "T3: total = the sum")
+	var sum := 0
+	for k in TextureLedger.KINDS:
+		sum += int(r[k])
+	t.check(int(r["total"]) == sum, "T3: total = the sum")
 	GuestSheets.resident = {}
 	var a := GuestSheets.new().load_from(GuestSheets.PATH, true)
 	var b := GuestSheets.new().load_from(GuestSheets.PATH, true)
@@ -504,12 +507,12 @@ func _rain(t, main) -> void:
 	t.check(absf(amb.overlay.color.a - 0.22) < 0.03, "UX2: rain tint about 0.22 (%.2f)" % amb.overlay.color.a)
 	t.check(main.room_life.shafts_enabled() and main.room_life.shaft_strength() < 0.4, "UX2: a dimmer window shaft")
 	var sky = main.room_surround.sky
-	var c0: int = sky.soft_clouds
+	sky.rain_k = 1.0   # round I art: the painted rain clouds (crossfade done)
 	if sky.get("_fx") != null:
 		sky._fx.queue_redraw()
 	await t.process_frame
 	await t.process_frame
-	t.check(sky.soft_clouds > c0, "UX2: soft drawn rain clouds")
+	t.check(sky.clouds_drawn >= 5 and RoomSky.cloud_tex(0, "rain") != null, "UX2: painted rain clouds, the heavier deck too (%d)" % sky.clouds_drawn)
 	garden.set_weather("clear")
 	main.room_surround._sync_rain()
 

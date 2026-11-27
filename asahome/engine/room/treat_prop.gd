@@ -10,6 +10,29 @@ var kind := "fish"
 var size_px := 22.0
 var shadow := true
 
+## Round I art (approved): painted floor props (48x48, anchor [24,42] = the floor point), each
+## with its own soft shadow layer drawn first. Drawn at ~0.7 so they sit beside the guest's feet.
+const SPRITE_DIR := "res://assets/guest_props/"
+const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn"}
+const SPRITE_ANCHOR := Vector2(24, 42)
+const SPRITE_SCALE := 0.7
+static var _sprites := {}    # kind -> [tex, shadow] (or [] when missing)
+
+static func sprite(k: String) -> Array:
+	if not _sprites.has(k):
+		var f := str(SPRITE_FILE.get(k, ""))
+		var t := RoomXmasArt._tex_at(SPRITE_DIR + "guest_prop_%s.png" % f, "props") if f != "" else null
+		var sh := RoomXmasArt._tex_at(SPRITE_DIR + "guest_prop_%s_shadow.png" % f, "props") if f != "" else null
+		_sprites[k] = [t, sh] if t != null else []
+	return _sprites[k]
+
+## The world scale of the painted prop for this node (size_px 22 = 0.7).
+func sprite_scale() -> float:
+	return SPRITE_SCALE * size_px / 22.0
+
+func uses_sprite() -> bool:
+	return not sprite(kind).is_empty()
+
 static func make(k: String, px := 22.0) -> TreatProp:
 	var p := TreatProp.new()
 	p.kind = k if k in KINDS else "seed"
@@ -22,6 +45,9 @@ func _ready() -> void:
 
 ## Local box of the drawing (for overlap checks).
 func local_rect() -> Rect2:
+	if uses_sprite():
+		var sc := sprite_scale()
+		return Rect2(-SPRITE_ANCHOR * sc, Vector2(48, 48) * sc)
 	var s := size_px
 	return Rect2(Vector2(-s * 0.6, -s * 0.75), Vector2(s * 1.2, s * 1.0))
 
@@ -40,6 +66,15 @@ func _soft(c: Vector2, r: Vector2, base: Color) -> void:
 	_ellipse(c + Vector2(-r.x * 0.3, -r.y * 0.38), r * Vector2(0.38, 0.26), base.lightened(0.45))
 
 func _draw() -> void:
+	var sp := sprite(kind)
+	if not sp.is_empty():
+		var sc := sprite_scale()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(sc, sc))
+		if shadow and sp[1] != null:
+			draw_texture(sp[1], -SPRITE_ANCHOR)
+		draw_texture(sp[0], -SPRITE_ANCHOR)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var s := size_px
 	if shadow:
 		_ellipse(Vector2(0, s * 0.18), Vector2(s * 0.5, s * 0.14), Color(0.15, 0.1, 0.12, 0.22))

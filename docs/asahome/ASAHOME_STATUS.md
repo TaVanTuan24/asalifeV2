@@ -734,12 +734,16 @@ Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed
 - [x] UX 1 OverlayArbiter: one card at a time by priority, one fixed slot per card; story / recap wait during a close-up, a seasonal moment and photo mode (`7b346c53`)
 - [x] UX 2 guest bar: labelled pill chips, anchored beside the guest with a tail (`7b346c53`)
 - [x] UX 3 tea: pale rim, tolerance band, status "Asa đang pha trà" (`502e52b4`)
-- [ ] UX 4 guest play in the close-up, Asa faces the guest, quiet toasts / bubbles, >= 3 dp strokes, glow ring, gauge by the guest, matching text
-- [ ] UX 5 album count, hint padding, 2 x 96 dp thumbs, dock hidden under sheets, full shop dimmer, 'Giường' tab
+- [x] UX 4 guest play in the close-up, Asa faces the guest, quiet toasts / bubbles, >= 3 dp strokes, glow ring, gauge by the guest, matching text (`95e9a7a5`)
+- [x] UX 5 album count, hint padding, 2 x 96 dp thumbs, dock hidden under sheets, full shop dimmer, 'Giường' tab (`55b1ac78`)
 - [ ] UX minor: rain grade / drips / puddles, night + dusk frames, stable dock count, bird emote vs bubble, smaller story card
-- [ ] G1 skill results carry (read perfect, play tier counts, seeded LAND_S / beat)
-- [ ] G2 treats: in-room clue + riddle, softer second clue, fnv1a favourite
-- [ ] G3 album from ALBUM_KINDS (6 species), 3/10/25 silhouettes + souvenirs
-- [ ] G4 recap: dock badge / after the first care, never with a pending seasonal beat, "Tuần sau" line + stamp
-- [ ] G5 weekly goal rotates across systems, keepsake / set piece reward, Monday pick 1 of 2
+- [x] G1 skill results carry (read perfect, play tier counts, seeded LAND_S / beat) (`b334b6f0`, `95e9a7a5`)
+- [x] G2 treats: in-room clue + riddle, softer second clue, fnv1a favourite (`b334b6f0`, `55b1ac78`)
+- [x] G3 album from ALBUM_KINDS (6 species), 3/10/25 steps (locked tiles) + souvenirs (`b334b6f0`, `55b1ac78`)
+- [x] G4 recap: Nhật ký badge / after the first care, never with a pending seasonal beat, "Tuần sau" line + story + stamp (Kotlin `b190e531`, engine: see below)
+- [x] G5 weekly goal across systems, stamp + reading-nook set piece (real furniture), Monday pick 1 of 2 (Kotlin `b190e531`, engine: see below)
+- [x] TECH 1 guest cap counts threaded bytes in flight; TECH 3 ledger forget / seasonal + props / debug budget; TECH 4 engine single backoff (`5e3bab7f`)
+- [x] TECH 2 test script fails on ERROR / ObjectDB leaks / orphans; lambda + RecapCard fixes (`457eabe7`)
+- [x] TECH 4 Kotlin life_io / life_too_big (`52c335a4`); TECH 5 (`b334b6f0`); fallback weather = rain spells + parity fixture (`b190e531`, engine below)
+- [ ] ART (approved 18:15): rain window v2, tea cup v2, guest floor props, sky clouds + cloud drift fix (P2)
 - [ ] Tests, clean PCK, r9 previews (3 scales + native mp4, night / dusk, clean xmas / rain / ornament hang)

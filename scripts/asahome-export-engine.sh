@@ -31,6 +31,14 @@ if [ -f "$ASSETS/manifest.json" ]; then
   if [ -d "$ASSETS/seasonal/christmas/ornaments" ]; then
     mkdir -p "$PROJECT/assets/seasonal/christmas/ornaments" && cp "$ASSETS"/seasonal/christmas/ornaments/xmas_ornament_0*.png "$PROJECT/assets/seasonal/christmas/ornaments/"
   fi
+  # Round I ART (approved): rain window v2 (frames + glass loop), tea cup v2, guest floor props, sky clouds
+  if [ -d "$ASSETS/seasonal/rain_window" ]; then
+    mkdir -p "$PROJECT/assets/seasonal/rain_window/overlays" && cp "$ASSETS"/seasonal/rain_window/*.png "$ASSETS"/seasonal/rain_window/*_items_v2.json "$PROJECT/assets/seasonal/rain_window/" \
+      && cp "$ASSETS"/seasonal/rain_window/overlays/*.png "$PROJECT/assets/seasonal/rain_window/overlays/"
+  fi
+  for grp in minigame/tea_cup guest_props sky_clouds; do
+    if [ -d "$ASSETS/$grp" ]; then mkdir -p "$PROJECT/assets/$grp" && cp "$ASSETS"/$grp/*.png "$ASSETS"/$grp/*.json "$PROJECT/assets/$grp/"; fi
+  done
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)
   if [ -f "$ASSETS/guests/guest_sheets.json" ]; then mkdir -p "$PROJECT/assets/guests" && cp "$ASSETS"/guests/guest_sheets.json "$ASSETS"/guests/*.webp "$PROJECT/assets/guests/"; fi
   # Round E UX: defringe the painted furniture atlases a-e in the copy (edge RGB only; source untouched)

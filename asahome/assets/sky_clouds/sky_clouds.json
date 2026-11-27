@@ -1,0 +1,483 @@
+{
+ "group": "sky_clouds",
+ "status": "PREVIEW_ONLY",
+ "folder": "sky_clouds/",
+ "engineUsage": {
+  "RoomSky (room_sky.gd _draw_clouds)": "screen-space CanvasLayer behind the room. Sunny: atlas regions CLOUD_A 340x160 / CLOUD_B 320x150 drawn at scale 0.95/0.82/0.70 (3 clouds, drift periods 9/13/8 s), modulate white alpha 0.82 day/dawn, 0.50 dusk, 0.22 night. Rain: code soft_cloud() lobes (no texture) at 0.95/0.82/0.70 + 2 extra at 1.15/1.10, colour (0.66,0.68,0.74) alpha 0.92 (0.45 night).",
+  "RoomLife._draw_glass (room_life.gd)": "per window pane (window_glass.gd polygons, ~17-34 px wide, 31-53 px tall in sprite px): sunny = 3 white circles r4 (~18x11 px) alpha 0.45 drifting 3 px/s at top+0.3h; rain = grey gradient band (0.56,0.60,0.67,0.62) over the top 38% + rivulets; under GLASS_ALPHA 0.62 sky.",
+  "room_r2 bubbles": "no cloud drawing (grep: none)"
+ },
+ "sizesChosen": {
+  "sky": "340x160 canvas = the CLOUD_A cell, cloud fits 328x148 with a 6 px margin, bottom-aligned; drop-in for draw_texture_rect(tex, Rect2(p, size*sc)) at the existing scales (0.70-1.15 -> 238-391 px wide on screen)",
+  "pane": "24x12 canvas (cloud 18-22 x 8-10 px) = about the size of the 3-circle pane cloud, so it reads inside a 17-34 px pane; box-downscaled from the same paint"
+ },
+ "alphaSwap": "each *_rain has byte-identical alpha to its *_sun (proof in qa/sky_clouds/proof_sky_clouds.json); crossfade = draw sun with (1-k) and rain with k modulate, or just swap textures",
+ "interior": "opaque: every pixel 3 px (sky) / 1 px (pane) inside the alpha>=128 silhouette is 255; semi alpha only on the soft edge band",
+ "paint": "GenerateImage (refs: room preview p8_guest_cat, item_latte) on a flat blue; colour-difference key on R against a quadratic fit of the blue bg; colour un-mixed; BOX downscale (premultiplied); no noise/blur filter. Edge px with blue key tint or darker than the body take the colour of the nearest opaque px (nearest-neighbour index, no blending). Rain = colour-only remap of the sun luminance to grey-blue (98,106,122)->(196,201,212), gamma 1.25; rain edge px take the nearest opaque rain colour.",
+ "items": {
+  "sky_cloud_01_sun.png": {
+   "cloud": "01",
+   "weather": "sun",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    35,
+    6,
+    271,
+    146
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.5,
+    79.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_01_rain.png",
+   "alphaMd5": "8bb9c1e2cd9fbefc6dd8a0291eca0c08",
+   "md5": "a34399b2c61c2f3a132443261a847f36",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_01_rain.png": {
+   "cloud": "01",
+   "weather": "rain",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    35,
+    6,
+    271,
+    146
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.5,
+    79.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_01_sun.png",
+   "alphaMd5": "8bb9c1e2cd9fbefc6dd8a0291eca0c08",
+   "md5": "2c6638c206394650fa08ae6c54083df3",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_01_sun_pane.png": {
+   "cloud": "01",
+   "weather": "sun",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    3,
+    1,
+    18,
+    10
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_01_rain_pane.png",
+   "alphaMd5": "5c0944077df36640ecc45a70c6e4e822",
+   "md5": "f74a854cbc25eafec1eb5a7022e19703",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_01_rain_pane.png": {
+   "cloud": "01",
+   "weather": "rain",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    3,
+    1,
+    18,
+    10
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_01_sun_pane.png",
+   "alphaMd5": "5c0944077df36640ecc45a70c6e4e822",
+   "md5": "a89d568245ba7122619f83ba18cebcda",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_02_sun.png": {
+   "cloud": "02",
+   "weather": "sun",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    39,
+    6,
+    262,
+    148
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.0,
+    80.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_02_rain.png",
+   "alphaMd5": "a14eaf61ed1573d0a42b6e61581ad5de",
+   "md5": "0417575f27c465adf250b59dbb67a250",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_02_rain.png": {
+   "cloud": "02",
+   "weather": "rain",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    39,
+    6,
+    262,
+    148
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.0,
+    80.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_02_sun.png",
+   "alphaMd5": "a14eaf61ed1573d0a42b6e61581ad5de",
+   "md5": "456696043433cd2455b10d94cf562fa7",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_02_sun_pane.png": {
+   "cloud": "02",
+   "weather": "sun",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    3,
+    1,
+    18,
+    10
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_02_rain_pane.png",
+   "alphaMd5": "24cd768b56380daa88c290d9ada307db",
+   "md5": "2cc87ae60461a3e36a43071a0cb05315",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_02_rain_pane.png": {
+   "cloud": "02",
+   "weather": "rain",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    3,
+    1,
+    18,
+    10
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_02_sun_pane.png",
+   "alphaMd5": "24cd768b56380daa88c290d9ada307db",
+   "md5": "9e7ee1c24bf655b4a5c63e1e59a7387c",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_03_sun.png": {
+   "cloud": "03",
+   "weather": "sun",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    7,
+    33,
+    327,
+    121
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.5,
+    93.5
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_03_rain.png",
+   "alphaMd5": "2b77bf61d702570c3475f298c659f6ae",
+   "md5": "574ca8ce1a4e0f58b0d0b6dedfb95523",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_03_rain.png": {
+   "cloud": "03",
+   "weather": "rain",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    7,
+    33,
+    327,
+    121
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.5,
+    93.5
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_03_sun.png",
+   "alphaMd5": "2b77bf61d702570c3475f298c659f6ae",
+   "md5": "ca7c8a9f2852453d58c5c8969aa77fdb",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_03_sun_pane.png": {
+   "cloud": "03",
+   "weather": "sun",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    1,
+    3,
+    22,
+    8
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    7.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_03_rain_pane.png",
+   "alphaMd5": "1ddb6309768de98d87f2fab19f0af930",
+   "md5": "c19351ead60824672e5931cfec7035b7",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_03_rain_pane.png": {
+   "cloud": "03",
+   "weather": "rain",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    1,
+    3,
+    22,
+    8
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    7.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_03_sun_pane.png",
+   "alphaMd5": "1ddb6309768de98d87f2fab19f0af930",
+   "md5": "cedb0492a2cea6f3c5a0241a3cd6c7c5",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_04_sun.png": {
+   "cloud": "04",
+   "weather": "sun",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    9,
+    20,
+    322,
+    134
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.0,
+    87.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_04_rain.png",
+   "alphaMd5": "2389831f70a2629f4221c86b0dc33b84",
+   "md5": "e14c191948b1eaf379bb230c32bf95fb",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_04_rain.png": {
+   "cloud": "04",
+   "weather": "rain",
+   "use": "RoomSky backdrop (replaces atlas CLOUD_A/CLOUD_B regions)",
+   "size": [
+    340,
+    160
+   ],
+   "bbox": [
+    9,
+    20,
+    322,
+    134
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "anchorMeaning": "top-left: RoomSky draws Rect2(p, size*scale) with p the top-left (ux*vs.x, y*vs.y)",
+   "visualCentre": [
+    170.0,
+    87.0
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_04_sun.png",
+   "alphaMd5": "2389831f70a2629f4221c86b0dc33b84",
+   "md5": "98bc72cac640fed491a6d99469d17d0f",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_04_sun_pane.png": {
+   "cloud": "04",
+   "weather": "sun",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    1,
+    2,
+    22,
+    9
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.5
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_04_rain_pane.png",
+   "alphaMd5": "171bc065598dca373da53b53a503da57",
+   "md5": "bfa6fb680816d6668acdf4e02c22afc4",
+   "status": "PREVIEW_ONLY"
+  },
+  "sky_cloud_04_rain_pane.png": {
+   "cloud": "04",
+   "weather": "rain",
+   "use": "window glass pane cloud (RoomLife._draw_glass)",
+   "size": [
+    24,
+    12
+   ],
+   "bbox": [
+    1,
+    2,
+    22,
+    9
+   ],
+   "anchor": [
+    12,
+    6
+   ],
+   "anchorMeaning": "centre of the canvas = the pane cloud centre cc (left-15+drift, top+h*0.3) in _draw_glass",
+   "visualCentre": [
+    12.0,
+    6.5
+   ],
+   "interior": "opaque (alpha 255), soft semi edge only",
+   "pairedWith": "sky_cloud_04_sun_pane.png",
+   "alphaMd5": "171bc065598dca373da53b53a503da57",
+   "md5": "39ffcbeb68e6aae730fb79241c85ab3c",
+   "status": "PREVIEW_ONLY"
+  }
+ }
+}

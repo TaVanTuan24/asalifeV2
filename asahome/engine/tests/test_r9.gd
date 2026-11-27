@@ -19,9 +19,16 @@ func run(t) -> void:
 	await _album(t, main)
 	await _ledger(t, main)
 	await _life_backoff(t, main)
+	await _recap_g4(t, main)
+	await _goal_pick(t, main)
+	await _art(t, main)
 	_guest_cap_in_flight(t)
+	_weather_parity(t)
+	if main.home_sfx != null:
+		main.home_sfx.set_enabled(false)   # no playback left in the mixer at exit (ObjectDB leak check)
 	main.queue_free()
-	await t.process_frame
+	for i in 3:
+		await t.process_frame
 
 func _recap_life(main) -> void:
 	var l: Dictionary = main.home_life.life.duplicate(true)
@@ -332,7 +339,10 @@ func _guest_cap_in_flight(t) -> void:
 # ---------------------------------------------------------------- TECH 3: ledger forget + seasonal
 func _ledger(t, main) -> void:
 	var r := TextureLedger.report()
-	t.check(r.has("seasonal") and int(r["total"]) == int(r["atlas"]) + int(r["backdrop"]) + int(r["seasonal"]) + int(r["guests"]) + int(r["asa"]), "T3: the ledger has a seasonal category in the total %s" % [r])
+	var sum := 0
+	for k in TextureLedger.KINDS:
+		sum += int(r[k])
+	t.check(r.has("seasonal") and int(r["total"]) == sum, "T3: the ledger has a seasonal category in the total %s" % [r])
 	# forget(): a shared path needs every holder to forget it
 	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	var tex := ImageTexture.create_from_image(img)
@@ -350,7 +360,11 @@ func _ledger(t, main) -> void:
 	t.check(df.art != null and on > 0, "T3: Christmas art counts as seasonal (%d B)" % on)
 	df.apply_life({"event": {"decor": ""}, "keepsakes": [], "xmas": {}})
 	await t.process_frame
-	t.check(df.art == null and TextureLedger.bytes("seasonal") == 0, "T3: the season ends: art released and forgotten (%d B)" % TextureLedger.bytes("seasonal"))
+	var xmas_left := 0
+	for p in TextureLedger.entries:
+		if "/christmas/" in str(p):
+			xmas_left += int(TextureLedger.entries[p]["bytes"])
+	t.check(df.art == null and xmas_left == 0 and TextureLedger.bytes("seasonal") < on, "T3: the season ends: art released and forgotten (%d B Christmas left)" % xmas_left)
 	# budget: over it -> a debug warning (once) and over_budget()
 	var keep := TextureLedger.budget_bytes
 	TextureLedger.budget_bytes = 1
@@ -377,3 +391,211 @@ func _life_backoff(t, main) -> void:
 		t.check(is_equal_approx(hl.life_resync_wait, w0 * 4.0), "T4: a plain timeout doubles once (%.0f s)" % hl.life_resync_wait)
 	t.check(hl.life_resyncs_sent > s0, "T4: it keeps asking")
 	hl._life_healed()
+
+# ---------------------------------------------------------------- TECH: fallback weather parity
+func _weather_parity(t) -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../contract/fixtures/weather_parity_v1.json").simplify_path()
+	var doc = JSON.parse_string(FileAccess.get_file_as_string(path))
+	t.check(doc is Dictionary, "weather: parity fixture readable")
+	if not doc is Dictionary:
+		return
+	var rain := {}
+	for d in doc["rain"]:
+		rain[str(d)] = true
+	var day := RoomGuests._epoch_day(str(doc["from"]))
+	var last := RoomGuests._epoch_day(str(doc["to"]))
+	var bad: Array = []
+	var n := 0
+	var summer_rain := 0
+	while day <= last:
+		var ds := Time.get_date_string_from_unix_time(day * 86400)
+		var want := "rain" if rain.has(ds) else "clear"
+		if RoomGuests.weather_for(ds) != want:
+			bad.append(ds)
+		if want == "rain" and RoomGuests.in_rain_season(ds):
+			summer_rain += 1
+		n += 1
+		day += 1
+	t.check(bad.is_empty() and n > 400, "weather: the engine fallback matches Kotlin on %d days (June-Sept spells), bad %s" % [n, bad.slice(0, 5)])
+	t.check(summer_rain > 20, "weather: rainy spells in the season (%d days)" % summer_rain)
+
+func _sent_local(section: String) -> Array:
+	var out: Array = []
+	for m in tr.received:
+		var d = JSON.parse_string(str(m))
+		if d is Dictionary and str(d.get("type", "")) == "event.ui":
+			var p: Dictionary = d.get("payload", {})
+			if str(p.get("action", "")) == "LOCAL_SET" and str(p.get("section", "")) == section:
+				out.append(p)
+	return out
+
+# ---------------------------------------------------------------- GAME 4: the recap waits behind a badge
+func _recap_g4(t, main) -> void:
+	var rh = main.room_round_h
+	var hud = main.room_hud
+	hud.tip_panel.visible = false
+	if rh.recap_up():
+		rh.close_recap()
+	_recap_life(main)
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	l["recap"]["nextGoal"] = "Pha 3 ấm trà hoàn hảo"
+	l["recap"]["story"] = "Chiếc ấm thất lạc"
+	l["recap"]["stamp"] = "Tem tuần 48"
+	main.home_life.apply(l)
+	rh._wait = 0.0
+	for i in 30:
+		await t.process_frame
+	t.check(not rh.recap_up() and rh.auto_opens == 0, "G4: the recap never opens by itself")
+	t.check(hud.recap_waiting and hud.diary_badge.visible, "G4: a badge on Nhật ký says it waits")
+	# a seasonal beat pending this session: the first care does not open it
+	main.overlay.season_moment(3.0)
+	rh.cares_this_session = 0
+	rh.on_result({"accepted": true, "care": "tea"})
+	t.check(not rh._open_after_care, "G4: never with a seasonal beat pending")
+	main.overlay.season_t = 0.0
+	# the session's first care opens it (once the room is free)
+	rh.cares_this_session = 0
+	rh.on_result({"accepted": true, "care": "tea"})
+	t.check(rh._open_after_care, "G4: the first care asks for the recap")
+	rh._wait = 0.0
+	for i in 20:
+		await t.process_frame
+		if rh.recap_up():
+			break
+	t.check(rh.recap_up() and rh.auto_opens == 1, "G4: it opens after the first care")
+	var nx: Array = rh.recap_card.find_children("RecapNext*", "Label", true, false)
+	var txt := " | ".join(nx.map(func(n): return (n as Label).text))
+	t.check(nx.size() == 3 and "Tuần sau" in txt and "Chiếc ấm" in txt and "Tem tuần 48" in txt, "G4: Tuần sau + the story + the stamp: %s" % txt)
+	rh.close_recap()
+	t.check(not hud.recap_waiting and not hud.diary_badge.visible, "G4: closed: the badge goes")
+	# the badge path: Nhật ký opens the waiting recap instead of the diary
+	_recap_life(main)
+	await t.process_frame
+	hud.diary_pressed.emit()
+	await t.process_frame
+	t.check(rh.recap_up() and rh.badge_opens == 1 and not main.room_companion.is_open(), "G4: Nhật ký's badge opens the recap")
+	rh.close_recap()
+	await t.process_frame
+
+# ---------------------------------------------------------------- GAME 5: Monday pick 1 of 2
+func _goal_pick(t, main) -> void:
+	var rh = main.room_round_h
+	main.room_hud.tip_panel.visible = false
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	l["weekly"] = {"id": "wk_kinds_2", "name": "Đón 2 bạn nhỏ khác nhau", "nameEn": "Host 2 different little friends", "metric": "kinds", "need": 2, "have": 0, "coins": 20,
+		"options": [{"id": "wk_kinds_2", "name": "Đón 2 bạn nhỏ khác nhau", "nameEn": "Host 2", "metric": "kinds", "need": 2},
+			{"id": "wk_read_days_2", "name": "Đọc sách cùng Asa vào 2 ngày khác nhau", "nameEn": "Read on 2 days", "metric": "read_days", "need": 2}],
+		"picked": "", "pickOpen": true, "done": false, "set": {"id": "reading", "name": "Góc đọc sách", "nameEn": "Reading nook", "got": 1, "of": 4, "piece": "bookshelf_open"}}
+	main.home_life.apply(l)
+	for i in 10:
+		await t.process_frame
+		if rh.goal_up():
+			break
+	t.check(rh.goal_up(), "G5: Monday: the pick card shows")
+	var bs: Array = rh.goal_card.find_children("Goal_*", "Button", true, false)
+	t.check(bs.size() == 2, "G5: two goals to pick from")
+	var rw: Label = rh.goal_card.find_child("GoalReward", true, false)
+	t.check(rw != null and "2/4" in rw.text and "Góc đọc sách" in rw.text, "G5: the reward is the next set piece: %s" % (rw.text if rw else ""))
+	# one card at a time: a care menu (higher) parks it
+	main.room_hud.more_open = true
+	await t.process_frame
+	await t.process_frame
+	t.check(not rh.goal_up() and rh.goal_parked, "G5: a sheet parks the pick card")
+	main.room_hud.more_open = false
+	await t.process_frame
+	await t.process_frame
+	t.check(rh.goal_up(), "G5: and it comes back")
+	var n0 := _sent_local("weekly").size()
+	(rh.goal_card.find_child("Goal_wk_read_days_2", true, false) as Button).pressed.emit()
+	await t.process_frame
+	var sent := _sent_local("weekly")
+	t.check(sent.size() == n0 + 1 and str(sent[-1].get("value", "")) == "wk_read_days_2" and str(sent[-1].get("key", "")) == "pick", "G5: the pick goes to Kotlin (weekly/pick)")
+	t.check(not rh.goal_up() and not rh.goal_pick_due(), "G5: picked once, the card is gone")
+	l["weekly"]["pickOpen"] = false
+	l["weekly"]["picked"] = "wk_read_days_2"
+	main.home_life.apply(l)
+	await t.process_frame
+
+# ---------------------------------------------------------------- round I art (approved)
+func _art(t, main) -> void:
+	# tea cup v2: fill rows from the mask spans, the line at THIS cup's level
+	var art := TeaCupArt.get_art()
+	t.check(art.ok and art.row_for(0.7838) == 84, "art tea: v2 loaded, 78%% = row 84 (%d)" % art.row_for(0.7838))
+	t.check(art.row_for(0.70) > art.row_for(0.85) and art.span_at(art.row_for(0.70)).x < art.span_at(art.row_for(0.70)).y, "art tea: the line row moves with the level (0.70 -> %d, 0.85 -> %d)" % [art.row_for(0.70), art.row_for(0.85)])
+	var r2 = main.room_r2
+	main.room_hud.tip_panel.visible = false
+	if r2.begin_micro("tea"):
+		r2.tea_line = 0.72
+		r2.micro_progress = 0.5
+		r2.micro_t = 0.6
+		r2.gauge.queue_redraw()
+		await t.process_frame
+		t.check(r2.cup_art_drawn > 0 and r2.tea_line_row == art.row_for(0.72), "art tea: the painted cup draws, line at row %d" % r2.tea_line_row)
+		t.check(r2.tea_fill_rows == art.bottom_edge - art.row_for(0.5), "art tea: the fill is clipped to the mask rows (%d)" % r2.tea_fill_rows)
+		t.check(r2.steam_frame == 2, "art tea: steam f0..f2 at 4 fps (t 0.6 -> f%d)" % r2.steam_frame)
+		r2.cancel_micro()
+		r2.tick_micro(0.05)
+	# guest props: painted, shadow first, ~0.7
+	for k in TreatProp.KINDS:
+		var tp := TreatProp.make(k, 22.0)
+		t.check(tp.uses_sprite(), "art props: %s is painted" % k)
+		tp.free()
+	var tp2 := TreatProp.make("seed", 22.0)
+	t.check(is_equal_approx(tp2.sprite_scale(), 0.7) and tp2.local_rect().size.x < 36.0, "art props: drawn at 0.7 (%.0f px box)" % tp2.local_rect().size.x)
+	tp2.free()
+	# sky clouds: textures, crossfade, continuous drift (P2 fix)
+	var sky = main.room_surround.sky
+	for i in 4:
+		t.check(RoomSky.cloud_tex(i, "sun") != null and RoomSky.cloud_tex(i, "rain") != null and RoomSky.pane_tex(i, "sun") != null, "art sky: cloud %02d sun + rain + pane" % (i + 1))
+	var vs := Vector2(1280, 720)
+	var worst := 0.0
+	var entered_off := true
+	for s in RoomSky.CLOUD_SPECS + RoomSky.RAIN_SPECS:
+		var w: float = RoomSky.CLOUD_SIZE.x * float(s[3])
+		var prev := RoomSky.cloud_x(float(s[1]), float(s[4]), 0.0, vs.x, w)
+		for f in 4000:
+			var tt := (f + 1) / 60.0
+			var x := RoomSky.cloud_x(float(s[1]), float(s[4]), tt, vs.x, w)
+			if x < prev:   # the wrap: only from off-screen right to off-screen left
+				if not (prev >= vs.x - 10.0 and x <= -w + 10.0):
+					entered_off = false
+			else:
+				worst = maxf(worst, x - prev)
+			prev = x
+	t.check(worst < 10.0, "art sky: cloud x is continuous across frames (max step %.1f px)" % worst)
+	t.check(entered_off, "art sky: clouds wrap only off-screen (enter at -width, leave past the right edge)")
+	sky.set_rain(true)
+	sky.rain_k = 0.0
+	sky._process(1.0)
+	t.check(sky.rain_k > 0.0 and sky.rain_k < 1.0, "art sky: rain crossfades the clouds (k %.2f)" % sky.rain_k)
+	sky._process(2.0)
+	t.check(is_equal_approx(sky.rain_k, 1.0), "art sky: ... to the rain clouds")
+	sky.set_rain(false)
+	sky._process(3.0)
+	# rain window v2: painted frames + glass loop instead of the code glass while it rains
+	var life = main.room_life
+	var garden = main.room_surround.garden
+	var has_win := false
+	for g in life._glass:
+		if RainWindowArt.key_for(g["furniture"]) != "":
+			has_win = true
+	t.check(RainWindowArt.get_art().ok, "art rain window: v2 frames + 3-frame glass loaded")
+	t.check([RainWindowArt.loop_index(0.0, false), RainWindowArt.loop_index(0.25, false), RainWindowArt.loop_index(0.5, false), RainWindowArt.loop_index(0.75, false)] == [0, 1, 2, 0], "art rain window: 3 frames at 4 fps")
+	if has_win and garden != null and garden.has_method("set_weather"):
+		garden.set_weather("rain")
+		life._sync_rain_windows()
+		var d0: int = life.rain_glass_drawn
+		for g in life._glass:
+			(g["node"] as Node2D).queue_redraw()
+		await t.process_frame
+		await t.process_frame
+		t.check(life.rain_art_windows >= 1 and life.rain_glass_drawn > d0, "art rain window: painted rain frame + glass overlay (%d windows)" % life.rain_art_windows)
+		garden.set_weather("clear")
+		life._sync_rain_windows()
+		var any := false
+		for g in life._glass:
+			if g["furniture"].frame_override != null:
+				any = true
+		t.check(not any, "art rain window: back to the atlas frames when it clears")
+	else:
+		t.check(true, "art rain window: no curtain-pink / small-mint window in this room (skipped)")

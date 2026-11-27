@@ -1,0 +1,359 @@
+{
+ "group": "guest_props",
+ "kind": "guest floor props (treats / toys)",
+ "status": "PREVIEW_ONLY",
+ "folder": "guest_props/",
+ "canvas": [
+  48,
+  48
+ ],
+ "anchor": [
+  24,
+  42
+ ],
+ "placement": "Engine: TreatProp (treat_prop.gd) is a Node2D child of RoomGuests placed at g.pos + (-34*face,-2) (room_round_f.gd) or (-24*face,-2) (room_r2.gd moments); its origin is the floor point. So the anchor here is the floor contact point itself. The 63 px convention (room items: anchor = tile top vertex, floor contact 63 px lower, e.g. tet vase 71+63=134) is for furniture placed on tiles; these are not room items, so it is not used. roomItemAnchorIf63 gives [24,-21] if Code Bot ever places them as 1x1 room items.",
+ "shadow": "separate layers guest_prop_*_shadow.png (same 48x48 canvas, same anchor): warm brown (70,44,40) ellipse, alpha 0..~72, falls to 0 inside the ellipse; not baked into the sprite",
+ "edges": "outer silhouette AA from the box downscale (like item_latte), 0 interior semi px; soft warm-brown outline: outer ring tinted 62%, 2nd ring 22% toward (144,81,69), same as tea cup v2",
+ "paint": "GenerateImage (ref item_latte), one image per prop; white keyed by border flood fill (min>=232, chroma<18), fg eroded 2 px at 1024 to drop the JPEG fringe, largest component; BOX downscale on premultiplied colour, alpha<16 cut; no flow/blend/TELEA/blur/skin filter",
+ "engineSizeNote": "TreatProp.make(kind, 22.0) / (kind, 20.0) draws ~26 px wide today; these sprites are 30..40 px drawn (32..40 longest side) at 1x, as briefed",
+ "engineKindMap": {
+  "fish": "fish",
+  "carrot": "carrot",
+  "millet": "millet",
+  "bone": "bone",
+  "ball": "ball",
+  "sunflower_seeds": "seed",
+  "acorn": "acorn"
+ },
+ "items": {
+  "guest_prop_fish.png": {
+   "kind": "fish",
+   "engineKind": "fish",
+   "guest": "cat",
+   "file": "guest_props/guest_prop_fish.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_fish_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    4,
+    24,
+    40,
+    18
+   ],
+   "longestSide": 40,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     18.4,
+     4.5
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "b3e5e8a35cdfea955117466a3e1dd11a",
+   "shadowMd5": "233112ecf301faafab69a62b60d43707",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_carrot.png": {
+   "kind": "carrot",
+   "engineKind": "carrot",
+   "guest": "rabbit",
+   "file": "guest_props/guest_prop_carrot.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_carrot_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    10,
+    6,
+    28,
+    36
+   ],
+   "longestSide": 36,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     12.88,
+     3.61
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "8ec0392ba2a2397b6f00110939088cdb",
+   "shadowMd5": "33e9e9385ff10a8155e420a201572994",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_millet.png": {
+   "kind": "millet",
+   "engineKind": "millet",
+   "guest": "bird",
+   "file": "guest_props/guest_prop_millet.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_millet_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    7,
+    6,
+    34,
+    36
+   ],
+   "longestSide": 36,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     15.64,
+     4.38
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "4e14d9395f21a822a47ac53e90eab2c7",
+   "shadowMd5": "b4503b4355b89f1b98cd6e5c34199295",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_bone.png": {
+   "kind": "bone",
+   "engineKind": "bone",
+   "guest": "puppy",
+   "file": "guest_props/guest_prop_bone.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_bone_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    4,
+    20,
+    40,
+    22
+   ],
+   "longestSide": 40,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     18.4,
+     4.5
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "5017ef9beaee70664b8a4ecd4d0791d0",
+   "shadowMd5": "233112ecf301faafab69a62b60d43707",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_ball.png": {
+   "kind": "ball",
+   "engineKind": "ball",
+   "guest": "puppy",
+   "file": "guest_props/guest_prop_ball.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_ball_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    8,
+    10,
+    32,
+    32
+   ],
+   "longestSide": 32,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     14.72,
+     4.12
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "7b29222b9c89caacb7f7d8cfa06b99d1",
+   "shadowMd5": "6892716e0a488dcfb89be57437763752",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_sunflower_seeds.png": {
+   "kind": "sunflower_seeds",
+   "engineKind": "seed",
+   "guest": "hamster",
+   "file": "guest_props/guest_prop_sunflower_seeds.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_sunflower_seeds_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    8,
+    20,
+    32,
+    22
+   ],
+   "longestSide": 32,
+   "shadowEllipse": {
+    "centre": [
+     24.0,
+     41.0
+    ],
+    "radius": [
+     14.72,
+     4.12
+    ],
+    "alphaMax": 70,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "9072596407c3400ff10b9ab12d2731f7",
+   "shadowMd5": "6892716e0a488dcfb89be57437763752",
+   "status": "PREVIEW_ONLY"
+  },
+  "guest_prop_acorn.png": {
+   "kind": "acorn",
+   "engineKind": "acorn",
+   "guest": "squirrel",
+   "file": "guest_props/guest_prop_acorn.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact: pixel edge under the lowest object row (row 41), centre column of the object footprint; draw at node position - anchor (TreatProp origin = floor point)",
+   "roomItemAnchorIf63": [
+    24,
+    -21
+   ],
+   "shadowLayer": "guest_props/guest_prop_acorn_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    12,
+    10,
+    25,
+    32
+   ],
+   "longestSide": 32,
+   "shadowEllipse": {
+    "centre": [
+     24.5,
+     41.0
+    ],
+    "radius": [
+     11.5,
+     3.22
+    ],
+    "alphaMax": 69,
+    "rgb": [
+     70,
+     44,
+     40
+    ]
+   },
+   "md5": "2397cfb1b4fd139b0115647df67e1552",
+   "shadowMd5": "f9d4959b8795159b5c4e6898d3740bcc",
+   "status": "PREVIEW_ONLY"
+  }
+ }
+}

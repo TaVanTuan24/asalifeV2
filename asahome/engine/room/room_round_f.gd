@@ -554,7 +554,7 @@ func _show_treat(kind: String, id := "") -> void:
 	treats_shown.append(icon)
 	treat_node = TreatProp.make(icon, 22.0)   # round H UX 5: a soft drawn prop, not a HUD glyph
 	treat_node.name = "Treat_" + icon
-	treat_node.position = g.pos + Vector2(-34 * g._face, -2)
+	treat_node.position = g.pos + Vector2(-38 * g._face, -2)
 	g.add_child(treat_node)
 	if is_inside_tree():
 		var n := treat_node

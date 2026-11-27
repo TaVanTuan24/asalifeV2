@@ -41,6 +41,7 @@ func set_ambient(period: String, hour: int, p_reduced: bool, p_locale := locale)
 	rebuild()
 
 func _process(delta: float) -> void:
+	_sync_rain_windows()
 	if reduced_motion:
 		return
 	_t += delta
@@ -233,9 +234,46 @@ func _attach_glass(furn: FurnitureNode) -> void:
 	n.queue_redraw()
 	_glass.append({"node": n, "furniture": furn})
 
+## Round I art: while it rains, the rain-window v2 frames replace the atlas frames (and back).
+var rain_art_windows := 0      # tests: windows showing the painted rain frame
+var rain_glass_drawn := 0      # tests: rain-on-glass overlay draws
+var pane_clouds_drawn := 0     # tests: painted pane clouds
+var rain_glass_frames := {}    # tests: loop indexes drawn
+func _sync_rain_windows() -> void:
+	var rain := raining()
+	var art: RainWindowArt = RainWindowArt.get_art() if rain else null
+	var n := 0
+	for g in _glass:
+		var furn = g.get("furniture")
+		if not is_instance_valid(furn):
+			continue
+		var want: Texture2D = null
+		if art != null and art.ok:
+			var key := RainWindowArt.key_for(furn)
+			if key != "" and art.has(key):
+				want = art.frames[key]["tex"]
+		if furn.frame_override != want:
+			furn.frame_override = want
+			furn.queue_redraw()
+		if want != null:
+			n += 1
+	rain_art_windows = n
+	if not rain and RainWindowArt._cache != null:
+		RainWindowArt.release_cache()   # round I TECH 3: the spell is over: forget the rain art
+
 func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 	if not is_instance_valid(furn):
 		return
+	# round I art: the painted rain on glass replaces the code-drawn sky + rain while it rains
+	if raining() and furn.frame_override != null:
+		var art := RainWindowArt.get_art()
+		var key := RainWindowArt.key_for(furn)
+		if art.has(key):
+			var li := RainWindowArt.loop_index(_t, reduced_motion)
+			n.draw_texture(art.glass[key]["texs"][li], art.glass[key]["offset"] + furn.life_offset)
+			rain_glass_drawn += 1
+			rain_glass_frames[li] = true
+			return
 	var cols := sky_colors()
 	var rain := raining()
 	var night := lighting.begins_with("NIGHT")
@@ -266,12 +304,25 @@ func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 					n.draw_circle(sp, 0.9, Color(1, 0.96, 0.8, 0.85))
 		elif not rain:
 			# a soft cloud drifting across the pane (clipped to the pane by sampling)
+			# round I art: the painted pane cloud (24x12, anchor [12,6]) instead of 3 circles; it
+			# fades by how much of it is inside the pane (no clip on a polygon)
 			var drift := 0.0 if reduced_motion else fmod(_t * 3.0, w + 30.0)
 			var cc := Vector2(left - 15.0 + drift, top + h * 0.3)
-			for o in [Vector2(-5, 0), Vector2(0, -3), Vector2(5, 0)]:
-				var q: Vector2 = cc + o
-				if Geometry2D.is_point_in_polygon(q, pts):
-					n.draw_circle(q, 4.0, Color(1, 1, 1, 0.45))
+			var pt := RoomSky.pane_tex(0, "sun")
+			if pt != null:
+				var half := Vector2(12, 6) * 0.7
+				var inside := 0
+				for q in [cc + Vector2(-half.x, -half.y), cc + Vector2(half.x, -half.y), cc + Vector2(half.x, half.y), cc + Vector2(-half.x, half.y), cc]:
+					if Geometry2D.is_point_in_polygon(q, pts):
+						inside += 1
+				if inside > 0:
+					n.draw_texture_rect(pt, Rect2(cc - half, half * 2.0), false, Color(1, 1, 1, 0.75 * float(inside) / 5.0))
+					pane_clouds_drawn += 1
+			else:
+				for o in [Vector2(-5, 0), Vector2(0, -3), Vector2(5, 0)]:
+					var q: Vector2 = cc + o
+					if Geometry2D.is_point_in_polygon(q, pts):
+						n.draw_circle(q, 4.0, Color(1, 1, 1, 0.45))
 		if rain:
 			# round H UX 2: a soft grey cloud band across the top of the pane (a vertical gradient,
 			# no circles) and thin rivulets sliding down (no dots)

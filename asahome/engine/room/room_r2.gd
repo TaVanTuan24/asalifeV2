@@ -943,6 +943,10 @@ func _draw_gauge() -> void:
 const CUP_OUTLINE := Color(0.36, 0.24, 0.40)
 const GAUGE_TEA_DP := 180.0
 func _draw_cup(c: Vector2, r: float) -> void:
+	var art := TeaCupArt.get_art()
+	if art.ok:
+		_draw_cup_art(art, c, r)
+		return
 	# round H UX 3: the cup fills most of the gauge; every stroke is in dp
 	var z := ScreenLayout.dp(1.0)
 	var w := r * 1.50
@@ -1001,6 +1005,69 @@ func _draw_cup(c: Vector2, r: float) -> void:
 	if micro_progress > tea_line + TEA_TOL:
 		gauge.draw_circle(Vector2(c.x + w * 0.5, top + h + 1.0 * z), 3.0 * z, Color(0.76, 0.5, 0.28, 0.85))
 	cup_drawn = body.size()
+
+## Round I art: the painted cup v2. The fill is drawn row by row inside the mask spans (a warm
+## gradient, lighter toward the surface, with a bright surface highlight); the target line and the
+## tolerance band come from the spans at this cup's level (never a shifted layer).
+var cup_art_drawn := 0
+var tea_fill_rows := 0       # tests: rows of tea drawn
+var tea_line_row := -1       # tests: the canvas row of the target line
+var steam_frame := -1        # tests
+func _draw_cup_art(art: TeaCupArt, c: Vector2, r: float) -> void:
+	var z := ScreenLayout.dp(1.0)
+	var s := (r * 1.55) / art.body_w
+	var o := c - art.centre * s      # canvas (0,0) in gauge space
+	var to_g := func(p: Vector2) -> Vector2: return o + p * s
+	cup_frac = art.body_w * s / (2.0 * r)
+	gauge.draw_texture_rect(art.inner, Rect2(o, Vector2(96, 128) * s), false)
+	# tea, clipped to the mask: one rect per mask row from the surface down
+	var fill := minf(micro_progress, 1.0)
+	var y0 := art.row_for(fill)
+	var deep := Color(0.62, 0.36, 0.17)
+	var light := Color(0.84, 0.56, 0.30)
+	tea_fill_rows = 0
+	for y in range(maxi(y0, art.top_y), art.bottom_edge):
+		var sp := art.span_at(y)
+		var k := clampf(float(y - y0) / maxf(1.0, float(art.bottom_edge - y0)), 0.0, 1.0)
+		gauge.draw_rect(Rect2(to_g.call(Vector2(sp.x, y)), Vector2(sp.y - sp.x + 1, 1) * s + Vector2(0, 0.5)), light.lerp(deep, k))
+		tea_fill_rows += 1
+	if fill > 0.02 and y0 >= art.top_y:
+		var sp0 := art.span_at(y0)
+		# surface highlight: a pale band at the top row and a short glint
+		gauge.draw_rect(Rect2(to_g.call(Vector2(sp0.x + 1, y0)), Vector2(sp0.y - sp0.x - 1, 1.0) * s), Color(0.97, 0.80, 0.55, 0.9))
+		gauge.draw_line(to_g.call(Vector2(sp0.x + 6, y0 + 2)), to_g.call(Vector2(sp0.x + 18, y0 + 2)), Color(1, 0.93, 0.80, 0.7), maxf(1.0, s * 0.8), true)
+	# tolerance band (from the spans), under the shell
+	var hi_row := art.row_for(minf(1.0, tea_line + TEA_TOL))
+	var lo_row := art.row_for(maxf(0.0, tea_line - TEA_TOL))
+	var bsp := art.span_at(hi_row)
+	tea_band = Rect2(to_g.call(Vector2(bsp.x, hi_row)), Vector2(bsp.y - bsp.x + 1, lo_row - hi_row) * s)
+	for y in range(hi_row, lo_row):
+		var sp := art.span_at(y)
+		gauge.draw_rect(Rect2(to_g.call(Vector2(sp.x, y)), Vector2(sp.y - sp.x + 1, 1) * s + Vector2(0, 0.5)), Color(1.0, 0.55, 0.72, 0.16))
+	gauge.draw_texture_rect(art.shell, Rect2(o, Vector2(96, 128) * s), false)
+	cup_rim_pale = true
+	# target line: across the mask span at this cup's row, notches just outside the cup wall
+	var ly_row := art.row_for(tea_line)
+	tea_line_row = ly_row
+	var lsp := art.span_at(ly_row)
+	var ly: float = (to_g.call(Vector2(0, ly_row)) as Vector2).y
+	var x0: float = (to_g.call(Vector2(lsp.x, 0)) as Vector2).x
+	var x1: float = (to_g.call(Vector2(lsp.y + 1, 0)) as Vector2).x
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18, 0.9), 4.0 * z, true)
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(1.0, 0.3, 0.55), 2.5 * z, true)
+	for ex in [x0, x1]:
+		var d := -1.0 if ex == x0 else 1.0
+		gauge.draw_colored_polygon(PackedVector2Array([Vector2(ex + 7.0 * z * d, ly - 5.0 * z), Vector2(ex + 2.0 * z * d, ly), Vector2(ex + 7.0 * z * d, ly + 5.0 * z)]), Color(1.0, 0.3, 0.55))
+	tea_line_px = 2.5 * z
+	tea_notch = true
+	# steam f0..f2 at 4 fps once there is tea
+	if micro_progress > 0.2:
+		steam_frame = int(floor(micro_t * TeaCupArt.STEAM_FPS)) % 3
+		gauge.draw_texture_rect(art.steam[steam_frame], Rect2(o, Vector2(96, 128) * s), false)
+	if micro_progress > tea_line + TEA_TOL:
+		gauge.draw_circle(to_g.call(Vector2(art.anchor.x + 30, art.anchor.y - 8)), 3.0 * z, Color(0.76, 0.5, 0.28, 0.85))
+	cup_drawn = 6
+	cup_art_drawn += 1
 
 var _tea_place_t := 0.0
 var cup_frac := 0.0              # tests: the cup's box / the gauge's box
@@ -1841,7 +1908,7 @@ func _moment_prop(icon: String, toss := false, hide := false) -> void:
 		moment_prop.queue_free()
 	moment_prop = TreatProp.make(icon, 20.0)
 	moment_prop.name = "Moment_" + icon
-	var at: Vector2 = g.pos + Vector2(-24 * g._face, -2)
+	var at: Vector2 = g.pos + Vector2(-30 * g._face, -2)
 	g.add_child(moment_prop)
 	moment_prop.position = at
 	if not is_inside_tree():

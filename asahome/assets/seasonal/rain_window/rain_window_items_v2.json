@@ -1,0 +1,351 @@
+{
+ "group": "rain_window",
+ "version": 2,
+ "status": "PREVIEW_ONLY_PENDING_APPROVAL",
+ "supersedes": "rain_window_items.json (v1 kept unchanged); one frame set only (v1 main + strict retired)",
+ "fixes": [
+  "P2-1: start from v1 strict; repaint only old-sky-coloured px (alpha>200, b>r, g-b<18) within 3 px of the pane polygons and 8-connected to them; no wood/frame px changed; inside the polygons non-sky px (cream rebate, AA bevel px) now stay original on mint/curtain f1; rim px outside the polygons get the painted sky only (no drops); explicit pixel lists in qa/seasonal_rain_window_v2/pixel_lists",
+  "P2-2: drop texture = one seamless 12-row band of the painted drop tile (vertical period 12 px), loop step 4 px = period/3, so l0->l1->l2->l0 always moves +4 px; hard cuts, alpha 0/255",
+  "P3 extra: curtain f0 warm fleck x42-44 y125 (3 px, inside the polygon, surrounded by glass) repainted to the rain glass"
+ ],
+ "engineFinding": "engine/room/room_life.gd _attach_glass/_draw_glass: a child \"Glass\" node is drawn right AFTER the window sprite and fills every window_glass.gd pane polygon with its own sky gradient at GLASS_ALPHA 0.62 (all lightings; SKY_RAIN greys + procedural cloud bank + 7 drops when raining). So pixels painted into the sprite glass show through at only ~38% under the engine sky. Painted rain is fully visible only if the engine draws the overlay instead of (or after) _draw_glass while raining, or lowers GLASS_ALPHA for these frames.",
+ "manifestNote": "f0 = rotation 0 = y==0 wall (screen NE, right face); f1 = x==0 wall (left face)",
+ "loop": {
+  "frames": 3,
+  "period_px": 12,
+  "step_px": 4,
+  "fpsSuggestion": 4,
+  "cuts": "hard",
+  "sky": "static between loop frames"
+ },
+ "items": {
+  "window_curtain_pink_rain_v2_f0.png": {
+   "kind": "full_frame_dropin",
+   "replaces": "window_curtain_pink frame 0",
+   "atlasRect": [
+    756,
+    158,
+    145,
+    204
+   ],
+   "size": [
+    145,
+    204
+   ],
+   "anchor": [
+    18.0,
+    176.0
+   ],
+   "wall": "R (y==0 wall, screen NE, rotation 0)",
+   "changedPx": 4195,
+   "changedOutsidePolygons": 0,
+   "md5": "3c58bee29432eb504e360d6449cac07c"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f0_l0.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 0",
+   "loopFrame": 0,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    61,
+    116
+   ],
+   "offsetInFrame": [
+    40,
+    41
+   ],
+   "offsetFromAnchor": [
+    22.0,
+    -135.0
+   ],
+   "md5": "251ed5bce2afd4bde9254b929da1364b"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f0_l1.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 0",
+   "loopFrame": 1,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    61,
+    116
+   ],
+   "offsetInFrame": [
+    40,
+    41
+   ],
+   "offsetFromAnchor": [
+    22.0,
+    -135.0
+   ],
+   "md5": "85e559a284337b8796911379fda14b4b"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f0_l2.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 0",
+   "loopFrame": 2,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    61,
+    116
+   ],
+   "offsetInFrame": [
+    40,
+    41
+   ],
+   "offsetFromAnchor": [
+    22.0,
+    -135.0
+   ],
+   "md5": "27b5a68fb7fd73b5c6aa4e82d419150d"
+  },
+  "window_curtain_pink_rain_v2_f1.png": {
+   "kind": "full_frame_dropin",
+   "replaces": "window_curtain_pink frame 1",
+   "atlasRect": [
+    903,
+    158,
+    132,
+    204
+   ],
+   "size": [
+    132,
+    204
+   ],
+   "anchor": [
+    114.0,
+    176.0
+   ],
+   "wall": "L (x==0 wall, screen NW, rotation 1)",
+   "changedPx": 3576,
+   "changedOutsidePolygons": 491,
+   "md5": "371b3087ff05f4d482122b47fa3f2db7"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f1_l0.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 1",
+   "loopFrame": 0,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    55,
+    116
+   ],
+   "offsetInFrame": [
+    39,
+    38
+   ],
+   "offsetFromAnchor": [
+    -75.0,
+    -138.0
+   ],
+   "md5": "07d484d04b4d34e8a1159ce14155583d"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f1_l1.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 1",
+   "loopFrame": 1,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    55,
+    116
+   ],
+   "offsetInFrame": [
+    39,
+    38
+   ],
+   "offsetFromAnchor": [
+    -75.0,
+    -138.0
+   ],
+   "md5": "1f331a9b3e797c9bba1a211461143e59"
+  },
+  "overlays/window_curtain_pink_rain_glass_v2_f1_l2.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_curtain_pink frame 1",
+   "loopFrame": 2,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    55,
+    116
+   ],
+   "offsetInFrame": [
+    39,
+    38
+   ],
+   "offsetFromAnchor": [
+    -75.0,
+    -138.0
+   ],
+   "md5": "94fc81ea4705b5a46f14e63ecaf63bbf"
+  },
+  "window_small_mint_rain_v2_f0.png": {
+   "kind": "full_frame_dropin",
+   "replaces": "window_small_mint frame 0",
+   "atlasRect": [
+    1037,
+    158,
+    82,
+    150
+   ],
+   "size": [
+    82,
+    150
+   ],
+   "anchor": [
+    12.0,
+    169.0
+   ],
+   "wall": "R (y==0 wall, screen NE, rotation 0)",
+   "changedPx": 1701,
+   "changedOutsidePolygons": 228,
+   "md5": "ea2ec43f5064466e31ba02063605e0ea"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f0_l0.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 0",
+   "loopFrame": 0,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    38,
+    82
+   ],
+   "offsetInFrame": [
+    26,
+    32
+   ],
+   "offsetFromAnchor": [
+    14.0,
+    -137.0
+   ],
+   "md5": "abbba61a5c3aaafad8b908eb87e13127"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f0_l1.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 0",
+   "loopFrame": 1,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    38,
+    82
+   ],
+   "offsetInFrame": [
+    26,
+    32
+   ],
+   "offsetFromAnchor": [
+    14.0,
+    -137.0
+   ],
+   "md5": "ba14ef0fc0164151f14c26474a0e485f"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f0_l2.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 0",
+   "loopFrame": 2,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    38,
+    82
+   ],
+   "offsetInFrame": [
+    26,
+    32
+   ],
+   "offsetFromAnchor": [
+    14.0,
+    -137.0
+   ],
+   "md5": "7d5f0ea2117b619fa991942b5a06b899"
+  },
+  "window_small_mint_rain_v2_f1.png": {
+   "kind": "full_frame_dropin",
+   "replaces": "window_small_mint frame 1",
+   "atlasRect": [
+    1121,
+    158,
+    81,
+    150
+   ],
+   "size": [
+    81,
+    150
+   ],
+   "anchor": [
+    69.0,
+    169.0
+   ],
+   "wall": "L (x==0 wall, screen NW, rotation 1)",
+   "changedPx": 1619,
+   "changedOutsidePolygons": 89,
+   "md5": "3b27b0089c61a2fc7adf548aa2a6b793"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f1_l0.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 1",
+   "loopFrame": 0,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    39,
+    84
+   ],
+   "offsetInFrame": [
+    18,
+    30
+   ],
+   "offsetFromAnchor": [
+    -51.0,
+    -139.0
+   ],
+   "md5": "050c54f9c0170381b2f9e5ca9e753304"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f1_l1.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 1",
+   "loopFrame": 1,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    39,
+    84
+   ],
+   "offsetInFrame": [
+    18,
+    30
+   ],
+   "offsetFromAnchor": [
+    -51.0,
+    -139.0
+   ],
+   "md5": "e4bd3f3671a85f6327e238a76598021f"
+  },
+  "overlays/window_small_mint_rain_glass_v2_f1_l2.png": {
+   "kind": "rain_glass_overlay",
+   "forFrame": "window_small_mint frame 1",
+   "loopFrame": 2,
+   "loopFrames": 3,
+   "fpsSuggestion": 4,
+   "size": [
+    39,
+    84
+   ],
+   "offsetInFrame": [
+    18,
+    30
+   ],
+   "offsetFromAnchor": [
+    -51.0,
+    -139.0
+   ],
+   "md5": "aa804c2ff3ebe1daedbf1864c5941776"
+  }
+ }
+}

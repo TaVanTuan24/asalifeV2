@@ -74,11 +74,11 @@ func _load() -> void:
 static func _tex(file: String) -> Texture2D:
 	return _tex_at(DIR + file)
 
-static func _tex_at(path: String) -> Texture2D:
+static func _tex_at(path: String, ledger_kind := "seasonal") -> Texture2D:
 	if ResourceLoader.exists(path):
 		var r = load(path)
 		if r is Texture2D:
-			TextureLedger.note("seasonal", path, r)   # round I TECH 3
+			TextureLedger.note(ledger_kind, path, r)   # round I TECH 3
 			return r
 	# Round H TECH 4: exported builds load imported resources only (the export checks every png is
 	# imported); the raw-file fallback is for an editor / unimported dev tree.

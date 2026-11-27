@@ -22,6 +22,8 @@ var highlight := ""
 var _base_position := Vector2.ZERO
 var _visual_offset_tiles := Vector2.ZERO
 var life_offset := Vector2.ZERO  # curtain sway, etc.
+## Round I art: a painted replacement for the atlas frame (the rain window v2), same size + anchor.
+var frame_override: Texture2D = null
 
 func setup(p_placement: Dictionary, p_def: Dictionary, p_meta: Dictionary, p_frame: Dictionary) -> void:
 	placement = p_placement
@@ -73,7 +75,10 @@ func set_highlight(mode: String) -> void:
 func _draw() -> void:
 	if uses_sprite():
 		var reg: Rect2 = frame["region"]
-		draw_texture_rect_region(frame["texture"], Rect2(-frame["anchor"] + life_offset, reg.size), reg)
+		if frame_override != null:
+			draw_texture(frame_override, -frame["anchor"] + life_offset)
+		else:
+			draw_texture_rect_region(frame["texture"], Rect2(-frame["anchor"] + life_offset, reg.size), reg)
 	elif layer == "WALL":
 		_draw_wall_placeholder()
 	else:
