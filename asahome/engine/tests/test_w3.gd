@@ -89,12 +89,20 @@ func run(t) -> void:
 	t.check(inv_sent.size() == 1 and bool(inv_sent[0]["on"]), "invites: turning on asks Kotlin (INVITES_SET on)")
 	var inv2: Button = main.room_companion.body.find_child("InvitesToggle", true, false)
 	t.check(inv2 != null and "Bật" in inv2.text, "invites: toggle now reads on")
-	t.check(main.room_companion.body.find_child("BgmToggle", true, false) == null, "music: toggle hidden while no tracks ship")
+	var bgt: Button = main.room_companion.body.find_child("BgmToggle", true, false)
+	t.check(bgt != null and "Nhạc nền: Tắt" in bgt.text, "music: approved tracks ship, so the toggle shows (off)")
 
 	# ------------------------------------------------ music
 	var bgm: HomeBgm = main.home_bgm
 	t.check(bgm != null and not bgm.enabled, "music: off by default")
-	t.check(not bgm.available() and not bgm.should_play(), "music: no tracks bundled yet (waits for the user's approval)")
+	t.check(bgm.available() and not bgm.should_play() and not bgm.player.playing, "music: approved day / night loops bundled, still silent until turned on")
+	t.check(ResourceLoader.exists("res://audio/bgm/day.ogg") and ResourceLoader.exists("res://audio/bgm/night.ogg"), "music: day.ogg and night.ogg in the pack")
+	var dl = load("res://audio/bgm/day.ogg")
+	t.check(dl != null and dl.loop, "music: the day track loops")
+	t.check(FileAccess.file_exists("res://audio/bgm/CREDITS.md") or FileAccess.file_exists(ProjectSettings.globalize_path("res://audio/bgm/CREDITS.md")), "music: CC0 credits kept next to the tracks")
+	var vp := AsaLinesCtx.voice_priority()
+	var voiced := vp.filter(func(id): return AsaLines.has_voice(id))
+	t.check(voiced.size() == 62, "voice: all 62 approved Ami lines are bundled (%d)" % voiced.size())
 	# a scratch stream stands in for an approved track
 	var gen := AudioStreamWAV.new()
 	gen.format = AudioStreamWAV.FORMAT_16_BITS

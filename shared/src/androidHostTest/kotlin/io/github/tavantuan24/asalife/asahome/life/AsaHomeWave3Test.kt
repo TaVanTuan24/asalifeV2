@@ -72,6 +72,10 @@ class AsaHomeWave3Test {
         val guilt = listOf("quên", "bỏ rơi", "buồn vì bạn", "mất chuỗi", "—", "–")
         AsaHomeInvites.COPY_VI.forEach { (t, b) -> guilt.forEach { g -> assertFalse(g in t || g in b, "no guilt copy: $t / $b") } }
         assertTrue(AsaHomeInvites.copyFor(20_000, 0) != AsaHomeInvites.copyFor(20_000, 1))
+        // the cat line only when a cat is really there
+        val noCat = (0L until 60L).flatMap { d -> (0..1).map { AsaHomeInvites.copyFor(d, it) } }
+        assertTrue(noCat.none { "mèo" in it.first || "mèo" in it.second }, "no cat invite without a cat")
+        assertEquals(AsaHomeInvites.CAT_COPY, AsaHomeInvites.copyFor(3, 0, catVisiting = true))
         assertTrue(BubbleRoutes.ASAHOME in BubbleRoutes.ALLOWED && BubbleRoutes.parse("AsaHome") == BubbleRoutes.ASAHOME)
     }
 

@@ -312,3 +312,13 @@ Verification wave 2: engine 1725/0, bridge 0 failures, Kotlin AsaHome 21 classes
 | R3-08 | Out-of-pajamas morning stretch kept | DONE | `test_w3` |
 
 Verification wave 3: engine 1755/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0, `:androidApp:compileDebugKotlin` + `processDebugResources` OK with and without `-Pasahome.godot=true`, androidApp NavigationTest + NextAlarmEntryTest pass. PCK 9,350,248 B sha256 `08879c8e…e9a5`. Previews `/workspace/asahome-int-preview/w3_*.png`.
+
+### Wave 3 follow-up (approved t282s2243, 2026-11-27 08:24 UTC+7)
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| R3-05b | Room music bundled: day = "Chill lofi inspired [loop edit]" (qubodup / omfgdude), night = "Short Piano Song Loop" (frosty ham), both CC0, OGG 96 kbps, ~1.15 MB together, imported with loop on. Toggle "Nhạc nền" now visible in the diary, still OFF by default, ducks under Asa's voice | DONE / device NOT TESTED | `asahome/engine/audio/bgm/` + `CREDITS.md`, license pages `docs/asahome/licenses/bgm/`, `test_w3` |
+| R2-03b | 62 Ami voice lines (offline C4, take a) bundled as `res://voice/c_*.ogg`; private, never link-shared | DONE / device NOT TESTED | `test_w3` "all 62 approved Ami lines" |
+| R3-03b | Invite copy: the cat line only shows when a cat is really there (`copyFor(catVisiting)`); the background worker has no live guest state, so it never uses it | DONE | `AsaHomeWave3Test.invites_*` |
+
+Verification: engine 1759/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0. PCK 11,980,956 B sha256 `282ab706…1026`.

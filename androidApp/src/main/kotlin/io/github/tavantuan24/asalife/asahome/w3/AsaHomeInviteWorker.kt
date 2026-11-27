@@ -50,7 +50,8 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
             visitedToday = glance.visitedToday,
         )
         if (AsaHomeInvites.decide(facts) != AsaHomeInvites.Decision.SEND) return Result.success()
-        val (title, body) = AsaHomeInvites.copyFor(local.date.toEpochDays().toLong(), sentToday)
+        // No live guest state outside the room, so never the cat line here (catVisiting = false).
+        val (title, body) = AsaHomeInvites.copyFor(local.date.toEpochDays().toLong(), sentToday, catVisiting = false)
         if (post(applicationContext, title, body)) {
             prefs.edit().putString(K_DAY, day).putInt(K_COUNT, sentToday + 1).putLong(K_LAST, facts.nowMs).apply()
         }

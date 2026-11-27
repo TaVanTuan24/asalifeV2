@@ -40,14 +40,21 @@ object AsaHomeInvites {
     /** (title, body) pairs. No em-dashes, no guilt. */
     val COPY_VI: List<Pair<String, String>> = listOf(
         "Asa vừa pha trà xong" to "Ghé nhà uống một tách cùng Asa nha, lúc nào rảnh cũng được.",
-        "Có bé mèo ghé chơi" to "Bé mèo đang nằm trên thảm nhà Asa đó. Ghé xem không?",
         "Nhà Asa có chút nắng đẹp" to "Asa đang ngồi bên cửa sổ, ghé chơi một chút nha.",
         "Asa để dành một chương truyện" to "Chương mới của tuần này đang chờ bạn đọc cùng.",
         "Cây trong nhà vừa ra lá mới" to "Asa muốn khoe với bạn nè, rảnh thì ghé nha.",
         "Asa đang nghe nhạc nhẹ" to "Nhà Asa yên tĩnh lắm, ghé nghỉ một chút cũng vui.",
     )
 
-    fun copyFor(dayIndex: Long, sentToday: Int): Pair<String, String> {
+    /** Only when a cat is actually in the room or on its way (never a made-up visitor). */
+    val CAT_COPY: Pair<String, String> = "Có bé mèo ghé chơi" to "Bé mèo đang nằm trên thảm nhà Asa đó. Ghé xem không?"
+
+    /**
+     * [catVisiting] must come from a real guest state. The background worker has none (guests only
+     * visit while the room is open), so it passes false and the cat line never shows there.
+     */
+    fun copyFor(dayIndex: Long, sentToday: Int, catVisiting: Boolean = false): Pair<String, String> {
+        if (catVisiting) return CAT_COPY
         val i = ((dayIndex * 2 + sentToday) % COPY_VI.size).toInt().let { if (it < 0) it + COPY_VI.size else it }
         return COPY_VI[i]
     }
