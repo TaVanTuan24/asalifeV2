@@ -244,6 +244,7 @@ func _ready() -> void:
 	if asa_ctl != null and asa_ctl.speech != null:
 		asa_ctl.speech.blocker = quiet_mode
 		asa_ctl.speech.top_limit = speech_top
+		asa_ctl.speech.zoomed_out = func() -> bool: return camera != null and not camera.companion and camera.zoom.x <= camera.fit_zoom * 1.15
 	room_traces = RoomTraces.new()
 	room_traces.name = "RoomTraces"
 	add_child(room_traces)

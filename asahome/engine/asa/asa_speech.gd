@@ -12,6 +12,7 @@ var _follow: Node2D = null
 ## status chip. The tail points at the head; zoomed out, the bubble sits beside Asa instead.
 var blocker: Callable
 var top_limit: Callable
+var zoomed_out: Callable     # main: the camera is at (or near) the whole-room fit
 var tail: Control
 var suppressed := 0
 var beside := false
@@ -113,7 +114,8 @@ func _place() -> void:
 	var gap := 34.0 * k
 	var pos := vp + Vector2(-sz.x * 0.5, -sz.y - gap)
 	# zoomed out (or no room above): beside the head, right side first
-	beside = k < ZOOMED_OUT or pos.y < top
+	var far: bool = bool(zoomed_out.call()) if zoomed_out.is_valid() else k < ZOOMED_OUT
+	beside = far or pos.y < top
 	if beside:
 		var side := 26.0 + 10.0 * k
 		pos = Vector2(vp.x + side, vp.y - sz.y * 0.5)
