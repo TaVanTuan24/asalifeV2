@@ -339,9 +339,7 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	var props: Array = fr.slice(1)
 	if gr.has_area() and main.room_guests != null:
 		var gx: float = main.room_guests.head_point().x
-		# review round N UX P1 3: with the real strip in (no flat placeholder) the cell's transparent
-		# margin (feet shadow / edge) is trimmed so it does not push the bar off its dock
-		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y).grow(-ScreenLayout.dp(8)))
+		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
 	# above whatever HUD panel sits in the bottom-left column (the dock)
 	var x := inset
 	for o in occ:
@@ -354,7 +352,7 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 		for k in ["bottom_left", "left_mid", "left_high"]:
 			var c: Vector2 = cands[k]
 			var rr := Rect2(c, sz)
-			var ok := c.y >= _hud_top() + inset * 0.5
+			var ok := c.y >= _hud_top() + inset * 0.5 - 0.5   # round N: left_high sits exactly there (float)
 			for b in blockers:
 				if ok and (b as Rect2).has_area() and rr.intersects(b as Rect2):
 					ok = false
@@ -1106,7 +1104,7 @@ func _on_guest_result(r: Dictionary) -> bool:
 		var cr = _ctl()
 		var ln := str(r.get("line", ""))
 		guest_lines.append([k, ln])
-		if cr != null and cr.speech != null and ln != "" and not cr.away:
+		if cr != null and cr.speech != null and ln != "" and not cr.away and main.guest_line_ok(ln):
 			cr.speech.say(ln, cr.asa)
 		treat_retry()
 		return true
@@ -1115,7 +1113,7 @@ func _on_guest_result(r: Dictionary) -> bool:
 	var ctl = _ctl()
 	var line := str(r.get("line", ""))
 	guest_lines.append([k, line])
-	if ctl != null and ctl.speech != null and line != "" and not ctl.away:
+	if ctl != null and ctl.speech != null and line != "" and not ctl.away and main.guest_line_ok(line):
 		ctl.speech.say(line, ctl.asa)
 	if k == "treat_fav":
 		if ctl != null and ctl.asa != null:

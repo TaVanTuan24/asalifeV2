@@ -1809,6 +1809,7 @@ func _draw_saving_note() -> void:
 const MOMENT_DELAY_S := 5.0
 var guest_moments: Array = []      # tests: kinds played
 var _moment_kind := ""
+var moments_dropped := 0   # review round N UX P1 5 (tests)
 var _moment_wait := -1.0
 var _moment_walking := false
 var carrot: Node2D
@@ -1833,6 +1834,10 @@ func _tick_moment(delta: float) -> void:
 	var k := _moment_kind
 	if k == "bird":
 		_moment_wait = -1.0
+		# review round N UX P1 5: "ngắm bạn chim" only while the bird is still on screen
+		if main != null and main.has_method("bird_on_screen") and not main.bird_on_screen():
+			moments_dropped += 1
+			return
 		play_guest_moment("bird")
 		return
 	var g = main.room_guests if main != null else null
@@ -1941,7 +1946,8 @@ func play_guest_moment(kind: String) -> void:
 				g.pet()
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("pop")
-	ctl.say_pool("moment_" + kind)
+	if main == null or not main.has_method("guest_here") or main.guest_here(kind):   # round N UX P1 5
+		ctl.say_pool("moment_" + kind)
 
 ## Round H GAME 5: variants 1 / 2 (a different beat, prop and line for each species).
 func _play_variant(kind: String, v: int, ctl) -> void:
@@ -1971,7 +1977,8 @@ func _play_variant(kind: String, v: int, ctl) -> void:
 		g.pet()
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("pop")
-	ctl.say_pool("moment_%s_v%d" % [kind, v])
+	if main == null or not main.has_method("guest_here") or main.guest_here(kind):   # round N UX P1 5
+		ctl.say_pool("moment_%s_v%d" % [kind, v])
 
 ## Round G: a drawn prop for a guest moment. [toss] = arcs from Asa to the guest (the ball);
 ## [hide] = the squirrel tucks it down out of sight (the acorn) at the end.

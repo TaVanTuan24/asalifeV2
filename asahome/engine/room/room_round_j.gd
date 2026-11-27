@@ -487,6 +487,8 @@ func _say(line: String) -> void:
 	var ctl = _ctl()
 	if line == "" or ctl == null or ctl.away or ctl.speech == null:
 		return
+	if main.has_method("guest_line_ok") and not main.guest_line_ok(line):
+		return   # review round N UX P1 5: about a guest that is not here
 	ctl.speech.say(line, ctl.asa)
 
 # ---------------------------------------------------------------- the monthly project

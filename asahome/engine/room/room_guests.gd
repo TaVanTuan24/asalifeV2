@@ -533,6 +533,22 @@ func _hold_for_sheet(delta: float) -> bool:
 		return false
 	return true
 
+## Review round N UX P1 5: the guests a line talks about (by their names in vi / en).
+const NAME_TOKENS := {
+	"cat": ["bé mèo", "mèo con", "kitty", " cat"], "rabbit": ["bé thỏ", "thỏ con", "bunny", "rabbit"],
+	"bird": ["bạn chim", "chim nhỏ", "the bird", "little bird"], "puppy": ["cún", "puppy"],
+	"hamster": ["hamster"], "squirrel": ["bé sóc", "sóc con", "squirrel"],
+}
+static func named_kinds(line: String) -> Array:
+	var l := " " + line.to_lower()
+	var out: Array = []
+	for k in NAME_TOKENS:
+		for tok in NAME_TOKENS[k]:
+			if l.contains(tok):
+				out.append(k)
+				break
+	return out
+
 func arrive(k: String) -> void:
 	if room == null:
 		return

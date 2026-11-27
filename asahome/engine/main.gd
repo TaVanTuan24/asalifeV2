@@ -864,11 +864,27 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 		return
 	# round F: this week's taste, when the room has it, is what Asa remarks on
 	var taste := room_round_f.taste_line(kind) if room_round_f != null else ""
-	if taste != "":
+	if taste != "" and guest_line_ok(taste):
 		ctl.speech.say(taste, ctl.asa)
 	else:
 		ctl.say_pool("guest_%s_in" % kind if AsaLinesCtx.POOLS.has("guest_%s_in" % kind) or AsaLinesF.POOLS.has("guest_%s_in" % kind) else "visitor_" + kind)
 
+
+## Review round N UX P1 5: a line about a guest is said only while that guest is here (the one
+## visiting now, or the garden bird on screen): no kitty line during a puppy visit, no "ngắm bạn
+## chim" with only the cat in the room.
+var stale_guest_lines: Array = []   # tests
+func guest_here(k: String) -> bool:
+	if k == "bird" and bird_on_screen():
+		return true
+	return room_guests != null and room_guests.kind == k and room_guests.phase in ["in", "stay"]
+
+func guest_line_ok(line: String) -> bool:
+	for k in RoomGuests.named_kinds(line):
+		if not guest_here(k):
+			stale_guest_lines.append([k, line])
+			return false
+	return true
 
 func _on_guest_left(_kind: String) -> void:
 	var ctl = asa_controller()
@@ -1224,6 +1240,17 @@ func apply_sets(sets: Array) -> void:
 	room_garland.reduced_motion = reduced_motion
 	room_garland.set_effects(fx)
 
+var _status_anim := ""
+var _status_pos := Vector2.ZERO
+var _status_walk_seen := false
+## Review round N UX P1 5: the strip follows Asa's state the frame it changes (not up to 1 s late).
+func _status_follow() -> void:
+	var ctl = room.asa_layer.get_node_or_null("AsaController") if room != null else null
+	if ctl == null or ctl.asa == null:
+		return
+	if ctl.asa.sheet_state() != _status_anim:
+		_refresh_status()
+
 func _refresh_status() -> void:
 	if room_hud == null or room == null:
 		return
@@ -1231,6 +1258,19 @@ func _refresh_status() -> void:
 	if ctl == null:
 		return
 	var anim: String = ctl.asa.sheet_state() if ctl.asa != null else "idle"
+	# review round N UX P1 5: "Asa đang đi" only while she really moves (a walk held by a dialog /
+	# a blocked path stands still: she is at home)
+	if anim == "walk" and ctl.asa != null and not ctl.away:
+		var moved: bool = ctl.asa.pos_g.distance_to(_status_pos) > 0.02
+		_status_pos = ctl.asa.pos_g
+		if not moved and _status_walk_seen:
+			anim = "idle"
+		_status_walk_seen = true
+	else:
+		_status_walk_seen = false
+		if ctl.asa != null:
+			_status_pos = ctl.asa.pos_g
+	_status_anim = ctl.asa.sheet_state() if ctl.asa != null else "idle"
 	if room_companion != null and ctl.away:
 		room_hud.set_status(room_companion.walk_status())
 		room_hud.set_time_left(-1, false)
@@ -1460,6 +1500,7 @@ func _process(delta: float) -> void:
 	_fps_frames += 1
 	_fps_t += delta
 	_status_t += delta
+	_status_follow()
 	if _status_t >= 1.0:
 		_status_t = 0.0
 		_refresh_status()

@@ -29,6 +29,7 @@ func run(t) -> void:
 	await _ux_dialog_over_card(t, main)
 	await _ux_no_flat_guest(t, main)
 	await _ux_gauge_off_door(t, main)
+	await _ux_text_matches_state(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -451,3 +452,48 @@ func _ux_gauge_off_door(t, main) -> void:
 	g.phase = "idle"
 	g.kind = ""
 	g.visible = false
+
+# ---------------------------------------------------------------- UX P1 5: text matches the state
+func _ux_text_matches_state(t, main) -> void:
+	var g = main.room_guests
+	var rf = main.room_round_f
+	var r2 = main.room_r2
+	var ctl = main.asa_controller()
+	t.check(RoomGuests.named_kinds("Bé mèo cuộn tròn trên đùi Asa.") == ["cat"] and RoomGuests.named_kinds("Suỵt, mình ngắm bạn chim một lát nha.") == ["bird"] and RoomGuests.named_kinds("Asa chăm sóc cây.").is_empty(), "N UX P1 5: lines are matched to the guest they name (chăm sóc is not a squirrel)")
+	# a puppy visit: a kitty line (Kotlin's result) is not said
+	r10._stay(main, "puppy")
+	await t.process_frame
+	ctl.speech.clear()
+	var n0: int = main.stale_guest_lines.size()
+	rf._on_guest_result({"kind": "guest_sit", "line": "Bé mèo cuộn tròn trên đùi Asa nghe kể từ đầu tới cuối."})
+	t.check(not ctl.speech.is_showing() and main.stale_guest_lines.size() == n0 + 1, "N UX P1 5: during a puppy visit the kitty line is not said (%s)" % ctl.speech.said)
+	rf._on_guest_result({"kind": "guest_sit", "line": "Cún con nằm dưới chân, đuôi đập nhẹ xuống sàn."})
+	t.check(ctl.speech.is_showing(), "N UX P1 5: ...the puppy's own line is")
+	ctl.speech.clear()
+	main.room_round_j._say("Bé mèo cuộn tròn ngủ trên thảm, đuôi quấn quanh chân.")
+	t.check(not ctl.speech.is_showing(), "N UX P1 5: ...nor a kitty result line through round J")
+	# only the cat in the room: the bird moment is dropped
+	r10._stay(main, "cat")
+	await t.process_frame
+	ctl.speech.clear()
+	var keep_vis = main.room_visitor.visible if main.room_visitor != null else false
+	if main.room_visitor != null:
+		main.room_visitor.visible = false
+	var d0: int = r2.moments_dropped
+	r2.queue_guest_moment("bird", 0.0)
+	r2._tick_moment(0.1)
+	t.check(r2.moments_dropped == d0 + 1 and not ctl.speech.is_showing(), "N UX P1 5: with only the cat on screen there is no 'ngắm bạn chim' (bird on screen %s)" % main.bird_on_screen())
+	if main.room_visitor != null:
+		main.room_visitor.visible = keep_vis
+	# the status: "Asa đang đi" only while she moves
+	var a = ctl.asa
+	a.mode = AsaCharacter.Mode.WALK
+	main._refresh_status()
+	main._refresh_status()
+	t.check(main.room_hud.status_label.text.find("đang đi") < 0 and main.room_hud.status_label.text.find("walking") < 0, "N UX P1 5: a walk that stands still does not say 'Asa đang đi' (%s)" % main.room_hud.status_label.text)
+	a.mode = AsaCharacter.Mode.IDLE
+	main._refresh_status()
+	g.phase = "idle"
+	g.kind = ""
+	g.visible = false
+	ctl.speech.clear()

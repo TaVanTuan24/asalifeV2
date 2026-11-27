@@ -214,7 +214,7 @@ func _bar_densities(t, main0) -> void:
 		var vs: Vector2 = rootw.get_visible_rect().size
 		var r: Rect2 = rf.guest_bar.get_global_rect()
 		var inset := ScreenLayout.dp(RoomRoundF.BAR_INSET_DP)
-		t.check(rf.guest_bar.visible and absf(r.position.x - inset) <= 1.0 and rf.bar_spot in ["bottom_left", "left_mid"] and r.end.x <= vs.x * 0.66, "UX 1 @%s %s: the guest bar lands at the left edge, bottom-left unless the guest sits there (%s, %s)" % [sc, vs, r, rf.bar_spot])
+		t.check(rf.guest_bar.visible and absf(r.position.x - inset) <= 1.0 and rf.bar_spot in ["bottom_left", "left_mid", "left_high"] and r.end.x <= vs.x * 0.66, "UX 1 @%s %s: the guest bar lands on its left-edge dock, bottom-left unless the guest / Asa sit there (%s, %s)" % [sc, vs, r, rf.bar_spot])
 		if rf.bar_spot == "bottom_left":
 			t.check(r.end.y >= vs.y * 0.7, "UX 1 @%s: ... at the bottom" % sc)
 		var rects := []
