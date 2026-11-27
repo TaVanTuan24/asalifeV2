@@ -323,6 +323,10 @@ func _ready() -> void:
 		asa_ctl.speech.hidden_by = bubbles_hidden
 	if asa_ctl != null and asa_ctl.get("emote") != null:
 		asa_ctl.emote.avoid = badge_avoid
+		# review round N UX: the badge sits beside Asa (no badge x asa whitelist any more)
+		asa_ctl.emote.subject = func() -> Rect2:
+			var f := focus_rects()
+			return f[0] if not f.is_empty() else Rect2()
 	room_traces = RoomTraces.new()
 	room_traces.name = "RoomTraces"
 	add_child(room_traces)

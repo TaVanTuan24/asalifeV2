@@ -1,12 +1,13 @@
 ## Round H UX 1: the REAL pairwise overlap check. Every visible HUD piece, panel, bubble, toast,
 ## tier slot, guest bar, tip and badge, plus the world bodies (Asa, the prop she uses, the guest),
 ## is collected with its screen rect; every pair is tested. Bodies may overlap each other (Asa on
-## the sofa, the guest beside her), and the emote badge rides on Asa's head; nothing else may.
+## the sofa, the guest beside her); nothing else may (review round N UX: no whitelisted pairs, the
+## emote badge sits beside Asa's head, not on her).
 class_name UiOverlap
 extends RefCounted
 
 const BODIES := ["asa", "prop", "guest"]
-const ALLOWED := [["badge", "asa"]]
+const ALLOWED := []   # review round N UX: every overlap fails
 const TOL := 1.5
 
 ## [[name, Rect2, Node or null]] for what is on screen now.
@@ -38,6 +39,14 @@ static func collect(main) -> Array:
 		var gp = main.room_round_f.get("play")
 		if gp != null and is_instance_valid(gp) and gp is Control:
 			ctl_add.call("guest_play", gp)
+	# review round N UX: the project card, the keepsake (gift) card, the naming dialog and the watch cue
+	var rj = main.get("room_round_j")
+	if rj != null:
+		ctl_add.call("project", rj.get("project_chip"))
+		ctl_add.call("gift", rj.get("gift_card"))
+	if main.room_round_f != null:
+		ctl_add.call("name_prompt", main.room_round_f.get("name_prompt"))
+		ctl_add.call("watch", main.room_round_f.get("watch_cue"))
 	if main.room_r2 != null:
 		ctl_add.call("micro", main.room_r2.micro)
 		ctl_add.call("proposal", main.room_r2.proposal)

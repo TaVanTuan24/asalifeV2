@@ -105,6 +105,7 @@ static func _box(base: Vector2, z: float) -> Rect2:
 
 ## Where the emote badge is drawn (screen): beside the head, or at the bubble's corner. Round H
 ## UX 1: the first spot clear of the bubble, the toast and open panels wins.
+var subject: Callable   # review round N UX: Asa's body box on screen (the badge keeps off it)
 func base_pos() -> Vector2:
 	var z := zoom() * 1.15
 	var bob := 0.0 if reduced_motion else sin(_t * 3.2) * 3.0
@@ -113,17 +114,24 @@ func base_pos() -> Vector2:
 	var bub := Rect2()
 	# round L UX P3 1: anchored to Asa: beside her head first (level, then by her cheek), the
 	# bubble's corners only when her head is boxed in, then above
-	cands.append(["right", head + Vector2(26.0 * z, -18.0 * z)])
-	cands.append(["left", head + Vector2(-26.0 * z, -18.0 * z)])
-	cands.append(["right_low", head + Vector2(34.0 * z, 8.0 * z)])
-	cands.append(["left_low", head + Vector2(-34.0 * z, 8.0 * z)])
+	# review round N UX: beside her BODY box (main.focus_rects()[0]), never on it
+	var sr: Rect2 = subject.call() if subject.is_valid() else Rect2()
+	var hx := 20.0 * z + 4.0 + absf(3.0 * z)   # half the badge box (+ its check margin)
+	var rx := maxf(head.x + 26.0 * z, sr.end.x + hx) if sr.has_area() else head.x + 26.0 * z
+	var lx := minf(head.x - 26.0 * z, sr.position.x - hx) if sr.has_area() else head.x - 26.0 * z
+	cands.append(["right", Vector2(rx, head.y - 18.0 * z)])
+	cands.append(["left", Vector2(lx, head.y - 18.0 * z)])
+	cands.append(["right_low", Vector2(rx + 8.0 * z, head.y + 8.0 * z)])
+	cands.append(["left_low", Vector2(lx - 8.0 * z, head.y + 8.0 * z)])
 	if speech != null and speech.is_showing():
 		bub = speech.panel.get_global_rect()
 		cands.append(["bubble_right", Vector2(bub.end.x + 32.0 * z, bub.position.y + 34.0 * z)])
 		cands.append(["bubble_left", Vector2(bub.position.x - 32.0 * z, bub.position.y + 34.0 * z)])
 		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 14.0 * z)])
-	cands.append(["above", head + Vector2(0.0, -58.0 * z)])
-	var occ: Array = avoid.call() if avoid.is_valid() else []
+	cands.append(["above", Vector2(head.x, minf(head.y - 58.0 * z, sr.position.y - 8.0 - absf(3.0 * z)) if sr.has_area() else head.y - 58.0 * z)])
+	var occ: Array = (avoid.call() as Array).duplicate() if avoid.is_valid() else []
+	if sr.has_area():
+		occ.append(sr)
 	if bub.has_area():
 		# review round J item 5: keep a clear gap from the bubble (and its tail) - the bird
 		# moment's note badge used to kiss the bubble edge
