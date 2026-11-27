@@ -32,8 +32,12 @@ sealed interface UnlockRequirement {
     /** Number of days a given daily quest was completed (`wake`, `start_day`, `personal_goal`). */
     data class QuestCompletions(val questId: String, val count: Int) : UnlockRequirement
 
-    /** Distinct local days with at least one completed quest. */
-    data class ActiveDays(val days: Int) : UnlockRequirement
+    /**
+     * Distinct local days with at least one completed quest. Review round J (G5): the streak gates became
+     * active-day gates (about 1.5x the old streak); [legacyStreak] keeps a gate met for anyone whose
+     * longest streak already met the old one, so nobody loses a room they could build.
+     */
+    data class ActiveDays(val days: Int, val legacyStreak: Int = 0) : UnlockRequirement
 
     /** Longest run of consecutive local days with at least one completed quest. */
     data class StreakDays(val days: Int) : UnlockRequirement

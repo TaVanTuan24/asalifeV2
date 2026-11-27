@@ -114,11 +114,12 @@ class AsaHomeReviewRoundHTest {
         // the favourite changes over the weeks
         assertTrue((1..8).map { AsaHomeLifeRoundH.favorite("cat", "2026-W$it") }.toSet().size >= 2)
         l.localSet("u", "guests", "puppy", "")   // round I T5: the guest is here today
-        val fav = AsaHomeLifeRoundH.favorite("puppy", wk)!!
+        val today = "2026-11-30"   // review round J G4: the favourite re-rolls daily
+        val fav = AsaHomeLifeRoundH.favorite("puppy", today)!!
         val wrong = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav }
         val w = l.localSet("u", "treat", "puppy", wrong)
         assertTrue(w.accepted); assertEquals("treat", w.kind); assertNull(w.souvenir)
-        assertEquals(AsaHomeLifeRoundH.wrongLine("puppy", wk), w.line)
+        assertEquals(AsaHomeLifeRoundH.wrongLine("puppy", today), w.line)
         val r = l.localSet("u", "treat", "puppy", fav)
         assertEquals("treat_fav", r.kind)
         assertEquals(AsaHomeLifeRoundH.FAV_LINES["puppy"], r.line)

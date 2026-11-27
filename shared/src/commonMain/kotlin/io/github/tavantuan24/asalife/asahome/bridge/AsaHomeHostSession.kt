@@ -387,17 +387,34 @@ class AsaHomeHostSession(
         // Review r3: action + op id in one locked save (a resend gets the cached answer).
         val r = life.applyOnce(uid, op) { block(life, uid) }
         lastLifeAccepted = r.accepted
-        val out = mutableListOf(
-            HostMessage(
+        val resultJson = io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r)
+        var update = HostMessage(
+            "life.update",
+            buildJsonObject {
+                put("result", resultJson)
+                // Round F TECH 3: a revisioned delta against the last life the engine got.
+                lifeWire(withNotify(life.snapshot(uid))).forEach { (k, v) -> put(k, v) }
+                if (!op.isNullOrBlank()) put("op", op)
+            },
+        )
+        // Review round J T2: life.update goes through the wire cap too. Over it, the result still
+        // goes (rewards are never lost) without the life, flagged life_too_big; the engine's base is
+        // forgotten, so it asks a life-only resync (answered with a trimmed life, T4).
+        val n = AsaHomeLifeWire.wireChars(update)
+        if (n > MAX_WIRE_CHARS) {
+            log("life.update over the cap ($n chars): result only, life_too_big")
+            lastLife = null
+            lifeTooBigUpdates++
+            update = HostMessage(
                 "life.update",
                 buildJsonObject {
-                    put("result", io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r))
-                    // Round F TECH 3: a revisioned delta against the last life the engine got.
-                    lifeWire(withNotify(life.snapshot(uid))).forEach { (k, v) -> put(k, v) }
+                    put("result", resultJson)
+                    put("error", "life_too_big")
                     if (!op.isNullOrBlank()) put("op", op)
                 },
-            ),
-        )
+            )
+        }
+        val out = mutableListOf(update)
         if (r.justTasks.isNotEmpty() || r.hasCoins) out += presenceMessage(rewards.snapshot(uid, justTasks = r.justTasks))
         runCatching { onLifeChanged() }
         return out
@@ -475,6 +492,13 @@ class AsaHomeHostSession(
         )
     }
 
+    /** Review round J T2: life.updates sent without their life (over the cap). */
+    var lifeTooBigUpdates = 0
+        private set
+    /** Review round J T4: lives sent trimmed to fit the cap. */
+    var lifeTrims = 0
+        private set
+
     /** Round I TECH 4: life-only resync answers that could not carry a life. */
     var lifeErrors = 0
         private set
@@ -493,6 +517,19 @@ class AsaHomeHostSession(
         val msg = HostMessage("scene.life", buildJsonObject { put("life", life); put("lifeRev", rev) }, replyTo)
         val n = AsaHomeLifeWire.wireChars(msg)
         if (n <= MAX_WIRE_CHARS) return msg
+        // Review round J T4: summarise before giving up (a full-but-trimmed life breaks the too-big loop).
+        if (life is JsonObject) {
+            for (keep in intArrayOf(AsaHomeLifeWire.TRIM_LIST, 8, 2)) {
+                val t = AsaHomeLifeWire.trim(life, keep)
+                val tm = HostMessage("scene.life", buildJsonObject { put("life", t); put("lifeRev", rev) }, replyTo)
+                if (AsaHomeLifeWire.wireChars(tm) <= MAX_WIRE_CHARS) {
+                    log("scene.life over the cap ($n chars): sent trimmed (keep $keep)")
+                    lifeTrims++
+                    lastLife = t
+                    return tm
+                }
+            }
+        }
         log("scene.life over the cap ($n chars): engine.error life_too_big")
         lastLife = null
         return lifeError("life_too_big", "scene.life $n chars", replyTo)

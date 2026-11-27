@@ -162,13 +162,13 @@ object AsaHomeLifeRoundH {
     /** The special line when the right treat comes, and the gentle one otherwise. */
     val FAV_LINES = mapOf(
         "cat" to "Đúng món bé mèo mê rồi! Nó dụi đầu vào tay Asa, rừ rừ không ngớt.",
-        "rabbit" to "Bé thỏ nhảy cẫng lên, hai tai dựng đứng. Đúng món khoái khẩu tuần này luôn.",
+        "rabbit" to "Bé thỏ nhảy cẫng lên, hai tai dựng đứng. Đúng món khoái khẩu hôm nay luôn.",
         "bird" to "Bạn chim hót một tràng dài, chắc là đang cảm ơn đó.",
         "puppy" to "Cún con vẫy đuôi tít mù, chạy vòng quanh Asa ba vòng liền.",
         "hamster" to "Bé hamster nhét đầy hai má, mắt tròn xoe sung sướng.",
         "squirrel" to "Bé sóc ôm món quà vào lòng, đuôi xù phồng lên vì vui.",
     )
-    fun wrongLine(kind: String): String = "${(GUEST_WORD[kind] ?: "Bé").replaceFirstChar { it.uppercase() }} ăn ngon lành, nhưng hình như tuần này thích món khác hơn."
+    fun wrongLine(kind: String): String = "${(GUEST_WORD[kind] ?: "Bé").replaceFirstChar { it.uppercase() }} ăn ngon lành, nhưng hình như hôm nay thích món khác hơn."
     /** Review round I: the wrong treat's line carries a softer second clue. */
     fun wrongLine(kind: String, isoWeek: String): String = clue2(kind, isoWeek).let { c -> if (c.isEmpty()) wrongLine(kind) else "${wrongLine(kind)} $c" }
     /** At most this many right treats a day count (souvenir + special line). */

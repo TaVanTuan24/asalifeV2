@@ -23,7 +23,6 @@ import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement.ActiveDa
 import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement.LifetimeEarned
 import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement.ProjectCompleted
 import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement.QuestCompletions
-import io.github.tavantuan24.asalife.asahome.projects.UnlockRequirement.StreakDays
 import io.github.tavantuan24.asalife.asahome.economy.AsaHomePrices
 
 /** A full catalog snapshot. The bundled one is [AsaHomeCatalog.default]; tests may build smaller ones. */
@@ -213,7 +212,7 @@ object AsaHomeCatalog {
         // Cozy Studio
         ProjectDef(
             "unlock_room:studio_balcony", COZY_STUDIO, ProjectKind.BALCONY, "Làm ban công nhỏ",
-            cost = AsaHomePrices.project("unlock_room:studio_balcony"), durationMinutes = 120, requirements = listOf(StreakDays(3)),
+            cost = AsaHomePrices.project("unlock_room:studio_balcony"), durationMinutes = 120, requirements = listOf(ActiveDays(AsaHomePrices.Gates.STUDIO_BALCONY_DAYS, AsaHomePrices.Gates.STUDIO_BALCONY_STREAK)),
             effects = listOf(ProjectEffect.UnlockRoom("studio_balcony")),
         ),
         ProjectDef(
@@ -240,7 +239,7 @@ object AsaHomeCatalog {
         ),
         ProjectDef(
             "unlock_room:apt_balcony", MODERN_APARTMENT, ProjectKind.BALCONY, "Làm ban công căn hộ",
-            cost = AsaHomePrices.project("unlock_room:apt_balcony"), durationMinutes = 180, requirements = listOf(StreakDays(7)),
+            cost = AsaHomePrices.project("unlock_room:apt_balcony"), durationMinutes = 180, requirements = listOf(ActiveDays(AsaHomePrices.Gates.APT_BALCONY_DAYS, AsaHomePrices.Gates.APT_BALCONY_STREAK)),
             effects = listOf(ProjectEffect.UnlockRoom("apt_balcony")),
         ),
         ProjectDef(
@@ -262,7 +261,7 @@ object AsaHomeCatalog {
         ProjectDef(
             "unlock_room:town_garden", TOWNHOUSE, ProjectKind.EXTRA_ROOM, "Làm vườn sau nhà",
             cost = AsaHomePrices.project("unlock_room:town_garden"), durationMinutes = 480,
-            requirements = listOf(StreakDays(AsaHomePrices.Gates.TOWN_GARDEN_STREAK), ProjectCompleted(EXPAND_TOWNHOUSE_LIVING)),
+            requirements = listOf(ActiveDays(AsaHomePrices.Gates.TOWN_GARDEN_DAYS, AsaHomePrices.Gates.TOWN_GARDEN_STREAK), ProjectCompleted(EXPAND_TOWNHOUSE_LIVING)),
             effects = listOf(ProjectEffect.UnlockRoom("town_garden")),
         ),
         ProjectDef(
@@ -278,7 +277,7 @@ object AsaHomeCatalog {
         // Dream Villa
         ProjectDef(
             "unlock_room:villa_pool", DREAM_VILLA, ProjectKind.EXTRA_ROOM, "Xây phòng hồ bơi",
-            cost = AsaHomePrices.project("unlock_room:villa_pool"), durationMinutes = 720, requirements = listOf(StreakDays(AsaHomePrices.Gates.VILLA_POOL_STREAK), ActiveDays(AsaHomePrices.Gates.VILLA_POOL_DAYS)),
+            cost = AsaHomePrices.project("unlock_room:villa_pool"), durationMinutes = 720, requirements = listOf(ActiveDays(AsaHomePrices.Gates.VILLA_POOL_DAYS, AsaHomePrices.Gates.VILLA_POOL_STREAK)),
             effects = listOf(ProjectEffect.UnlockRoom("villa_pool")),
         ),
         ProjectDef(

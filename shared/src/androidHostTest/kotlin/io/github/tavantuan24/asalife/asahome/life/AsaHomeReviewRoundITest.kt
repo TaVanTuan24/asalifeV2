@@ -76,7 +76,7 @@ class AsaHomeReviewRoundITest {
         val l = life()
         fixture.epochMillis = monday + 9 * hour
         l.localSet("u", "guests", "puppy", "")
-        val week = l.isoWeek(LocalDate(2026, 11, 30))
+        val week = "2026-11-30"   // review round J G4: the favourite re-rolls daily (keyed by the date)
         val fav = AsaHomeLifeRoundH.favorite("puppy", week)!!
         val wrong = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav }
         val w = l.localSet("u", "treat", "puppy", wrong)
@@ -156,7 +156,7 @@ class AsaHomeReviewRoundITest {
         val rc = l.snapshot("u")["recap"]!!.jsonObject
         assertEquals(AsaHomeLifeRoundI.systemGoal("2026-W50").name, rc["nextGoal"]!!.jsonPrimitive.content)
         assertTrue(rc["story"]!!.jsonPrimitive.content.isNotEmpty())
-        assertEquals(AsaHomeLifeRoundI.stamp("2026-W49"), rc["stamp"]!!.jsonPrimitive.content)
+        assertEquals(AsaHomeLifeRoundJ.stampName("read_days", "2026-W49"), rc["stamp"]!!.jsonPrimitive.content, "review round J: a named stamp")
         // next week (decorate): place / move 3 items -> the second piece
         fixture.epochMillis = monday + (7 * 24 + 9) * hour
         val sys2 = AsaHomeLifeRoundI.systemGoal("2026-W50")

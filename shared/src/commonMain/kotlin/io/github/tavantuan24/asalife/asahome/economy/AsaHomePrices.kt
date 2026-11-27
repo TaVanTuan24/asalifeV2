@@ -153,7 +153,13 @@ object AsaHomePrices {
         const val APT_STUDY_GOALS = 8
         const val APT_LOUNGE_DAYS = 8
         const val TOWN_EXPAND_DAYS = 14
-        const val TOWN_GARDEN_STREAK = 7
+        const val TOWN_GARDEN_STREAK = 7          // review round J: legacy, see the active-day gates below
+        /** Review round J (G5): active days instead of a streak, about 1.5x the old streak. */
+        const val STUDIO_BALCONY_STREAK = 3
+        const val STUDIO_BALCONY_DAYS = 5
+        const val APT_BALCONY_STREAK = 7
+        const val APT_BALCONY_DAYS = 11
+        const val TOWN_GARDEN_DAYS = 11
         const val TOWN_WALL_WAKES = 10
         const val VILLA_POOL_STREAK = 14
         const val VILLA_POOL_DAYS = 21

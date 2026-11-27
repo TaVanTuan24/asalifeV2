@@ -218,7 +218,7 @@ class AsaHomeReviewRoundGTest {
     }
 
     @Test
-    fun weeklyGoal_threeSpecies_giftOnTheWeekend() = runBlocking<Unit> {
+    fun weeklyGoal_threeSpecies_giftWhenDone_anyDay() = runBlocking<Unit> {
         val l = life()
         fixture.epochMillis = monday + 9 * hour; l.arrive("u", setOf("cat"), caps = emptySet())
         fixture.epochMillis = monday + day + 9 * hour; l.arrive("u", setOf("puppy"), caps = emptySet())
@@ -228,10 +228,8 @@ class AsaHomeReviewRoundGTest {
         val mid = l.snapshot("u")
         val wkObj = mid["weekly"]!!.jsonObject
         assertTrue(wkObj["have"]!!.jsonPrimitive.int >= wkObj["need"]!!.jsonPrimitive.int, wkObj.toString())
-        assertTrue(mid["gifts"]!!.jsonArray.none { it.jsonObject["milestone"]!!.jsonPrimitive.int == m }, "waits for the weekend")
-        fixture.epochMillis = monday + 5 * day + 10 * hour   // Saturday
-        l.arrive("u", emptySet())
-        val sat = l.snapshot("u")
+        // review round J G2: the gift comes when the goal is done, on a weekday too (it waits unopened)
+        val sat = mid
         assertTrue(sat["gifts"]!!.jsonArray.any { it.jsonObject["kind"]!!.jsonPrimitive.content == "weekly" && it.jsonObject["milestone"]!!.jsonPrimitive.int == m }, sat["gifts"].toString())
         assertEquals(AsaHomeLifeRoundH.weeklyCoins(0), l.openGift("u", "weekly", m).coins)
     }

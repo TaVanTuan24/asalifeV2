@@ -70,7 +70,11 @@ object UnlockRules {
         is UnlockRequirement.LifetimeEarned -> RequirementProgress(requirement, snapshot.lifetimeEarned, requirement.coins)
         is UnlockRequirement.QuestCompletions ->
             RequirementProgress(requirement, snapshot.completions(requirement.questId).toLong(), requirement.count.toLong())
-        is UnlockRequirement.ActiveDays -> RequirementProgress(requirement, snapshot.activeDays.toLong(), requirement.days.toLong())
+        is UnlockRequirement.ActiveDays -> RequirementProgress(
+            requirement,
+            if (requirement.legacyStreak > 0 && snapshot.longestStreakDays >= requirement.legacyStreak) maxOf(snapshot.activeDays.toLong(), requirement.days.toLong()) else snapshot.activeDays.toLong(),
+            requirement.days.toLong(),
+        )
         is UnlockRequirement.StreakDays ->
             RequirementProgress(requirement, snapshot.longestStreakDays.toLong(), requirement.days.toLong())
         is UnlockRequirement.ProjectCompleted ->
