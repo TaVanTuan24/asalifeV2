@@ -33,7 +33,11 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val app = applicationContext as? AsaLifeApplication ?: return Result.success()
         val feature = app.realContainerOrNull()?.let { app.appContainer.asaHome } ?: return Result.success()
-        val glance = runCatching { feature.glance() }.getOrNull() ?: return Result.success()
+        val glance = runCatching { feature.glance() }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            .getOrNull() ?: return Result.success()
+        // Review r3: WorkManager stopped us (constraints, cancel, app update): do nothing more.
+        if (isStopped) return Result.success()
         val time = app.ownedContainer.timeEnvironment
         val now = time.clock.now()
         val local = now.toLocalDateTime(time.timeZoneProvider.current())
@@ -56,7 +60,7 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
             stop(applicationContext)
             return Result.success()
         }
-        if (AsaHomeInvites.decide(facts) != AsaHomeInvites.Decision.SEND) return Result.success()
+        if (AsaHomeInvites.decide(facts) != AsaHomeInvites.Decision.SEND || isStopped) return Result.success()
         // No live guest state outside the room, so never the cat line here (catVisiting = false).
         val (title, body) = AsaHomeInvites.copyFor(local.date.toEpochDays().toLong(), sentToday, catVisiting = false)
         if (post(applicationContext, title, body)) {
@@ -79,6 +83,28 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) return false
             return NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+
+        /**
+         * Review r3: the worker stops itself when notifications are blocked. When they are
+         * allowed again (checked on app start and when the room opens) and invites are still on,
+         * schedule it again. KEEP policy: never a second worker.
+         */
+        fun resync(context: Context, invitesOn: Boolean): Boolean {
+            if (!invitesOn || !canNotify(context)) return false
+            setEnabled(context, true)
+            return true
+        }
+
+        /** Review r3: "Mở cài đặt" from the room when notifications are blocked. */
+        fun openSettings(context: Context) {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName))
+            }
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
         fun stop(context: Context) {

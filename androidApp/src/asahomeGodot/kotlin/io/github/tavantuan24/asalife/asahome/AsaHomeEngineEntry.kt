@@ -31,6 +31,8 @@ import java.util.concurrent.atomic.AtomicReference
 internal object AsaHomeEngineEntry {
     private const val TAG = "AsaHome"
     private val pendingFurniture = AtomicReference<String?>(null)
+    /** Review r3: invites opt-in as last seen, so a re-allowed permission can schedule them again. */
+    private val invitesOn = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun install(app: android.app.Application) {
         val asaApp = app as? AsaLifeApplication ?: return
@@ -113,15 +115,28 @@ internal object AsaHomeEngineEntry {
                     when (action) {
                         "OPEN_SHOP" -> openShop(appContext)
                         "HAPTIC" -> haptic(appContext)
+                        "OPEN_NOTIFICATION_SETTINGS" -> io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.openSettings(appContext)
                     }
                 },
                 // Wave 3: gallery save / share (path checked in the main process), invites, widget.
                 photoExport = { action, path -> photoExport.run(action, path) },
-                onInvites = { on -> io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.setEnabled(appContext, on) },
+                onInvites = { on ->
+                    invitesOn.set(on)
+                    io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.setEnabled(appContext, on)
+                },
                 onLifeChanged = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(appContext) },
-                notifyAllowed = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.canNotify(appContext) },
+                notifyAllowed = {
+                    // Review r3: re-allowed in system settings while invites are on: schedule again.
+                    val ok = io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.canNotify(appContext)
+                    if (ok) io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.resync(appContext, invitesOn.get())
+                    ok
+                },
                 log = { Log.i(TAG, it) },
             )
+            service.launchOnHost {
+                runCatching { invitesOn.set(feature.glance()?.invites == true) }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
             service.launchOnHost {
                 runCatching { schedule.run(feature.userId()) }
                     .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "outfit watch stopped", it) }

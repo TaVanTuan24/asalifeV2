@@ -111,6 +111,13 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val app = application as AsaLifeApplication
         scope.launch { runCatching { FloatingAsaStartup.sync(this@MainActivity) } }
+        // Review r3: notifications re-allowed in system settings while AsaHome invites are on.
+        scope.launch {
+            runCatching {
+                val on = app.realContainerOrNull()?.let { app.appContainer.asaHome?.glance()?.invites } == true
+                io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.resync(this@MainActivity, on)
+            }
+        }
         if (timeChanges == null) {
             timeChanges = AndroidTimeChanges(this) {
                 app.appContainer.notifyTimeChanged()
