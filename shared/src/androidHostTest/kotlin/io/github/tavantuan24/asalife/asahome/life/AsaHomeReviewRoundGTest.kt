@@ -97,7 +97,7 @@ class AsaHomeReviewRoundGTest {
             val ks = listOf(AsaHomeLifeExtras.guest(k)!!.keepsake, AsaHomeLifeRoundG.SECOND_KEEPSAKE[k]!!)
             assertTrue(ks.all { id -> AsaHomeLifeContent.KEEPSAKES.any { it.id == id } }, "2 keepsakes for $k")
         }
-        assertTrue(AsaHomeLifeContent.GOALS.any { it.id == "guests_all" }, "the old goal stays")
+        assertFalse(AsaHomeLifeContent.GOALS.any { it.id == "guests_all" }, "round H: the old 3-guest goal is retired")
         assertEquals("Gặp đủ 6 bạn nhỏ", AsaHomeLifeContent.GOALS.first { it.id == "guests_6" }.name)
         // the 10th puppy visit gives the bandana
         val l = life()
@@ -165,9 +165,10 @@ class AsaHomeReviewRoundGTest {
         assertNull(AsaHomeLifeRoundF.eventOn(LocalDate(2027, 1, 3)))
         assertEquals("xmas", AsaHomeLifeRoundF.eventOn(LocalDate(2026, 12, 30))?.id)
         assertEquals("midautumn", AsaHomeLifeRoundF.eventOn(LocalDate(2027, 9, 15))?.id, "Mid-Autumn wins over the rainy season")
-        assertEquals("rain", AsaHomeLifeRoundF.eventOn(LocalDate(2027, 9, 25))?.id)
+        val spell = generateSequence(LocalDate(2027, 9, 17)) { LocalDate.fromEpochDays(it.toEpochDays() + 1) }.take(14).first { AsaHomeLifeRoundH.spellDay(it) >= 0 }
+        assertEquals("rain", AsaHomeLifeRoundF.eventOn(spell)?.id, "a rainy spell after Mid-Autumn")
         for (ev in AsaHomeLifeRoundF.ALL_EVENTS) {
-            assertEquals(8, ev.lines.size); assertEquals(8, ev.linesEn.size)
+            assertTrue(ev.lines.size >= 8); assertEquals(ev.lines.size, ev.linesEn.size)
             assertTrue(AsaHomeLifeContent.KEEPSAKES.any { it.id == ev.keepsake.id })
             assertNotNull(AsaHomeLifeRoundG.EVENT_PAGES[ev.id], "a season page for ${ev.id}")
         }
@@ -185,19 +186,35 @@ class AsaHomeReviewRoundGTest {
 
     @Test
     fun xmas_dailyOrnamentChain_threeChapters_star() = runBlocking<Unit> {
+        // review round H: an ornament is a tap on the tree (LOCAL_SET xmas/hang), once a day
         val l = life()
         for (i in 0 until 8) {
             fixture.epochMillis = msOf(LocalDate(2026, 12, 15)) + i * day + 10 * hour
             l.arrive("u", emptySet())
+            val before = l.snapshot("u")["xmas"]!!.jsonObject
+            assertEquals(minOf(i, 7), before["ornaments"]!!.jsonPrimitive.int, "arriving hangs nothing")
+            val r = l.localSet("u", "xmas", "hang", "")
+            if (i < 7) {
+                assertTrue(r.accepted); assertEquals("xmas_hang", r.kind); assertEquals(i + 1, r.chapter)
+                assertFalse(l.localSet("u", "xmas", "hang", "").accepted, "once a day")
+            } else assertFalse(r.accepted, "capped at 7")
             if (i == 0) assertEquals(1, l.snapshot("u")["xmas"]!!.jsonObject["chapters"]!!.jsonArray.size)
         }
         val x = l.snapshot("u")["xmas"]!!.jsonObject
         assertEquals(7, x["ornaments"]!!.jsonPrimitive.int, "capped at 7")
         assertTrue(x["starReady"]!!.jsonPrimitive.boolean)
         assertFalse(x["starPlaced"]!!.jsonPrimitive.boolean)
-        assertEquals(3, x["chapters"]!!.jsonArray.size)
-        assertTrue(l.localSet("u", "flags", x["starFlag"]!!.jsonPrimitive.content, "true").accepted)
-        assertTrue(l.snapshot("u")["xmas"]!!.jsonObject["starPlaced"]!!.jsonPrimitive.boolean)
+        assertEquals(2, x["chapters"]!!.jsonArray.size, "chapter 7 waits for the star")
+        val r = l.localSet("u", "flags", x["starFlag"]!!.jsonPrimitive.content, "true")
+        assertTrue(r.accepted)
+        assertEquals("xmas_star", r.kind)
+        assertTrue(r.coins in 30L..50L, "30-50 xu (${r.coins})")
+        assertEquals(AsaHomeLifeRoundH.STAR_CHAPTER.text, r.story[1])
+        assertTrue("ev_xmas_star" in r.justKeepsakes, "the star keepsake comes with the star")
+        val after = l.snapshot("u")["xmas"]!!.jsonObject
+        assertTrue(after["starPlaced"]!!.jsonPrimitive.boolean)
+        assertEquals(3, after["chapters"]!!.jsonArray.size)
+        assertEquals(0L, l.localSet("u", "flags", x["starFlag"]!!.jsonPrimitive.content, "true").coins, "pays once")
     }
 
     @Test
@@ -209,12 +226,13 @@ class AsaHomeReviewRoundGTest {
         val wk = l.isoWeek(LocalDate(2026, 11, 30))
         val m = AsaHomeLifeRoundG.weeklyGiftMilestone(wk)
         val mid = l.snapshot("u")
-        assertTrue(mid["weekly"]!!.jsonObject["have"]!!.jsonPrimitive.int >= 3, mid["weekly"].toString())
+        val wkObj = mid["weekly"]!!.jsonObject
+        assertTrue(wkObj["have"]!!.jsonPrimitive.int >= wkObj["need"]!!.jsonPrimitive.int, wkObj.toString())
         assertTrue(mid["gifts"]!!.jsonArray.none { it.jsonObject["milestone"]!!.jsonPrimitive.int == m }, "waits for the weekend")
         fixture.epochMillis = monday + 5 * day + 10 * hour   // Saturday
         l.arrive("u", emptySet())
         val sat = l.snapshot("u")
         assertTrue(sat["gifts"]!!.jsonArray.any { it.jsonObject["kind"]!!.jsonPrimitive.content == "weekly" && it.jsonObject["milestone"]!!.jsonPrimitive.int == m }, sat["gifts"].toString())
-        assertEquals(AsaHomeLifeRoundG.WEEKLY_GIFT_COINS, l.openGift("u", "weekly", m).coins)
+        assertEquals(AsaHomeLifeRoundH.weeklyCoins(0), l.openGift("u", "weekly", m).coins)
     }
 }

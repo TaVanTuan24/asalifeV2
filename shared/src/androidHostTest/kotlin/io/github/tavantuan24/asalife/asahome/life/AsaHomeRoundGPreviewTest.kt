@@ -62,6 +62,8 @@ class AsaHomeRoundGPreviewTest {
                 s.onEngineMessage("event.ui", "tea", ui("CARE", "op-r7-tea", "care" to "tea", "quality" to "perfect"))
             }
             s.onEngineMessage("event.ui", "pet$d", ui("PET", "op-r7-pet$d", "kind" to "squirrel"))
+            // review round H: the player taps the tree to hang the day's ornament (days 1-3; day 4 waits for a tap)
+            if (d < 3) s.onEngineMessage("event.ui", "x$d", ui("LOCAL_SET", "op-r7-x$d", "section" to "xmas", "key" to "hang", "value" to ""))
         }
         // the room opens once more on the 4th day evening: the snapshot the previews use
         fixture.epochMillis = dec16 + 3 * 24 * hour + 17 * hour

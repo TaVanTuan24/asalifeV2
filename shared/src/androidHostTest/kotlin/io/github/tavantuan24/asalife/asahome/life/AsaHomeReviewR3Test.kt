@@ -222,12 +222,20 @@ class AsaHomeReviewR3Test {
         var okRare = 0
         var perfectRare = 0
         fixture.epochMillis = monday + 3 * day + 6 * hour
+        // review round H: perfect only counts on a skill care (tea / cook / teddy), never on sit
+        var sitOk = 0
+        var sitPerfect = 0
+        val okSit = life()
+        val perfectSit = life()
         repeat(120) {
-            if (ok.care("u", "sit", quality = "ok").moment != "normal") okRare++
-            if (perfect.care("u", "sit", quality = "perfect").moment != "normal") perfectRare++
-            fixture.epochMillis += 46 * minute
+            if (ok.care("u", "teddy", quality = "ok").moment != "normal") okRare++
+            if (perfect.care("u", "teddy", quality = "perfect").moment != "normal") perfectRare++
+            if (okSit.care("u", "sit", quality = "ok").moment != "normal") sitOk++
+            if (perfectSit.care("u", "sit", quality = "perfect").moment != "normal") sitPerfect++
+            fixture.epochMillis += 61 * minute
         }
         assertTrue(perfectRare > okRare, "a perfect moment raises the odds ($perfectRare vs $okRare)")
+        assertEquals(sitOk, sitPerfect, "sit has no tier: 'perfect' changes nothing")
 
         // no-repeat bag: the first lines said are all different
         val bag = life()

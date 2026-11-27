@@ -100,7 +100,7 @@ object AsaHomeLifeRoundF {
     /** Round E talks + round F talks (about 60). */
     val ALL_TALKS: List<AsaHomeLifeRoundE.Talk> get() = AsaHomeLifeRoundE.TALKS + TALKS_F.map { it.talk }
 
-    fun talkById(id: String): AsaHomeLifeRoundE.Talk? = ALL_TALKS.firstOrNull { it.id == id }
+    fun talkById(id: String): AsaHomeLifeRoundE.Talk? = ALL_TALKS.firstOrNull { it.id == id } ?: AsaHomeLifeRoundH.GUEST_TALKS.values.firstOrNull { it.id == id }
 
     fun prefMet(prefs: Map<String, Int>, rule: String): Boolean {
         if (rule.isEmpty()) return true
@@ -110,86 +110,12 @@ object AsaHomeLifeRoundF {
     }
 
     // ---------------------------------------------------------------- stories: fuller chapters
-    /** Two more sentences per chapter (8 stories x 7 chapters), appended to the round 2/3 text. */
-    val CHAPTER_MORE: Map<String, List<String>> = mapOf(
-        "teapot" to listOf(
-            "Nét chữ của bà nghiêng nghiêng, mực đã phai màu. Asa đọc đi đọc lại, rồi áp lá thư lên ngực một lúc lâu.",
-            "Asa nhắm mắt, nghe như có tiếng nước sôi lách tách trên bếp than. Bà hay nói trà ngon là trà pha cho người mình thương.",
-            "Asa lật mảnh giấy ra mặt sau, thấy một hình vẽ ô cửa sổ nhỏ. Asa bật cười, đúng kiểu đố vui của bà.",
-            "Nắng rọi lên bậu cửa, lấp lánh những hạt bụi nhỏ. Asa để ý góc phòng nào cũng có nắng, trừ một chỗ dưới gầm giường.",
-            "Asa quỳ xuống nhìn theo, thấy một chiếc hộp gỗ phủ bụi. Bé mèo ngồi bên cạnh, vẫy đuôi như muốn nói tìm thấy rồi.",
-            "Asa gỡ lớp giấy thật chậm, sợ làm rách. Chiếc nắp còn vương mùi trà nhài, thơm y như ngày xưa.",
-            "Ấm trà còn một vết mẻ nhỏ, nhưng Asa thấy vậy lại đẹp hơn. Hai đứa mình ngồi uống trà, nghe như bà đang ngồi cùng.",
-        ),
-        "musicbox" to listOf(
-            "Ngoài trời mưa rả rích, đèn ngủ hắt ánh vàng lên tường. Asa kéo chăn lên tới cằm, lắng tai nghe thật kỹ.",
-            "Asa ôm gấu bông, rón rén ngồi dậy. Mỗi lần sấm rền, giai điệu lại ngừng một chút rồi hát tiếp.",
-            "Asa đi dọc kệ, áp tai vào từng cuốn sách. Có một cuốn bìa xanh nghe như đang ngân nga.",
-            "Asa mở bìa sách ra, bên trong khoét một ô vuông nhỏ. Ai đó đã giấu đồ ở đây từ rất lâu rồi.",
-            "Chiếc chìa khóa lạnh và nhỏ xíu, nằm gọn trong lòng bàn tay. Asa đoán nó mở một thứ gì đó rất quan trọng.",
-            "Chiếc hộp nằm sau hàng sách cuối, nắp có khắc hình giọt mưa. Asa xoay chìa thật nhẹ, nghe tiếng tách vui tai.",
-            "Ngoài trời vẫn mưa, nhưng Asa không còn thấy sợ nữa. Mỗi lần mưa, mình lại mở hộp nhạc nghe cùng nhau nha.",
-        ),
-        "garden" to listOf(
-            "Những giọt nước còn đọng trên lá, lấp lánh như hạt cườm. Asa xắn tay áo, bước chân trần ra bãi cỏ mát lạnh.",
-            "Mầm cây cong cong như một dấu hỏi xanh. Asa ngồi xổm xuống, chào nó thật khẽ để nó khỏi giật mình.",
-            "Sáng nào bạn chim cũng đậu trên hàng rào, nghiêng đầu nhìn mầm cây. Asa để dành cho bạn ấy mấy hạt hướng dương.",
-            "Gió thổi vù vù cả buổi chiều, Asa cứ chạy ra ngó hoài. Mầm cây chao qua chao lại nhưng không hề ngã.",
-            "Asa tưới một chút nước, không nhiều quá. Cô nói với mầm cây là cứ lớn từ từ, không cần vội.",
-            "Bạn chim cũng ghé, đậu gần đó như cùng canh nụ hoa. Hoàng hôn xuống, nụ hoa khép lại ngủ ngon.",
-            "Asa buộc túi hạt bằng một sợi ruy băng hồng. Khu vườn sau mưa giờ có thêm một lời hẹn nhỏ.",
-        ),
-        "letters" to listOf(
-            "Asa cầm lá thư lên soi dưới đèn, giấy mỏng mà thơm mùi hoa. Không có tem, cũng chẳng có địa chỉ.",
-            "Chỉ một câu ngắn thôi mà Asa thấy cả ngày nhẹ tênh. Asa kẹp lá thư vào sổ tay cho khỏi nhàu.",
-            "Cánh hoa màu tím nhạt, ép phẳng tới mức nhìn xuyên được ánh đèn. Asa đặt nó cạnh cửa sổ cho nắng sưởi.",
-            "Asa lấy những lá thư cũ của bà ra so thử, thấy giống mà cũng không giống. Có lẽ ai đó học viết theo bà.",
-            "Asa phì cười, thôi thì mèo không biết đọc, cũng không biết kể. Asa quyết định viết thư trả lời.",
-            "Asa nắn nót từng chữ, kể về khu vườn và những tách trà buổi sáng. Cuối thư Asa vẽ thêm một ngôi sao nhỏ.",
-            "Asa không cần biết ai đã viết nữa. Có người nhớ tới mình, vậy là đủ ấm lòng rồi.",
-        ),
-        "lantern" to listOf(
-            "Màu hồng đào làm Asa nhớ tới những đêm trung thu hồi bé. Asa trải giấy ra sàn, vuốt cho thật phẳng.",
-            "Asa vót chậm rãi, que nào cong quá thì để riêng ra. Bé mèo nằm bên cạnh, mắt dõi theo từng mẩu tre.",
-            "Có mảnh dán lệch, Asa gỡ ra dán lại thật khéo. Chiếc đèn dần tròn trịa, xinh xắn hẳn lên.",
-            "Con thỏ hơi giống củ khoai, nhưng Asa vẫn thấy dễ thương. Chú chim thì Asa vẽ đang hót một bài.",
-            "Bóng những con vật nhỏ in lên tường, như đang đi dạo quanh phòng. Asa ngồi ngắm mãi không chán.",
-            "Ngọn lửa nhỏ lại cháy lên, chập chờn nhưng bền bỉ. Asa nghĩ, có những điều tốt đẹp cũng như vậy đó.",
-            "Ánh đèn hồng hắt ra hiên, ấm như một lời chào. Asa ngồi bên cửa sổ, chờ nghe tiếng bước chân quen.",
-        ),
-        "scarf" to listOf(
-            "Đôi kim bằng gỗ đã bóng lên vì tay bà cầm nhiều năm. Asa ngồi vào chiếc ghế quen, đặt cuộn len lên đùi.",
-            "Lần thứ tư thì mũi đan đều đặn hơn một chút. Asa tự khen mình, rồi đan tiếp thật chậm.",
-            "Cuối cùng cuộn len chui tọt xuống gầm ghế. Asa và bé mèo cùng nằm bò ra sàn, cười không dứt.",
-            "Mỗi lần đếm xong mười hàng, Asa uống một ngụm trà. Chiếc khăn lớn lên cùng những buổi chiều yên ả.",
-            "Chợ chiều đông vui, Asa ghé hàng len quen của bà. Cô bán hàng tặng thêm một chiếc cúc gỗ nhỏ.",
-            "Asa đính chiếc cúc gỗ vào một đầu khăn cho vui. Đôi khi chỗ dở dang lại thành chỗ đẹp nhất.",
-            "Khăn hơi dài một bên, mũi đan chỗ chặt chỗ lỏng. Nhưng mỗi mũi đều có một chút nhớ thương trong đó.",
-        ),
-        "cake" to listOf(
-            "Asa nhớ bé thỏ thích nhất là cà rốt. Asa quyết định sẽ làm một chiếc bánh thật đặc biệt.",
-            "Trang giấy lấm tấm vết bột và dầu ăn cũ. Bên lề bà ghi thêm: nhớ cười khi khuấy bột.",
-            "Cô bán rau dúi thêm một củ cà rốt nhỏ xíu. Asa nói cảm ơn, rồi đi về hát nho nhỏ cả đường.",
-            "Asa nhìn vào gương, cười phá lên như ông già Noel. Asa lau tóc qua loa rồi khuấy tiếp, nhẹ tay hơn.",
-            "Mùi bánh thơm lan khắp phòng, bé mèo cũng chạy tới ngó. Asa dặn nó kiên nhẫn chút xíu nữa thôi.",
-            "Asa rắc thêm chút đường bột như tuyết rơi. Chiếc bánh không hoàn hảo, nhưng nhìn là thấy vui.",
-            "Bé thỏ ăn xong còn dụi đầu vào tay Asa cảm ơn. Bữa tiệc nhỏ xíu mà tiếng cười thì đầy cả nhà.",
-        ),
-        "stars" to listOf(
-            "Phòng tối om, chỉ có ngọn nến lung linh trên bàn. Asa nghe rõ cả tiếng dế ngoài vườn.",
-            "Asa trải chăn ra sàn gần cửa sổ, nằm ngửa nhìn lên. Trời đêm sâu và rộng hơn Asa tưởng.",
-            "Asa cười, thôi không đếm nữa, chỉ ngắm thôi. Có những thứ đẹp vì mình không đếm hết được.",
-            "Chòm mèo cuộn tròn ngay trên mái nhà hàng xóm. Asa nghĩ bé mèo mà thấy chắc sẽ tự hào lắm.",
-            "Asa không nói điều ước ra đâu, sợ mất linh. Nhưng chắc bạn đoán được, điều ước có bạn trong đó.",
-            "Có chòm ấm trà, chòm hộp nhạc, chòm khăn len. Mỗi chòm là một kỷ niệm nhỏ của hai đứa mình.",
-            "Asa cuộn tấm bản đồ lại, buộc dây cẩn thận. Đêm nào mất điện, mình lại trải ra ngắm cùng nhau.",
-        ),
-    )
+    // Review round H: the two extra sentences per chapter now live in the chapter text itself
+    // (AsaHomeLifeContent.STORIES, 3-5 sentences each), so the source reads as the player sees it.
 
     fun chapterText(storyId: String, index: Int, base: String, choice: Int = -1): String {
-        val more = CHAPTER_MORE[storyId]?.getOrNull(index).orEmpty()
         val echo = if (choice >= 0) CHOICES[storyId]?.echo?.get(index)?.getOrNull(choice).orEmpty() else ""
-        return listOf(base, more, echo).filter { it.isNotEmpty() }.joinToString(" ")
+        return listOf(base, echo).filter { it.isNotEmpty() }.joinToString(" ")
     }
 
     // ---------------------------------------------------------------- stories: one remembered choice
@@ -310,17 +236,8 @@ object AsaHomeLifeRoundF {
         ),
         SeasonEvent(
             "rain", "Mùa mưa", "Rainy season", "rain",
-            listOf(
-                "Mùa mưa về rồi, Asa treo chiếc ô nhỏ bên cửa.",
-                "Nghe tiếng mưa rơi trên mái, phòng mình ấm hẳn lên.",
-                "Asa pha trà gừng cho ngày mưa nè, uống cho ấm bụng.",
-                "Bạn nhớ mang ô khi ra ngoài nha, Asa dặn đó.",
-                "Mưa xong cây ngoài vườn xanh mướt luôn.",
-                "Asa thích ngồi đọc sách lúc trời mưa nhất.",
-                "Có cầu vồng không ta? Asa ra cửa sổ ngó thử.",
-                "Ngày mưa thì mình chậm lại một chút, không sao đâu.",
-            ),
-            listOf("Rainy season is here, Asa hung a little umbrella by the door.", "The rain on the roof makes the room cosy.", "Ginger tea for a rainy day.", "Remember your umbrella.", "The garden is so green after the rain.", "Asa loves reading when it rains.", "A rainbow maybe? Asa checks the window.", "On rainy days we can slow down, it's okay."),
+            AsaHomeLifeRoundH.RAIN_LINES,
+            AsaHomeLifeRoundH.RAIN_LINES_EN,
             AsaHomeLifeContent.Keepsake("ev_rain_umbrella", "Chiếc ô mùa mưa", "Rainy season umbrella", "Ghé nhà Asa mùa mưa", "Visit Asa in the rainy season"),
             AsaHomeLifeExtras.Wish("w_ev_rain", "đọc sách cùng bạn ngày mưa", "reading together on a rainy day", "care_read", "care_read", reward = AsaHomeLifeRoundE.WISH_ROOM_REWARD),
         ),
@@ -345,9 +262,21 @@ object AsaHomeLifeRoundF {
     val EVENT_KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = ALL_EVENTS.map { it.keepsake }
 
     fun inWindow(id: String, date: LocalDate): Boolean {
+        // Review round H: the rainy season is weather-driven short spells, not four months.
+        if (id == "rain") return AsaHomeLifeRoundH.spellDay(date) >= 0
         val d = date.toString()
         val md = d.substring(5)
         return (WINDOWS[id] ?: AsaHomeLifeRoundG.WINDOWS[id]).orEmpty().any { (a, b) -> if (a.length == 5) md in a..b else d in a..b }
+    }
+
+    /** Review round H: the event's day index (0 = its first day): days into the window, or into the rainy spell. */
+    fun eventDay(id: String, date: LocalDate): Int {
+        if (id == "rain") return AsaHomeLifeRoundH.spellDay(date)
+        val d = date.toString()
+        val md = d.substring(5)
+        val w = (WINDOWS[id] ?: AsaHomeLifeRoundG.WINDOWS[id]).orEmpty().firstOrNull { (a, b) -> if (a.length == 5) md in a..b else d in a..b } ?: return -1
+        val start = if (w.first.length == 5) LocalDate.parse("${date.year}-${w.first}") else LocalDate.parse(w.first)
+        return (date.toEpochDays() - start.toEpochDays()).toInt()
     }
 
     /** The seasonal event running on [date] (Tết first, then Christmas, then rainy season), or null. */

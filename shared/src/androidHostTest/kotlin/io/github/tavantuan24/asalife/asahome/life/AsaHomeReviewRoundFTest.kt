@@ -194,30 +194,35 @@ class AsaHomeReviewRoundFTest {
     @Test
     fun seasonalEvents_windowsFromData_keepsakeAndWish_rewardOnly() = runBlocking<Unit> {
         assertEquals("xmas", AsaHomeLifeRoundF.eventOn(LocalDate(2026, 12, 20))?.id)
-        assertEquals("rain", AsaHomeLifeRoundF.eventOn(LocalDate(2027, 7, 1))?.id)
+        // review round H: the rainy season is weather-driven spells inside June-September
+        val spell = generateSequence(LocalDate(2027, 6, 1)) { LocalDate.fromEpochDays(it.toEpochDays() + 1) }.take(30).first { AsaHomeLifeRoundH.spellDay(it) >= 0 }
+        assertEquals("rain", AsaHomeLifeRoundF.eventOn(spell)?.id)
+        assertEquals("rain", AsaHomeLifeExtras.weatherFor(spell.toString()), "a rainy-spell day is a rainy day")
         assertEquals("tet", AsaHomeLifeRoundF.eventOn(LocalDate(2027, 2, 6))?.id)
         assertNull(AsaHomeLifeRoundF.eventOn(LocalDate(2026, 11, 27)), "nothing on a plain day")
         for (ev in AsaHomeLifeRoundF.EVENTS) {
-            assertEquals(8, ev.lines.size)
-            assertEquals(8, ev.linesEn.size)
+            assertTrue(ev.lines.size >= 8)
+            assertEquals(ev.lines.size, ev.linesEn.size)
             assertTrue(AsaHomeLifeContent.KEEPSAKES.any { it.id == ev.keepsake.id })
         }
+        assertTrue(AsaHomeLifeRoundF.EVENTS.first { it.id == "rain" }.lines.size >= 20, "rainy spells have 20+ lines")
         val l = life()
-        fixture.epochMillis = 1_797_724_800_000L + 9 * hour   // 2026-12-20
-        val r = l.arrive("u", emptySet())
-        assertTrue(r.accepted)
+        fixture.epochMillis = 1_797_292_800_000L + 9 * hour   // 2026-12-15, the window's day 1
+        assertTrue(l.arrive("u", emptySet()).accepted)
         val snap = l.snapshot("u")
         val ev = snap["event"]!!.jsonObject
         assertEquals("xmas", ev["id"]!!.jsonPrimitive.content)
-        assertEquals("w_ev_xmas", snap["wish"]!!.jsonObject["id"]!!.jsonPrimitive.content, "the event wish is the day's wish")
-        assertTrue(snap.toString().contains("ev_xmas_star"), "the keepsake is given on any visit")
-        assertEquals("w_ev_xmas", l.wishFor("u", LocalDate(2026, 12, 20)).id)
+        assertEquals("w_ev_xmas", snap["wish"]!!.jsonObject["id"]!!.jsonPrimitive.content, "the event wish on day 1")
+        assertFalse(snap.toString().contains("\"ev_xmas_star\",\"name\":\"Ngôi sao cây thông\",\"nameEn\":\"Tree-top star\",\"hint\":\"Ghé nhà Asa dịp Giáng sinh\",\"hintEn\":\"Visit Asa at Christmas\",\"date\""), "round H: no star keepsake for just visiting")
+        val d18 = LocalDate(2026, 12, 18)
+        val teaTask = l.tasksFor("u", d18).any { it.event == "care_tea" }
+        assertEquals(if (teaTask) false else true, l.wishFor("u", d18).id == "w_ev_xmas", "every 3rd day, unless a task already asks for tea")
+        assertTrue(l.wishFor("u", LocalDate(2026, 12, 20)).id != "w_ev_xmas", "a normal wish in between")
         // after the window: no event, nothing lost
-        fixture.epochMillis += 14 * day
+        fixture.epochMillis += 20 * day
         l.arrive("u", emptySet())
         val after = l.snapshot("u")
         assertNull(after["event"])
-        assertTrue(after.toString().contains("ev_xmas_star"), "the keepsake stays")
     }
 
     @Test

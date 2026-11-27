@@ -136,7 +136,12 @@ object AsaHomeLifeExtras {
     }
 
     /** Review r4: one weather per date ("YYYY-MM-DD"), computed here and sent to the engine. */
-    fun weatherFor(date: String): String = if (fnv1a(date) % 100 < RAIN_PCT) RAIN else CLEAR
+    fun weatherFor(date: String): String {
+        // Review round H: from June to September the rain comes in short spells (AsaHomeLifeRoundH).
+        val d = runCatching { kotlinx.datetime.LocalDate.parse(date) }.getOrNull()
+        if (d != null && AsaHomeLifeRoundH.inRainSeason(d)) return if (AsaHomeLifeRoundH.spellDay(d) >= 0) RAIN else CLEAR
+        return if (fnv1a(date) % 100 < RAIN_PCT) RAIN else CLEAR
+    }
 
     // ---------------------------------------------------------------- guests from data (review r4)
     /** A lure requirement: at least [min] placed ids starting with one of [prefixes] (minus [exclude]). */
