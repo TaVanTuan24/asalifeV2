@@ -16,6 +16,7 @@ func run(t) -> void:
 	await _guest_bar(t, main)
 	await _tea(t, main)
 	await _play(t, main)
+	await _album(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -213,3 +214,90 @@ func _play(t, main) -> void:
 	t.check(not src.contains("2.0 * z))") and not src.contains("maxf(1.0, 2.5 * z)"), "UX4: no stroke under 3 dp in the play")
 	g.phase = "idle"
 	rf._tick_guest_bar()
+
+# ---------------------------------------------------------------- G2 clue, G3 album, UX 5 album / shop
+func _six_treats() -> Array:
+	var out: Array = []
+	var names := {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim", "puppy": "Cún con", "hamster": "Bé hamster", "squirrel": "Bé sóc"}
+	var i := 0
+	for k in names.keys():
+		out.append({"kind": k, "name": names[k], "nameEn": k, "hint": "%s: Món gì nhỏ xíu?" % names[k], "clue": "Món gì đến từ biển, thơm thơm mằn mặn?",
+			"visits": [11, 0, 3, 0, 26, 0][i], "playGreats": 0, "moments": 1, "momentAt": [3, 10, 25],
+			"souvenirs": [{"id": "sv_%s_a" % k, "name": "Quà A", "nameEn": "A", "got": i == 0}, {"id": "sv_%s_b" % k, "name": "Quà B", "nameEn": "B", "got": false}],
+			"options": [{"id": "fish", "name": "cá khô", "nameEn": "dried fish"}]})
+		i += 1
+	return out
+
+func _album(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var ctl = main.asa_controller()
+	main.home_life.life["treats"] = _six_treats()
+	# G2: the guest sniffs and Asa says the riddle when the bar first shows for a stay
+	rf._stay_key = ""
+	g.arrive("cat")
+	g.phase = "stay"
+	g.pos = g._to
+	g._t = 0.0
+	g._stay = 60.0
+	main.room_hud.tip_panel.visible = false
+	ctl.speech.clear()
+	var s0: int = rf.sniffs
+	rf._tick_guest_bar()
+	t.check(rf.sniffs == s0 + 1 and not rf.clues_said.is_empty() and rf.clues_said.back()[1].begins_with("Món gì"), "G2: the guest sniffs and Asa says a riddle, not the answer (%s)" % str(rf.clues_said))
+	rf._tick_guest_bar()
+	t.check(rf.sniffs == s0 + 1, "G2: once per stay")
+	g.phase = "idle"
+	rf._tick_guest_bar()
+	# G3 + UX5: the album
+	var comp = main.room_companion
+	comp.open_card("album")
+	await t.process_frame
+	await t.process_frame
+	var ga: Node = comp.body.find_child("GuestAlbum", true, false)
+	t.check(ga != null and ga.get_child_count() == 6, "G3: the album has all 6 species (%d)" % (ga.get_child_count() if ga != null else -1))
+	if ga != null:
+		var cat: Node = ga.get_node("Species_cat")
+		var mom: GridContainer = cat.get_node("Moments")
+		t.check(mom.columns == 2, "UX5: two thumbnails per row")
+		var filled := 0
+		var locked := 0
+		for i in 3:
+			var tile: Node = mom.get_child(i)
+			if tile.find_child("Locked", true, false) == null:
+				filled += 1
+			else:
+				locked += 1
+		t.check(filled == 2 and locked == 1, "G3: cat at 11 visits: moments 3 and 10 filled, 25 locked (%d / %d)" % [filled, locked])
+		t.check(mom.get_child_count() == 5, "G3: plus its 2 souvenirs")
+		var tile0: Control = mom.get_child(0)
+		t.check(tile0.get_combined_minimum_size().x >= ScreenLayout.dp(96) - 0.5, "UX5: thumbnails about 96 dp (%.0f)" % tile0.get_combined_minimum_size().x)
+	t.check(int(comp.album_counted[1]) > 0 and int(comp.album_counted[0]) > 0, "UX5: the album count is not 0/0 (%s)" % str(comp.album_counted))
+	var hint: Label = comp.body.find_child("WeekHints", true, false)
+	var names_ok := hint != null
+	for n in ["Bé mèo", "Bé thỏ", "Bạn chim", "Cún con", "Bé hamster", "Bé sóc"]:
+		if hint == null or not hint.text.contains(n):
+			names_ok = false
+	t.check(names_ok, "G3: the hint list names all 6 species")
+	t.check(comp.body.find_child("BottomPad", true, false) != null and comp.body.get_child(comp.body.get_child_count() - 1).name == "BottomPad", "UX5: bottom padding under the hint line")
+	await t.process_frame
+	t.check(main.room_hud.sheet_open and main.room_hud.dock.modulate.a < 0.02, "UX5: the dock hides under the album sheet")
+	comp.close()
+	await t.process_frame
+	await t.process_frame
+	t.check(not main.room_hud.sheet_open and main.room_hud.dock.modulate.a > 0.98, "UX5: and comes back")
+	# shop: full dimmer, no chip cut by the edge
+	var shop = main.room_shop
+	var items: Array = []
+	for i in 14:
+		items.append({"furnitureId": "decor_plant_%d" % i, "name": "Chậu cây %d" % i, "category": ["DECOR", "PLANT", "RUG", "LIGHT", "BED", "SEATING", "WALL"][i % 7], "price": 100 + i * 50, "unlocked": true, "owned": 0})
+	shop.set_items(items)
+	shop.open()
+	for i in 4:
+		await t.process_frame
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	t.check(shop.dimmer.get_global_rect().position.is_equal_approx(Vector2.ZERO) and shop.dimmer.size.x >= vs.x - 1.0 and shop.dimmer.size.y >= vs.y - 1.0, "UX5: the shop dimmer covers the full view (%s)" % shop.dimmer.get_global_rect())
+	t.check(shop.clipped_chips().is_empty(), "UX5: no tab is cut by the edge (%s)" % str(shop.clipped_chips()))
+	t.check(main.room_hud.dock.modulate.a < 0.02, "UX5: the dock hides under the shop")
+	shop.close()
+	await t.process_frame

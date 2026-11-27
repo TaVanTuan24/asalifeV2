@@ -1330,6 +1330,11 @@ func _tick_fps_cap(delta: float) -> void:
 func _process(delta: float) -> void:
 	overlay.main = self
 	overlay.tick(delta)
+	# round I UX 5: the dock (and its tab, Khác…, Sắp xếp) hides under every modal sheet
+	if room_hud != null:
+		var sheet := (room_shop != null and room_shop.is_open()) or (room_companion != null and room_companion.is_open())
+		if sheet != room_hud.sheet_open:
+			room_hud.set_sheet(sheet)
 	tick_exit(delta)
 	tick_handshake(delta)
 	if paused:

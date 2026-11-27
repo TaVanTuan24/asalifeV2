@@ -383,7 +383,7 @@ func _week(t, main) -> void:
 	(rh.recap_card.find_child("RecapOk", true, false) as Button).pressed.emit()
 	var ls: Array = _sent("LOCAL_SET").filter(func(p): return str(p.get("key", "")) == "recap_2026-W48")
 	t.check(not rh.recap_up() and not ls.is_empty() and not rh.recap_due(), "G6: closing keeps flags recap_<week> (once a week)")
-	t.check(rh.album_hints() == ["Tuần này bé mèo đang mê cá khô"], "G4: the album hints this week's favourite of seen guests")
+	t.check(rh.album_hints() == ["Tuần này bé mèo đang mê cá khô", "Tuần này bé thỏ đang mê cà rốt"], "G4 / round I: the album hints every species (%s)" % str(rh.album_hints()))
 	t.check(rh.weekly_line().contains("2/3") and rh.weekly_line().contains("+25"), "G4: the weekly goal line (%s)" % rh.weekly_line())
 
 # ---------------------------------------------------------------- UX 1: tips, badges, tier slot, REAL pairwise overlap

@@ -248,6 +248,33 @@ func _sync_fades() -> void:
 		fd.global_position = Vector2(r.end.x - w, r.position.y)
 		fd.size = Vector2(w, r.size.y)
 		fd.queue_redraw()
+		# round I UX 5: a chip cut by the edge (e.g. "Giường") hides until scrolled into view,
+		# so no label is ever half under the fade / arrow
+		var row: Node = sc.get_child(0) if sc.get_child_count() > 0 else null
+		if row != null:
+			for ch in row.get_children():
+				if ch is Control:
+					var cr := (ch as Control).get_global_rect()
+					var cut: bool = fd.visible and cr.end.x > r.end.x - w + 1.0
+					(ch as Control).modulate.a = 0.0 if cut else 1.0
+
+## Tests: chips that are visible but cut by the scroll edge (must be none).
+func clipped_chips() -> Array:
+	var out: Array = []
+	for fd in [cat_fade, filt_fade]:
+		if fd == null:
+			continue
+		var sc: ScrollContainer = fd.get_meta("scroll")
+		if sc.get_child_count() == 0:
+			continue
+		var r: Rect2 = sc.get_global_rect()
+		var limit: float = r.end.x - (fd.size.x if fd.visible else 0.0)
+		for ch in sc.get_child(0).get_children():
+			if ch is Control and (ch as Control).modulate.a > 0.02:
+				var cr := (ch as Control).get_global_rect()
+				if cr.end.x > limit + 1.0 and cr.position.x < r.end.x:
+					out.append(str((ch as Control).get("text")))
+	return out
 
 func fades_shown() -> Array:
 	return [cat_fade != null and cat_fade.visible, filt_fade != null and filt_fade.visible]
@@ -360,8 +387,8 @@ func apply_layout(l: ScreenLayout) -> void:
 		var h := l.bottom_y() - y
 		panel.position = Vector2(x, y)
 		panel.size = Vector2(w, h)
-		dimmer.position = Vector2(left + ScreenLayout.LEFT_W + 8.0, 0)
-		dimmer.size = Vector2(l.view.x - dimmer.position.x, l.view.y)
+		dimmer.position = Vector2.ZERO   # round I UX 5: the dimmer covers the whole view
+		dimmer.size = l.view
 	else:
 		var w := l.view.x - l.safe_lt.x - l.safe_rb.x - 2.0 * ScreenLayout.PAD
 		var h := minf(l.view.y * 0.55, l.bottom_y() - l.top_y() - 100.0)

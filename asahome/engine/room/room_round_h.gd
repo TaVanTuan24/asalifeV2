@@ -115,7 +115,7 @@ func show_recap() -> bool:
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok.pressed.connect(close_recap)
 	box.add_child(ok)
-	add_child(recap_card)
+	recap_card.reparent(self)   # round I TECH 2: _panel() already parented it (no second add_child)
 	recap_card.visible = true
 	recaps_shown.append(str(recap.get("week", "")))
 	_place()
@@ -165,7 +165,7 @@ func close_recap() -> void:
 func album_hints() -> Array:
 	var out: Array = []
 	for e in _life().get("treats", []):
-		if typeof(e) == TYPE_DICTIONARY and int(e.get("visits", 0)) > 0 and str(e.get("hint", "")) != "":
+		if typeof(e) == TYPE_DICTIONARY and str(e.get("hint", "")) != "":   # round I: every species
 			out.append(str(e["hint"]))
 	return out
 

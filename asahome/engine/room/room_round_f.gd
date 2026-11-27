@@ -231,6 +231,7 @@ func _tick_guest_bar() -> void:
 			_stay_key = key
 			_guest_done = {}
 			_bar_kind = ""
+			_clue_pending = true
 		show = not (_guest_done.has("treat") and _guest_done.has("sit") and _guest_done.has("play"))
 	if not show:
 		if guest_bar != null:
@@ -320,6 +321,9 @@ func _tick_guest_bar() -> void:
 			at = hud.place_panel(at, sz, vs)
 	guest_bar.position = at
 	_sync_bar_tail(Rect2(at, sz), top, gr)
+	if _clue_pending:
+		_clue_pending = false
+		give_clue(kind)
 
 ## Round I UX 2: a small tail from the bar to the guest it acts on (the bar is anchored beside
 ## the guest; no tail when a panel pushed it far away).
@@ -375,6 +379,38 @@ func _sync_bar_tail(br: Rect2, top: Vector2, gr: Rect2) -> void:
 
 func bar_tail_shown() -> bool:
 	return bar_tail != null and bar_tail.visible and bar_tail_pts.size() == 3
+
+## Round I GAME 2: no literal hint. When the bar first shows for a stay the guest sniffs at the
+## treats (a little lean + a sniff puff by the chips) and Asa says Kotlin's riddle about this week's
+## favourite; a wrong treat brings Kotlin's softer second clue (its line).
+var _clue_pending := false
+var clues_said: Array = []          # tests: [kind, riddle]
+var sniffs := 0
+func give_clue(kind: String) -> bool:
+	var e := treat_entry(kind)
+	var clue := str(e.get("clueEn" if english else "clue", ""))
+	_sniff()
+	if clue == "":
+		return false
+	var ctl = _ctl()
+	if ctl == null or ctl.speech == null or ctl.away:
+		return false
+	clues_said.append([kind, clue])
+	ctl.speech.say(clue, ctl.asa)
+	return true
+
+func _sniff() -> void:
+	var g = main.room_guests
+	if g == null or g.kind == "":
+		return
+	sniffs += 1
+	if main.room_juice != null and guest_bar != null:
+		var row := guest_bar.get_node_or_null("Treats")
+		if row != null and row.get_child_count() > 0:
+			var c: Control = row.get_child(0)
+			main.room_juice.sparkles(c.get_global_rect().get_center(), 3)
+	if main.room_juice != null:   # a sniff puff at the guest's nose too
+		main.room_juice.sparkles(g.head_point(), 2)
 
 var guest_offscreen := false
 var guest_bar_below := false
@@ -618,7 +654,7 @@ func _on_play_done(kind: String, tier: String) -> void:
 var guest_lines: Array = []         # tests: [kind, line]
 func _on_guest_result(r: Dictionary) -> bool:
 	var k := str(r.get("kind", ""))
-	if not k in ["treat_fav", "treat", "guest_sit", "guest_play"]:
+	if not k in ["treat_fav", "treat", "guest_sit", "guest_play", "guest_play_great"]:
 		return false
 	var ctl = _ctl()
 	var line := str(r.get("line", ""))
@@ -630,6 +666,8 @@ func _on_guest_result(r: Dictionary) -> bool:
 			ctl.asa.play_happy()
 		if main.room_juice != null and main.room_guests != null and main.room_guests.kind != "":
 			main.room_juice.hearts(main.room_guests.head_point(), 10)
+	if k == "guest_play_great" and main.room_juice != null and main.room_guests != null and main.room_guests.kind != "":
+		main.room_juice.hearts(main.room_guests.head_point(), 12)   # round I GAME 1: a great play counts
 	if k == "guest_sit" and str(r.get("talk", "")) != "" and ctl != null and ctl.emote != null:
 		ctl.emote.pop("note")   # a new talk about this guest waits in "Ngồi cùng"
 	return true

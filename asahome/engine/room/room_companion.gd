@@ -889,16 +889,24 @@ func _render_album(t: Dictionary) -> void:
 	title_label.text = t["album_title"]
 	var slots: Array = presence.get("album", [])
 	var have := slots.filter(func(a): return typeof(a) == TYPE_DICTIONARY and str(a.get("date", "")) != "").size()
+	var total := slots.size()
+	# round I UX 5 / GAME 3: the guests' moments and souvenirs count too (no more "0/0")
+	var gc := guest_album_counts()
+	have += int(gc[0])
+	total += int(gc[1])
+	album_counted = [have, total]
 	var c := _label(18)
-	c.text = t["album_count"] % [have, slots.size()]
+	c.name = "AlbumCount"
+	c.text = t["album_count"] % [have, total]
+	c.visible = total > 0
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	body.add_child(c)
 	var grid := GridContainer.new()
 	grid.name = "AlbumGrid"
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = ALBUM_COLS   # round I UX 5: 2 per row, ~96 dp thumbnails
+	grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
+	grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
 	for a in slots:
 		if typeof(a) == TYPE_DICTIONARY:
 			grid.add_child(_album_tile(a, t))
@@ -914,6 +922,10 @@ func _render_album(t: Dictionary) -> void:
 		btn_action.visible = true
 		btn_action.disabled = false
 		btn_action.text = t["photo_btn"]
+	var pad := Control.new()   # round I UX 5: room below the last line (the scroll fade no longer cuts it)
+	pad.name = "BottomPad"
+	pad.custom_minimum_size = Vector2(0, ScreenLayout.dp(28))
+	body.add_child(pad)
 
 ## C5: the garden guests row. Seen = remembered on device the first time it visited.
 func guest_slots() -> Array:
@@ -926,7 +938,88 @@ func guest_slots() -> Array:
 		out.append({"id": "guest_" + k, "kind": k, "date": d, "icon": "heart"})
 	return out
 
+## Round I GAME 3: [have, total] over every species from Kotlin's life.treats (ALBUM_KINDS):
+## moment steps (3 / 10 / 25 visits, great plays count) and souvenirs.
+func guest_album_counts() -> Array:
+	var have := 0
+	var total := 0
+	for e in _treats():
+		var seen := int(e.get("visits", 0)) + int(e.get("playGreats", 0))
+		for at in e.get("momentAt", []):
+			total += 1
+			if seen >= int(at):
+				have += 1
+		for sv in e.get("souvenirs", []):
+			if typeof(sv) == TYPE_DICTIONARY:
+				total += 1
+				if bool(sv.get("got", false)):
+					have += 1
+	return [have, total]
+
+func _treats() -> Array:
+	var out: Array = []
+	if main != null and main.get("home_life") != null and main.home_life != null:
+		for e in main.home_life.life.get("treats", []):
+			if typeof(e) == TYPE_DICTIONARY:
+				out.append(e)
+	return out
+
+const ALBUM_COLS := 2
+const THUMB_DP := 96.0
+var album_counted := [0, 0]   # tests
+
+## Round I GAME 3: one page row per species (all of Kotlin's ALBUM_KINDS): name + visits, the three
+## moment steps (filled or a locked silhouette with the visit count) and its souvenirs.
+func _render_species(t: Dictionary) -> bool:
+	var es := _treats()
+	if es.is_empty():
+		return false
+	var h := _label(16)
+	h.name = "GuestsTitle"
+	h.text = t["guests_title"]
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.5, 0.4, 0.3))
+	body.add_child(h)
+	var box := VBoxContainer.new()
+	box.name = "GuestAlbum"
+	box.add_theme_constant_override("separation", int(ScreenLayout.dp(12)))
+	body.add_child(box)
+	for e in es:
+		var kind := str(e.get("kind", ""))
+		var sp := VBoxContainer.new()
+		sp.name = "Species_" + kind
+		sp.add_theme_constant_override("separation", int(ScreenLayout.dp(6)))
+		box.add_child(sp)
+		var seen := int(e.get("visits", 0)) + int(e.get("playGreats", 0))
+		var nl := _label(15)
+		nl.name = "Name"
+		nl.text = "%s · %s" % [str(e.get("nameEn" if english else "name", kind)), ("%d visits" if english else "đã ghé %d lần") % int(e.get("visits", 0))]
+		nl.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+		sp.add_child(nl)
+		var grid := GridContainer.new()
+		grid.name = "Moments"
+		grid.columns = ALBUM_COLS
+		grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
+		grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
+		sp.add_child(grid)
+		var ats: Array = e.get("momentAt", [3, 10, 25])
+		for i in ats.size():
+			var at := int(ats[i])
+			var got := seen >= at
+			grid.add_child(_album_tile({"id": "moment_%s_%d" % [kind, i], "icon": "heart", "date": "" if not got else "x",
+				"title": ("Moment %d" if english else "Khoảnh khắc %d") % (i + 1), "titleEn": "Moment %d" % (i + 1),
+				"hint": "%d lần ghé" % at, "hintEn": "%d visits" % at, "silhouette": kind}, t))
+		for sv in e.get("souvenirs", []):
+			if typeof(sv) != TYPE_DICTIONARY:
+				continue
+			grid.add_child(_album_tile({"id": str(sv.get("id", "")), "icon": "gift", "date": "x" if bool(sv.get("got", false)) else "",
+				"title": str(sv.get("name", "")), "titleEn": str(sv.get("nameEn", "")), "hint": "quà lưu niệm", "hintEn": "souvenir"}, t))
+	return true
+
 func _render_guests(t: Dictionary) -> void:
+	if _render_species(t):
+		_render_week_hints(t)
+		return
 	var h := _label(16)
 	h.name = "GuestsTitle"
 	h.text = t["guests_title"]
@@ -943,7 +1036,12 @@ func _render_guests(t: Dictionary) -> void:
 		slot["titleEn"] = slot["title"]
 		row.add_child(_album_tile(slot, t))
 	body.add_child(row)
+	_render_week_hints(t)
+
+## The hint line (all species' riddles + the weekly goal), with bottom padding so it is never cut.
+func _render_week_hints(t: Dictionary) -> void:
 	var hint := _label(14)
+	hint.name = "GuestsHint"
 	hint.text = t["guests_hint"]
 	# round H GAME 4: this week's favourites (Kotlin's hints) and the weekly goal
 	if main != null and main.get("room_round_h") != null:
@@ -979,13 +1077,15 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		var tex := TextureRect.new()
 		tex.name = "Photo"
 		tex.texture = _album_texture(id)
-		tex.custom_minimum_size = Vector2(84, 63)
+		tex.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		col.add_child(tex)
 	else:
-		var ic := HudIcon.make(str(a.get("icon", "heart")) if done else "lock", 44)
-		ic.custom_minimum_size = Vector2(84, 63)
+		var ic := HudIcon.make(str(a.get("icon", "heart")) if done else "lock", ScreenLayout.dp(40))
+		ic.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		if not done and str(a.get("silhouette", "")) != "":
+			ic.name = "Silhouette"
 		ic.dim = not done
 		col.add_child(ic)
 	var l := _label(14)
@@ -995,13 +1095,13 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		l.add_theme_color_override("font_color", MUTED)   # review r2: locked slots read as muted
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(84, 0)
+	l.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
 	col.add_child(l)
 	var s := _label(14)
 	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s.custom_minimum_size = Vector2(84, 0)
+	s.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
 	s.add_theme_color_override("font_color", Color(RoomHud.INK, 0.6))
 	col.add_child(s)
 	return tile
