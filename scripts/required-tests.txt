@@ -1032,3 +1032,4 @@ shared io.github.tavantuan24.asalife.feature.schedule.ScheduleGridTest|weeklyRul
 app io.github.tavantuan24.asalife.Wp4ScheduleUiTest|adjacentShortRules_haveDistinctReachableEditActions
 app io.github.tavantuan24.asalife.Wp4ScheduleUiTest|allWeeklyRules_areAvailableAsOrdered48DpListActions_at200Percent
 app io.github.tavantuan24.asalife.ScheduleNavigationTest|narrowWeekGrid_headerAndBodyStayAligned
+app io.github.tavantuan24.asalife.Wp4AlarmUiTest|wheelTap_appliesTheHourAtOnce_withoutAConfirmStep
