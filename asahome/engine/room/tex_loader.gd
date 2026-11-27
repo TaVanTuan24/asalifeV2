@@ -32,7 +32,15 @@ static func request(p: String) -> int:
 		if not queued.has(p):
 			queued[p] = [Engine.get_process_frames(), Time.get_ticks_usec()]
 		return OK
-	return ResourceLoader.load_threaded_request(p, "Texture2D")
+	# round N tech P1 1: one threaded request per path until it is fetched (a second request on a
+	# path in flight adds a loader user that one fetch never releases: a leaked load token)
+	if requested.has(p):
+		dup_requests += 1
+		return OK
+	var e := ResourceLoader.load_threaded_request(p, "Texture2D")
+	if e == OK:
+		requested[p] = true
+	return e
 
 static func status(p: String) -> int:
 	if dummy():
@@ -48,4 +56,20 @@ static func fetch(p: String) -> Resource:
 	if dummy():
 		queued.erase(p)
 		return ResourceLoader.load(p, "Texture2D")
+	requested.erase(p)
 	return ResourceLoader.load_threaded_get(p)
+
+## Review round N tech P1 1: exit / test teardown: collect every threaded load never fetched (an
+## unfetched load keeps its loader token: the RefCounted "leaked at exit" of the real-renderer run).
+static var requested: Dictionary = {}   # path -> true while a threaded load is not fetched
+static var dup_requests := 0   # tests
+static func drain_all() -> int:
+	var n := 0
+	for p in requested.keys():
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(p)
+			n += 1
+	requested.clear()
+	queued.clear()
+	print("ENGINE_TEXLOADER dup_requests=%d" % dup_requests)
+	return n

@@ -700,6 +700,7 @@ func _tick_zoom_chips(delta: float) -> void:
 func _process(delta: float) -> void:
 	_tick_zoom_chips(delta)
 	_tick_toast(delta)
+	_keep_toast_clear()
 	_tick_tier(delta)
 	_tick_coins(delta)
 	_tick_pointer(delta)
@@ -1344,6 +1345,23 @@ func toast_line_h() -> float:
 	var font := toast_label.get_theme_font("font") if toast_label != null else null
 	var ls := float(toast_label.get_theme_constant("line_spacing")) if toast_label != null else 3.0
 	return (font.get_height(fs) if font != null else fs * 1.4) + ls
+
+## Review round N tech P1 1: a panel that moved after the toast was placed (the guest bar when the
+## Khác… panel opens, a bubble) pushes the toast on again (the overlap check found toast x guest_bar).
+var toast_replaced := 0   # tests
+func _keep_toast_clear() -> void:
+	if toast_label == null or not toast_label.visible:
+		return
+	var tr := toast_rect()
+	var occ: Array = occupied_rects(true)
+	if tier_rect().has_area():
+		occ.append(tier_rect())
+	for o in occ:
+		var orr := o as Rect2
+		if orr.has_area() and not orr.is_equal_approx(tr) and orr.intersects(tr):
+			toast_replaced += 1
+			_place_toast()
+			return
 
 func toast_rect() -> Rect2:
 	return Rect2(toast_label.position, toast_label.size) if toast_label != null and toast_label.visible else Rect2()

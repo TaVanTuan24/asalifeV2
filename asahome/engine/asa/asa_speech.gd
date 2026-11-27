@@ -183,10 +183,28 @@ func _place() -> void:
 		pos = want
 		var best_cost := INF
 		var step := maxf(24.0, sz.y * 0.33)
-		var y := lo.y
-		while y <= hi.y + 0.5:
-			var x := lo.x
-			while x <= hi.x + 0.5:
+		# the grid plus every zone's edges (a free gap narrower than the step is still found)
+		var xs: Array = [lo.x, hi.x]
+		var ys: Array = [lo.y, hi.y]
+		var gx := lo.x
+		while gx <= hi.x + 0.5:
+			xs.append(gx)
+			gx += step
+		var gy := lo.y
+		while gy <= hi.y + 0.5:
+			ys.append(gy)
+			gy += step
+		for h in hud:
+			if h is Rect2 and (h as Rect2).has_area():
+				var hr := h as Rect2
+				xs.append_array([hr.end.x + 4.0, hr.position.x - sz.x - 4.0])
+				ys.append_array([hr.end.y + 4.0, hr.position.y - sz.y - 4.0])
+		for y in ys:
+			if y < lo.y - 0.5 or y > hi.y + 0.5:
+				continue
+			for x in xs:
+				if x < lo.x - 0.5 or x > hi.x + 0.5:
+					continue
 				var r2 := Rect2(Vector2(x, y), sz)
 				var over := 0.0
 				for h in hud:
@@ -197,8 +215,6 @@ func _place() -> void:
 				if cost < best_cost:
 					best_cost = cost
 					pos = Vector2(x, y)
-				x += step
-			y += step
 		var c2 := pos + sz * 0.5
 		pick = "above" if c2.y < vp.y - sz.y * 0.25 else ("below" if c2.y > vp.y + sz.y * 0.5 else ("right" if c2.x > vp.x else "left"))
 		searched += 1

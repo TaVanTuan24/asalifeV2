@@ -269,7 +269,7 @@ func _world_play(t, main) -> void:
 	t.check(not pr.intersects(body.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, body])
 	var ax: float = ctl.asa.get_global_transform_with_canvas().origin.x
 	var room_there: bool = (gx - gr.size.x * 0.32 - ScreenLayout.dp(18) - pr.size.x >= 0.0) if gx < ax else (gx + gr.size.x * 0.32 + ScreenLayout.dp(18) + pr.size.x <= vs.x)
-	t.check(not room_there or rf.play_side == "guest", "round K UX 2: on the guest's side when there is room (%s)" % rf.play_side)
+	t.check(not room_there or rf.play_side == "guest" or rf.guest_side_blocked, "round K UX 2: on the guest's side when there is room (%s; the door / HUD fill that column: %s)" % [rf.play_side, rf.guest_side_blocked])
 	t.check(not rf.play_near or absf(pr.get_center().x - gx) <= gr.size.x * 0.32 + ScreenLayout.dp(10) + pr.size.x * 0.5 + 2.0, "round K UX 2: hugging the guest (%s, guest x %.0f, Asa x %.0f)" % [pr, gx, ax])
 	var lines: int = (rf.play.find_child("Title", true, false) as Label).text.split("\n").size()
 	t.check(lines <= 2 and Array((rf.play.find_child("Title", true, false) as Label).text.split("\n")).all(func(l): return l.split(" ", false).size() >= 2), "round K UX 2: the instruction fits in 2 lines, no orphan word (%s)" % (rf.play.find_child("Title", true, false) as Label).text.c_escape())

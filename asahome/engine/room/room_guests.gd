@@ -104,7 +104,12 @@ var _pet_anim := 0.0         # round E: time into the one-shot pet strip
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
 	z_as_relative = true
-	rng.randomize()
+	# review round N tech P1 1: ASAHOME_SEED (tests / captures) makes the guests deterministic
+	var seed_s := OS.get_environment("ASAHOME_SEED")
+	if seed_s.is_valid_int():
+		rng.seed = hash(seed_s + "|guests")
+	else:
+		rng.randomize()
 	visible = false
 	_load_seen()
 	load_sheets()

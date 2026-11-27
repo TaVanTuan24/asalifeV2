@@ -344,15 +344,17 @@ func _ux_bubble_off_reserved(t, main) -> void:
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var head: Vector2 = ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
 	# every side of Asa is taken (a bar-sized zone on each), one corner of the view is free
-	var zones: Array = [Rect2(head + Vector2(-400, -300), Vector2(800, 290)), Rect2(head + Vector2(30, -200), Vector2(700, 400)),
-		Rect2(head + Vector2(-730, -200), Vector2(700, 400)), Rect2(head + Vector2(-400, 40), Vector2(800, 300))]
+	# (sized to the view: the real-renderer run has another window size than the headless one)
+	var k: float = vs.x / 1600.0
+	var zones: Array = [Rect2(head + Vector2(-400, -300) * k, Vector2(800, 290) * k), Rect2(head + Vector2(30, -200) * k, Vector2(700, 400) * k),
+		Rect2(head + Vector2(-730, -200) * k, Vector2(700, 400) * k), Rect2(head + Vector2(-400, 40) * k, Vector2(800, 300) * k)]
 	sp.avoid = func() -> Array: return zones
 	sp.say("Lúc bạn vắng, Asa đã viết thêm 3 đoạn cho bài hát.", ctl.asa)
 	await t.process_frame
 	await t.process_frame
 	var br: Rect2 = sp.bubble_rect()
 	var hit := zones.filter(func(z): return (z as Rect2).intersects(br))
-	t.check(sp.is_showing() and hit.is_empty() and Rect2(Vector2.ZERO, vs).encloses(br), "N UX P1 1: with every side taken, the bubble finds a free spot (%s, %d zones hit)" % [br, hit.size()])
+	t.check(sp.is_showing() and hit.is_empty() and Rect2(Vector2.ZERO, vs).encloses(br), "N UX P1 1: with every side taken, the bubble finds a free spot (%s, %d zones hit; view %s, zones %s)" % [br, hit.size(), vs, zones])
 	sp.avoid = keep
 	sp.clear()
 

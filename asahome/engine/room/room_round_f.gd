@@ -959,6 +959,7 @@ func place_play() -> void:
 		var view := Rect2(Vector2.ZERO, vs).grow(-ScreenLayout.dp(8))
 		var occ: Array = main.room_hud.occupied_rects(false) if main.room_hud != null else []
 		var found := false
+		guest_side_blocked = false
 		# round L UX P2 5: the prop Asa uses is a preference (like the guest bar, round K wrap-up):
 		# a second pass may cover it, never Asa, the guest or the treats
 		var all_c: Array = []
@@ -978,6 +979,10 @@ func place_play() -> void:
 			for o in occ:
 				if ok and (o as Rect2).has_area() and (o as Rect2).intersects(r):
 					ok = false
+			if not ok and cands.find(c) in [0, 2, 3]:
+				for dr in door_avoid_rects():
+					if (dr as Rect2).intersects(r):
+						guest_side_blocked = true   # round N UX P1 4: the door took the guest's side
 			if ok:
 				want = c
 				found = true
@@ -996,6 +1001,28 @@ func place_play() -> void:
 		var step := maxf(ScreenLayout.dp(16), sz.y * 0.33)
 		var best := Vector2.INF
 		var best_d := INF
+		# first still on the guest's side (its column, any height), then the other side, then anywhere
+		for col in [gside, oside]:
+			var y2 := view.position.y
+			while y2 + sz.y <= view.end.y:
+				var r2 := Rect2(Vector2(col, y2), sz)
+				var clear2 := view.encloses(r2)
+				for b in keep:
+					if clear2 and (b as Rect2).has_area() and (b as Rect2).intersects(r2):
+						clear2 = false
+				var d2 := absf(y2 - y)
+				if clear2 and d2 < best_d:
+					best_d = d2
+					best = Vector2(col, y2)
+				y2 += step
+			if best != Vector2.INF:
+				play_grid += 1
+				play.position = best.floor()
+				play_near = true
+				play_side = "guest" if col == gside else "other"
+				return
+			if col == gside:
+				guest_side_blocked = true   # the door / HUD fill the guest's column at every height
 		var yy := view.position.y
 		while yy + sz.y <= view.end.y:
 			var xx := view.position.x
@@ -1035,6 +1062,7 @@ func play_avoid_rects() -> Array:
 	return out
 
 var play_grid := 0   # review round N UX P1 4 (tests)
+var guest_side_blocked := false   # tests: no clear spot in the guest's column (door / HUD)
 ## Review round M UX 4 + round N UX P1 4: the door's box on screen; the gauge never covers it.
 func door_avoid_rects() -> Array:
 	if main.room != null and main.room.has_method("door_screen_rects"):

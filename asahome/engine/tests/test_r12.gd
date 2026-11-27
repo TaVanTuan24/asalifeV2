@@ -461,10 +461,13 @@ func _gauges_beside(t, main) -> void:
 	# a napping cat: the pointer's triangle stays above its body (not on its face)
 	r10._stay(main, "cat")
 	await t.process_frame
+	g.nap_lift = 0.0   # round N tech P1 1: the real run may already have the cat napping on a seat (lifted)
 	var h0: Vector2 = g.head_point()
 	g.nap_lift = 22.0
 	var h1: Vector2 = g.head_point()
-	t.check(h1.y < h0.y - 10.0, "UX P2 5: a napping guest's head point rises with its nap lift (%.0f -> %.0f)" % [h0.y, h1.y])
+	# round N tech P1 1: the lift is in room px; on screen it is scaled by the camera (window size)
+	var lift_px: float = 22.0 * absf(g.get_global_transform_with_canvas().get_scale().y)
+	t.check(lift_px > 0.0 and h1.y <= h0.y - lift_px * 0.9, "UX P2 5: a napping guest's head point rises with its nap lift (%.0f -> %.0f, %.1f screen px)" % [h0.y, h1.y, lift_px])
 	hud.point_at(func(): return g.mark_point())
 	await t.process_frame
 	var tip_y: float = hud.pointer_at.y - ScreenLayout.dp(30.0) + ScreenLayout.dp(16.0) * 0.5 + ScreenLayout.dp(4.0)   # lowest bob
