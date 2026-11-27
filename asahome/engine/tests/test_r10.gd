@@ -436,7 +436,8 @@ func _bar_album(t, main) -> void:
 	var d1: Label = mom.get_child(1).find_child("Date", true, false)
 	t.check(d0 != null and d0.text == "20/11", "U2: the moment shows its real date (%s)" % (d0.text if d0 != null else "-"))
 	t.check(d1 != null and d1.text == "", "U2: no date known -> nothing, never 'x'")
-	t.check(mom.get_child(0).find_child("SoftIcon", true, false) != null, "U2: a soft icon, not the heavy-outlined heart")
+	# round N P3 11: a real thumbnail now when the guest's sprite / photo exists, else the soft icon
+	t.check(mom.get_child(0).find_child("SoftIcon", true, false) != null or mom.get_child(0).find_child("Photo", true, false) != null, "U2: a soft icon or a real thumbnail, not the heavy-outlined heart")
 	var src := FileAccess.get_file_as_string("res://room/room_companion.gd")
 	t.check(not src.contains('"date": "" if not got else "x"') and not src.contains('"x" if bool(sv.get'), "U2: no hard-coded 'x' dates")
 	var st: Node = comp.body.find_child("Stamps", true, false)

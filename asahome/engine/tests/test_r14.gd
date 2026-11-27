@@ -23,6 +23,7 @@ func run(t) -> void:
 	await _watch_cue_pill(t, main)
 	await _forced_with_guest(t, main)
 	await _decor_fades_over_asa(t, main)
+	_album_moment_thumbs(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -292,3 +293,14 @@ func _decor_fades_over_asa(t, main) -> void:
 	var v := RoomTetArt.VaseNode.new()
 	t.check(v.has_method("occluder_rect"), "N P2 6: the Tết mai vase reports its box to RoomOcclusion")
 	v.free()
+
+# ---------------------------------------------------------------- P3 11: album moment tiles show a picture
+func _album_moment_thumbs(t, main) -> void:
+	var comp = main.room_companion
+	for k in ["cat", "rabbit", "bird", "puppy"]:
+		var id := "moment_%s_0" % k
+		var tile: Control = comp._album_tile({"id": id, "got": true, "date": "2027-03-04", "title": "x", "line": "y"}, {})
+		var ph = tile.find_child("Photo", true, false)
+		t.check(not comp.has_photo(id) and ph is TextureRect and (ph as TextureRect).texture != null and tile.find_child("SoftIcon", true, false) == null,
+			"N P3 11: an earned %s moment with no photo yet shows a real thumbnail (not a heart)" % k)
+		tile.free()

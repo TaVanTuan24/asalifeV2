@@ -1166,6 +1166,24 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		col.add_child(tex)
+	elif done and _moment_thumb(id) != null:
+		# review round N P3 11: a moment earned before this install took photos shows a real thumbnail
+		# (the guest's first-visit photo, else its sprite on a warm room-coloured card), not a heart
+		var bg := PanelContainer.new()
+		bg.name = "Thumb"
+		var sbg := StyleBoxFlat.new()
+		sbg.bg_color = Color(0.96, 0.88, 0.8)
+		sbg.set_corner_radius_all(8)
+		bg.add_theme_stylebox_override("panel", sbg)
+		bg.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		var tr := TextureRect.new()
+		tr.name = "Photo"
+		tr.texture = _moment_thumb(id)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if has_photo(_moment_kind_photo(id)) else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		bg.add_child(tr)
+		col.add_child(bg)
 	elif done:
 		# review round J U2: a soft painted-style icon (no heavy outline) for an earned tile
 		var si := SoftIcon.new()
@@ -1223,6 +1241,35 @@ func _album_texture(id: String) -> Texture2D:
 	var tex: Texture2D = ImageTexture.create_from_image(img) if img != null else null
 	_album_tex[id] = tex
 	return tex
+
+## "moment_cat_1" -> "guest_cat" (the photo of that guest's first visit).
+func _moment_kind_photo(id: String) -> String:
+	if not id.begins_with("moment_"):
+		return ""
+	var rest := id.substr(7)
+	var k := rest.substr(0, rest.rfind("_")) if rest.rfind("_") > 0 else rest
+	return "guest_" + k
+
+func _moment_thumb(id: String) -> Texture2D:
+	var gp := _moment_kind_photo(id)
+	if gp == "":
+		return null
+	if has_photo(gp):
+		return _album_texture(gp)
+	var g = main.get("room_guests") if main != null else null
+	var k := gp.substr(6)
+	if g == null or g.gs == null:
+		return null
+	if not g.gs.has_kind(k):
+		g.gs.request(k, true)
+	var sel: Dictionary = g.gs.strip_for(k, "idle" if g.gs.has_anim(k, "idle") else "walk", "S")
+	if sel.is_empty() or (sel["strip"] as Dictionary).get("tex") == null:
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = sel["strip"]["tex"]
+	var c := float(g.gs.cell)
+	at.region = Rect2(0, 0, c, c)
+	return at
 
 func release_images() -> int:
 	var n := _album_tex.size()
