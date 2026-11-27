@@ -288,6 +288,7 @@ fun AppNavGraph(
                     onRetry = viewModel::retry,
                     onOpenSettings = { navController.navigate(Settings) },
                     onTapAsa = viewModel::onTapAsa,
+                    onTapAsaLive2d = viewModel::onTapAsaLive2d,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                     modifier = Modifier.fillMaxSize(),

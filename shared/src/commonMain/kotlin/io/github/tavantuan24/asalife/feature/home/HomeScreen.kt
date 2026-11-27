@@ -92,6 +92,7 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     onTapAsa: () -> Unit = {},
+    onTapAsaLive2d: () -> Unit = onTapAsa,
     character: AsaPresentationState? = null,
     motionAllowed: Boolean = true,
     modifier: Modifier = Modifier,
@@ -132,6 +133,7 @@ fun HomeScreen(
             state = state,
             onOpenSettings = onOpenSettings,
             onTapAsa = onTapAsa,
+            onTapAsaLive2d = onTapAsaLive2d,
             character = character,
             motionAllowed = motionAllowed,
             modifier = modifier,
@@ -173,6 +175,7 @@ private fun HomeContent(
     state: HomeUiState.Content,
     onOpenSettings: () -> Unit,
     onTapAsa: () -> Unit,
+    onTapAsaLive2d: () -> Unit,
     character: AsaPresentationState?,
     motionAllowed: Boolean,
     modifier: Modifier,
@@ -224,7 +227,7 @@ private fun HomeContent(
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val largeHud = hudHeight > 48.dp
         val live2dTop = if (largeHud) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
-        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
+        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onTapAsaLive2d, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
         HomeHud(
             coins = state.coinBalance,
             tasks = tasks,
@@ -299,6 +302,7 @@ private fun CharacterBlock(
     motionAllowed: Boolean,
     showLive2d: Boolean,
     onTap: () -> Unit,
+    onTapLive2d: () -> Unit,
     onLive2dFailed: () -> Unit,
     live2dContent: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit,
     effectiveMode: () -> CharacterRenderMode,
@@ -337,13 +341,13 @@ private fun CharacterBlock(
                                 .fillMaxSize()
                                 .padding(top = live2dTop, bottom = Wp3Layout.heroBottomGap)
                                 .testTag("asa_character")
-                                .clickable(onClick = onTap, role = Role.Button)
+                                .clickable(onClick = onTapLive2d, role = Role.Button)
                                 .semantics {
                                     role = Role.Button
                                     contentDescription = description
                                 },
                         ) {
-                            live2dContent(motionAllowed, onTap) {
+                            live2dContent(motionAllowed, onTapLive2d) {
                                 // A late GL failure only counts while Live2D is still the effective mode.
                                 if (effectiveMode() == CharacterRenderMode.LIVE2D) {
                                     markFailed()
