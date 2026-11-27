@@ -10,6 +10,17 @@ signal changed(life: Dictionary)
 signal result(r: Dictionary)
 
 const LOCAL_COOLDOWN_S := 60.0     # offline previews only (no host): a short local cooldown
+## Review r2: actions that change coins / progress carry an operation id. If the host does not
+## answer in time the same message (same op) is sent again; Kotlin replays its stored answer, so a
+## retry never pays twice. While waiting, the HUD shows "Đang kết nối lại…".
+const OP_ACTIONS := ["CARE", "STORY_READ", "GUEST_PET", "GUEST_GIFT_OPEN"]
+const OP_TIMEOUT_S := 4.0
+const OP_TRIES := 3
+signal reconnecting_changed(on: bool)
+signal op_failed(action: String)
+var pending_ops := {}              # op -> {"payload", "t", "tries"}
+var resends := 0
+var reconnecting := false
 
 var main
 var life := {}                     # last snapshot from Kotlin
@@ -25,15 +36,68 @@ func setup(p_main) -> void:
 func _process(delta: float) -> void:
 	for k in _local_cool.keys():
 		_local_cool[k] = maxf(0.0, float(_local_cool[k]) - delta)
+	tick_ops(delta)
 
 func _send(action: String, payload: Dictionary) -> void:
 	var p := payload.duplicate()
 	p["action"] = action
+	if action in OP_ACTIONS and from_host and not p.has("op"):
+		p["op"] = main.uuid_v4() if main != null and main.has_method("uuid_v4") else str(Time.get_ticks_usec())
+		pending_ops[p["op"]] = {"payload": p, "t": 0.0, "tries": 1}
 	sent.append([action, p])
 	if sent.size() > 100:
 		sent = sent.slice(-100)
 	if main != null and main.client != null:
 		main.client.send(BridgeProtocol.make("event.ui", p))
+
+## Resend overdue operations with the same op id; give up kindly after OP_TRIES.
+func tick_ops(delta: float) -> void:
+	if pending_ops.is_empty():
+		_set_reconnecting(false)
+		return
+	if main != null and "paused" in main and main.paused:
+		return
+	var waiting := false
+	for op in pending_ops.keys():
+		var e: Dictionary = pending_ops[op]
+		e["t"] = float(e["t"]) + delta
+		if float(e["t"]) < OP_TIMEOUT_S:
+			continue
+		waiting = true
+		if int(e["tries"]) >= OP_TRIES:
+			pending_ops.erase(op)
+			op_failed.emit(str((e["payload"] as Dictionary).get("action", "")))
+			continue
+		e["tries"] = int(e["tries"]) + 1
+		e["t"] = 0.0
+		resends += 1
+		var p: Dictionary = e["payload"]
+		sent.append([str(p.get("action", "")), p])
+		if main != null and main.client != null:
+			main.client.send(BridgeProtocol.make("event.ui", p))
+	_set_reconnecting(waiting and not pending_ops.is_empty())
+
+func _set_reconnecting(on: bool) -> void:
+	if on == reconnecting:
+		return
+	reconnecting = on
+	reconnecting_changed.emit(on)
+
+## Shop purchases (operationId) use the same wait / resend; Kotlin answers AlreadyPurchased.
+func track_op(op: String, payload: Dictionary) -> void:
+	if op != "" and from_host:
+		pending_ops[op] = {"payload": payload, "t": 0.0, "tries": 1}
+
+func ack_op(op: String) -> void:
+	if pending_ops.has(op):
+		pending_ops.erase(op)
+		if pending_ops.is_empty():
+			_set_reconnecting(false)
+
+## The host came back (host.reconnected): send everything still waiting right away.
+func resend_pending() -> void:
+	for op in pending_ops.keys():
+		pending_ops[op]["t"] = OP_TIMEOUT_S
 
 # ---------------------------------------------------------------- incoming
 
@@ -53,6 +117,15 @@ func apply(l: Dictionary) -> void:
 	changed.emit(life)
 
 func on_update(p: Dictionary) -> void:
+	var op := str(p.get("op", ""))
+	if op != "" and pending_ops.has(op):
+		pending_ops.erase(op)
+		if pending_ops.is_empty():
+			_set_reconnecting(false)
+	elif op != "":
+		# a late duplicate answer to an op we already handled: refresh state, no second effect
+		apply(p.get("life", {}))
+		return
 	last_result = p.get("result", {})
 	apply(p.get("life", {}))
 	result.emit(last_result)
@@ -72,6 +145,8 @@ func _sync_mood(push: bool) -> void:
 	for k in host:
 		merged[k] = host[k]
 	comp._save_moods(merged)
+	if push and comp.has_legacy_moods():
+		comp.drop_legacy_moods()   # review r2: imported once, the old engine file goes away
 
 func _sync_guests(push: bool) -> void:
 	var g = main.room_guests if main != null else null
@@ -83,13 +158,9 @@ func _sync_guests(push: bool) -> void:
 			if not host.has(k):
 				set_local("guests", str(k), "import")
 				imported += 1
-	var changed_any := false
-	for k in host:
-		if not g.seen.has(k):
-			g.seen[k] = str(host[k])
-			changed_any = true
-	if changed_any:
-		g.save_seen()
+	g.take_host(host)
+	if push and g.has_legacy():
+		g.drop_legacy()   # review r2: imported once, the old engine file goes away
 
 func _sync_flags(push: bool) -> void:
 	var hud = main.room_hud if main != null else null
@@ -145,15 +216,45 @@ func set_bgm(on: bool) -> void:
 	if main != null and main.home_bgm != null:
 		main.home_bgm.set_enabled(on)
 
+## Review r2: false when the phone blocks notifications (Kotlin says so in life.notifyAllowed).
+func notify_allowed() -> bool:
+	return bool(life.get("notifyAllowed", true))
+
+## Review r2: tap to pet a guest (the guest task counts only here), the sparkle gift a guest
+## left on the rug, and "Lúc bạn vắng…" seen.
+func pet_guest(kind: String) -> void:
+	_send("GUEST_PET", {"kind": kind})
+
+func open_guest_gift(kind: String, milestone: int) -> void:
+	_send("GUEST_GIFT_OPEN", {"kind": kind, "milestone": milestone})
+
+func away_seen() -> void:
+	_send("AWAY_SEEN", {})
+
+func gifts() -> Array:
+	return life.get("gifts", [])
+
+func away() -> Array:
+	return life.get("away", [])
+
+func proposals_left() -> int:
+	return int(life.get("proposalsLeft", 0)) if from_host else 2
+
 ## Care menu choice. With a host Kotlin decides (cooldown, bond, task); offline it is local.
-func care(kind: String) -> void:
+## `proposed`: Asa suggested it herself (accepting skips the cooldown, twice a day).
+func care(kind: String, proposed := false) -> void:
 	if from_host:
-		_send("CARE", {"kind": kind, "raining": main != null and main.room_life != null and main.room_life.raining()})
+		var p := {"kind": kind, "raining": main != null and main.room_life != null and main.room_life.raining()}
+		if proposed:
+			p["proposed"] = true
+		_send("CARE", p)
 		return
+	if proposed:
+		_local_cool[kind] = 0.0
 	var ok := float(_local_cool.get(kind, 0.0)) <= 0.0
 	if ok:
 		_local_cool[kind] = LOCAL_COOLDOWN_S
-	last_result = {"accepted": ok, "care": kind, "reason": "" if ok else "cooldown", "justTasks": [], "justKeepsakes": [], "justGoals": [], "coins": 0}
+	last_result = {"accepted": ok, "care": kind, "reason": "" if ok else "cooldown", "justTasks": [], "justKeepsakes": [], "justGoals": [], "coins": 0, "moment": "normal" if ok else ""}
 	result.emit(last_result)
 
 ## Whitelisted in-room moment for today's tasks (Kotlin ignores anything else).

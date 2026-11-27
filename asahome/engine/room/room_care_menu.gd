@@ -6,8 +6,13 @@ class_name RoomCareMenu
 extends CanvasLayer
 
 const AUTO_CLOSE_S := 7.0
-const T_VI := {"later": "Lát nữa", "missing": "Cần thêm đồ", "close": "Đóng", "mins": "%d phút", "hours": "%d giờ %d phút"}
-const T_EN := {"later": "Later", "missing": "Needs furniture", "close": "Close", "mins": "%d min", "hours": "%dh %dm"}
+## Review r2: rounded, friendly times ("khoảng 1 tiếng nữa") and a 3+2 grid beside Asa.
+const T_VI := {"later": "Lát nữa", "missing": "Cần thêm đồ", "close": "Đóng", "mins": "khoảng %d phút nữa", "hour": "khoảng 1 tiếng nữa",
+	"hours": "khoảng %d tiếng nữa", "soon": "sắp xong rồi"}
+const T_EN := {"later": "Later", "missing": "Needs furniture", "close": "Close", "mins": "about %d min", "hour": "about an hour",
+	"hours": "about %d hours", "soon": "almost ready"}
+const COLUMNS := 3
+const DIM_ALPHA := 0.8
 ## Review fix: say what is missing, so the user knows what to place (the generic text stays as fallback).
 const NEED_VI := {"tea": "Chưa pha được lúc này", "cook": "Cần bếp hoặc kệ bếp", "teddy": "Cần gấu bông", "read": "Cần kệ sách", "sit": "Cần ghế hoặc sofa"}
 const NEED_EN := {"tea": "Not right now", "cook": "Needs a stove or counter", "teddy": "Needs a teddy", "read": "Needs a bookshelf", "sit": "Needs a chair or sofa"}
@@ -16,7 +21,7 @@ const ICONS := {"tea": "tea", "cook": "heart", "teddy": "heart", "read": "book",
 var main
 var english := false
 var panel: PanelContainer
-var row: HFlowContainer
+var row: GridContainer
 var tail: Control
 var buttons := {}                  # kind -> Button
 var opened := 0
@@ -41,7 +46,9 @@ func _ready() -> void:
 	sb.content_margin_top = 10
 	sb.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", sb)
-	row = HFlowContainer.new()
+	row = GridContainer.new()
+	row.name = "CareGrid"
+	row.columns = COLUMNS
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	panel.add_child(row)
@@ -82,12 +89,19 @@ func close() -> void:
 	if tail != null:
 		tail.visible = false
 
-func _fmt_left(s: float) -> String:
-	var t: Dictionary = T_EN if english else T_VI
+static func fmt_left(s: float, en := false) -> String:
+	var t: Dictionary = T_EN if en else T_VI
+	if s <= 60.0:
+		return t["soon"]
 	var m := int(ceil(s / 60.0))
-	if m >= 60:
-		return t["hours"] % [m / 60, m % 60]
-	return t["mins"] % m
+	if m < 50:
+		# 5-minute steps under an hour (at least 5)
+		return t["mins"] % maxi(5, int(round(m / 5.0)) * 5)
+	var h := int(round(m / 60.0))
+	return t["hour"] if h <= 1 else t["hours"] % h
+
+func _fmt_left(s: float) -> String:
+	return fmt_left(s, english)
 
 func _build() -> void:
 	for c in row.get_children():
@@ -118,13 +132,16 @@ func _build() -> void:
 		var left := life.cooldown_left(kind) if life != null else 0.0
 		var block: String = ctl.care_block(kind) if ctl != null else "busy"
 		if block == "missing":
-			label += "\n" + str((NEED_EN if english else NEED_VI).get(kind, t["missing"]))
+			label = "🔒 " + label + "\n" + str((NEED_EN if english else NEED_VI).get(kind, t["missing"]))
 		elif left > 0.0:
-			label += "\n" + t["later"] + " · " + _fmt_left(left)
+			label = "⏳ " + label + "\n" + _fmt_left(left)
 		b.text = label
-		b.custom_minimum_size = Vector2(maxf(112.0, touch * 1.6), touch)
-		b.add_theme_font_size_override("font_size", 17)
-		b.add_theme_color_override("font_color", RoomHud.INK if block == "" and left <= 0.0 else Color(RoomHud.INK, 0.55))
+		b.custom_minimum_size = Vector2(maxf(ScreenLayout.w(128.0), touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
+		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
+		var ink := RoomHud.INK if block == "" and left <= 0.0 else Color(RoomHud.INK, DIM_ALPHA)
+		for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(fc, ink)
+		b.focus_mode = Control.FOCUS_NONE
 		for st in ["normal", "hover", "pressed"]:
 			var s2 := StyleBoxFlat.new()
 			s2.bg_color = Color(1, 0.9, 0.93) if block == "" and left <= 0.0 else Color(0.96, 0.94, 0.94)
@@ -139,7 +156,8 @@ func _build() -> void:
 		buttons[kind] = b
 
 ## A choice: missing furniture or cooldown answer kindly; otherwise Kotlin decides.
-func choose(kind: String) -> void:
+## `proposed`: Asa offered it herself (Kotlin lets it skip the cooldown, twice a day).
+func choose(kind: String, proposed := false) -> void:
 	chosen.append(kind)
 	var ctl = _ctl()
 	var life := _life()
@@ -149,11 +167,39 @@ func choose(kind: String) -> void:
 	if ctl.care_block(kind) == "missing":
 		ctl.say_pool("care_missing")
 		return
-	if life.cooldown_left(kind) > 0.0:
-		ctl.say_pool("care_wait")
+	if life.cooldown_left(kind) > 0.0 and not proposed:
+		suggest_other(kind)
 		return
 	_pending = kind
-	life.care(kind)
+	life.care(kind, proposed)
+
+## Review r2: on a cooldown Asa offers one she can do now (Kotlin's `suggest` wins when given).
+func ready_other(kind: String) -> String:
+	var ctl = _ctl()
+	var life := _life()
+	if life == null:
+		return ""
+	for r in life.care_rows():
+		var k := str(r.get("id", ""))
+		if k != kind and life.cooldown_left(k) <= 0.0 and (ctl == null or ctl.care_block(k) == ""):
+			return k
+	return ""
+
+var suggested: Array = []          # tests
+
+func suggest_other(kind: String, hint := "") -> void:
+	var ctl = _ctl()
+	if ctl == null:
+		return
+	var other := hint if hint != "" else ready_other(kind)
+	if other == "" or ctl.speech == null:
+		ctl.say_pool("care_wait")
+		return
+	suggested.append(other)
+	var t: Dictionary = RoomR2.T_EN if english else RoomR2.T_VI
+	ctl.speech.say(t["suggest"] % str((t["care_verb"] as Dictionary).get(other, other)), ctl.asa)
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("speech")
 
 ## HomeLife.result: play the pose when accepted, a kind line when not.
 func on_result(r: Dictionary) -> void:
@@ -166,6 +212,10 @@ func on_result(r: Dictionary) -> void:
 		return
 	if bool(r.get("accepted", false)):
 		ctl.do_care(kind)
+		if main.room_r2 != null:
+			main.room_r2.start_care(kind, r)
+	elif str(r.get("reason", "")) == "cooldown":
+		suggest_other(kind, str(r.get("suggest", "")))
 	else:
 		ctl.say_pool("care_wait")
 
@@ -180,25 +230,29 @@ func _process(delta: float) -> void:
 
 func _place() -> void:
 	var vs: Vector2 = main.layout.view if main != null and main.layout != null else Vector2(1280, 720)
-	# HFlow needs a width to flow into: one row of 5 on wide screens, 2 rows on narrow phones
-	var want := 0.0
-	for b in buttons.values():
-		want += b.get_combined_minimum_size().x + 8.0
-	row.custom_minimum_size.x = minf(want, vs.x - 64.0)
 	panel.reset_size()
 	var sz := panel.get_combined_minimum_size()
 	sz.x = minf(sz.x, vs.x - 32.0)
 	panel.size = sz
 	var head: Vector2 = main.room_companion.mood_anchor() if main.room_companion != null else Vector2(-1, -1)
 	var pos := Vector2((vs.x - sz.x) * 0.5, vs.y - sz.y - 140.0)
+	var beside := false
 	if head.x >= 0.0:
 		pos = Vector2(head.x - sz.x * 0.5, head.y - sz.y - 22.0)
+		# Review r2: beside Asa (right, else left) so she stays visible; above her as a fallback
+		var gap := ScreenLayout.dp(40.0)
+		if head.x + gap + sz.x <= vs.x - 16.0:
+			pos = Vector2(head.x + gap, head.y - sz.y * 0.35)
+			beside = true
+		elif head.x - gap - sz.x >= 16.0:
+			pos = Vector2(head.x - gap - sz.x, head.y - sz.y * 0.35)
+			beside = true
 	var top := 16.0
 	if main.room_hud != null:
 		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
 	panel.position = pos.floor()
-	tail.visible = head.x >= 0.0 and head.y > pos.y + sz.y
+	tail.visible = not beside and head.x >= 0.0 and head.y > pos.y + sz.y
 	tail.position = Vector2(clampf(head.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 2.0)
 	tail.queue_redraw()

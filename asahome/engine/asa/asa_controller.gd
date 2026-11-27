@@ -137,6 +137,9 @@ func _on_placement_tapped(placement_id: String, _tile: Vector2i, vp := Vector2.Z
 		_last_vp = vp
 	if edit_mode or paused:
 		return
+	if _r2_tap(_last_vp):
+		_swallow_tap = true
+		return
 	# Tapping the furniture Asa is already using still toggles her off it (contract).
 	# A hit on Asa otherwise is a speech bubble, not a new walk.
 	var posing_here := asa.mode == AsaCharacter.Mode.POSE and asa.interaction_placement() == placement_id
@@ -180,12 +183,25 @@ func _on_tile_tapped(t: Vector2i, vp: Vector2) -> void:
 		return
 	if edit_mode or paused:
 		return
+	if _r2_tap(vp):
+		return
 	if _asa_hit(vp):
 		_on_asa_tapped()
 		return
 	_idle_t = 0.0
 	_user_override_t = USER_OVERRIDE
 	asa.walk_to(t)
+
+## Review r2: the guest's sparkle gift and petting the guest win over walking (Asa still wins
+## over the guest when both are under the finger).
+func _r2_tap(vp: Vector2) -> bool:
+	if main == null or vp == Vector2.ZERO:
+		return false
+	if main.get("room_r2") != null and main.room_r2.gift_hits(vp):
+		return main.room_r2.open_gift()
+	if main.get("room_guests") != null and main.room_guests.hits(vp) and not _asa_hit(vp):
+		return main.pet_guest()
+	return false
 
 ## asa.command {command: WALK_TO|INTERACT|IDLE|SET_OUTFIT, target?, placementId?, outfit?}
 func handle_command(p: Dictionary) -> void:

@@ -242,6 +242,13 @@ const POOLS := {
 		["c_guest_bye_2", "Khách nhỏ về rồi, mình hơi tiếc.", "Our little guest left, I miss it already."],
 		["c_guest_bye_3", "Lần sau nhớ ghé chơi lâu hơn nha.", "Stay longer next time."],
 	],
+	# review r2: text only (no voice take yet)
+	"guest_pet": [
+		["c_guest_pet_1", "Bé thích được vuốt ve lắm đó.", "It loves being petted."],
+		["c_guest_pet_2", "Nhẹ tay thôi nha, bé đang vui kìa.", "Gently now, it looks so happy."],
+		["c_guest_pet_3", "Bé dụi vào tay bạn rồi kìa.", "It's nuzzling your hand."],
+		["c_guest_pet_4", "Hình như bé muốn ở lại lâu hơn.", "I think it wants to stay longer."],
+	],
 	"story": [
 		["c_story_1", "Chương mới nè, mình đọc cùng nhau nha.", "A new chapter, let's read it together."],
 		["c_story_2", "Không biết chuyện gì sẽ xảy ra tiếp nhỉ?", "I wonder what happens next."],

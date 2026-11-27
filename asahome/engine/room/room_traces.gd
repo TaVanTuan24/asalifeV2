@@ -61,7 +61,9 @@ func rebuild(hour := clock_hour) -> void:
 		var tr: Dictionary = traces[k]
 		var furn = room.placement_node(str(tr["placement"])) if room != null else null
 		# scene.load rebuilds every furniture node (old ones are only queued for deletion)
-		if not is_instance_valid(tr["node"]) or tr["node"].is_queued_for_deletion() or furn == null or furn != tr.get("furn"):
+		if not is_instance_valid(tr["node"]) or tr["node"].is_queued_for_deletion():
+			_drop(k)
+		elif str(tr["kind"]) != "paws" and (furn == null or furn != tr.get("furn")):
 			_drop(k)
 	if room == null:
 		return
@@ -117,6 +119,65 @@ func add_book_floor(n: FurnitureNode) -> void:
 	node.z_index = 13
 	node.z_as_relative = true
 	_register("book", n.placement_id, node, BOOK_TIME, _draw_book, n)
+
+## Review r2: a special care moment leaves a small trace (session only, code-drawn).
+func add_moment(kind: String) -> bool:
+	if room == null:
+		return false
+	match kind:
+		"tea", "cook":
+			for n in room.placement_nodes():
+				if n is FurnitureNode and str(n.furniture_id).begins_with("table_") and not str(n.furniture_id).begins_with("table_coffee"):
+					_put("cup", n, _surface_point(n, n.surface_height() + 2.0), CUP_TIME, _draw_cup)
+					return true
+		"read", "sit", "teddy":
+			var b := _first_of("READ")
+			if b != null:
+				add_book_floor(b)
+				return true
+	return false
+
+const PAW := Color(0.56, 0.38, 0.30, 0.72)
+const PAW_TIME := 3600.0
+
+## Review r2: "Lúc bạn vắng…": little paw prints from the door to [to_tile] (code-drawn).
+func add_paws(from_tile: Vector2i, to_tile: Vector2i) -> int:
+	if room == null or room.floor_decals == null:
+		return 0
+	if traces.has("paws:away"):
+		_drop("paws:away")
+	var node := Node2D.new()
+	node.name = "TracePaws"
+	room.floor_decals.add_child(node)
+	node.z_index = 12
+	node.z_as_relative = true
+	var pts: Array = []
+	var a := Vector2(from_tile) + Vector2(0.5, 0.5)
+	var b := Vector2(to_tile) + Vector2(0.5, 0.5)
+	var n := clampi(int(a.distance_to(b) * 2.0), 3, 14)
+	for i in n:
+		var u := float(i) / float(maxi(1, n - 1))
+		var side := 0.12 if i % 2 == 0 else -0.12
+		var dir := (b - a).normalized()
+		var g := a.lerp(b, u) + Vector2(-dir.y, dir.x) * side
+		pts.append(Iso.grid_to_local(g))
+	node.set_meta("pts", pts)
+	_register("paws", "away", node, PAW_TIME, _draw_paws, null)
+	return pts.size()
+
+func _draw_paws(n: Node2D) -> void:
+	for p in n.get_meta("pts", []):
+		var c: Vector2 = p
+		_ellipse_at(n, c, Vector2(6.0, 3.8), PAW)
+		for k in 3:
+			_ellipse_at(n, c + Vector2(-5.0 + k * 5.0, -6.0 + absf(k - 1) * 1.2), Vector2(2.0, 1.5), PAW)
+
+func _ellipse_at(n: Node2D, c: Vector2, r: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 12:
+		var a := TAU * i / 12.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	n.draw_colored_polygon(pts, col)
 
 func add_book_seat(n: FurnitureNode) -> void:
 	_put("book", n, _surface_point(n, 20.0, Vector2(0.2, 0.2)), BOOK_TIME, _draw_book)

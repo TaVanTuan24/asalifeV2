@@ -60,6 +60,8 @@ var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (proc
 var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers Asa
 var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
 var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
+var room_r2: RoomR2 = null              # review r2: checklist, care moments, proposals, gifts, away visits
+var _shop_seen := {}                   # review r2: shop.result operationIds already handled (resends)
 var coins := -1                      # read-only display value from the host (ADR-016)
 var _was_paused := false
 var _entry_marks := 0                # ASAHOME_ENTRY lines printed (first scene only)
@@ -136,6 +138,10 @@ func _ready() -> void:
 	room_companion.open_gift.connect(func(): send_event("event.ui", {"action": "OPEN_GIFT"}))
 	room_hud.gift_pressed.connect(func(): _open_companion("gift"))
 	room_hud.wish_pressed.connect(func(): _open_companion("wish"))
+	room_hud.care_pressed.connect(func(): open_care_menu(true))
+	room_hud.settings_pressed.connect(func(): _open_companion("settings"))
+	room_hud.tasks_pressed.connect(func(): if room_r2 != null: room_r2.open_checklist())
+	room_hud.toast_blocker = toast_blocked
 	room_hud.diary_pressed.connect(func(): _open_companion("diary"))
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
@@ -254,11 +260,23 @@ func _ready() -> void:
 	care_menu.name = "RoomCareMenu"
 	care_menu.setup(self)
 	add_child(care_menu)
+	room_r2 = RoomR2.new()
+	room_r2.name = "RoomR2"
+	room_r2.setup(self)
+	add_child(room_r2)
 	home_life.result.connect(care_menu.on_result)
 	home_life.result.connect(_on_life_result)
+	home_life.result.connect(room_r2.on_result)
 	home_life.changed.connect(func(l):
 		if room_companion != null:
-			room_companion.apply_life(l))
+			room_companion.apply_life(l)
+		if room_hud != null:
+			room_hud.set_life(l)
+			if room_companion != null:
+				room_hud.set_mood(room_companion.mood_today())
+		room_r2.on_life(l))
+	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
+	home_life.op_failed.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["op_failed"], 3.0))
 	if room_hud != null:
 		room_hud.on_flag_changed = func(k: String, v: bool): home_life.set_local("flags", k, "true" if v else "false")
 	entry_mark("asa")
@@ -291,6 +309,8 @@ func handle_message(env: Dictionary) -> void:
 			# for a full snapshot so nothing sent while it was gone is lost.
 			resyncs_on_reconnect += 1
 			client.send(BridgeProtocol.make("request.resync", {"reason": "reconnected", "dropped": int(p.get("dropped", 0))}))
+			if home_life != null:
+				home_life.resend_pending()   # review r2: same op ids, Kotlin replays instead of doing twice
 		"host.hello":
 			entry_mark("hello_received")
 			hello = p
@@ -323,6 +343,10 @@ func handle_message(env: Dictionary) -> void:
 				home_sfx.set_locale(loc)
 			room_hud.set_locale(loc)
 			room_shop.set_locale(loc)
+			if room_r2 != null:
+				room_r2.set_locale(loc)
+			if care_menu != null:
+				care_menu.english = loc.begins_with("en")
 			if room_companion != null:
 				room_companion.set_locale(loc)
 				room_companion.reduced_motion = reduced_motion
@@ -555,11 +579,44 @@ func _on_life_result(r: Dictionary) -> void:
 	if room_companion != null and room_companion.is_open():
 		room_companion._render()
 
-## Wave 2 care menu (called by AsaController after a tap).
-func open_care_menu() -> bool:
+## Wave 2 care menu (called by AsaController after a tap; the dock heart forces it open).
+func open_care_menu(force := false) -> bool:
 	if care_menu == null or (photo_mode != null and photo_mode.active):
 		return false
+	if force and room_companion != null and room_companion.mood_is_bubble():
+		room_companion.hide_mood_strip()
+	if room_r2 != null and room_r2.is_busy():
+		return false
 	return care_menu.open()
+
+## Review r2: toasts wait while a dialog, a menu or Asa's bubble is up.
+func toast_blocked() -> bool:
+	if room_companion != null and room_companion.is_open():
+		return true
+	if care_menu != null and care_menu.is_open():
+		return true
+	if room_r2 != null and room_r2.is_busy():
+		return true
+	if room_shop != null and room_shop.is_open():
+		return true
+	var ctl = asa_controller()
+	return ctl != null and ctl.speech != null and ctl.speech.is_showing()
+
+## Review r2: tap to pet the staying guest (hearts, a line, haptic; the guest task counts here).
+func pet_guest() -> bool:
+	if room_guests == null or not room_guests.pet():
+		return false
+	if room_juice != null:
+		room_juice.hearts(room_guests.head_point(), 7)
+	if home_sfx != null:
+		home_sfx.play("pop")
+	send_event("event.ui", {"action": "HAPTIC", "kind": "tap"})
+	if home_life != null:
+		home_life.pet_guest(str(room_guests.kind))
+	var ctl = asa_controller()
+	if ctl != null and not ctl.away and ctl.speech != null:
+		ctl.say_pool("guest_pet")
+	return true
 
 func apply_sets(sets: Array) -> void:
 	if room_garland == null:
@@ -644,8 +701,20 @@ func set_lifecycle(s: String) -> void:
 				client.send(BridgeProtocol.make("request.resync", {"reason": "resumed"}))
 			_was_paused = false
 		"LOW_MEMORY":
-			pass  # atlases are shared resources; nothing cached beyond them
+			release_memory()
 	lifecycle_changed.emit(s)
+
+## Review r2: on LOW_MEMORY keep only the current outfit's sheets and drop album textures.
+var memory_released := 0
+func release_memory() -> int:
+	var n := 0
+	var ctl = asa_controller()
+	if ctl != null and ctl.asa != null and ctl.asa.sprites != null:
+		n += ctl.asa.sprites.release_except(str(ctl.asa.outfit))
+	if room_companion != null and not room_companion.is_open():
+		n += room_companion.release_images()
+	memory_released += 1
+	return n
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -777,11 +846,23 @@ func request_place_furniture(furniture_id: String) -> void:
 func request_buy_furniture(furniture_id: String) -> void:
 	if furniture_id == "":
 		return
-	send_event("event.ui", {"action": "BUY_FURNITURE", "furnitureId": furniture_id, "quantity": 1, "operationId": uuid_v4()})
+	var p := {"action": "BUY_FURNITURE", "furnitureId": furniture_id, "quantity": 1, "operationId": uuid_v4()}
+	send_event("event.ui", p)
+	if home_life != null:
+		home_life.track_op(str(p["operationId"]), p)   # review r2: resent with the same id if the host drops
 
 func _on_shop_result(p: Dictionary) -> void:
 	if room_shop == null:
 		return
+	var op := str(p.get("operationId", ""))
+	if op != "":
+		if home_life != null:
+			home_life.ack_op(op)
+		if _shop_seen.has(op):
+			if p.has("coins"):
+				_take_coins(p)
+			return   # a resend's duplicate answer: no second toast / sound
+		_shop_seen[op] = true
 	if bool(p.get("accepted", false)):
 		room_shop.close()
 		if home_sfx != null:

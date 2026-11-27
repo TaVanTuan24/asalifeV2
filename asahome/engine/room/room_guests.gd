@@ -261,6 +261,7 @@ func step(delta: float) -> void:
 					on_arrived.call(kind, first)
 		"stay":
 			_t += delta
+			_pet_t = maxf(0.0, _pet_t - delta)
 			_hop = maxf(0.0, _hop - delta)
 			if kind == "rabbit" and _hop <= 0.0 and rng.randf() < delta * 0.5:
 				_hop = 0.4
@@ -284,8 +285,35 @@ func step(delta: float) -> void:
 func walking() -> bool:
 	return phase == "in" or phase == "out"
 
+## Review r2: tap to pet. True when a viewport point is on the guest that is staying.
+func hits(viewport_pos: Vector2) -> bool:
+	if phase != "stay" or kind == "" or not visible:
+		return false
+	var at: Vector2 = get_global_transform_with_canvas() * (pos + Vector2(0, -10.0 * SCALE))
+	var k: float = get_global_transform_with_canvas().get_scale().x
+	return at.distance_to(viewport_pos) <= 30.0 * SCALE * k + ScreenLayout.dp(8.0)
+
+var pets := 0
+var _pet_t := 0.0
+
+## A little happy bounce when petted (and it stays a bit longer).
+func pet() -> bool:
+	if phase != "stay":
+		return false
+	pets += 1
+	_pet_t = 0.35
+	_stay += 6.0
+	queue_redraw()
+	return true
+
+func head_point() -> Vector2:
+	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE))
+
 # ---------------------------------------------------------------- remembered on device
 
+## Review r2: the engine no longer writes guests.json. `seen` lives in memory, seeded from Kotlin
+## (life.guests via HomeLife) and mirrored with LOCAL_SET; an old file is read once, pushed by
+## HomeLife and then deleted (drop_legacy()).
 func _load_seen() -> void:
 	seen = {}
 	if not FileAccess.file_exists(seen_path):
@@ -295,6 +323,19 @@ func _load_seen() -> void:
 		for k in ALBUM_KINDS:
 			if d.has(k):
 				seen[k] = str(d[k])
+
+func has_legacy() -> bool:
+	return FileAccess.file_exists(seen_path)
+
+func drop_legacy() -> void:
+	if FileAccess.file_exists(seen_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(seen_path))
+
+## Seen dates from Kotlin (host is authoritative for the album row).
+func take_host(host: Dictionary) -> void:
+	for k in host:
+		if str(k) in ALBUM_KINDS and not seen.has(k):
+			seen[k] = str(host[k])
 
 func reload_seen() -> void:
 	_load_seen()
@@ -316,10 +357,7 @@ func _mark_seen(k: String) -> void:
 	save_seen()
 
 func save_seen() -> void:
-	var f := FileAccess.open(seen_path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(seen))
-		f.close()
+	pass   # review r2: memory only; Kotlin keeps the record (on_seen -> LOCAL_SET guests)
 
 # ---------------------------------------------------------------- drawing
 

@@ -1,0 +1,830 @@
+## Review round 2 (t283u): the daily loop and the "moments" layer, all code-drawn (no new art).
+##   checklist   "Việc nhỏ x/3 · ước y/1" chip -> today's tasks + the no-coin wish, "Làm ngay"
+##   micro       a 3-5 s touch moment before a care outcome: hold to pour tea, tap in rhythm to
+##               stir, pick 1 of 3 books (teddy / sit go straight to the outcome)
+##   outcomes    Kotlin rolls normal / special / secret; special = rare line + room trace,
+##               secret = a diary page unlocks
+##   proposals   once or twice a session Asa offers a care moment (accepting skips the cooldown)
+##   gifts       a guest's milestone gift sparkles on the rug until tapped
+##   away        "Lúc bạn vắng…" message + paw prints for visits computed by Kotlin offline
+##   return      "Hôm nay Asa đã…" card once a day
+## Kotlin stays authoritative: everything here only shows `life` and asks with event.ui.
+class_name RoomR2
+extends CanvasLayer
+
+const MICRO_MAX_S := 5.0
+const MICRO_MIN_S := 3.0
+const POUR_S := 1.6
+const BEAT_S := 0.6
+const BEAT_WINDOW := 0.2
+const STIR_HITS := 4
+const PROPOSE_FIRST_S := 45.0
+const PROPOSE_GAP_S := 150.0
+const PROPOSE_SHOW_S := 10.0
+const MICRO_KINDS := ["tea", "cook", "read"]
+const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "close": "Đóng", "reward": "+%d xu",
+	"wish_row": "Điều ước nhỏ: %s", "wish_free": "không cần xu",
+	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
+	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
+	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
+	"yes": "Được nè", "later": "Để sau", "propose": "Mình %s cùng nhau nhé?",
+	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
+	"gift": "%s để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
+	"op_failed": "Chưa gửi được, thử lại sau nha",
+	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim"},
+	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
+const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "close": "Close", "reward": "+%d coins",
+	"wish_row": "Little wish: %s", "wish_free": "no coins needed",
+	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
+	"books": ["Fairy tales", "A plant book", "Evening poems"],
+	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
+	"yes": "Sure", "later": "Later", "propose": "Shall we %s together?",
+	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
+	"gift": "%s left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
+	"op_failed": "Couldn't send that, try again later",
+	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird"},
+	"care_verb": {"tea": "make tea", "cook": "cook something", "teddy": "hug the teddy", "read": "read", "sit": "sit together"}}
+
+var main
+var english := false
+var dimmer: ColorRect
+var checklist: PanelContainer
+var list_box: VBoxContainer
+var micro: PanelContainer
+var micro_box: VBoxContainer
+var gauge: Control
+var proposal: PanelContainer
+var gift_node: Node2D
+# micro state
+var micro_kind := ""
+var micro_t := 0.0
+var micro_progress := 0.0
+var micro_hits := 0
+var micro_holding := false
+var micro_choice := -1
+var micro_result := {}
+var _beat_t := 0.0
+var _beat_flash := 0.0
+# proposals
+var proposals_made := 0
+var proposal_kind := ""
+var _propose_t := 0.0
+var _proposal_left := 0.0
+# once-per-session flags
+var away_shown := false
+var return_shown := false
+var _away_wait := -1.0
+var _return_wait := -1.0
+# tests / previews
+var outcomes: Array = []           # [kind, moment]
+var routes: Array = []             # actions routed from the checklist
+var haptics := 0
+var gift_opened: Array = []
+
+func _t() -> Dictionary:
+	return T_EN if english else T_VI
+
+func setup(p_main) -> void:
+	main = p_main
+
+func set_locale(loc: String) -> void:
+	english = loc.begins_with("en")
+
+func _ready() -> void:
+	layer = 18
+	dimmer = ColorRect.new()
+	dimmer.name = "R2Dimmer"
+	dimmer.color = Color(0.22, 0.12, 0.22, 0.28)
+	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+	dimmer.visible = false
+	dimmer.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			close_checklist())
+	add_child(dimmer)
+	checklist = _panel("Checklist")
+	list_box = VBoxContainer.new()
+	list_box.add_theme_constant_override("separation", 8)
+	checklist.add_child(list_box)
+	micro = _panel("Micro")
+	micro_box = VBoxContainer.new()
+	micro_box.add_theme_constant_override("separation", 8)
+	micro_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	micro.add_child(micro_box)
+	proposal = _panel("Proposal")
+
+func _panel(nm: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = nm
+	p.visible = false
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.97, 0.95, 0.98)
+	sb.set_corner_radius_all(24)
+	sb.border_color = Color(0.9, 0.65, 0.74, 0.9)
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	sb.shadow_color = Color(0.3, 0.15, 0.3, 0.18)
+	sb.shadow_size = 8
+	p.add_theme_stylebox_override("panel", sb)
+	add_child(p)
+	return p
+
+func _label(px: int, text := "") -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", ScreenLayout.font(px))
+	l.add_theme_color_override("font_color", RoomHud.INK)
+	return l
+
+func _button(text: String, w := 0.0, on := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(52))
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(19))
+	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(k, RoomHud.INK if on else Color(RoomHud.INK, 0.75))
+	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.75))
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 0.86, 0.9) if on and st != "disabled" else Color(0.95, 0.93, 0.94)
+		if st == "pressed":
+			sb.bg_color = Color(0.96, 0.76, 0.84)
+		sb.set_corner_radius_all(20)
+		sb.border_color = Color(0.9, 0.62, 0.72)
+		sb.set_border_width_all(2)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(func():
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("click"))
+	return b
+
+func _view() -> Vector2:
+	if main != null and main.layout != null:
+		return main.layout.view
+	return get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
+
+func _ctl():
+	return main.asa_controller() if main != null and main.has_method("asa_controller") else null
+
+func _life() -> Dictionary:
+	return main.home_life.life if main != null and main.home_life != null else {}
+
+func is_busy() -> bool:
+	return (checklist != null and checklist.visible) or (micro != null and micro.visible) or (proposal != null and proposal.visible)
+
+func haptic() -> void:
+	haptics += 1
+	if main != null and (main.home_sfx == null or main.home_sfx.enabled):
+		main.send_event("event.ui", {"action": "HAPTIC", "kind": "done"})
+
+# ---------------------------------------------------------------- checklist
+
+func open_checklist() -> void:
+	if main != null and main.room_companion != null and main.room_companion.is_open():
+		main.room_companion.close()
+	if main != null and main.care_menu != null:
+		main.care_menu.close()
+	_build_checklist()
+	dimmer.visible = true
+	checklist.visible = true
+	_place_center(checklist)
+	if main != null and main.has_method("hide_asa_speech"):
+		main.hide_asa_speech()
+
+func close_checklist() -> void:
+	checklist.visible = false
+	dimmer.visible = false
+
+func is_checklist_open() -> bool:
+	return checklist != null and checklist.visible
+
+func _build_checklist() -> void:
+	for c in list_box.get_children():
+		list_box.remove_child(c)
+		c.queue_free()
+	var t := _t()
+	var title := _label(26, t["list_title"])
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	list_box.add_child(title)
+	var l := _life()
+	var tasks: Array = l.get("tasks", [])
+	if tasks.is_empty() and main != null and main.room_companion != null:
+		tasks = main.room_companion.presence.get("tasks", [])
+	for tk in tasks:
+		if typeof(tk) != TYPE_DICTIONARY:
+			continue
+		var done := bool(tk.get("done", false))
+		list_box.add_child(_row("Task_" + str(tk.get("id", "")), ("✓ " if done else "○ ") + str(tk.get("nameEn" if english else "name", "")),
+			t["reward"] % int(tk.get("reward", 0)), done, str(tk.get("action", "none"))))
+	var w: Dictionary = l.get("wish", {})
+	if not w.is_empty():
+		list_box.add_child(HSeparator.new())
+		var done := bool(w.get("done", false))
+		list_box.add_child(_row("Wish", ("✓ " if done else "♡ ") + t["wish_row"] % str(w.get("nameEn" if english else "name", "")),
+			t["wish_free"], done, str(w.get("action", "none"))))
+	var close := _button(t["close"], 150.0)
+	close.name = "Close"
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(close_checklist)
+	list_box.add_child(close)
+
+func _row(nm: String, text: String, right: String, done: bool, action: String) -> HBoxContainer:
+	var t := _t()
+	var r := HBoxContainer.new()
+	r.name = nm
+	r.add_theme_constant_override("separation", 12)
+	var l := _label(19, text)
+	l.custom_minimum_size.x = ScreenLayout.w(330)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if done:
+		l.add_theme_color_override("font_color", Color(0.36, 0.56, 0.42))
+	r.add_child(l)
+	var rl := _label(16, right)
+	rl.add_theme_color_override("font_color", Color(0.7, 0.5, 0.15) if not done else Color(0.36, 0.56, 0.42))
+	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(rl)
+	var b := _button(t["done"] if done else t["do_now"], 130.0, not done)
+	b.name = "Do"
+	b.disabled = done or action == "none"
+	b.pressed.connect(route.bind(action))
+	r.add_child(b)
+	return r
+
+## "Làm ngay": go straight to the thing that completes the task.
+func route(action: String) -> void:
+	routes.append(action)
+	close_checklist()
+	var ctl = _ctl()
+	var t := _t()
+	if action.begins_with("care_"):
+		if main.care_menu != null:
+			main.care_menu.choose(action.substr(5))
+		return
+	match action:
+		"talk":
+			if ctl != null:
+				ctl._on_asa_tapped()
+		"arrange":
+			if main.editor != null and not main.editor.session.enabled:
+				main.editor.toggle_edit()
+		"photo":
+			main.enter_photo_mode()
+		"water":
+			if ctl == null or not ctl.go_water():
+				main.room_hud.toast(t["no_plant"])
+		"pet":
+			var g = main.room_guests
+			if g != null and g.phase == "stay":
+				main.pet_guest()
+			else:
+				var hint := ""
+				for lu in _life().get("lures", []):
+					if str(lu.get("kind", "")) == "cat":
+						hint = str(lu.get("textEn" if english else "text", ""))
+				main.room_hud.toast(t["no_guest"] % hint, 3.2)
+		"story":
+			main._open_companion("story")
+
+func _place_center(p: Control) -> void:
+	var vs := _view()
+	p.reset_size()
+	var sz := p.get_combined_minimum_size()
+	p.size = sz
+	p.position = ((vs - sz) * 0.5).floor().max(Vector2(16, 16))
+
+# ---------------------------------------------------------------- task completion juice
+
+## Called with every life.update result (after RoomCareMenu.on_result).
+func on_result(r: Dictionary) -> void:
+	if not (r.get("justTasks", []) as Array).is_empty():
+		haptic()
+		if main != null and main.room_hud != null and main.room_hud.tasks_chip != null:
+			var chip: Button = main.room_hud.tasks_chip
+			if main.room_juice != null and chip.visible:
+				main.room_juice.hearts(chip.get_global_rect().get_center(), 6)
+				if main.room_hud.jar_chip != null and int(r.get("coins", 0)) > 0:
+					main.room_juice.coins(chip.get_global_rect().get_center(), main.room_hud.jar_chip.get_global_rect().get_center(), 6)
+	var gift: Dictionary = r.get("gift", {})
+	if not gift.is_empty() and bool(gift.get("opened", false)):
+		_on_gift_opened(gift)
+	if is_checklist_open():
+		_build_checklist()
+		_place_center(checklist)
+
+# ---------------------------------------------------------------- care micro-interactions
+
+## Accepted care [kind]: a short touch moment, then the outcome Kotlin rolled.
+func start_care(kind: String, r: Dictionary) -> void:
+	micro_result = r
+	if not kind in MICRO_KINDS or (main != null and main.reduced_motion):
+		_finish_outcome(kind, r)
+		return
+	micro_kind = kind
+	micro_t = 0.0
+	micro_progress = 0.0
+	micro_hits = 0
+	micro_choice = -1
+	micro_holding = false
+	_beat_t = 0.0
+	_build_micro()
+	micro.visible = true
+	_place_micro()
+
+func micro_active() -> bool:
+	return micro != null and micro.visible
+
+func _build_micro() -> void:
+	for c in micro_box.get_children():
+		micro_box.remove_child(c)
+		c.queue_free()
+	var t := _t()
+	var title := _label(20, t[{"tea": "pour", "cook": "stir", "read": "pick"}[micro_kind]])
+	title.name = "MicroTitle"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	micro_box.add_child(title)
+	if micro_kind == "read":
+		var row := HBoxContainer.new()
+		row.name = "Books"
+		row.add_theme_constant_override("separation", 10)
+		var tints := [Color(0.98, 0.72, 0.78), Color(0.7, 0.86, 0.72), Color(0.72, 0.78, 0.96)]
+		for i in 3:
+			var b := _button(str(t["books"][i]), 150.0)
+			b.name = "Book_%d" % i
+			var ic := HudIcon.make("book", 30)
+			ic.modulate = tints[i]
+			b.icon = null
+			b.add_child(ic)
+			b.custom_minimum_size.y = ScreenLayout.touch(96)
+			for st in ["normal", "hover", "pressed", "disabled"]:
+				var sbx: StyleBoxFlat = (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate()
+				sbx.content_margin_top = 44
+				sbx.content_margin_bottom = 8
+				b.add_theme_stylebox_override(st, sbx)
+			b.resized.connect(func(): ic.position = Vector2((b.size.x - ic.size.x) * 0.5, 6))
+			b.pressed.connect(pick_book.bind(i))
+			row.add_child(b)
+		micro_box.add_child(row)
+		return
+	gauge = Control.new()
+	gauge.name = "Gauge"
+	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(124), ScreenLayout.touch(124))
+	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
+	gauge.draw.connect(_draw_gauge)
+	gauge.gui_input.connect(_on_gauge_input)
+	micro_box.add_child(gauge)
+
+func _on_gauge_input(ev: InputEvent) -> void:
+	var down := false
+	var up := false
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		down = ev.pressed
+		up = not ev.pressed
+	elif ev is InputEventScreenTouch:
+		down = ev.pressed
+		up = not ev.pressed
+	if micro_kind == "tea":
+		if down:
+			hold(true)
+		elif up:
+			hold(false)
+	elif micro_kind == "cook" and down:
+		stir_tap()
+
+## Tea: hold to pour (POUR_S of holding fills the cup).
+func hold(on: bool) -> void:
+	micro_holding = on
+
+## Cook: a tap close to the beat counts.
+func stir_tap() -> bool:
+	var phase := fmod(_beat_t, BEAT_S)
+	var near := minf(phase, BEAT_S - phase) <= BEAT_WINDOW
+	if near:
+		micro_hits += 1
+		_beat_flash = 0.25
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("pop")
+	if gauge != null:
+		gauge.queue_redraw()
+	return near
+
+## Read: one of three books.
+func pick_book(i: int) -> void:
+	micro_choice = i
+	micro_progress = 1.0
+
+func _draw_gauge() -> void:
+	var c := gauge.size * 0.5
+	var r := minf(c.x, c.y) - 6.0
+	gauge.draw_circle(c, r, Color(1, 0.93, 0.95))
+	gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 3.0, true)
+	if micro_kind == "tea":
+		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.72, 0.46, 0.26), 8.0, true)
+		# cup (code-drawn)
+		var cup := Rect2(c + Vector2(-r * 0.32, -r * 0.1), Vector2(r * 0.64, r * 0.5))
+		gauge.draw_rect(cup, Color(1, 1, 1))
+		gauge.draw_rect(Rect2(cup.position + Vector2(0, cup.size.y * (1.0 - micro_progress)), Vector2(cup.size.x, cup.size.y * micro_progress)), Color(0.78, 0.52, 0.3))
+		gauge.draw_arc(cup.position + Vector2(cup.size.x + 4.0, cup.size.y * 0.4), r * 0.14, -PI / 2.0, PI / 2.0, 12, Color(1, 1, 1), 3.0)
+	else:
+		var beat := 1.0 - fmod(_beat_t, BEAT_S) / BEAT_S
+		gauge.draw_circle(c, r * (0.35 + 0.35 * beat), Color(0.98, 0.72, 0.8, 0.5 + 0.3 * beat))
+		if _beat_flash > 0.0:
+			gauge.draw_arc(c, r - 4.0, 0, TAU, 48, Color(1, 0.84, 0.4, _beat_flash * 4.0), 6.0, true)
+		for i in STIR_HITS:
+			var a := -PI / 2.0 + TAU * float(i) / float(STIR_HITS)
+			gauge.draw_circle(c + Vector2.from_angle(a) * (r - 12.0), 5.0, Color(0.93, 0.48, 0.62) if i < micro_hits else Color(0.85, 0.82, 0.85))
+
+func tick_micro(delta: float) -> void:
+	if not micro_active():
+		return
+	micro_t += delta
+	_beat_t += delta
+	_beat_flash = maxf(0.0, _beat_flash - delta)
+	if micro_kind == "tea" and micro_holding:
+		micro_progress = minf(1.0, micro_progress + delta / POUR_S)
+	elif micro_kind == "cook":
+		micro_progress = float(micro_hits) / float(STIR_HITS)
+	if gauge != null:
+		gauge.queue_redraw()
+	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind == "read" else MICRO_MIN_S)
+	if complete or micro_t >= MICRO_MAX_S:
+		finish_micro()
+	else:
+		_place_micro()
+
+func finish_micro() -> void:
+	if not micro_active():
+		return
+	micro.visible = false
+	var k := micro_kind
+	micro_kind = ""
+	_finish_outcome(k, micro_result)
+
+func _finish_outcome(kind: String, r: Dictionary) -> void:
+	var moment := str(r.get("moment", "normal"))
+	outcomes.append([kind, moment])
+	var ctl = _ctl()
+	var t := _t()
+	haptic()
+	match moment:
+		"special":
+			var line := str(r.get("line", ""))
+			if ctl != null and ctl.speech != null and line != "":
+				ctl.speech.say(line, ctl.asa)
+			if main.room_traces != null:
+				main.room_traces.add_moment(kind)
+			_sparkle_asa()
+			main.room_hud.toast(t["special"], 3.0)
+		"secret":
+			var title := str(r.get("page", ""))
+			for pg in _life().get("pages", []):
+				if str(pg.get("id", "")) == str(r.get("page", "")):
+					title = str(pg.get("title", title))
+			_sparkle_asa()
+			if ctl != null and ctl.emote != null:
+				ctl.emote.pop("sparkle")
+			main.room_hud.toast(t["secret"] % title, 3.6)
+
+func _sparkle_asa() -> void:
+	var ctl = _ctl()
+	if main.room_juice == null or ctl == null or ctl.asa == null:
+		return
+	var at: Vector2 = ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
+	main.room_juice.hearts(at, 8)
+
+func _place_micro() -> void:
+	var vs := _view()
+	micro.reset_size()
+	var sz := micro.get_combined_minimum_size()
+	micro.size = sz
+	var ctl = _ctl()
+	var pos := Vector2((vs.x - sz.x) * 0.5, vs.y - sz.y - 120.0)
+	if ctl != null and ctl.asa != null and ctl.asa.is_visible_in_tree():
+		# beside Asa (right, else left), level with her chest, so she and the room stay visible
+		var xf: Transform2D = ctl.asa.get_global_transform_with_canvas()
+		var head: Vector2 = xf * ctl.asa.head_point()
+		var feet: Vector2 = xf * Vector2.ZERO
+		var gap := ScreenLayout.dp(60.0)
+		var mid_y := (head.y + feet.y) * 0.5 - sz.y * 0.5
+		if feet.x + gap + sz.x <= vs.x - 16.0:
+			pos = Vector2(feet.x + gap, mid_y)
+		elif feet.x - gap - sz.x >= 16.0:
+			pos = Vector2(feet.x - gap - sz.x, mid_y)
+		else:
+			pos = Vector2(feet.x - sz.x * 0.5, feet.y + 16.0)
+	var top := 16.0
+	if main != null and main.room_hud != null:
+		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
+	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
+	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	micro.position = pos.floor()
+
+# ---------------------------------------------------------------- proposals
+
+func _can_propose() -> bool:
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or ctl.away or ctl.edit_mode or ctl.paused or not ctl._greeted:
+		return false
+	if ctl.asa.mode == AsaCharacter.Mode.WALK or ctl.walk_phase != "":
+		return false
+	if is_busy() or (main.care_menu != null and main.care_menu.is_open()):
+		return false
+	if main.room_companion != null and (main.room_companion.is_open() or main.room_companion.mood_strip.visible):
+		return false
+	if main.photo_mode != null and main.photo_mode.active:
+		return false
+	if main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
+		return false
+	return true
+
+## Which care Asa offers: one she can do now, preferring one that is waiting on a cooldown
+## (the offer skips it), else any ready one.
+func pick_proposal() -> String:
+	var ctl = _ctl()
+	var hl = main.home_life
+	if ctl == null or hl == null:
+		return ""
+	var waiting: Array = []
+	var ready: Array = []
+	for r in hl.care_rows():
+		var k := str(r.get("id", ""))
+		if ctl.care_block(k) != "":
+			continue
+		if hl.cooldown_left(k) > 0.0:
+			waiting.append(k)
+		else:
+			ready.append(k)
+	if not waiting.is_empty():
+		return waiting[proposals_made % waiting.size()]
+	if not ready.is_empty():
+		return ready[proposals_made % ready.size()]
+	return ""
+
+func tick_proposals(delta: float) -> void:
+	if proposal.visible:
+		_proposal_left -= delta
+		_place_proposal()
+		if _proposal_left <= 0.0:
+			decline_proposal()
+		return
+	if main == null or main.home_life == null:
+		return
+	if proposals_made >= mini(2, main.home_life.proposals_left()):
+		return
+	if not _can_propose():
+		return
+	_propose_t += delta
+	var need := PROPOSE_FIRST_S if proposals_made == 0 else PROPOSE_GAP_S
+	if _propose_t >= need:
+		propose()
+
+func propose(kind := "") -> bool:
+	if kind == "":
+		kind = pick_proposal()
+	if kind == "":
+		_propose_t = 0.0
+		return false
+	proposal_kind = kind
+	proposals_made += 1
+	_propose_t = 0.0
+	_proposal_left = PROPOSE_SHOW_S
+	for c in proposal.get_children():
+		proposal.remove_child(c)
+		c.queue_free()
+	var t := _t()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	proposal.add_child(col)
+	var q := _label(19, t["propose"] % str((t["care_verb"] as Dictionary).get(kind, kind)))
+	q.name = "Question"
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(q)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	var yes := _button(t["yes"], 120.0)
+	yes.name = "Yes"
+	yes.pressed.connect(accept_proposal)
+	var no := _button(t["later"], 120.0, false)
+	no.name = "Later"
+	no.pressed.connect(decline_proposal)
+	row.add_child(yes)
+	row.add_child(no)
+	col.add_child(row)
+	proposal.visible = true
+	var ctl = _ctl()
+	if ctl != null:
+		ctl.voice_only("care_menu")
+		if ctl.speech != null:
+			ctl.speech.clear()
+	_place_proposal()
+	return true
+
+func accept_proposal() -> void:
+	var k := proposal_kind
+	proposal.visible = false
+	proposal_kind = ""
+	if k != "" and main.care_menu != null:
+		main.care_menu.choose(k, true)
+
+func decline_proposal() -> void:
+	proposal.visible = false
+	proposal_kind = ""
+
+func _place_proposal() -> void:
+	var vs := _view()
+	proposal.reset_size()
+	var sz := proposal.get_combined_minimum_size()
+	proposal.size = sz
+	var head: Vector2 = main.room_companion.mood_anchor() if main.room_companion != null else Vector2(-1, -1)
+	var pos := Vector2((vs.x - sz.x) * 0.5, vs.y - sz.y - 140.0)
+	if head.x >= 0.0:
+		pos = Vector2(head.x - sz.x * 0.5, head.y - sz.y - 22.0)
+	var top := 16.0
+	if main.room_hud != null:
+		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
+	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
+	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	proposal.position = pos.floor()
+
+# ---------------------------------------------------------------- guest gifts on the rug
+
+func rug_node() -> Node2D:
+	if main == null or main.room == null:
+		return null
+	for n in main.room.placement_nodes():
+		if n is FurnitureNode and str(n.furniture_id).begins_with("rug_") and str(n.furniture_id) != "rug_doormat":
+			return n
+	return null
+
+## Shows (or hides) the sparkle gift for the first unopened guest gift.
+func sync_gift() -> void:
+	var gifts: Array = main.home_life.gifts() if main != null and main.home_life != null else []
+	if gifts.is_empty():
+		if gift_node != null and is_instance_valid(gift_node):
+			gift_node.queue_free()
+		gift_node = null
+		return
+	var g: Dictionary = gifts[0]
+	if gift_node == null or not is_instance_valid(gift_node):
+		gift_node = Node2D.new()
+		gift_node.name = "GuestGift"
+		gift_node.z_index = 20      # above the rug, under Asa and the furniture
+		gift_node.z_as_relative = true
+		gift_node.draw.connect(_draw_gift)
+		var parent: Node = main.room.floor_decals if main.room.floor_decals != null else main.room
+		parent.add_child(gift_node)
+	gift_node.set_meta("gift", g)
+	var rug := rug_node()
+	if rug != null:
+		# the rug's front-left quarter, so Asa standing in the middle never hides it
+		gift_node.position = Iso.grid_to_local(Vector2(rug.tile_rect.position) + Vector2(rug.tile_rect.size) * Vector2(0.2, 0.8))
+	else:
+		var d: Array = main.room.door_tiles()
+		var tile: Vector2i = d[0] + Vector2i(1, 1) if not d.is_empty() else Vector2i(2, 2)
+		gift_node.position = Iso.tile_center(tile)
+	gift_node.queue_redraw()
+
+func gift_hits(vp: Vector2) -> bool:
+	if gift_node == null or not is_instance_valid(gift_node) or not gift_node.is_visible_in_tree():
+		return false
+	var at: Vector2 = gift_node.get_global_transform_with_canvas() * Vector2(0, -14)
+	var k: float = gift_node.get_global_transform_with_canvas().get_scale().x
+	return at.distance_to(vp) <= 30.0 * k + ScreenLayout.dp(10.0)
+
+func open_gift() -> bool:
+	if gift_node == null or not is_instance_valid(gift_node):
+		return false
+	var g: Dictionary = gift_node.get_meta("gift", {})
+	if g.is_empty():
+		return false
+	main.home_life.open_guest_gift(str(g.get("kind", "")), int(g.get("milestone", 0)))
+	return true
+
+func _on_gift_opened(g: Dictionary) -> void:
+	gift_opened.append(g)
+	var t := _t()
+	var from := Vector2(400, 300)
+	if gift_node != null and is_instance_valid(gift_node):
+		from = gift_node.get_global_transform_with_canvas() * Vector2(0, -14)
+	if main.room_juice != null and main.room_hud != null and main.room_hud.jar_chip != null:
+		main.room_juice.coins(from, main.room_hud.jar_chip.get_global_rect().get_center(), 8)
+	var who := str((t["guests"] as Dictionary).get(str(g.get("kind", "")), ""))
+	main.room_hud.toast(t["gift"] % [who.capitalize() if not english else who, int(g.get("coins", 0))], 3.0)
+	haptic()
+
+func _draw_gift() -> void:
+	var tt := float(Time.get_ticks_msec()) / 1000.0
+	var n := gift_node
+	n.draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.35))
+	n.draw_circle(Vector2.ZERO, 16.0, Color(0, 0, 0, 0.14))
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var bob := sin(tt * 3.0) * 2.0
+	var box := Rect2(Vector2(-12, -22 + bob), Vector2(24, 20))
+	n.draw_rect(box, Color(0.98, 0.72, 0.8))
+	n.draw_rect(Rect2(box.position + Vector2(-2, -5), Vector2(28, 7)), Color(0.95, 0.56, 0.68))
+	n.draw_rect(Rect2(Vector2(-2, box.position.y - 5), Vector2(4, 25)), Color(1, 0.92, 0.6))
+	n.draw_circle(Vector2(-4, box.position.y - 7), 4.0, Color(1, 0.92, 0.6))
+	n.draw_circle(Vector2(4, box.position.y - 7), 4.0, Color(1, 0.92, 0.6))
+	for i in 4:
+		var a := tt * 1.6 + TAU * float(i) / 4.0
+		var p := Vector2(cos(a) * 22.0, -16.0 + sin(a) * 10.0)
+		var s := 3.0 + 2.0 * absf(sin(tt * 4.0 + i))
+		var pts := PackedVector2Array()
+		for j in 8:
+			var aa := TAU * j / 8.0
+			pts.append(p + Vector2.from_angle(aa) * (s if j % 2 == 0 else s * 0.35))
+		n.draw_colored_polygon(pts, Color(1, 0.88, 0.45, 0.9))
+
+# ---------------------------------------------------------------- away visits + return card
+
+## On every life snapshot: queue the away message and the return card once per session.
+func on_life(l: Dictionary) -> void:
+	sync_gift()
+	if not away_shown and not (l.get("away", []) as Array).is_empty() and _away_wait < 0.0:
+		_away_wait = 2.5
+	if not return_shown and _return_wait < 0.0 and main != null and main.room_companion != null:
+		var c: Dictionary = main.room_companion.return_card_today()
+		var seen: bool = main.room_hud != null and main.room_hud.flag("return_" + str(c.get("date", "")))
+		if not (c.get("items", []) as Array).is_empty() and not seen:
+			_return_wait = 1.5
+
+func away_text(kinds: Array) -> String:
+	var t := _t()
+	var names: Array = []
+	for k in kinds:
+		var nm := str((t["guests"] as Dictionary).get(k, k))
+		if not nm in names:
+			names.append(nm)
+	return t["away"] % (t["and"] as String).join(names)
+
+func show_away() -> bool:
+	var kinds: Array = []
+	for a in main.home_life.away():
+		kinds.append(str(a.get("kind", "")))
+	if kinds.is_empty():
+		return false
+	away_shown = true
+	_away_wait = -1.0
+	var msg := away_text(kinds)
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and not ctl.away:
+		ctl.speech.say(msg, ctl.asa)
+		if main.home_sfx != null:
+			main.home_sfx.play("speech")
+	else:
+		main.room_hud.toast(msg, 3.6)
+	# paw prints from the door to the rug (or the middle of the room)
+	if main.room_traces != null and main.room != null:
+		var d: Array = main.room.door_tiles()
+		var from: Vector2i = d[0] if not d.is_empty() else Vector2i(0, 0)
+		var rug := rug_node()
+		var to: Vector2i = rug.tile_rect.get_center() if rug != null else Vector2i(main.room.size.x / 2, main.room.size.y / 2)
+		main.room_traces.add_paws(from, to)
+	main.home_life.away_seen()
+	return true
+
+func show_return_card() -> bool:
+	if main.room_companion == null:
+		return false
+	var c: Dictionary = main.room_companion.return_card_today()
+	if (c.get("items", []) as Array).is_empty():
+		return false
+	return_shown = true
+	_return_wait = -1.0
+	main.room_companion.open_card("return")
+	if main.room_hud != null:
+		main.room_hud.set_flag("return_" + str(c.get("date", "")))
+	return true
+
+func _tick_once(delta: float) -> void:
+	var ctl = _ctl()
+	var free: bool = ctl != null and ctl._greeted and not is_busy() and not (main.room_companion != null and main.room_companion.is_open()) \
+		and not (main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible)
+	if _return_wait >= 0.0 and free:
+		_return_wait -= delta
+		if _return_wait < 0.0:
+			show_return_card()
+			return
+	if _away_wait >= 0.0 and free and ctl.speech != null and not ctl.speech.is_showing():
+		_away_wait -= delta
+		if _away_wait < 0.0:
+			show_away()
+
+func _process(delta: float) -> void:
+	if main == null or (("paused" in main) and main.paused):
+		return
+	tick_micro(delta)
+	tick_proposals(delta)
+	_tick_once(delta)
+	if gift_node != null and is_instance_valid(gift_node):
+		gift_node.queue_redraw()
