@@ -1036,3 +1036,4 @@ shared io.github.tavantuan24.asalife.feature.quest.QuestsViewModelTest|goalSaveF
 app io.github.tavantuan24.asalife.PersonalGoalUiTest|failedGoalSave_keepsEditorTextAndRetry
 app io.github.tavantuan24.asalife.PersonalGoalUiTest|heldGoalSave_doesNotCloseReplacementDraft
 app io.github.tavantuan24.asalife.PersonalGoalUiTest|recreation_duringFailedGoalSave_keepsDraft
+app io.github.tavantuan24.asalife.PersonalGoalUiTest|processDeath_newViewModelSave_closesRestoredEditor

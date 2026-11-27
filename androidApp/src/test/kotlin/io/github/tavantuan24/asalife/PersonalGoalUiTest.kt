@@ -173,6 +173,32 @@ class PersonalGoalUiTest {
         assertEquals(1, saved.size)
     }
 
+    @Test
+    fun processDeath_newViewModelSave_closesRestoredEditor() {
+        val save = mutableStateOf<GoalSave?>(null)
+        var requests = 0
+        val onSave: (String) -> Unit = { text -> save.value = GoalSave(++requests, text, GoalSaveStatus.SAVED) }
+        showGoal({ save.value }, onSave)
+        // Two earlier saves in this process: the screen has handled request 2.
+        repeat(2) { i ->
+            composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+            composeRule.onNodeWithTag("goal_input").performTextReplacement("Mục tiêu $i")
+            composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText("Đặt mục tiêu").performClick()
+        composeRule.onNodeWithTag("goal_input").performTextReplacement("Đọc 10 trang")
+        // Process death: the saved editor comes back, the new view model has no save and counts from 1.
+        save.value = null
+        requests = 0
+        composeRule.activityRule.scenario.recreate()
+        showGoal({ save.value }, onSave)
+        composeRule.onNodeWithTag("goal_input").assertTextContains("Đọc 10 trang")
+        composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
+    }
+
     private fun showGoal(save: () -> GoalSave?, onSave: (String) -> Unit) {
         composeRule.activity.setContent {
             AsaV2Theme {

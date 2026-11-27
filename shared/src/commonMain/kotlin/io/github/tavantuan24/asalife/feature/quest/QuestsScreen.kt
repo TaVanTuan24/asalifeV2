@@ -105,6 +105,8 @@ private fun QuestContent(
     var goalHandled by rememberSaveable { mutableStateOf(state.goalSave?.request ?: 0) }
     val goalSave = state.goalSave
     LaunchedEffect(goalSave) {
+        // A new view model (after process death) counts requests from 1 again; nothing older survives it.
+        if (goalSave != null && goalSave.request < goalHandled) goalHandled = 0
         if (goalSave == null || goalSave.request <= goalHandled) return@LaunchedEffect
         if (goalSave.status == GoalSaveStatus.SAVED && editingGoal == goalSave.text) {
             goalHandled = goalSave.request
