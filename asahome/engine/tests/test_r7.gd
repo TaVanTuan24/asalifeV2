@@ -54,8 +54,10 @@ func run(t) -> void:
 	var main = await _boot(t)
 	await _shy(t, main)
 	await _xmas_art(t, main)
+	await _tet_art(t, main)
 	await _tech(t, main)
 	await _game_ux(t, main)
+	await _onboarding(t, main)
 	main.queue_free()
 	await t.process_frame
 	await _scan(t)
@@ -200,7 +202,7 @@ func _xmas_art(t, main) -> void:
 	t.check(df.place_star() and df.tree_node.star_on and not df.tree_node.star_waiting, "xmas art: the star goes on the tree")
 	var sent: Array = tr.received.slice(n0).filter(func(m): return "xmas_star_2026" in m)
 	t.check(sent.size() == 1, "xmas art: the star is kept (LOCAL_SET flags)")
-	t.check(df.star_point().distance_to(df.tree_at + Vector2(0.5, -82)) < 1.0, "xmas art: the star sits on the tree tip")
+	t.check(df.star_point().distance_to(df.tree_at + Vector2(0.5, -84)) < 1.0, "xmas art: the star sits on the tree tip")
 	# fallback: no art -> the code-drawn tree and lights, the garland back
 	df.use_art = false
 	df.relayout()
@@ -309,3 +311,113 @@ func _scan(t) -> void:
 		main.queue_free()
 		await t.process_frame
 	ScreenLayout.forced_cpd = 0.0
+
+# ---------------------------------------------------------------- UX 10: step-by-step onboarding
+func _onboarding(t, main) -> void:
+	var hud: RoomHud = main.room_hud
+	var cf := ConfigFile.new()
+	cf.load("user://asahome_vc22.cfg")
+	cf.set_value("tips", "done", false)
+	cf.set_value("flags", "tip_guest", false)
+	cf.save("user://asahome_vc22.cfg")
+	hud.set_flag("tip_guest", false)
+	main.room_guests.leave() if main.room_guests.kind != "" else null
+	hud.tips_shown.clear()
+	hud.maybe_show_tips()
+	await t.process_frame
+	t.check(hud.tip_panel.visible and hud.tip_key == "tip1" and hud.tip_target.has_area() and hud.tip_target == main.focus_rects()[0], "onboarding: step 1 rings Asa")
+	hud._on_tip_got()
+	await t.process_frame
+	t.check(hud.tip_key == "tip_care" and hud.tip_target == hud.btn_care.get_global_rect() and hud.tip_arrow().size() == 2, "onboarding: step 2 points at Care with an arrow")
+	t.check(hud.tip_highlight != null and hud.tip_highlight.visible and hud.tip_highlight.mouse_filter == Control.MOUSE_FILTER_IGNORE, "onboarding: the highlight never eats taps")
+	hud._on_tip_got()
+	await t.process_frame
+	t.check(hud.tip_key == "tip_tasks" and hud.tip_target == hud.tasks_chip.get_global_rect(), "onboarding: step 3 points at the 'Việc nhỏ' chip")
+	hud._on_tip_got()
+	await t.process_frame
+	t.check(hud.tip_key == "tip2" and not hud.tips_shown.has("tip_guest"), "onboarding: no guest in -> its step waits")
+	hud._on_tip_got()
+	await t.process_frame
+	t.check(hud.tip_key == "tip3" and hud.tip_target == hud.btn_shop.get_global_rect(), "onboarding: the shop step")
+	hud._on_tip_got()
+	await t.process_frame
+	t.check(not hud.tip_panel.visible and hud.tips_done() and not hud.tip_highlight.visible, "onboarding: done after the last step")
+	var g = main.room_guests
+	g.arrive("cat")
+	g.pos = g._to
+	g.phase = "sit" if g.phase == "idle" else g.phase
+	await t.process_frame
+	t.check(hud.maybe_guest_tip() and hud.tip_key == "tip_guest" and hud.tip_target.has_area(), "onboarding: the first guest gets its ringed tip")
+	hud._on_tip_got()
+	t.check(not hud.tip_panel.visible and not hud.maybe_guest_tip(), "onboarding: the guest tip shows once")
+	g.leave()
+
+# ---------------------------------------------------------------- Tet sprites
+func _tet_art(t, main) -> void:
+	var art := RoomTetArt.get_art()
+	t.check(art.ok, "tet art: lanterns (round, cylinder; R / L) and the mai vase load")
+	var spec = JSON.parse_string(FileAccess.get_file_as_string("res://assets/seasonal/tet/tet_items.json"))
+	var items: Dictionary = spec.get("items", {}) if typeof(spec) == TYPE_DICTIONARY else {}
+	var all_ok := true
+	for k in RoomTetArt.ANCHORS:
+		var parts: PackedStringArray = str(k).split("_")
+		var it: Dictionary = items.get("tet_lantern_%s_wall_%s.png" % [parts[0], parts[1]], {})
+		if it.is_empty() or Vector2(it["anchor"][0], it["anchor"][1]) != RoomTetArt.ANCHORS[k] or float(it.get("hangHeightPx", 0)) != RoomTetArt.HANG_PX:
+			all_ok = false
+		if art.tex[k].get_size() != (RoomTetArt.ROUND_SIZE if parts[0] == "round" else RoomTetArt.CYL_SIZE):
+			all_ok = false
+	var mv: Dictionary = items.get("tet_mai_vase.png", {})
+	t.check(all_ok and Vector2(mv["anchor"][0], mv["anchor"][1]) == RoomTetArt.VASE_ANCHOR and art.vase.get_size() == RoomTetArt.VASE_SIZE, "tet art: sizes / anchors / 160 px hang match tet_items.json")
+	# the hang point: mid-tile along the wall, 160 px above the floor there
+	var ln := RoomTetArt.LanternNode.new()
+	var hang_ok := true
+	for k in RoomTetArt.ANCHORS:
+		ln.key = k
+		var hp := ln.hang_point()
+		var floor_y := absf(hp.x) * 0.5   # the wall's floor line drops 1 px per 2 px along it
+		if absf(absf(hp.x) - 32.0) > 0.6 or absf((floor_y - hp.y) - 160.0) > 1.1:
+			hang_ok = false
+	ln.free()
+	t.check(hang_ok, "tet art: every lantern hangs mid-tile, 160 px up the wall")
+	var df: RoomDecorF = main.room_decor_f
+	df.apply_life({"event": {"decor": "tet"}, "keepsakes": []})
+	t.check(df.tet_mode and df.vase_node != null and df.vase_node.get_parent() == main.room.entities and not main.room.get("_blocked").has(df.vase_cell), "tet art: the mai vase stands on a free floor cell in Entities")
+	t.check(not df.lantern_cells.is_empty() and df.lantern_nodes.size() == df.lantern_cells.size() and df.lantern_nodes[0].get_parent() == main.room.wall_items, "tet art: %d lanterns on WallItems" % df.lantern_cells.size())
+	var bad := {}
+	for n in main.room.placement_nodes():
+		if n is FurnitureNode and n.layer == "WALL" and RoomTetArt.avoid_piece(n.furniture_id):
+			for x in range(n.tile_rect.position.x, n.tile_rect.end.x):
+				for y in range(n.tile_rect.position.y, n.tile_rect.end.y):
+					bad["%s:%d,%d" % ["R" if (n.rotation_q & 1) == 0 else "L", x, y]] = n.furniture_id
+	var hit: Array = []
+	var kinds := {}
+	for lc in df.lantern_cells:
+		var key := "%s:%d,%d" % [lc[0], lc[1].x, lc[1].y]
+		if bad.has(key):
+			hit.append(bad[key])
+		kinds[str(lc[2]).get_slice("_", 0)] = true
+	t.check(not bad.is_empty() and hit.is_empty(), "tet art: never on the clock / window / curtain cells (%s)" % str(hit))
+	t.check(kinds.has("round") and kinds.has("cyl"), "tet art: round and cylinder lanterns alternate")
+	# never on a Christmas-light cell
+	df.light_segments = df.xmas_segments()
+	df.sprite_mode = true
+	df._layout_tet()
+	var xc := RoomDecorF.segment_cells(df.light_segments)
+	t.check(df.lantern_cells.all(func(lc): return not xc.has("%s:%d,%d" % [lc[0], lc[1].x, lc[1].y])), "tet art: never on a Christmas-light cell")
+	df.light_segments = []
+	df.sprite_mode = false
+	df.relayout()
+	var vase_top: Vector2 = Iso.tile_top(df.vase_cell)
+	t.check(df.vase_node.position == vase_top and RoomTetArt.FLOOR_LIFT == 2.0 and RoomXmasArt.FLOOR_LIFT == 2.0, "tet art: +2 px floor contact on the vase and the tree")
+	var lt = df.lantern_nodes[0]
+	lt.reduced_motion = false
+	lt._process(0.5)
+	var s1: float = lt.sway()
+	lt.reduced_motion = true
+	t.check(absf(s1) > 0.0 and lt.sway() == 0.0, "tet art: lanterns sway, still with reduced motion")
+	df.use_art = false
+	df.relayout()
+	t.check(not df.tet_mode and df.vase_node == null and df.lantern_nodes.is_empty() and df.decor_points().size() >= 3, "tet art: code-drawn lanterns kept as the fallback")
+	df.use_art = true
+	df.apply_life({"event": {}, "keepsakes": []})
+	t.check(not df.tet_mode and df.vase_node == null, "tet art: gone after Tet")

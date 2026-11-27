@@ -15,8 +15,11 @@ const LIGHTS_ANCHOR_R := Vector2(3, 165)
 const LIGHTS_ANCHOR_L := Vector2(131, 165)
 const HOOK_PX := 162.0
 const STAR_BOX := Rect2(31, 4, 19, 18)
+## +2 px floor contact: floor sprites sit 2 px higher than P(pos) - anchor.
+const FLOOR_LIFT := 2.0
 ## The 7 ornaments on the layer (connected components of its alpha), top to bottom: the daily
-## chain reveals them in this order by drawing only that ornament's box of the layer.
+## chain reveals them in this order by drawing only that ornament's box of the shared layer
+## (separate xmas_ornament_01..07 layers are coming; until then each is clipped by region).
 const ORNAMENT_BOXES := [Rect2(37, 35, 7, 10), Rect2(28, 50, 7, 10), Rect2(47, 54, 7, 10), Rect2(20, 71, 7, 10),
 	Rect2(41, 72, 7, 10), Rect2(55, 90, 7, 10), Rect2(30, 92, 7, 10)]
 ## Bulb centres on the R string (the L string is its mirror: x -> 134 - x).
@@ -51,7 +54,9 @@ func _load() -> void:
 	ok = tree_bare != null and ornaments != null and star != null and lights_r != null and lights_l != null
 
 static func _tex(file: String) -> Texture2D:
-	var path := DIR + file
+	return _tex_at(DIR + file)
+
+static func _tex_at(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		var r = load(path)
 		if r is Texture2D:
@@ -85,7 +90,7 @@ class TreeNode extends Node2D:
 	func _draw() -> void:
 		if art == null or not art.ok:
 			return
-		var o := -RoomXmasArt.TREE_ANCHOR
+		var o := -RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT)
 		if ornaments_shown >= RoomXmasArt.ORNAMENT_BOXES.size() and art.tree_decorated != null:
 			draw_texture(art.tree_decorated, o)
 		else:
@@ -105,7 +110,7 @@ class TreeNode extends Node2D:
 
 	## Node-local centre of the star once it is on the tree / while it waits beside it.
 	static func top_star_point() -> Vector2:
-		return -RoomXmasArt.TREE_ANCHOR + RoomXmasArt.STAR_BOX.get_center()
+		return -RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT) + RoomXmasArt.STAR_BOX.get_center()
 
 	static func waiting_star_point() -> Vector2:
 		return top_star_point() + Vector2(30, 14)

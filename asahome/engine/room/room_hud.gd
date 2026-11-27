@@ -33,6 +33,8 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"tip1": "Chạm vào Asa để trò chuyện với cô ấy.",
 	"tip2": "Bấm Sắp xếp (góc phải) để dọn và đặt đồ.",
 	"tip3": "Cửa hàng dùng xu AsaLife, không mua trong ứng dụng.",
+	"tip_care": "Bấm Chăm sóc để pha trà, ôm gấu hay đọc sách cùng Asa.", "tip_tasks": "Chip Việc nhỏ là việc hôm nay, xong thì nhận xu.",
+	"tip_guest": "Có bạn nhỏ ghé chơi! Chạm vào bạn ấy để chào và cho ăn.",
 	"more": "Khác…", "less": "Thu gọn",
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
 	"guest_photo": "Có khách nhỏ ghé chơi. Chụp ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
@@ -48,6 +50,8 @@ const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tas
 	"tip1": "Tap Asa to hear from her.",
 	"tip2": "Use Arrange (right corner) to move and place furniture.",
 	"tip3": "The shop spends your AsaLife coins, no in-app purchases.",
+	"tip_care": "Tap Care to make tea, hug the teddy or read with Asa.", "tip_tasks": "The Tasks chip shows today's little jobs; finish them for coins.",
+	"tip_guest": "A little friend is visiting! Tap them to say hi and give a treat.",
 	"more": "Other…", "less": "Less",
 	"camera_hint": "Double-tap to see the whole room, double-tap again to get close to Asa.",
 	"guest_photo": "A little guest is in the room. Take a photo!", "keepsake_new": "New keepsake: %s",
@@ -317,6 +321,7 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- building blocks
 
+const CHIP_BG := Color(1, 0.97, 0.95, 0.92)   # round G UX 12: one chip style (status + Việc nhỏ)
 func _panel_box(c: Color, radius: int, margin: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = c
@@ -338,7 +343,7 @@ func _build_status_bar() -> void:
 	status_bar = PanelContainer.new()
 	status_bar.name = "StatusBar"
 	status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status_bar.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.97, 0.95, 0.92), 22, 8))
+	status_bar.add_theme_stylebox_override("panel", _panel_box(CHIP_BG, 22, 8))
 	root.add_child(status_bar)
 	var hb := HBoxContainer.new()
 	hb.name = "StatusRow"
@@ -372,10 +377,11 @@ func _build_tasks_chip() -> void:
 	tasks_chip.add_theme_color_override("font_color", INK)
 	tasks_chip.add_theme_color_override("font_hover_color", INK)
 	tasks_chip.add_theme_color_override("font_pressed_color", INK)
+	# round G UX 12: the same chip style as the status chip (cream, lavender border, radius 22)
 	for st in ["normal", "hover", "pressed"]:
-		var sb := _panel_box(Color(1, 0.95, 0.97, 0.94) if st != "pressed" else Color(1, 0.86, 0.9), 22, 8)
-		sb.border_color = Color(0.93, 0.55, 0.7, 0.8)
+		var sb := _panel_box(CHIP_BG if st != "pressed" else CHIP_BG.darkened(0.08), 22, 8)
 		tasks_chip.add_theme_stylebox_override(st, sb)
+	tasks_chip.custom_minimum_size.y = ScreenLayout.touch(48)
 	var ic := HudIcon.make("star", 26)
 	ic.name = "Icon"
 	tasks_chip.add_child(ic)
@@ -546,6 +552,7 @@ func _process(delta: float) -> void:
 	_tick_toast(delta)
 	_tick_coins(delta)
 	_tick_pointer(delta)
+	_tick_tip(delta)
 	if dock_expanded and not _edit_mode and not _style_open and not (tip_panel != null and tip_panel.visible):
 		_dock_idle_t += delta
 		if _dock_idle_t >= DOCK_COLLAPSE_S and not more_open:
@@ -1666,17 +1673,129 @@ func maybe_show_tips() -> void:
 	_tip_i = 0
 	_show_tip()
 
+## Round G UX 10: step-by-step tips, each pointing at what it explains with a ring and an arrow:
+## Asa, Care, the 'Việc nhỏ' chip, the first guest (skipped when none is in; shown once when the
+## first guest arrives), Arrange, the shop. A step whose target is hidden is skipped.
+const TIP_STEPS := ["tip1", "tip_care", "tip_tasks", "tip_guest", "tip2", "tip3"]
+var tip_key := ""
+var tip_target := Rect2()          # tests: the highlighted rect now (viewport)
+var tip_highlight: Control
+var tips_shown: Array = []         # tests: the steps shown, in order
+var _tip_pulse := 0.0
+
+func tip_target_for(key: String) -> Rect2:
+	var p := get_parent()
+	match key:
+		"tip1":
+			if p != null and p.has_method("focus_rects"):
+				var fr: Array = p.focus_rects()
+				return fr[0] if not fr.is_empty() else Rect2()
+		"tip_care":
+			return btn_care.get_global_rect() if btn_care != null and btn_care.is_visible_in_tree() else Rect2()
+		"tip_tasks":
+			return tasks_chip.get_global_rect() if tasks_chip != null and tasks_chip.is_visible_in_tree() else Rect2()
+		"tip_guest":
+			if p != null and p.get("room_guests") != null and p.room_guests.has_method("screen_rect"):
+				return p.room_guests.screen_rect()
+		"tip2":
+			if arrange_button != null and is_instance_valid(arrange_button) and arrange_button.is_visible_in_tree():
+				return arrange_button.get_global_rect()
+		"tip3":
+			return btn_shop.get_global_rect() if btn_shop != null and btn_shop.is_visible_in_tree() else Rect2()
+	return Rect2()
+
 func _show_tip() -> void:
-	var keys := ["tip1", "tip2", "tip3"]
-	if _tip_i >= keys.size():
+	while _tip_i < TIP_STEPS.size() and TIP_STEPS[_tip_i] in ["tip_tasks", "tip_guest"] and not tip_target_for(TIP_STEPS[_tip_i]).has_area():
+		_tip_i += 1
+	if _tip_i >= TIP_STEPS.size():
 		_finish_tips()
 		return
-	tip_label.text = _texts[keys[_tip_i]]
+	_open_tip(TIP_STEPS[_tip_i])
+
+func _open_tip(key: String) -> void:
+	tip_key = key
+	tips_shown.append(key)
+	tip_label.text = _texts[key]
 	if tip_got != null:
 		tip_got.text = _texts["got_it"]
 	tip_panel.visible = true
+	if key == "tip_guest":
+		set_flag("tip_guest", true)
+	_ensure_tip_highlight()
+	_tick_tip(0.0)
 	if sfx != null:
 		sfx.play("tip")
+
+## The first guest's tip, once, when it arrives after the first-run tips.
+func maybe_guest_tip() -> bool:
+	if not tips_done() or flag("tip_guest") or tip_panel.visible or not tip_target_for("tip_guest").has_area():
+		return false
+	_tip_i = TIP_STEPS.size()   # a single step: Got it closes it
+	_open_tip("tip_guest")
+	return true
+
+func _ensure_tip_highlight() -> void:
+	if tip_highlight != null:
+		return
+	tip_highlight = Control.new()
+	tip_highlight.name = "TipHighlight"
+	tip_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_highlight.draw.connect(_draw_tip_highlight)
+	root.add_child(tip_highlight)
+	root.move_child(tip_panel, -1)
+
+func _tick_tip(delta: float) -> void:
+	if tip_highlight == null:
+		return
+	tip_highlight.visible = tip_panel != null and tip_panel.visible
+	if not tip_highlight.visible:
+		tip_target = Rect2()
+		return
+	_tip_pulse += delta
+	tip_target = tip_target_for(tip_key)
+	tip_highlight.position = Vector2.ZERO
+	tip_highlight.size = root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	tip_highlight.queue_redraw()
+
+## The arrow starts on the tip panel's edge closest to the target and ends on the ring.
+func tip_arrow() -> PackedVector2Array:
+	if not tip_target.has_area() or tip_panel == null:
+		return PackedVector2Array()
+	var pr := tip_panel.get_global_rect()
+	var c := tip_target.get_center()
+	var from := Vector2(clampf(c.x, pr.position.x + 16.0, pr.end.x - 16.0), clampf(c.y, pr.position.y, pr.end.y))
+	if pr.has_point(c):
+		return PackedVector2Array()
+	var ring := tip_target.grow(ScreenLayout.dp(8.0))
+	var to := Vector2(clampf(from.x, ring.position.x, ring.end.x), clampf(from.y, ring.position.y, ring.end.y))
+	if to.distance_to(from) < 8.0:
+		return PackedVector2Array()
+	return PackedVector2Array([from, to])
+
+func _draw_tip_highlight() -> void:
+	if not tip_target.has_area():
+		return
+	var pink := Color(0.93, 0.42, 0.58)
+	var pulse := 0.0 if reduced_motion else (0.5 + 0.5 * sin(_tip_pulse * 4.0)) * ScreenLayout.dp(4.0)
+	var ring := tip_target.grow(ScreenLayout.dp(8.0) + pulse)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.0)
+	sb.draw_center = false
+	sb.border_color = pink
+	sb.set_border_width_all(int(maxf(3.0, ScreenLayout.dp(3.0))))
+	sb.set_corner_radius_all(int(ScreenLayout.dp(16.0)))
+	sb.shadow_color = Color(1, 1, 1, 0.55)
+	sb.shadow_size = int(ScreenLayout.dp(4.0))
+	tip_highlight.draw_style_box(sb, ring)
+	var a := tip_arrow()
+	if a.size() == 2:
+		var w := maxf(3.0, ScreenLayout.dp(3.0))
+		tip_highlight.draw_line(a[0], a[1], Color(1, 1, 1, 0.9), w + 3.0, true)
+		tip_highlight.draw_line(a[0], a[1], pink, w, true)
+		var d: Vector2 = (a[1] - a[0]).normalized()
+		var n := Vector2(-d.y, d.x)
+		var h := ScreenLayout.dp(12.0)
+		tip_highlight.draw_colored_polygon(PackedVector2Array([a[1], a[1] - d * h + n * h * 0.6, a[1] - d * h - n * h * 0.6]), pink)
 
 func _on_tip_got() -> void:
 	_click()
@@ -1685,6 +1804,9 @@ func _on_tip_got() -> void:
 
 func _finish_tips() -> void:
 	tip_panel.visible = false
+	tip_key = ""
+	if tip_highlight != null:
+		tip_highlight.visible = false
 	var cf := ConfigFile.new()
 	cf.load("user://asahome_vc22.cfg")
 	cf.set_value("tips", "done", true)

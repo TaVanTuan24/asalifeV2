@@ -271,7 +271,7 @@ func _ready() -> void:
 		asa_ctl.speech.blocker = quiet_mode
 		asa_ctl.speech.top_limit = speech_top
 		asa_ctl.speech.zoomed_out = func() -> bool: return camera != null and not camera.companion and camera.zoom.x <= camera.fit_zoom * 1.15
-		asa_ctl.speech.avoid = func() -> Array: return room_hud.occupied_rects(false) + modal_rects() if room_hud != null else []
+		asa_ctl.speech.avoid = func() -> Array: return room_hud.occupied_rects(false) + modal_rects() + pin_rects() if room_hud != null else []
 		asa_ctl.speech.subject = func() -> Rect2:
 			var f := focus_rects()
 			return f[0] if not f.is_empty() else Rect2()
@@ -743,6 +743,8 @@ func _on_visitor_landed() -> void:
 ## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
 ## visit ever is photographed for the album's guest row (on device only).
 func _on_guest_arrived(kind: String, first: bool) -> void:
+	if room_hud != null:
+		room_hud.maybe_guest_tip.call_deferred()   # round G UX 10: the first guest's tip, once
 	if room_companion != null:
 		room_companion.queue_guest_photo(kind, room_guests) if first else null
 	if room == null or room.asa_layer == null:
@@ -864,6 +866,22 @@ func modal_rects() -> Array:
 	return out
 
 ## Round F UX: world overlays for HUD placement (bubble, emote badge, saving sign).
+## Round G UX 12: in-room pins the speech bubble keeps off: the saving sign, the guest's action bar
+## and the waiting Christmas star.
+func pin_rects() -> Array:
+	var out: Array = []
+	if room_r2 != null and room_r2.has_method("saving_sign_rect"):
+		var s: Rect2 = room_r2.saving_sign_rect()
+		if s.has_area():
+			out.append(s)
+	if room_round_f != null and room_round_f.guest_bar_up():
+		out.append(room_round_f.guest_bar.get_global_rect())
+	if room_decor_f != null and room_decor_f.can_place_star():
+		var sp: Vector2 = room_decor_f.get_global_transform_with_canvas() * room_decor_f.waiting_star_point()
+		var r := ScreenLayout.dp(24.0)
+		out.append(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0))
+	return out
+
 func world_rects() -> Array:
 	var out: Array = []
 	var ctl = asa_controller()

@@ -1,0 +1,178 @@
+{
+ "group": "tet",
+ "status": "PREVIEW_ONLY_PENDING_APPROVAL",
+ "projection": "manifest.json projection (tile 128x64, wallHeightPx 176)",
+ "hangChoice": "WALL (the engine has no ceiling layer): each lantern hangs from a hook on the wall face; L and R files, like the Christmas lights",
+ "items": {
+  "tet_lantern_round_wall_R.png": {
+   "kind": "wall_lantern",
+   "nameVi": "Đèn lồng tròn đỏ, chóp/đáy vàng, tua vàng",
+   "layer": "WALL",
+   "wallSide": "R",
+   "rotation": 0,
+   "wallFace": "right iso wall face: y==0 wall, screen NE (rotation 0)",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    41,
+    86
+   ],
+   "anchor": [
+    -12,
+    145
+   ],
+   "hangPoint": [
+    20.0,
+    1
+   ],
+   "hangHeightPx": 160,
+   "hangAlongWallPx": 32,
+   "lowestPixelAboveFloorPx": 76,
+   "anchorMeaning": "wall attach = floor-level top vertex of the origin tile (like painting_sakura / lamp_wall); sprite drawn at P(pos) - anchor. Hang point (top of the cord loop) sits on the wall 160 px above the floor, at the middle of the tile (32 px along the wall).",
+   "note": "hangs straight down from a wall hook; the front-view lantern is round/symmetric so R and L have identical pixels, only the anchor differs",
+   "md5": "c39fd04de69a7922d9987153dfa7e4d8"
+  },
+  "tet_lantern_round_wall_L.png": {
+   "kind": "wall_lantern",
+   "nameVi": "Đèn lồng tròn đỏ, chóp/đáy vàng, tua vàng",
+   "layer": "WALL",
+   "wallSide": "L",
+   "rotation": 1,
+   "wallFace": "left iso wall face: x==0 wall, screen NW (rotation 1)",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    41,
+    86
+   ],
+   "anchor": [
+    52,
+    145
+   ],
+   "hangPoint": [
+    20.0,
+    1
+   ],
+   "hangHeightPx": 160,
+   "hangAlongWallPx": 32,
+   "lowestPixelAboveFloorPx": 76,
+   "anchorMeaning": "wall attach = floor-level top vertex of the origin tile (like painting_sakura / lamp_wall); sprite drawn at P(pos) - anchor. Hang point (top of the cord loop) sits on the wall 160 px above the floor, at the middle of the tile (32 px along the wall).",
+   "note": "hangs straight down from a wall hook; the front-view lantern is round/symmetric so R and L have identical pixels, only the anchor differs",
+   "md5": "c39fd04de69a7922d9987153dfa7e4d8"
+  },
+  "tet_lantern_cyl_wall_R.png": {
+   "kind": "wall_lantern",
+   "nameVi": "Đèn lồng ống (trụ) đỏ, 2 viền vàng, tua vàng",
+   "layer": "WALL",
+   "wallSide": "R",
+   "rotation": 0,
+   "wallFace": "right iso wall face: y==0 wall, screen NE (rotation 0)",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    24,
+    98
+   ],
+   "anchor": [
+    -20,
+    145
+   ],
+   "hangPoint": [
+    11.5,
+    1
+   ],
+   "hangHeightPx": 160,
+   "hangAlongWallPx": 32,
+   "lowestPixelAboveFloorPx": 64,
+   "anchorMeaning": "wall attach = floor-level top vertex of the origin tile (like painting_sakura / lamp_wall); sprite drawn at P(pos) - anchor. Hang point (top of the cord loop) sits on the wall 160 px above the floor, at the middle of the tile (32 px along the wall).",
+   "note": "hangs straight down from a wall hook; the front-view lantern is round/symmetric so R and L have identical pixels, only the anchor differs",
+   "md5": "f8b8f22761838dfad9c55f4dfddb38db"
+  },
+  "tet_lantern_cyl_wall_L.png": {
+   "kind": "wall_lantern",
+   "nameVi": "Đèn lồng ống (trụ) đỏ, 2 viền vàng, tua vàng",
+   "layer": "WALL",
+   "wallSide": "L",
+   "rotation": 1,
+   "wallFace": "left iso wall face: x==0 wall, screen NW (rotation 1)",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    24,
+    98
+   ],
+   "anchor": [
+    44,
+    145
+   ],
+   "hangPoint": [
+    11.5,
+    1
+   ],
+   "hangHeightPx": 160,
+   "hangAlongWallPx": 32,
+   "lowestPixelAboveFloorPx": 64,
+   "anchorMeaning": "wall attach = floor-level top vertex of the origin tile (like painting_sakura / lamp_wall); sprite drawn at P(pos) - anchor. Hang point (top of the cord loop) sits on the wall 160 px above the floor, at the middle of the tile (32 px along the wall).",
+   "note": "hangs straight down from a wall hook; the front-view lantern is round/symmetric so R and L have identical pixels, only the anchor differs",
+   "md5": "f8b8f22761838dfad9c55f4dfddb38db"
+  },
+  "tet_mai_vase.png": {
+   "kind": "plant",
+   "nameVi": "Cành mai vàng trong bình gốm",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    85,
+    138
+   ],
+   "anchor": [
+    45,
+    71
+   ],
+   "floorContact": [
+    45,
+    137
+   ],
+   "anchorMeaning": "plant_potted convention: sprite drawn at P(pos) - anchor, vase bottom 66 px below the tile top vertex (plant_potted 124-58); one frame for all rotations",
+   "categorySuggestion": "PLANT",
+   "negativeSpaceKept": [
+    {
+     "px": 50,
+     "center": [
+      50,
+      26
+     ],
+     "min_alpha": 0
+    },
+    {
+     "px": 11,
+     "center": [
+      53,
+      55
+     ],
+     "min_alpha": 0
+    },
+    {
+     "px": 17,
+     "center": [
+      24,
+      72
+     ],
+     "min_alpha": 0
+    }
+   ],
+   "md5": "6734df42546397d7d4c92c0af0e8c4ff"
+  }
+ }
+}

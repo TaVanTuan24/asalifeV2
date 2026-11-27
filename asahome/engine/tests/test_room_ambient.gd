@@ -22,7 +22,22 @@ func run(t) -> void:
 	_push("scene.load", sc)
 	await t.process_frame
 	var amb: RoomAmbient = main.room_ambient
+	# round G UX 11: a rainy day (the date hash) cools the light; the clear day stays clear
+	var was_rain := amb.raining
+	amb.set_rain(false)
 	t.check(amb.lighting == "DAY" and amb.overlay.color.a == 0.0, "day overlay is clear")
+	amb.set_rain(true)
+	t.check(amb.overlay.color.a > 0.0 and amb.overlay.color.b > amb.overlay.color.r and amb.vignette_strength() > RoomAmbient.VIGNETTE["DAY"], "rain: cooler, dimmer light")
+	amb.set_rain(false)
+	var sky: RoomSky = main.room_surround.sky
+	var sky_was: bool = sky.raining
+	sky.set_rain(false)
+	var c0: Color = sky.cloud_color()
+	var p0: Array = sky.palette_now()
+	sky.set_rain(true)
+	t.check(sky.cloud_color().r < c0.r and sky.palette_now()[0] != p0[0], "rain: grey clouds and a greyer sky")
+	sky.set_rain(sky_was)
+	amb.set_rain(was_rain)
 	t.check(amb._glows.is_empty(), "no lamp glow in daytime")
 
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "EVENING", "clockHour": 21, "lighting": "NIGHT"})

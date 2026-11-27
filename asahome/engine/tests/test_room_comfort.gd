@@ -71,7 +71,7 @@ func run(t) -> void:
 		"wave 1: comfort score and collection moved from the HUD to the journal stats")
 	t.check(main.room_hud.tip_panel.visible, "first visit shows an onboarding tip")
 	# Dismiss all three tips.
-	for i in 3:
+	for i in RoomHud.TIP_STEPS.size():
 		if main.room_hud.tip_panel.visible:
 			main.room_hud._on_tip_got()
 	t.check(not main.room_hud.tip_panel.visible and main.room_hud.tips_done(), "dismissing three tips records them as done")

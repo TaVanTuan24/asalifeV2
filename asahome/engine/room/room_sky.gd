@@ -81,10 +81,32 @@ func set_state(p_lighting: String, p_theme: String, p_reduced: bool) -> void:
 	if _fx:
 		_fx.queue_redraw()
 
+## Round G UX 11: rain greys the palette and turns the clouds into heavier grey ones.
+var raining := false
+const RAIN_GREY := Color(0.62, 0.65, 0.70)
+func set_rain(on: bool) -> void:
+	if raining == on:
+		return
+	raining = on
+	_apply_palette()
+	if _fx:
+		_fx.queue_redraw()
+
+func palette_now() -> Array:
+	var pal: Array = (PALETTES[theme][lighting] as Array).duplicate()
+	if raining:
+		for i in pal.size():
+			var c: Color = pal[i]
+			var a := c.a
+			c = c.lerp(RAIN_GREY * (0.55 if lighting == "NIGHT" else 1.0), 0.55)
+			c.a = a
+			pal[i] = c
+	return pal
+
 func _apply_palette() -> void:
 	if _mat == null:
 		return
-	var pal: Array = PALETTES[theme][lighting]
+	var pal: Array = palette_now()
 	_mat.set_shader_parameter("top_color", pal[0])
 	_mat.set_shader_parameter("mid_color", pal[1])
 	_mat.set_shader_parameter("horizon_color", pal[2])
@@ -161,6 +183,11 @@ func _draw_moon(vs: Vector2) -> void:
 	else:
 		_fx.draw_circle(p, 18.0, Color(1.0, 0.94, 0.80, 0.9 * fade))
 
+func cloud_color() -> Color:
+	if not raining:
+		return Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else (0.22 if lighting == "NIGHT" else 0.50))
+	return Color(0.66, 0.68, 0.74, 0.92 if lighting != "NIGHT" else 0.45)
+
 func _draw_clouds(vs: Vector2) -> void:
 	# Stay in the upper band; the whole sky layer is behind the room, so clouds
 	# only show in the empty corners / above the walls.
@@ -169,6 +196,9 @@ func _draw_clouds(vs: Vector2) -> void:
 		[CLOUD_B, 0.48, 0.05, 0.82, 13.0],
 		[CLOUD_A, 0.78, 0.14, 0.70, 8.0],
 	]
+	if raining:   # a low, heavier deck of rain clouds
+		specs.append([CLOUD_B, 0.25, 0.12, 1.15, 18.0])
+		specs.append([CLOUD_A, 0.62, 0.02, 1.10, 16.0])
 	for s in specs:
 		var region: Rect2 = s[0]
 		var drift := 0.0 if reduced_motion else fposmod(_t / float(s[4]), 1.0)
@@ -179,5 +209,7 @@ func _draw_clouds(vs: Vector2) -> void:
 		var col := Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else 0.50)
 		if lighting == "NIGHT":
 			col.a = 0.22
+		if raining:
+			col = cloud_color()
 		if atlas != null:
 			_fx.draw_texture_rect_region(atlas, Rect2(p, sz), region, col)

@@ -122,8 +122,21 @@ func _apply_tint() -> void:
 		var a := c.a
 		c = c.lerp(COZY_TINT, 0.6) if a > 0.0 else COZY_TINT
 		c.a = maxf(a, 0.0) + COZY_TINT.a * 0.8
+	if raining:
+		var a2 := c.a
+		c = c.lerp(RAIN_TINT, 0.7) if a2 > 0.0 else RAIN_TINT
+		c.a = maxf(a2, 0.0) + RAIN_TINT.a * 0.8
 	overlay.color = c
 	_apply_vignette()
+
+## Round G UX 11: rain cools and slightly dims the room's light.
+const RAIN_TINT := Color(0.52, 0.60, 0.74, 0.12)
+var raining := false
+func set_rain(on: bool) -> void:
+	if raining == on:
+		return
+	raining = on
+	_apply_tint()
 
 func vignette_strength() -> float:
 	var v: float = VIGNETTE.get(lighting, 0.2)
@@ -131,6 +144,8 @@ func vignette_strength() -> float:
 		v += 0.08
 	if cozy:
 		v += 0.08
+	if raining:
+		v += 0.05
 	return v
 
 func _apply_vignette() -> void:

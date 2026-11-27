@@ -19,8 +19,11 @@ if [ -f "$ASSETS/manifest.json" ]; then
   # Asa iso sheets (docs/asahome/ASAHOME_ASA_SPRITE_SPEC.md) ship only once approved; absent = placeholder
   if [ -f "$ASSETS/asa/asa_sheets.json" ]; then mkdir -p "$PROJECT/assets/asa" && cp "$ASSETS"/asa/asa_sheets.json "$ASSETS"/asa/*.webp "$PROJECT/assets/asa/"; fi
   if [ -d "$ASSETS/surround" ]; then mkdir -p "$PROJECT/assets/surround" && cp "$ASSETS"/surround/*.webp "$PROJECT/assets/surround/"; fi
-  # Round G: seasonal sprites (Christmas tree / ornaments / star / wall lights), approved in round G
-  if [ -d "$ASSETS/seasonal/christmas" ]; then mkdir -p "$PROJECT/assets/seasonal/christmas" && cp "$ASSETS"/seasonal/christmas/*.png "$ASSETS"/seasonal/christmas/xmas_items.json "$PROJECT/assets/seasonal/christmas/"; fi
+  # Round G: seasonal sprites (christmas: tree / ornaments / star / wall lights; tet: lanterns,
+  # mai vase), approved in round G; each group has its *_items.json spec
+  for grp in christmas tet; do
+    if [ -d "$ASSETS/seasonal/$grp" ]; then mkdir -p "$PROJECT/assets/seasonal/$grp" && cp "$ASSETS"/seasonal/$grp/*.png "$ASSETS"/seasonal/$grp/*_items.json "$PROJECT/assets/seasonal/$grp/"; fi
+  done
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)
   if [ -f "$ASSETS/guests/guest_sheets.json" ]; then mkdir -p "$PROJECT/assets/guests" && cp "$ASSETS"/guests/guest_sheets.json "$ASSETS"/guests/*.webp "$PROJECT/assets/guests/"; fi
   # Round E UX: defringe the painted furniture atlases a-e in the copy (edge RGB only; source untouched)

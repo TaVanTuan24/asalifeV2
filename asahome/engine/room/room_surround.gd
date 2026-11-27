@@ -59,10 +59,21 @@ func sync() -> void:
 		sky.set_state(lighting, theme, reduced)
 	if garden != null and main.room != null:
 		garden.setup(main.room.size, theme, doors, lighting, reduced)
+	_sync_rain()
 
 func set_weather(kind: String) -> void:
 	if garden != null:
 		garden.set_weather(kind)
+	_sync_rain()
+
+## Round G UX 11: a rainy day greys the sky and its clouds and cools the room's light (the window
+## panes follow through RoomLife.raining()).
+func _sync_rain() -> void:
+	var on: bool = garden != null and garden.has_method("rain_today") and garden.rain_today()
+	if sky != null:
+		sky.set_rain(on)
+	if main != null and main.get("room_ambient") != null:
+		main.room_ambient.set_rain(on)
 
 func set_reduced_motion(on: bool) -> void:
 	if main != null:

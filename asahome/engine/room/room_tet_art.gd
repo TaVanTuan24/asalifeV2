@@ -1,0 +1,85 @@
+## Round G: the approved Tet sprites (assets/seasonal/tet, specs in tet_items.json): two kinds of
+## red lanterns hung on 1x1 WALL cells (R: rot 0 on y==0, L: rot 1 on x==0; hang point 160 px up
+## the wall, mid-tile) and a 1x1 FLOOR mai vase (85x138, anchor [45,71]). Sprite drawn at
+## P(pos) - anchor; floor pieces sit FLOOR_LIFT px higher (+2 px floor contact). Missing art ->
+## `ok` false and RoomDecorF keeps its code-drawn lanterns.
+class_name RoomTetArt
+extends RefCounted
+
+const DIR := "res://assets/seasonal/tet/"
+const ROUND_SIZE := Vector2(41, 86)
+const CYL_SIZE := Vector2(24, 98)
+const ANCHORS := {"round_R": Vector2(-12, 145), "round_L": Vector2(52, 145), "cyl_R": Vector2(-20, 145), "cyl_L": Vector2(44, 145)}
+const HANG_PX := 160.0
+const VASE_SIZE := Vector2(85, 138)
+const VASE_ANCHOR := Vector2(45, 71)
+const FLOOR_LIFT := 2.0
+## Lanterns never on these wall pieces' cells (plus doors / windows and the Christmas lights' cells).
+const AVOID_WALL_KEYS := ["clock", "window", "curtain"]
+const MAX_LANTERNS := 6
+
+static var _cache: RoomTetArt = null
+
+var ok := false
+var tex := {}          # "round_R" ... "cyl_L" -> Texture2D
+var vase: Texture2D
+
+static func get_art() -> RoomTetArt:
+	if _cache == null:
+		_cache = RoomTetArt.new()
+		_cache._load()
+	return _cache
+
+func _load() -> void:
+	ok = true
+	for k in ANCHORS:
+		var parts: PackedStringArray = str(k).split("_")
+		var t := RoomXmasArt._tex_at(DIR + "tet_lantern_%s_wall_%s.png" % [parts[0], parts[1]])
+		tex[k] = t
+		if t == null:
+			ok = false
+	vase = RoomXmasArt._tex_at(DIR + "tet_mai_vase.png")
+	ok = ok and vase != null
+
+static func avoid_piece(furniture_id: String) -> bool:
+	var f := furniture_id.to_lower()
+	for k in AVOID_WALL_KEYS:
+		if f.contains(k):
+			return true
+	return false
+
+class LanternNode extends Node2D:
+	var art: RoomTetArt
+	var key := "round_R"
+	var reduced_motion := false
+	var _t := 0.0
+	var phase := 0.0
+
+	func _process(delta: float) -> void:
+		if reduced_motion:
+			return
+		_t += delta
+		queue_redraw()
+
+	## A gentle sway around the hook (none with reduced motion).
+	func sway() -> float:
+		return 0.0 if reduced_motion else sin(_t * 1.3 + phase) * 0.04
+
+	func hang_point() -> Vector2:
+		var sz: Vector2 = RoomTetArt.ROUND_SIZE if key.begins_with("round") else RoomTetArt.CYL_SIZE
+		return Vector2(sz.x * 0.5, 1) - RoomTetArt.ANCHORS[key]
+
+	func _draw() -> void:
+		if art == null or not art.ok:
+			return
+		var hp := hang_point()
+		draw_set_transform(hp, sway(), Vector2.ONE)
+		draw_texture(art.tex[key], -RoomTetArt.ANCHORS[key] - hp)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+class VaseNode extends Node2D:
+	var art: RoomTetArt
+
+	func _draw() -> void:
+		if art != null and art.ok:
+			draw_texture(art.vase, -RoomTetArt.VASE_ANCHOR - Vector2(0, RoomTetArt.FLOOR_LIFT))

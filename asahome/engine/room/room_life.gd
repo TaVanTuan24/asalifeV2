@@ -182,6 +182,8 @@ const SKY := {
 const SKY_RAIN := [Color(0.52, 0.58, 0.66), Color(0.70, 0.74, 0.80)]
 const GLASS_ALPHA := 0.62
 
+var rain_clouds_drawn := 0     # tests: rain cloud banks drawn in the panes
+
 func glass_count() -> int:
 	return _glass.size()
 
@@ -266,6 +268,13 @@ func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 				if Geometry2D.is_point_in_polygon(q, pts):
 					n.draw_circle(q, 4.0, Color(1, 1, 1, 0.45))
 		if rain:
+			# round G UX 11: a heavy grey cloud bank across the top of the pane
+			var drift2 := 0.0 if reduced_motion else fmod(_t * 1.5, w + 20.0)
+			for ci in 4:
+				var q2 := Vector2(left - 10.0 + fmod(drift2 + ci * w * 0.33, w + 20.0), top + h * (0.12 + 0.06 * (ci % 2)))
+				if Geometry2D.is_point_in_polygon(q2, pts):
+					n.draw_circle(q2, 5.5, Color(0.56, 0.6, 0.66, 0.7))
+			rain_clouds_drawn += 1
 			# drops on the glass and short streaks sliding down
 			for i in 7:
 				var fx := fmod(i * 0.377 + 0.11, 1.0)
@@ -328,39 +337,44 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 	var tip := n.to_local(furn.to_global(dir))   # G5: the beam lands on the floor, length / slant follow the hour
 	var mid := origin + dir * 0.72
 	var base := _shaft_color()
-	# Soft volumetric beam (narrow at the glass, wide on the floor).
+	# Soft volumetric beam (narrow at the glass, wide on the floor). Round G UX 12: every band
+	# fades to nothing at its long edges and at the far end (no hard polygon edges).
 	var beam := base
 	beam.a = 0.16 * pulse
-	n.draw_colored_polygon(PackedVector2Array([
-		origin - side * 0.45, origin + side * 0.45,
-		tip + side * 2.1, tip - side * 2.1
-	]), beam)
+	_soft_quad(n, origin - side * 0.45, origin + side * 0.45, tip + side * 2.1, tip - side * 2.1, beam, 0.35)
 	var core := base
 	core.a = 0.22 * pulse
-	n.draw_colored_polygon(PackedVector2Array([
-		origin - side * 0.22, origin + side * 0.22,
-		mid + side * 1.15, mid - side * 1.15
-	]), core)
+	_soft_quad(n, origin - side * 0.22, origin + side * 0.22, mid + side * 1.15, mid - side * 1.15, core, 0.6)
 	# Floor pool — the clearly visible warm patch in front of the window (window-shaped, on the floor).
 	var pool := base
 	pool.a = 0.20 * pulse
-	n.draw_colored_polygon(PackedVector2Array([
-		mid - side * 1.5, mid + side * 1.5,
-		tip + side * 2.4, tip - side * 2.4
-	]), pool)
+	_soft_quad(n, mid - side * 1.5, mid + side * 1.5, tip + side * 2.4, tip - side * 2.4, pool, 0.2)
 	var spot := base
 	spot.a = 0.18 * pulse
 	var along := (tip - mid) * 0.5
-	n.draw_colored_polygon(PackedVector2Array([
-		tip - side * 1.6 - along, tip + side * 1.6 - along,
-		tip + side * 1.6 + along, tip - side * 1.6 + along
-	]), spot)
+	_soft_quad(n, tip - side * 1.6 - along, tip + side * 1.6 - along, tip + side * 1.6 + along, tip - side * 1.6 + along, spot, 0.3)
 	# Dust motes drifting in the beam (G2); still with reduced motion.
 	for i in 9:
 		var k := fmod(i * 0.137 + (0.0 if reduced_motion else _t * 0.04), 1.0)
 		var w := sin(i * 2.3 + (0.0 if reduced_motion else _t * 0.6)) * (0.4 + k * 1.3)
 		var mp := origin.lerp(tip, k) + side * w + Vector2(0, -6.0 - 10.0 * sin(i * 1.1))
 		n.draw_circle(mp, 1.4 + (i % 3) * 0.5, Color(1, 0.98, 0.88, 0.55 * (1.0 - absf(k - 0.5))))
+
+## Round G UX 12: a quad [a0 a1 b1 b0] (a = near end, b = far end) drawn as 3 lengthwise strips
+## whose outer edges are transparent; the far end fades by [far_fade] (1 = to nothing).
+var soft_quads := 0
+func _soft_quad(n: Node2D, a0: Vector2, a1: Vector2, b1: Vector2, b0: Vector2, c: Color, far_fade := 0.3) -> void:
+	soft_quads += 1
+	var clear := Color(c.r, c.g, c.b, 0.0)
+	var far := Color(c.r, c.g, c.b, c.a * (1.0 - far_fade))
+	var far_clear := Color(c.r, c.g, c.b, 0.0)
+	var ai0 := a0.lerp(a1, 0.3)
+	var ai1 := a0.lerp(a1, 0.7)
+	var bi0 := b0.lerp(b1, 0.3)
+	var bi1 := b0.lerp(b1, 0.7)
+	n.draw_polygon(PackedVector2Array([a0, ai0, bi0, b0]), PackedColorArray([clear, c, far, far_clear]))
+	n.draw_polygon(PackedVector2Array([ai0, ai1, bi1, bi0]), PackedColorArray([c, c, far, far]))
+	n.draw_polygon(PackedVector2Array([ai1, a1, b1, bi1]), PackedColorArray([c, clear, far_clear, far]))
 
 ## Tap on a placement (G2): returns {id, text, toggled?}; lamps / TV / radio toggle.
 func tap_placement(n: FurnitureNode) -> Dictionary:

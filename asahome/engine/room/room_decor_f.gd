@@ -154,6 +154,14 @@ func relayout() -> void:
 			_layout_art()
 	if not sprite_mode:
 		_clear_art()
+	tet_mode = false
+	if decor == "tet" and room != null and use_art:
+		if tet_art == null:
+			tet_art = RoomTetArt.get_art()
+		if tet_art.ok:
+			_layout_tet()
+	if not tet_mode:
+		_clear_tet()
 	if garland != null and garland.has_method("set_suppressed"):
 		garland.set_suppressed(sprite_mode)
 	if decor == "xmas" and room != null and not sprite_mode:
@@ -179,8 +187,17 @@ func relayout() -> void:
 ## doors / windows / wall pieces when possible) and the light strings along both back walls, two
 ## cells each, skipping any stretch over window_curtain_pink or a door.
 func _layout_art() -> void:
+	tree_cell = _free_floor_cell(Vector2(-28, -84), Vector2(56, 150))
+	light_segments = xmas_segments()
+	sprite_mode = tree_cell.x >= 0 or not light_segments.is_empty()
+	tree_at = Iso.tile_top(tree_cell) if tree_cell.x >= 0 else Vector2.INF
+	_sync_art()
+
+## A free floor cell by the back walls (its sprite box [off, size] from P clear of the doors /
+## windows / wall pieces when possible); (-1, -1) when the floor is full.
+func _free_floor_cell(off: Vector2, size: Vector2, skip := {}) -> Vector2i:
 	var sz: Vector2i = room.size
-	var taken := {}
+	var taken := skip.duplicate()
 	var blocked = room.get("_blocked")
 	if typeof(blocked) == TYPE_DICTIONARY:
 		for c in blocked:
@@ -196,15 +213,17 @@ func _layout_art() -> void:
 				cells.append(Vector2i(x, y))
 	cells.sort_custom(func(u, v): return mini(u.x, u.y) * 10 + u.x + u.y < mini(v.x, v.y) * 10 + v.x + v.y)
 	var bl := _blockers(60.0)
-	tree_cell = Vector2i(-1, -1)
 	for c in cells:
-		var top := Iso.tile_top(c)
-		if _clear(Rect2(top + Vector2(-28, -84), Vector2(56, 150)), bl):
-			tree_cell = c
-			break
-	if tree_cell.x < 0 and not cells.is_empty():
-		tree_cell = cells[0]
-	light_segments = []
+		if _clear(Rect2(Iso.tile_top(c) + off, size), bl):
+			return c
+	return cells[0] if not cells.is_empty() else Vector2i(-1, -1)
+
+## The Christmas strings' [side, pos] along both back walls, two cells each, skipping any
+## stretch over window_curtain_pink or a door.
+func xmas_segments() -> Array:
+	var out: Array = []
+	var sz: Vector2i = room.size
+	var doors = room.get("_doors")
 	var wall_cells := {"R": {}, "L": {}}
 	for n in room.placement_nodes():
 		if n is FurnitureNode and is_instance_valid(n) and n.layer == "WALL" and str(n.furniture_id) in RoomXmasArt.AVOID_WALL_IDS:
@@ -221,16 +240,118 @@ func _layout_art() -> void:
 	var x := 0
 	while x + 2 <= sz.x:
 		if not wall_cells["R"].has(Vector2i(x, 0)) and not wall_cells["R"].has(Vector2i(x + 1, 0)):
-			light_segments.append(["R", Vector2i(x, 0)])
+			out.append(["R", Vector2i(x, 0)])
 		x += 2
 	var y := 0
 	while y + 2 <= sz.y:
 		if not wall_cells["L"].has(Vector2i(0, y)) and not wall_cells["L"].has(Vector2i(0, y + 1)):
-			light_segments.append(["L", Vector2i(0, y)])
+			out.append(["L", Vector2i(0, y)])
 		y += 2
-	sprite_mode = tree_cell.x >= 0 or not light_segments.is_empty()
-	tree_at = Iso.tile_top(tree_cell) if tree_cell.x >= 0 else Vector2.INF
-	_sync_art()
+	return out
+
+## Wall cells ("R:x,y" / "L:x,y") a set of Christmas strings takes (Tet lanterns never share one).
+static func segment_cells(segs: Array) -> Dictionary:
+	var out := {}
+	for sgm in segs:
+		var c0: Vector2i = sgm[1]
+		var step := Vector2i(1, 0) if str(sgm[0]) == "R" else Vector2i(0, 1)
+		out["%s:%d,%d" % [sgm[0], c0.x, c0.y]] = true
+		out["%s:%d,%d" % [sgm[0], c0.x + step.x, c0.y + step.y]] = true
+	return out
+
+# ---------------------------------------------------------------- Tet sprites
+var tet_art: RoomTetArt = null
+var tet_mode := false
+var vase_cell := Vector2i(-1, -1)
+var vase_node: RoomTetArt.VaseNode = null
+var lantern_nodes: Array = []
+var lantern_cells: Array = []       # [side, Vector2i cell, key]
+
+## Lanterns on free 1x1 wall cells (never a Christmas-light cell, a clock / window / curtain
+## piece or a door / window opening), alternating round and cylinder; the mai vase on a free
+## floor cell away from the tree.
+func _layout_tet() -> void:
+	var sz: Vector2i = room.size
+	# the Christmas strings chain both walls end to end, so only the ones actually hanging now
+	# block a lantern cell (the two seasons never overlap on the calendar)
+	var xmas_cells := segment_cells(light_segments if sprite_mode else [])
+	var bad := {}
+	for n in room.placement_nodes():
+		if n is FurnitureNode and is_instance_valid(n) and n.layer == "WALL" and RoomTetArt.avoid_piece(str(n.furniture_id)):
+			var side := "R" if (n.rotation_q & 1) == 0 else "L"
+			for yy in range(n.tile_rect.position.y, n.tile_rect.end.y):
+				for xx in range(n.tile_rect.position.x, n.tile_rect.end.x):
+					bad["%s:%d,%d" % [side, xx, yy]] = true
+	var def = room.get("room_def")
+	if typeof(def) == TYPE_DICTIONARY:
+		for key in ["doors", "windows"]:
+			for d in def.get(key, []):
+				var tt := Iso.parse_grid(d)
+				if tt.y <= 0:
+					bad["R:%d,0" % tt.x] = true
+				if tt.x <= 0:
+					bad["L:0,%d" % tt.y] = true
+	lantern_cells = []
+	var cands: Array = []
+	for x in range(0, sz.x, 2):
+		cands.append(["R", Vector2i(x, 0)])
+	for y in range(1, sz.y, 2):
+		cands.append(["L", Vector2i(0, y)])
+	for c in cands:
+		if lantern_cells.size() >= RoomTetArt.MAX_LANTERNS:
+			break
+		var k := "%s:%d,%d" % [c[0], c[1].x, c[1].y]
+		if bad.has(k) or xmas_cells.has(k):
+			continue
+		var kind := "round" if lantern_cells.size() % 2 == 0 else "cyl"
+		lantern_cells.append([c[0], c[1], "%s_%s" % [kind, c[0]]])
+	var skip := {}
+	if tree_cell.x >= 0:
+		skip[tree_cell] = true
+	vase_cell = _free_floor_cell(Vector2(-34, -66), Vector2(68, 130), skip)
+	tet_mode = vase_cell.x >= 0 or not lantern_cells.is_empty()
+	_sync_tet()
+
+func _sync_tet() -> void:
+	if vase_cell.x >= 0:
+		if vase_node == null or not is_instance_valid(vase_node):
+			vase_node = RoomTetArt.VaseNode.new()
+			vase_node.name = "TetMaiVase"
+			vase_node.art = tet_art
+		vase_node.position = Iso.tile_top(vase_cell)
+		room.add_entity(vase_node, Rect2(Vector2(vase_cell), Vector2(1, 1)), 0)
+		vase_node.queue_redraw()
+	while lantern_nodes.size() > lantern_cells.size():
+		var ln = lantern_nodes.pop_back()
+		if is_instance_valid(ln):
+			ln.queue_free()
+	var parent: Node = room.get("wall_items") if room.get("wall_items") != null else room
+	for i in lantern_cells.size():
+		if i >= lantern_nodes.size():
+			var ln := RoomTetArt.LanternNode.new()
+			ln.name = "TetLantern%d" % i
+			ln.art = tet_art
+			ln.phase = float(i) * 1.3
+			parent.add_child(ln)
+			lantern_nodes.append(ln)
+		var node: RoomTetArt.LanternNode = lantern_nodes[i]
+		node.key = str(lantern_cells[i][2])
+		node.position = Iso.tile_top(lantern_cells[i][1])
+		node.reduced_motion = reduced_motion
+		node.queue_redraw()
+
+func _clear_tet() -> void:
+	if vase_node != null and is_instance_valid(vase_node):
+		if room != null:
+			room.remove_entity(vase_node)
+		vase_node.queue_free()
+	vase_node = null
+	vase_cell = Vector2i(-1, -1)
+	for ln in lantern_nodes:
+		if is_instance_valid(ln):
+			ln.queue_free()
+	lantern_nodes = []
+	lantern_cells = []
 
 func _sync_art() -> void:
 	if tree_cell.x >= 0:
@@ -282,7 +403,7 @@ func _clear_art() -> void:
 
 func _process(delta: float) -> void:
 	_relayout_t += delta
-	if _relayout_t >= 1.0 and (not keepsakes.is_empty() or decor == "xmas"):
+	if _relayout_t >= 1.0 and (not keepsakes.is_empty() or decor in ["xmas", "tet"]):
 		_relayout_t = 0.0
 		relayout()
 		queue_redraw()
@@ -467,6 +588,8 @@ func _sway(i: int) -> float:
 	return 0.0 if reduced_motion else sin(_t * 1.6 + i) * 2.5
 
 func _draw_tet() -> void:
+	if tet_mode:
+		return   # the lantern and mai vase sprites draw themselves (code drawing = fallback)
 	var pts := decor_points()
 	for i in pts.size():
 		var p: Vector2 = pts[i] + Vector2(_sway(i), 0)
@@ -548,7 +671,7 @@ func ornament_points() -> Array:
 	var n := clampi(int(xmas.get("ornaments", 0)), 0, 7)
 	if sprite_mode:
 		for i in n:
-			out.append(tree_at - RoomXmasArt.TREE_ANCHOR + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center())
+			out.append(tree_at - RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT) + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center())
 		return out
 	var tr := tree_at + Vector2(0, -8)
 	var spots := [Vector2(-12, -4), Vector2(10, -6), Vector2(-6, -16), Vector2(8, -20), Vector2(-9, -30), Vector2(5, -34), Vector2(0, -44)]
