@@ -52,5 +52,5 @@ const POOLS := {
 static func pick(pool_name: String, rng: RandomNumberGenerator = null) -> Array:
 	var rows: Array = POOLS.get(pool_name, [])
 	if rows.is_empty():
-		return []
+		return AsaLinesG.pick(pool_name, rng)   # round G pools
 	return rows[AsaLines.deal("f:" + pool_name, rows.size(), rng)]

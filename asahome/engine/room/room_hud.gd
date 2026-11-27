@@ -33,7 +33,7 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"tip1": "Chạm vào Asa để trò chuyện với cô ấy.",
 	"tip2": "Bấm Sắp xếp (góc phải) để dọn và đặt đồ.",
 	"tip3": "Cửa hàng dùng xu AsaLife, không mua trong ứng dụng.",
-	"more": "Thêm", "less": "Thu gọn",
+	"more": "Khác…", "less": "Thu gọn",
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
 	"guest_photo": "Có khách nhỏ ghé chơi. Chụp ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
@@ -48,7 +48,7 @@ const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tas
 	"tip1": "Tap Asa to hear from her.",
 	"tip2": "Use Arrange (right corner) to move and place furniture.",
 	"tip3": "The shop spends your AsaLife coins, no in-app purchases.",
-	"more": "More", "less": "Less",
+	"more": "Other…", "less": "Less",
 	"camera_hint": "Double-tap to see the whole room, double-tap again to get close to Asa.",
 	"guest_photo": "A little guest is in the room. Take a photo!", "keepsake_new": "New keepsake: %s",
 	"overview_hint": "Whole room view. Double-tap to get close to Asa."}
@@ -1590,7 +1590,8 @@ func _chip(text: String, selected: bool) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 52)
+	# Round G UX 7: 52 design px was under 48 dp on dense phones (cpd 1.65 -> 79 px needed).
+	b.custom_minimum_size = Vector2(ScreenLayout.touch(52), ScreenLayout.touch(52))
 	b.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
@@ -1633,13 +1634,13 @@ func _make_tip_panel() -> void:
 	tip_panel.add_child(col)
 	tip_label = _label(22)
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip_label.custom_minimum_size = Vector2(360, 0)
+	tip_label.custom_minimum_size = Vector2(ScreenLayout.w(360), 0)   # round G UX 7: grows with the type
 	col.add_child(tip_label)
 	tip_got = Button.new()
 	tip_got.name = "GotIt"
 	tip_got.focus_mode = Control.FOCUS_NONE
 	tip_got.text = "Đã hiểu"
-	tip_got.custom_minimum_size = Vector2(140, ScreenLayout.touch(48))
+	tip_got.custom_minimum_size = Vector2(maxf(ScreenLayout.w(140), ScreenLayout.touch(48)), ScreenLayout.touch(48))
 	tip_got.add_theme_font_size_override("font_size", ScreenLayout.type(22))
 	tip_got.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed"]:

@@ -156,27 +156,39 @@ func season_pools() -> Array:
 
 ## Round F TECH 3: life revisions. scene.load / scene.life carry the full life + lifeRev;
 ## life.update carries {rev, base, delta, removed}, applied only on top of our rev, else we ask
-## for a resync (the host answers with a full scene.load).
+## for a resync. Round G TECH 3: that resync is life-only ({reason: life_rev, lifeOnly: true}),
+## coalesced (one in flight); the host answers with scene.life only, never a scene.load + rebuild.
 var life_rev := -1
 var delta_applied := 0
 var delta_gaps := 0
+var life_resync_inflight := false
+var life_resyncs_sent := 0
 func apply_full(l: Dictionary, rev) -> void:
 	if rev != null:
 		life_rev = int(rev)
+	life_resync_inflight = false
 	apply(l)
+
+func _ask_life_resync() -> void:
+	if life_resync_inflight:
+		return
+	life_resync_inflight = true
+	life_resyncs_sent += 1
+	if main != null and main.get("client") != null:
+		main.client.send(BridgeProtocol.make("request.resync", {"reason": "life_rev", "lifeOnly": true, "hello": true}))
 
 ## The life a life.update leads to ({} when it does not fit our revision).
 func _life_from(p: Dictionary) -> Dictionary:
 	if p.has("life"):
 		if p.has("lifeRev"):
 			life_rev = int(p["lifeRev"])
+		life_resync_inflight = false
 		return p["life"]
 	if not p.has("delta"):
 		return {}
 	if int(p.get("base", -2)) != life_rev or life.is_empty():
 		delta_gaps += 1
-		if main != null and main.get("client") != null:
-			main.client.send(BridgeProtocol.make("request.resync", {"reason": "life_rev", "hello": true}))
+		_ask_life_resync()
 		return {}
 	var merged := life.duplicate()
 	for k in p.get("removed", []):

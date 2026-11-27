@@ -224,18 +224,57 @@ func _tick_guest_bar() -> void:
 		return
 	if guest_bar == null:
 		_build_guest_bar()
+	# Round G UX 6: off screen -> no bar; the HUD points at the guest from the edge instead.
+	var gr: Rect2 = main.room_guests.screen_rect()
+	var vs := _view()
+	if gr.has_area() and not Rect2(Vector2.ZERO, vs).intersects(gr):
+		guest_bar.visible = false
+		if not guest_offscreen:
+			guest_offscreen = true
+			if main.room_hud != null:
+				main.room_hud.point_at(func(): return main.room_guests.head_point() if main.room_guests != null and main.room_guests.kind != "" else null)
+		return
+	guest_offscreen = false
 	guest_bar.visible = true
 	(guest_bar.get_node("Treat") as Button).disabled = _guest_done.has("treat")
 	(guest_bar.get_node("Sit") as Button).disabled = _guest_done.has("sit")
+	_set_treat_icon(str(main.room_guests.kind))
 	guest_bar.reset_size()
 	var sz := guest_bar.get_combined_minimum_size()
-	var head: Vector2 = main.room_guests.head_point()
-	var vs := _view()
-	var at := head + Vector2(-sz.x * 0.5, ScreenLayout.dp(30))
 	var m := ScreenLayout.dp(12)
+	# above the real sprite height; flipped below the guest when there is no room above
+	var top: Vector2 = main.room_guests.top_point()
+	var at := Vector2(top.x - sz.x * 0.5, top.y - m - sz.y)
+	guest_bar_below = at.y < m + _hud_top()
+	if guest_bar_below:
+		var bottom := gr.end.y if gr.has_area() else top.y + ScreenLayout.dp(60)
+		at.y = bottom + m
 	at.x = clampf(at.x, m, vs.x - sz.x - m)
 	at.y = clampf(at.y, m, vs.y - sz.y - ScreenLayout.dp(96))
 	guest_bar.position = at
+
+var guest_offscreen := false
+var guest_bar_below := false
+const TREAT_ICON := {"cat": "fish", "rabbit": "carrot", "bird": "millet", "puppy": "bone", "hamster": "seed", "squirrel": "acorn"}
+
+## The status chips' bottom edge (the bar never sits under them).
+func _hud_top() -> float:
+	var y := 0.0
+	if main != null and main.room_hud != null:
+		for r in main.room_hud.occupied_rects(false):
+			if (r as Rect2).has_area() and (r as Rect2).position.y < _view().y * 0.2:
+				y = maxf(y, (r as Rect2).end.y)
+	return y
+
+func _set_treat_icon(kind: String) -> void:
+	var b := guest_bar.get_node_or_null("Treat") as Button
+	if b == null:
+		return
+	var ic := b.get_node_or_null("Icon") as HudIcon
+	var want := str(TREAT_ICON.get(kind, "heart"))
+	if ic != null and ic.kind != want:
+		ic.kind = want
+		ic.queue_redraw()
 
 func guest_bar_up() -> bool:
 	return guest_bar != null and guest_bar.visible
@@ -248,11 +287,23 @@ func _build_guest_bar() -> void:
 	for id in ["treat", "sit"]:
 		var b := Button.new()
 		b.name = "Treat" if id == "treat" else "Sit"
-		b.text = ("🍪 " if id == "treat" else "♥ ") + str(t[id])
+		# Round G UX 12: no emoji in buttons: a drawn icon (the species' own treat, a heart).
+		b.text = str(t[id])
 		b.custom_minimum_size = Vector2(ScreenLayout.touch(112), ScreenLayout.touch(48))
 		b.add_theme_font_size_override("font_size", ScreenLayout.type(15))
 		UiKit.style_secondary(b, 18)
 		UiKit.add_press(b)
+		var isz := ScreenLayout.dp(26)
+		var ic := HudIcon.make("fish" if id == "treat" else "heart", isz)
+		ic.name = "Icon"
+		b.add_child(ic)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var sb = b.get_theme_stylebox(st)
+			if sb is StyleBox:
+				sb = (sb as StyleBox).duplicate()
+				sb.content_margin_left = maxf(sb.content_margin_left, 0.0) + isz + ScreenLayout.dp(10)
+				b.add_theme_stylebox_override(st, sb)
+		b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(12), (b.size.y - isz) * 0.5).floor())
 		b.pressed.connect(give_treat if id == "treat" else sit_with_guest)
 		guest_bar.add_child(b)
 	add_child(guest_bar)
@@ -266,14 +317,36 @@ func give_treat() -> bool:
 	g._stay += 15.0   # a treat makes it stay a little longer
 	if main.room_juice != null:
 		main.room_juice.sparkles(g.head_point(), 8)
+	_show_treat(str(g.kind))
 	var ctl = _ctl()
 	if ctl != null:
-		ctl.say_pool("treat")
+		# Round G GAME 2: each species its own treat and line
+		var pool := "treat_" + str(g.kind)
+		ctl.say_pool(pool if AsaLinesG.POOLS.has(pool) else "treat")
 		if ctl.emote != null:
 			ctl.emote.pop("heart")
 	if main.home_life != null:
 		main.home_life.event("treat")
 	return true
+
+var treat_node: Control = null
+var treats_shown: Array = []
+## The species' treat, drawn beside the guest for a few seconds.
+func _show_treat(kind: String) -> void:
+	var g = main.room_guests
+	if g == null:
+		return
+	if treat_node != null and is_instance_valid(treat_node):
+		treat_node.queue_free()
+	var icon := str(TREAT_ICON.get(kind, "heart"))
+	treats_shown.append(icon)
+	treat_node = HudIcon.make(icon, 26)
+	treat_node.name = "Treat_" + icon
+	treat_node.position = g.pos + Vector2(-34 * g._face - 13, -20)
+	g.add_child(treat_node)
+	if is_inside_tree():
+		var n := treat_node
+		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
 
 func sit_with_guest() -> bool:
 	if not _guest_staying() or _guest_done.has("sit"):
@@ -293,6 +366,13 @@ func sit_with_guest() -> bool:
 	return true
 
 # ---------------------------------------------------------------- guest tastes
+
+## Round G GAME 1: x2 stay when this week's taste is met (Kotlin's guestTastes stayMult), else 1.
+func taste_stay_mult(kind: String) -> float:
+	for tt in _life().get("guestTastes", []):
+		if typeof(tt) == TYPE_DICTIONARY and str(tt.get("kind", "")) == kind and bool(tt.get("met", false)):
+			return float(tt.get("stayMult", 2.0))
+	return 1.0
 
 ## Asa's remark when this week's taste is met by the room (Kotlin's guestTastes), else "".
 func taste_line(kind: String) -> String:
@@ -359,18 +439,28 @@ func story_card_up() -> bool:
 	return story_card != null and story_card.visible
 
 ## After the choice's chapter has been read and nothing is picked yet: a card with the options.
+## Round G GAME 4: three stories have a second choice at chapter 5 ("choice2", key "<id>#2").
+var _card_key := ""
 func maybe_story_choice(q: Dictionary) -> bool:
-	var c = q.get("choice", {})
-	if typeof(c) != TYPE_DICTIONARY or c.is_empty() or c.has("picked") or _story == "":
-		if story_card != null and story_card.visible and typeof(c) == TYPE_DICTIONARY and c.has("picked"):
-			story_card.visible = false
+	if _story == "":
 		return false
-	if int(q.get("read", 0)) < int(c.get("at", 99)) or main.modal_up() or story_card_up():
-		return false
-	if _story in choices_sent.map(func(x): return x[0]):
-		return false
-	_build_story_card(str(c.get("ask", "")), c.get("options", []))
-	return true
+	for which in ["choice", "choice2"]:
+		var c = q.get(which, {})
+		if typeof(c) != TYPE_DICTIONARY or c.is_empty():
+			continue
+		var key := _story if which == "choice" else str(c.get("key", _story + "#2"))
+		if c.has("picked"):
+			if story_card != null and story_card.visible and _card_key == key:
+				story_card.visible = false
+			continue
+		if int(q.get("read", 0)) < int(c.get("at", 99)) or main.modal_up() or story_card_up():
+			return false
+		if key in choices_sent.map(func(x): return x[0]):
+			continue
+		_card_key = key
+		_build_story_card(str(c.get("ask", "")), c.get("options", []))
+		return true
+	return false
 
 func _build_story_card(ask: String, options: Array) -> void:
 	if story_card != null:
@@ -412,7 +502,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 	later.add_theme_font_size_override("font_size", ScreenLayout.type(16))   # same type as the options
 	UiKit.style_secondary(later, 18)
 	UiKit.add_press(later)
-	later.pressed.connect(func(): story_card.visible = false; choices_sent.append([_story, -1]))
+	later.pressed.connect(func(): story_card.visible = false; choices_sent.append([_card_key, -1]))
 	v.add_child(later)
 	add_child(story_card)
 	story_card.reset_size()
@@ -422,40 +512,57 @@ func _build_story_card(ask: String, options: Array) -> void:
 	place_story_card()
 
 ## Round F UX: centred, then nudged up / sideways off the HUD (dock, its toggle, the chips).
+## Round G UX 8: Asa (and the item she talks about) is an obstacle too: the card takes the first
+## candidate spot (centre, then left / right of Asa, then above / below) that covers nothing.
+var story_dodged_asa := false
 func place_story_card() -> void:
 	if story_card == null:
 		return
 	var vs := _view()
 	var sz := story_card.size
 	var m := ScreenLayout.dp(12)
-	var hud_r: Array = main.room_hud.occupied_rects(false) if main != null and main.room_hud != null else []
-	var at := ((vs - sz) * 0.5).max(Vector2(m, m))
-	var top := m
-	for r in hud_r:
-		if (r as Rect2).has_area() and (r as Rect2).position.y < vs.y * 0.25:
-			top = maxf(top, (r as Rect2).end.y + m)
-	for i in 4:
-		var hit: Rect2 = Rect2()
-		for r in hud_r:
-			if (r as Rect2).has_area() and Rect2(at, sz).intersects(r as Rect2):
-				hit = r
-				break
-		if not hit.has_area():
+	var obstacles: Array = []
+	if main != null and main.room_hud != null:
+		for r in main.room_hud.occupied_rects(false):
+			if (r as Rect2).has_area():
+				obstacles.append(r)
+	var asa_rects: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
+	for r in asa_rects:
+		obstacles.append((r as Rect2).grow(m))
+	var centre := ((vs - sz) * 0.5).max(Vector2(m, m))
+	var cands: Array = [centre]
+	if not asa_rects.is_empty():
+		var a: Rect2 = asa_rects[0]
+		cands.append(Vector2(a.position.x - m * 2.0 - sz.x, centre.y))
+		cands.append(Vector2(a.end.x + m * 2.0, centre.y))
+		cands.append(Vector2(centre.x, a.position.y - m * 2.0 - sz.y))
+		cands.append(Vector2(centre.x, a.end.y + m * 2.0))
+	cands.append(Vector2(m, centre.y))
+	cands.append(Vector2(vs.x - sz.x - m, centre.y))
+	cands.append(Vector2(centre.x, m * 6.0))
+	var best := centre
+	var best_cost := INF
+	for c in cands:
+		var at := (c as Vector2).clamp(Vector2(m, m), (vs - sz - Vector2(m, m)).max(Vector2(m, m)))
+		var rr := Rect2(at, sz)
+		var cost := 0.0
+		for o in obstacles:
+			cost += rr.intersection(o as Rect2).get_area()
+		if cost < best_cost - 0.5:
+			best_cost = cost
+			best = at
+		if cost <= 0.0:
 			break
-		if hit.position.y > vs.y * 0.5:
-			at.y = maxf(top, hit.position.y - m - sz.y)
-		else:
-			at.y = hit.end.y + m
-		if Rect2(at, sz).intersects(hit):
-			at.x = maxf(m, hit.position.x - m - sz.x)
-	story_card.position = at
+	story_card.position = best.floor()
+	story_dodged_asa = not asa_rects.is_empty() and not Rect2(story_card.position, sz).intersects(asa_rects[0])
 
 func pick_story_option(i: int) -> void:
-	choices_sent.append([_story, i])
+	var key := _card_key if _card_key != "" else _story
+	choices_sent.append([key, i])
 	if story_card != null:
 		story_card.visible = false
 	if main.home_life != null:
-		main.home_life.set_local("storyChoice", _story, str(i))
+		main.home_life.set_local("storyChoice", key, str(i))
 	var ctl = _ctl()
 	if ctl != null:
 		ctl.say_pool("story_choice")

@@ -16,7 +16,15 @@ const MICRO_MAX_S := 5.0
 const MICRO_MIN_S := 3.0
 const POUR_S := 1.6
 const BEAT_S := 0.6
-const BEAT_WINDOW := 0.05         # round F GAME: +-0.05 s = a 0.1 s window; a miss resets the count
+## Round G GAME 3: +-0.11 s (a 0.22 s window, was 0.1) measured after TOUCH_LATENCY_S (a tap lands
+## that much after the finger meant it); a miss drops one hit instead of resetting; 8 s per stir turn.
+const BEAT_WINDOW := 0.11
+const TOUCH_LATENCY_S := 0.04
+const STIR_TURN_S := 8.0
+const TEA_PERFECT := 0.03          # within 0.03 of the line = hoàn hảo, within TEA_TOL = rất tốt
+const HUG_BEAT_WINDOW := 0.15      # release within this of the heartbeat = hoàn hảo
+const READ_GLOW_S := 0.9           # the glowing book moves on every 0.9 s; tapping it = hoàn hảo
+const TIERS := ["good", "great", "perfect"]
 const TEA_LINE := 0.78             # round F GAME: stop pouring at the line on the cup
 const TEA_TOL := 0.07
 const TEA_MIN_POUR := 0.15
@@ -35,7 +43,8 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"notice_trace": "Có dấu vết khách nhỏ đó, chạm vào xem nha", "no_guest_now": "Bé khách chưa ghé, lát nữa Asa gọi bạn nha",
 	"notes": ["Mẩu giấy của Asa: Hôm nay nhớ uống đủ nước nha.", "Mẩu giấy của Asa: Asa để dành cho bạn một chỗ ngồi êm.", "Mẩu giấy của Asa: Bạn làm tốt lắm rồi, nghỉ chút nha.", "Mẩu giấy của Asa: Cây ngoài cửa sổ vừa ra lá mới.", "Mẩu giấy của Asa: Tối nay mình đọc truyện cùng nhau nha."],
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
-	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
+	"pour": "Giữ để rót, thả tay ở vạch",
+	"tier_good": "Tốt!", "tier_great": "Rất tốt!", "tier_perfect": "Hoàn hảo!", "hug_g": "Thả tay theo nhịp tim", "read_g": "Chạm cuốn đang sáng", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
 	"hug": "Giữ để ôm gấu thật chặt", "hug_p": "Ôm chặt %d%%", "talk": "Mình nói chuyện gì nhỉ?", "talk_p": "Chạm vào một chuyện",
 	"topics": ["Sở thích của Asa", "Bây giờ thế nào", "Thời tiết hôm nay"],
@@ -45,7 +54,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
 	"yes": "Được nè", "later": "Để sau", "propose": "Mình %s cùng nhau nhé?",
 	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
-	"gift": "%s để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
+	"gift": "%s để lại quà: +%d xu", "gift_weekly": "Quà cuối tuần vì đón 3 bạn nhỏ: +%d xu", "gift_taste": "%s thích món đồ tuần này, để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
 	"op_failed": "Mất kết nối với ứng dụng, thử lại sau nha",
 	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim", "puppy": "cún con", "hamster": "bé hamster", "squirrel": "bé sóc"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
@@ -55,7 +64,8 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"notice_trace": "A little guest left a trace, tap it", "no_guest_now": "No guest yet, Asa will call you later",
 	"notes": ["Asa's note: Remember to drink some water today.", "Asa's note: I saved you a comfy seat.", "Asa's note: You're doing great, take a little rest.", "Asa's note: The tree by the window has a new leaf.", "Asa's note: Let's read a story together tonight."],
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
-	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
+	"pour": "Hold to pour, let go at the line",
+	"tier_good": "Good!", "tier_great": "Great!", "tier_perfect": "Perfect!", "hug_g": "Let go on the heartbeat", "read_g": "Tap the glowing book", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
 	"hug": "Hold to give the teddy a big hug", "hug_p": "Hug %d%%", "talk": "What shall we talk about?", "talk_p": "Tap a topic",
 	"topics": ["Asa's hobbies", "How it's going", "Today's weather"],
@@ -65,7 +75,7 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
 	"yes": "Sure", "later": "Later", "propose": "Shall we %s together?",
 	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
-	"gift": "%s left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
+	"gift": "%s left a gift: +%d coins", "gift_weekly": "Weekend gift for hosting 3 friends: +%d coins", "gift_taste": "%s loved this week's decor and left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
 	"op_failed": "Lost the connection to the app, try again later",
 	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird", "puppy": "the puppy", "hamster": "the hamster", "squirrel": "the squirrel"},
 	"care_verb": {"tea": "make tea", "cook": "cook something", "teddy": "hug the teddy", "read": "read", "sit": "sit together"}}
@@ -421,11 +431,46 @@ func start_care(kind: String, r: Dictionary) -> void:
 	micro_choice = -1
 	micro_holding = false
 	tea_stopped = false
+	stir_misses = 0
+	hug_on_beat = false
+	hug_released = false
+	read_on_glow = false
 	reveal_t = -1.0
 	_beat_t = 0.0
 	_build_micro()
 	micro.visible = true
+	if kind == "tea":
+		face_tea_table()
 	_place_micro()
+
+## Round G UX 9: Asa turns to the tea table (nearest table / kitchen / coffee piece) while she pours.
+const TEA_TABLE_PREFIX := ["table_", "coffee_", "kitchen_", "side_table_", "desk_"]
+var tea_faced := ""
+func face_tea_table() -> String:
+	tea_faced = ""
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or main == null or main.room == null:
+		return ""
+	var best: Variant = null
+	var bd := INF
+	for n in main.room.placement_nodes():
+		if not n is FurnitureNode:
+			continue
+		var fid := str(n.furniture_id)
+		if not TEA_TABLE_PREFIX.any(func(p): return fid.begins_with(p)):
+			continue
+		var centre := Vector2(n.tile_rect.position) + Vector2(n.tile_rect.size) * 0.5
+		var d := centre.distance_to(Vector2(ctl.asa.tile))
+		if d < bd:
+			bd = d
+			best = n
+	if best == null:
+		return ""
+	var to := Vector2(best.tile_rect.position) + Vector2(best.tile_rect.size) * 0.5 - Vector2(ctl.asa.tile) - Vector2(0.5, 0.5)
+	if to.length() > 0.1 and ctl.asa.has_method("_set_facing"):
+		ctl.asa._set_facing(AsaFacing.from_vector(to, ctl.asa.facing))
+	tea_faced = str(best.furniture_id)
+	return tea_faced
 
 ## Review r3: a care with a touch moment starts here, before Kotlin is asked. The pose plays,
 ## the moment runs, and only then CARE goes out with its quality and choice.
@@ -455,17 +500,46 @@ func cancel_micro() -> void:
 	if main != null and main.care_menu != null and main.care_menu._pending == k:
 		main.care_menu._pending = ""
 
-## perfect = the moment was completed in full (full cup, every stir on the beat, a book picked).
+## Round G GAME 3: three visible tiers, "good" (tốt) / "great" (rất tốt) / "perfect" (hoàn hảo);
+## "ok" = the skill part was missed (still a kind outcome).
 func micro_quality() -> String:
 	match micro_kind:
-		"read", "sit":
+		"sit":
 			return "perfect" if micro_choice >= 0 else "ok"
+		"read":
+			if micro_choice < 0:
+				return "ok"
+			return "perfect" if read_on_glow else "great"
 		"cook":
-			return "perfect" if micro_hits >= STIR_HITS else "ok"
+			if micro_hits >= STIR_HITS:
+				return "perfect" if stir_misses == 0 else ("great" if stir_misses <= 2 else "good")
+			return "good" if micro_hits >= 2 else "ok"
 		"tea":
-			return "perfect" if tea_result() == "line" else "ok"
+			var dl := absf(micro_progress - TEA_LINE)
+			if dl <= TEA_PERFECT:
+				return "perfect"
+			if tea_result() == "line":
+				return "great"
+			if tea_result() == "under" and micro_progress >= 0.5 or tea_result() == "over" and micro_progress <= 1.0:
+				return "good"
+			return "ok"
+		"teddy":
+			if micro_progress < 0.5:
+				return "ok"
+			if micro_progress < 0.999:
+				return "good"
+			return "perfect" if hug_on_beat else "great"
 		_:
 			return "perfect" if micro_progress >= 0.999 else "ok"
+
+## Round G: the glowing book right now (read's light skill).
+func glow_book() -> int:
+	return int(floor(micro_t / READ_GLOW_S)) % 3
+
+## Round G: how far (s) the heart is from its beat (the hug pulses at BEAT_S).
+func heart_beat_off() -> float:
+	var ph := fmod(_beat_t, BEAT_S)
+	return minf(ph, BEAT_S - ph)
 
 ## Round F GAME: where the pour stopped: "line" (at the line), "under", or "over" (spilled).
 func tea_result() -> String:
@@ -504,7 +578,7 @@ func _build_micro() -> void:
 		micro_box.remove_child(c)
 		c.queue_free()
 	var t := _t()
-	var title := _label(20, t[{"tea": "pour", "cook": "stir", "read": "pick", "teddy": "hug", "sit": "talk"}[micro_kind]])
+	var title := _label(20, t[{"tea": "pour", "cook": "stir", "read": "read_g", "teddy": "hug_g", "sit": "talk"}[micro_kind]])
 	title.name = "MicroTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	micro_box.add_child(title)
@@ -610,18 +684,26 @@ func _on_gauge_input(ev: InputEvent) -> void:
 	elif micro_kind == "cook" and down:
 		stir_tap()
 
-## Tea: hold to pour (POUR_S of holding fills the cup).
+## Tea: hold to pour (POUR_S of holding fills the cup). Teddy (round G): hold to fill the heart,
+## then let go on the heartbeat.
 func hold(on: bool) -> void:
 	micro_holding = on
 	if not on and micro_kind == "tea" and micro_progress >= TEA_MIN_POUR:
 		tea_stopped = true
+	if not on and micro_kind == "teddy" and micro_progress >= 0.5:
+		hug_on_beat = micro_progress >= 0.999 and heart_beat_off() <= HUG_BEAT_WINDOW
+		hug_released = true
+
+var hug_on_beat := false
+var hug_released := false
+var read_on_glow := false
 
 var tea_stopped := false
 var stir_misses := 0
 
-## Cook: a tap within BEAT_WINDOW of the beat counts; a miss starts the count over.
+## Cook: a tap within BEAT_WINDOW of the beat (after the touch latency) counts; a miss drops one.
 func stir_tap() -> bool:
-	var phase := fmod(_beat_t, BEAT_S)
+	var phase := fmod(_beat_t - TOUCH_LATENCY_S + BEAT_S * 4.0, BEAT_S)
 	var near := minf(phase, BEAT_S - phase) <= BEAT_WINDOW
 	if near:
 		micro_hits += 1
@@ -630,13 +712,14 @@ func stir_tap() -> bool:
 			main.home_sfx.play("pop")
 	else:
 		stir_misses += 1
-		micro_hits = 0
+		micro_hits = maxi(0, micro_hits - 1)
 	if gauge != null:
 		gauge.queue_redraw()
 	return near
 
 ## Read: one of three books.
 func pick_book(i: int) -> void:
+	read_on_glow = i == glow_book()
 	micro_choice = i
 	micro_progress = 1.0
 	last_book = i   # round F GAME: Kotlin keeps it (prefs "read_book"); later lines refer to it
@@ -728,20 +811,7 @@ func _draw_gauge() -> void:
 		return
 	if micro_kind == "tea":
 		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.72, 0.46, 0.26), 8.0, true)
-		# cup (code-drawn)
-		var cup := Rect2(c + Vector2(-r * 0.32, -r * 0.1), Vector2(r * 0.64, r * 0.5))
-		gauge.draw_rect(cup, Color(1, 1, 1))
-		var fill := minf(micro_progress, 1.0)
-		gauge.draw_rect(Rect2(cup.position + Vector2(0, cup.size.y * (1.0 - fill)), Vector2(cup.size.x, cup.size.y * fill)), Color(0.78, 0.52, 0.3))
-		# round F GAME: the line to stop at (dashed pink), and a spill when it went over
-		var ly := cup.position.y + cup.size.y * (1.0 - TEA_LINE)
-		var x := cup.position.x - 4.0
-		while x < cup.end.x + 4.0:
-			gauge.draw_line(Vector2(x, ly), Vector2(minf(x + 5.0, cup.end.x + 4.0), ly), Color(0.93, 0.36, 0.52), 2.0)
-			x += 8.0
-		if micro_progress > TEA_LINE + TEA_TOL:
-			gauge.draw_circle(Vector2(cup.end.x + 2.0, cup.end.y + 4.0), 4.0, Color(0.78, 0.52, 0.3, 0.8))
-		gauge.draw_arc(cup.position + Vector2(cup.size.x + 4.0, cup.size.y * 0.4), r * 0.14, -PI / 2.0, PI / 2.0, 12, Color(1, 1, 1), 3.0)
+		_draw_cup(c, r)
 	else:
 		var beat := 1.0 - fmod(_beat_t, BEAT_S) / BEAT_S
 		gauge.draw_circle(c, r * (0.35 + 0.35 * beat), Color(0.98, 0.72, 0.8, 0.5 + 0.3 * beat))
@@ -750,6 +820,61 @@ func _draw_gauge() -> void:
 		for i in STIR_HITS:
 			var a := -PI / 2.0 + TAU * float(i) / float(STIR_HITS)
 			gauge.draw_circle(c + Vector2.from_angle(a) * (r - 12.0), 5.0, Color(0.93, 0.48, 0.62) if i < micro_hits else Color(0.85, 0.82, 0.85))
+
+## Round G UX 9: a nicer code-drawn tea cup (rounded porcelain, saucer, steam) and a thick,
+## high-contrast target line with end ticks. A sprite from Asa Asset replaces it when it lands.
+const CUP_OUTLINE := Color(0.36, 0.24, 0.40)
+func _draw_cup(c: Vector2, r: float) -> void:
+	var w := r * 0.72
+	var h := r * 0.56
+	var top := c.y - h * 0.35
+	# porcelain body: a soft trapezoid with a rounded bottom
+	var body := PackedVector2Array([Vector2(c.x - w * 0.5, top), Vector2(c.x + w * 0.5, top), Vector2(c.x + w * 0.38, top + h * 0.82),
+		Vector2(c.x + w * 0.22, top + h), Vector2(c.x - w * 0.22, top + h), Vector2(c.x - w * 0.38, top + h * 0.82)])
+	# saucer
+	gauge.draw_set_transform(Vector2(c.x, top + h + 4.0), 0.0, Vector2(1.0, 0.28))
+	gauge.draw_circle(Vector2.ZERO, w * 0.72, Color(0.98, 0.95, 0.97))
+	gauge.draw_arc(Vector2.ZERO, w * 0.72, 0, TAU, 32, CUP_OUTLINE, 2.0, true)
+	gauge.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	gauge.draw_colored_polygon(body, Color(1, 1, 1))
+	# tea fill, clipped to the body by scanlines
+	var fill := minf(micro_progress, 1.0)
+	var fy := top + h * (1.0 - fill)
+	var tea := PackedVector2Array()
+	for p in body:
+		tea.append(Vector2(p.x, maxf(p.y, fy)))
+	gauge.draw_colored_polygon(tea, Color(0.76, 0.5, 0.28))
+	gauge.draw_line(Vector2(c.x - w * 0.42, maxf(fy, top) + 1.0), Vector2(c.x + w * 0.42, maxf(fy, top) + 1.0), Color(0.88, 0.66, 0.42), 2.0, true)
+	var outline := body.duplicate()
+	outline.append(body[0])
+	gauge.draw_polyline(outline, CUP_OUTLINE, 2.4, true)
+	# pink band + handle
+	gauge.draw_line(Vector2(c.x - w * 0.47, top + h * 0.16), Vector2(c.x + w * 0.47, top + h * 0.16), Color(0.98, 0.72, 0.78), 3.0, true)
+	gauge.draw_arc(Vector2(c.x + w * 0.5, top + h * 0.42), h * 0.24, -PI / 2.0, PI / 2.0, 12, CUP_OUTLINE, 3.0, true)
+	# steam
+	if micro_progress > 0.2:
+		for k in 2:
+			var sx := c.x - w * 0.12 + k * w * 0.24
+			var pts := PackedVector2Array()
+			for i in 6:
+				pts.append(Vector2(sx + sin(micro_t * 3.0 + i + k) * 3.0, top - 6.0 - i * 4.0))
+			gauge.draw_polyline(pts, Color(1, 1, 1, 0.7), 2.0, true)
+	# target line: thick dark under-stroke + bright pink, ticks at both ends
+	var ly := top + h * (1.0 - TEA_LINE)
+	var x0 := c.x - w * 0.62
+	var x1 := c.x + w * 0.62
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18), 6.0, true)
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(1.0, 0.3, 0.55), 3.5, true)
+	for ex in [x0, x1]:
+		var d := -1.0 if ex == x0 else 1.0
+		gauge.draw_colored_polygon(PackedVector2Array([Vector2(ex, ly - 6), Vector2(ex + 8 * d, ly), Vector2(ex, ly + 6)]), Color(1.0, 0.3, 0.55))
+	tea_line_px = 3.5
+	if micro_progress > TEA_LINE + TEA_TOL:
+		gauge.draw_circle(Vector2(c.x + w * 0.5, top + h + 2.0), 4.0, Color(0.76, 0.5, 0.28, 0.85))
+	cup_drawn = body.size()
+
+var tea_line_px := 0.0           # tests: the target line's width
+var cup_drawn := 0
 
 func tick_micro(delta: float) -> void:
 	if not micro_active():
@@ -776,8 +901,16 @@ func tick_micro(delta: float) -> void:
 		micro_progress = minf(1.0, micro_progress + delta / HUG_S)
 		if was < 1.0 and micro_progress >= 1.0:
 			hug_complete()
+	elif micro_kind == "teddy" and micro_progress >= 1.0:
+		hug_camera(true)
 	elif micro_kind == "cook":
 		micro_progress = float(micro_hits) / float(STIR_HITS)
+	if micro_kind == "read" and micro_box != null and micro_choice < 0:
+		var gb := glow_book()
+		for bi in 3:
+			var bn := micro_box.find_child("Book_%d" % bi, true, false) as Control
+			if bn != null:
+				bn.modulate = Color(1.15, 1.1, 0.85) if bi == gb else Color(0.92, 0.92, 0.92)
 	if gauge != null:
 		gauge.queue_redraw()
 	if micro_progress_label != null and is_instance_valid(micro_progress_label):
@@ -785,7 +918,12 @@ func tick_micro(delta: float) -> void:
 	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind in ["read", "sit"] else MICRO_MIN_S)
 	if micro_kind == "tea":
 		complete = tea_stopped
-	if complete or micro_t >= MICRO_MAX_S:
+	elif micro_kind == "teddy":
+		complete = hug_released   # round G: the hug ends when you let go (on the heartbeat is best)
+	var max_s := STIR_TURN_S if micro_kind == "cook" else MICRO_MAX_S
+	if micro_kind == "teddy" and micro_progress >= 1.0:
+		max_s = MICRO_MAX_S + 2.0   # 2 s more to find the beat
+	if complete or micro_t >= max_s:
 		finish_micro()
 	else:
 		_place_micro()
@@ -910,6 +1048,25 @@ var pref_lines := 0                 # round F tests: remembered-preference lines
 
 ## Round E: a perfect moment (full cup, every stir on the beat, a book picked...) gets a visible
 ## pose and emote: Asa's happy one-shot, a big heart emote and a ring of hearts.
+## Round G GAME 3: each tier is visible: its own toast, line and a bounce (a bigger one for perfect).
+var tier_shows: Array = []          # tests
+func show_tier(q: String) -> void:
+	if not q in TIERS:
+		return
+	tier_shows.append(q)
+	if q == "perfect":
+		show_perfect()
+		return
+	var ctl = _ctl()
+	if ctl != null:
+		if ctl.asa != null:
+			ctl.asa.play_happy()
+		if ctl.emote != null:
+			ctl.emote.pop("note" if q == "good" else "heart")
+	_sparkle_asa(4 if q == "good" else 9)
+	if main != null and main.room_hud != null:
+		main.room_hud.toast(str(_t().get("tier_" + q, "")), 2.0)
+
 func show_perfect() -> void:
 	perfect_shows += 1
 	var ctl = _ctl()
@@ -925,9 +1082,10 @@ func show_perfect() -> void:
 func _finish_outcome(kind: String, r: Dictionary) -> void:
 	var moment := str(r.get("moment", "normal"))
 	outcomes.append([kind, moment])
-	if last_quality == "perfect":
+	if last_quality in TIERS:
+		var q := last_quality
 		last_quality = ""
-		show_perfect()
+		show_tier(q)
 	var ctl = _ctl()
 	var t := _t()
 	haptic()
@@ -1326,7 +1484,8 @@ var _moment_walking := false
 var carrot: Node2D
 
 func queue_guest_moment(kind: String, delay := MOMENT_DELAY_S) -> void:
-	if not kind in ["cat", "rabbit", "bird"]:
+	# round G GAME 2: the puppy, hamster and squirrel get their own moment too
+	if not kind in ["cat", "rabbit", "bird", "puppy", "hamster", "squirrel"]:
 		return
 	_moment_kind = kind
 	_moment_wait = delay
@@ -1392,7 +1551,7 @@ func play_guest_moment(kind: String) -> void:
 		return
 	guest_moments.append(kind)
 	var g = main.room_guests if main != null else null
-	if kind in ["cat", "rabbit"] and g != null and g.spot_tile.x >= 0:
+	if kind in ["cat", "rabbit", "puppy", "hamster", "squirrel"] and g != null and g.spot_tile.x >= 0:
 		var d: Vector2 = Vector2(g.spot_tile) - Vector2(ctl.asa.tile)
 		if d.length() > 0.1:
 			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
@@ -1411,9 +1570,63 @@ func play_guest_moment(kind: String) -> void:
 		"bird":
 			if ctl.emote != null:
 				ctl.emote.pop("note")
+		# round G GAME 2: puppy ball toss, hamster sunflower seed, squirrel hides an acorn
+		"puppy":
+			ctl.asa.play_happy()
+			_moment_prop("ball", true)
+			if g != null:
+				g.pet()
+		"hamster":
+			ctl.asa.play_happy()
+			_moment_prop("seed", false)
+			if g != null:
+				g.pet()
+		"squirrel":
+			ctl.asa.play_happy()
+			_moment_prop("acorn", false, true)
+			if g != null:
+				g.pet()
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("pop")
 	ctl.say_pool("moment_" + kind)
+
+## Round G: a drawn prop for a guest moment. [toss] = arcs from Asa to the guest (the ball);
+## [hide] = the squirrel tucks it down out of sight (the acorn) at the end.
+var moment_props: Array = []
+var moment_prop: Control = null
+func _moment_prop(icon: String, toss := false, hide := false) -> void:
+	var g = main.room_guests if main != null else null
+	var ctl = _ctl()
+	if g == null or ctl == null or ctl.asa == null:
+		return
+	moment_props.append(icon)
+	if moment_prop != null and is_instance_valid(moment_prop):
+		moment_prop.queue_free()
+	moment_prop = HudIcon.make(icon, 24)
+	moment_prop.name = "Moment_" + icon
+	var at: Vector2 = g.pos + Vector2(-24 * g._face - 12, -18)
+	g.add_child(moment_prop)
+	moment_prop.position = at
+	if not is_inside_tree():
+		return
+	var n := moment_prop
+	if toss and not reduced_motion():
+		var from: Vector2 = g.to_local(ctl.asa.get_global_transform() * Vector2(0, -60))
+		n.position = from
+		var tw := create_tween()
+		tw.tween_method(func(t: float):
+			if is_instance_valid(n):
+				n.position = from.lerp(at, t) + Vector2(0, -80.0 * sin(PI * t)), 0.0, 1.0, 0.7)
+	elif hide and not reduced_motion():
+		var tw2 := create_tween()
+		tw2.tween_interval(1.6)
+		tw2.tween_property(n, "position", at + Vector2(0, 14), 0.5)
+		tw2.parallel().tween_property(n, "modulate:a", 0.0, 0.5)
+	get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
+
+func reduced_motion() -> bool:
+	var ctl = _ctl()
+	return ctl != null and ctl.get("reduced_motion") == true
 
 ## A code-drawn carrot between Asa and the bunny for a few seconds.
 func _show_carrot() -> void:
@@ -1444,7 +1657,14 @@ func _on_gift_opened(g: Dictionary) -> void:
 	if main.room_juice != null and main.room_hud != null and main.room_hud.jar_chip != null:
 		main.room_juice.coins(from, main.room_hud.jar_chip.get_global_rect().get_center(), 8)
 	var who := str((t["guests"] as Dictionary).get(str(g.get("kind", "")), ""))
-	main.room_hud.toast(t["gift"] % [who.capitalize() if not english else who, int(g.get("coins", 0))], 3.0)
+	var gm := int(g.get("milestone", 0))
+	# round G: the weekend gift (3 species this week) and a met taste's small gift have their own text
+	if str(g.get("kind", "")) == "weekly":
+		main.room_hud.toast(str(t.get("gift_weekly", "%d")) % int(g.get("coins", 0)), 3.0)
+	elif gm >= 1000000 and t.has("gift_taste"):
+		main.room_hud.toast(str(t["gift_taste"]) % [who.capitalize() if not english else who, int(g.get("coins", 0))], 3.0)
+	else:
+		main.room_hud.toast(t["gift"] % [who.capitalize() if not english else who, int(g.get("coins", 0))], 3.0)
 	haptic()
 	var gc = _ctl()
 	if gc != null and gc.asa != null and not gc.away:

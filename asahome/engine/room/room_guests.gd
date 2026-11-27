@@ -631,6 +631,21 @@ func pet() -> bool:
 func head_point() -> Vector2:
 	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE))
 
+## Round G UX 6: the guest's drawn box on screen (sprite strip, else the code-drawn size).
+func screen_rect() -> Rect2:
+	if phase == "idle" or kind == "" or not visible:
+		return Rect2()
+	var r := guest_rect_at(pos)
+	var xf := get_global_transform_with_canvas()
+	var a: Vector2 = xf * r.position
+	var b: Vector2 = xf * r.end
+	return Rect2(a.min(b), (b - a).abs())
+
+## Round G UX 6: just above the real sprite (top centre of [screen_rect]).
+func top_point() -> Vector2:
+	var r := screen_rect()
+	return Vector2(r.get_center().x, r.position.y) if r.has_area() else head_point()
+
 # ---------------------------------------------------------------- remembered on device
 
 ## Review r2: the engine no longer writes guests.json. `seen` lives in memory, seeded from Kotlin

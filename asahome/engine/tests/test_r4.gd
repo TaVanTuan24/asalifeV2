@@ -260,6 +260,8 @@ func run(t) -> void:
 	r2.hold(true)
 	for i in 35:
 		r2.tick_micro(0.1)
+	r2.hold(false)   # round G: the hug ends when you let go (on the heartbeat = hoàn hảo)
+	r2.tick_micro(0.1)
 	t.check(not r2.micro_active() and r2.outcomes[-1] == ["teddy", "normal"], "teddy: the heart meter fills, then the outcome")
 	var nl := r2.normal_lines.size()
 	r2._finish_outcome("tea", {"moment": "normal"})

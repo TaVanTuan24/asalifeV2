@@ -61,6 +61,7 @@ var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (proc
 var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers Asa
 var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
 var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
+var taste_stays := 0                       # round G: stays doubled by a met taste (tests)
 var room_round_f: RoomRoundF = null      # round F: naming prompt, guest treat / sit, story beats + choice
 var room_decor_f: RoomDecorF = null      # round F: seasonal decor, finished-story keepsakes
 var room_r2: RoomR2 = null              # review r2: checklist, care moments, proposals, gifts, away visits
@@ -192,6 +193,13 @@ func _ready() -> void:
 	room_decor_f.name = "RoomDecorF"
 	room_decor_f.room = room
 	room.add_child(room_decor_f)
+	# round G GAME 5: the Christmas star you place on the tree is kept by Kotlin (a flag)
+	room_decor_f.on_place_star = func(flag: String):
+		if home_life != null and flag != "":
+			home_life.set_local("flags", flag, "true")
+		var c = asa_controller()
+		if c != null and not c.away:
+			c.say_pool("xmas_star")
 	room_visitor = RoomVisitor.new()
 	room_visitor.name = "RoomVisitor"
 	room_visitor.room = room
@@ -310,7 +318,18 @@ func _ready() -> void:
 		if room_round_f != null:
 			room_round_f.on_life(l)
 		if room_decor_f != null:
-			room_decor_f.apply_life(l))
+			var orn0 := int(room_decor_f.xmas.get("ornaments", 0))
+			room_decor_f.apply_life(l)
+			# round G: a new ornament today -> Asa says she hung one
+			var orn1 := int(room_decor_f.xmas.get("ornaments", 0))
+			var xo_flag := "xo_" + HomeClock.date_string()
+			if orn1 >= maxi(orn0, 1) and bool(room_decor_f.xmas.get("active", false)) and room_hud != null and not room_hud.flag(xo_flag):
+				var c2 = asa_controller()
+				if c2 != null and not c2.away and c2.speech != null and not c2.speech.is_showing():
+					room_hud.set_flag(xo_flag, true)
+					c2.say_pool("xmas_ornament")
+		if room_r2 != null and room_r2.has_method("on_life_g"):
+			room_r2.on_life_g(l))
 	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
 	home_life.op_failed.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["op_failed"], 3.0))
 	home_life.storage_warning.connect(func(): if room_hud != null and room_companion != null: room_hud.toast(room_companion._t()["set_storage"], 4.0))
@@ -740,6 +759,12 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 	if room_juice != null and room_guests != null:
 		room_juice.sparkles(room_guests.head_point(), 12)   # round F juice: arrival particles
 	guest_reactions += 1
+	# round G GAME 1: this week's taste met (decor no lure asks for): the guest stays twice as long
+	if room_round_f != null and room_guests != null and room_guests.kind == kind:
+		var mult := room_round_f.taste_stay_mult(kind)
+		if mult > 1.0:
+			room_guests._stay *= mult
+			taste_stays += 1
 	if room_r2 != null:
 		room_r2.queue_guest_moment(kind)
 	if room_hud != null:
@@ -851,6 +876,13 @@ func world_rects() -> Array:
 		var s: Rect2 = room_r2.saving_sign_rect()
 		if s.has_area():
 			out.append(s)
+	# round G UX 6: the guest and its action bar are never covered either
+	if room_guests != null and room_guests.has_method("screen_rect"):
+		var gr: Rect2 = room_guests.screen_rect()
+		if gr.has_area():
+			out.append(gr)
+	if room_round_f != null and room_round_f.guest_bar_up():
+		out.append(room_round_f.guest_bar.get_global_rect())
 	return out
 
 ## Review r3: speech bubbles stay under the status chip.
@@ -928,7 +960,7 @@ func pet_guest() -> bool:
 	if room_guests == null or not room_guests.pet():
 		return false
 	if room_juice != null:
-		room_juice.hearts(room_guests.head_point(), 7)
+		room_juice.hearts(room_guests.top_point() - Vector2(0, ScreenLayout.dp(6)), 7)   # round G UX 6: above the head
 	if home_sfx != null:
 		home_sfx.play("pop")
 	send_event("event.ui", {"action": "HAPTIC", "kind": "tap"})
@@ -997,7 +1029,10 @@ func _take_ambient(p: Dictionary) -> void:
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
 ## Round F TECH 2: exit handshake. The host drains its ordered queue (every op sent before the
 ## EXIT is written) and answers host.exit_ok; we quit then, or after EXIT_FALLBACK_S at the latest.
+## Round G TECH: after the fallback we still wait while the host link has messages queued (the
+## host may be reconnecting), up to EXIT_MAX_S in total, so nothing sent before EXIT is lost.
 const EXIT_FALLBACK_S := 1.5
+const EXIT_MAX_S := 3.0
 var exit_waiting := false
 var exit_t := 0.0
 var exit_how := ""             # "ok" | "fallback" (tests)
@@ -1019,8 +1054,17 @@ func tick_exit(delta: float) -> void:
 	if not exit_waiting:
 		return
 	exit_t += delta
-	if exit_t >= EXIT_FALLBACK_S:
+	if exit_t >= EXIT_MAX_S:
+		_finish_exit("timeout" if outbox_size() > 0 else "fallback")
+	elif exit_t >= EXIT_FALLBACK_S and outbox_size() == 0:
 		_finish_exit("fallback")
+
+## Messages the platform link still has to send (0 without a transport that reports it).
+func outbox_size() -> int:
+	var t = client.transport if client != null else null
+	if t != null and is_instance_valid(t) and t.has_method("outboxSize"):
+		return int(t.call("outboxSize"))
+	return 0
 
 func _finish_exit(how: String) -> void:
 	exit_waiting = false

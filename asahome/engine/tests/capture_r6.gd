@@ -306,7 +306,7 @@ func _run() -> void:
 	main.camera.enter_overview()
 	await _frames(30)
 	for d in ["tet", "rain", "xmas"]:
-		df.apply_life({"event": {"decor": d}, "keepsakes": [{"id": "quest_teapot"}, {"id": "quest_starmap"}, {"id": "quest_letters"}]})
+		df.apply_life({"event": {"decor": d}, "keepsakes": [{"id": "quest_teapot", "date": "2026-11-20", "variant": 0}, {"id": "quest_starmap", "date": "2026-11-21", "variant": 1}, {"id": "quest_letters", "date": "2026-11-22"}], "xmas": {"ornaments": 5, "starReady": false}})
 		await _frames(12)
 		await _s("decor_" + d)
 	main.enter_companion_view(true)

@@ -166,7 +166,7 @@ func _ready() -> void:
 	var cat_scroll := ScrollContainer.new()
 	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	cat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cat_scroll.custom_minimum_size = Vector2(0, 56)
+	cat_scroll.custom_minimum_size = Vector2(0, ScreenLayout.touch(56) + 4)   # round G UX 7: room for 48 dp chips
 	col.add_child(cat_scroll)
 	cat_bar = HBoxContainer.new()
 	cat_bar.name = "Categories"

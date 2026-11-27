@@ -180,13 +180,13 @@ func _game(t, main) -> void:
 	t.check(r2.tea_overfills == over0 + 1 and ctl.last_line_id.begins_with("f_over"), "tea: overfilling gets a funny line (%s)" % ctl.last_line_id)
 	await t.process_frame
 	r2.begin_micro("cook")
-	t.check(RoomR2.BEAT_WINDOW * 2.0 <= 0.101, "stir: the beat window is ~0.1 s")
-	r2._beat_t = 0.0
+	t.check(RoomR2.BEAT_WINDOW >= 0.10 and RoomR2.BEAT_WINDOW <= 0.12, "stir: the beat window is +-0.10..0.12 s (round G)")
+	r2._beat_t = RoomR2.TOUCH_LATENCY_S
 	r2.stir_tap()
 	r2.stir_tap()
 	t.check(r2.micro_hits == 2, "stir: taps on the beat count")
 	r2._beat_t = RoomR2.BEAT_S * 0.5
-	t.check(not r2.stir_tap() and r2.micro_hits == 0, "stir: a miss resets the count")
+	t.check(not r2.stir_tap() and r2.micro_hits == 1, "stir: a miss drops one (round G, was a reset)")
 	r2.cancel_micro()
 	r2.begin_micro("read")
 	r2.pick_book(1)
@@ -289,6 +289,7 @@ func _game(t, main) -> void:
 	t.check(not rf.offer_name("puppy"), "naming: once per kind")
 	g.arrive("cat")
 	g.phase = "stay"
+	g.pos = g._to   # round G: at its spot (an off-screen guest gets an edge arrow, no bar)
 	g._t = 0.0
 	g._stay = 60.0
 	main.home_life.life["guestTastes"] = [{"kind": "cat", "id": "cat_pink", "text": "Tuần này bé mèo mê đệm hồng", "line": "Bé mèo thích cái đệm hồng ghê, nằm mãi không chịu dậy.", "met": true}]
@@ -334,9 +335,9 @@ func _game(t, main) -> void:
 	rf.on_result({"accepted": true, "chapter": 4})
 	t.check(rf.beats_run.size() == 1, "story: no beat on other chapters")
 	var df: RoomDecorF = main.room_decor_f
-	df.apply_life({"event": {"decor": "xmas"}, "keepsakes": [{"id": "quest_teapot"}, {"id": "quest_starmap"}, {"id": "cat_bell"}]})
-	t.check(df.shelf_slots().size() == 2, "story: finished keepsakes on the wall shelf")
-	t.check(df.decor == "xmas" and df.decor_points().size() == 5, "event: Christmas decor in the room")
+	df.apply_life({"event": {"decor": "xmas"}, "keepsakes": [{"id": "quest_teapot", "date": "2026-11-20"}, {"id": "quest_starmap", "date": "2026-11-21"}, {"id": "cat_bell", "date": "2026-11-20"}, {"id": "quest_scarf"}]})
+	t.check(df.shelf_slots().size() == 2, "story: finished (earned) keepsakes on the wall shelf")
+	t.check(df.decor == "xmas" and df.decor_points().size() >= 3 and df.light_bulbs().size() >= 4, "event: Christmas decor in the room")
 	var blk: Array = df._blockers()
 	t.check(df.shelf_ab.size() == 2 and RoomDecorF._clear(RoomDecorF.shelf_box(df.shelf_ab[0], df.shelf_ab[1]), blk), "shelf: on a wall stretch clear of the door / frames / window")
 	t.check(df.tree_at != Vector2.INF and RoomDecorF._clear(Rect2(df.tree_at + Vector2(-24, -66), Vector2(48, 70)), df._blockers(60.0)), "xmas: the tree stands on a free floor spot")

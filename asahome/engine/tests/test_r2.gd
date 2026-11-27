@@ -140,8 +140,8 @@ func run(t) -> void:
 	r2.hold(false)
 	for i in 3:
 		r2.tick_micro(0.1)
-	t.check(not r2.micro_active() and _count(main, "CARE") == n0 + 1 and str(_last(main, "CARE").get("kind", "")) == "tea" and str(_last(main, "CARE").get("quality", "")) == "perfect",
-		"care (r3): the moment ends, then CARE goes out with quality perfect %s" % str(_last(main, "CARE")))
+	t.check(not r2.micro_active() and _count(main, "CARE") == n0 + 1 and str(_last(main, "CARE").get("kind", "")) == "tea" and str(_last(main, "CARE").get("quality", "")) in ["great", "perfect"],
+		"care (r3): the moment ends, then CARE goes out with its tier (rất tốt / hoàn hảo at the line) %s" % str(_last(main, "CARE")))
 	var tea_op := str(_last(main, "CARE").get("op", ""))
 	t.check(tea_op != "", "bridge: CARE carries an op id")
 	r2.route("story")
@@ -163,9 +163,9 @@ func run(t) -> void:
 	t.check(r2.stir_tap(), "care: a tap on the beat counts")
 	r2._beat_t = RoomR2.BEAT_S * 0.5
 	t.check(not r2.stir_tap(), "care: a tap off the beat does not")
-	for i in 60:
+	for i in 90:
 		r2.tick_micro(0.1)
-	t.check(not r2.micro_active() and r2.outcomes[-1] == ["cook", "normal"], "care: a missed rhythm still ends kindly by 5 s")
+	t.check(not r2.micro_active() and r2.outcomes[-1] == ["cook", "normal"], "care: a missed rhythm still ends kindly by the 8 s turn")
 	r2.start_care("read", {"accepted": true, "care": "read", "moment": "secret", "page": "p_rain"})
 	t.check(r2.micro_box.find_child("Book_2", true, false) != null, "care: read offers three books")
 	r2.pick_book(1)

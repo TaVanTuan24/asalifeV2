@@ -3,6 +3,11 @@
 ##   "rain" (a raindrop garland + an umbrella by the door), "xmas" (a little tree with a star +
 ##   bulbs). Rewards only: when the window ends the decor simply goes away.
 ## - The finished stories' keepsakes (life.keepsakes "quest_*") shown on a small wall shelf.
+## Round G: only keepsakes really earned (a date), in the variant the story's choice picked; the
+## Christmas tree grows one ornament per day visited (life.xmas) and takes a star you place; New
+## Year (tinsel + confetti) and Mid-Autumn (star lanterns); the light string hangs with a sag along
+## the iso wall; lanterns / lights never cover wall features (clock, window, curtain, frames).
+## Code-drawn fallback: sprites from Asa Asset (tree, light string, lanterns) replace it when they land.
 class_name RoomDecorF
 extends Node2D
 
@@ -19,6 +24,12 @@ var _relayout_t := 0.0
 var shelf_ab: Array = []          # [a, b] room-local, chosen clear of the wall furniture (door, frames, windows)
 var tree_at := Vector2.INF        # room-local foot of the Christmas tree, a clear floor corner
 var shelf_blocked := false        # no clear wall stretch at all (tests): the shelf stays hidden
+var variants := {}                # keepsake id -> 0 / 1 (the story's choice)
+var xmas := {}                    # life.xmas: ornaments, starReady, starPlaced, starFlag
+var star_placed_now := false      # tapped this session (before Kotlin's answer)
+var on_place_star: Callable       # main: LOCAL_SET flags <starFlag> = true
+const LIGHT_SEGMENTS := 4
+const LIGHT_SAG := 10.0
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_WALL_ITEMS + 2
@@ -28,11 +39,20 @@ func apply_life(l: Dictionary) -> void:
 	var ev = l.get("event", {})
 	decor = str(ev.get("decor", "")) if typeof(ev) == TYPE_DICTIONARY else ""
 	var ks: Array = []
+	variants = {}
 	for k in l.get("keepsakes", []):
-		var id := str(k.get("id", "")) if typeof(k) == TYPE_DICTIONARY else str(k)
-		if id.begins_with("quest_") and not id in ks:
+		if typeof(k) != TYPE_DICTIONARY:
+			continue
+		var id := str(k.get("id", ""))
+		# round G: only what was really earned (Kotlin lists every keepsake, a date when owned)
+		if id.begins_with("quest_") and not id in ks and str(k.get("date", "")) != "":
 			ks.append(id)
+			if k.has("variant"):
+				variants[id] = int(k["variant"])
 	keepsakes = ks
+	xmas = l.get("xmas", {}) if typeof(l.get("xmas", {})) == TYPE_DICTIONARY else {}
+	if bool(xmas.get("starPlaced", false)):
+		star_placed_now = false
 	relayout()
 	queue_redraw()
 
@@ -148,7 +168,10 @@ func _process(delta: float) -> void:
 func _poly() -> PackedVector2Array:
 	return Iso.floor_wall_polygon(room.size) if room != null else PackedVector2Array()
 
-## Room-local points of the decor pieces (tests and the capture check).
+## Room-local points of the decor pieces (tests and the capture check). Round G: a piece whose
+## box would cover a wall feature (clock, window, curtain, frame, door) moves along the wall or is
+## dropped, so lanterns never cover them.
+var decor_skipped := 0
 func decor_points() -> Array:
 	var out: Array = []
 	var poly := _poly()
@@ -156,10 +179,84 @@ func decor_points() -> Array:
 		return out
 	var a: Vector2 = poly[1] + Vector2(0, 26)
 	var b: Vector2 = poly[2] + Vector2(0, 26)
+	var bl := _blockers()
 	var n := 5
+	decor_skipped = 0
 	for i in n:
-		out.append(a.lerp(b, (i + 0.5) / n))
+		var placed := false
+		for nudge in [0.0, 0.06, -0.06, 0.1, -0.1]:
+			var u := clampf((i + 0.5) / n + nudge, 0.04, 0.96)
+			var p: Vector2 = a.lerp(b, u)
+			if _clear(piece_box(p), bl) and not out.any(func(q): return (q as Vector2).distance_to(p) < 30.0):
+				out.append(p)
+				placed = true
+				break
+		if not placed:
+			decor_skipped += 1
 	return out
+
+## The box a hanging piece covers (string, lantern, tassel).
+static func piece_box(p: Vector2) -> Rect2:
+	return Rect2(p + Vector2(-13, -20), Vector2(26, 52))
+
+## Round G UX 11: the light string, anchored along the back wall with a sag between anchors
+## (a catenary-ish parabola per segment, following the iso wall slope). Room-local points.
+func light_string() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var poly := _poly()
+	if poly.size() < 3:
+		return pts
+	var a: Vector2 = poly[1] + Vector2(0, 14)
+	var b: Vector2 = poly[2] + Vector2(0, 14)
+	var per := 8
+	for sgm in LIGHT_SEGMENTS:
+		for k in per + (1 if sgm == LIGHT_SEGMENTS - 1 else 0):
+			var u := float(k) / float(per)
+			var g := (float(sgm) + u) / float(LIGHT_SEGMENTS)
+			pts.append(a.lerp(b, g) + Vector2(0, LIGHT_SAG * 4.0 * u * (1.0 - u)))
+	return pts
+
+## Bulbs along the string, skipping any over a wall feature.
+func light_bulbs() -> Array:
+	var out: Array = []
+	var s := light_string()
+	var bl := _blockers()
+	for i in range(2, s.size() - 1, 3):
+		var p: Vector2 = s[i] + Vector2(0, 4)
+		if _clear(Rect2(p - Vector2(6, 6), Vector2(12, 14)), bl):
+			out.append(p)
+	return out
+
+## The star's room-local spot on the tree (place it when the 7 ornaments are up).
+func star_point() -> Vector2:
+	return tree_at + Vector2(0, -58) if tree_at != Vector2.INF else Vector2.INF
+
+func star_up() -> bool:
+	return bool(xmas.get("starPlaced", false)) or star_placed_now
+
+func can_place_star() -> bool:
+	return decor == "xmas" and bool(xmas.get("starReady", false)) and not star_up() and tree_at != Vector2.INF
+
+## Places the star (tap on the floating star by the tree): Kotlin keeps it as a flag.
+func place_star() -> bool:
+	if not can_place_star():
+		return false
+	star_placed_now = true
+	if on_place_star.is_valid():
+		on_place_star.call(str(xmas.get("starFlag", "")))
+	queue_redraw()
+	return true
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not can_place_star():
+		return
+	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
+	if not pressed:
+		return
+	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * (ev.position as Vector2)
+	if local.distance_to(star_point() + Vector2(26, 6)) <= 26.0:
+		place_star()
+		get_viewport().set_input_as_handled()
 
 ## Wall shelf slots (room-local) on the left back wall for the finished-story keepsakes.
 func shelf_slots() -> Array:
@@ -184,6 +281,10 @@ func _draw() -> void:
 			_draw_rain()
 		"xmas":
 			_draw_xmas()
+		"newyear":
+			_draw_newyear()
+		"midautumn":
+			_draw_midautumn()
 
 func _draw_shelf() -> void:
 	var slots := shelf_slots()
@@ -196,8 +297,12 @@ func _draw_shelf() -> void:
 	for i in slots.size():
 		var p: Vector2 = slots[i]
 		var id: String = keepsakes[i]
-		var c: Color = KEEP_COLORS[abs(id.hash()) % KEEP_COLORS.size()]
-		match id.hash() % 3:
+		# round G: the story's choice shows: variant 1 swaps the shape and the colour, plus a mark
+		var v := int(variants.get(id, -1))
+		var c: Color = KEEP_COLORS[(abs(id.hash()) + (2 if v == 1 else 0)) % KEEP_COLORS.size()]
+		if v >= 0:
+			draw_circle(p + Vector2(7, -16), 2.5, Color(1.0, 0.86, 0.3) if v == 0 else Color(0.55, 0.8, 1.0))
+		match (abs(id.hash()) + maxi(v, 0)) % 3:
 			0:   # a little framed picture
 				draw_rect(Rect2(p + Vector2(-8, -14), Vector2(16, 14)), Color(0.98, 0.93, 0.84))
 				draw_rect(Rect2(p + Vector2(-6, -12), Vector2(12, 10)), c)
@@ -248,16 +353,21 @@ func _draw_rain() -> void:
 	draw_line(u, u + Vector2(0, 26), Color(0.4, 0.3, 0.3), 2.0)
 	draw_arc(u + Vector2(4, 26), 4.0, 0.0, PI, 8, Color(0.4, 0.3, 0.3), 2.0)
 
-func _draw_xmas() -> void:
-	var pts := decor_points()
-	var cols := [Color(1, 0.4, 0.4), Color(1, 0.85, 0.4), Color(0.5, 0.9, 0.6), Color(0.6, 0.7, 1)]
-	for i in pts.size():
+func _draw_lights(cols: Array) -> void:
+	var str_pts := light_string()
+	if str_pts.size() < 2:
+		return
+	draw_polyline(str_pts, Color(0.32, 0.4, 0.32), 1.4, true)
+	var bulbs := light_bulbs()
+	for i in bulbs.size():
 		var on := reduced_motion or int(_t * 2.0 + i) % 2 == 0
 		var c: Color = cols[i % cols.size()]
-		draw_circle(pts[i], 5.5, c if on else c.darkened(0.35))
-	# a little tree in the back corner
-	if pts.size() > 1:
-		draw_polyline(PackedVector2Array(pts.map(func(p): return p - Vector2(0, 5))), Color(0.35, 0.45, 0.35), 1.2)
+		draw_circle(bulbs[i], 4.5, c if on else c.darkened(0.35))
+		if on:
+			draw_circle(bulbs[i], 7.0, Color(c.r, c.g, c.b, 0.18))
+
+func _draw_xmas() -> void:
+	_draw_lights([Color(1, 0.4, 0.4), Color(1, 0.85, 0.4), Color(0.5, 0.9, 0.6), Color(0.6, 0.7, 1)])
 	if tree_at == Vector2.INF:
 		return
 	var tr := tree_at + Vector2(0, -8)
@@ -266,7 +376,53 @@ func _draw_xmas() -> void:
 		var y := -k * 14.0
 		draw_colored_polygon(PackedVector2Array([tr + Vector2(-h, y), tr + Vector2(h, y), tr + Vector2(0, y - 20)]), Color(0.3, 0.62, 0.42))
 	draw_rect(Rect2(tr + Vector2(-4, 0), Vector2(8, 8)), Color(0.5, 0.32, 0.24))
-	draw_colored_polygon(_star(tr + Vector2(0, -50), 7.0), Color(1.0, 0.86, 0.3))
+	# round G: one ornament per day visited (up to 7)
+	var orn := ornament_points()
+	var ocols := [Color(0.92, 0.3, 0.35), Color(1.0, 0.82, 0.3), Color(0.55, 0.75, 1.0), Color(0.95, 0.6, 0.85)]
+	for i in orn.size():
+		draw_circle(orn[i], 3.6, ocols[i % ocols.size()])
+		draw_circle(orn[i] + Vector2(-1, -1), 1.2, Color(1, 1, 1, 0.8))
+	if star_up():
+		draw_colored_polygon(_star(star_point(), 7.0), Color(1.0, 0.86, 0.3))
+	elif can_place_star():
+		# the star waits beside the tree, bobbing, until you tap it onto the top
+		var bob := 0.0 if reduced_motion else sin(_t * 3.0) * 3.0
+		var sp := star_point() + Vector2(26, 6 + bob)
+		draw_circle(sp, 14.0, Color(1.0, 0.95, 0.7, 0.45))
+		draw_colored_polygon(_star(sp, 9.0), Color(1.0, 0.86, 0.3))
+
+## Room-local ornament spots on the tree, as many as life.xmas.ornaments (max 7).
+func ornament_points() -> Array:
+	var out: Array = []
+	if tree_at == Vector2.INF:
+		return out
+	var n := clampi(int(xmas.get("ornaments", 0)), 0, 7)
+	var tr := tree_at + Vector2(0, -8)
+	var spots := [Vector2(-12, -4), Vector2(10, -6), Vector2(-6, -16), Vector2(8, -20), Vector2(-9, -30), Vector2(5, -34), Vector2(0, -44)]
+	for i in n:
+		out.append(tr + spots[i])
+	return out
+
+func _draw_newyear() -> void:
+	# gold / silver tinsel along the wall, a few confetti bits
+	_draw_lights([Color(1.0, 0.84, 0.35), Color(0.85, 0.85, 0.95)])
+	var pts := decor_points()
+	for i in pts.size():
+		var p: Vector2 = pts[i] + Vector2(_sway(i), 0)
+		for k in 5:
+			var c := Color(1.0, 0.5 + 0.1 * k, 0.4 + 0.12 * (k % 3)) if k % 2 == 0 else Color(0.6, 0.8, 1.0)
+			draw_rect(Rect2(p + Vector2(-10 + k * 5, 6 + (k * 7 + i * 3) % 18), Vector2(3, 5)), c)
+
+func _draw_midautumn() -> void:
+	# star lanterns (đèn ông sao) on strings, clear of the wall features
+	var pts := decor_points()
+	for i in pts.size():
+		var p: Vector2 = pts[i] + Vector2(_sway(i), 0)
+		draw_line(pts[i] - Vector2(0, 18), p, Color(0.5, 0.3, 0.2), 1.5)
+		var c := Color(0.95, 0.35, 0.3) if i % 2 == 0 else Color(1.0, 0.78, 0.3)
+		draw_colored_polygon(_star(p + Vector2(0, 10), 12.0), c)
+		draw_circle(p + Vector2(0, 10), 3.0, Color(1, 0.95, 0.7))
+		draw_line(p + Vector2(0, 21), p + Vector2(0, 30), Color(1.0, 0.8, 0.3), 2.0)
 
 func _star(c: Vector2, r: float) -> PackedVector2Array:
 	var p := PackedVector2Array()

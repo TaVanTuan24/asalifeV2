@@ -24,7 +24,11 @@ var loaded_path := ""
 ## Round F TECH 4: with [lazy] the manifest is read up front but a kind's textures load only when
 ## that guest arrives (ResourceLoader.load_threaded_request), and are released when it leaves.
 var lazy := false
-var pending := {}            # path -> [kind, anim, dir]
+var pending := {}            # path -> [kind, anim, dir, generation]
+## Round G TECH 2: per-species generation; release(k) bumps it so a load requested before the
+## release is drained and dropped, never resident again.
+var generation := {}         # kind -> int
+var stale_dropped := 0
 var requests := 0
 var releases := 0
 ## Bytes of guest strips resident across every lazy GuestSheets (counted in the shared 24 MB
@@ -126,7 +130,7 @@ func request(k: String, sync := false) -> void:
 			pending.erase(p)
 		elif not pending.has(p):
 			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
-				pending[p] = [k, e[0], e[1]]
+				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 			else:
 				_set_tex(st, _tex(p))
 
@@ -142,6 +146,9 @@ func poll() -> int:
 		var strip: Dictionary = sheets.get(w[0], {}).get(w[1], {}).get(w[2], {})
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var res = ResourceLoader.load_threaded_get(p)
+			if w.size() > 3 and int(w[3]) != int(generation.get(w[0], 0)):
+				stale_dropped += 1
+				continue
 			if res is Texture2D and not strip.is_empty():
 				_set_tex(strip, res)
 				done += 1
@@ -162,8 +169,16 @@ func release(k: String) -> void:
 	if not lazy:
 		return
 	releases += 1
+	generation[k] = int(generation.get(k, 0)) + 1
 	for e in _strips(k):
 		var st: Dictionary = e[2]
+		var p := str(st.get("path", ""))
+		# Round G TECH 2: drain this species' pending threaded load (load_threaded_get finishes it
+		# and hands the resource over, so the loader holds nothing) and forget it.
+		if pending.has(p):
+			ResourceLoader.load_threaded_get(p)
+			pending.erase(p)
+			stale_dropped += 1
 		st["tex"] = null
 		resident.erase(_rkey(st))
 

@@ -13,7 +13,8 @@ const LAV := Color(0.80, 0.72, 0.94)
 const WOOD := Color(0.86, 0.66, 0.48)
 const KINDS := ["home", "bag", "box", "brush", "book", "gift", "star", "jar", "heart", "coin", "dots",
 	"leaf", "flower", "pebble", "feather", "photo", "cone", "clover", "album", "lock",
-	"gear", "chevron_down", "chevron_up", "camera", "tea", "pot", "teddy", "cushion"]   # review r3
+	"gear", "chevron_down", "chevron_up", "camera", "tea", "pot", "teddy", "cushion",   # review r3
+	"fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "ornament", "tree", "moon", "lantern"]   # round G
 
 var kind := "home"
 var glow := 0.0        # 0..1, pulsing halo when something is waiting (gift box)
@@ -181,6 +182,64 @@ func _draw() -> void:
 		"cushion":
 			_poly([Vector2(6, 14), Vector2(20, 10), Vector2(34, 14), Vector2(33, 30), Vector2(20, 34), Vector2(7, 30)], MINT, w)
 			draw_line(Vector2(12, 22), Vector2(28, 22), Color(1, 1, 1, 0.6), 2.0, true)
+		# ---- round G: per-species treats (no emoji in buttons) and season icons
+		"fish":
+			_poly([Vector2(6, 20), Vector2(14, 13), Vector2(25, 13), Vector2(31, 20), Vector2(25, 27), Vector2(14, 27)], Color(0.62, 0.8, 0.95), w)
+			_poly([Vector2(30, 20), Vector2(37, 13), Vector2(37, 27)], Color(0.5, 0.7, 0.9), w)
+			draw_circle(Vector2(12, 19), 1.8, OUTLINE)
+			draw_line(Vector2(15, 23), Vector2(25, 23), Color(1, 1, 1, 0.6), 1.6, true)
+		"carrot":
+			_poly([Vector2(14, 12), Vector2(26, 12), Vector2(20, 36)], Color(0.96, 0.55, 0.2), w)
+			draw_line(Vector2(17, 19), Vector2(21, 19), Color(0.8, 0.4, 0.15), 1.6, true)
+			draw_line(Vector2(18, 25), Vector2(22, 25), Color(0.8, 0.4, 0.15), 1.6, true)
+			_poly([Vector2(19, 12), Vector2(13, 3), Vector2(21, 8)], Color(0.36, 0.7, 0.34), w)
+			_poly([Vector2(21, 12), Vector2(27, 3), Vector2(19, 8)], Color(0.3, 0.62, 0.3), w)
+		"millet":
+			draw_line(Vector2(20, 36), Vector2(20, 8), Color(0.55, 0.7, 0.35), w, true)
+			for i in 6:
+				var y := 10.0 + i * 4.0
+				draw_circle(Vector2(16, y), 2.8, BUTTER)
+				draw_circle(Vector2(24, y + 2.0), 2.8, BUTTER)
+				draw_arc(Vector2(16, y), 2.8, 0, TAU, 10, OUTLINE, 1.2, true)
+				draw_arc(Vector2(24, y + 2.0), 2.8, 0, TAU, 10, OUTLINE, 1.2, true)
+		"bone":
+			_poly([Vector2(12, 17), Vector2(28, 17), Vector2(28, 23), Vector2(12, 23)], CREAM, w)
+			for c in [Vector2(10, 16), Vector2(10, 24), Vector2(30, 16), Vector2(30, 24)]:
+				draw_circle(c, 4.6, CREAM)
+				draw_arc(c, 4.6, 0, TAU, 14, OUTLINE, w, true)
+			draw_rect(Rect2(11, 18, 18, 4), CREAM)
+		"seed":
+			_poly([Vector2(20, 6), Vector2(28, 16), Vector2(27, 28), Vector2(20, 35), Vector2(13, 28), Vector2(12, 16)], Color(0.32, 0.3, 0.3), w)
+			draw_line(Vector2(17, 12), Vector2(16, 30), Color(0.92, 0.92, 0.88), 1.8, true)
+			draw_line(Vector2(23, 12), Vector2(24, 30), Color(0.92, 0.92, 0.88), 1.8, true)
+		"acorn":
+			_poly([Vector2(11, 20), Vector2(29, 20), Vector2(28, 28), Vector2(20, 36), Vector2(12, 28)], WOOD, w)
+			_poly([Vector2(8, 20), Vector2(12, 12), Vector2(28, 12), Vector2(32, 20)], Color(0.6, 0.42, 0.28), w)
+			draw_line(Vector2(20, 12), Vector2(22, 6), OUTLINE, w, true)
+			draw_line(Vector2(15, 25), Vector2(17, 30), Color(1, 1, 1, 0.5), 1.6, true)
+		"ball":
+			draw_circle(Vector2(20, 20), 13.0, Color(0.98, 0.5, 0.45))
+			draw_arc(Vector2(20, 20), 13.0, 0, TAU, 24, OUTLINE, w, true)
+			draw_arc(Vector2(20, 20), 13.0, -0.6, 0.6, 8, Color(1, 1, 1, 0.9), 3.0, true)
+			draw_line(Vector2(8, 18), Vector2(32, 22), Color(1, 1, 1, 0.85), 2.2, true)
+		"ornament":
+			draw_circle(Vector2(20, 23), 11.0, Color(0.9, 0.3, 0.35))
+			draw_arc(Vector2(20, 23), 11.0, 0, TAU, 20, OUTLINE, w, true)
+			draw_rect(Rect2(17, 9, 6, 4), GOLD)
+			draw_arc(Vector2(16, 19), 4.0, PI, PI * 1.5, 6, Color(1, 1, 1, 0.8), 2.0, true)
+		"tree":
+			_poly([Vector2(20, 4), Vector2(33, 30), Vector2(7, 30)], Color(0.36, 0.66, 0.42), w)
+			_poly([Vector2(17, 30), Vector2(23, 30), Vector2(23, 36), Vector2(17, 36)], WOOD, w)
+			draw_circle(Vector2(16, 22), 2.2, Color(0.95, 0.35, 0.4))
+			draw_circle(Vector2(24, 16), 2.2, GOLD)
+		"moon":
+			draw_circle(Vector2(20, 20), 13.0, Color(1.0, 0.92, 0.6))
+			draw_arc(Vector2(20, 20), 13.0, 0, TAU, 24, OUTLINE, w, true)
+			draw_circle(Vector2(15, 16), 2.4, Color(0.95, 0.84, 0.5))
+		"lantern":
+			_poly([Vector2(13, 12), Vector2(27, 12), Vector2(31, 21), Vector2(27, 30), Vector2(13, 30), Vector2(9, 21)], Color(0.95, 0.35, 0.3), w)
+			draw_line(Vector2(20, 5), Vector2(20, 12), OUTLINE, w, true)
+			draw_line(Vector2(20, 30), Vector2(20, 36), GOLD, 2.0, true)
 		_:
 			for x in [11.0, 20.0, 29.0]:
 				draw_circle(Vector2(x, 20), 3.4, OUTLINE)
