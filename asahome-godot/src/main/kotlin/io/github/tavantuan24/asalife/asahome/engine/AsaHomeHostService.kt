@@ -10,8 +10,9 @@ import android.os.Messenger
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,7 +23,9 @@ import kotlinx.coroutines.withContext
  * message is decoded, handed to [handlerFactory] and the replies are sent back.
  */
 class AsaHomeHostService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // Round F TECH 2: engine messages run on the process-wide app scope, so the service going away
+    // (the engine unbinding at exit) never cancels a write half way; repo writes are NonCancellable.
+    private val scope = appScope
     @Volatile
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
@@ -32,8 +35,11 @@ class AsaHomeHostService : Service() {
     private val incoming = Messenger(
         object : Handler(Looper.getMainLooper()) {
             override fun handleMessage(msg: Message) {
+                // Round F TECH 1: adopt replyTo from any engine message (a lost REGISTER, a re-created
+                // engine Messenger), not only from MSG_REGISTER.
+                msg.replyTo?.let { if (it != engine) { engine = it; adopted++ } }
                 when (msg.what) {
-                    BridgeIpc.MSG_REGISTER -> engine = msg.replyTo
+                    BridgeIpc.MSG_REGISTER -> Unit
                     BridgeIpc.MSG_ENVELOPE, BridgeIpc.MSG_CHUNK -> fromEngine.accept(msg)?.let(::onEngineJson)
                 }
             }
@@ -62,11 +68,11 @@ class AsaHomeHostService : Service() {
                     Log.i(TAG, "engine -> ${decoded.envelope.type}")
                     val t0 = android.os.SystemClock.elapsedRealtime()
                     // r2: the session reads/writes Room and life.json; keep that off the main thread.
-                    val replies = withContext(Dispatchers.IO) { handler.onEngineMessage(decoded.envelope) }
+                    val replies = withContext(Dispatchers.IO + NonCancellable) { handler.onEngineMessage(decoded.envelope) }
                     if (decoded.envelope.type == "engine.ready") {
                         Log.i(AsaHomeEntryTrace.TAG, "host built ${replies.map { it.type }} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     }
-                    replies.forEach { send(it) }
+                    replies.forEach { sendRetrying(it) }
                 }
             }
         }
@@ -74,6 +80,17 @@ class AsaHomeHostService : Service() {
 
     /** Unsolicited host → engine message (e.g. SET_OUTFIT when the schedule block changes). */
     fun pushToEngine(envelope: BridgeEnvelope): Boolean = send(envelope)
+
+    /** Round F TECH 1: a transient failure (live binder) is resent after 50 / 200 / 800 ms, in order. */
+    private suspend fun sendRetrying(envelope: BridgeEnvelope): Boolean {
+        val outcome = HostSend.sendWithBackoff({ HostSend.send(engine, envelope) { Log.w(TAG, it) } }, { delay(it) }) { Log.w(TAG, it) }
+        if (outcome == HostSend.Outcome.DEAD) engine = null
+        return outcome == HostSend.Outcome.SENT
+    }
+
+    @Volatile
+    var adopted = 0
+        private set
 
     /** Work tied to this service's lifetime (cancelled in [onDestroy]). */
     fun launchOnHost(block: suspend () -> Unit) = scope.launch { block() }
@@ -87,7 +104,9 @@ class AsaHomeHostService : Service() {
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        // Round F TECH 2: no scope.cancel(): queued engine messages (ops sent just before EXIT) still
+        // finish on the app scope.
+        engine = null
         super.onDestroy()
     }
 
@@ -97,5 +116,8 @@ class AsaHomeHostService : Service() {
         /** Set by the app (main process) to supply the real handler (AsaHomeHostSession on Room). */
         @Volatile
         var handlerFactory: ((AsaHomeHostService) -> AsaHomeHostHandler)? = null
+
+        /** Round F TECH 2: process-wide scope for engine messages (outlives one service instance). */
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 }

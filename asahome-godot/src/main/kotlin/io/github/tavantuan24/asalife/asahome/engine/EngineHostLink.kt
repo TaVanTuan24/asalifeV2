@@ -85,11 +85,43 @@ internal class EngineHostLink(
         val target = host ?: return
         try {
             transmit(target, json)
+            transientAttempt = 0
+        } catch (e: TransientSend) {
+            BridgeOutbox.requeueFront(outbox, json, maxQueued)
+            retryLater()
         } catch (e: DeadObjectException) {
             BridgeOutbox.requeueFront(outbox, json, maxQueued)
             failed(e)
         } catch (e: RemoteException) {
             poison(e)
+        }
+    }
+
+    /** Round F TECH 1: a send failed on a binder that is still alive: keep it queued, retry later. */
+    internal class TransientSend(cause: DeadObjectException) : RemoteException(cause.message)
+
+    var transientAttempt = 0
+        private set
+    var transientRetries = 0
+        private set
+    private var retryPending = false
+
+    /** 50 / 200 / 800 ms ([HostSend.RETRY_MS]); after that the host is treated as gone (rebind). */
+    private fun retryLater() {
+        if (retryPending || destroyed) return
+        if (transientAttempt >= HostSend.RETRY_MS.size) {
+            transientAttempt = 0
+            failed(DeadObjectException("still failing after ${HostSend.RETRY_MS.size} resends"))
+            return
+        }
+        val delay = HostSend.RETRY_MS[transientAttempt++]
+        retryPending = true
+        log("host send failed on a live binder, resend in $delay ms")
+        postDelayed(delay) {
+            retryPending = false
+            if (destroyed) return@postDelayed
+            transientRetries++
+            if (host != null) flush()
         }
     }
 
@@ -101,7 +133,11 @@ internal class EngineHostLink(
     fun flush(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
         try {
             transmit(target, json)
+            transientAttempt = 0
             BridgeOutbox.Sent.OK
+        } catch (e: TransientSend) {
+            retryLater()
+            BridgeOutbox.Sent.STOP
         } catch (e: DeadObjectException) {
             failed(e)
             BridgeOutbox.Sent.STOP
@@ -121,7 +157,7 @@ internal class EngineHostLink(
      * binder throws on to the rebind path.
      */
     private fun transmit(target: Messenger, json: String) {
-        val parts = BridgeIpc.messages(json)
+        val parts = BridgeIpc.messages(json, replyTo = replies)
         var i = 0
         var retried = false
         while (i < parts.size) {
@@ -135,6 +171,8 @@ internal class EngineHostLink(
                     log("host send hit DeadObject but the binder is alive, retrying once")
                     continue
                 }
+                // Round F TECH 1: still alive after the in-place retry: back off, do not rebind.
+                if (HostSend.alive(target)) throw TransientSend(e)
                 throw e
             }
         }
@@ -145,6 +183,9 @@ internal class EngineHostLink(
         log("host refused a message (${e.javaClass.simpleName}), dropped it (#$poisoned), resync asked")
         runCatching { onPoison() }
     }
+
+    /** Round F TECH 2: onDestroy sends what is still queued (best effort) before [destroy]. */
+    fun flushBeforeDestroy(): Boolean = if (destroyed) false else runCatching { flush() }.getOrDefault(false)
 
     fun destroy() {
         destroyed = true

@@ -58,5 +58,17 @@ class FileAsaHomeLifeStore(private val file: File, private val now: () -> Long =
             target.delete()
             check(tmp.renameTo(target)) { "could not replace ${target.name}" }
         }
+        // Round F TECH: fsync the directory too, so the rename itself survives a power cut.
+        if (sync) target.parentFile?.let { dir -> if (syncDir(dir)) dirSyncs++ }
     }
+
+    /** Round F: directory fsyncs so far (one per save when the platform allows it). */
+    @Volatile
+    var dirSyncs = 0
+        private set
+
+    private fun syncDir(dir: File): Boolean = runCatching {
+        java.nio.channels.FileChannel.open(dir.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+        true
+    }.getOrDefault(false)
 }

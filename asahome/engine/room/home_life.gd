@@ -154,7 +154,43 @@ func souvenirs() -> Array:
 func season_pools() -> Array:
 	return life.get("seasonPools", [])
 
+## Round F TECH 3: life revisions. scene.load / scene.life carry the full life + lifeRev;
+## life.update carries {rev, base, delta, removed}, applied only on top of our rev, else we ask
+## for a resync (the host answers with a full scene.load).
+var life_rev := -1
+var delta_applied := 0
+var delta_gaps := 0
+func apply_full(l: Dictionary, rev) -> void:
+	if rev != null:
+		life_rev = int(rev)
+	apply(l)
+
+## The life a life.update leads to ({} when it does not fit our revision).
+func _life_from(p: Dictionary) -> Dictionary:
+	if p.has("life"):
+		if p.has("lifeRev"):
+			life_rev = int(p["lifeRev"])
+		return p["life"]
+	if not p.has("delta"):
+		return {}
+	if int(p.get("base", -2)) != life_rev or life.is_empty():
+		delta_gaps += 1
+		if main != null and main.get("client") != null:
+			main.client.send(BridgeProtocol.make("request.resync", {"reason": "life_rev", "hello": true}))
+		return {}
+	var merged := life.duplicate()
+	for k in p.get("removed", []):
+		merged.erase(str(k))
+	var d: Dictionary = p["delta"]
+	for k in d:
+		merged[k] = d[k]
+	life_rev = int(p.get("rev", life_rev + 1))
+	delta_applied += 1
+	return merged
+
 func on_update(p: Dictionary) -> void:
+	p = p.duplicate()
+	p["life"] = _life_from(p)
 	var op := str(p.get("op", ""))
 	if op != "" and pending_ops.has(op):
 		pending_ops.erase(op)

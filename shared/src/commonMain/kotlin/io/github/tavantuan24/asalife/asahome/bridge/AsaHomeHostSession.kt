@@ -163,10 +163,11 @@ class AsaHomeHostSession(
         "engine.ready" -> readyLock.withLock {
             // Review round E (tech 2): a second engine.ready (timed resend, or two in flight) is answered
             // from the cached hello and a fresh scene read, without onEnter/arrive/tray side effects again.
-            val cached = cachedHello
-            if (readyDone && cached != null) {
+            // Round F TECH 3: the repeat gets a freshly built hello (coins, ambient, locale may have
+            // moved since), never the stale cached one; still no onEnter / arrive / tray side effects.
+            if (readyDone && cachedHello != null) {
                 readyCoalesced++
-                return@withLock listOf(cached.copy(replyTo = id)) + listOfNotNull(sceneLoad())
+                return@withLock listOf(hello(replyTo = id)) + sceneLoads()
             }
             readyRuns++
             prepare()
@@ -178,7 +179,7 @@ class AsaHomeHostSession(
             val out = mutableListOf(hello(replyTo = id))
             val load = sceneLoad(presence)
             if (load != null) {
-                out += load
+                out += splitOverCap(load)
                 val pending = takePendingFurnitureId()
                 if (pending != null) {
                     trayActive = true
@@ -198,9 +199,12 @@ class AsaHomeHostSession(
             // The engine says whether it has one ("hello"); without the flag, whether this session sent one.
             val flag = payload["hello"]?.toString()?.trim('"')
             val needHello = if (flag != null) flag == "false" else !helloSent
-            (if (needHello) listOf(hello()) else emptyList()) + listOfNotNull(sceneLoad())
+            (if (needHello) listOf(hello()) else emptyList()) + sceneLoads()
         }
         "event.ui" -> when (val action = payload.str("action")) {
+            // Round F TECH 2: the host answers EXIT after everything queued before it was handled
+            // (the service runs engine messages one at a time, in order), so the engine can quit.
+            "EXIT" -> listOf(HostMessage("host.exit_ok", buildJsonObject { put("ok", true) }, id))
             "OPEN_INVENTORY" -> {
                 trayActive = true
                 listOf(editMode(enabled = true, pendingFurnitureId = null))
@@ -221,7 +225,7 @@ class AsaHomeHostSession(
                     emptyList()
                 } else {
                     grantDebugCoins()
-                    listOfNotNull(sceneLoad())
+                    sceneLoads()
                 }
             }
             "SWITCH_ROOM" -> {
@@ -233,7 +237,7 @@ class AsaHomeHostSession(
                     log("SWITCH_ROOM refused ($roomId)")
                     emptyList()
                 } else {
-                    listOfNotNull(sceneLoad())
+                    sceneLoads()
                 }
             }
             "APPLY_STYLE" -> {
@@ -245,7 +249,7 @@ class AsaHomeHostSession(
                     log("APPLY_STYLE refused ($styleId)")
                     emptyList()
                 } else {
-                    listOfNotNull(sceneLoad())
+                    sceneLoads()
                 }
             }
             "BUY_FURNITURE" -> buyFurnitureEvent(payload)
@@ -360,7 +364,8 @@ class AsaHomeHostSession(
                 "life.update",
                 buildJsonObject {
                     put("result", io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r))
-                    put("life", withNotify(life.snapshot(uid)))
+                    // Round F TECH 3: a revisioned delta against the last life the engine got.
+                    lifeWire(withNotify(life.snapshot(uid))).forEach { (k, v) -> put(k, v) }
                     if (!op.isNullOrBlank()) put("op", op)
                 },
             ),
@@ -371,6 +376,62 @@ class AsaHomeHostSession(
     }
 
     private suspend fun lifeJson(): JsonObject? = dailyRewards?.life?.snapshot(userId())?.let(::withNotify)
+
+    // ------------------------------------------------------------------ round F TECH 3: life revisions
+    /** Revision of the last full or delta life sent; the engine applies a delta only on its base. */
+    var lifeRev = 0L
+        private set
+    private var lastLife: JsonObject? = null
+    /** The full life the engine holds after the last scene.load / life.update (tests, tools). */
+    val lastLifeSent: JsonObject? get() = lastLife
+
+    /** A full life (scene.load / scene.life): resets the base. */
+    private fun lifeFull(snapshot: JsonObject): Pair<JsonObject, Long> {
+        lifeRev++
+        lastLife = snapshot
+        return snapshot to lifeRev
+    }
+
+    /** life.update fields: {rev, base, delta, removed} when the engine has a base, else {life, lifeRev}. */
+    private fun lifeWire(snapshot: JsonObject): Map<String, kotlinx.serialization.json.JsonElement> {
+        val old = lastLife
+        if (old == null) {
+            val (l, rev) = lifeFull(snapshot)
+            return mapOf("life" to l, "lifeRev" to JsonPrimitive(rev))
+        }
+        val (delta, removed) = AsaHomeLifeWire.diff(old, snapshot)
+        val base = lifeRev
+        lifeRev++
+        lastLife = snapshot
+        return mapOf(
+            "rev" to JsonPrimitive(lifeRev),
+            "base" to JsonPrimitive(base),
+            "delta" to delta,
+            "removed" to JsonArray(removed.map { JsonPrimitive(it) }),
+        )
+    }
+
+    /** Scene loads for the engine: one message, or scene.load + scene.life when over [MAX_WIRE_CHARS]. */
+    suspend fun sceneLoads(presence: AsaHomePresence? = null): List<HostMessage> = sceneLoad(presence)?.let(::splitOverCap) ?: emptyList()
+
+    /**
+     * Round F TECH 3: a scene.load over the wire cap is split instead of dropped: the scene (without
+     * life) first, then `scene.life` with the life snapshot (and its revision).
+     */
+    fun splitOverCap(load: HostMessage): List<HostMessage> {
+        if (AsaHomeLifeWire.wireChars(load) <= MAX_WIRE_CHARS) return listOf(load)
+        val life = load.payload["life"] ?: return listOf(load)
+        val rev = load.payload["lifeRev"] ?: JsonPrimitive(lifeRev)
+        splits++
+        log("scene.load over the cap (${AsaHomeLifeWire.wireChars(load)} chars): split into scene.load + scene.life")
+        return listOf(
+            load.copy(payload = JsonObject(load.payload - "life" - "lifeRev")),
+            HostMessage("scene.life", buildJsonObject { put("life", life); put("lifeRev", rev) }, load.replyTo),
+        )
+    }
+
+    var splits = 0
+        private set
 
     private fun withNotify(snapshot: JsonObject): JsonObject =
         JsonObject(snapshot + ("notifyAllowed" to kotlinx.serialization.json.JsonPrimitive(runCatching { notifyAllowed() }.getOrDefault(true))))
@@ -404,7 +465,7 @@ class AsaHomeHostSession(
             put("authoritative", "kotlin")
             coins()?.let { put("coins", it) }
             putAmbient(this)
-            lifeJson()?.let { put("life", it) }
+            // Round F TECH 3: no life in host.hello (scene.load right after carries it, once).
         },
         replyTo,
     )
@@ -422,7 +483,7 @@ class AsaHomeHostSession(
             put("shop", shopCatalog())
             coins()?.let { put("coins", JsonPrimitive(it)) }
             putAmbientInto(this)
-            lifeJson()?.let { put("life", it) }
+            lifeJson()?.let { val (l, rev) = lifeFull(it); put("life", l); put("lifeRev", JsonPrimitive(rev)) }
             val pres = presence ?: dailyRewards?.snapshot(uid)
             if (pres != null) put("presence", pres.toJson())
         }
@@ -527,7 +588,7 @@ class AsaHomeHostSession(
         }
         if (accepted) {
             trayActive = true
-            sceneLoad()?.let { out += it }
+            out += sceneLoads()
             out += editMode(enabled = true, pendingFurnitureId = furnitureId)
         }
         return out
@@ -612,6 +673,8 @@ class AsaHomeHostSession(
         /** Wave 2: engine moments accepted by `LIFE_EVENT` (care, story, photo, guests have their own actions). */
         val LIFE_EVENTS = setOf("water", "notice", "treat")   // round F: "notice" = a guest trace tapped or Asa's note read
         const val PROTOCOL_VERSION = 1
+        /** Round F TECH 3: the one wire cap (chars) shared with the engine side (BridgeEnvelope.MAX_WIRE_CHARS). */
+        const val MAX_WIRE_CHARS = 256 * 1024
         private val FACINGS = setOf("N", "E", "S", "W")
 
         /** `request.place|move|remove` payload → [LayoutChange]; null when a required field is missing. */

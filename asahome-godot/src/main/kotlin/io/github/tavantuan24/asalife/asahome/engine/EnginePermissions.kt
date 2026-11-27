@@ -41,7 +41,13 @@ internal class PermissionGate(
     private val granted: (String) -> Boolean,
     private val ask: (String) -> Boolean,
     private val send: (String) -> Unit,
+    /** Round F: at most this many messages wait behind a prompt (a stuck prompt cannot grow memory). */
+    private val maxHeld: Int = MAX_HELD,
 ) {
+    companion object {
+        const val MAX_HELD = 64
+    }
+
     private class Held(val json: String, var asked: Boolean)
     private val held = ArrayDeque<Held>()
     var asking: String? = null
@@ -51,7 +57,15 @@ internal class PermissionGate(
 
     val waiting: Int get() = held.size
 
+    /** Round F: messages dropped because [maxHeld] were already waiting (the host resyncs). */
+    var dropped = 0
+        private set
+
     fun deliver(json: String) {
+        if (held.size >= maxHeld) {
+            dropped++
+            return
+        }
         held.addLast(Held(json, false))
         if (asking == null) drain()
     }

@@ -9,6 +9,7 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -164,16 +165,20 @@ class AsaHomeLifeTest {
         val e = env()
         val session: AsaHomeHostSession = e.feature.hostSession()
         val ready = session.onEngineMessage("engine.ready", "e1", JsonObject(emptyMap()))
+        // round F TECH 3: no life in host.hello; scene.load carries it (with its revision)
         val hello = ready.single { it.type == "host.hello" }.payload
-        assertNotNull(hello["life"])
-        assertEquals(5, hello["life"]!!.jsonObject["care"]!!.jsonArray.size)
+        assertNull(hello["life"])
+        val load = ready.single { it.type == "scene.load" }.payload
+        assertEquals(5, load["life"]!!.jsonObject["care"]!!.jsonArray.size)
+        assertNotNull(load["lifeRev"])
         val out = session.onEngineMessage("event.ui", "e2", buildJsonObject { put("action", "CARE"); put("kind", "teddy") })
         val upd = out.first { it.type == "life.update" }.payload
         assertTrue(upd["result"]!!.jsonObject["accepted"]!!.jsonPrimitive.boolean)
-        val teddy = upd["life"]!!.jsonObject["care"]!!.jsonArray.map { it.jsonObject }.single { it["id"]!!.jsonPrimitive.content == "teddy" }
+        assertTrue(upd["delta"] != null && upd["life"] == null, "life.update is a revisioned delta")
+        val teddy = session.lastLifeSent!!["care"]!!.jsonArray.map { it.jsonObject }.single { it["id"]!!.jsonPrimitive.content == "teddy" }
         assertTrue(teddy["cooldownLeftS"]!!.jsonPrimitive.long > 0L)
         assertEquals(1, teddy["count"]!!.jsonPrimitive.int)
         val set = session.onEngineMessage("event.ui", "e3", buildJsonObject { put("action", "LOCAL_SET"); put("section", "flags"); put("key", "dock_hint"); put("value", "true") })
-        assertTrue(set.first { it.type == "life.update" }.payload["life"]!!.jsonObject["flags"]!!.jsonObject["dock_hint"]!!.jsonPrimitive.boolean)
+        assertTrue(set.any { it.type == "life.update" } && session.lastLifeSent!!["flags"]!!.jsonObject["dock_hint"]!!.jsonPrimitive.boolean)
     }
 }

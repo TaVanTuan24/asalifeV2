@@ -33,7 +33,7 @@ func attach_platform() -> bool:
 
 ## Review r4: the transport is UTF-16 over Binder; anything over ~200 K chars could block the
 ## outbox (TransactionTooLarge), so it is dropped here and counted instead.
-const MAX_SEND_CHARS := 200000
+const MAX_SEND_CHARS := 262144   # round F TECH 3: the one wire cap (= Kotlin MAX_WIRE_CHARS, 256 K chars)
 var dropped_large := 0
 
 func send(env: Dictionary) -> void:

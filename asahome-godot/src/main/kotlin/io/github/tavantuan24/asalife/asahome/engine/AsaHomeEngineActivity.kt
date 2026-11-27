@@ -189,6 +189,8 @@ class AsaHomeEngineActivity : GodotActivity() {
     override fun onDestroy() {
         // Review r3 (exit leaks): stop the link and drop the plugin before Godot tears down, so a
         // late host reply or rebind cannot touch a dead engine.
+        // Round F TECH 2: whatever is still queued goes out first (ops sent just before exit).
+        link.flushBeforeDestroy()
         link.destroy()
         plugin = null
         main.removeCallbacksAndMessages(null)

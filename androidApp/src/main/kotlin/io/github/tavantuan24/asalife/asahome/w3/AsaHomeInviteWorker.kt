@@ -104,11 +104,17 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
         private const val K_LAST = "last"
 
         fun canNotify(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) return false
-            return NotificationManagerCompat.from(context).areNotificationsEnabled()
+            val nm = NotificationManagerCompat.from(context)
+            val granted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            // Round F: a blocked "asahome_invites" channel blocks invites too (app-level on is not enough).
+            val importance = if (Build.VERSION.SDK_INT >= 26) nm.getNotificationChannelCompat(CHANNEL_ID)?.importance else null
+            return notifyAllowed(granted, nm.areNotificationsEnabled(), importance)
         }
+
+        /** Pure rule (unit tested): permission, app notifications on, and our channel not blocked (null = not created yet). */
+        fun notifyAllowed(permissionGranted: Boolean, appEnabled: Boolean, channelImportance: Int?): Boolean =
+            permissionGranted && appEnabled && channelImportance != NotificationManagerCompat.IMPORTANCE_NONE
 
         /**
          * Review r3: the worker stops itself when notifications are blocked. When they are

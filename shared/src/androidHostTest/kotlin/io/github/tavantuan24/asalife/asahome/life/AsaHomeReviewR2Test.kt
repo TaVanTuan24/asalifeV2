@@ -234,7 +234,7 @@ class AsaHomeReviewR2Test {
         assertTrue(b["result"]!!.jsonObject["accepted"]!!.jsonPrimitive.boolean, "the resend gets the same answer, not a cooldown")
         assertTrue(b["result"]!!.jsonObject["replayed"]!!.jsonPrimitive.boolean)
         assertEquals("op-1", b["op"]!!.jsonPrimitive.content)
-        val count = b["life"]!!.jsonObject["care"]!!.jsonArray.first { it.jsonObject["id"]!!.jsonPrimitive.content == "teddy" }.jsonObject["count"]!!.jsonPrimitive.int
+        val count = session.lastLifeSent!!["care"]!!.jsonArray.first { it.jsonObject["id"]!!.jsonPrimitive.content == "teddy" }.jsonObject["count"]!!.jsonPrimitive.int
         assertEquals(1, count, "no second care moment")
     }
 

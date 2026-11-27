@@ -60,7 +60,7 @@ class AsaHomeReviewR4TechTest {
     }
 
     private fun HostMessage.replayed(): Boolean = payload["result"]!!.jsonObject["replayed"]?.jsonPrimitive?.boolean == true
-    private fun HostMessage.life(): JsonObject = payload["life"]!!.jsonObject
+    private fun Host.life(): JsonObject = session.lastLifeSent!!   // round F: life.update carries deltas
 
     // ---------------------------------------------------------------- TECH 1
 
@@ -111,7 +111,7 @@ class AsaHomeReviewR4TechTest {
         h.send("MEMORY_OPEN", "op-mem", mapOf("month" to s("2026-10")))
         // photo index
         val ph1 = h.send("LOCAL_SET", "op-photo", mapOf("section" to s("photos"), "key" to s("ph1"), "value" to s("2026-11-30|window")))
-        val photos1 = ph1.life()["photos"]!!.jsonArray.size
+        val photos1 = h.life()["photos"]!!.jsonArray.size
         // INVITES_SET
         h.send("INVITES_SET", "op-inv", mapOf("on" to b(true)))
         val months1 = h.feature.dailyRewards!!.life!!.snapshot(h.userId)["memory"]!!.jsonArray.toString()
@@ -125,10 +125,10 @@ class AsaHomeReviewR4TechTest {
         assertTrue(m2.replayed(), "MEMORY_OPEN resend is replayed")
         val ph2 = h.send("LOCAL_SET", "op-photo", mapOf("section" to s("photos"), "key" to s("ph1"), "value" to s("2026-11-30|window")))
         assertTrue(ph2.replayed(), "photo index resend is replayed")
-        assertEquals(photos1, ph2.life()["photos"]!!.jsonArray.size, "the photo is indexed once")
+        assertEquals(photos1, h.life()["photos"]!!.jsonArray.size, "the photo is indexed once")
         val i2 = h.send("INVITES_SET", "op-inv", mapOf("on" to b(true)))
         assertTrue(i2.replayed(), "INVITES_SET resend is replayed")
-        assertTrue(i2.life()["flags"]!!.jsonObject["invites"]!!.jsonPrimitive.boolean)
+        assertTrue(h.life()["flags"]!!.jsonObject["invites"]!!.jsonPrimitive.boolean)
         assertEquals(months1, h.feature.dailyRewards!!.life!!.snapshot(h.userId)["memory"]!!.jsonArray.toString(), "month counters unchanged by the resends")
     }
     // ---------------------------------------------------------------- TECH 5

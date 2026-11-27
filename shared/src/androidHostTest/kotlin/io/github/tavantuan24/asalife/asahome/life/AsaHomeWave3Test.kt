@@ -116,7 +116,7 @@ class AsaHomeWave3Test {
 
         val inv = session.onEngineMessage("event.ui", "e5", buildJsonObject { put("action", "INVITES_SET"); put("on", true) })
         assertEquals(true, invites)
-        assertTrue(inv.first { it.type == "life.update" }.payload["life"]!!.jsonObject["flags"]!!.jsonObject["invites"]!!.jsonPrimitive.boolean)
+        assertTrue(inv.any { it.type == "life.update" } && session.lastLifeSent!!["flags"]!!.jsonObject["invites"]!!.jsonPrimitive.boolean)
         assertTrue(feature.glance()!!.invites)
         session.onEngineMessage("event.ui", "e6", buildJsonObject { put("action", "INVITES_SET"); put("on", false) })
         assertEquals(false, invites)

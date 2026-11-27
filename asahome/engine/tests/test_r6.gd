@@ -321,6 +321,34 @@ func _game(t, main) -> void:
 	t.check(g.gs.known("puppy") and g.gs.known("hamster") and not g.gs.known("squirrel"), "guests: puppy + hamster sheets ship, no squirrel")
 	t.check(g.has_look("puppy") and g.has_look("hamster"), "guests: puppy + hamster lure rules on")
 
+	# ------------------------------------------------ TECH 3: life revisions, scene.life
+	var hl = main.home_life
+	hl.apply_full(_life(HomeClock.date_string()), 7)
+	t.check(hl.life_rev == 7, "life: scene.load sets the revision")
+	hl.on_update({"rev": 8, "base": 7, "delta": {"streak": 3, "flags": {"camera_hint": true, "bgm": false}}, "removed": ["season"], "result": {}})
+	t.check(hl.life_rev == 8 and int(hl.life.get("streak", 0)) == 3 and not hl.life.has("season") and hl.life.has("care"), "life: a delta merges on its base")
+	var rs0: int = tr.received.filter(func(m): return "life_rev" in m).size()
+	hl.on_update({"rev": 10, "base": 9, "delta": {"streak": 9}, "removed": [], "result": {}})
+	t.check(hl.life_rev == 8 and int(hl.life.get("streak", 0)) == 3, "life: a delta on another base is not applied")
+	t.check(tr.received.filter(func(m): return "life_rev" in m).size() == rs0 + 1 and hl.delta_gaps >= 1, "life: a gap asks for a resync")
+	_push("scene.life", {"life": _life(HomeClock.date_string(), {"streak": 5}), "lifeRev": 12})
+	await t.process_frame
+	t.check(hl.life_rev == 12 and int(hl.life.get("streak", 0)) == 5, "scene.life: the life half of a split scene.load")
+	t.check(BridgeClient.MAX_SEND_CHARS == 262144, "caps: one 256 K wire cap on both sides")
+
+	# ------------------------------------------------ TECH 2: exit handshake
+	main.quit_enabled = false
+	main.request_exit()
+	t.check(main.exit_waiting and tr.received.back().contains("\"EXIT\""), "exit: EXIT sent, waiting for the host")
+	_push("host.exit_ok", {"ok": true})
+	await t.process_frame
+	t.check(not main.exit_waiting and main.exit_how == "ok", "exit: quits on host.exit_ok")
+	main.request_exit()
+	main.tick_exit(1.0)
+	t.check(main.exit_waiting, "exit: still waiting at 1.0 s")
+	main.tick_exit(0.6)
+	t.check(not main.exit_waiting and main.exit_how == "fallback", "exit: 1.5 s fallback")
+
 func _tech(t) -> void:
 	# ------------------------------------------------ TECH 4: lazy guest sheets in the shared budget
 	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)

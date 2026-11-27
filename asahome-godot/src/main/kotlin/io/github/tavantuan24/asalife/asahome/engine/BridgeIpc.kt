@@ -23,8 +23,9 @@ internal object BridgeIpc {
     const val MAX_TXN_BYTES = 64 * 1024
     const val MAX_TXN_CHARS = MAX_TXN_BYTES / 2
 
-    fun envelope(json: String): Message = Message.obtain(null, MSG_ENVELOPE).apply {
+    fun envelope(json: String, replyTo: android.os.Messenger? = null): Message = Message.obtain(null, MSG_ENVELOPE).apply {
         data = Bundle().apply { putString(KEY_JSON, json) }
+        this.replyTo = replyTo
     }
 
     fun jsonOf(msg: Message): String? = msg.data?.getString(KEY_JSON)
@@ -32,12 +33,14 @@ internal object BridgeIpc {
     private var chunkSeq = 0L
 
     /** The messages for [json]: one envelope when it fits, else ordered chunks (never a split surrogate pair). */
-    fun messages(json: String, maxChars: Int = MAX_TXN_CHARS): List<Message> {
-        if (json.length <= maxChars) return listOf(envelope(json))
+    fun messages(json: String, maxChars: Int = MAX_TXN_CHARS, replyTo: android.os.Messenger? = null): List<Message> {
+        // Round F TECH 1: every engine message carries replyTo, so the host can (re)adopt it anytime.
+        if (json.length <= maxChars) return listOf(envelope(json, replyTo))
         val parts = split(json, maxChars)
         val id = synchronized(this) { ++chunkSeq }
         return parts.mapIndexed { i, part ->
             Message.obtain(null, MSG_CHUNK).apply {
+                this.replyTo = replyTo
                 data = Bundle().apply {
                     putLong(KEY_ID, id)
                     putInt(KEY_INDEX, i)

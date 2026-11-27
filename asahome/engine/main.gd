@@ -10,7 +10,7 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update", "photo.result", "engine.error"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update", "photo.result", "engine.error", "scene.life", "host.exit_ok"]
 ## Wave 1 perf: 30 fps while nothing moves, 60 fps for a moment after a touch, while Asa walks
 ## or the camera eases; plus Godot's low-processor mode (no redraw when nothing changed).
 const FPS_IDLE := 30
@@ -548,6 +548,12 @@ func handle_message(env: Dictionary) -> void:
 		"life.update":
 			if home_life != null:
 				home_life.on_update(p)
+		"scene.life":
+			# round F TECH 3: the life half of a scene.load that was over the wire cap
+			if home_life != null and p.has("life"):
+				home_life.apply_full(p["life"], p.get("lifeRev"))
+		"host.exit_ok":
+			_exit_ok()
 		"photo.result":
 			if photo_mode != null:
 				photo_mode.on_result(p)
@@ -562,7 +568,7 @@ func _on_scene_load(env: Dictionary) -> void:
 	entry_mark("scene_load_received")
 	HomeClock.set_from_host(env["payload"])
 	if home_life != null and env["payload"].has("life"):
-		home_life.apply(env["payload"]["life"])
+		home_life.apply_full(env["payload"]["life"], env["payload"].get("lifeRev"))
 	var res := state.apply_load(env["payload"])
 	if res != HomeSceneState.OK_:
 		client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": res, "detail": "scene.load"}, env["id"]))
@@ -987,9 +993,37 @@ func _take_ambient(p: Dictionary) -> void:
 			room_life.set_ambient(lighting, hour, reduced_motion, str(hello.get("locale", "vi")))
 
 ## "‹ Về": tell the host, then quit; on Android the engine activity finishes and AsaLife resumes underneath.
+## Round F TECH 2: exit handshake. The host drains its ordered queue (every op sent before the
+## EXIT is written) and answers host.exit_ok; we quit then, or after EXIT_FALLBACK_S at the latest.
+const EXIT_FALLBACK_S := 1.5
+var exit_waiting := false
+var exit_t := 0.0
+var exit_how := ""             # "ok" | "fallback" (tests)
+var quit_enabled := true       # tests turn the real quit off
 func request_exit() -> void:
+	if exit_waiting:
+		return
+	exit_waiting = true
+	exit_t = 0.0
 	send_event("event.ui", {"action": "EXIT"})
-	if OS.has_feature("android"):
+	if not OS.has_feature("android") and client.transport == null:
+		_finish_exit("ok")   # desktop preview without a host: nothing to wait for
+
+func _exit_ok() -> void:
+	if exit_waiting:
+		_finish_exit("ok")
+
+func tick_exit(delta: float) -> void:
+	if not exit_waiting:
+		return
+	exit_t += delta
+	if exit_t >= EXIT_FALLBACK_S:
+		_finish_exit("fallback")
+
+func _finish_exit(how: String) -> void:
+	exit_waiting = false
+	exit_how = how
+	if quit_enabled and OS.has_feature("android"):
 		get_tree().quit.call_deferred()
 
 func set_lifecycle(s: String) -> void:
@@ -1081,6 +1115,7 @@ func _tick_fps_cap(delta: float) -> void:
 		Engine.max_fps = fps_cap
 
 func _process(delta: float) -> void:
+	tick_exit(delta)
 	tick_handshake(delta)
 	if paused:
 		return

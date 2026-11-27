@@ -14,7 +14,11 @@ internal object HostSend {
      * Review r4: the Bundle carries the JSON as a UTF-16 String (2 bytes per char), so the limit is
      * in chars: 200 K chars is about 400 KB in total. Round E: and it travels in 64 KB chunks.
      */
-    const val MAX_ENVELOPE_BYTES = 200_000
+    /** Round F TECH 3: one cap for both sides (= BridgeEnvelope.MAX_WIRE_CHARS = Kotlin MAX_WIRE_CHARS). */
+    const val MAX_ENVELOPE_BYTES = BridgeEnvelope.MAX_WIRE_CHARS
+
+    /** Round F TECH 1: backoff between resends of a transient (binder alive) failure. */
+    val RETRY_MS = longArrayOf(50L, 200L, 800L)
 
     /** Round E: sends that hit DeadObjectException on a binder that still answered a ping. */
     @Volatile
@@ -53,6 +57,12 @@ internal object HostSend {
                     log("dead object but binder alive, retrying ${type} once")
                     continue
                 }
+                // Round F TECH 1: DEAD only when the binder is really gone; else a transient ERROR
+                // (the registration stays and the caller retries with backoff).
+                if (alive(target)) {
+                    log("send failed on a live binder, ${type} will be retried")
+                    return Outcome.ERROR
+                }
                 log("engine process is gone, dropped $type")
                 return Outcome.DEAD
             } catch (e: RemoteException) {
@@ -62,6 +72,32 @@ internal object HostSend {
         }
         return Outcome.SENT
     }
+
+    /**
+     * Round F TECH 1: [send] with resends after [RETRY_MS] (50 / 200 / 800 ms) while the outcome is a
+     * transient ERROR. [sleep] is a suspending delay, so the caller's order (one message at a time)
+     * holds while waiting. NO_ENGINE / TOO_LARGE / DEAD are final.
+     */
+    suspend fun sendWithBackoff(
+        attempt: () -> Outcome,
+        sleep: suspend (Long) -> Unit,
+        log: (String) -> Unit = {},
+    ): Outcome {
+        var out = attempt()
+        var i = 0
+        while (out == Outcome.ERROR && i < RETRY_MS.size) {
+            sleep(RETRY_MS[i])
+            i++
+            backoffRetries++
+            log("resend #$i after ${RETRY_MS[i - 1]} ms")
+            out = attempt()
+        }
+        return out
+    }
+
+    @Volatile
+    var backoffRetries = 0
+        private set
 
     fun alive(target: Messenger): Boolean = runCatching {
         val b = target.binder
