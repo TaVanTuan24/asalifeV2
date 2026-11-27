@@ -118,6 +118,8 @@ class AsaHomeEngineActivity : GodotActivity() {
         super.onResume()
         pausedAt = -1L
         lowFromBackground = false
+        // round M tech P2 1: a LOW_MEMORY still queued from the background never runs after the return
+        if (main.hasCallbacks(backgroundLow)) backgroundLowCancelled++
         main.removeCallbacks(backgroundLow)
         postLifecycle("RESUMED")
     }
@@ -131,30 +133,31 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     /**
-     * Round L tech P3 1: from Android 14 (API 34) RUNNING_LOW / RUNNING_CRITICAL / COMPLETE are no
-     * longer delivered, so pressure would never reach the engine. There TRIM_MEMORY_BACKGROUND counts
-     * as LOW_MEMORY, but only once the room has been in the background for [BACKGROUND_LOW_MS]
-     * (a quick shop / photo round trip never flushes the engine's caches), and at most once per
-     * background stay (debounce). A resume before the delay cancels it.
+     * Round L tech P3 1 / round M tech P2 1: from Android 14 (API 34) RUNNING_LOW / RUNNING_CRITICAL
+     * / COMPLETE are no longer delivered, so TRIM_MEMORY_BACKGROUND (the room is backgrounded and the
+     * process is on the LRU list) counts as LOW_MEMORY. It is posted right away (as a main-thread
+     * runnable, not 30 s later, when the process may already be gone), debounced: once per
+     * background stay and not again within [LOW_DEBOUNCE_MS]. onResume removes a runnable that has
+     * not run yet, so an overdue one never frees the strips the user is coming back to.
      */
     private var pausedAt = -1L
     private var lowFromBackground = false
+    private var lastBackgroundLow = Long.MIN_VALUE / 2
     internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
     private val backgroundLow = Runnable { maybeBackgroundLow() }
+    internal var backgroundLowCancelled = 0   // tests
 
     private fun onBackgroundTrim() {
         if (pausedAt < 0 || lowFromBackground) return
-        val waited = clock() - pausedAt
-        if (waited >= BACKGROUND_LOW_MS) maybeBackgroundLow()
-        else {
-            main.removeCallbacks(backgroundLow)
-            main.postDelayed(backgroundLow, BACKGROUND_LOW_MS - waited)
-        }
+        if (clock() - lastBackgroundLow < LOW_DEBOUNCE_MS) return
+        main.removeCallbacks(backgroundLow)
+        main.post(backgroundLow)
     }
 
     private fun maybeBackgroundLow() {
-        if (pausedAt < 0 || lowFromBackground || clock() - pausedAt < BACKGROUND_LOW_MS) return
+        if (pausedAt < 0 || lowFromBackground) return
         lowFromBackground = true
+        lastBackgroundLow = clock()
         postLifecycle("LOW_MEMORY")
     }
 
@@ -312,7 +315,7 @@ class AsaHomeEngineActivity : GodotActivity() {
         internal fun isLowMemory(level: Int): Boolean = level == TRIM_MEMORY_RUNNING_LOW ||
             level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_COMPLETE
         const val MAIN_PACK_PATH = "res://asahome/asahome.pck"
-        const val BACKGROUND_LOW_MS = 30_000L
+        const val LOW_DEBOUNCE_MS = 60_000L
         const val LIFECYCLE_KEEP = 32
 
         /** Round L tech P3 1: API 34+ stopped delivering the RUNNING_* / COMPLETE trim levels. */

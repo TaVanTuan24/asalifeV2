@@ -66,9 +66,10 @@ class EngineRoundLTest {
         controller.destroy()
     }
 
-    /** P3 1: API 34+: BACKGROUND counts as LOW_MEMORY only after 30 s in the background, once. */
+    /** P3 1 / round M tech P2 1: API 34+: BACKGROUND posts LOW_MEMORY right away, debounced; a
+     *  resume before it runs cancels it. */
     @Test
-    fun api34_backgroundTrim_isLowMemory_afterThirtySecondsAway_debounced() {
+    fun api34_backgroundTrim_isLowMemory_rightAway_debounced_cancelledOnResume() {
         assertTrue(AsaHomeEngineActivity.trimLevelsGone(34) && !AsaHomeEngineActivity.trimLevelsGone(33))
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, AsaHomeHostService::class.java), FlakyBinder(100))
@@ -78,24 +79,31 @@ class EngineRoundLTest {
         a.clock = { now }
         val looper = shadowOf(Looper.getMainLooper())
         fun lows() = a.lifecyclePosted.count { it == "LOW_MEMORY" }
-        // a quick shop round trip: back within 30 s -> no flush
         controller.pause()
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
-        now += 5_000; looper.idleFor(Duration.ofSeconds(5))
-        controller.resume()
-        now += 40_000; looper.idleFor(Duration.ofSeconds(40))
-        assertEquals(0, lows(), "a short background stay never posts LOW_MEMORY")
-        // a long stay: once, 30 s after the pause
-        controller.pause()
-        a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
-        now += 10_000; looper.idleFor(Duration.ofSeconds(10))
-        assertEquals(0, lows(), "not before 30 s")
-        now += 25_000; looper.idleFor(Duration.ofSeconds(25))
-        assertEquals(1, lows(), "LOW_MEMORY after 30 s in the background")
+        looper.idle()
+        assertEquals(1, lows(), "LOW_MEMORY at once on BACKGROUND (no 30 s wait)")
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        looper.idle()
         assertEquals(1, lows(), "debounced: once per background stay")
         controller.resume()
+        // a second stay within the debounce window: nothing
+        now += 20_000
+        controller.pause()
+        a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        looper.idle()
+        assertEquals(1, lows(), "not again within ${AsaHomeEngineActivity.LOW_DEBOUNCE_MS} ms")
+        controller.resume()
+        // after the window: a trim queued, then the user returns before it runs -> cancelled
+        now += AsaHomeEngineActivity.LOW_DEBOUNCE_MS
+        controller.pause()
+        a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)   // queued on the paused main looper
+        controller.resume()
+        looper.idle()
+        assertEquals(1, lows(), "the overdue LOW_MEMORY never runs after the return (strips kept)")
+        assertEquals(1, a.backgroundLowCancelled)
+        assertEquals("RESUMED", a.lifecyclePosted.last())
         controller.pause().stop().destroy()
     }
 

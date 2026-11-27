@@ -42,6 +42,8 @@ class AsaHomeRoundLTechTest {
     @After
     fun tearDown() = fixture.close()
 
+    private val TRACE_UID = "asahome-trace-user"
+
     private fun at(date: LocalDate, h: Int = 10): Long = date.toEpochDays().toLong() * day + h * hour
 
     private fun bigState(): LifeState {
@@ -55,8 +57,13 @@ class AsaHomeRoundLTechTest {
     }
 
     private suspend fun session(state: LifeState?): AsaHomeHostSession {
-        val (db, uid) = fixture.seededDatabase()
+        // round M tech P3 1: a fixed user id (the seeder's is a random UUID), so the traces are deterministic
         fixture.epochMillis = at(LocalDate(2026, 11, 30), 10)
+        val db = fixture.open()
+        if (db.profileDao().findProfile() == null) db.profileDao().insert(io.github.tavantuan24.asalife.data.local.entity.UserProfileEntity(TRACE_UID,
+            io.github.tavantuan24.asalife.data.local.SeedData.DISPLAY_NAME, io.github.tavantuan24.asalife.data.local.SeedData.PREFERRED_MODE, fixture.epochMillis))
+        val uid = fixture.repository(db).initialize().id
+        assertEquals(TRACE_UID, uid)
         val store = if (state == null) InMemoryAsaHomeLifeStore()
         else InMemoryAsaHomeLifeStore(Json.encodeToString(LifeFile.serializer(), LifeFile(users = mapOf(uid to state))))
         val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = store) { uid }
@@ -163,10 +170,14 @@ class AsaHomeRoundLTechTest {
             assertTrue(t["finalRev"]!!.jsonPrimitive.long > 0)
             if (root == null) continue
             val f = File(root, "asahome/engine/tests/fixtures/life_trace_${t["name"]!!.jsonPrimitive.content}.json")
-            if (System.getenv("ASAHOME_WRITE_FIXTURES") == "1" || !f.exists()) {
-                f.parentFile.mkdirs()
-                f.writeText(t.toString())
-            }
+            // round M tech P3 1: never written into the source tree from a test: the generated trace goes
+            // to the build dir (copy it over the committed one to regenerate) and must equal the committed one
+            val gen = File(root, "shared/build/asahome-fixtures/${f.name}")
+            gen.parentFile.mkdirs()
+            gen.writeText(t.toString())
+            assertTrue(f.exists(), "committed fixture ${f.name} missing (generated: $gen)")
+            assertEquals(Json.parseToJsonElement(f.readText()), Json.parseToJsonElement(gen.readText()),
+                "the committed ${f.name} is the generated trace (regenerate: cp $gen $f)")
             // the committed fixture is self-consistent under the Kotlin apply (the engine replays the same)
             val c = Json.parseToJsonElement(f.readText()).jsonObject
             var b: JsonObject? = null
