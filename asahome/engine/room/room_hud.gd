@@ -18,8 +18,12 @@ signal gift_pressed()     # P1 R1: open today's gift box
 signal wish_pressed()     # P1 C1: Asa's wishes card
 signal diary_pressed()    # P1 A4: Asa's diary
 signal more_pressed()     # wave 1: dock expand / collapse
+signal care_pressed()     # review r2: persistent care / heart button on the dock
+signal settings_pressed() # review r2: Lời mời / Nhạc nền moved out of the journal
+signal tasks_pressed()    # review r2: "Việc nhỏ x/3 · ước y/1" chip opens the checklist
 
-const VI := {"back": "Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
+const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d · ước %d/1", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
+	"moods": {"happy": "vui", "ok": "bình thường", "tired": "mệt", "sad": "buồn", "stressed": "căng thẳng"}, "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
 	"wish": "Điều ước", "diary": "Nhật ký", "gift": "Quà",
 	"comfort": "Mức ấm %d", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
 	"tasks": "Nhiệm vụ %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Tối đa", "project": "Dự án: %s",
@@ -33,7 +37,8 @@ const VI := {"back": "Về", "shop": "Cửa hàng", "inventory": "Kho đồ", "c
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
 	"guest_photo": "Có khách nhỏ trong phòng. Chụp một tấm ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
-const EN := {"back": "Back", "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
+const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d · wish %d/1", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
+	"moods": {"happy": "happy", "ok": "okay", "tired": "tired", "sad": "sad", "stressed": "stressed"}, "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
 	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
 	"comfort": "Comfort %d", "collection": "Items %d/%d", "got_it": "Got it",
 	"tasks": "Tasks %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Max", "project": "Project: %s",
@@ -61,7 +66,7 @@ const INK := Color(0.3, 0.2, 0.36)
 
 var root: Control
 var dock: PanelContainer
-var row: HBoxContainer          # dock buttons (kept as `row` for older tests/tools)
+var row: GridContainer          # dock buttons (review r2: wraps to two rows instead of covering the room)
 var btn_back: Button
 var btn_shop: Button
 var btn_inventory: Button
@@ -123,6 +128,17 @@ var _dock_idle_t := 0.0
 var _want_vis := {}              # dock button -> wanted visibility when the dock is expanded
 var touch_min := 48.0
 var host_flags := {}             # wave 2: HUD flags mirrored from Kotlin (scene.load local.flags)
+var btn_care: Button             # review r2
+var btn_settings: Button         # review r2
+var tasks_chip: Button           # review r2: "Việc nhỏ x/3 · ước y/1"
+var tasks_done := 0
+var tasks_total := 0
+var wish_done := 0
+var mood_word := ""              # review r2: today's mood in the status chip
+var reconnecting := false        # review r2: a life / shop action is waiting for the host
+var toast_blocker: Callable      # review r2: main says when a dialog / menu / bubble is up
+var _toast_queue: Array = []     # [text, seconds]
+var _toast_wait := 0.0
 var on_flag_changed: Callable    # main: forwards flag writes to Kotlin
 
 func _ready() -> void:
@@ -138,9 +154,11 @@ func _ready() -> void:
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.97, 0.94, 0.9), 26, 8))
 	root.add_child(dock)
-	row = HBoxContainer.new()
+	row = GridContainer.new()
 	row.name = "NavRow"
-	row.add_theme_constant_override("separation", 4)
+	row.columns = 12
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_child(row)
 	btn_back = _dock_button("back", "home", back_pressed)
@@ -150,6 +168,8 @@ func _ready() -> void:
 	btn_wish = _dock_button("wish", "star", wish_pressed)
 	btn_diary = _dock_button("diary", "book", diary_pressed)
 	btn_gift = _dock_button("gift", "gift", gift_pressed)
+	btn_care = _dock_button("care", "heart", care_pressed)
+	btn_settings = _dock_button("settings", "gear", settings_pressed)
 	btn_more = _dock_button("more", "dots", more_pressed)
 	more_badge = _badge(btn_more)
 	more_pressed.connect(func(): set_dock_expanded(not dock_expanded))
@@ -158,12 +178,12 @@ func _ready() -> void:
 	gift_badge = _badge(btn_gift)
 	wish_badge = _badge(btn_wish)
 	style_toggle_pressed.connect(func(): _toggle_style_panel())
-	for b in [btn_back, btn_shop, btn_inventory]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_settings]:
 		_want_vis[b] = true
 	for b in [btn_style, btn_wish, btn_diary, btn_gift]:
 		_want_vis[b] = false
 		b.visible = false
-	for b in [btn_back, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_more]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
 		row.add_child(b)
 	# ---- top: coin jar, status, bond, info chips
 	jar_chip = _chip_panel("JarChip")
@@ -218,10 +238,16 @@ func _ready() -> void:
 	for lab in [status_label, affection_label, streak_label, comfort_label, tasks_label, project_badge]:
 		_set_shown(lab, false)
 	_build_status_bar()
+	_build_tasks_chip()
 	_make_tip_panel()
-	toast_label = _label(24)
+	toast_label = _label(20)
 	toast_label.name = "HudToast"
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.add_theme_constant_override("outline_size", 0)
+	toast_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	toast_label.add_theme_stylebox_override("normal", toast_style())
 	toast_label.visible = false
 	root.add_child(toast_label)
 	fps_label = _label(MIN_FONT)
@@ -295,6 +321,61 @@ func _build_status_bar() -> void:
 		hb.add_child(chip)
 	_sync_separators()
 
+## Review r2: the daily loop on the main HUD. Tapping it opens the checklist (RoomR2).
+func _build_tasks_chip() -> void:
+	tasks_chip = Button.new()
+	tasks_chip.name = "TasksChip"
+	tasks_chip.focus_mode = Control.FOCUS_NONE
+	tasks_chip.add_theme_font_size_override("font_size", ScreenLayout.font(MIN_FONT))
+	tasks_chip.add_theme_color_override("font_color", INK)
+	tasks_chip.add_theme_color_override("font_hover_color", INK)
+	tasks_chip.add_theme_color_override("font_pressed_color", INK)
+	for st in ["normal", "hover", "pressed"]:
+		var sb := _panel_box(Color(1, 0.95, 0.97, 0.94) if st != "pressed" else Color(1, 0.86, 0.9), 22, 8)
+		sb.border_color = Color(0.93, 0.55, 0.7, 0.8)
+		tasks_chip.add_theme_stylebox_override(st, sb)
+	var ic := HudIcon.make("star", 26)
+	ic.name = "Icon"
+	tasks_chip.add_child(ic)
+	tasks_chip.resized.connect(func(): ic.position = Vector2(10, (tasks_chip.size.y - ic.size.y) * 0.5))
+	tasks_chip.pressed.connect(func():
+		_click()
+		tasks_pressed.emit())
+	tasks_chip.visible = false
+	root.add_child(tasks_chip)
+
+## Review r2: "Việc nhỏ x/3 · ước y/1" from the Kotlin life snapshot.
+func set_life(l: Dictionary) -> void:
+	var tasks: Array = l.get("tasks", [])
+	tasks_total = tasks.size()
+	tasks_done = tasks.filter(func(t): return typeof(t) == TYPE_DICTIONARY and bool(t.get("done", false))).size()
+	wish_done = 1 if bool((l.get("wish", {}) as Dictionary).get("done", false)) else 0
+	_render_tasks_chip()
+
+func _render_tasks_chip() -> void:
+	if tasks_chip == null:
+		return
+	tasks_chip.text = "      " + (_texts["tasks_chip"] % [tasks_done, maxi(tasks_total, 3), wish_done])
+	tasks_chip.visible = tasks_total > 0 and not _edit_mode
+	if _layout != null:
+		_layout_top()
+
+func tasks_chip_text() -> String:
+	return tasks_chip.text.strip_edges() if tasks_chip != null else ""
+
+## Review r2: a rounded pill (top centre, under the status chip).
+static func toast_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.33, 0.22, 0.38, 0.9)
+	sb.set_corner_radius_all(26)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(0.2, 0.1, 0.2, 0.18)
+	sb.shadow_size = 6
+	return sb
+
 func _sync_separators() -> void:
 	if status_bar == null:
 		return
@@ -366,7 +447,7 @@ func _apply_dock_visibility() -> void:
 	for b in _want_vis:
 		var on: bool = _want_vis[b]
 		if not dock_expanded:
-			on = on and (b == btn_back or (b == btn_gift and gift_waiting))
+			on = on and (b == btn_back or b == btn_care or (b == btn_gift and gift_waiting))
 		b.visible = on
 	btn_more.text = _texts["less"] if dock_expanded else _texts["more"]
 	more_badge.visible = not dock_expanded and (wishes_open > 0 or (gift_waiting and not btn_gift.visible))
@@ -412,7 +493,7 @@ func _dock_button(key: String, icon_kind: String, sig: Signal) -> Button:
 	b.name = "Btn_" + key
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = DOCK_BTN
-	b.add_theme_font_size_override("font_size", MIN_FONT)
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(MIN_FONT))
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.clip_text = false
@@ -440,7 +521,7 @@ func _badge(b: Button) -> Label:
 	var l := Label.new()
 	l.name = "Badge"
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", ScreenLayout.font(14))
 	l.add_theme_color_override("font_color", Color(1, 1, 1))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sb := StyleBoxFlat.new()
@@ -460,7 +541,7 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 	b.name = "Btn_" + key
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, 48)
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 	b.pressed.connect(func():
 		_click()
 		sig.emit())
@@ -477,7 +558,7 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 func _label(fsize: int) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", fsize)
+	l.add_theme_font_size_override("font_size", ScreenLayout.font(fsize))
 	l.add_theme_color_override("font_color", INK)
 	l.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
 	l.add_theme_constant_override("outline_size", 6)
@@ -487,15 +568,25 @@ func _label(fsize: int) -> Label:
 
 ## Room diamond (floor + back walls) in viewport coordinates; optional chips that would cover it hide.
 func set_room_shape(poly: PackedVector2Array) -> void:
+	var changed := poly != room_shape
 	room_shape = poly
 	if _layout != null:
-		_layout_top()
+		if changed:
+			apply_layout(_layout)
+		else:
+			_layout_top()
 
 func covers_room(r: Rect2) -> bool:
 	if room_shape.size() < 3:
 		return false
 	var rect := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	return not Geometry2D.intersect_polygons(rect, room_shape).is_empty()
+
+func _fit_dock(l: ScreenLayout, right: float) -> void:
+	dock.reset_size()
+	var dsz := dock.get_combined_minimum_size()
+	dock.size = dsz
+	dock.position = Vector2(maxf(l.left_column_x(), right - dsz.x), l.bottom_y() - dsz.y)
 
 func dock_rect() -> Rect2:
 	return Rect2(dock.position, dock.size) if dock != null else Rect2()
@@ -506,16 +597,22 @@ func apply_layout(l: ScreenLayout) -> void:
 	var bsz := DOCK_BTN_SHORT if short else DOCK_BTN
 	touch_min = maxf(48.0, ScreenLayout.dp(48.0))
 	bsz = Vector2(maxf(bsz.x, touch_min), maxf(bsz.y, touch_min))
-	for b in [btn_back, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_more]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
 		b.custom_minimum_size = bsz
-		b.add_theme_font_size_override("font_size", CAPTION_FONT if short else MIN_FONT)
+		b.add_theme_font_size_override("font_size", ScreenLayout.font(CAPTION_FONT if short else MIN_FONT))
 	dock.visible = not _edit_mode
 	_apply_dock_visibility()
-	dock.reset_size()
-	var dsz := dock.get_combined_minimum_size()
 	var right := l.view.x - l.safe_rb.x - ScreenLayout.PAD
-	dock.size = dsz
-	dock.position = Vector2(maxf(l.left_column_x(), right - dsz.x), l.bottom_y() - dsz.y)
+	var shown := row.get_children().filter(func(c): return c.visible).size()
+	# review r2: the widest single row that keeps clear of the room, else wrap (at least 3 a row)
+	for cols in range(maxi(1, shown), 2, -1):
+		row.columns = cols
+		_fit_dock(l, right)
+		if not covers_room(dock_rect()):
+			break
+	if shown <= 3:
+		row.columns = maxi(1, shown)
+	_fit_dock(l, right)
 	room_bar.reset_size()
 	room_bar.position = Vector2(maxf(l.left_column_x(), right - room_bar.get_combined_minimum_size().x), dock.position.y - 64.0)
 	_layout_top()
@@ -558,8 +655,20 @@ func _layout_top() -> void:
 	sz.y = maxf(sz.y, CHIP_H + 8.0)
 	status_bar.position = Vector2(x0, y0)
 	status_bar.size = sz
+	var below_y := y0 + sz.y
+	if tasks_chip != null and tasks_chip.visible:
+		tasks_chip.custom_minimum_size = Vector2(0, maxf(touch_min, CHIP_H + 8.0))
+		tasks_chip.reset_size()
+		var tsz := tasks_chip.get_combined_minimum_size()
+		var tx := x0 + sz.x + 10.0 if status_bar.visible else x0
+		if tx + tsz.x > x_max:
+			tasks_chip.position = Vector2(x0, below_y + 8.0)
+			below_y = tasks_chip.position.y + tsz.y
+		else:
+			tasks_chip.position = Vector2(tx, y0 + (sz.y - tsz.y) * 0.5)
+		tasks_chip.size = tsz
 	if fps_label != null:
-		fps_label.position = Vector2(x0 + 4.0, y0 + sz.y + 6.0)
+		fps_label.position = Vector2(x0 + 4.0, below_y + 6.0)
 
 func status_rect() -> Rect2:
 	return Rect2(status_bar.position, status_bar.size) if status_bar != null and status_bar.visible else Rect2()
@@ -575,19 +684,34 @@ func _layout_debug() -> void:
 			b.position = Vector2(l.left_column_x(), y)
 			y -= 6.0
 
+## Review r2: a pill anchored top centre, just under the status chip (and the tasks chip).
 func _place_toast() -> void:
 	if toast_label == null or _layout == null:
 		return
 	var l: ScreenLayout = _layout
-	var free_x := l.left_column_x() + ScreenLayout.LEFT_W + 24.0
-	var free_w := maxf(280.0, l.right_column_x() - free_x - 24.0)
-	var tw := minf(560.0, free_w)
-	var ty := l.top_y() + 100.0
+	var tw_max := minf(ScreenLayout.w(620.0), l.view.x - 2.0 * (ScreenLayout.PAD + 24.0))
+	# autowrap labels report a one-word minimum width: measure the line to size the pill
+	var font := toast_label.get_theme_font("font")
+	var fs := toast_label.get_theme_font_size("font_size")
+	var text_w := font.get_string_size(toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else tw_max
+	var sb := toast_label.get_theme_stylebox("normal")
+	var pad := sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb != null else 0.0
+	toast_label.custom_minimum_size = Vector2(minf(ceilf(text_w) + pad + 2.0, tw_max), 0)
+	toast_label.size = Vector2.ZERO
+	toast_label.reset_size()
+	var sz := toast_label.get_combined_minimum_size()
+	var ty := l.top_y()
+	if status_bar != null and status_bar.visible:
+		ty = status_rect().end.y + 10.0
+	if tasks_chip != null and tasks_chip.visible:
+		ty = maxf(ty, tasks_chip.position.y + tasks_chip.size.y + 10.0)
 	if tip_panel != null and tip_panel.visible:
 		ty = maxf(ty, tip_panel.position.y + tip_panel.get_combined_minimum_size().y + 12.0)
-	ty = minf(ty, l.view.y * 0.38)
-	toast_label.position = Vector2(free_x, ty)
-	toast_label.size = Vector2(tw, 48)
+	toast_label.position = Vector2(floor((l.view.x - sz.x) * 0.5), ty)
+	toast_label.size = sz
+
+func toast_rect() -> Rect2:
+	return Rect2(toast_label.position, toast_label.size) if toast_label != null and toast_label.visible else Rect2()
 
 ## Style chips open upward from the dock, right-aligned with Trang trí.
 func _place_style_panel() -> void:
@@ -628,7 +752,7 @@ func set_fps(fps: int, draw_calls: int) -> void:
 		fps_label.visible = true
 
 func blocks(viewport_pos: Vector2) -> bool:
-	for b in [btn_back, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style, btn_wish, btn_diary, btn_gift]:
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_outfit, btn_coins, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, tasks_chip]:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	if dock != null and dock.is_visible_in_tree() and dock.get_global_rect().has_point(viewport_pos):
@@ -661,6 +785,9 @@ func set_app_debug(on: bool) -> void:
 
 func _refresh_texts() -> void:
 	btn_back.text = _texts["back"]
+	btn_care.text = _texts["care"]
+	btn_settings.text = _texts["settings"]
+	_render_tasks_chip()
 	btn_shop.text = _texts["shop"]
 	btn_inventory.text = _texts["inventory"]
 	btn_outfit.text = _texts["outfit"]
@@ -710,12 +837,27 @@ func _render_status() -> void:
 	var left := time_left_text(minutes_left)
 	if t != "" and left != "":
 		t += " · " + left
+	if t != "" and mood_word != "":
+		t += " · " + _texts["mood_word"] % mood_word
+	if reconnecting:
+		t = _texts["reconnecting"]
 	if t == status_label.text:
 		return
 	status_label.text = t
 	_set_shown(status_label, t != "" and not _edit_mode)
 	if _layout != null:
 		_layout_top()
+
+## Review r2: Asa's status chip also says how you feel today (from the daily check-in).
+func set_mood(m: String) -> void:
+	mood_word = str((_texts["moods"] as Dictionary).get(m, ""))
+	_render_status()
+
+func set_reconnecting(on: bool) -> void:
+	if on == reconnecting:
+		return
+	reconnecting = on
+	_render_status()
 
 func set_comfort(info: Dictionary) -> void:
 	if info.is_empty():
@@ -747,6 +889,8 @@ func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: A
 
 func set_edit_mode(on: bool) -> void:
 	_edit_mode = on
+	if tasks_chip != null:
+		tasks_chip.visible = tasks_total > 0 and not on
 	if on:
 		close_style_panel()
 	_want(btn_style, _styles.any(func(s): return typeof(s) == TYPE_DICTIONARY and bool(s.get("unlocked", false))))
@@ -844,19 +988,51 @@ func set_gift_waiting(on: bool) -> void:
 	gift_icon.dim = not on
 	gift_icon.queue_redraw()
 
+## Review r2: while a dialog, menu or bubble is up, toasts wait in a short queue (newest kept,
+## at most 3) and show one after another once it closes.
 func toast(text: String, seconds := 2.4) -> void:
+	if text == "":
+		toast_label.visible = false
+		_toast_t = 0.0
+		return
+	if _toast_blocked() or (toast_label.visible and _toast_t > 0.6):
+		if not _toast_queue.any(func(q): return q[0] == text):
+			_toast_queue.append([text, seconds])
+			while _toast_queue.size() > 3:
+				_toast_queue.pop_front()
+		return
+	_show_toast(text, seconds)
+
+func _show_toast(text: String, seconds: float) -> void:
 	toast_label.text = text
-	toast_label.visible = text != ""
+	toast_label.visible = true
 	_toast_t = seconds
 	_place_toast()
-	if sfx != null and text != "":
+	if sfx != null:
 		sfx.play("tip")
+
+func _toast_blocked() -> bool:
+	if not visible:
+		return true
+	return toast_blocker.is_valid() and bool(toast_blocker.call())
+
+func pending_toasts() -> Array:
+	return _toast_queue.map(func(q): return q[0])
 
 func _tick_toast(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
-		if _toast_t <= 0.0:
+		if _toast_blocked():
+			toast_label.visible = false   # a dialog opened on top: the rest waits in the queue
+			_toast_t = 0.0
+		elif _toast_t <= 0.0:
 			toast_label.visible = false
+	if not toast_label.visible and not _toast_queue.is_empty():
+		_toast_wait += delta
+		if _toast_wait >= 0.25 and not _toast_blocked():
+			_toast_wait = 0.0
+			var q: Array = _toast_queue.pop_front()
+			_show_toast(str(q[0]), float(q[1]))
 
 # ---------------------------------------------------------------- rooms / styles
 
@@ -945,7 +1121,7 @@ func _chip(text: String, selected: bool) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 52)
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
@@ -994,7 +1170,7 @@ func _make_tip_panel() -> void:
 	tip_got.focus_mode = Control.FOCUS_NONE
 	tip_got.text = "Đã hiểu"
 	tip_got.custom_minimum_size = Vector2(140, 48)
-	tip_got.add_theme_font_size_override("font_size", 22)
+	tip_got.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	tip_got.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed"]:
 		var tsb := StyleBoxFlat.new()

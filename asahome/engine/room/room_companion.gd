@@ -15,7 +15,10 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"wish_title": "Điều ước của Asa", "wish_hint": "Bày đồ hợp ý hoặc làm cùng Asa để điều ước thành sự thật. Không có hạn chót.",
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
-	"diary_title": "Nhật ký của Asa", "diary_title_7": "Nhật ký Mãi bên nhau của Asa", "diary_empty": "Nhật ký còn trống. Ở bên Asa hôm nay nhé.", "today": "Hôm nay", "yesterday": "Hôm qua",
+	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Sổ tay còn trống trơn. Ghé chào Asa một câu, trang đầu tiên sẽ có ngay hôm nay.", "diary_cta": "Ghé chào Asa",
+	"settings_title": "Cài đặt nhà Asa", "set_invites": "Lời mời ghé nhà", "set_bgm": "Nhạc nền trong phòng", "set_note": "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ.", "set_blocked": "Máy đang chặn thông báo của AsaLife. Bật lại trong Cài đặt của máy để nhận lời mời.",
+	"return_title": "Hôm nay Asa đã…", "return_ok": "Ghé chơi thôi", "pages_title": "Trang bí mật", "season": "Mùa thân thiết %d", "season_next": "Còn %d điểm tới mùa %d",
+	"lures_title": "Cách mời khách", "lure_met": "Đã đủ", "lure_visits": "%d lần ghé", "lure_next": "quà ở lần %d", "lure_kind": {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim"}, "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
 	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_later": "Để sau", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh bạn chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
 	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
@@ -25,7 +28,10 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"wish_title": "Asa's wishes", "wish_hint": "Place something she'd like or spend time with her. No deadline.",
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
-	"diary_title": "Asa's diary", "diary_title_7": "Asa's Always Together diary", "diary_empty": "The diary is still empty. Spend today with Asa.", "today": "Today", "yesterday": "Yesterday",
+	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "The notebook is empty. Say hi to Asa and today's first page appears.", "diary_cta": "Say hi to Asa",
+	"settings_title": "Asa's home settings", "set_invites": "Visit invites", "set_bgm": "Room music", "set_note": "At most 2 a day, never between 22:00 and 08:00.", "set_blocked": "Your phone blocks AsaLife notifications. Turn them on in the phone's Settings to get invites.",
+	"return_title": "Today Asa…", "return_ok": "Let's visit", "pages_title": "Secret pages", "season": "Friendship season %d", "season_next": "%d points to season %d",
+	"lures_title": "How to invite guests", "lure_met": "Ready", "lure_visits": "%d visits", "lure_next": "gift at visit %d", "lure_kind": {"cat": "Kitty", "rabbit": "Bunny", "bird": "Little bird"}, "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
 	"mood_q": "How are you feeling today?", "mood_later": "Later", "mood_hint": "Saved on this device only, no score. Skipping is fine.", "mood_happy": "Happy", "mood_ok": "Okay", "mood_tired": "Tired", "mood_sad": "Sad", "mood_stressed": "Stressed", "tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments", "photo_btn": "Take a photo", "photos_count": "Your photos: %d (saved in the app)", "guests_title": "Garden guests", "guest_bird": "Little bird", "guest_cat": "Kitty", "guest_rabbit": "Bunny", "guests_hint": "Cats like a rug and a comfy seat, bunnies like 3 or more plants.",
 	"sets_title": "Themed sets", "set_done": "Complete", "set_missing": "Missing: %s", "sets_hint": "A full set gives +%d coins and fairy lights in the room.",
@@ -42,6 +48,7 @@ var card: PanelContainer
 var title_label: Label
 var body: VBoxContainer
 var footer: HBoxContainer
+var body_scroll: ScrollContainer
 var btn_close: Button
 var btn_action: Button
 var btn_prev: Button
@@ -146,7 +153,12 @@ func _ready() -> void:
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.add_theme_constant_override("separation", 10)
-	col.add_child(body)
+	# review r2: wider dialogs can get tall on phones; the body scrolls instead of leaving the screen
+	body_scroll = ScrollContainer.new()
+	body_scroll.name = "BodyScroll"
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.add_child(body)
+	col.add_child(body_scroll)
 	footer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 12)
@@ -459,6 +471,7 @@ func open_card(which: String) -> void:
 func close() -> void:
 	mode = ""
 	_opening = false
+	release_images()
 	if card != null:
 		card.visible = false
 		dimmer.visible = false
@@ -474,8 +487,8 @@ func _render() -> void:
 	_clear_body()
 	var t := _t()
 	btn_close.text = t["close"]
-	btn_prev.visible = mode == "diary"
-	btn_next.visible = mode == "diary"
+	btn_prev.visible = false
+	btn_next.visible = false
 	btn_action.visible = false
 	if mode in BOOK_MODES:
 		_render_tabs(t)
@@ -496,6 +509,10 @@ func _render() -> void:
 			_render_collect()
 		"walk":
 			_render_walk(t)
+		"settings":
+			_render_settings(t)
+		"return":
+			_render_return(t)
 	card.reset_size()
 	_place()
 
@@ -505,6 +522,9 @@ func _place() -> void:
 		vs = main.layout.view
 	card.custom_minimum_size = Vector2.ZERO
 	card.size = Vector2.ZERO
+	if body_scroll != null:
+		var bsz := body.get_combined_minimum_size()
+		body_scroll.custom_minimum_size = Vector2(bsz.x, minf(bsz.y, _max_body_h()))
 	card.reset_size()
 	var sz := card.get_combined_minimum_size()
 	card.size = sz
@@ -514,6 +534,14 @@ func _place() -> void:
 		call_deferred("_place")
 	else:
 		_place_again = false
+
+## Height left for the card body after title, footer and margins.
+func _max_body_h() -> float:
+	var vs: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
+	if main != null and main.layout != null:
+		vs = main.layout.view
+	var chrome := 36.0 + 12.0 * 2.0 + float(ScreenLayout.font(28)) * 1.4 + ScreenLayout.touch(56) + 32.0
+	return maxf(160.0, vs.y - chrome)
 
 func _render_gift(t: Dictionary) -> void:
 	title_label.text = t["gift_title"]
@@ -527,7 +555,7 @@ func _render_gift(t: Dictionary) -> void:
 	reveal_label.name = "Reveal"
 	reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reveal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reveal_label.custom_minimum_size = Vector2(TEXT_W, 0)
+	reveal_label.custom_minimum_size = Vector2(tw(), 0)
 	body.add_child(reveal_label)
 	var gift: Dictionary = presence.get("gift", {})
 	var claimed := bool(gift.get("claimedToday", false))
@@ -536,10 +564,10 @@ func _render_gift(t: Dictionary) -> void:
 		reveal_label.text = "%s\n%s" % [_rarity(str(last_reveal.get("rarity", "medium"))), t["reward"] % int(last_reveal.get("amount", 0))]
 	elif claimed:
 		gift_art.set_open(true)
-		reveal_label.add_theme_font_size_override("font_size", 20)
+		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 		reveal_label.text = t["gift_done"] % int(gift.get("amount", 0))
 	else:
-		reveal_label.add_theme_font_size_override("font_size", 20)
+		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 		reveal_label.text = t["gift_ready"]
 		btn_action.visible = true
 		btn_action.disabled = _opening
@@ -549,6 +577,16 @@ func _rarity(r: String) -> String:
 	return (RARITY_EN if english else RARITY_VI).get(r, "")
 
 func _on_action() -> void:
+	if mode == "diary":
+		# review r2: the empty notebook's CTA closes it and lets Asa say hi
+		close()
+		var ctl = _ctl()
+		if ctl != null and ctl.has_method("_on_asa_tapped"):
+			ctl._on_asa_tapped()
+		return
+	if mode == "return":
+		close()
+		return
 	if mode == "album":
 		if main != null and main.has_method("enter_photo_mode"):
 			main.enter_photo_mode()
@@ -606,7 +644,7 @@ func _render_wish(t: Dictionary) -> void:
 		l.text = str(w.get("textEn" if english else "text", ""))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.custom_minimum_size = Vector2(TEXT_W - 150.0, 0)
+		l.custom_minimum_size = Vector2(tw() - 150.0, 0)
 		r.add_child(l)
 		var right := _label(18)
 		right.text = t["wish_done"] if bool(w.get("done", false)) else t["reward"] % int(w.get("reward", 0))
@@ -616,7 +654,7 @@ func _render_wish(t: Dictionary) -> void:
 	var hint := _label(16)
 	hint.text = t["wish_hint"]
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(TEXT_W, 0)
+	hint.custom_minimum_size = Vector2(tw(), 0)
 	hint.modulate = Color(1, 1, 1, 0.8)
 	body.add_child(hint)
 	var bond: Dictionary = presence.get("bond", {})
@@ -639,7 +677,7 @@ func _render_wish(t: Dictionary) -> void:
 		body.add_child(bar)
 		var nl := _label(16)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.custom_minimum_size = Vector2(TEXT_W, 0)
+		nl.custom_minimum_size = Vector2(tw(), 0)
 		if bond.has("nextAt"):
 			bar.max_value = float(bond["nextAt"])
 			bar.value = float(bond.get("points", 0))
@@ -651,6 +689,12 @@ func _render_wish(t: Dictionary) -> void:
 			bar.max_value = 1.0
 			bar.value = 1.0
 			nl.text = t["bond_max"]
+			# review r2: after level 7 the friendship keeps going in seasons of 60 points
+			var season := int(life.get("season", 0))
+			var pts := int(bond.get("points", 0))
+			var next_at := 120 + 60 * (season + 1)
+			if pts > 0:
+				nl.text = (t["season"] % season + " · " if season > 0 else "") + t["season_next"] % [maxi(0, next_at - pts), season + 1]
 		body.add_child(nl)
 
 func _render_tabs(t: Dictionary) -> void:
@@ -661,8 +705,8 @@ func _render_tabs(t: Dictionary) -> void:
 	for m in BOOK_MODES:
 		var b := _button(str(t.get("tab_" + m, _w2().get("tab_" + m, m))), 104)
 		b.name = "Tab_" + m
-		b.custom_minimum_size.y = 48
-		b.add_theme_font_size_override("font_size", 19)
+		b.custom_minimum_size.y = ScreenLayout.touch(48)
+		b.add_theme_font_size_override("font_size", ScreenLayout.font(19))
 		# Wave 1 fix: the open tab used to be `disabled` (greyed, looked switched off). It is now a
 		# filled, bordered "selected" chip and stays enabled (tapping it again does nothing).
 		b.toggle_mode = true
@@ -781,8 +825,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	if done and has_photo(id):
 		var tex := TextureRect.new()
 		tex.name = "Photo"
-		var img := Image.load_from_file(ProjectSettings.globalize_path(photo_path(id)))
-		tex.texture = ImageTexture.create_from_image(img) if img != null else null
+		tex.texture = _album_texture(id)
 		tex.custom_minimum_size = Vector2(84, 63)
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -794,6 +837,9 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		col.add_child(ic)
 	var l := _label(14)
 	l.text = str(a.get("titleEn" if english else "title", "")) if done else "???"
+	if not done:
+		l.name = "Locked"
+		l.add_theme_color_override("font_color", MUTED)   # review r2: locked slots read as muted
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(84, 0)
@@ -806,6 +852,23 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	s.add_theme_color_override("font_color", Color(RoomHud.INK, 0.6))
 	col.add_child(s)
 	return tile
+
+## Review r2: album thumbnails are cached while the book is open and dropped on LOW_MEMORY
+## (and whenever the card closes), so off-screen images never pile up.
+var _album_tex := {}
+
+func _album_texture(id: String) -> Texture2D:
+	if _album_tex.has(id):
+		return _album_tex[id]
+	var img := Image.load_from_file(ProjectSettings.globalize_path(photo_path(id)))
+	var tex: Texture2D = ImageTexture.create_from_image(img) if img != null else null
+	_album_tex[id] = tex
+	return tex
+
+func release_images() -> int:
+	var n := _album_tex.size()
+	_album_tex.clear()
+	return n
 
 func _short_date(d: String) -> String:
 	var parts := d.split("-")
@@ -838,7 +901,7 @@ func _render_sets(t: Dictionary) -> void:
 		row.add_child(head)
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(TEXT_W, 8)
+		bar.custom_minimum_size = Vector2(tw(), 8)
 		bar.max_value = maxf(1.0, float(s.get("total", 1)))
 		bar.value = float(s.get("owned", 0))
 		var fill := StyleBoxFlat.new()
@@ -858,7 +921,7 @@ func _render_sets(t: Dictionary) -> void:
 			var m := _label(14)
 			m.text = t["set_missing"] % ", ".join(miss)
 			m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			m.custom_minimum_size = Vector2(TEXT_W, 0)
+			m.custom_minimum_size = Vector2(tw(), 0)
 			m.add_theme_color_override("font_color", Color(RoomHud.INK, 0.65))
 			row.add_child(m)
 		body.add_child(row)
@@ -866,7 +929,7 @@ func _render_sets(t: Dictionary) -> void:
 	hint.text = t["sets_hint"] % reward
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(TEXT_W, 0)
+	hint.custom_minimum_size = Vector2(tw(), 0)
 	body.add_child(hint)
 
 var last_walk_card := {}
@@ -883,7 +946,7 @@ func _render_walk(t: Dictionary) -> void:
 	l.text = t["walk_body"] % str(sv.get("nameEn" if english else "name", ""))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(TEXT_W, 0)
+	l.custom_minimum_size = Vector2(tw(), 0)
 	body.add_child(l)
 	var r := _label(26)
 	r.text = t["reward"] % int(w.get("reward", 0))
@@ -910,11 +973,41 @@ func _today() -> String:
 	var d := str(presence.get("date", ""))
 	return d if d != "" else HomeClock.date_string()
 
+## Review r2: the engine no longer persists moods. They live in memory, seeded from Kotlin
+## (host.hello / life.update `life.mood`) and written only through LOCAL_SET. An old
+## user://mood.json is read once, pushed to Kotlin by HomeLife and then deleted.
+var _mood_mem := {}
+var _mood_legacy_read := false
+
 func _moods() -> Dictionary:
+	_read_legacy_moods()
+	var all := _mood_mem.duplicate()
+	var hl = _home_life()
+	if hl != null and hl.from_host:
+		var host: Dictionary = hl.life.get("mood", {})
+		for k in host:
+			all[k] = str(host[k])
+	return all
+
+func _read_legacy_moods() -> void:
+	if _mood_legacy_read:
+		return
+	_mood_legacy_read = true
 	if not FileAccess.file_exists(mood_path):
-		return {}
+		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(mood_path))
-	return d if typeof(d) == TYPE_DICTIONARY else {}
+	if typeof(d) == TYPE_DICTIONARY:
+		for k in d:
+			if not _mood_mem.has(k):
+				_mood_mem[k] = str(d[k])
+
+func has_legacy_moods() -> bool:
+	return FileAccess.file_exists(mood_path)
+
+## HomeLife calls this once the legacy entries went to Kotlin.
+func drop_legacy_moods() -> void:
+	if FileAccess.file_exists(mood_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(mood_path))
 
 func mood_today() -> String:
 	return str(_moods().get(_today(), ""))
@@ -966,8 +1059,8 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		b.name = "Mood_" + m
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = t["mood_" + m]
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 17)
+		b.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
+		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
 		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else Color(RoomHud.INK, 0.6))
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
@@ -1019,10 +1112,7 @@ func _mark_asked() -> void:
 	_save_moods(all)
 
 func _save_moods(all: Dictionary) -> void:
-	var f := FileAccess.open(mood_path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(all))
-		f.close()
+	_mood_mem = all.duplicate()   # memory only (review r2); Kotlin is written through LOCAL_SET
 
 func skip_mood() -> void:
 	hide_mood_strip()
@@ -1070,18 +1160,33 @@ func mood_is_bubble() -> bool:
 	return mood_strip != null and mood_strip.visible and mood_anchor().x >= 0.0
 
 func _render_diary(t: Dictionary) -> void:
-	title_label.text = t["diary_title_7"] if int((presence.get("bond", {}) as Dictionary).get("level", 1)) >= 7 else t["diary_title"]
+	title_label.text = t["diary_title"]   # review r2: one title, "Sổ tay của Asa"
 	var days := diary_days()
+	# review r2: no paging arrows when there is nothing to page
+	btn_prev.visible = days.size() > 1
+	btn_next.visible = days.size() > 1
 	btn_prev.disabled = diary_page >= days.size() - 1
 	btn_next.disabled = diary_page <= 0
 	if days.is_empty():
+		# review r2: a friendly empty page with one clear thing to do
+		var ic := HudIcon.make("book", 72)
+		ic.name = "EmptyIcon"
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		body.add_child(ic)
 		var e := _label(20)
+		e.name = "DiaryEmpty"
 		e.text = t["diary_empty"]
+		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		e.custom_minimum_size = Vector2(TEXT_W, 0)
+		e.custom_minimum_size = Vector2(tw(), 0)
 		body.add_child(e)
-		_render_home_settings()
-		_render_mood(t)
+		btn_action.visible = true
+		btn_action.disabled = false
+		btn_action.text = t["diary_cta"]
+		_render_return_today()
+		_render_pages()
+		if mood_today() == "":
+			_render_mood(t)
 		return
 	var day: Dictionary = days[diary_page]
 	var head := _label(20)
@@ -1106,13 +1211,15 @@ func _render_diary(t: Dictionary) -> void:
 		var l := _label(19)
 		l.text = "♡ " + str((ln as Dictionary).get("en" if english else "vi", ""))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(TEXT_W - 34.0, 0)
+		l.custom_minimum_size = Vector2(tw() - 34.0, 0)
 		lines.add_child(l)
 	body.add_child(page)
 	if diary_page == 0:
 		_render_journal_stats()
-		_render_home_settings()
-		_render_mood(t)
+		_render_return_today()
+		_render_pages()
+		if mood_today() == "":   # review r2: the check-in shows once a day, until answered
+			_render_mood(t)
 
 ## Wave 1: the stats that used to float over the room as HUD pills (streak, comfort, tasks,
 ## project) sit at the top of the journal's newest page instead.
@@ -1124,7 +1231,7 @@ func _render_journal_stats() -> void:
 		return
 	var flow := HFlowContainer.new()
 	flow.name = "JournalStats"
-	flow.custom_minimum_size = Vector2(TEXT_W, 0)
+	flow.custom_minimum_size = Vector2(tw(), 0)
 	flow.add_theme_constant_override("h_separation", 8)
 	flow.add_theme_constant_override("v_separation", 6)
 	for st in stats:
@@ -1143,42 +1250,136 @@ func _render_journal_stats() -> void:
 		flow.add_child(chip)
 	body.add_child(flow)
 
-## Wave 3: opt-in visit invites and (when tracks ship) room music. Both default off.
-func _render_home_settings() -> void:
+## Review r2: Lời mời / Nhạc nền moved out of the notebook into their own settings card (Thêm >
+## Cài đặt). Real switches with a pink on-state; both default off. When the phone blocks
+## notifications the invites switch is off and says so (Kotlin also stops the worker).
+func _render_settings(t: Dictionary) -> void:
+	title_label.text = t["settings_title"]
 	if main == null or main.home_life == null:
 		return
 	var hl = main.home_life
-	var row := HFlowContainer.new()
-	row.name = "HomeSettings"
-	row.custom_minimum_size = Vector2(TEXT_W, 0)
-	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 6)
-	var inv_on: bool = hl.flag("invites")
-	var inv := _button(("Lời mời ghé nhà: Bật" if inv_on else "Lời mời ghé nhà: Tắt") if not english else ("Visit invites: On" if inv_on else "Visit invites: Off"), 0)
-	inv.name = "InvitesToggle"
-	inv.custom_minimum_size.x = 250
-	inv.add_theme_font_size_override("font_size", 18)
-	inv.pressed.connect(func():
-		hl.set_invites(not inv_on)
+	var blocked: bool = not hl.notify_allowed()
+	var inv := make_switch("InvitesToggle", t["set_invites"], hl.flag("invites") and not blocked)
+	inv.disabled = blocked and not hl.flag("invites")
+	inv.toggled.connect(func(on: bool):
+		hl.set_invites(on)
 		_render())
-	row.add_child(inv)
-	if main.home_bgm != null and main.home_bgm.available():
-		var bgm_on: bool = hl.flag("bgm")
-		var bg := _button(("Nhạc nền: Bật" if bgm_on else "Nhạc nền: Tắt") if not english else ("Music: On" if bgm_on else "Music: Off"), 0)
-		bg.name = "BgmToggle"
-		bg.custom_minimum_size.x = 250
-		bg.add_theme_font_size_override("font_size", 18)
-		bg.pressed.connect(func():
-			hl.set_bgm(not bgm_on)
-			_render())
-		row.add_child(bg)
-	body.add_child(row)
-	var note := _label(14)
+	body.add_child(inv)
+	var note := _wrap(15, t["set_blocked"] if blocked else t["set_note"], TEXT_W)
 	note.name = "InvitesNote"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(TEXT_W, 0)
-	note.text = "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ." if not english else "At most 2 a day, never between 22:00 and 08:00."
+	note.add_theme_color_override("font_color", Color(0.72, 0.36, 0.4) if blocked else MUTED)
 	body.add_child(note)
+	if main.home_bgm != null and main.home_bgm.available():
+		var bg := make_switch("BgmToggle", t["set_bgm"], hl.flag("bgm"))
+		bg.toggled.connect(func(on: bool):
+			hl.set_bgm(on)
+			_render())
+		body.add_child(bg)
+
+## A CheckButton switch: label on the left, pink track when on, at least 48 dp tall.
+func make_switch(nm: String, text: String, on: bool) -> CheckButton:
+	var c := CheckButton.new()
+	c.name = nm
+	c.text = text
+	c.focus_mode = Control.FOCUS_NONE
+	c.button_pressed = on
+	c.custom_minimum_size = Vector2(tw(), ScreenLayout.touch(56))
+	c.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+		c.add_theme_color_override(k, RoomHud.INK)
+	c.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.5))
+	var side := ScreenLayout.touch(40)
+	c.add_theme_icon_override("checked", switch_icon(true, side))
+	c.add_theme_icon_override("unchecked", switch_icon(false, side))
+	c.add_theme_icon_override("checked_disabled", switch_icon(true, side, true))
+	c.add_theme_icon_override("unchecked_disabled", switch_icon(false, side, true))
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 0.95, 0.97) if st != "disabled" else Color(0.96, 0.94, 0.95)
+		sb.set_corner_radius_all(18)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 12
+		c.add_theme_stylebox_override(st, sb)
+	return c
+
+## Code-drawn switch track (no art file): pink when on, grey when off.
+static func switch_icon(on: bool, h: float, dim := false) -> ImageTexture:
+	var hh := int(h * 0.62)
+	var ww := int(hh * 1.8)
+	var img := Image.create(ww, hh, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var track := Color(0.93, 0.48, 0.62) if on else Color(0.8, 0.77, 0.8)
+	if dim:
+		track.a = 0.5
+	var r := hh * 0.5
+	for y in hh:
+		for x in ww:
+			var cx := clampf(float(x) + 0.5, r, float(ww) - r)
+			var d := Vector2(float(x) + 0.5 - cx, float(y) + 0.5 - r).length()
+			if d <= r:
+				img.set_pixel(x, y, track)
+	var knob_c := Vector2(float(ww) - r if on else r, r)
+	for y in hh:
+		for x in ww:
+			var d := Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(knob_c)
+			if d <= r - 3.0:
+				img.set_pixel(x, y, Color(1, 1, 1, 1.0 if not dim else 0.8))
+	return ImageTexture.create_from_image(img)
+
+## Review r2: "Hôm nay Asa đã…" (Kotlin builds it from the schedule and the clock, deterministic).
+func return_card_today() -> Dictionary:
+	var today := _today()
+	for c in life.get("returnCards", []):
+		if typeof(c) == TYPE_DICTIONARY and str(c.get("date", "")) == today:
+			return c
+	return {}
+
+func _render_return(t: Dictionary) -> void:
+	title_label.text = t["return_title"]
+	var c := return_card_today()
+	for it in c.get("items", []):
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(HudIcon.make("heart", 30))
+		var l := _wrap(20, str(it.get("textEn" if english else "text", "")), TEXT_W - 50.0)
+		r.add_child(l)
+		body.add_child(r)
+	btn_action.visible = true
+	btn_action.disabled = false
+	btn_action.text = t["return_ok"]
+
+## The same card, recorded on today's notebook page.
+func _render_return_today() -> void:
+	var c := return_card_today()
+	if (c.get("items", []) as Array).is_empty():
+		return
+	var t := _t()
+	var box := VBoxContainer.new()
+	box.name = "ReturnToday"
+	var h := _label(18)
+	h.text = t["return_title"]
+	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	box.add_child(h)
+	for it in c.get("items", []):
+		box.add_child(_wrap(17, "♡ " + str(it.get("textEn" if english else "text", "")), TEXT_W))
+	body.add_child(box)
+
+## Secret and season pages unlocked by care moments and friendship seasons.
+func _render_pages() -> void:
+	var pages: Array = life.get("pages", [])
+	if pages.is_empty():
+		return
+	var t := _t()
+	var box := VBoxContainer.new()
+	box.name = "SecretPages"
+	var h := _label(18)
+	h.text = t["pages_title"]
+	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	box.add_child(h)
+	for pg in pages.slice(0, 3):
+		var l := _wrap(16, "✦ %s: %s" % [str(pg.get("title", "")), str(pg.get("text", ""))], TEXT_W)
+		box.add_child(l)
+	body.add_child(box)
 
 ## "Hôm nay", "Hôm qua", else "Thứ Hai, 16/11".
 func date_heading(date: String, today: String) -> String:
@@ -1198,11 +1399,16 @@ func date_heading(date: String, today: String) -> String:
 # ---------------------------------------------------------------- widgets
 
 const TEXT_W := 470.0
+const MUTED := Color(0.55, 0.5, 0.56, 0.75)   # review r2: locked "???" and hints
+
+## Review r2: dialog text column, widened on dense phones (ScreenLayout.w).
+func tw() -> float:
+	return ScreenLayout.w(TEXT_W)
 
 func _label(fsize: int) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", fsize)
+	l.add_theme_font_size_override("font_size", ScreenLayout.font(fsize))
 	l.add_theme_color_override("font_color", RoomHud.INK)
 	return l
 
@@ -1210,8 +1416,8 @@ func _button(text: String, w: float) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
-	b.custom_minimum_size = Vector2(w, 56)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(56))
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	b.add_theme_color_override("font_color", RoomHud.INK)
 	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.4))
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -1234,7 +1440,7 @@ func _wrap(fsize: int, text: String, w := 560.0) -> Label:
 	var l := _label(fsize)
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = w
+	l.custom_minimum_size.x = ScreenLayout.w(w)
 	return l
 
 func _render_story() -> void:
@@ -1297,7 +1503,7 @@ func _keepsake_icon(id: String, got: bool) -> Control:
 				pts.append(Vector2(28, 28) + Vector2(cos(a), sin(a)) * r)
 			c.draw_colored_polygon(pts, Color(1, 0.95, 0.7))
 		else:
-			c.draw_string(ThemeDB.fallback_font, Vector2(22, 36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.6, 0.58, 0.58)))
+			c.draw_string(ThemeDB.fallback_font, Vector2(22, 36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MUTED))
 	return c
 
 func _render_collect() -> void:
@@ -1305,11 +1511,11 @@ func _render_collect() -> void:
 	title_label.text = w["collect_title"]
 	var scroll := ScrollContainer.new()
 	scroll.name = "CollectScroll"
-	scroll.custom_minimum_size = Vector2(580, 380)
+	scroll.custom_minimum_size = Vector2(ScreenLayout.w(580), minf(380.0 * ScreenLayout.ui_scale(), _max_body_h()))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	box.custom_minimum_size.x = 560
+	box.custom_minimum_size.x = ScreenLayout.w(560)
 	scroll.add_child(box)
 	body.add_child(scroll)
 	var ks: Array = life.get("keepsakes", [])
@@ -1342,9 +1548,31 @@ func _render_collect() -> void:
 		var cell := HBoxContainer.new()
 		cell.add_child(_keepsake_icon(str(k.get("id", "")), has))
 		var txt := _wrap(15, "%s\n%s" % [str(k.get("nameEn" if english else "name", "")) if has else "???", str(k.get("hintEn" if english else "hint", ""))], 210)
+		if not has:
+			txt.add_theme_color_override("font_color", MUTED)
 		cell.add_child(txt)
 		grid.add_child(cell)
 	box.add_child(grid)
+	# review r2: how to invite each guest (existing furniture), visits and the next gift
+	var lures: Array = life.get("lures", [])
+	if not lures.is_empty():
+		var t := _t()
+		var lh := _label(19)
+		lh.name = "LuresTitle"
+		lh.text = t["lures_title"]
+		box.add_child(lh)
+		var met: Array = main.room_guests.eligible() if main != null and main.room_guests != null else []
+		for lu in lures:
+			var k := str(lu.get("kind", ""))
+			var bits := ["%s: %s" % [str((t["lure_kind"] as Dictionary).get(k, k)), str(lu.get("textEn" if english else "text", ""))]]
+			if k in met:
+				bits.append(t["lure_met"])
+			bits.append(t["lure_visits"] % int(lu.get("visits", 0)))
+			if int(lu.get("next", 0)) > 0:
+				bits.append(t["lure_next"] % int(lu.get("next", 0)))
+			var ll := _wrap(15, ("✓ " if k in met else "○ ") + " · ".join(bits), 540)
+			ll.name = "Lure_" + k
+			box.add_child(ll)
 	# goals
 	var goals: Array = life.get("goals", [])
 	var done := goals.filter(func(g): return g.has("date"))

@@ -1,11 +1,12 @@
-## Wave 1: furniture drawn in front of Asa that covers a good part of her body fades to ~35 %,
+## Wave 1: furniture drawn in front of Asa that covers a good part of her body fades to ~50 % (review r2) with a pink silhouette of Asa on top,
 ## so a wardrobe or shelf never hides her. Only nodes this script faded are touched, never in
 ## edit mode (the editor dims its own target), never the furniture she is posing on, rugs or
 ## wall items. Checked 10 times a second, eased per frame.
 class_name RoomOcclusion
 extends Node
 
-const FADE_ALPHA := 0.35
+const FADE_ALPHA := 0.5       # review r2: 50 % plus Asa's silhouette on top
+const SILHOUETTE := Color(1.0, 0.62, 0.78, 0.42)
 const COVER_MIN := 0.22       # fraction of Asa's body box a sprite must cover to fade
 const CHECK_S := 0.1
 const EASE := 10.0
@@ -13,6 +14,7 @@ const EASE := 10.0
 var main
 var _t := 0.0
 var _target := {}             # FurnitureNode -> target alpha (only nodes we touch)
+var silhouette: Node2D = null  # review r2: tinted copy of Asa's frame drawn above the faded piece
 
 func setup(p_main) -> void:
 	main = p_main
@@ -85,12 +87,54 @@ func _process(delta: float) -> void:
 		if want >= 1.0 and n.modulate.a > 0.995:
 			n.modulate.a = 1.0
 			_target.erase(n)
+	sync_silhouette()
+
+## Review r2: keeps the silhouette above the faded furniture (hidden when nothing is faded).
+func sync_silhouette() -> void:
+	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
+	var f := faded()
+	if ctl == null or ctl.asa == null or f.is_empty() or not ctl.asa.is_visible_in_tree():
+		if silhouette != null and is_instance_valid(silhouette):
+			silhouette.visible = false
+		return
+	var asa: AsaCharacter = ctl.asa
+	if silhouette == null or not is_instance_valid(silhouette):
+		silhouette = Node2D.new()
+		silhouette.name = "AsaSilhouette"
+		silhouette.draw.connect(_draw_silhouette)
+	if silhouette.get_parent() != asa.get_parent():
+		if silhouette.get_parent() != null:
+			silhouette.get_parent().remove_child(silhouette)
+		asa.get_parent().add_child(silhouette)
+	var z := asa.z_index
+	for n in f:
+		z = maxi(z, n.z_index)
+	silhouette.z_index = mini(z + 1, RenderingServer.CANVAS_ITEM_Z_MAX)
+	silhouette.position = asa.position
+	silhouette.visible = true
+	silhouette.queue_redraw()
+
+func _draw_silhouette() -> void:
+	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
+	if ctl == null or ctl.asa == null:
+		return
+	var asa: AsaCharacter = ctl.asa
+	var c := asa.current_clip()
+	if c.is_empty() or asa.sprites == null:
+		return
+	var s: float = asa.sprites.display_scale
+	var reg := AsaSpriteSet.frame_region(c, asa.frame_index())
+	var off := asa.sit_offset() if str(c.get("state", "")) in ["sit", "work"] else (asa.sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
+	var r := Rect2(off - c["anchor"] * s, reg.size * s)
+	silhouette.draw_texture_rect_region(c["texture"], r, reg, SILHOUETTE)
 
 func restore_all() -> void:
 	for n in _target.keys():
 		if is_instance_valid(n):
 			n.modulate.a = 1.0
 	_target.clear()
+	if silhouette != null and is_instance_valid(silhouette):
+		silhouette.visible = false
 
 func faded() -> Array:
 	return _target.keys().filter(func(n): return is_instance_valid(n) and _target[n] < 1.0)

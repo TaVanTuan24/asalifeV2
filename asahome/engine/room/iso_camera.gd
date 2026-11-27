@@ -5,7 +5,7 @@ extends Camera2D
 
 const SLOP_PX := 14.0
 const MIN_ZOOM_FACTOR := 0.75   # relative to fit zoom
-const MAX_ZOOM_FACTOR := 3.0
+const MAX_ZOOM_FACTOR := 3.6     # review r2: room for the closer companion view
 const SMOOTH := 14.0
 const FIT_MARGIN := 0.08        # portrait: fraction of the free area kept free on each side at fit zoom
 ## Landscape (P2 fit, POCO F5 20:9): the room is height limited, so the margins shrink and the room sits
@@ -41,14 +41,19 @@ var _last_tap_pos := Vector2(-9999, -9999)
 
 ## Wave 1 companion view: the default camera sits close enough that Asa is ~22-25 % of the screen
 ## height and gently follows her (dead zone + slow ease). Double-tap toggles the whole-room overview.
-const COMPANION_FRAC := 0.25
+const COMPANION_FRAC := 0.40      # review r2: Asa ~40 % of the view height
 const ASA_BODY_PX := 118.0       # Asa's standing height in room px (sprite spec, feet to hair top)
 const FOLLOW_SMOOTH := 2.4       # ease toward Asa (1/s); the camera lerp itself adds SMOOTH on top
-const FOLLOW_DEAD := Vector2(0.12, 0.10)   # fraction of the view Asa may drift before the camera moves
+const FOLLOW_DEAD := Vector2(0.18, 0.14)   # fraction of the view Asa may drift before the camera moves
 const FOLLOW_SETTLE_PX := 6.0
 const USER_HOLD_S := 6.0         # a pan / pinch pauses following for this long
+const FOLLOW_LIFT := 0.62         # review r2: aim above her middle so Asa sits slightly below centre
+const EASE_S := 0.6               # review r2: double-tap / mode zoom eases over ~0.6 s
 var companion := false
 var follow: Node2D = null
+var _ease_t := -1.0
+var _ease_zoom := 1.0
+var _ease_pos := Vector2.ZERO
 var _hold_t := 0.0
 var _chasing := false
 
@@ -189,7 +194,7 @@ func companion_zoom() -> float:
 func follow_point() -> Vector2:
 	if follow == null or not is_instance_valid(follow):
 		return target_pos
-	return follow.global_position + Vector2(0, -ASA_BODY_PX * 0.45)
+	return follow.global_position + Vector2(0, -ASA_BODY_PX * FOLLOW_LIFT)
 
 func enter_companion(target: Node2D = null, snap := false) -> void:
 	if target != null:
@@ -201,12 +206,32 @@ func enter_companion(target: Node2D = null, snap := false) -> void:
 	target_zoom = companion_zoom()
 	target_pos = clamp_pos(follow_point(), target_zoom)
 	if snap or reduced_motion:
+		_ease_t = -1.0
 		_snap()
+	else:
+		start_ease()
 
 func enter_overview() -> void:
 	companion = false
 	_chasing = false
+	var z0 := zoom.x
+	var p0 := position
 	reset_view()
+	if not reduced_motion:
+		start_ease()
+		_ease_zoom = z0
+		_ease_pos = p0
+		zoom = Vector2(z0, z0)
+		position = p0
+
+## Review r2: a timed smoothstep from the current view to the target (instead of the soft lerp).
+func start_ease() -> void:
+	_ease_t = 0.0
+	_ease_zoom = zoom.x
+	_ease_pos = position
+
+func easing() -> bool:
+	return _ease_t >= 0.0
 
 func is_overview() -> bool:
 	return not companion
@@ -249,6 +274,16 @@ func _snap() -> void:
 
 func _process(delta: float) -> void:
 	_tick_follow(delta)
+	if _ease_t >= 0.0:
+		_ease_t += delta
+		var u := clampf(_ease_t / EASE_S, 0.0, 1.0)
+		var e := u * u * (3.0 - 2.0 * u)
+		var ez := lerpf(_ease_zoom, target_zoom, e)
+		zoom = Vector2(ez, ez)
+		position = _ease_pos.lerp(target_pos, e)
+		if u >= 1.0 or not _touches.is_empty():
+			_ease_t = -1.0
+		return
 	var z := zoom.x
 	if reduced_motion or (absf(z - target_zoom) < 0.0005 and position.distance_squared_to(target_pos) < 0.01):
 		if z != target_zoom or position != target_pos:

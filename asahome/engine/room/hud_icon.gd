@@ -72,6 +72,15 @@ func _draw() -> void:
 			draw_line(Vector2(22, 13), Vector2(22, 35), OUTLINE, 1.4, true)
 			_poly([Vector2(20, 13), Vector2(12, 6), Vector2(11, 12)], BUTTER, 1.8)
 			_poly([Vector2(20, 13), Vector2(28, 6), Vector2(29, 12)], BUTTER, 1.8)
+		"gear":   # review r2: settings (code-drawn)
+			var gp: Array = []
+			for i in 16:
+				var r := 15.0 if i % 2 == 0 else 11.5
+				var a0 := i * PI / 8.0
+				gp.append(Vector2(20, 21) + Vector2(cos(a0), sin(a0)) * r)
+			_poly(gp, MINT, w)
+			draw_circle(Vector2(20, 21), 5.0, CREAM)
+			draw_arc(Vector2(20, 21), 5.0, 0, TAU, 16, OUTLINE, w * 0.8, true)
 		"star":
 			var pts: Array = []
 			for i in 10:

@@ -28,7 +28,7 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hint.add_theme_font_size_override("font_size", 28)
+	hint.add_theme_font_size_override("font_size", ScreenLayout.font(28))
 	hint.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36, 0.8))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.visible = false

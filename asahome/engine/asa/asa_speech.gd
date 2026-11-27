@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_child(panel)
 	label = Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_size_override("font_size", ScreenLayout.font(24))
 	label.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(80, 0)

@@ -57,7 +57,10 @@ var _depth_sig := []
 ## applied as a transform around the feet. All off with reduced motion.
 const BREATH_HZ := 0.28
 const BREATH_AMP := 0.012
-const SQUASH_TIME := 0.32
+const SQUASH_TIME := 0.30          # review r2: a soft pop 1.0 -> 1.06 in 0.15 s and back
+const POP_SCALE := 0.06
+## Review r2: photo capture holds the first frame (no half-blink) unless she is walking.
+static var capture_still := false
 const TILT_TIME := 1.3
 const TILT_RAD := 0.045
 var life_t := 0.0
@@ -437,8 +440,7 @@ func life_transform() -> Dictionary:
 		sc = Vector2(1.0 - b * 0.4, 1.0 + b)
 	if _squash_t > 0.0:
 		var k := 1.0 - _squash_t / SQUASH_TIME          # 0 -> 1
-		var w := sin(k * PI * 2.0) * (1.0 - k) * 0.11
-		sc *= Vector2(1.0 + w, 1.0 - w)
+		sc *= Vector2.ONE * (1.0 + sin(k * PI) * POP_SCALE)
 	if _tilt_t > 0.0:
 		var k2 := 1.0 - _tilt_t / TILT_TIME
 		rot = sin(k2 * PI) * TILT_RAD * _tilt_dir
@@ -727,7 +729,7 @@ func current_clip() -> Dictionary:
 	return sprites.clip(outfit, sheet_state(), facing)
 
 func frame_index() -> int:
-	if reduced_motion:
+	if reduced_motion or (capture_still and mode != Mode.WALK):
 		return 0
 	var c := current_clip()
 	if c.is_empty():

@@ -121,13 +121,13 @@ func coins(from: Vector2, to: Vector2, count := 8) -> void:
 	_sfx("buy")
 
 ## Wave 1 tap juice: a few small hearts float up from [at] (screen space).
-func hearts(at: Vector2, count := 5) -> void:
+func hearts(at: Vector2, count := 7) -> void:
 	if reduced_motion:
 		return
 	for i in count:
 		var ang := randf_range(-PI * 0.85, -PI * 0.15)
 		particles.append({"p": at + Vector2(randf_range(-10, 10), 0), "v": Vector2.from_angle(ang) * randf_range(60, 120), "life": 0.0,
-			"max": randf_range(0.7, 1.0), "kind": "heart", "col": Color(0.95, 0.45, 0.58) if i % 2 == 0 else Color(1.0, 0.68, 0.76), "size": randf_range(6, 9)})
+			"max": randf_range(0.7, 1.0), "kind": "heart", "col": Color(0.95, 0.45, 0.58) if i % 2 == 0 else Color(1.0, 0.68, 0.76), "size": randf_range(7, 11)})  # review r2: 14-22 px
 
 func _burst(at: Vector2, z: float, n: int, kind: String) -> void:
 	for i in n:

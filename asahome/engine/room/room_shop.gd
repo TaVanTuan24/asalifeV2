@@ -150,11 +150,11 @@ func _ready() -> void:
 	col.add_child(head)
 	title_label = Label.new()
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.add_theme_font_size_override("font_size", 30)
+	title_label.add_theme_font_size_override("font_size", ScreenLayout.font(30))
 	title_label.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 	head.add_child(title_label)
 	coins_label = Label.new()
-	coins_label.add_theme_font_size_override("font_size", 22)
+	coins_label.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	coins_label.add_theme_color_override("font_color", Color(0.45, 0.32, 0.52))
 	head.add_child(coins_label)
 	btn_close = _chip("", false)
@@ -190,13 +190,13 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 6)
 	list_scroll.add_child(list)
 	empty_label = Label.new()
-	empty_label.add_theme_font_size_override("font_size", 22)
+	empty_label.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	empty_label.add_theme_color_override("font_color", Color(0.45, 0.32, 0.52))
 	empty_label.visible = false
 	col.add_child(empty_label)
 	toast_label = Label.new()
 	toast_label.name = "Toast"
-	toast_label.add_theme_font_size_override("font_size", 22)
+	toast_label.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	toast_label.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 	toast_label.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
 	toast_label.add_theme_constant_override("outline_size", 6)
@@ -493,7 +493,7 @@ func _item_row(it: Dictionary) -> Control:
 	if is_featured(it):
 		name_l.text = "★ %s · %s" % [_texts["today"], name_l.text]
 	row.name = "Item_" + str(it.get("furnitureId", ""))
-	name_l.add_theme_font_size_override("font_size", 22)
+	name_l.add_theme_font_size_override("font_size", ScreenLayout.font(22))
 	name_l.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(name_l)
@@ -512,7 +512,7 @@ func _item_row(it: Dictionary) -> Control:
 	elif _mode == "shop" and not afford:
 		bits.append(_texts["cant_afford"])
 	meta.text = " · ".join(bits)
-	meta.add_theme_font_size_override("font_size", 16)
+	meta.add_theme_font_size_override("font_size", ScreenLayout.font(16))
 	meta.add_theme_color_override("font_color", Color(0.45, 0.32, 0.52))
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(meta)
@@ -540,7 +540,7 @@ func _chip(text: String, selected: bool) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 48)
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
