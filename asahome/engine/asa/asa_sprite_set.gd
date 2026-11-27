@@ -167,7 +167,7 @@ func _request(c: Dictionary) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	if threaded and path.begins_with("res://") and ResourceLoader.exists(path):
-		if ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+		if TexLoader.request(path) == OK:
 			_pending[path] = {"clip": c, "t0": t0}
 			return
 	_finish(c, _load_texture(path), t0)
@@ -186,14 +186,14 @@ func _finish(c: Dictionary, tex: Texture2D, t0: int) -> void:
 func poll() -> int:
 	var done := 0
 	for path in _pending.keys():
-		var st := ResourceLoader.load_threaded_get_status(path)
+		var st := TexLoader.status(path)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		var e: Dictionary = _pending[path]
 		_pending.erase(path)
 		var tex: Texture2D = null
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			var r = ResourceLoader.load_threaded_get(path)
+			var r = TexLoader.fetch(path)
 			if r is Texture2D:
 				tex = r
 		if tex == null:

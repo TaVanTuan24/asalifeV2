@@ -80,8 +80,8 @@ static func in_flight_bytes(except_kind := "") -> int:
 static func drain_all() -> int:
 	var n := 0
 	for p in in_flight.keys():
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(p)
+		if TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			TexLoader.fetch(p)
 			n += 1
 		in_flight.erase(p)
 	return n
@@ -190,7 +190,7 @@ func request(k: String, sync := false) -> void:
 			# round H: a load left pending by a release is wanted again: keep it, current generation
 			pending[p][3] = int(generation.get(k, 0))
 		else:
-			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
+			if TexLoader.request(p) == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 				in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
 			else:
@@ -202,7 +202,7 @@ func poll() -> int:
 	for k in deferred.keys():
 		request(k)
 	for p in pending.keys():
-		var st := ResourceLoader.load_threaded_get_status(p)
+		var st := TexLoader.status(p)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		var w: Array = pending[p]
@@ -212,7 +212,7 @@ func poll() -> int:
 			push_warning("AsaHome: guest strip threaded load failed (%d) %s" % [st, p])
 		var strip: Dictionary = sheets.get(w[0], {}).get(w[1], {}).get(w[2], {})
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			var res = ResourceLoader.load_threaded_get(p)
+			var res = TexLoader.fetch(p)
 			in_flight.erase(p)
 			if w.size() > 3 and int(w[3]) != int(generation.get(w[0], 0)):
 				stale_dropped += 1
@@ -227,7 +227,7 @@ func finish(k: String) -> void:
 	for e in _strips(k):
 		var p := str(e[2].get("path", ""))
 		if pending.has(p):
-			var res = ResourceLoader.load_threaded_get(p)
+			var res = TexLoader.fetch(p)
 			in_flight.erase(p)
 			pending.erase(p)
 			if res is Texture2D:

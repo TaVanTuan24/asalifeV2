@@ -1,0 +1,41 @@
+class_name TexLoader
+extends RefCounted
+## Round I wrap-up: threaded texture loads through one place. Godot 4.7's DUMMY renderer (headless
+## tests, CI exports) keeps its texture RIDs in a non-thread-safe owner, so a worker-thread load racing
+## a main-thread texture create can corrupt it ("Initializing already initialized RID" -> "Parameter
+## "t" is null" + a leaked DummyTexture RID; the round H/I flake). Under the dummy renderer a request
+## is queued instead and loaded synchronously on the main thread when collected (a frame or 3 ms later), so
+## the pending / in-flight / poll() state machine is the same. Real renderers load on a worker thread.
+
+static var queued: Dictionary = {}     # path -> [process frame, usec] of the request (dummy renderer only)
+static var _dummy := -1
+
+static func dummy() -> bool:
+	if _dummy < 0:
+		_dummy = 1 if RenderingServer.get_current_rendering_driver_name() in ["dummy", ""] or DisplayServer.get_name() == "headless" else 0
+	return _dummy == 1
+
+static func request(p: String) -> int:
+	if dummy():
+		if not ResourceLoader.exists(p):
+			return ERR_FILE_NOT_FOUND
+		if not queued.has(p):
+			queued[p] = [Engine.get_process_frames(), Time.get_ticks_usec()]
+		return OK
+	return ResourceLoader.load_threaded_request(p, "Texture2D")
+
+static func status(p: String) -> int:
+	if dummy():
+		if not queued.has(p):
+			return ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		var q: Array = queued[p]
+		var waited := Engine.get_process_frames() > int(q[0]) or Time.get_ticks_usec() - int(q[1]) > 3000
+		return ResourceLoader.THREAD_LOAD_LOADED if waited else ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	return ResourceLoader.load_threaded_get_status(p)
+
+## Blocks until loaded (like load_threaded_get).
+static func fetch(p: String) -> Resource:
+	if dummy():
+		queued.erase(p)
+		return ResourceLoader.load(p, "Texture2D")
+	return ResourceLoader.load_threaded_get(p)
