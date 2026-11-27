@@ -104,6 +104,7 @@ func _process(delta: float) -> void:
 	if project_chip != null and is_instance_valid(project_chip):
 		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
 	_tick_lixi()
+	_keep_off_subject(delta)
 	_tick_reveal(delta)
 	_tick_tet_line()
 	var was_working := _work_status_t > 0.0
@@ -114,6 +115,42 @@ func _process(delta: float) -> void:
 	if _work_t <= 0.0:
 		_work_t = 20.0
 		maybe_work()
+
+## Round L: the lì xì / chapter card keeps off the scene's subject (the Tết tray) while it is up:
+## the camera may still be easing or following Asa after the card took its slot, so the tray can
+## slide under it; the card then re-takes a slot (a short glide, a snap with reduced motion).
+const SUBJECT_CHECK_S := 0.2
+var _subject_t := 0.0
+var subject_moves := 0   # tests
+func _keep_off_subject(delta: float) -> void:
+	_subject_t -= delta
+	if _subject_t > 0.0:
+		return
+	_subject_t = SUBJECT_CHECK_S
+	var ov = main.get("overlay")
+	if ov == null:
+		return
+	for pair in [[lixi_card, "lixi"], [chapter_card, "lixi"]]:   # (the chapter takes the lì xì slot)
+		var card = pair[0]
+		if card == null or not is_instance_valid(card) or not card.visible:
+			continue
+		var cr: Rect2 = (card as Control).get_global_rect()
+		var hit := false
+		for r in ov.subject_rects():
+			if (r as Rect2).has_area() and cr.intersects((r as Rect2).grow(ScreenLayout.dp(6))):
+				hit = true
+		if not hit:
+			continue
+		ov.release(str(pair[1]))
+		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		var to: Vector2 = ov.slot(str(pair[1]), cr.size, vs, cr.position).floor()
+		if to.is_equal_approx(cr.position):
+			continue
+		subject_moves += 1
+		if bool(main.get("reduced_motion")) or not is_inside_tree():
+			card.position = to
+		else:
+			create_tween().tween_property(card, "position", to, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func _tick_lixi() -> void:
 	if lixi_up() or chapter_up():

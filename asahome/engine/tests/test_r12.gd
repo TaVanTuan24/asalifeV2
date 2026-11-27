@@ -27,6 +27,7 @@ func run(t) -> void:
 	await _gauges_beside(t, main)
 	await _top_chips(t, main)
 	await _bird_line(t, main)
+	await _lixi_off_tray(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -562,3 +563,32 @@ func _bird_line(t, main) -> void:
 	v.leave()
 	for i in 100:
 		v.step(0.1)
+
+# ---------------------------------------------------------------- the lì xì card keeps off the tray
+func _lixi_off_tray(t, main) -> void:
+	var rj = main.room_round_j
+	var df = main.room_decor_f
+	main.room_hud.tip_panel.visible = false
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	df.relayout()
+	await t.process_frame
+	main.overlay.release("lixi")
+	var tray = df.tray_node
+	if tray == null or not is_instance_valid(tray):
+		t.check(true, "lì xì: (no tray in this room)")
+		return
+	t.check(rj.show_lixi(), "lì xì: the card shows")
+	await t.process_frame
+	# the camera moves on after the card took its slot: the tray slides under the card
+	var tr: Rect2 = tray.screen_rect()
+	rj.lixi_card.position = (tr.get_center() - rj.lixi_card.size * 0.5).floor()
+	t.check(rj.lixi_card.get_global_rect().intersects(tr), "lì xì: (set-up) the tray is under the card")
+	var m0: int = rj.subject_moves
+	await t.create_timer(RoomRoundJ.SUBJECT_CHECK_S + 0.35).timeout
+	var cr: Rect2 = rj.lixi_card.get_global_rect()
+	t.check(rj.subject_moves > m0 and not cr.intersects(tray.screen_rect()), "lì xì: the card moves itself off the tray (%s vs %s)" % [cr, tray.screen_rect()])
+	rj.lixi_card.visible = false
+	main.overlay.want("lixi", false)
+	main.overlay.release("lixi")
+	r10._life_with(main, {"event": {"decor": ""}})
+	df.relayout()
