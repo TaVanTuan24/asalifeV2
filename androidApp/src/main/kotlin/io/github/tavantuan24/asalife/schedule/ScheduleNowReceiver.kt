@@ -12,12 +12,13 @@ import kotlinx.coroutines.launch
 class ScheduleNowReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? AsaLifeApplication ?: return
-        val pending = goAsync()
+        // Null only when onReceive is called directly (tests), not on a system delivery.
+        val pending: PendingResult? = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 runCatching { app.ownedContainer.container.scheduleNow?.refresh() }
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

@@ -76,6 +76,32 @@ internal fun gridLanes(blocks: List<GridBlock>): Map<String, GridLane> {
     return result
 }
 
+/**
+ * Minutes from each block's start to the next block on its day that starts at or after its end
+ * (or the window end). A short block's touch area may grow into that gap only, so it never
+ * covers a neighbour.
+ */
+internal fun gridTouchRoomMinutes(blocks: List<GridBlock>): Map<String, Int> =
+    blocks.groupBy { it.day }.values.flatMap { day ->
+        day.map { block ->
+            val next = day.filter { it.startMinute >= block.endMinute }.minOfOrNull { it.startMinute } ?: TEMPLATE_END_MINUTE
+            block.key to (next - block.startMinute)
+        }
+    }.toMap()
+
+/** Every weekly rule on the grid, in reading order: first day, then start time, title, id. */
+internal fun weeklyRulesInOrder(rules: List<ScheduleInterval>): List<ScheduleInterval> =
+    rules
+        .filter { it.localDate.isNullOrBlank() && isFixedWeeklyTemplate(it) }
+        .sortedWith(
+            compareBy(
+                { rule -> ScheduleWeekday.fromMask(rule.weekdaysMask).minOfOrNull { it.ordinal } ?: Int.MAX_VALUE },
+                { it.startMinute },
+                { it.title },
+                { it.id },
+            ),
+        )
+
 /** The whole hour under a tap, as minutes since midnight, kept inside the grid window. */
 internal fun gridSlot(offsetMinutes: Int): Pair<Int, Int> {
     val last = TEMPLATE_END_MINUTE - TEMPLATE_START_MINUTE - 1

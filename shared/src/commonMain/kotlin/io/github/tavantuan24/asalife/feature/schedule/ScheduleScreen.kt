@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -145,6 +146,8 @@ private fun ScheduleBody(
 ) {
     val content = remember(state.rules) { scheduleContent(state.rules) }
     val blocks = remember(state.rules) { gridBlocks(state.rules) }
+    val weekly = remember(state.rules) { weeklyRulesInOrder(state.rules) }
+    val gridScroll = rememberScrollState()
     val today = state.selectedDay.takeIf { it in GRID_DAYS }
     val nowCard = remember(state.rules, today, state.nowMinute) {
         val minute = state.nowMinute
@@ -198,15 +201,17 @@ private fun ScheduleBody(
                     }
                 }
             }
-            stickyHeader { ScheduleWeekHeader(today) }
+            stickyHeader { ScheduleWeekHeader(today, scroll = gridScroll) }
             item {
                 ScheduleWeekGrid(
                     blocks = blocks,
                     today = today,
                     onBlock = { onBeginEdit(it.intervalId) },
                     onEmpty = { day, start, end -> onBeginAdd(day, start, end) },
+                    scroll = gridScroll,
                 )
             }
+            item { WeeklyScheduleList(weekly, onBeginEdit) }
             item { LegacyScheduleSection(content.outsideWindow, content.dated, onBeginEdit) }
             if (state.message != null && state.editor == null && state.preview == null) {
                 item {
