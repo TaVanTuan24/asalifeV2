@@ -8,6 +8,20 @@ internal object BridgeOutbox {
         outbox.addFirst(json)
         return true
     }
+
+    /**
+     * Review r3: sends the queue in order while [host] is non-null. The head is removed only after
+     * [send] returned true; the first failure stops the loop with that message still at the front.
+     * Returns true when the queue is empty.
+     */
+    fun <T : Any> flush(outbox: ArrayDeque<String>, host: () -> T?, send: (T, String) -> Boolean): Boolean {
+        while (outbox.isNotEmpty()) {
+            val target = host() ?: return false
+            if (!send(target, outbox.first())) return false
+            outbox.removeFirst()
+        }
+        return true
+    }
 }
 
 internal object BridgeBackoff {

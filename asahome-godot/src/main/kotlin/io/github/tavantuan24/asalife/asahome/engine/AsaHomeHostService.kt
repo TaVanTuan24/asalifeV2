@@ -7,7 +7,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import android.os.RemoteException
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,14 +78,11 @@ class AsaHomeHostService : Service() {
     fun launchOnHost(block: suspend () -> Unit) = scope.launch { block() }
 
     private fun send(envelope: BridgeEnvelope): Boolean {
-        val target = engine ?: return false
-        return try {
-            target.send(BridgeIpc.envelope(envelope.encode()))
-            true
-        } catch (_: RemoteException) {
-            engine = null
-            false
-        }
+        val outcome = HostSend.send(engine, envelope) { Log.w(TAG, it) }
+        // Review r3: only a dead engine process clears the registration; a transient binder error
+        // (e.g. a full transaction buffer) keeps it so the next message still goes through.
+        if (outcome == HostSend.Outcome.DEAD) engine = null
+        return outcome == HostSend.Outcome.SENT
     }
 
     override fun onDestroy() {

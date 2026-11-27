@@ -11,7 +11,6 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
-import android.os.RemoteException
 import android.util.Log
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,14 +25,10 @@ import org.godotengine.godot.plugin.GodotPlugin
  */
 class AsaHomeEngineActivity : GodotActivity() {
     private var plugin: AsaHomeBridgePlugin? = null
-    private var host: Messenger? = null
-    private val outbox = ArrayDeque<String>()
     private val main = Handler(Looper.getMainLooper())
     private var killAfterDestroy = false
     private var lifecycleSeq = 0L
     private var tracing = true   // until the first scene.load reached the engine
-    private var everConnected = false
-    private var dropped = 0      // engine messages lost because the outbox was full (host gone too long)
 
     private val replies = Messenger(
         object : Handler(Looper.getMainLooper()) {
@@ -48,63 +43,32 @@ class AsaHomeEngineActivity : GodotActivity() {
         },
     )
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val messenger = Messenger(service)
-            host = messenger
-            try {
-                messenger.send(Message.obtain(null, BridgeIpc.MSG_REGISTER).apply { replyTo = replies })
-            } catch (_: RemoteException) {
-                host = null
-                return
-            }
-            AsaHomeEntryTrace.mark("host_connected")
-            rebindAttempt = 0
-            while (outbox.isNotEmpty()) deliver(outbox.removeFirst())
-            if (everConnected) {
-                // Wave 1 IPC: the main-process host restarted or rebound. Tell the engine so it asks
-                // for a full resync (scene + presence) instead of trusting what it last saw.
-                postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped))))
-                dropped = 0
-            }
-            everConnected = true
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            host = null
-        }
-
-        // r2: the binding itself is dead (host process crashed for good, or the app was updated).
-        // Android will not reconnect it on its own, so drop it and bind again with backoff.
-        override fun onBindingDied(name: ComponentName?) {
-            host = null
-            scheduleRebind("binding died")
-        }
-
-        override fun onNullBinding(name: ComponentName?) {
-            host = null
-            scheduleRebind("null binding")
-        }
-    }
-
-    private var rebindAttempt = 0
-    private var rebindPending = false
-    private var destroyed = false
-
-    private fun scheduleRebind(why: String) {
-        if (destroyed || rebindPending) return
-        rebindPending = true
-        val delay = BridgeBackoff.delayMs(rebindAttempt++)
-        Log.w(AsaHomeHostService.TAG, "rebinding host in $delay ms ($why)")
-        main.postDelayed({
-            rebindPending = false
-            if (destroyed) return@postDelayed
+    // Review r3: connection, ordered outbox and rebind backoff live in [EngineHostLink] (unit tested).
+    private val link: EngineHostLink = EngineHostLink(
+        replies = replies,
+        rebind = {
             runCatching { unbindService(connection) }
-            val ok = runCatching {
-                bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
-            }.getOrDefault(false)
-            if (!ok) scheduleRebind("bind refused")
-        }, delay)
+            bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
+        },
+        postDelayed = { delay, block -> main.postDelayed(block, delay) },
+        onReconnected = { dropped ->
+            postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped))))
+        },
+        log = { Log.w(AsaHomeHostService.TAG, it) },
+    )
+
+    private val connection: ServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            if (service == null) return
+            link.connected(Messenger(service))
+            if (link.host != null) AsaHomeEntryTrace.mark("host_connected")
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) = link.disconnected()
+
+        override fun onBindingDied(name: ComponentName?) = link.bindingDied("binding died")
+
+        override fun onNullBinding(name: ComponentName?) = link.bindingDied("null binding")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -176,27 +140,7 @@ class AsaHomeEngineActivity : GodotActivity() {
 
     private fun deliver(json: String) {
         if (tracing) traceType("engine", json)
-        val target = host
-        if (target == null) {
-            if (outbox.size < MAX_QUEUED) {
-                outbox.addLast(json)
-            } else {
-                // Wave 1: never drop silently. The engine resyncs on reconnect (host.reconnected.dropped).
-                dropped++
-                Log.e(AsaHomeHostService.TAG, "outbox full ($MAX_QUEUED), dropped engine message #$dropped: ${AsaHomeEntryTrace.typeOf(json)}")
-            }
-            return
-        }
-        try {
-            target.send(BridgeIpc.envelope(json))
-        } catch (error: RemoteException) {
-            // r2: never lose the message. Put it back at the front so order is kept, and it is the
-            // first thing delivered when the host connects again.
-            Log.w(AsaHomeHostService.TAG, "host gone, message kept for resend", error)
-            host = null
-            BridgeOutbox.requeueFront(outbox, json, MAX_QUEUED)
-            scheduleRebind("send failed")
-        }
+        link.deliver(json)
     }
 
     /**
@@ -212,7 +156,10 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     override fun onDestroy() {
-        destroyed = true
+        // Review r3 (exit leaks): stop the link and drop the plugin before Godot tears down, so a
+        // late host reply or rebind cannot touch a dead engine.
+        link.destroy()
+        plugin = null
         main.removeCallbacksAndMessages(null)
         runCatching { unbindService(connection) }
         super.onDestroy()
@@ -224,7 +171,6 @@ class AsaHomeEngineActivity : GodotActivity() {
     companion object {
         const val MAIN_PACK_ARG = "--main-pack"
         const val MAIN_PACK_PATH = "res://asahome/asahome.pck"
-        private const val MAX_QUEUED = 64
 
         fun intent(context: Context): Intent = Intent(context, AsaHomeEngineActivity::class.java)
             .putExtra(AsaHomeEntryTrace.EXTRA_TAP_ELAPSED, android.os.SystemClock.elapsedRealtime())

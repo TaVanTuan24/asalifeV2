@@ -23,6 +23,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = false
+        unitTests.isIncludeAndroidResources = true   // review r3: Robolectric activity lifecycle test
     }
 }
 
