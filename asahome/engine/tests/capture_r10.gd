@@ -256,7 +256,8 @@ func _run() -> void:
 			rf.play.tick(rf.play.land_s - 0.05)
 			await _frames(6)
 			await _s("play_%s" % k)
-			rf.play._finish()
+			if rf.play_up() and is_instance_valid(rf.play):
+				rf.play._finish()
 		await _frames(30)
 		_guest_out(g)
 		await _quiet(ctl, hud)
@@ -328,6 +329,23 @@ func _run() -> void:
 	main._take_ambient({"clockHour": 15, "lighting": "DAY"})
 	await _frames(20)
 	await _quiet(ctl, hud)
+	# 6b. tea: the hand-drawn tea card + saucer (UiBars)
+	ctl.asa.stop()
+	r2.begin_micro("tea")
+	ctl.do_care("tea")
+	for i in 240:
+		if ctl.tea_arrivals > 0:
+			break
+		await process_frame
+	await _frames(10)
+	r2.micro_progress = r2.tea_line - 0.05
+	r2._place_micro()
+	await _frames(3)
+	print("TEA styled=%s saucers=%d variant=%s" % [r2.micro_styled, r2.saucers_drawn, UiBars.variant()])
+	await _s("tea_card")
+	r2.cancel_micro()
+	ctl.asa.stop()
+	await _quiet(ctl, hud)
 	# 7. stacked toasts + the tier slot clear of the bubble
 	hud.toast("Asa cất tách trà vào tủ rồi")
 	hud.toast("+12 xu")
@@ -346,7 +364,8 @@ func _run() -> void:
 	await _frames(6)
 	print("STORY scale=%.2f rect=%s" % [rf.story_scale, str(rf.story_rect_now)])
 	await _s("story_card")
-	rf.story_card.visible = false
+	if rf.story_card != null and is_instance_valid(rf.story_card):
+		rf.story_card.visible = false
 	await _frames(4)
 	# 9. Thêm (stable count), the shop's chips, the album
 	hud.set_dock_expanded(false)
