@@ -33,11 +33,16 @@ static func screen_per_canvas(ci: CanvasItem) -> float:
 static func _path(dir: String, base: String, k: int) -> String:
 	return dir + "%s_%dx.png" % [base, k]
 
+static var _avail := {}      # dir + base -> [k...] (looked up once per run)
 static func available(dir: String, base: String) -> Array:
+	var key := dir + base
+	if _avail.has(key):
+		return _avail[key]
 	var out: Array = []
 	for k in KS:
 		if ResourceLoader.exists(_path(dir, base, k)):
 			out.append(k)
+	_avail[key] = out
 	return out
 
 ## The smallest variant with >= [need] texture px per 1x px, else the largest there is (0: none).
@@ -45,12 +50,21 @@ static func pick_k(dir: String, base: String, need: float) -> int:
 	var ks := available(dir, base)
 	if ks.is_empty():
 		return 0
-	for k in ks:
-		if float(k) >= need - 0.01:
-			picks.append([base, need, k])
-			return k
-	picks.append([base, need, ks.back()])
-	return ks.back()
+	var k: int = ks.back()
+	for c in ks:
+		if float(c) >= need - 0.01:
+			k = c
+			break
+	_note(base, need, k)
+	return k
+
+static func _note(base: String, need: float, k: int) -> void:
+	for p in picks:
+		if p[0] == base:
+			p[1] = need
+			p[2] = k
+			return
+	picks.append([base, need, k])
 
 static func tex_k(dir: String, base: String, k: int) -> Texture2D:
 	var p := _path(dir, base, k)

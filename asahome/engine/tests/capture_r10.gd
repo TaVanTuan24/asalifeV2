@@ -246,6 +246,21 @@ func _run() -> void:
 		while hud.tip_panel.visible:
 			hud._on_tip_got()
 		await _quiet(ctl, hud)
+		if k == "cat":
+			# the guest bar with the hand-drawn icons; "sit" already used -> that chip fades to 0.45
+			rf._guest_done = {"sit": true}
+			await _frames(20)
+			if rf.guest_bar.visible:
+				var spc := UiBars.screen_per_canvas(rf.guest_bar)
+				for b in rf.guest_bar.get_node("Treats").get_children() + rf.guest_bar.get_node("Acts").get_children():
+					var ic = b.get_node_or_null("Icon")
+					if ic is TextureRect:
+						print("ICON %s screen=%.1fpx tex=%dpx a=%.2f" % [ic.get_meta("icon_id"), ic.size.y * spc, (ic as TextureRect).texture.get_height(), b.modulate.a])
+				var r := rf.guest_bar.get_global_rect()
+				print("BAR rect_screen=%s" % [Rect2(r.position * spc, r.size * spc)])
+				await _s("guest_bar")
+			rf._guest_done = {}
+			await _frames(4)
 		if rf.play_with_guest():
 			for i in 90:
 				if not rf.play.hold:
