@@ -66,6 +66,8 @@ var ambient                 # RoomAmbient (lighting)
 var reduced_motion := false
 var on_arrived: Callable    # f(kind, first_time) -> Asa notices it, album photo (optional)
 var on_left: Callable       # wave 2: f(kind) -> Asa says goodbye
+var stay_id := ""            # review round J T3: this stay's id (kind + arrival)
+var stay_serial := 0
 var on_seen: Callable       # wave 2: f(kind, date) -> mirrored to Kotlin (LOCAL_SET guests)
 var spot_tile := Vector2i(-1, -1)
 var on_rug := false
@@ -202,6 +204,7 @@ static func needs_met(needs: Array, ids: Array) -> bool:
 
 ## Round E: the approved P8 strips (cat, rabbit, bird) through GuestSheets; anything missing stays
 ## code-drawn. [sheets] keeps the kind -> anim -> dir map for callers and tests.
+var drained_on_exit := 0     # review round J T5
 var gs: GuestSheets
 ## Round F TECH 4: per-kind lazy loading (threaded), released when the guest leaves.
 var lazy_sheets := true
@@ -599,8 +602,11 @@ func step(delta: float) -> void:
 				settle_t = 0.0 if not reduced_motion else -1.0   # round F juice: squash + settle
 				settles += 1
 				var first := mark_seen(kind)
+				stay_serial += 1
+				stay_id = "%s-%d-%d" % [kind, int(Time.get_unix_time_from_system()), stay_serial]
 				if on_seen.is_valid():
-					on_seen.call(kind, HomeClock.date_string())
+					# review round J T3: "date|stayId": Kotlin keeps presence on the live stay (across midnight)
+					on_seen.call(kind, "%s|%s" % [HomeClock.date_string(), stay_id])
 				if on_arrived.is_valid():
 					on_arrived.call(kind, first)
 		"stay":
@@ -856,3 +862,8 @@ func _draw_rabbit() -> void:
 	_oval(Vector2(9, -24 - hy), Vector2(1.0, 5), PINK, 0.2)
 	draw_circle(Vector2(11, -15 - hy), 1.1, INK)
 	draw_circle(Vector2(13.6, -13 - hy + nib), 0.9, PINK)
+
+## Review round J T5: drain this node's in-flight threaded strip loads on leaving the tree.
+func _exit_tree() -> void:
+	if gs != null:
+		drained_on_exit += gs.drain()

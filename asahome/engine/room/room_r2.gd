@@ -1288,7 +1288,7 @@ func show_perfect() -> void:
 	var ctl = _ctl()
 	if ctl != null:
 		if ctl.asa != null:
-			ctl.asa.play_happy()   # round F: the bounce on a perfect micro-moment
+			ctl.asa.play_delight()   # round J (art p8_v4): delight on a perfect micro-moment (react / wave fallback)
 		if ctl.emote != null:
 			ctl.emote.pop("heart")
 	_sparkle_asa(14)

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Review round J T1: the r7-r9 suites with REAL worker-thread texture loads. The headless dummy
+# renderer's texture owner is not thread-safe (TexLoader loads on the main thread there), so this runs a
+# real renderer (opengl3, software GL via Mesa llvmpipe) under xvfb-run, with
+# ASAHOME_TEXLOADER_FORCE_THREAD=1. Same fail-on-ERROR / leak / orphan rules as asahome-engine-tests.sh.
+# Usage: GODOT=<godot 4.7.2> asahome-engine-tests-threaded.sh <project dir> [suites, default r7,r8,r9]
+set -uo pipefail
+PROJECT=${1:?project dir}
+SUITES=${2:-r7,r8,r9}
+command -v xvfb-run >/dev/null || { echo "xvfb-run not installed (apt install xvfb)"; exit 2; }
+export ASAHOME_TEXLOADER_FORCE_THREAD=1 ASAHOME_ENGINE_DISPLAY=xvfb
+exec bash "$(dirname "$0")/asahome-engine-tests.sh" "$PROJECT" --suite="$SUITES"

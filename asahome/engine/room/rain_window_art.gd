@@ -67,13 +67,16 @@ static func key_for(furn) -> String:
 	if furn == null or not furn.uses_sprite():
 		return ""
 	var sk := str(furn.meta.get("sprite", furn.furniture_id))
-	var f := int(furn.rotation_q)
-	if f > 1:
-		return ""
+	# review round J T5: rotations 2 and 3 reuse the f0 / f1 art mirrored (see mirrored())
+	var f := int(furn.rotation_q) % 2
 	for base in ["window_curtain_pink", "window_small_mint"]:
 		if sk.begins_with(base) or str(furn.furniture_id).begins_with(base):
 			return "%s|%d" % [base, f]
 	return ""
+
+## Review round J T5: rotations 2 and 3 draw the f0 / f1 rain art flipped horizontally.
+static func mirrored(furn) -> bool:
+	return furn != null and int(furn.rotation_q) > 1
 
 func has(key: String) -> bool:
 	return frames.has(key) and glass.has(key)

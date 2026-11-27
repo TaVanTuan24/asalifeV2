@@ -91,7 +91,21 @@ class LanternNode extends Node2D:
 
 class VaseNode extends Node2D:
 	var art: RoomTetArt
+	var waiting := false     # review round J: stands by (soft, with a glow) until the player places it
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		if waiting:
+			_t += delta
+			queue_redraw()
 
 	func _draw() -> void:
 		if art != null and art.ok:
-			draw_texture(art.vase, -RoomTetArt.VASE_ANCHOR - Vector2(0, RoomTetArt.FLOOR_LIFT))
+			if waiting:
+				var a := 0.22 + 0.16 * sin(_t * 3.0)
+				var pts := PackedVector2Array()
+				for k in 24:
+					var ang := k * TAU / 24.0
+					pts.append(Vector2(cos(ang) * 30.0, sin(ang) * 11.0))
+				draw_colored_polygon(pts, Color(1.0, 0.85, 0.35, a))
+			draw_texture(art.vase, -RoomTetArt.VASE_ANCHOR - Vector2(0, RoomTetArt.FLOOR_LIFT), Color(1, 1, 1, 0.7) if waiting else Color.WHITE)

@@ -239,6 +239,7 @@ var rain_art_windows := 0      # tests: windows showing the painted rain frame
 var rain_glass_drawn := 0      # tests: rain-on-glass overlay draws
 var pane_clouds_drawn := 0     # tests: painted pane clouds
 var rain_glass_frames := {}    # tests: loop indexes drawn
+var rain_glass_mirrored := 0   # review round J T5: mirrored glass draws (rotations 2 / 3)
 func _sync_rain_windows() -> void:
 	var rain := raining()
 	var art: RainWindowArt = RainWindowArt.get_art() if rain else null
@@ -252,8 +253,10 @@ func _sync_rain_windows() -> void:
 			var key := RainWindowArt.key_for(furn)
 			if key != "" and art.has(key):
 				want = art.frames[key]["tex"]
-		if furn.frame_override != want:
+		var flip := want != null and RainWindowArt.mirrored(furn)
+		if furn.frame_override != want or furn.override_flip != flip:
 			furn.frame_override = want
+			furn.override_flip = flip
 			furn.queue_redraw()
 		if want != null:
 			n += 1
@@ -270,7 +273,13 @@ func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 		var key := RainWindowArt.key_for(furn)
 		if art.has(key):
 			var li := RainWindowArt.loop_index(_t, reduced_motion)
-			n.draw_texture(art.glass[key]["texs"][li], art.glass[key]["offset"] + furn.life_offset)
+			if RainWindowArt.mirrored(furn):
+				n.draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1, 1))
+				n.draw_texture(art.glass[key]["texs"][li], art.glass[key]["offset"] + Vector2(-furn.life_offset.x, furn.life_offset.y))
+				n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				rain_glass_mirrored += 1
+			else:
+				n.draw_texture(art.glass[key]["texs"][li], art.glass[key]["offset"] + furn.life_offset)
 			rain_glass_drawn += 1
 			rain_glass_frames[li] = true
 			return

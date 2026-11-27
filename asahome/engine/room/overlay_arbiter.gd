@@ -13,6 +13,7 @@ const PRIORITY := {
 	"care": 85,      # care menu
 	"micro": 80,     # tea / cook / teddy micro-moment, proposal
 	"play": 75,      # 3 s guest play
+	"lixi": 65,      # review round J: Tết lì xì envelopes, then the Tết chapter
 	"story": 60,     # story choice card
 	"goal": 55,      # round I GAME 5: Monday's weekly goal pick (1 of 2)
 	"recap": 50,     # end-of-week recap
@@ -67,6 +68,8 @@ func showing() -> Array:
 			out.append("play")
 		if main.room_round_f.story_card_up():
 			out.append("story")
+	if main.get("room_round_j") != null and (main.room_round_j.lixi_up() or main.room_round_j.chapter_up()):
+		out.append("lixi")
 	if main.room_round_h != null and main.room_round_h.recap_up():
 		out.append("recap")
 	if main.room_round_h != null and main.room_round_h.has_method("goal_up") and main.room_round_h.goal_up():

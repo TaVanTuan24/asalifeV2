@@ -43,6 +43,8 @@ static var cap_bytes := GUEST_CAP_BYTES
 ## Round I TECH 1: each entry also carries its kind and the bytes it will take, so the cap counts
 ## loads still in flight (two species both loading threaded can no longer pass the cap together).
 static var in_flight := {}   # path -> {"kind": k, "bytes": n}
+var _deferred_sig := -1       # review round J T5: bytes seen at the last deferred retry
+var deferred_retries := 0
 var deferred := {}           # kind -> true: asked while over the cap, loads when room frees
 var deferrals := 0
 
@@ -84,6 +86,19 @@ static func drain_all() -> int:
 			TexLoader.fetch(p)
 			n += 1
 		in_flight.erase(p)
+	return n
+
+## Review round J T5: this sheet set's threaded loads still in flight are fetched and dropped
+## (a guest node leaving the tree must not leave bytes counted in [in_flight]).
+func drain() -> int:
+	var n := 0
+	for p in pending.keys():
+		if TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			TexLoader.fetch(p)
+		in_flight.erase(p)
+		n += 1
+	pending.clear()
+	deferred.clear()
 	return n
 
 static func shared_bytes() -> int:
@@ -199,8 +214,15 @@ func request(k: String, sync := false) -> void:
 ## Round F: picks up finished threaded loads (call every frame).
 func poll() -> int:
 	var done := 0
-	for k in deferred.keys():
-		request(k)
+	# review round J T5: deferred kinds retry only when the resident / in-flight bytes changed
+	# (no request() storm every frame while another species holds the budget)
+	if not deferred.is_empty():
+		var sig := shared_bytes() + in_flight_bytes()
+		if sig != _deferred_sig:
+			_deferred_sig = sig
+			deferred_retries += 1
+			for k in deferred.keys():
+				request(k)
 	for p in pending.keys():
 		var st := TexLoader.status(p)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:

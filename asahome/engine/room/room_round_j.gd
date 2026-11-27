@@ -1,0 +1,454 @@
+## Review round J (engine): the Tết chain's cards (lì xì: one of three envelopes, then the Tết chapter
+## with its one choice) and Asa's Tết lines; Asa's monthly project (a small stage chip, and Asa working
+## at it by herself in the project's hours with an existing prop + pose + emote); the rain frog in the
+## garden; big wins play delight; the album moment's auto photo in the guest close-up.
+class_name RoomRoundJ
+extends CanvasLayer
+
+const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "chapter_ok": "Ừ, mình cùng làm nha",
+	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦"}
+const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "chapter_ok": "Let's do it",
+	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦"}
+
+var main
+var english := false
+var tet := {}
+var project := {}
+var rain_visitor := {}
+var lixi_card: PanelContainer
+var chapter_card: PanelContainer
+var project_chip: PanelContainer
+var frog: RainFrog = null
+# tests
+var lixi_picks: Array = []
+var tet_choices: Array = []
+var tet_lines_said: Array = []
+var project_moves: Array = []
+var work_sessions := 0
+var delights := 0
+var moment_photos: Array = []
+var frog_taps := 0
+var _chip_t := 0.0
+var _work_t := 0.0
+var _said_day := ""
+var _last_stage := -1
+var _lixi_local := -1
+var _choice_local := -1
+
+func setup(p_main) -> void:
+	main = p_main
+
+func _ready() -> void:
+	layer = 21
+
+func _t() -> Dictionary:
+	return T_EN if english else T_VI
+
+func _ctl():
+	return main.asa_controller() if main != null else null
+
+# ---------------------------------------------------------------- life
+func on_life(l: Dictionary) -> void:
+	tet = l.get("tet", {}) if typeof(l.get("tet", {})) == TYPE_DICTIONARY else {}
+	project = l.get("project", {}) if typeof(l.get("project", {})) == TYPE_DICTIONARY else {}
+	rain_visitor = l.get("rainVisitor", {}) if typeof(l.get("rainVisitor", {})) == TYPE_DICTIONARY else {}
+	if tet.has("lixi"):
+		_lixi_local = int(tet["lixi"])
+	var st := int(project.get("stage", 0))
+	if _last_stage < 0:
+		_last_stage = st
+	_sync_frog()
+
+func lixi_open() -> bool:
+	return bool(tet.get("lixiOpen", false)) and _lixi_local < 0
+
+func lixi_up() -> bool:
+	return lixi_card != null and is_instance_valid(lixi_card) and lixi_card.visible
+
+func chapter_up() -> bool:
+	return chapter_card != null and is_instance_valid(chapter_card) and chapter_card.visible
+
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	_chip_t = maxf(0.0, _chip_t - delta)
+	if project_chip != null and is_instance_valid(project_chip):
+		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
+	_tick_lixi()
+	_tick_tet_line()
+	_work_t -= delta
+	if _work_t <= 0.0:
+		_work_t = 20.0
+		maybe_work()
+
+func _tick_lixi() -> void:
+	if lixi_up() or chapter_up():
+		return
+	var ov = main.get("overlay")
+	if not lixi_open():
+		if ov != null:
+			ov.want("lixi", false)
+		return
+	if ov != null:
+		ov.want("lixi", true)
+		if not ov.may_show("lixi"):
+			return
+	if main.room_hud != null and not main.room_hud.tips_done():
+		return
+	if main.room_r2 != null and main.room_r2.is_busy():
+		return
+	show_lixi()
+
+## Asa's Tết line once a day (the phase's pool: preparing, the eve, the first days).
+func _tick_tet_line() -> void:
+	var lines: Array = tet.get("lines", []) if tet.get("lines") is Array else []
+	if lines.is_empty():
+		return
+	var d := HomeClock.date_string()
+	if _said_day == d:
+		return
+	var ctl = _ctl()
+	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing() or main.bubbles_hidden():
+		return
+	_said_day = d
+	var line := str(lines[abs(hash(d)) % lines.size()])
+	tet_lines_said.append(line)
+	ctl.speech.say(line, ctl.asa)
+
+# ---------------------------------------------------------------- lì xì + the Tết chapter
+func show_lixi() -> bool:
+	var envs: Array = tet.get("envelopes", []) if tet.get("envelopes") is Array else []
+	if envs.size() < 3:
+		return false
+	var t := _t()
+	if lixi_card != null and is_instance_valid(lixi_card):
+		lixi_card.queue_free()
+	lixi_card = main.room_r2._panel("LixiCard")
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	lixi_card.add_child(box)
+	var h: Label = main.room_r2._label(18, t["lixi_title"])
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.72, 0.16, 0.14))
+	box.add_child(h)
+	var sub: Label = main.room_r2._label(14, t["lixi_sub"])
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(sub)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	for i in envs.size():
+		var e: Dictionary = envs[i]
+		var b := Button.new()
+		b.name = "Envelope%d" % i
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = str(e.get("nameEn" if english else "name", "")).replace("Phong bao ", "")
+		b.custom_minimum_size = Vector2(ScreenLayout.dp(96), ScreenLayout.touch(120))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(14))
+		b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+		for stn in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.78, 0.14, 0.14) if stn != "pressed" else Color(0.66, 0.1, 0.1)
+			sb.set_corner_radius_all(int(ScreenLayout.dp(10)))
+			sb.border_color = Color(0.96, 0.78, 0.32)
+			sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2))))
+			b.add_theme_stylebox_override(stn, sb)
+		b.pressed.connect(pick_lixi.bind(i))
+		row.add_child(b)
+	_place(lixi_card, "lixi")
+	return true
+
+func _place(card: PanelContainer, id: String) -> void:
+	card.reparent(self)
+	card.visible = true
+	card.reset_size()
+	var sz := card.get_combined_minimum_size()
+	card.size = sz
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var want := ((vs - sz) * 0.5).floor()
+	card.position = (main.overlay.slot(id, sz, vs, want) if main.get("overlay") != null else want).floor()
+
+func pick_lixi(i: int) -> void:
+	if _lixi_local >= 0:
+		return
+	_lixi_local = i
+	lixi_picks.append(i)
+	if main.home_life != null:
+		main.home_life.set_local("tet", "lixi", str(i))
+	if lixi_up():
+		lixi_card.visible = false
+	if main.get("overlay") != null:
+		main.overlay.want("lixi", false)
+		main.overlay.release("lixi")
+	if main.get("overlay") != null:
+		main.overlay.season_moment(4.0)
+
+## The Tết chapter (4 sentences) and its one choice, after the envelope.
+func show_chapter(title: String, text: String) -> bool:
+	var ch: Dictionary = tet.get("chapter", {}) if typeof(tet.get("chapter", {})) == TYPE_DICTIONARY else {}
+	var opts: Array = ch.get("options", []) if ch.get("options") is Array else []
+	if chapter_card != null and is_instance_valid(chapter_card):
+		chapter_card.queue_free()
+	chapter_card = main.room_r2._panel("TetChapterCard")
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", int(ScreenLayout.dp(6)))
+	chapter_card.add_child(box)
+	var w := minf(ScreenLayout.dp(420), main.get_viewport().get_visible_rect().size.x * 0.42)
+	var h: Label = main.room_r2._label(18, title if title != "" else str(ch.get("title", "")))
+	h.add_theme_color_override("font_color", Color(0.72, 0.16, 0.14))
+	box.add_child(h)
+	var body: Label = main.room_r2._label(15, text if text != "" else str(ch.get("text", "")))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = w
+	box.add_child(body)
+	var ask: Label = main.room_r2._label(15, str(ch.get("ask", "")))
+	ask.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+	box.add_child(ask)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	for i in opts.size():
+		var b: Button = main.room_r2._button(str(opts[i]), 0.0, i == 0)
+		b.name = "TetOption%d" % i
+		b.pressed.connect(pick_choice.bind(i))
+		row.add_child(b)
+	_place(chapter_card, "lixi")
+	return true
+
+func pick_choice(i: int) -> void:
+	if _choice_local >= 0:
+		return
+	_choice_local = i
+	tet_choices.append(i)
+	if main.home_life != null:
+		main.home_life.set_local("tet", "choice", str(i))
+	if chapter_up():
+		chapter_card.visible = false
+	if main.get("overlay") != null:
+		main.overlay.release("lixi")
+
+# ---------------------------------------------------------------- results
+func on_result(r: Dictionary) -> void:
+	var kind := str(r.get("kind", ""))
+	var ctl = _ctl()
+	if bool(r.get("big", false)) and ctl != null and ctl.asa != null and kind != "xmas_star":
+		delights += 1
+		ctl.asa.play_delight()
+	match kind:
+		"tet_tray", "tet_vase", "tet_choice", "rain_visit", "rain_moment":
+			if not bool(r.get("accepted", true)):
+				if kind == "tet_tray" and main.room_decor_f != null:
+					main.room_decor_f.tray_rejected()
+				return
+			_say(str(r.get("line", "")))
+			if kind == "tet_tray" and ctl != null and ctl.asa != null and not bool(r.get("big", false)):
+				ctl.asa.play_happy()
+		"tet_lixi":
+			var coins := int(r.get("coins", 0))
+			if coins > 0 and main.room_hud != null:
+				main.room_hud.toast(_t()["coins"] % coins, 2.6)
+			_say(str(r.get("line", "")))
+			var story: Array = r.get("story", [])
+			if story.size() >= 2:
+				show_chapter(str(story[0]), str(story[1]))
+		"guest_moment":
+			auto_photo(str(main.room_guests.kind) if main.room_guests != null else "", int(r.get("chapter", 0)))
+	var pm := str(r.get("project", ""))
+	if pm != "":
+		project_moves.append(pm)
+		show_project_chip(5.0)
+		if pm == "done":
+			_say(str(project.get("closing", "")))
+
+func _say(line: String) -> void:
+	var ctl = _ctl()
+	if line == "" or ctl == null or ctl.away or ctl.speech == null:
+		return
+	ctl.speech.say(line, ctl.asa)
+
+# ---------------------------------------------------------------- the monthly project
+func show_project_chip(secs := 4.0) -> bool:
+	if project.is_empty():
+		return false
+	var t := _t()
+	if project_chip == null or not is_instance_valid(project_chip):
+		project_chip = main.room_r2._panel("ProjectChip")
+		project_chip.reparent(self)
+		var box := VBoxContainer.new()
+		box.name = "Box"
+		box.add_theme_constant_override("separation", int(ScreenLayout.dp(2)))
+		project_chip.add_child(box)
+		var l: Label = main.room_r2._label(13, "")
+		l.name = "Title"
+		l.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+		box.add_child(l)
+		var dots := ProjectDots.new()
+		dots.name = "Dots"
+		dots.custom_minimum_size = Vector2(ScreenLayout.dp(150), ScreenLayout.dp(14))
+		box.add_child(dots)
+		var s: Label = main.room_r2._label(13, "")
+		s.name = "Stage"
+		box.add_child(s)
+	var stage := int(project.get("stage", 1))
+	var stages := int(project.get("stages", 5))
+	(project_chip.get_node("Box/Title") as Label).text = t["project"] % str(project.get("nameEn" if english else "name", ""))
+	(project_chip.get_node("Box/Stage") as Label).text = t["stage"] % [str(project.get("stageNameEn" if english else "stageName", "")), stage, stages]
+	var dn: ProjectDots = project_chip.get_node("Box/Dots")
+	dn.stage = stage
+	dn.stages = stages
+	dn.queue_redraw()
+	project_chip.reset_size()
+	project_chip.size = project_chip.get_combined_minimum_size()
+	# under the tasks chip, top centre (clear of the dock and Asa)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var y := ScreenLayout.dp(64)
+	if main.room_hud != null and main.room_hud.tasks_chip != null:
+		var cr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
+		y = cr.end.y + ScreenLayout.dp(6)
+	project_chip.position = Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
+	_chip_t = secs
+	project_chip.visible = true
+	return true
+
+## Asa works at it by herself in the project's hours (and when [force]): she goes to the prop,
+## plays its pose and an emote, the chip shows its stage.
+func maybe_work(force := false) -> bool:
+	if project.is_empty() or bool(project.get("done", false)):
+		return false
+	var ctl = _ctl()
+	if ctl == null or ctl.away or ctl.asa == null:
+		return false
+	if not force:
+		var hours: Array = project.get("hours", []) if project.get("hours") is Array else []
+		var h := int(ctl.get("clock_hour")) if ctl.get("clock_hour") != null else -1
+		if not hours.has(h):
+			return false
+		if main.room_r2 != null and main.room_r2.is_busy():
+			return false
+		if main.room_guests != null and str(main.room_guests.kind) != "":
+			return false
+		if main.room_round_f != null and main.room_round_f.play_up():
+			return false
+	work_sessions += 1
+	var prop := str(project.get("prop", ""))
+	var pid: String = main.room_round_f._placement_for(prop) if main.room_round_f != null else ""
+	match str(project.get("pose", "")):
+		"water":
+			if pid == "" or not ctl.go_water(pid, false, false):
+				ctl.asa.play_oneshot("react")
+		_:
+			if pid != "":
+				ctl.handle_command({"command": "INTERACT", "placementId": pid})
+			else:
+				ctl.asa.play_oneshot("react")
+	if ctl.emote != null:
+		ctl.emote.pop(str(project.get("emote", "sparkle")))
+	show_project_chip(6.0)
+	return true
+
+# ---------------------------------------------------------------- the album moment's photo
+## A moment unlocked: a gentle close-up on the guest and a photo of it (kept with the album).
+func auto_photo(kind: String, step: int) -> String:
+	if kind == "" or step <= 0:
+		return ""
+	if main.has_method("guest_close_up"):
+		main.guest_close_up(true)
+	var pm = main.get("photo_mode")
+	var dir: String = pm.photo_dir if pm != null else "user://photos/"
+	var path := dir + "moment_%s_%d.png" % [kind, step]
+	moment_photos.append(path)
+	if DisplayServer.get_name() == "headless" or get_viewport() == null:
+		return path
+	_grab_later(path, kind)
+	return path
+
+func _grab_later(path: String, kind: String) -> void:
+	await get_tree().create_timer(0.9).timeout
+	if not is_inside_tree():
+		return
+	AsaCharacter.capture_still = true
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	AsaCharacter.capture_still = false
+	if img != null and not img.is_empty():
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		img.resize(int(img.get_width() / 3.0), int(img.get_height() / 3.0))
+		img.save_png(path)
+		if main.home_life != null:
+			main.home_life.set_local("photos", path.get_file(), "%s|%s" % [HomeClock.date_string(), kind])
+	if main.has_method("guest_close_up"):
+		main.guest_close_up(false)
+
+# ---------------------------------------------------------------- the rain frog
+func _sync_frog() -> void:
+	var df = main.get("room_decor_f") if main != null else null
+	if df == null:
+		return
+	if rain_visitor.is_empty():
+		if frog != null and is_instance_valid(frog):
+			frog.queue_free()
+		frog = null
+		return
+	if frog == null or not is_instance_valid(frog):
+		frog = RainFrog.new()
+		frog.name = "RainFrog"
+		frog.on_tap = func():
+			frog_taps += 1
+			if main.home_life != null:
+				main.home_life.set_local("rainVisit", "frog", "1")
+		df.add_child(frog)
+	var poly: Array = df._poly()
+	if poly.size() >= 4:
+		frog.position = (poly[2] as Vector2).lerp(poly[3], 0.25) + Vector2(18, 26)
+	frog.seen = bool(rain_visitor.get("seen", false))
+	frog.queue_redraw()
+
+class ProjectDots extends Control:
+	var stage := 1
+	var stages := 5
+	func _draw() -> void:
+		var r := size.y * 0.32
+		for i in stages:
+			var c := Vector2(r + i * (size.x - 2.0 * r) / maxf(1.0, stages - 1.0), size.y * 0.5)
+			if i < stage:
+				draw_circle(c, r, Color(0.9, 0.5, 0.62))
+			else:
+				draw_arc(c, r, 0, TAU, 16, Color(0.9, 0.5, 0.62, 0.6), maxf(1.5, r * 0.25))
+			if i < stages - 1:
+				var c2 := Vector2(r + (i + 1) * (size.x - 2.0 * r) / maxf(1.0, stages - 1.0), size.y * 0.5)
+				draw_line(c + Vector2(r + 2, 0), c2 - Vector2(r + 2, 0), Color(0.9, 0.5, 0.62, 0.45), 1.5)
+
+class RainFrog extends Node2D:
+	var seen := false
+	var on_tap: Callable
+	var _t := 0.0
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+	func rect_screen() -> Rect2:
+		var x := get_global_transform_with_canvas()
+		var a: Vector2 = x * Vector2(-22, -26)
+		var b: Vector2 = x * Vector2(22, 6)
+		return Rect2(a, b - a).abs()
+	func _unhandled_input(ev: InputEvent) -> void:
+		var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
+		if pressed and rect_screen().grow(ScreenLayout.dp(8)).has_point(ev.position as Vector2):
+			if on_tap.is_valid():
+				on_tap.call()
+			get_viewport().set_input_as_handled()
+	func _draw() -> void:
+		# a taro leaf over it, then a small painted green frog (code-drawn until the Asset art)
+		var hop := absf(sin(_t * 1.6)) * 2.0 if not seen else 0.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-24, -22), Vector2(2, -34), Vector2(24, -20), Vector2(0, -16)]), Color(0.3, 0.55, 0.25))
+		draw_line(Vector2(0, -16), Vector2(2, 0), Color(0.3, 0.48, 0.22), 2.0)
+		var b := Vector2(0, -6 - hop)
+		draw_circle(b + Vector2(0, 1), 8.6, Color(0.2, 0.42, 0.16))
+		draw_circle(b, 8.0, Color(0.42, 0.7, 0.3))
+		draw_circle(b + Vector2(-2, -2), 5.0, Color(0.52, 0.8, 0.38))
+		for sx in [-4.0, 4.0]:
+			draw_circle(b + Vector2(sx, -7), 2.8, Color(0.42, 0.7, 0.3))
+			draw_circle(b + Vector2(sx, -7.4), 1.6, Color(1, 1, 1))
+			draw_circle(b + Vector2(sx, -7.2), 0.9, Color(0.1, 0.1, 0.1))
+		draw_arc(b + Vector2(0, -2), 3.0, 0.3, PI - 0.3, 8, Color(0.15, 0.3, 0.12), 1.0)

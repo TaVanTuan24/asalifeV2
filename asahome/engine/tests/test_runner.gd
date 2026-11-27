@@ -3,7 +3,7 @@
 ## Optional: -- --suite=iso   (run one suite)
 extends SceneTree
 
-const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character", "grid_rules", "grid_parity", "editor_session", "editor_flow", "camera_fit", "room_hud", "asa_art", "screen_layout", "asa_sit", "asset_lazy", "asa_sleep_read", "asa_outfit", "room_shop", "asa_routine", "room_ambient", "asa_art_nits", "asa_work", "room_surround", "room_comfort", "asa_oneshot", "room_life", "p1_feel", "p1_companion", "p2_tea_voice", "p2_return", "p2_visitor", "p6_poses", "p6_cook", "p6_meal", "p7_outfits", "p8_life", "w1", "w2", "w3", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"]
+const SUITES := ["iso", "depth_sort", "scene_state", "scene_apply", "asa_spots", "asa_path", "asa_sprites", "asa_character", "grid_rules", "grid_parity", "editor_session", "editor_flow", "camera_fit", "room_hud", "asa_art", "screen_layout", "asa_sit", "asset_lazy", "asa_sleep_read", "asa_outfit", "room_shop", "asa_routine", "room_ambient", "asa_art_nits", "asa_work", "room_surround", "room_comfort", "asa_oneshot", "room_life", "p1_feel", "p1_companion", "p2_tea_voice", "p2_return", "p2_visitor", "p6_poses", "p6_cook", "p6_meal", "p7_outfits", "p8_life", "w1", "w2", "w3", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10"]
 
 var failures := 0
 var passes := 0
@@ -21,12 +21,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var only := ""
+	var only := PackedStringArray()   # review round J T1: --suite=r7,r8,r9 runs several
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--suite="):
-			only = a.substr(8)
+			only = a.substr(8).split(",", false)
+	print("ENGINE_TEXLOADER threaded=%s" % str(TexLoader.threaded()))
 	for s in SUITES:
-		if only != "" and s != only:
+		if not only.is_empty() and not only.has(s):
 			continue
 		current = s
 		var suite = load("res://tests/test_%s.gd" % s).new()

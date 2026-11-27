@@ -42,6 +42,16 @@ var tree_node: RoomXmasArt.TreeNode = null
 var light_nodes: Array = []         # RoomXmasArt.LightsNode
 var light_segments: Array = []      # [side, Vector2i pos] of each [2,1] string
 var garland                         # main: RoomGarland (suppressed while the sprites show)
+# review round J: the Tết chain (life.tet): the tray (a fruit a day) and the mai vase the player places
+var tet := {}
+var on_tray: Callable               # main: LOCAL_SET tet tray
+var on_vase: Callable               # main: LOCAL_SET tet vase "x,y"
+var tray_node: TetTray = null
+var tray_cell := Vector2i(-1, -1)
+var tray_pending := -1
+var trays := 0                      # tests
+var vase_waiting := false           # the vase stands by, glowing, until the player taps it into place
+var vases_placed := 0               # tests
 const LIGHT_SEGMENTS := 4
 const LIGHT_SAG := 10.0
 
@@ -65,6 +75,9 @@ func apply_life(l: Dictionary) -> void:
 				variants[id] = int(k["variant"])
 	keepsakes = ks
 	xmas = l.get("xmas", {}) if typeof(l.get("xmas", {})) == TYPE_DICTIONARY else {}
+	tet = l.get("tet", {}) if typeof(l.get("tet", {})) == TYPE_DICTIONARY else {}
+	if tray_pending >= 0 and (int(tet.get("fruits", 0)) >= tray_pending or bool(tet.get("trayToday", false))):
+		tray_pending = -1
 	if bool(xmas.get("starPlaced", false)):
 		star_placed_now = false
 	if hang_pending >= 0 and (int(xmas.get("ornaments", 0)) >= hang_pending or bool(xmas.get("hungToday", false))):
@@ -319,9 +332,19 @@ func _layout_tet() -> void:
 	var skip := {}
 	if tree_cell.x >= 0:
 		skip[tree_cell] = true
-	vase_cell = _free_floor_cell(Vector2(-34, -66), Vector2(68, 130), skip)
+	# review round J: the vase goes where the player put it (Kotlin keeps the cell); until then it
+	# waits, glowing, at the suggested free cell and a tap sets it there
+	var placed := str(tet.get("vase", ""))
+	var pc := placed.split(",")
+	if pc.size() == 2 and pc[0].is_valid_int() and pc[1].is_valid_int() and int(pc[0]) < room.size.x and int(pc[1]) < room.size.y:
+		vase_cell = Vector2i(int(pc[0]), int(pc[1]))
+		vase_waiting = false
+	else:
+		vase_cell = _free_floor_cell(Vector2(-34, -66), Vector2(68, 130), skip)
+		vase_waiting = bool(tet.get("active", false)) and vase_cell.x >= 0 and vases_placed == 0
 	tet_mode = vase_cell.x >= 0 or not lantern_cells.is_empty()
 	_sync_tet()
+	_layout_tray(skip)
 
 func _sync_tet() -> void:
 	if vase_cell.x >= 0:
@@ -330,6 +353,7 @@ func _sync_tet() -> void:
 			vase_node.name = "TetMaiVase"
 			vase_node.art = tet_art
 		vase_node.position = Iso.tile_top(vase_cell)
+		vase_node.set("waiting", vase_waiting)
 		room.add_entity(vase_node, Rect2(Vector2(vase_cell), Vector2(1, 1)), 0)
 		vase_node.queue_redraw()
 	while lantern_nodes.size() > lantern_cells.size():
@@ -351,7 +375,89 @@ func _sync_tet() -> void:
 		node.reduced_motion = reduced_motion
 		node.queue_redraw()
 
+## Round J: the tray on a free floor cell (away from the tree and the vase) while the chain runs.
+func _layout_tray(skip: Dictionary) -> void:
+	if not bool(tet.get("active", false)):
+		_clear_tray()
+		return
+	var sk := skip.duplicate()
+	if vase_cell.x >= 0:
+		sk[vase_cell] = true
+	tray_cell = _free_floor_cell(Vector2(-40, -44), Vector2(84, 56), sk)
+	if tray_cell.x < 0:
+		_clear_tray()
+		return
+	if tray_node == null or not is_instance_valid(tray_node):
+		tray_node = TetTray.new()
+		tray_node.name = "TetTray"
+	tray_node.reduced_motion = reduced_motion
+	tray_node.position = Iso.tile_top(tray_cell)
+	room.add_entity(tray_node, Rect2(Vector2(tray_cell), Vector2(1, 1)), 0)
+	var ids: Array = tet.get("fruitIds", []) if tet.get("fruitIds") is Array else []
+	if tray_pending > ids.size():
+		ids = ids.duplicate()
+		while ids.size() < tray_pending and ids.size() < TetTray.ORDER.size():
+			ids.append(TetTray.ORDER[ids.size()])
+	if tray_node.fruits.size() != ids.size():
+		tray_node.set_fruits(ids)
+	tray_node.waiting = can_tray()
+	tray_node.queue_redraw()
+
+func _clear_tray() -> void:
+	if tray_node != null and is_instance_valid(tray_node):
+		if room != null:
+			room.remove_entity(tray_node)
+		tray_node.queue_free()
+	tray_node = null
+	tray_cell = Vector2i(-1, -1)
+
+func can_tray() -> bool:
+	return bool(tet.get("canTray", false)) and tray_pending < 0 and tray_node != null and is_instance_valid(tray_node)
+
+## The tap on the tray: today's fruit goes on at once, Kotlin keeps the day (LOCAL_SET tet tray).
+func tray_today() -> bool:
+	if not can_tray():
+		return false
+	tray_pending = int(tet.get("fruits", 0)) + 1
+	trays += 1
+	tray_node.add_next()
+	tray_node.waiting = false
+	if on_tray.is_valid():
+		on_tray.call()
+	return true
+
+func tray_rejected() -> void:
+	tray_pending = -1
+	relayout()
+
+func place_vase() -> bool:
+	if not vase_waiting or vase_cell.x < 0:
+		return false
+	vase_waiting = false
+	vases_placed += 1
+	if vase_node != null and is_instance_valid(vase_node):
+		vase_node.set("waiting", false)
+		vase_node.queue_redraw()
+	if on_vase.is_valid():
+		on_vase.call("%d,%d" % [vase_cell.x, vase_cell.y])
+	return true
+
+## Something of the Tết chain the player has not done yet (the recap waits behind it).
+func tet_step_pending() -> bool:
+	return can_tray() or vase_waiting or bool(tet.get("lixiOpen", false))
+
+func _screen_rect(at: Vector2, r: Rect2) -> Rect2:
+	var x := get_global_transform_with_canvas()
+	return Rect2(x * (at + r.position), x * (at + r.end) - x * (at + r.position)).abs()
+
+func tray_screen_rect() -> Rect2:
+	return _screen_rect(tray_node.position, TetTray.tap_rect()) if tray_node != null and is_instance_valid(tray_node) else Rect2()
+
+func vase_screen_rect() -> Rect2:
+	return _screen_rect(Iso.tile_top(vase_cell), Rect2(Vector2(-30, -120), Vector2(60, 124))) if vase_cell.x >= 0 else Rect2()
+
 func _clear_tet() -> void:
+	_clear_tray()
 	if vase_node != null and is_instance_valid(vase_node):
 		if room != null:
 			room.remove_entity(vase_node)
@@ -576,6 +682,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if can_hang() and tree_screen_rect().grow(ScreenLayout.dp(8.0)).has_point(ev.position as Vector2):
 		hang_today()
+		get_viewport().set_input_as_handled()
+		return
+	if can_tray() and tray_screen_rect().grow(ScreenLayout.dp(8.0)).has_point(ev.position as Vector2):
+		tray_today()
+		get_viewport().set_input_as_handled()
+		return
+	if vase_waiting and vase_screen_rect().grow(ScreenLayout.dp(6.0)).has_point(ev.position as Vector2):
+		place_vase()
 		get_viewport().set_input_as_handled()
 
 ## Wall shelf slots (room-local) on the left back wall for the finished-story keepsakes.

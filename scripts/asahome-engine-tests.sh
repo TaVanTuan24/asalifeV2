@@ -7,7 +7,15 @@ G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
 PROJECT=${1:?project dir}
 shift
 LOG=${ASAHOME_TEST_LOG:-$(mktemp /tmp/asahome-engine-tests.XXXX.log)}
-"$G" --headless --path "$PROJECT" --script res://tests/test_runner.gd "$@" > "$LOG" 2>&1
+# Review round J T5: runner args are user args; accept --suite=x without the leading "--".
+args=("$@")
+if [ ${#args[@]} -gt 0 ] && [[ " ${args[*]} " != *" -- "* ]]; then args=(-- "${args[@]}"); fi
+# Review round J T1: ASAHOME_ENGINE_DISPLAY=xvfb runs a real renderer (opengl3) under xvfb-run.
+if [ "${ASAHOME_ENGINE_DISPLAY:-}" = "xvfb" ]; then
+  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --rendering-driver opengl3 --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
+else
+  "$G" --headless --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
+fi
 code=$?
 grep -E "^FAIL|ENGINE_TEST|ENGINE_ORPHANS" "$LOG" | tail -n 40
 errs=$(grep -cE "^(ERROR|SCRIPT ERROR):" "$LOG")

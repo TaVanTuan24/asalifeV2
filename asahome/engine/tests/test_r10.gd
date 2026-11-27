@@ -1,0 +1,282 @@
+## Round J: the Tết chain (tray, mai vase, lì xì, the Tết chapter), Asa's monthly project, the rain
+## frog, the album moment photo, Asa delight, and the tech 7.6 items (life_too_big, resync id,
+## deferred retries, in-flight drain on exit, mirrored rain windows, threaded loader override).
+extends RefCounted
+
+var r7 = load("res://tests/test_r7.gd").new()
+var tr
+
+func _boot(t):
+	var main = await r7._boot(t)
+	tr = r7.tr
+	return main
+
+func run(t) -> void:
+	var main = await _boot(t)
+	_delight_strips(t)
+	await _delight_play(t, main)
+	await _tet(t, main)
+	await _project(t, main)
+	await _frog(t, main)
+	await _moment_photo(t, main)
+	await _life_cap(t, main)
+	_deferred_and_drain(t)
+	await _rain_mirror(t, main)
+	_texloader(t)
+	if main.home_sfx != null:
+		main.home_sfx.set_enabled(false)
+	main.queue_free()
+	for i in 3:
+		await t.process_frame
+
+func _sent_local(section: String) -> Array:
+	var out: Array = []
+	for m in tr.received:
+		var d = JSON.parse_string(str(m))
+		if d is Dictionary and str(d.get("type", "")) == "event.ui":
+			var p: Dictionary = d.get("payload", {})
+			if str(p.get("action", "")) == "LOCAL_SET" and str(p.get("section", "")) == section:
+				out.append(p)
+	return out
+
+func _sent(type: String) -> Array:
+	var out: Array = []
+	for m in tr.received:
+		var d = JSON.parse_string(str(m))
+		if d is Dictionary and str(d.get("type", "")) == type:
+			out.append(d)
+	return out
+
+func _life_with(main, extra: Dictionary) -> void:
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	for k in extra:
+		l[k] = extra[k]
+	main.home_life.apply(l)
+
+func _result(main, r: Dictionary) -> void:
+	main.home_life.result.emit(r)
+
+# ---------------------------------------------------------------- ART: Asa delight
+func _delight_strips(t) -> void:
+	var ss := AsaSpriteSet.load_descriptor()
+	t.check(ss.ok, "delight: the sprite manifest loads (%s)" % ss.error)
+	var bad: Array = []
+	for o in ["default", "pajama", "office"]:
+		for f in ["E", "S", "W", "N"]:
+			var c: Dictionary = ss.outfits.get(o, {}).get(AsaSpriteSet.clip_key("delight", f), {})
+			if c.is_empty() or int(c["frames"]) != 8 or not is_equal_approx(float(c["fps"]), 8.0) or bool(c["loop"]):
+				bad.append("%s_%s" % [o, f])
+	t.check(bad.is_empty(), "delight: 8 frames at 8 fps, plays once, all 3 outfits x 4 facings (bad %s)" % [bad])
+	t.check("delight" in AsaSpriteSet.STATES, "delight: a lazy-loaded state like the others")
+
+func _delight_play(t, main) -> void:
+	var asa = main.asa_controller().asa
+	asa.clear_oneshot()
+	var d0: int = asa.delights
+	t.check(asa.play_delight() == "delight" and asa.is_delighted(), "delight: plays")
+	for i in 22:
+		asa.tick(0.05)
+	t.check(not asa.is_delighted(), "delight: one pass, back to idle (1 s)")
+	asa.set_reduced_motion(true)
+	t.check(asa.play_delight() in ["react", "wave"], "delight: reduced motion falls back to react / wave")
+	asa.clear_oneshot()
+	asa.set_reduced_motion(false)
+	var rj: RoomRoundJ = main.room_round_j
+	var n0: int = rj.delights
+	_result(main, {"accepted": true, "kind": "tet_lixi", "big": true, "coins": 0, "line": ""})
+	t.check(rj.delights == n0 + 1 and asa.delights == d0 + 2, "delight: a big win (lì xì / perfect tea / project done) plays it")
+	asa.clear_oneshot()
+	_result(main, {"accepted": true, "kind": "xmas_star", "big": true})
+	t.check(rj.delights == n0 + 1, "delight: the star keeps its own bounce-then-shy path (delight first there)")
+	asa.clear_oneshot()
+	if rj.chapter_up():
+		rj.chapter_card.visible = false
+		main.overlay.release("lixi")
+
+# ---------------------------------------------------------------- 1. Tết
+func _tet_block(off: int, extra := {}) -> Dictionary:
+	var b := {"active": true, "offset": off, "label": "Mùng 1" if off == 0 else "Còn %d ngày nữa là Tết" % -off, "fruits": 2, "full": 5, "max": 7,
+		"fruitIds": ["buoi", "chuoi"], "trayToday": false, "canTray": true, "vase": "", "lixiOpen": false,
+		"envelopes": [{"id": "mai", "name": "Phong bao hoa mai", "nameEn": "Apricot blossom"}, {"id": "ca_chep", "name": "Phong bao cá chép", "nameEn": "Carp"}, {"id": "den_long", "name": "Phong bao đèn lồng", "nameEn": "Lantern"}],
+		"chapter": {"title": "Sáng mùng một", "text": "Câu một. Câu hai. Câu ba. Câu bốn.", "ask": "Mình làm gì nhỉ?", "options": ["Đi hái lộc", "Viết điều ước"], "open": false},
+		"lines": ["Sắp Tết rồi nè!"]}
+	for k in extra:
+		b[k] = extra[k]
+	return b
+
+func _tet(t, main) -> void:
+	var df = main.room_decor_f
+	var rj: RoomRoundJ = main.room_round_j
+	_life_with(main, {"event": {"decor": "tet"}, "tet": _tet_block(-4)})
+	df.relayout()
+	await t.process_frame
+	t.check(df.tray_node != null and is_instance_valid(df.tray_node), "Tết: the mâm ngũ quả stands on a free floor cell")
+	t.check(df.tray_node.fruits.size() == 2, "Tết: one fruit per day so far (2)")
+	t.check(df.can_tray() and df.tet_step_pending(), "Tết: today's fruit waits (glow)")
+	var n0 := _sent_local("tet").size()
+	t.check(df.tray_today() and df.tray_node.fruits.size() == 3, "Tết: a tap puts today's fruit on the tray at once")
+	t.check(not df.tray_today(), "Tết: one fruit a day")
+	var s := _sent_local("tet")
+	t.check(s.size() == n0 + 1 and str(s[-1]["key"]) == "tray", "Tết: Kotlin keeps the day (LOCAL_SET tet tray)")
+	_result(main, {"accepted": true, "kind": "tet_tray", "chapter": 3, "line": "Quýt vàng ươm nè."})
+	t.check(main.asa_controller().speech.is_showing(), "Tết: Asa says the fruit's line")
+	_life_with(main, {"event": {"decor": "tet"}, "tet": _tet_block(-4, {"fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"], "trayToday": true, "canTray": false})})
+	await t.process_frame
+	t.check(df.tray_pending < 0 and df.tray_node.fruits.size() == 3, "Tết: the host's count takes over")
+	# the vase: waits glowing at a suggested cell, a tap places it
+	t.check(df.vase_waiting and df.vase_node != null, "Tết: the mai vase waits to be placed (approved art)")
+	t.check(df.place_vase() and not df.vase_waiting, "Tết: a tap places it")
+	var v := _sent_local("tet")
+	t.check(str(v[-1]["key"]) == "vase" and str(v[-1]["value"]).split(",").size() == 2, "Tết: the cell goes to Kotlin (%s)" % str(v[-1]["value"]))
+	var cell: Vector2i = df.vase_cell
+	_life_with(main, {"event": {"decor": "tet"}, "tet": _tet_block(-3, {"vase": "%d,%d" % [cell.x, cell.y], "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	df.relayout()
+	t.check(df.vase_cell == cell and not df.vase_waiting, "Tết: the vase stays where it was put")
+	# mùng 1: lì xì
+	var hud = main.room_hud
+	hud.tip_panel.visible = false
+	_life_with(main, {"event": {"decor": "tet"}, "tet": _tet_block(0, {"lixiOpen": true, "vase": "%d,%d" % [cell.x, cell.y]})})
+	await t.process_frame
+	t.check(rj.lixi_open(), "Tết: on mùng 1 the lì xì opens")
+	t.check(rj.show_lixi() and rj.lixi_up(), "Tết: three envelopes")
+	var row = rj.lixi_card.find_child("Envelope2", true, false)
+	t.check(row is Button and (row as Button).get_global_rect().size.y >= ScreenLayout.dp(48) - 1.0, "Tết: envelopes are real touch targets")
+	t.check(main.overlay.showing().has("lixi"), "Tết: the arbiter knows the lì xì card")
+	(row as Button).pressed.emit()
+	t.check(rj.lixi_picks == [2] and not rj.lixi_up(), "Tết: one pick, the card closes")
+	var lx := _sent_local("tet")
+	t.check(str(lx[-1]["key"]) == "lixi" and str(lx[-1]["value"]) == "2", "Tết: LOCAL_SET tet lixi 2")
+	rj.pick_lixi(0)
+	t.check(rj.lixi_picks == [2], "Tết: only once")
+	_result(main, {"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": ["Sáng mùng một", "Câu một. Câu hai. Câu ba. Câu bốn."]})
+	t.check(rj.chapter_up(), "Tết: the Tết chapter opens after the envelope")
+	var opt = rj.chapter_card.find_child("TetOption1", true, false)
+	t.check(opt is Button, "Tết: the chapter has its one choice (2 options)")
+	(opt as Button).pressed.emit()
+	t.check(rj.tet_choices == [1] and not rj.chapter_up(), "Tết: the choice closes it")
+	t.check(str(_sent_local("tet")[-1]["key"]) == "choice", "Tết: LOCAL_SET tet choice")
+	# Asa's Tết line once a day
+	var ctl = main.asa_controller()
+	ctl.speech.hide_now() if ctl.speech.has_method("hide_now") else null
+	rj._said_day = ""
+	rj._tick_tet_line()
+	t.check(rj.tet_lines_said.size() <= 1, "Tết: at most one Tết line at a time")
+	main.overlay.release("lixi")
+	_life_with(main, {"event": {}, "tet": {}})
+	df.relayout()
+	t.check(df.tray_node == null, "Tết: after mùng 3 the tray goes")
+
+# ---------------------------------------------------------------- 2. Asa's project
+func _project(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	_life_with(main, {"project": {"id": "window_garden", "name": "Vườn cửa sổ", "nameEn": "Window garden", "points": 4, "stage": 2, "stages": 5,
+		"stageName": "Gieo hạt", "stageNameEn": "Seeds", "done": false, "prop": "plant", "pose": "water", "emote": "sparkle", "hours": [10, 15, 20],
+		"closing": "Vườn nhỏ xanh rồi nè!", "leftToday": 2}})
+	await t.process_frame
+	t.check(rj.show_project_chip(2.0) and rj.project_chip.visible, "project: the stage chip shows")
+	var dots = rj.project_chip.get_node("Box/Dots")
+	t.check(dots.stage == 2 and dots.stages == 5, "project: 5 visible stages, 2 reached")
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var cr: Rect2 = rj.project_chip.get_global_rect()
+	t.check(Rect2(Vector2.ZERO, vs).encloses(cr), "project: the chip is on screen")
+	var w0: int = rj.work_sessions
+	t.check(rj.maybe_work(true) and rj.work_sessions == w0 + 1, "project: Asa works on it by herself (prop + pose + emote)")
+	_result(main, {"accepted": true, "kind": "", "project": "stage:3"})
+	t.check(rj.project_moves.back() == "stage:3", "project: a care moves it (chip)")
+	main.asa_controller().asa.clear_oneshot()
+	_result(main, {"accepted": true, "project": "done", "big": true})
+	t.check(rj.project_moves.back() == "done" and main.asa_controller().asa.is_delighted(), "project: completion plays delight and says the closing line")
+	main.asa_controller().asa.clear_oneshot()
+	_life_with(main, {"project": {"id": "window_garden", "done": true, "stage": 5, "stages": 5}})
+	t.check(not rj.maybe_work(true), "project: done -> no more work sessions")
+
+# ---------------------------------------------------------------- G4: the rain frog
+func _frog(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	_life_with(main, {"rainVisitor": {"kind": "frog", "seen": false, "line": "Ộp!"}})
+	await t.process_frame
+	t.check(rj.frog != null and is_instance_valid(rj.frog), "rain: a frog visits the garden on a rainy day")
+	rj.frog.on_tap.call()
+	t.check(rj.frog_taps == 1 and str(_sent_local("rainVisit")[-1]["key"]) == "frog", "rain: a tap greets it (LOCAL_SET rainVisit frog)")
+	_life_with(main, {"rainVisitor": {}})
+	await t.process_frame
+	t.check(rj.frog == null, "rain: gone when the rain stops")
+
+# ---------------------------------------------------------------- G1: the moment photo
+func _moment_photo(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var n0: int = rj.moment_photos.size()
+	t.check(rj.auto_photo("cat", 1).ends_with("moment_cat_1.png") and rj.moment_photos.size() == n0 + 1, "album: an unlocked moment takes its own photo")
+	t.check(rj.auto_photo("", 1) == "" and rj.auto_photo("cat", 0) == "", "album: no photo without a guest or a step")
+	if main.has_method("guest_close_up"):
+		main.guest_close_up(false)
+
+# ---------------------------------------------------------------- T2 / T4
+func _life_cap(t, main) -> void:
+	var hl = main.home_life
+	hl._life_healed()
+	var u0: int = hl.life_too_big_updates
+	var s0: int = hl.life_resyncs_sent
+	var life0: Dictionary = hl.life.duplicate(true)
+	hl.on_update({"result": {"accepted": true, "kind": "treat", "line": "x"}, "error": "life_too_big"})
+	t.check(hl.life_too_big_updates == u0 + 1 and hl.life_resyncs_sent == s0 + 1, "T2: a result-only life.update (life_too_big) asks a life-only resync")
+	t.check(hl.life == life0, "T2: the old life stays until the trimmed one comes")
+	var rs := _sent("request.resync")
+	t.check(not rs.is_empty() and str(rs[-1]["id"]) == hl.life_resync_id, "T4: the resync id is remembered")
+	var w0: float = hl.life_resync_wait
+	var ig0: int = hl.life_errors_ignored
+	hl.on_life_error("someone-else")
+	t.check(hl.life_errors_ignored == ig0 + 1 and is_equal_approx(hl.life_resync_wait, w0), "T4: an error answering another request is ignored (no loop)")
+	r7.tr.push(JSON.stringify({"v": 1, "id": "h-1", "type": "engine.error", "replyTo": hl.life_resync_id, "payload": {"code": "life_too_big", "detail": "x"}}))
+	await t.process_frame
+	t.check(is_equal_approx(hl.life_resync_wait, w0 * 2.0), "T4: the answer to OUR resync backs off")
+	var trimmed: Dictionary = life0.duplicate(true)
+	trimmed["trimmed"] = true
+	r7._push("scene.life", {"life": trimmed, "lifeRev": 99})
+	await t.process_frame
+	t.check(not hl.life_resync_inflight and bool(hl.life.get("trimmed", false)), "T4: a trimmed life heals it")
+	hl._life_healed()
+
+# ---------------------------------------------------------------- T5
+func _deferred_and_drain(t) -> void:
+	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	gs.deferred["fox"] = true
+	var r0 := gs.deferred_retries
+	gs.poll()
+	gs.poll()
+	gs.poll()
+	t.check(gs.deferred_retries == r0 + 1, "T5: deferred kinds retry only when the resident bytes change (%d)" % (gs.deferred_retries - r0))
+	gs.deferred.clear()
+	gs.request("bird")
+	var pend := gs.pending.size()
+	var n := gs.drain()
+	t.check(n == pend and gs.pending.is_empty() and GuestSheets.in_flight_bytes() == 0, "T5: drain() fetches and forgets in-flight bytes (%d)" % n)
+	gs.release("bird")
+	var v := RoomVisitor.new()
+	t.check(v.has_method("_exit_tree") and "drained_on_exit" in v, "T5: RoomVisitor drains on exit")
+	v.free()
+	var g := RoomGuests.new()
+	t.check(g.has_method("_exit_tree") and "drained_on_exit" in g, "T5: RoomGuests drains on exit")
+	g.free()
+
+func _rain_mirror(t, main) -> void:
+	var fake := FurnitureNode.new()
+	fake.furniture_id = "window_curtain_pink"
+	fake.frame = {"region": Rect2(0, 0, 4, 4), "anchor": Vector2.ZERO, "texture": null}
+	var keys: Array = []
+	for r in 4:
+		fake.rotation_q = r
+		keys.append(RainWindowArt.key_for(fake))
+	t.check(keys[2] == keys[0] and keys[3] == keys[1] and keys[0] != "", "T5: rotations 2 / 3 reuse the f0 / f1 rain art (%s)" % [keys])
+	fake.rotation_q = 2
+	t.check(RainWindowArt.mirrored(fake), "T5: ... mirrored")
+	fake.rotation_q = 1
+	t.check(not RainWindowArt.mirrored(fake), "T5: rotations 0 / 1 are not mirrored")
+	fake.free()
+
+func _texloader(t) -> void:
+	var env := OS.get_environment("ASAHOME_TEXLOADER_FORCE_THREAD")
+	if env == "1":
+		t.check(TexLoader.threaded(), "T1: ASAHOME_TEXLOADER_FORCE_THREAD=1 forces worker-thread loads")
+	else:
+		t.check(TexLoader.threaded() == not (DisplayServer.get_name() == "headless"), "T1: headless loads on the main thread unless forced")

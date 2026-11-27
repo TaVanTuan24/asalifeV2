@@ -173,6 +173,9 @@ var life_resync_at := -1.0          # seconds (life clock) when the in-flight re
 var life_resync_wait := LIFE_RESYNC_TIMEOUT_S
 var life_resync_retries := 0
 var life_resync_errors := 0
+var life_resync_id := ""            # review round J T4: id of the life-only resync in flight
+var life_errors_ignored := 0
+var life_too_big_updates := 0
 ## Round I TECH 4: the wait after an engine.error was already doubled by on_life_error; the timer
 ## that ends it must not double it a second time (one doubling per attempt).
 var _wait_from_error := false
@@ -199,7 +202,9 @@ func _ask_life_resync() -> void:
 	life_resync_at = _life_clock
 	life_resyncs_sent += 1
 	if main != null and main.get("client") != null:
-		main.client.send(BridgeProtocol.make("request.resync", {"reason": "life_rev", "lifeOnly": true, "hello": true}))
+		var env := BridgeProtocol.make("request.resync", {"reason": "life_rev", "lifeOnly": true, "hello": true})
+		life_resync_id = str(env.get("id", ""))
+		main.client.send(env)
 
 ## Called every frame (and by tests with a fake delta): times out a lost life-only resync.
 func tick_life_resync(delta: float) -> void:
@@ -224,7 +229,12 @@ func on_host_reconnected() -> void:
 		life_resync_wait = LIFE_RESYNC_TIMEOUT_S
 
 ## engine.error life_unavailable / life_io / life_too_big: the host has no life to send; stop waiting, retry on the backoff.
-func on_life_error() -> void:
+func on_life_error(reply_to: String = "") -> void:
+	# review round J T4: only an answer to OUR life-only resync moves the backoff (a stray or old
+	# error, e.g. to a full resync, is ignored, so too-big cannot loop the timer)
+	if reply_to != "" and reply_to != life_resync_id:
+		life_errors_ignored += 1
+		return
 	life_resync_errors += 1
 	# the answer came (an error): the timer restarts with a doubled wait, then it asks again
 	life_resync_inflight = true
@@ -240,6 +250,11 @@ func _life_from(p: Dictionary) -> Dictionary:
 		_life_healed()
 		return p["life"]
 	if not p.has("delta"):
+		# review round J T2: an over-cap life.update carries its result only (error life_too_big):
+		# our base is gone on the host, so ask for a (trimmed) life-only resync
+		if str(p.get("error", "")) == "life_too_big":
+			life_too_big_updates += 1
+			_ask_life_resync()
 		return {}
 	if int(p.get("base", -2)) != life_rev or life.is_empty():
 		delta_gaps += 1

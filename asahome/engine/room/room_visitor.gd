@@ -37,6 +37,7 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _stay := 20.0
 var rng := RandomNumberGenerator.new()
+var drained_on_exit := 0     # review round J T5
 var gs: GuestSheets           # round E: the approved bird strips (code-drawn bird when missing)
 var facing := "S"
 var sheets_path := GuestSheets.PATH
@@ -212,3 +213,8 @@ func _draw_sheet(p: Vector2) -> bool:
 	var fr := 0 if reduced_motion else GuestSheets.frame_at(st, _anim)
 	gs.draw(self, st, fr, p, bool(sel["flip"]))
 	return true
+
+## Review round J T5: drain this node's in-flight threaded strip loads on leaving the tree.
+func _exit_tree() -> void:
+	if gs != null:
+		drained_on_exit += gs.drain()

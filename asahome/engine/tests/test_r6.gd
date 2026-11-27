@@ -386,9 +386,10 @@ func _game(t, main) -> void:
 	t.check(asa.play_happy() in ["react", "wave"] and not asa.is_bouncing(), "bounce: reduced motion uses the small react instead")
 	asa.clear_oneshot()
 	asa.set_reduced_motion(false)
-	var bn0 := asa.bounces
+	var dl0: int = asa.delights
 	r2.show_perfect()
-	t.check(asa.bounces == bn0 + 1, "bounce: a perfect micro-moment")
+	t.check(asa.delights == dl0 + 1, "a perfect micro-moment plays delight (round J art; bounce stays for gifts and pets)")
+	var bn0 := asa.bounces - 1
 	asa.clear_oneshot()
 	r2._on_gift_opened({"kind": "cat", "coins": 5})
 	t.check(asa.bounces == bn0 + 2, "bounce: opening a guest's gift")

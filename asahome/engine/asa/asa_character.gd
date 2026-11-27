@@ -205,6 +205,23 @@ func play_shy() -> String:
 		return "wave"
 	return ""
 
+## Round J (asa_sheets_p8_v4): delight, both small fists up ("yay"), 8 frames at 8 fps once;
+## f0 and f7 are idle f0. For the big wins: a perfect micro-moment / tea, the Christmas star, lì xì,
+## a finished monthly project. Reduced motion (or no strip): react, then wave.
+var delights := 0
+func play_delight() -> String:
+	if not reduced_motion and play_oneshot("delight", 0.0):
+		delights += 1
+		return "delight"
+	if play_oneshot("react"):
+		return "react"
+	if play_oneshot("wave"):
+		return "wave"
+	return ""
+
+func is_delighted() -> bool:
+	return _oneshot == "delight"
+
 func is_shy() -> bool:
 	return _oneshot == "shy"
 

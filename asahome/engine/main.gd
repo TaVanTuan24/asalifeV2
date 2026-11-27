@@ -63,6 +63,7 @@ var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers As
 var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
 var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
 var taste_stays := 0                       # round G: stays doubled by a met taste (tests)
+var room_round_j: RoomRoundJ = null      # review round J: Tết cards, the monthly project, rain frog, delight
 var room_round_h: RoomRoundH = null      # round H: the week's recap card, album hints, weekly goal line
 var room_round_f: RoomRoundF = null      # round F: naming prompt, guest treat / sit, story beats + choice
 var room_decor_f: RoomDecorF = null      # round F: seasonal decor, finished-story keepsakes
@@ -217,6 +218,17 @@ func _ready() -> void:
 		var c = asa_controller()
 		if c != null and not c.away:
 			c.say_pool("xmas_star")
+	# review round J: the Tết tray (a fruit a day) and the mai vase the player places
+	room_decor_f.on_tray = func():
+		overlay.season_moment(5.0)
+		if home_life != null:
+			home_life.set_local("tet", "tray", "1")
+		_feedback("tap")
+	room_decor_f.on_vase = func(cell: String):
+		overlay.season_moment(4.0)
+		if home_life != null:
+			home_life.set_local("tet", "vase", cell)
+		_feedback("tap")
 	# round H GAME 2: hanging today's ornament is a tap on the tree (Kotlin keeps the day)
 	room_decor_f.on_hang = func():
 		overlay.season_moment(6.0)
@@ -327,6 +339,10 @@ func _ready() -> void:
 	room_round_h.name = "RoomRoundH"
 	room_round_h.setup(self)
 	add_child(room_round_h)
+	room_round_j = RoomRoundJ.new()
+	room_round_j.name = "RoomRoundJ"
+	room_round_j.setup(self)
+	add_child(room_round_j)
 	room_round_f = RoomRoundF.new()
 	room_round_f.name = "RoomRoundF"
 	room_round_f.setup(self)
@@ -334,6 +350,7 @@ func _ready() -> void:
 	home_life.result.connect(room_round_f.on_result)
 	home_life.result.connect(care_menu.on_result)
 	home_life.result.connect(_on_life_result)
+	home_life.result.connect(room_round_j.on_result)
 	home_life.result.connect(room_r2.on_result)
 	home_life.changed.connect(func(l):
 		if room_companion != null:
@@ -348,6 +365,8 @@ func _ready() -> void:
 			room_round_f.on_life(l)
 		if room_round_h != null:
 			room_round_h.on_life(l)
+		if room_round_j != null:
+			room_round_j.on_life(l)
 		if room_decor_f != null:
 			room_decor_f.apply_life(l)
 			# round H GAME 2: ornaments come from taps on the tree now (the line comes with the result)
@@ -566,6 +585,8 @@ func handle_message(env: Dictionary) -> void:
 				room_round_f.english = loc.begins_with("en")
 			if room_round_h != null:
 				room_round_h.english = loc.begins_with("en")
+			if room_round_j != null:
+				room_round_j.english = loc.begins_with("en")
 			if care_menu != null:
 				care_menu.english = loc.begins_with("en")
 			if room_companion != null:
@@ -611,7 +632,7 @@ func handle_message(env: Dictionary) -> void:
 			# round H TECH 1: the host had no life for a life-only resync: stop waiting, retry on the backoff
 			# round I TECH 4: also life_io (the host's snapshot threw) and life_too_big (over the cap)
 			if str(p.get("code", "")) in ["life_unavailable", "life_io", "life_too_big"] and home_life != null:
-				home_life.on_life_error()
+				home_life.on_life_error(str(env.get("replyTo", "")))
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
@@ -921,7 +942,7 @@ func _feedback(kind: String) -> void:
 
 var bounce_shy_seq: Array = []   # tests: the one-shots played, in order
 func _bounce_then_shy(ctl) -> void:
-	bounce_shy_seq = [ctl.asa.play_happy()]
+	bounce_shy_seq = [ctl.asa.play_delight()]   # review round J (art p8_v4): the star is a big win
 	var tw := create_tween()
 	tw.tween_interval(1.1)
 	var wr: WeakRef = weakref(ctl)

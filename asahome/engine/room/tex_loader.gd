@@ -10,9 +10,19 @@ extends RefCounted
 static var queued: Dictionary = {}     # path -> [process frame, usec] of the request (dummy renderer only)
 static var _dummy := -1
 
+## Review round J T1: true when worker-thread loads are used (tests / reports).
+static func threaded() -> bool:
+	return not dummy()
+
 static func dummy() -> bool:
 	if _dummy < 0:
 		_dummy = 1 if RenderingServer.get_current_rendering_driver_name() in ["dummy", ""] or DisplayServer.get_name() == "headless" else 0
+		# review round J T1: ASAHOME_TEXLOADER_FORCE_THREAD=1 forces real worker-thread loads (for a
+		# real-renderer run, e.g. xvfb + opengl3: scripts/asahome-engine-tests-threaded.sh)
+		if OS.get_environment("ASAHOME_TEXLOADER_FORCE_THREAD") == "1":
+			_dummy = 0
+		elif OS.get_environment("ASAHOME_TEXLOADER_FORCE_THREAD") == "0":
+			_dummy = 1
 	return _dummy == 1
 
 static func request(p: String) -> int:
