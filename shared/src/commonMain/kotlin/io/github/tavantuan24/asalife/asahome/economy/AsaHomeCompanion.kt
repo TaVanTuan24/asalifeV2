@@ -175,7 +175,13 @@ object AsaHomeCompanion {
         if (f.talked) add(DiaryLine("Tụi mình đã trò chuyện một lúc.", "We chatted for a while."))
         if (f.giftAmount > 0) add(DiaryLine("Mình tặng bạn hộp quà ${f.giftAmount} xu.", "I gave you a gift box of ${f.giftAmount} coins."))
         for (id in f.wishIds) {
-            val w = wish(id) ?: continue
+            val w = wish(id)
+            if (w == null) {
+                // Review round E: a wish from the merged "Asa mong…" list.
+                val lw = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.wishById(id) ?: continue
+                add(DiaryLine("Asa mong ${lw.name}, và điều đó đã thành sự thật.", "Asa wished for ${lw.nameEn}, and it came true."))
+                continue
+            }
             add(DiaryLine("Điều ước thành sự thật: ${w.text.replaceFirstChar { it.lowercase() }}.", "A wish came true: ${w.textEn.replaceFirstChar { it.lowercase() }}."))
         }
         if (f.boughtFurniture > 0) add(DiaryLine("Nhà có thêm ${f.boughtFurniture} món đồ mới.", "${f.boughtFurniture} new things for the home."))

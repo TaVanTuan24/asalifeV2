@@ -115,7 +115,7 @@ class AsaHomeLifeTest {
         var read = 0
         var coins = 0L
         var keepsakes = setOf<String>()
-        for (d in 0 until 4) {
+        for (d in 0 until 7) {
             for (k in listOf("tea", "read", "sit")) e.life.care(e.userId, k)
             repeat(3) {
                 val r = e.life.readChapter(e.userId)
@@ -127,8 +127,9 @@ class AsaHomeLifeTest {
             }
             fixture.epochMillis += day
         }
-        // Review r2: Mon-Thu at 2 a day = 8 reads: 7 finish the first story, the 8th opens the next one.
-        assertEquals(8, read, "at most 2 chapters a day on weekdays")
+        // Review round E: Mon-Fri 1 a day + Sat 2 = 7 reads finish the story on Saturday; the next story
+        // waits for Monday, so Sunday reads nothing new.
+        assertEquals(7, read, "1 chapter a weekday, 2 on Saturday, then wait for Monday")
         assertTrue(coins >= AsaHomeLifeContent.QUEST_REWARD)
         assertTrue(keepsakes.any { it.startsWith("quest_") })
         assertTrue(e.feature.dailyRewards!!.isGranted(AsaHomeLife.questKey(e.userId, week)))

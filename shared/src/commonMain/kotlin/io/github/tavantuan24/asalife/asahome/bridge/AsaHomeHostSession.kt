@@ -22,6 +22,7 @@ import io.github.tavantuan24.asalife.asahome.data.RoomGeometryProvider
 import io.github.tavantuan24.asalife.asahome.data.RoomRecord
 import io.github.tavantuan24.asalife.asahome.projects.HomeUnlocks
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.offsetAt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -113,6 +114,16 @@ class AsaHomeHostSession(
     private var trayActive = false
     private var lastAsa: Triple<String?, Pair<Int, Int>?, String?>? = null
 
+    private val readyLock = kotlinx.coroutines.sync.Mutex()
+    private var readyDone = false
+    private var cachedHello: HostMessage? = null
+
+    /** Review round E: engine.ready runs that did the full arrive (one per session) and coalesced repeats. */
+    var readyRuns = 0
+        private set
+    var readyCoalesced = 0
+        private set
+
     /** Review r4: true once a host.hello went out in this session (request.resync adds one otherwise). */
     var helloSent = false
         private set
@@ -149,7 +160,15 @@ class AsaHomeHostSession(
     }
 
     private suspend fun handle(type: String, id: String, payload: JsonObject): List<HostMessage> = when (type) {
-        "engine.ready" -> {
+        "engine.ready" -> readyLock.withLock {
+            // Review round E (tech 2): a second engine.ready (timed resend, or two in flight) is answered
+            // from the cached hello and a fresh scene read, without onEnter/arrive/tray side effects again.
+            val cached = cachedHello
+            if (readyDone && cached != null) {
+                readyCoalesced++
+                return@withLock listOf(cached.copy(replyTo = id)) + listOfNotNull(sceneLoad())
+            }
+            readyRuns++
             prepare()
             trayActive = false
             // Review r2: offline guest visits + the return card, computed in Kotlin before the visit is recorded.
@@ -168,6 +187,8 @@ class AsaHomeHostSession(
             } else {
                 log("scene.load unavailable (AsaHome not seeded)")
             }
+            cachedHello = out.first()
+            readyDone = true
             out
         }
         "request.place", "request.move", "request.remove" -> layoutRequest(type, payload)
@@ -436,7 +457,8 @@ class AsaHomeHostSession(
             out += HostMessage("scene.patch", patchPayload(result))
             if (trayActive && type != "request.move") out += editMode(enabled = true, pendingFurnitureId = null)
             if (type == "request.place") {
-                dailyRewards?.onPlace(uid)?.let { if (it.hasNews()) out += presenceMessage(it) }
+                val cat = result.upserts.firstOrNull()?.furnitureId?.let { catalog.furniture(it)?.category?.name }
+                dailyRewards?.onPlace(uid, cat)?.let { if (it.hasNews()) out += presenceMessage(it) }
             }
         }
         return out
@@ -489,6 +511,10 @@ class AsaHomeHostSession(
         val result = buyFurniture(furnitureId, quantity, operationId)
         val accepted = result is HomePurchaseResult.Purchased || result is HomePurchaseResult.AlreadyPurchased
         val out = mutableListOf(shopResult(operationId, furnitureId, result))
+        if (result is HomePurchaseResult.Purchased) {
+            // Review round E memory: Asa remembers the last thing bought (and a reached saving goal).
+            dailyRewards?.life?.let { l -> runCatching { l.notePurchase(userId(), furnitureId, catalog.furniture(furnitureId)?.name ?: furnitureId) } }
+        }
         if (accepted) {
             trayActive = true
             sceneLoad()?.let { out += it }

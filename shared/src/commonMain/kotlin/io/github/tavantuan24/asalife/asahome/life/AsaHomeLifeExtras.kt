@@ -9,8 +9,9 @@ import io.github.tavantuan24.asalife.asahome.bridge.AsaHomeAmbient
  */
 object AsaHomeLifeExtras {
     // ---------------------------------------------------------------- weekly story
-    const val CHAPTERS_WEEKDAY = 2
-    const val CHAPTERS_WEEKEND = 3        // Friday to Sunday
+    // Review round E: 1 chapter on weekdays, 2 on Saturday and Sunday (see AsaHomeLifeRoundE).
+    const val CHAPTERS_WEEKDAY = AsaHomeLifeRoundE.CHAPTERS_WEEKDAY
+    const val CHAPTERS_WEEKEND = AsaHomeLifeRoundE.CHAPTERS_WEEKEND
 
     // ---------------------------------------------------------------- care outcomes
     const val SPECIAL_PCT = 25
@@ -287,7 +288,7 @@ object AsaHomeLifeExtras {
     /** Review r4: a wish is offered only when the room and the weather can make it happen. */
     fun wishPossible(w: Wish, caps: Set<String>?, hour: Int, raining: Boolean): Boolean = when (w.needs) {
         "" -> true
-        "pet_cat" -> caps == null || ("lure_cat" in caps && guestWeatherOk("cat", raining))
+        "pet_cat", "pet_rabbit", "pet_bird" -> w.needs.removePrefix("pet_").let { k -> caps == null || ("lure_$k" in caps && guestWeatherOk(k, raining) && guestTimeOk(k, AsaHomeAmbient.lighting(hour))) }
         "window" -> caps == null || "window" in caps
         else -> caps == null || w.needs in caps
     }
@@ -415,16 +416,44 @@ object AsaHomeLifeExtras {
 
     fun seasonPoolFor(n: Int): SeasonPool = SEASON_POOLS[(n - 1).mod(SEASON_POOLS.size)]
 
-    // ---------------------------------------------------------------- "Mong muốn nhỏ" (no coins)
-    /** Review r4: [needs] = "" (always), "pet_cat" (the kitty can come today) or a room capability. */
-    data class Wish(val id: String, val name: String, val nameEn: String, val event: String, val action: String, val needs: String = "")
+    // ---------------------------------------------------------------- "Asa mong…" (review round E)
+    /**
+     * Review round E: ONE wish list. The C1 furniture wishes and the r2 "Mong muốn nhỏ" merged into
+     * about 20 entries, mostly small interactions, paid modestly ([reward], ledger key
+     * `asahome:wish:<user>:<date>:<id>` like C1, so a wish still counts for the bond).
+     * [needs] = "" (always), "pet_<kind>" (that guest can come today) or a room capability.
+     */
+    data class Wish(
+        val id: String, val name: String, val nameEn: String, val event: String, val action: String,
+        val needs: String = "", val reward: Long = AsaHomeLifeRoundE.WISH_INTERACT_REWARD,
+    )
+
+    private const val ROOM = AsaHomeLifeRoundE.WISH_ROOM_REWARD
 
     val WISHES = listOf(
-        Wish("w_rearrange", "Sắp xếp lại một món đồ", "Rearrange something", "place", "arrange"),
-        Wish("w_window_photo", "Chụp ảnh Asa bên cửa sổ", "Photo of Asa by the window", "photo_window", "photo"),
-        Wish("w_evening_sit", "Ngồi cùng Asa buổi tối", "Sit with Asa in the evening", "care_sit_evening", "care_sit", needs = "seat"),
-        Wish("w_pet_cat", "Vuốt ve bé mèo", "Pet the kitty", "pet_cat", "pet", needs = "pet_cat"),
+        Wish("w_tea_together", "uống một ấm trà cùng bạn", "a pot of tea with you", "care_tea", "care_tea"),
+        Wish("w_hug_teddy", "ôm gấu bông thật chặt", "a big teddy hug", "care_teddy", "care_teddy", needs = "teddy"),
+        Wish("w_read_together", "đọc sách cùng bạn", "reading together", "care_read", "care_read"),
+        Wish("w_sit_talk", "ngồi nói chuyện một lát", "a little sit and chat", "care_sit", "care_sit", needs = "seat"),
+        Wish("w_evening_sit", "ngồi cùng bạn buổi tối", "sitting together in the evening", "care_sit_evening", "care_sit", needs = "seat"),
+        Wish("w_cook", "nấu một món ngon cùng bạn", "cooking something nice together", "care_cook", "care_cook", needs = "stove"),
+        Wish("w_chat", "trò chuyện với bạn một chút", "a little chat", "talk", "talk"),
+        Wish("w_water", "tưới cây cùng bạn", "watering the plants together", "water", "water", needs = "plant"),
+        Wish("w_window_photo", "một tấm ảnh bên cửa sổ", "a photo by the window", "photo_window", "photo", needs = "window"),
+        Wish("w_photo", "chụp chung một tấm ảnh", "a photo together", "photo", "photo"),
+        Wish("w_story", "đọc tiếp truyện cùng bạn", "reading the story together", "story", "story"),
+        Wish("w_pet_cat", "vuốt ve bé mèo", "petting the kitty", "pet_cat", "pet", needs = "pet_cat"),
+        Wish("w_pet_rabbit", "chơi với bé thỏ", "playing with the bunny", "pet_rabbit", "pet", needs = "pet_rabbit"),
+        Wish("w_rearrange", "sắp xếp lại một món đồ", "rearranging something", "place", "arrange"),
+        Wish("w_add_plant", "thêm một chậu cây xanh", "one more green plant", "place_PLANT", "shop", reward = ROOM),
+        Wish("w_add_light", "thêm chút ánh đèn ấm", "some more warm light", "place_LIGHT", "shop", reward = ROOM),
+        Wish("w_add_seat", "một chỗ ngồi mới để đọc truyện", "a new seat for reading", "place_SEATING", "shop", reward = ROOM),
+        Wish("w_add_rug", "một tấm thảm mềm để ngồi chơi", "a soft rug to sit on", "place_RUG", "shop", reward = ROOM),
+        Wish("w_add_decor", "thêm một món gì xinh xinh", "something cute for the room", "place_DECOR", "shop", reward = ROOM),
+        Wish("w_add_table", "một chiếc bàn nhỏ để uống trà", "a little table for tea", "place_TABLE", "shop", reward = ROOM),
     )
+
+    fun wishById(id: String): Wish? = WISHES.firstOrNull { it.id == id }
 
     /** Small no-coin action hint per task id, used by the checklist "Làm ngay" button. */
     fun actionFor(taskId: String): String = when (taskId) {

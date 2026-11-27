@@ -181,7 +181,7 @@ class AsaHomeReviewR3Test {
 
     @Test
     fun questAllowance_derivedEventsDoNotDoubleCount() = runBlocking<Unit> {
-        fixture.epochMillis = monday + 18 * hour   // evening: sit also fires care_sit_evening
+        fixture.epochMillis = monday + 5 * day + 18 * hour   // Saturday evening (2 chapters): sit also fires care_sit_evening
         val l = life()
         l.care("u", "sit")
         assertTrue(l.readChapter("u").accepted)

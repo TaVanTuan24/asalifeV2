@@ -91,6 +91,9 @@ data class LifeGlance(
     val visitedToday: Boolean,
     val invites: Boolean,
     val storyReady: Boolean,
+    /** Review round E: a real cat visit is waiting today (same deterministic roll as [AsaHomeLife.arrive]). */
+    val catVisiting: Boolean = false,
+    val raining: Boolean = false,
 )
 
 @Serializable
@@ -137,6 +140,18 @@ data class LifeState(
     val souvenirs: List<LifeSouvenir> = emptyList(),
     val wishSet: Map<String, String> = emptyMap(),           // date -> today's wish id (room + weather filtered)
     val seasonPools: List<String> = emptyList(),             // unlocked season line pools
+    // review round E
+    val storyRelease: String = "",                           // the next story opens on this date (ISO Monday)
+    val lastPurchase: String = "",                           // "furnitureId|name|date"
+    val lastGuest: String = "",                              // "kind|date"
+    val lastVisitDate: String = "",
+    val daysAway: Int = 0,                                   // days since the previous visit (at today's first arrive)
+    val callbacks: Map<String, String> = emptyMap(),         // date -> "id|rendered line"
+    val talkSeen: List<String> = emptyList(),
+    val guestNames: Map<String, String> = emptyMap(),
+    val nap: String = "",                                    // "kind|date|untilMs": the guaranteed live meeting
+    val saving: String = "",                                 // "furnitureId|name|price": saving for it together
+    val lastLures: List<String> = emptyList(),
 )
 
 @Serializable
@@ -164,6 +179,8 @@ data class LifeResult(
     val replayed: Boolean = false,
     val souvenir: String? = null,        // review r4: a special visit brought this souvenir id
     val seasonPool: String? = null,      // review r4: a season level unlocked this line pool
+    val story: List<String> = emptyList(), // review round E: a guest milestone's 3-line mini-story
+    val talk: String? = null,            // review round E: Asa's answer in a sit exchange
 ) {
     val hasCoins: Boolean get() = coins > 0L
 }
@@ -334,6 +351,8 @@ class AsaHomeLife(
             visitedToday = "visit" in (s.events[date.toString()] ?: emptyList()),
             invites = s.flags["invites"] == true,
             storyReady = canReadChapter(s),
+            catVisiting = catWaiting(userId, s, date),
+            raining = AsaHomeLifeExtras.weatherFor(date.toString()) == AsaHomeLifeExtras.RAIN,
         )
     }
 
@@ -406,6 +425,8 @@ class AsaHomeLife(
         if (w.event == event && s.wishDone[d] != w.id) {
             s = s.copy(wishDone = s.wishDone + (d to w.id))
             wish = w.id
+            // Review round E: the single "Asa mong…" list pays modestly, under the C1 wish key (bond counts it).
+            if (w.reward > 0 && grant(userId, wishKey(userId, d, w.id), w.reward, "wish_${w.id}")) coins += w.reward
         }
         if (event == "visit" && "visit" !in todays) s = bumpMonth(s) { it.copy(visits = it.visits + 1) }
         if (event == "water" && "water" !in todays) s = s.copy(waterDays = s.waterDays + 1)
@@ -462,6 +483,9 @@ class AsaHomeLife(
         var s = state(userId)
         val d = today().toString()
         val book = choice.takeIf { id == "read" && it in AsaHomeLifeExtras.BOOKS }.orEmpty()
+        // Review round E: "Ngồi cùng" is a two-step exchange; choice = "<talkId>:<reply index>".
+        val talk = if (id == "sit") AsaHomeLifeRoundE.TALKS.firstOrNull { it.id == choice.substringBefore(':') } else null
+        val talkAnswer = talk?.replies?.getOrNull(choice.substringAfter(':', "0").toIntOrNull() ?: 0)?.answer
         val usedProposals = s.proposalsDay[d] ?: 0
         val waiting = cooldownLeftS(s, id) > 0L
         val viaProposal = proposed && waiting && usedProposals < AsaHomeLifeExtras.PROPOSALS_PER_DAY
@@ -488,6 +512,7 @@ class AsaHomeLife(
             s = s1b
             wishNow = wishNow ?: rb.wish
         }
+        if (talk != null) s = s.copy(talkSeen = (s.talkSeen - talk.id + talk.id).takeLast(AsaHomeLifeRoundE.TALKS.size - 3))
         if (raining) s = withKeepsake(s, "rain_drop")
         if (id == "sit" && night) s = withKeepsake(s, "night_star")
         // Outcomes: 70% normal, 25% special (a rare line), 5% secret diary page; perfect adds ~10.
@@ -514,7 +539,7 @@ class AsaHomeLife(
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
-        r.copy(care = id, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g, moment = moment, page = page, line = line, wish = wishNow)
+        r.copy(care = id, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g, moment = moment, page = page, line = line, wish = wishNow, talk = talkAnswer)
     }
 
     /** Review r3: next line from the care's pool without repeats until every line was said once. */
@@ -554,9 +579,9 @@ class AsaHomeLife(
 
     private fun currentStoryId(s: LifeState): String = s.storyId.ifEmpty { AsaHomeLifeContent.STORIES.first().id }
 
-    /** Friday to Sunday: 3 chapters a day, otherwise 2. */
+    /** Review round E: Saturday and Sunday 2 chapters a day, weekdays 1. */
     fun chaptersPerDay(d: LocalDate): Int = when (d.dayOfWeek.isoDayNumber) {
-        5, 6, 7 -> AsaHomeLifeExtras.CHAPTERS_WEEKEND
+        6, 7 -> AsaHomeLifeExtras.CHAPTERS_WEEKEND
         else -> AsaHomeLifeExtras.CHAPTERS_WEEKDAY
     }
 
@@ -569,8 +594,15 @@ class AsaHomeLife(
         val d = date.toString()
         val st = s.stories[currentStoryId(s)] ?: LifeStory()
         val readToday = s.storyDay[d] ?: 0
-        return st.read < AsaHomeLifeContent.QUEST_CHAPTERS && readToday < chaptersPerDay(date) && questAllowance(s, d) > readToday
+        return st.read < AsaHomeLifeContent.QUEST_CHAPTERS && readToday < chaptersPerDay(date) && questAllowance(s, d) > readToday &&
+            storyOpen(s, date)
     }
+
+    /** Review round E: after a story ends the next one waits for the next ISO Monday (reversible constant). */
+    fun storyOpen(s: LifeState, date: LocalDate = today()): Boolean =
+        !AsaHomeLifeRoundE.STORY_WAITS_FOR_MONDAY || s.storyRelease.isEmpty() || date.toString() >= s.storyRelease
+
+    fun nextMonday(d: LocalDate): LocalDate = d.plus(DatePeriod(days = 8 - d.dayOfWeek.isoDayNumber))
 
     /**
      * Reads the next chapter of the current story. Finishing a story pays 60 coins once per ISO week
@@ -597,7 +629,7 @@ class AsaHomeLife(
         s = s.copy(stories = s.stories + (id to st))
         if (st.read >= AsaHomeLifeContent.QUEST_CHAPTERS) {
             val (next, map) = nextStory(s, id)
-            s = s.copy(storyId = next, stories = map)
+            s = s.copy(storyId = next, stories = map, storyRelease = nextMonday(today()).toString())
         }
         val (s1, r) = onEvent(userId, s, "story")
         val before = state(userId).keepsakes.keys
@@ -640,6 +672,15 @@ class AsaHomeLife(
             }
             // Review r4: the engine keeps the newest photos on disk; the index follows the files
             // actually there (value = file names, comma separated). Counters and keepsakes stay.
+            // Review round E: the player names a guest (text field), and pins a furniture item to save for.
+            "guest_names" -> if (key in AsaHomeLifeExtras.ALBUM_KINDS) {
+                val n = AsaHomeLifeRoundE.cleanName(value)
+                s = s.copy(guestNames = if (n.isEmpty()) s.guestNames - key else s.guestNames + (key to n))
+            } else return@locked LifeResult(accepted = false, reason = "unknown_guest")
+            "saving" -> {
+                val parts = value.split('|')
+                s = s.copy(saving = if (parts.firstOrNull().isNullOrBlank()) "" else listOf(parts[0], parts.getOrElse(1) { parts[0] }.take(40), (parts.getOrElse(2) { "0" }.toLongOrNull() ?: 0L).toString()).joinToString("|"))
+            }
             "photos_keep" -> {
                 val keep = value.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
                 s = s.copy(photos = s.photos.filter { it.id in keep })
@@ -678,7 +719,7 @@ class AsaHomeLife(
         val weekAgo = today().minus(DatePeriod(days = 7)).toString()
         s = s.copy(visitDay = s.visitDay.filterKeys { it.substringAfter('|') >= weekAgo } + (dayKey to counted + 1))
         val n = (s.guestVisits[kind] ?: 0) + 1
-        s = s.copy(guestVisits = s.guestVisits + (kind to n))
+        s = s.copy(guestVisits = s.guestVisits + (kind to n), lastGuest = "$kind|${today()}")
         s = bumpMonth(s) { it.copy(guests = it.guests + 1) }
         if (n in AsaHomeLifeExtras.GUEST_MILESTONES && s.gifts.none { it.kind == kind && it.milestone == n }) {
             s = s.copy(gifts = s.gifts + LifeGift(kind, n, AsaHomeLifeExtras.milestoneCoins(n)))
@@ -695,7 +736,7 @@ class AsaHomeLife(
     suspend fun pet(userId: String, kind: String): LifeResult = locked {
         if (kind !in AsaHomeLifeExtras.ALBUM_KINDS) return@locked LifeResult(accepted = false, reason = "unknown_guest")
         var s = state(userId)
-        s = s.copy(petCount = s.petCount + (kind to (s.petCount[kind] ?: 0) + 1))
+        s = s.copy(petCount = s.petCount + (kind to (s.petCount[kind] ?: 0) + 1), lastGuest = "$kind|${today()}")
         val (s1, r) = onEvent(userId, s, "guest")
         val (s2, r2) = onEvent(userId, s1, "pet_$kind")
         val before = state(userId).keepsakes.keys
@@ -714,7 +755,71 @@ class AsaHomeLife(
         val opened = g.copy(opened = true)
         s = s.copy(gifts = s.gifts.map { if (it === g) opened else it })
         save(userId, s)
-        LifeResult(coins = coins, gift = opened)
+        LifeResult(coins = coins, gift = opened, story = AsaHomeLifeRoundE.milestoneStory(kind, milestone))
+    }
+
+    /** Review round E memory: the last thing bought (shop purchase accepted by Kotlin). */
+    suspend fun notePurchase(userId: String, furnitureId: String, name: String): LifeResult = locked {
+        val s = state(userId)
+        var next = s.copy(lastPurchase = listOf(furnitureId, name.replace('|', ' ').take(40), today().toString()).joinToString("|"))
+        // Bought what we were saving for: the goal is reached and cleared.
+        if (s.saving.substringBefore('|') == furnitureId) next = next.copy(saving = "")
+        save(userId, next)
+        LifeResult()
+    }
+
+    /** Review round E: a cat visit waits today (the worker's honest "cat" copy). Same roll as [arrive]. */
+    private fun catWaiting(userId: String, s: LifeState, date: LocalDate): Boolean {
+        val d = date.toString()
+        if (s.away.any { it.kind == "cat" && it.date == d && !it.shown }) return true
+        if (s.nap.split('|').let { it.size >= 2 && it[0] == "cat" && it[1] == d }) return true
+        if ("cat" !in s.lastLures || s.awayDay["cat"] == d) return false
+        val raining = AsaHomeLifeExtras.weatherFor(d) == AsaHomeLifeExtras.RAIN
+        if (!AsaHomeLifeExtras.guestWeatherOk("cat", raining)) return false
+        return roll("away|$userId|cat|$d") < AsaHomeLifeExtras.AWAY_PCT
+    }
+
+    /** Review round E: today's arrival callback from what Kotlin remembers (null when nothing fits). */
+    fun callbackFor(userId: String, s: LifeState, date: LocalDate): Pair<String, String>? {
+        val facts = mutableSetOf<String>()
+        val yMood = s.mood[date.minus(DatePeriod(days = 1)).toString()].orEmpty()
+        when (yMood) {
+            "sad" -> facts += "mood_low"
+            "stressed" -> { facts += "mood_stressed"; facts += "mood_low" }
+            "tired" -> facts += "mood_tired"
+            "happy" -> facts += "mood_happy"
+            "ok" -> facts += "mood_ok"
+        }
+        val item = s.lastPurchase.split('|').getOrNull(1).orEmpty()
+        if (item.isNotEmpty()) facts += "item"
+        val gk = s.lastGuest.substringBefore('|')
+        val guest = s.guestNames[gk] ?: AsaHomeLifeExtras.guest(gk)?.let { GUEST_VI[gk] }.orEmpty()
+        if (guest.isNotEmpty()) facts += "guest"
+        val story = s.stories.entries.filter { it.value.doneDate.isNotEmpty() }.maxByOrNull { it.value.doneDate }
+            ?.let { e -> AsaHomeLifeContent.STORIES.firstOrNull { it.id == e.key }?.name }.orEmpty()
+        if (story.isNotEmpty()) facts += "story"
+        when {
+            s.daysAway >= 7 -> facts += "days_7"
+            s.daysAway >= 3 -> facts += "days_3"
+            s.daysAway == 2 -> facts += "days_2"
+            s.daysAway == 1 -> facts += "days_1"
+        }
+        val used = s.callbacks.values.map { it.substringBefore('|') }.toSet()
+        val fits = AsaHomeLifeRoundE.CALLBACKS.filter { facts.containsAll(it.needs) }
+        if (fits.isEmpty()) return null
+        // Feelings first (a low mood or a long absence), then a fresh memory over a repeated one.
+        val ranked = fits.sortedWith(compareBy({ if (it.needs.any { n -> n == "mood_low" || n == "mood_stressed" || n == "days_3" || n == "days_7" }) 0 else 1 }, { if (it.id in used) 1 else 0 }))
+        val top = ranked.takeWhile { a -> ranked.first().let { b -> (a.id in used) == (b.id in used) && a.needs.any { n -> n.startsWith("mood_l") || n.startsWith("mood_s") || n == "days_3" || n == "days_7" } == b.needs.any { n -> n.startsWith("mood_l") || n.startsWith("mood_s") || n == "days_3" || n == "days_7" } } }
+        val pick = top[seedOf("cb|$userId|$date").mod(top.size)]
+        val text = pick.text.replace("{mood}", AsaHomeLifeRoundE.MOOD_WORD[yMood].orEmpty()).replace("{item}", item)
+            .replace("{guest}", guest).replace("{story}", story).replace("{days}", s.daysAway.toString())
+        return pick.id to text.replaceFirstChar { it.uppercase() }
+    }
+
+    /** Review round E: today's 3 sit exchanges (not heard lately, seeded per day). */
+    fun talksFor(userId: String, s: LifeState, date: LocalDate): List<AsaHomeLifeRoundE.Talk> {
+        val fresh = AsaHomeLifeRoundE.TALKS.filter { it.id !in s.talkSeen }.ifEmpty { AsaHomeLifeRoundE.TALKS }
+        return fresh.shuffled(Random(seedOf("talk|$userId|$date|${s.talkSeen.size}"))).take(3)
     }
 
     /**
@@ -730,6 +835,13 @@ class AsaHomeLife(
         // Review r3: the first arrive of the day fixes today's tasks for what this room can do.
         // Review r4: Kotlin computes today's weather (same date hash as the engine) and filters on it.
         val raining = AsaHomeLifeExtras.weatherFor(d) == AsaHomeLifeExtras.RAIN
+        // Review round E memory: days since the previous visit, fixed at today's first arrive.
+        if (s.lastVisitDate != d) {
+            val prev = s.lastVisitDate.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val gap = prev?.let { (date.toEpochDays() - it.toEpochDays()).toInt().coerceAtLeast(0) } ?: 0
+            s = s.copy(lastVisitDate = d, daysAway = gap)
+        }
+        s = s.copy(lastLures = lures.sorted())
         if (caps != null && !s.taskSet.containsKey(d)) {
             val done = s.tasksDone[d] ?: emptyList()
             s = s.copy(taskSet = s.taskSet + (d to tasksFor(userId, date, caps, hour(), done, raining).map { it.id }))
@@ -774,6 +886,26 @@ class AsaHomeLife(
             if (slot.uppercase().let { "WORK" in it || "OFFICE" in it } && ids.size < 3) ids += AsaHomeLifeExtras.DID_WORK.id
             if (ids.isNotEmpty()) s = s.copy(returnCards = s.returnCards + (d to ids))
         }
+        // Review round E: one guaranteed live meeting a day. A lure in the room and a guest that just
+        // visited (this arrive) or can come now: it stays napping when the room opens.
+        if (lures.isNotEmpty() && s.nap.split('|').getOrNull(1) != d) {
+            val kind = awayKinds.firstOrNull() ?: lures.sorted().firstOrNull { k ->
+                AsaHomeLifeExtras.guestWeatherOk(k, raining) && AsaHomeLifeExtras.guestTimeOk(k, io.github.tavantuan24.asalife.asahome.bridge.AsaHomeAmbient.lighting(hour())) &&
+                    AsaHomeLifeExtras.guest(k)?.hasSprite != false
+            }
+            if (kind != null) {
+                if (kind !in awayKinds) {
+                    s = visitOnce(userId, s, kind)
+                    if (!s.guests.containsKey(kind)) s = s.copy(guests = s.guests + (kind to d))
+                }
+                s = s.copy(nap = "$kind|$d|${now + AsaHomeLifeRoundE.NAP_WINDOW_MS}", lastGuest = "$kind|$d")
+            }
+        }
+        if (!s.callbacks.containsKey(d)) {
+            callbackFor(userId, s, date)?.let { (id, text) ->
+                s = s.copy(callbacks = (s.callbacks.filterKeys { it >= date.minus(DatePeriod(days = 14)).toString() }) + (d to "$id|$text"))
+            }
+        }
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
@@ -803,6 +935,10 @@ class AsaHomeLife(
      * applies cleanly. Wallet grants are idempotent by ledger key, so a retry never pays twice.
      */
     suspend fun applyOnce(userId: String, op: String?, action: suspend () -> LifeResult): LifeResult = locked {
+        // Review round E (tech 1): while the store cannot be read nothing may run, or the action would
+        // live only in memory and be lost. The engine keeps the op and retries later.
+        load()
+        if (writesBlocked) return@locked LifeResult(accepted = false, reason = "storage")
         if (op.isNullOrBlank()) return@locked action()
         state(userId).ops.lastOrNull { it.id == op }?.let { cached -> resultFromJson(cached.result)?.let { return@locked it } }
         val before = file
@@ -817,7 +953,8 @@ class AsaHomeLife(
         }
         val s = state(userId)
         try {
-            save(userId, s.copy(ops = (s.ops + LifeOp(op, resultJson(r).toString())).takeLast(MAX_OPS)))
+            // Review round E: the write is not abandoned half way by a cancelled caller.
+            withContext(kotlinx.coroutines.NonCancellable) { save(userId, s.copy(ops = (s.ops + LifeOp(op, resultJson(r).toString())).takeLast(MAX_OPS))) }
             r
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -973,6 +1110,26 @@ class AsaHomeLife(
                 }
             })
             put("date", date.toString())
+            // review round E: memory, sit exchanges, names, the live meeting, the saving goal
+            s.callbacks[date.toString()]?.let { c -> put("callback", buildJsonObject { put("id", c.substringBefore('|')); put("text", c.substringAfter('|')) }) }
+            put("daysAway", s.daysAway)
+            s.mood[date.minus(DatePeriod(days = 1)).toString()]?.let { put("moodYesterday", it) }
+            put("talks", buildJsonArray {
+                talksFor(userId, s, date).forEach { tk ->
+                    add(buildJsonObject {
+                        put("id", tk.id); put("ask", tk.ask)
+                        put("replies", buildJsonArray { tk.replies.forEach { r -> add(buildJsonObject { put("text", r.text); put("answer", r.answer) }) } })
+                    })
+                }
+            })
+            put("guestNames", JsonObject(s.guestNames.mapValues { JsonPrimitive(it.value) }))
+            s.nap.split('|').takeIf { it.size == 3 && it[1] == date.toString() }?.let { n ->
+                put("napping", buildJsonObject { put("kind", n[0]); put("untilMs", n[2].toLongOrNull() ?: 0L) })
+            }
+            s.saving.split('|').takeIf { it.size == 3 }?.let { sv ->
+                put("saving", buildJsonObject { put("id", sv[0]); put("name", sv[1]); put("price", sv[2].toLongOrNull() ?: 0L) })
+            }
+            s.lastPurchase.split('|').takeIf { it.size == 3 }?.let { lp -> put("lastPurchase", buildJsonObject { put("id", lp[0]); put("name", lp[1]); put("date", lp[2]) }) }
             put("mood", JsonObject(s.mood.mapValues { JsonPrimitive(it.value) }))
             put("guests", JsonObject(s.guests.mapValues { JsonPrimitive(it.value) }))
             put("guestVisits", JsonObject(s.guestVisits.mapValues { JsonPrimitive(it.value) }))
@@ -1006,6 +1163,8 @@ class AsaHomeLife(
                 // Review r3: no 60 xu promise when this ISO week already paid; the story finished
                 // today stays readable until tomorrow; every finished story can be read again.
                 put("weekPaid", granted(questKey(userId, week)))
+                // review round E: the next story waits for the next ISO Monday (rereading stays open)
+                if (!storyOpen(s, date)) put("nextRelease", s.storyRelease)
                 s.stories.entries.firstOrNull { it.value.doneDate == date.toString() && it.key != story.id }?.let { put("finishedToday", it.key) }
                 put("finished", buildJsonArray {
                     AsaHomeLifeContent.STORIES.filter { f -> (s.stories[f.id]?.let { it.rewarded || it.doneDate.isNotEmpty() || it.cycle > 0 }) == true }.forEach { f ->
@@ -1036,6 +1195,7 @@ class AsaHomeLife(
             // review r2
             put("wish", buildJsonObject {
                 put("id", wish.id); put("name", wish.name); put("nameEn", wish.nameEn); put("action", wish.action)
+                put("reward", wish.reward); put("title", AsaHomeLifeRoundE.WISH_TITLE)
                 put("done", s.wishDone[date.toString()] == wish.id)
             })
             put("petCount", JsonObject(s.petCount.mapValues { JsonPrimitive(it.value) }))
@@ -1045,6 +1205,12 @@ class AsaHomeLife(
                         put("kind", l.kind); put("text", l.text); put("textEn", l.textEn)
                         put("visits", s.guestVisits[l.kind] ?: 0)
                         put("next", AsaHomeLifeExtras.GUEST_MILESTONES.firstOrNull { it > (s.guestVisits[l.kind] ?: 0) } ?: 0)
+                        s.guestNames[l.kind]?.let { put("name", it) }
+                        put("stories", buildJsonArray {
+                            AsaHomeLifeExtras.GUEST_MILESTONES.filter { m -> s.gifts.any { it.kind == l.kind && it.milestone == m && it.opened } }.forEach { m ->
+                                add(buildJsonObject { put("milestone", m); put("lines", buildJsonArray { AsaHomeLifeRoundE.milestoneStory(l.kind, m).forEach { add(JsonPrimitive(it)) } }) })
+                            }
+                        })
                     })
                 }
             })
@@ -1119,6 +1285,9 @@ class AsaHomeLife(
         fun roll(seed: String): Int = seedOf(seed).mod(100)
         fun taskKey(userId: String, date: String, id: String) = "asahome:daily_task:$userId:$id:$date"
         fun questKey(userId: String, isoWeek: String) = "asahome:weekly_story:$userId:$isoWeek"
+        /** Review round E: the same key as the C1 wishes (AsaHomeDailyRewards.Keys.wish). */
+        fun wishKey(userId: String, date: String, id: String) = "asahome:wish:$userId:$date:$id"
+        val GUEST_VI = mapOf("cat" to "bé mèo", "rabbit" to "bé thỏ", "bird" to "bạn chim", "puppy" to "bé cún", "hamster" to "bé chuột", "squirrel" to "bé sóc")
 
         private fun seedOf(s: String): Int {
             var h = 0x811C9DC5.toInt()
@@ -1148,6 +1317,8 @@ class AsaHomeLife(
             r.wish?.let { put("wish", it) }
             r.souvenir?.let { put("souvenir", it) }
             r.seasonPool?.let { put("seasonPool", it) }
+            if (r.story.isNotEmpty()) put("story", buildJsonArray { r.story.forEach { add(JsonPrimitive(it)) } })
+            r.talk?.let { put("talk", it) }
             if (r.replayed) put("replayed", true)
         }
 
@@ -1160,7 +1331,8 @@ class AsaHomeLife(
                 chapter = str("chapter")?.toIntOrNull(), coins = 0L, justTasks = set("justTasks"),
                 justKeepsakes = set("justKeepsakes"), justGoals = set("justGoals"), moment = str("moment"),
                 page = str("page"), line = str("line"), suggest = str("suggest"), replayed = true,
-                souvenir = str("souvenir"), wish = str("wish"),
+                souvenir = str("souvenir"), wish = str("wish"), talk = str("talk"),
+                story = (o["story"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
             )
         }.getOrNull()
     }

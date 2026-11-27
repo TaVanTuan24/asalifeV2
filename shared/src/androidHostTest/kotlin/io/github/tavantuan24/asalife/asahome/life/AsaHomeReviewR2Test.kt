@@ -62,28 +62,34 @@ class AsaHomeReviewR2Test {
 
     @Test
     fun story_perStory_weekend3_nextStartsAfterFinish_payOncePerWeek_week53() = runBlocking<Unit> {
+        // Review round E pacing: 1 chapter on weekdays, 2 on Saturday and Sunday; the next story opens
+        // on the next ISO Monday after a finish.
         val e = env()
         assertEquals("2026-W53", e.life.isoWeek(LocalDate(2026, 12, 31)))
         assertEquals("2026-W53", e.life.isoWeek(LocalDate(2027, 1, 3)))
         assertEquals("2027-W01", e.life.isoWeek(LocalDate(2027, 1, 4)))
-        assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 3)))   // Thursday
-        assertEquals(3, e.life.chaptersPerDay(LocalDate(2026, 12, 4)))   // Friday
-        assertEquals(3, e.life.chaptersPerDay(LocalDate(2026, 12, 6)))   // Sunday
-        fixture.epochMillis = monday + 4 * day + 9 * hour                // Friday
-        val before = e.balance()
+        assertEquals(1, e.life.chaptersPerDay(LocalDate(2026, 12, 3)))   // Thursday
+        assertEquals(1, e.life.chaptersPerDay(LocalDate(2026, 12, 4)))   // Friday
+        assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 5)))   // Saturday
+        assertEquals(2, e.life.chaptersPerDay(LocalDate(2026, 12, 6)))   // Sunday
+        assertEquals(LocalDate(2026, 12, 7), e.life.nextMonday(LocalDate(2026, 12, 5)))
+        assertEquals(LocalDate(2026, 12, 7), e.life.nextMonday(LocalDate(2026, 11, 30)))
+        fixture.epochMillis = monday + 9 * hour
         val first = e.life.snapshot(e.userId)["quest"]!!.jsonObject["story"]!!.jsonPrimitive.content
         val perDay = mutableListOf<Int>()
-        repeat(3) {
+        repeat(7) {
             perDay += readAll(e)
             fixture.epochMillis += day
         }
-        assertEquals(listOf(3, 3, 3), perDay, "Friday to Sunday: 3 chapters a day")
-        val q = e.life.snapshot(e.userId)["quest"]!!.jsonObject
-        assertTrue(q["story"]!!.jsonPrimitive.content != first, "the next story starts once the first is finished")
-        assertEquals(2, q["read"]!!.jsonPrimitive.int, "9 reads = 7 + 2 of the next story")
+        assertEquals(listOf(1, 1, 1, 1, 1, 2, 0), perDay, "weekdays 1, Saturday 2 finishes, Sunday waits for Monday")
         assertEquals(1, storyPays, "60 xu once")
+        val q = e.life.snapshot(e.userId)["quest"]!!.jsonObject
+        assertTrue(q["story"]!!.jsonPrimitive.content != first, "the next story is chosen once the first is finished")
+        assertEquals(0, q["read"]!!.jsonPrimitive.int)
+        assertEquals(1, readAll(e), "Monday: the next story opens")
         // finish the second story in the next ISO week: paid again (new week key)
-        repeat(5) { readAll(e); fixture.epochMillis += day }
+        fixture.epochMillis += day
+        repeat(6) { readAll(e); fixture.epochMillis += day }
         assertEquals(2, storyPays, "the second story, finished in a new ISO week, pays again")
         val q2 = e.life.snapshot(e.userId)["quest"]!!.jsonObject
         // review r3: eight stories now, so the third one starts (the cycle test lives in AsaHomeReviewR3Test)
@@ -92,13 +98,15 @@ class AsaHomeReviewR2Test {
     }
 
     @Test
-    fun story_twoFinishedInOneWeek_paysOnlyOnce() = runBlocking<Unit> {
+    fun story_onePerWeek_nextWaitsForMonday_rereadOpen() = runBlocking<Unit> {
         val e = env()
         fixture.epochMillis = monday + 9 * hour
-        val before = e.balance()
-        repeat(7) { readAll(e); fixture.epochMillis += day }   // Mon..Sun: 2*4 + 3*3 = 17 reads >= 14
-        assertEquals(2, e.life.snapshot(e.userId).let { s -> AsaHomeLifeContent.STORIES.count { it.keepsake in (s["keepsakes"]!!.jsonArray.filter { k -> k.jsonObject["date"] != null }.map { k -> k.jsonObject["id"]!!.jsonPrimitive.content }) } })
-        assertEquals(1, storyPays, "the weekly key pays once per ISO week")
+        repeat(6) { readAll(e); fixture.epochMillis += day }   // Mon..Sat: 5 + 2 = 7, finished Saturday
+        assertEquals(1, storyPays)
+        val q = e.life.snapshot(e.userId)["quest"]!!.jsonObject
+        assertEquals("2026-12-07", q["nextRelease"]!!.jsonPrimitive.content, "the snapshot says when the next story opens")
+        assertEquals(0, readAll(e), "Sunday: nothing new to read")
+        assertTrue(e.life.snapshot(e.userId).toString().contains(AsaHomeLifeContent.STORIES[0].id), "the finished story stays for rereading")
     }
 
     @Test

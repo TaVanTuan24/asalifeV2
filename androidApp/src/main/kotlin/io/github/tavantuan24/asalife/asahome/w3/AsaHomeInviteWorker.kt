@@ -69,8 +69,12 @@ class AsaHomeInviteWorker(context: Context, params: WorkerParameters) : Coroutin
         var sent = sentToday
         var last = facts.lastSentMs
         if (AsaHomeInvites.decide(facts) == AsaHomeInvites.Decision.SEND && !isStopped) {
-            // No live guest state outside the room, so never the cat line here (catVisiting = false).
-            val (title, body) = AsaHomeInvites.copyFor(local.date.toEpochDays().toLong(), sentToday, catVisiting = false)
+            // Review round E: honest copy. The cat line only when the room's own roll says a cat visits
+            // today, the story line only when a chapter is readable, weather from the room weather.
+            val (title, body) = AsaHomeInvites.copyFor(
+                local.date.toEpochDays().toLong(), sentToday, catVisiting = glance.catVisiting,
+                storyReady = glance.storyReady, raining = glance.raining, hour = local.hour,
+            )
             if (post(applicationContext, title, body)) {
                 sent = sentToday + 1
                 last = facts.nowMs

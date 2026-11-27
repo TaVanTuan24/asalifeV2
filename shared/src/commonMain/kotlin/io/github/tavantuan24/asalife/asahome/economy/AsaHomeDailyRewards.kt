@@ -87,8 +87,13 @@ class AsaHomeDailyRewards(
         return snapshot(userId, justTasks = if (talkNew) setOf(TASK_TALK) else emptySet())
     }
 
-    suspend fun onPlace(userId: String): AsaHomePresence {
-        life?.let { return snapshot(userId, justTasks = it.event(userId, TASK_PLACE).justTasks) }
+    /** Review round E: [category] (catalog FurnitureCategory name) also fires "place_<CATEGORY>" for the "Asa mong…" wishes. */
+    suspend fun onPlace(userId: String, category: String? = null): AsaHomePresence {
+        life?.let {
+            val r = it.event(userId, TASK_PLACE)
+            if (category != null) it.event(userId, "place_$category")
+            return snapshot(userId, justTasks = r.justTasks)
+        }
         val placeNew = claim(userId, Keys.task(userId, today(), TASK_PLACE), AsaHomePrices.TASK_PLACE, "task_place")
         return snapshot(userId, justTasks = if (placeNew) setOf(TASK_PLACE) else emptySet())
     }
@@ -352,6 +357,8 @@ class AsaHomeDailyRewards(
 
     /** Today's wishes; one the day now satisfies is fulfilled (GRANT, once per wish per day). */
     private suspend fun evaluateWishes(userId: String, date: String, talkedToday: Boolean): List<AsaHomeWish> {
+        // Review round E: with the life layer there is ONE wish list ("Asa mong…", AsaHomeLife); the C1 wishes retire.
+        if (life != null) return emptyList()
         val ctx = wishContext(userId, talkedToday)
         val slots = AsaHomeCompanion.wishSlots(AsaHomeCompanion.bondLevel(points(userId, ledger(userId)), earnedLevel(userId)).level)
         return AsaHomeCompanion.todaysWishIds(userId, date, slots).mapNotNull { id ->

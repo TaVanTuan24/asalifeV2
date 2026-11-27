@@ -67,25 +67,49 @@ object AsaHomeInvites {
         return maxOf(at, nowMs + MIN_RETRY_MS)
     }
 
-    /** (title, body) pairs. No em-dashes, no guilt. */
+    /**
+     * (title, body) pairs that claim nothing about the room. No em-dashes, no guilt.
+     * Review round E: no made-up events (the old "new leaf" line is gone); every fact a line states
+     * comes from real state, see [copyFor].
+     */
     val COPY_VI: List<Pair<String, String>> = listOf(
-        "Asa vừa pha trà xong" to "Ghé nhà uống một tách cùng Asa nha, lúc nào rảnh cũng được.",
-        "Nhà Asa có chút nắng đẹp" to "Asa đang ngồi bên cửa sổ, ghé chơi một chút nha.",
-        "Asa để dành một chương truyện" to "Chương mới của tuần này đang chờ bạn đọc cùng.",
-        "Cây trong nhà vừa ra lá mới" to "Asa muốn khoe với bạn nè, rảnh thì ghé nha.",
-        "Asa đang nghe nhạc nhẹ" to "Nhà Asa yên tĩnh lắm, ghé nghỉ một chút cũng vui.",
+        "Asa đang ở nhà" to "Ghé chơi một chút nha, Asa pha trà chờ bạn.",
+        "Nhà Asa yên tĩnh lắm" to "Ghé nghỉ một chút cũng vui, lúc nào rảnh cũng được.",
+        "Asa nhớ bạn rồi" to "Rảnh thì ghé nhà Asa một lát nha.",
     )
 
-    /** Only when a cat is actually in the room or on its way (never a made-up visitor). */
-    val CAT_COPY: Pair<String, String> = "Có bé mèo ghé chơi" to "Bé mèo đang nằm trên thảm nhà Asa đó. Ghé xem không?"
+    /** Tied to the room weather (AsaHomeLifeExtras.weatherFor, the same roll the room uses). */
+    val RAIN_COPY: Pair<String, String> = "Nhà Asa hôm nay mưa" to "Asa đang ngồi nghe mưa bên cửa sổ, ghé chơi nha."
+    val SUN_COPY: Pair<String, String> = "Nhà Asa hôm nay nắng đẹp" to "Asa mở cửa sổ đón nắng rồi, ghé chơi một chút nha."
+    val EVENING_COPY: Pair<String, String> = "Trời tối rồi" to "Asa bật đèn ấm trong nhà, ghé ngồi cùng một lát nha."
+
+    /** Only when a chapter can really be read now (AsaHomeLife.canReadChapter). */
+    val STORY_COPY: Pair<String, String> = "Asa để dành một chương truyện" to "Chương mới đang chờ bạn đọc cùng."
+
+    /** Only when a cat visit really waits (AsaHomeLife glance, same deterministic roll as the room). */
+    val CAT_COPY: Pair<String, String> = "Có bé mèo ghé chơi" to "Bé mèo đang ghé nhà Asa đó. Ghé xem không?"
 
     /**
-     * [catVisiting] must come from a real guest state. The background worker has none (guests only
-     * visit while the room is open), so it passes false and the cat line never shows there.
+     * Review round E: honest copy. [catVisiting] and [storyReady] come from AsaHomeLife.glance (the
+     * worker computes away visits with the room's roll), [raining] from the room weather.
      */
-    fun copyFor(dayIndex: Long, sentToday: Int, catVisiting: Boolean = false): Pair<String, String> {
+    fun copyFor(
+        dayIndex: Long, sentToday: Int, catVisiting: Boolean = false,
+        storyReady: Boolean = false, raining: Boolean? = null, hour: Int = 12,
+    ): Pair<String, String> {
         if (catVisiting) return CAT_COPY
-        val i = ((dayIndex * 2 + sentToday) % COPY_VI.size).toInt().let { if (it < 0) it + COPY_VI.size else it }
-        return COPY_VI[i]
+        if (storyReady && sentToday == 0) return STORY_COPY
+        val pool = buildList {
+            addAll(COPY_VI)
+            when {
+                hour >= 17 -> add(EVENING_COPY)
+                raining == true -> add(RAIN_COPY)
+                raining == false -> add(SUN_COPY)
+            }
+            if (raining == true && hour >= 17) add(RAIN_COPY)
+            if (storyReady) add(STORY_COPY)
+        }
+        val i = ((dayIndex * 2 + sentToday) % pool.size).toInt().let { if (it < 0) it + pool.size else it }
+        return pool[i]
     }
 }
