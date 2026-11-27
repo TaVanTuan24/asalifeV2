@@ -22,6 +22,20 @@ internal object BridgeOutbox {
         }
         return true
     }
+
+    enum class Sent { OK, DROP, STOP }
+
+    /** Review r4: like [flush], but a DROP removes the head (a poison message) and keeps going. */
+    fun <T : Any> flushOrDrop(outbox: ArrayDeque<String>, host: () -> T?, send: (T, String) -> Sent): Boolean {
+        while (outbox.isNotEmpty()) {
+            val target = host() ?: return false
+            when (send(target, outbox.first())) {
+                Sent.OK, Sent.DROP -> outbox.removeFirst()
+                Sent.STOP -> return false
+            }
+        }
+        return true
+    }
 }
 
 internal object BridgeBackoff {

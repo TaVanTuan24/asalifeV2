@@ -117,4 +117,42 @@ class EngineHostLinkTest {
         assertTrue(logs.all { "scene.load" in it }, "every drop names its type: $logs")
         assertFalse(logs.isEmpty())
     }
+    @Test
+    fun poisonMessage_nonDeadRemoteException_dropsHead_counts_asksResync_keepsHost() {
+        var poisons = 0
+        val logs = mutableListOf<String>()
+        val link = EngineHostLink(
+            replies = Messenger(Handler(Looper.getMainLooper())),
+            maxQueued = 8,
+            rebind = { true },
+            postDelayed = { _, _ -> },
+            onReconnected = {},
+            onPoison = { poisons++ },
+            log = { logs += it },
+        )
+        listOf("a", "bad", "c").forEach(link::deliver)
+        lateinit var fb: FlakyBinder
+        fb = FlakyBinder(okCalls = 2) { fb.okCalls = 100; RemoteException("TransactionTooLarge") }   // register + a, then "bad" refused
+        link.connected(Messenger(fb))
+        assertEquals(listOf("a", "c"), fb.got, "the poison head is dropped and the rest still goes out")
+        assertEquals(1, link.poisoned)
+        assertEquals(1, poisons, "the engine is asked to resync once")
+        assertTrue(link.host != null, "a refused message is not a dead engine")
+        assertTrue(link.outbox.isEmpty())
+        fb.okCalls = 0
+        link.deliver("d")                       // live send refused the same way
+        assertEquals(2, link.poisoned)
+        assertTrue(link.host != null)
+        assertTrue(link.outbox.isEmpty(), "never stuck behind a message that can never be delivered")
+        assertTrue(logs.any { "dropped" in it })
+    }
+
+    @Test
+    fun hostSend_limitIs200kChars() {
+        assertEquals(200_000, HostSend.MAX_ENVELOPE_BYTES)
+        val ok = BridgeEnvelope("h3", "scene.load", JsonObject(mapOf("pad" to kotlinx.serialization.json.JsonPrimitive("x".repeat(150_000)))))
+        assertEquals(HostSend.Outcome.SENT, HostSend.send(Messenger(FlakyBinder(1)), ok) {})
+        val over = BridgeEnvelope("h4", "scene.load", JsonObject(mapOf("pad" to kotlinx.serialization.json.JsonPrimitive("\u00e2".repeat(201_000)))))
+        assertEquals(HostSend.Outcome.TOO_LARGE, HostSend.send(Messenger(FlakyBinder(1)), over) {})
+    }
 }

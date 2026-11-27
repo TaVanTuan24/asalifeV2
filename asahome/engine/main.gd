@@ -10,7 +10,7 @@ signal asa_command(payload: Dictionary)
 signal lifecycle_changed(state: String)
 
 const HANDLED := ["host.hello", "host.ping", "host.presence", "scene.load", "scene.patch", "request.result",
-	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update", "photo.result"]
+	"edit.mode", "asa.command", "app.lifecycle", "camera.set", "shop.result", "host.reconnected", "life.update", "photo.result", "engine.error"]
 ## Wave 1 perf: 30 fps while nothing moves, 60 fps for a moment after a touch, while Asa walks
 ## or the camera eases; plus Godot's low-processor mode (no redraw when nothing changed).
 const FPS_IDLE := 30
@@ -287,13 +287,98 @@ func _ready() -> void:
 		room_hud.on_flag_changed = func(k: String, v: bool): home_life.set_local("flags", k, "true" if v else "false")
 	entry_mark("asa")
 	client.message.connect(handle_message)
-	var on_android := client.attach_platform()
+	_on_android = client.attach_platform()
+	send_engine_ready()
+	entry_mark("engine_ready_sent")
+
+# ---------------------------------------------------------------- review r4: handshake retry
+
+const READY_RETRY_S := 3.0
+const READY_RETRY_MAX_S := 8.0
+const READY_ERROR_S := 20.0
+var _on_android := false
+var handshake_done := false        # scene.load arrived
+var hello_received := false
+var ready_sent := 0
+var _ready_wait := READY_RETRY_S
+var _handshake_t := 0.0
+var handshake_card: PanelContainer = null
+
+func send_engine_ready() -> void:
+	ready_sent += 1
 	client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_READY, {
 		"engine": "godot",
 		"engineVersion": Engine.get_version_info()["string"],
-		"platformBridge": on_android,
+		"platformBridge": _on_android,
+		"attempt": ready_sent,
 	}))
-	entry_mark("engine_ready_sent")
+
+## engine.ready again every 3 s (x1.5 backoff, at most 8 s) until scene.load comes; after ~20 s
+## a card says so, with "Thử lại".
+func tick_handshake(delta: float) -> void:
+	if handshake_done:
+		return
+	_handshake_t += delta
+	_ready_wait -= delta
+	if _ready_wait <= 0.0:
+		send_engine_ready()
+		_ready_wait = minf(READY_RETRY_S * pow(1.5, float(ready_sent - 1)), READY_RETRY_MAX_S)
+	if _handshake_t >= READY_ERROR_S and (handshake_card == null or not handshake_card.visible):
+		show_handshake_card()
+
+func show_handshake_card() -> void:
+	var vi := not str(hello.get("locale", "vi")).begins_with("en")
+	if handshake_card == null:
+		var layer := CanvasLayer.new()
+		layer.name = "HandshakeLayer"
+		layer.layer = 90
+		add_child(layer)
+		handshake_card = PanelContainer.new()
+		handshake_card.name = "HandshakeCard"
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 0.98, 0.95)
+		sb.set_corner_radius_all(18)
+		for side in ["left", "right", "top", "bottom"]:
+			sb.set("content_margin_" + side, 20)
+		handshake_card.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 12)
+		var l := Label.new()
+		l.name = "Msg"
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", ScreenLayout.type(17))
+		l.add_theme_color_override("font_color", Color(0.3, 0.22, 0.28))
+		v.add_child(l)
+		var b := Button.new()
+		b.name = "Retry"
+		b.custom_minimum_size = Vector2(ScreenLayout.touch(160.0), ScreenLayout.touch(48.0))
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
+		b.pressed.connect(retry_handshake)
+		v.add_child(b)
+		handshake_card.add_child(v)
+		layer.add_child(handshake_card)
+	(handshake_card.find_child("Msg", true, false) as Label).text = "Chưa kết nối được với ứng dụng." if vi else "Couldn't reach the app."
+	(handshake_card.find_child("Retry", true, false) as Button).text = "Thử lại" if vi else "Try again"
+	handshake_card.visible = true
+	handshake_card.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	handshake_card.position = ((vs - handshake_card.get_combined_minimum_size()) * 0.5).floor()
+
+func retry_handshake() -> void:
+	if handshake_card != null:
+		handshake_card.visible = false
+	_handshake_t = 0.0
+	_ready_wait = READY_RETRY_S
+	if hello_received and not handshake_done:
+		client.send(BridgeProtocol.make("request.resync", {"reason": "handshake", "hello": true}))
+	else:
+		send_engine_ready()
+
+func _handshake_finished() -> void:
+	handshake_done = true
+	if handshake_card != null:
+		handshake_card.visible = false
 
 ## Entry point for every decoded host envelope (also used directly by tests).
 func handle_message(env: Dictionary) -> void:
@@ -314,11 +399,12 @@ func handle_message(env: Dictionary) -> void:
 			# wave 1 IPC: the main-process host came back (service restarted / rebound). Ask
 			# for a full snapshot so nothing sent while it was gone is lost.
 			resyncs_on_reconnect += 1
-			client.send(BridgeProtocol.make("request.resync", {"reason": "reconnected", "dropped": int(p.get("dropped", 0))}))
+			client.send(BridgeProtocol.make("request.resync", {"reason": "reconnected", "dropped": int(p.get("dropped", 0)), "hello": hello_received}))
 			if home_life != null:
 				home_life.resend_pending()   # review r2: same op ids, Kotlin replays instead of doing twice
 		"host.hello":
 			entry_mark("hello_received")
+			hello_received = true
 			hello = p
 			HomeClock.set_from_host(p)
 			if home_life != null and p.has("life"):
@@ -359,6 +445,7 @@ func handle_message(env: Dictionary) -> void:
 			_take_coins(p)
 			host_hello.emit(p)
 		"scene.load":
+			_handshake_finished()
 			_on_scene_load(env)
 		"scene.patch":
 			_on_scene_patch(p)
@@ -382,6 +469,10 @@ func handle_message(env: Dictionary) -> void:
 		"photo.result":
 			if photo_mode != null:
 				photo_mode.on_result(p)
+		"engine.error":
+			# review r4: the host could not answer engine.ready (failed twice): show the retry card now
+			if str(p.get("code", "")) == "host_ready_failed" and not handshake_done:
+				show_handshake_card()
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
@@ -789,6 +880,7 @@ func _tick_fps_cap(delta: float) -> void:
 		Engine.max_fps = fps_cap
 
 func _process(delta: float) -> void:
+	tick_handshake(delta)
 	if paused:
 		return
 	_tick_fps_cap(delta)
@@ -817,8 +909,15 @@ func perf_snapshot() -> Dictionary:
 	var arr := _frame_ms.slice(0, n)
 	arr.sort()
 	var p95 := arr[int(n * 0.95)] if n > 0 else 0.0
-	return {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
-		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)}
+	var out := {"fps": _last_fps, "frameMsP95": snappedf(p95, 0.01),
+		"memMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
+		# review r4: GPU texture memory and loaded Asa strips (always-on LRU cap)
+		"texMemMb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1)}
+	var ctl = asa_controller() if has_method("asa_controller") else null
+	if ctl != null and ctl.asa != null and ctl.asa.sprites != null:
+		out["strips"] = ctl.asa.sprites.loaded_count()
+		out["stripDrops"] = ctl.asa.sprites.lru_drops
+	return out
 
 
 func _camera_for_edit(on: bool) -> void:

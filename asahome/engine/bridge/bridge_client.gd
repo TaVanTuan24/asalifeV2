@@ -31,8 +31,17 @@ func attach_platform() -> bool:
 		return true
 	return false
 
+## Review r4: the transport is UTF-16 over Binder; anything over ~200 K chars could block the
+## outbox (TransactionTooLarge), so it is dropped here and counted instead.
+const MAX_SEND_CHARS := 200000
+var dropped_large := 0
+
 func send(env: Dictionary) -> void:
 	var text := BridgeProtocol.encode(env)
+	if text.length() > MAX_SEND_CHARS:
+		dropped_large += 1
+		push_warning("ASAHOME dropped a %d-char %s (> %d), #%d" % [text.length(), str(env.get("type", "")), MAX_SEND_CHARS, dropped_large])
+		return
 	sent.append(text)
 	sent_total += 1
 	if sent.size() > SENT_KEEP:

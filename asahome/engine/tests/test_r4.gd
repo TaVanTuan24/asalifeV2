@@ -21,6 +21,14 @@ func _last(main, action: String) -> Dictionary:
 	var a := _sent_actions(main).filter(func(x): return str(x.get("action", "")) == action)
 	return a[-1] if not a.is_empty() else {}
 
+func _count_type(main, type: String) -> int:
+	var n := 0
+	for x in main.client.sent:
+		var d = JSON.parse_string(x)
+		if typeof(d) == TYPE_DICTIONARY and str(d.get("type", "")) == type:
+			n += 1
+	return n
+
 func _count(main, action: String) -> int:
 	return _sent_actions(main).filter(func(x): return str(x.get("action", "")) == action).size()
 
@@ -288,6 +296,62 @@ func run(t) -> void:
 		"seasonPools": [{"id": "sp_tea", "lines": ["Asa pha sẵn trà rồi, ngồi xuống đi nè."], "linesEn": ["The tea is ready, come sit."]}]}))
 	t.check(r2.on_souvenir({"souvenir": "sv_cat_yarn"}), "souvenir: a special visit shows its souvenir")
 	t.check(ctl.season_line() == "Asa pha sẵn trà rồi, ngồi xuống đi nè.", "season: an unlocked pool is really used")
+
+	# ------------------------------------------------ TECH 1: handshake retry
+	t.check(main.handshake_done, "handshake: scene.load ends the engine.ready retries")
+	main.handshake_done = false
+	main._handshake_t = 0.0
+	main._ready_wait = main.READY_RETRY_S
+	var r0: int = main.ready_sent
+	main.tick_handshake(3.1)
+	t.check(main.ready_sent == r0 + 1, "handshake: engine.ready again after 3 s")
+	main.tick_handshake(4.6)
+	t.check(main.ready_sent == r0 + 2, "handshake: then with backoff (4.5 s)")
+	for i in 14:
+		main.tick_handshake(1.0)
+	t.check(main.handshake_card != null and main.handshake_card.visible, "handshake: an error card with retry after ~20 s")
+	var rs0 := _count_type(main, "request.resync")
+	(main.handshake_card.find_child("Retry", true, false) as Button).pressed.emit()
+	t.check(not main.handshake_card.visible and _count_type(main, "request.resync") == rs0 + 1, "handshake: 'Thử lại' asks again (hello came, so a resync)")
+	main.handle_message({"type": "engine.error", "id": "x", "payload": {"code": "host_ready_failed"}})
+	t.check(main.handshake_card.visible, "handshake: the host's engine.error shows the card at once")
+	_push("scene.load", p)
+	await t.process_frame
+	t.check(main.handshake_done and not main.handshake_card.visible, "handshake: scene.load hides the card")
+
+	# ------------------------------------------------ TECH 2: op ids
+	var hl = main.home_life
+	hl.pending_ops.clear()
+	hl.set_shelf(["cat_bell"])
+	hl.open_memory("2026-10")
+	hl.event("water")
+	hl.set_invites(false)
+	hl.set_local("photos", "ph1", "2026-11-27|window")
+	hl.set_local("flags", "x", "true")
+	for act in ["SHELF_SET", "MEMORY_OPEN", "LIFE_EVENT", "INVITES_SET"]:
+		t.check(str(_last(main, act).get("op", "")) != "", "op id: %s carries an op" % act)
+	var locals := _sent_actions(main).filter(func(x): return str(x.get("action", "")) == "LOCAL_SET")
+	t.check(str(locals[-2].get("op", "")) != "" and not locals[-1].has("op"), "op id: photo-index LOCAL_SET has an op, a flag does not")
+	t.check(hl.pending_ops.size() == 5, "op id: all five wait for their answer (%d)" % hl.pending_ops.size())
+	hl.pending_ops.clear()
+
+	# ------------------------------------------------ TECH 3: oversized messages
+	var d0: int = main.client.dropped_large
+	var n0: int = main.client.sent.size()
+	main.client.send(BridgeProtocol.make("event.perf", {"pad": "x".repeat(BridgeClient.MAX_SEND_CHARS + 10)}))
+	t.check(main.client.dropped_large == d0 + 1 and main.client.sent.size() == n0, "outbox: a message over 200 K chars is dropped and counted")
+
+	# ------------------------------------------------ TECH 4: texture LRU + perf
+	var sp: AsaSpriteSet = ctl.asa.sprites
+	t.check(AsaSpriteSet.MAX_LOADED == 12, "LRU: always-on cap of 12 strips")
+	sp.max_loaded = 3
+	var cur := AsaSpriteSet.outfit_key(str(ctl.asa.outfit))
+	for k in (sp.outfits.get(cur, {}) as Dictionary).keys():
+		sp.ensure(sp.outfits[cur][k])
+	t.check(sp.loaded_count() <= 3 and sp.lru_drops > 0, "LRU: loading many strips keeps at most the cap (%d loaded, %d dropped)" % [sp.loaded_count(), sp.lru_drops])
+	sp.max_loaded = AsaSpriteSet.MAX_LOADED
+	var perf: Dictionary = main.perf_snapshot()
+	t.check(perf.has("texMemMb") and perf.has("strips"), "perf: event.perf logs texture memory and loaded strips")
 
 	main.queue_free()
 	await t.process_frame

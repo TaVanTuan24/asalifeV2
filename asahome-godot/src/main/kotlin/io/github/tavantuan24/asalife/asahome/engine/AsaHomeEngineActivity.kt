@@ -55,6 +55,8 @@ class AsaHomeEngineActivity : GodotActivity() {
             postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped))))
         },
         log = { Log.w(AsaHomeHostService.TAG, it) },
+        // Review r4: a refused (poison) message was dropped: the engine asks for a full resync.
+        onPoison = { postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(1), "reason" to JsonPrimitive("poison")))) },
     )
 
     private val connection: ServiceConnection = object : ServiceConnection {

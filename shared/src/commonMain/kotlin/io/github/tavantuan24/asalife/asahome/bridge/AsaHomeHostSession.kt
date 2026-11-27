@@ -113,13 +113,39 @@ class AsaHomeHostSession(
     private var trayActive = false
     private var lastAsa: Triple<String?, Pair<Int, Int>?, String?>? = null
 
+    /** Review r4: true once a host.hello went out in this session (request.resync adds one otherwise). */
+    var helloSent = false
+        private set
+
     suspend fun onEngineMessage(type: String, id: String, payload: JsonObject): List<HostMessage> = try {
         handle(type, id, payload)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
         log("host error on $type: ${error.message ?: error::class.simpleName}")
-        emptyList()
+        if (type == "engine.ready") readyFailed(id, error) else emptyList()
+    }
+
+    /**
+     * Review r4: a failing engine.ready must not leave the engine waiting forever: retry once, and
+     * if that fails too reply with engine.error so the engine shows its retry card at once.
+     */
+    private suspend fun readyFailed(id: String, first: Exception): List<HostMessage> = try {
+        handle("engine.ready", id, JsonObject(emptyMap()))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        log("engine.ready failed twice: ${error.message ?: error::class.simpleName}")
+        listOf(
+            HostMessage(
+                "engine.error",
+                buildJsonObject {
+                    put("code", "host_ready_failed")
+                    put("detail", (first.message ?: first::class.simpleName ?: "").take(120))
+                },
+                id,
+            ),
+        )
     }
 
     private suspend fun handle(type: String, id: String, payload: JsonObject): List<HostMessage> = when (type) {
@@ -147,7 +173,11 @@ class AsaHomeHostSession(
         "request.place", "request.move", "request.remove" -> layoutRequest(type, payload)
         "request.resync" -> {
             log("resync: ${payload.str("reason")}")
-            listOfNotNull(sceneLoad())
+            // Review r4: an engine that never got host.hello (lost while the host was down) gets it now.
+            // The engine says whether it has one ("hello"); without the flag, whether this session sent one.
+            val flag = payload["hello"]?.toString()?.trim('"')
+            val needHello = if (flag != null) flag == "false" else !helloSent
+            (if (needHello) listOf(hello()) else emptyList()) + listOfNotNull(sceneLoad())
         }
         "event.ui" -> when (val action = payload.str("action")) {
             "OPEN_INVENTORY" -> {
@@ -218,18 +248,19 @@ class AsaHomeHostSession(
                 life.openGift(uid, payload.str("kind").orEmpty(), payload.str("milestone")?.toIntOrNull() ?: -1)
             }
             "AWAY_SEEN" -> withLife { life, uid -> life.awaySeen(uid) }
-            "LOCAL_SET" -> withLife { life, uid ->
+            // Review r4: op ids on LOCAL_SET (photo index), SHELF_SET, MEMORY_OPEN, LIFE_EVENT, INVITES_SET.
+            "LOCAL_SET" -> withLife(payload.str("op")) { life, uid ->
                 life.localSet(uid, payload.str("section").orEmpty(), payload.str("key").orEmpty(), payload.str("value").orEmpty())
             }
-            "SHELF_SET" -> withLife { life, uid ->
+            "SHELF_SET" -> withLife(payload.str("op")) { life, uid ->
                 val ids = (payload["ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
                 life.setShelf(uid, ids)
             }
-            "MEMORY_OPEN" -> withLife { life, uid -> life.openMemory(uid, payload.str("month").orEmpty()) }
+            "MEMORY_OPEN" -> withLife(payload.str("op")) { life, uid -> life.openMemory(uid, payload.str("month").orEmpty()) }
             // Small in-room moments that count for today's tasks (whitelist; nothing else is accepted).
             "LIFE_EVENT" -> {
                 val ev = payload.str("event").orEmpty()
-                if (ev in LIFE_EVENTS) withLife { life, uid -> life.event(uid, ev) } else emptyList()
+                if (ev in LIFE_EVENTS) withLife(payload.str("op")) { life, uid -> life.event(uid, ev) } else emptyList()
             }
             "PHOTO_SAVE", "PHOTO_SHARE" -> {
                 val path = payload.str("path").orEmpty()
@@ -247,7 +278,7 @@ class AsaHomeHostSession(
             }
             "INVITES_SET" -> {
                 val on = payload["on"]?.toString()?.trim('"') == "true"
-                val out = withLife { life, uid -> life.localSet(uid, "flags", "invites", if (on) "true" else "false") }
+                val out = withLife(payload.str("op")) { life, uid -> life.localSet(uid, "flags", "invites", if (on) "true" else "false") }
                 onInvites(on)
                 out
             }
@@ -329,7 +360,9 @@ class AsaHomeHostSession(
 
     // ------------------------------------------------------------------ outgoing builders
 
-    suspend fun hello(replyTo: String? = null): HostMessage = HostMessage(
+    suspend fun hello(replyTo: String? = null): HostMessage = helloMessage(replyTo).also { helloSent = true }
+
+    private suspend fun helloMessage(replyTo: String? = null): HostMessage = HostMessage(
         "host.hello",
         buildJsonObject {
             put("protocol", PROTOCOL_VERSION)

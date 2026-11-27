@@ -13,7 +13,10 @@ const LOCAL_COOLDOWN_S := 60.0     # offline previews only (no host): a short lo
 ## Review r2: actions that change coins / progress carry an operation id. If the host does not
 ## answer in time the same message (same op) is sent again; Kotlin replays its stored answer, so a
 ## retry never pays twice. While waiting, the HUD shows "Đang kết nối lại…".
-const OP_ACTIONS := ["CARE", "STORY_READ", "GUEST_PET", "GUEST_GIFT_OPEN"]
+const OP_ACTIONS := ["CARE", "STORY_READ", "GUEST_PET", "GUEST_GIFT_OPEN", "LIFE_EVENT", "SHELF_SET", "MEMORY_OPEN", "INVITES_SET"]
+## Review r4: LOCAL_SET carries an op id for the photo index (set_local photos); other sections are
+## plain overwrites and stay op-less.
+const OP_LOCAL_SECTIONS := ["photos"]
 const OP_TIMEOUT_S := 4.0
 ## Review r3: the wait doubles per try (4 s, 8 s, 16 s = 28 s in all), in step with the engine
 ## process's rebind backoff (0.5 s doubling, capped at 30 s), so a slow rebind is not given up on.
@@ -48,7 +51,8 @@ func _process(delta: float) -> void:
 func _send(action: String, payload: Dictionary) -> void:
 	var p := payload.duplicate()
 	p["action"] = action
-	if action in OP_ACTIONS and from_host and not p.has("op"):
+	var with_op: bool = action in OP_ACTIONS or (action == "LOCAL_SET" and str(p.get("section", "")) in OP_LOCAL_SECTIONS)
+	if with_op and from_host and not p.has("op"):
 		p["op"] = main.uuid_v4() if main != null and main.has_method("uuid_v4") else str(Time.get_ticks_usec())
 		pending_ops[p["op"]] = {"payload": p, "t": 0.0, "tries": 1}
 	sent.append([action, p])

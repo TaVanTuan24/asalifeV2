@@ -98,17 +98,49 @@ static func _exists(path: String) -> bool:
 var _use_seq := 0
 var _used := {}   # review r3: strip path -> last use (LRU for LOW_MEMORY); kept outside the clip dicts
 
+## Review r4: an always-on LRU cap on loaded strips (not only on LOW_MEMORY).
+const MAX_LOADED := 12
+var max_loaded := MAX_LOADED
+var _loaded := {}     # strip path -> clip dict holding a texture
+var lru_drops := 0
+
 func ensure(c: Dictionary) -> Dictionary:
 	if c.is_empty():
 		return c
 	_use_seq += 1
-	_used[str(c.get("path", ""))] = _use_seq
+	var path := str(c.get("path", ""))
+	_used[path] = _use_seq
 	if c.get("texture") != null:
+		_loaded[path] = c
 		return c
-	var tex := _load_texture(str(c.get("path", "")))
+	var tex := _load_texture(path)
 	c["texture"] = tex
 	loads += 1
+	if tex != null:
+		_loaded[path] = c
+		_trim_lru(path)
 	return c
+
+## Drops the least recently drawn strips beyond [max_loaded] (never [keep]).
+func _trim_lru(keep: String) -> void:
+	for p in _loaded.keys():
+		if (_loaded[p] as Dictionary).get("texture") == null:
+			_loaded.erase(p)
+	while _loaded.size() > max_loaded:
+		var oldest := ""
+		var seq := 1 << 62
+		for p in _loaded:
+			if p == keep:
+				continue
+			var u := int(_used.get(p, 0))
+			if u < seq:
+				seq = u
+				oldest = p
+		if oldest == "":
+			return
+		(_loaded[oldest] as Dictionary)["texture"] = null
+		_loaded.erase(oldest)
+		lru_drops += 1
 
 func loaded_count() -> int:
 	var n := 0

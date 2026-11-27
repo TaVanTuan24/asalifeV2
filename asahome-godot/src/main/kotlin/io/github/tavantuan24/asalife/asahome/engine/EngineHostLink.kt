@@ -21,6 +21,8 @@ internal class EngineHostLink(
     private val postDelayed: (Long, () -> Unit) -> Unit,
     private val onReconnected: (dropped: Int) -> Unit,
     private val log: (String) -> Unit = {},
+    /** Review r4: a message the host could not take (not a dead host) was dropped: ask for a resync. */
+    private val onPoison: () -> Unit = {},
 ) {
     var host: Messenger? = null
         private set
@@ -36,6 +38,9 @@ internal class EngineHostLink(
     var destroyed = false
         private set
     var rebinds = 0
+        private set
+    /** Review r4: messages dropped because the host refused them (e.g. TransactionTooLarge). */
+    var poisoned = 0
         private set
 
     fun connected(messenger: Messenger) {
@@ -80,21 +85,36 @@ internal class EngineHostLink(
         val target = host ?: return
         try {
             target.send(BridgeIpc.envelope(json))
-        } catch (e: RemoteException) {
+        } catch (e: DeadObjectException) {
             BridgeOutbox.requeueFront(outbox, json, maxQueued)
             failed(e)
+        } catch (e: RemoteException) {
+            poison(e)
         }
     }
 
-    /** Returns true when the outbox was emptied. */
-    fun flush(): Boolean = BridgeOutbox.flush(outbox, { host }) { target, json ->
+    /**
+     * Returns true when the outbox was emptied. Review r4: only DeadObjectException means the host
+     * is gone (keep the head, rebind); any other RemoteException (TransactionTooLarge included)
+     * drops that one message, counts it, asks for a resync and goes on with the rest.
+     */
+    fun flush(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
         try {
             target.send(BridgeIpc.envelope(json))
-            true
-        } catch (e: RemoteException) {
+            BridgeOutbox.Sent.OK
+        } catch (e: DeadObjectException) {
             failed(e)
-            false
+            BridgeOutbox.Sent.STOP
+        } catch (e: RemoteException) {
+            poison(e)
+            BridgeOutbox.Sent.DROP
         }
+    }
+
+    private fun poison(e: RemoteException) {
+        poisoned++
+        log("host refused a message (${e.javaClass.simpleName}), dropped it (#$poisoned), resync asked")
+        runCatching { onPoison() }
     }
 
     fun destroy() {

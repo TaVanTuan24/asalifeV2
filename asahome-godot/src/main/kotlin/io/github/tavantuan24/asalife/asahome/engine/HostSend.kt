@@ -11,8 +11,10 @@ internal object HostSend {
     /**
      * Binder transactions share a 1 MB buffer per process; a scene.load must stay well below it.
      * Bigger envelopes are dropped (and logged) instead of failing the whole transaction.
+     * Review r4: the Bundle carries the JSON as a UTF-16 String (2 bytes per char), so the limit is
+     * in chars: 200 K chars is about 400 KB on the wire.
      */
-    const val MAX_ENVELOPE_BYTES = 512 * 1024
+    const val MAX_ENVELOPE_BYTES = 200_000
 
     fun send(target: Messenger?, envelope: BridgeEnvelope, log: (String) -> Unit): Outcome {
         if (target == null) {
@@ -20,9 +22,9 @@ internal object HostSend {
             return Outcome.NO_ENGINE
         }
         val json = envelope.encode()
-        val bytes = json.encodeToByteArray().size
-        if (bytes > MAX_ENVELOPE_BYTES) {
-            log("envelope too large ($bytes B > $MAX_ENVELOPE_BYTES B), dropped ${envelope.type}")
+        val chars = json.length
+        if (chars > MAX_ENVELOPE_BYTES) {
+            log("envelope too large ($chars chars > $MAX_ENVELOPE_BYTES), dropped ${envelope.type}")
             return Outcome.TOO_LARGE
         }
         return try {
