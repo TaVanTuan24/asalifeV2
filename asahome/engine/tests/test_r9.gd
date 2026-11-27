@@ -535,7 +535,10 @@ func _art(t, main) -> void:
 	# guest props: painted, shadow first, ~0.7
 	for k in TreatProp.KINDS:
 		var tp := TreatProp.make(k, 22.0)
-		t.check(tp.uses_sprite(), "art props: %s is painted" % k)
+		if k in TreatProp.ART_PENDING:   # round K addendum 3: code drawing until the art lands
+			t.check(not tp.uses_sprite(), "art props: %s waits for its art (code drawing)" % k)
+		else:
+			t.check(tp.uses_sprite(), "art props: %s is painted" % k)
 		tp.free()
 	var tp2 := TreatProp.make("seed", 22.0)
 	t.check(is_equal_approx(tp2.sprite_scale(), 0.7) and tp2.local_rect().size.x < 36.0, "art props: drawn at 0.7 (%.0f px box)" % tp2.local_rect().size.x)

@@ -5,7 +5,10 @@
 class_name TreatProp
 extends Node2D
 
-const KINDS := ["fish", "carrot", "millet", "bone", "seed", "acorn", "ball"]
+const KINDS := ["fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "shrimp", "chicken"]
+## Round K addendum 3: the species menus (mirror of Kotlin AsaHomeLifeRoundH.MENU; every kind must
+## round-trip through make(), test_r11 + AsaHomeTreatKindsParityTest keep the two in step).
+const SPECIES_MENU := {"cat": ["fish", "shrimp", "chicken"], "rabbit": ["carrot", "seed", "millet"], "bird": ["millet", "seed", "acorn"], "puppy": ["bone", "carrot", "fish"], "hamster": ["seed", "carrot", "acorn"], "squirrel": ["acorn", "seed", "carrot"]}
 var kind := "fish"
 var size_px := 22.0
 var shadow := true
@@ -13,7 +16,11 @@ var shadow := true
 ## Round I art (approved): painted floor props (48x48, anchor [24,42] = the floor point), each
 ## with its own soft shadow layer drawn first. Drawn at ~0.7 so they sit beside the guest's feet.
 const SPRITE_DIR := "res://assets/guest_props/"
-const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn"}
+const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn", "shrimp": "shrimp", "chicken": "chicken"}
+## shrimp / chicken: no painted prop yet (Asset is drawing them); sprite() finds no file and the
+## node falls back to its code-drawn _draw branch. The art drops in under these names unchanged
+## (then drop the kind from ART_PENDING; test_r9 checks both lists).
+const ART_PENDING := ["shrimp", "chicken"]
 const SPRITE_ANCHOR := Vector2(24, 42)
 const SPRITE_SCALE := 0.7
 static var _sprites := {}    # kind -> [tex, shadow] (or [] when missing)

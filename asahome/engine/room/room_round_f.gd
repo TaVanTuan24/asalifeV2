@@ -591,6 +591,8 @@ func _bar_button(text: String, icon: String) -> Button:
 		ic = tr
 	else:
 		ic = HudIcon.make(icon, isz)
+		# round K addendum 3: shrimp / chicken draw in the painted icons' style until their art lands
+		ic.set_meta("placeholder", icon in HudIcon.PAINTED_PLACEHOLDER)
 	ic.name = "Icon"
 	b.add_child(ic)
 	for st in ["normal", "hover", "pressed", "disabled"]:

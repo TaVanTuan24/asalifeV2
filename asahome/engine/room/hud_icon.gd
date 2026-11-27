@@ -4,6 +4,10 @@ class_name HudIcon
 extends Control
 
 const OUTLINE := Color(0.36, 0.24, 0.40)
+## Round K addendum 3: the painted guest icons' outline (guest_icons v4: toward (112, 60, 50)).
+const PAINT_OUT := Color(112.0 / 255.0, 60.0 / 255.0, 50.0 / 255.0)
+## Ids drawn as placeholders in the painted style (no approved icon file yet).
+const PAINTED_PLACEHOLDER := ["shrimp", "chicken"]
 const CREAM := Color(1.0, 0.95, 0.88)
 const PINK := Color(0.98, 0.72, 0.78)
 const MINT := Color(0.70, 0.90, 0.80)
@@ -189,13 +193,25 @@ func _draw() -> void:
 			_poly([Vector2(30, 20), Vector2(37, 13), Vector2(37, 27)], Color(0.5, 0.7, 0.9), w)
 			draw_circle(Vector2(12, 19), 1.8, OUTLINE)
 			draw_line(Vector2(15, 23), Vector2(25, 23), Color(1, 1, 1, 0.6), 1.6, true)
-		"shrimp":   # review round K (code placeholder until an icon is approved)
-			draw_arc(Vector2(20, 22), 11.0, -PI * 0.15, PI * 1.15, 18, Color(0.98, 0.62, 0.5), 7.0, true)
-			draw_arc(Vector2(20, 22), 11.0, -PI * 0.15, PI * 1.15, 18, OUTLINE, 1.4, true)
-			draw_circle(Vector2(29, 17), 1.6, OUTLINE)
+		"shrimp":   # round K addendum 3: placeholder in the painted icons' style (warm brown outline,
+			# shaded body + highlight, same 24 dp box) until Asset's shrimp icon is approved
+			var sh := Color(0.97, 0.58, 0.44)
+			draw_arc(Vector2(20, 21), 10.5, -PI * 0.15, PI * 1.15, 20, PAINT_OUT, 9.4, true)
+			draw_arc(Vector2(20, 21), 10.5, -PI * 0.15, PI * 1.15, 20, sh, 7.0, true)
+			draw_arc(Vector2(20, 21), 12.2, PI * 0.15, PI * 0.95, 14, sh.darkened(0.18), 2.2, true)
+			draw_arc(Vector2(20, 21), 9.0, PI * 0.95, PI * 1.12, 6, sh.lightened(0.45), 1.6, true)
+			for a in [0.25, 0.5, 0.75]:
+				var d := Vector2(cos(PI * a), sin(PI * a))
+				draw_line(Vector2(20, 21) + d * 7.2, Vector2(20, 21) + d * 13.8, PAINT_OUT.lightened(0.15), 1.0, true)
+			_poly_p([Vector2(29, 14), Vector2(35, 9), Vector2(34, 16)], sh.darkened(0.1), 1.6)
+			draw_circle(Vector2(29.5, 18.5), 1.5, PAINT_OUT)
 		"chicken":
-			_poly([Vector2(8, 26), Vector2(12, 14), Vector2(24, 10), Vector2(33, 16), Vector2(30, 28), Vector2(16, 31)], Color(1.0, 0.95, 0.86), w)
-			draw_line(Vector2(14, 20), Vector2(28, 18), Color(0.9, 0.8, 0.68), 1.6, true)
+			var ck := Color(0.98, 0.86, 0.66)
+			_poly_p([Vector2(8, 26), Vector2(11, 15), Vector2(22, 10), Vector2(32, 15), Vector2(30, 27), Vector2(17, 31)], ck, 2.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(10, 25), Vector2(29, 25), Vector2(28.5, 27), Vector2(17, 30)]), ck.darkened(0.16))
+			draw_line(Vector2(14, 20), Vector2(28, 18), ck.darkened(0.22), 1.4, true)
+			draw_line(Vector2(15, 23.5), Vector2(27, 22), ck.darkened(0.22), 1.2, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(13, 16), Vector2(21, 12.5), Vector2(19, 15)]), ck.lightened(0.5))
 		"carrot":
 			_poly([Vector2(14, 12), Vector2(26, 12), Vector2(20, 36)], Color(0.96, 0.55, 0.2), w)
 			draw_line(Vector2(17, 19), Vector2(21, 19), Color(0.8, 0.4, 0.15), 1.6, true)
@@ -259,6 +275,13 @@ func _draw() -> void:
 				draw_circle(Vector2(x, 20), 3.4, OUTLINE)
 	if dim:
 		draw_rect(Rect2(0, 0, 40, 40), Color(1, 1, 1, 0.45))
+
+func _poly_p(pts: Array, fill: Color, w: float) -> void:
+	var p := PackedVector2Array(pts)
+	draw_colored_polygon(p, fill)
+	var closed := p.duplicate()
+	closed.append(p[0])
+	draw_polyline(closed, PAINT_OUT, w, true)
 
 func _poly(pts: Array, fill: Color, w: float) -> void:
 	var p := PackedVector2Array(pts)

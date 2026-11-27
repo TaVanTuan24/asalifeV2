@@ -24,6 +24,7 @@ func run(t) -> void:
 	_album_photo(t, main)
 	await _lixi_clear(t, main)
 	_treat_icons(t)
+	await _treat_kinds(t, main)
 	if main.home_sfx != null:
 		main.home_sfx.set_enabled(false)
 	await _bar_densities(t, main)
@@ -139,6 +140,49 @@ func _treat_icons(t) -> void:
 		t.check(src.contains(w + " ") or src.contains(w), "K12: guests_hint names %s" % w)
 	for id in ["shrimp", "chicken"]:
 		t.check(HudIcon.KINDS.has(id), "K5: %s has a (code) icon" % id)
+
+# ---------------------------------------------------------------- addendum 3: treat kinds + v4 / v3 art
+func _treat_kinds(t, main) -> void:
+	var bad := []
+	for sp in TreatProp.SPECIES_MENU:
+		for k in TreatProp.SPECIES_MENU[sp]:
+			var n := TreatProp.make(str(k))
+			if n.kind != str(k):
+				bad.append("%s:%s->%s" % [sp, k, n.kind])
+			n.free()
+	t.check(bad.is_empty(), "add3: every species-menu kind round-trips through TreatProp.make() %s" % str(bad))
+	t.check(TreatProp.SPECIES_MENU["cat"] == ["fish", "shrimp", "chicken"], "add3: the cat menu is fish / shrimp / chicken (Kotlin MENU)")
+	for k in ["shrimp", "chicken"]:
+		var nk := TreatProp.make(k)
+		t.check(TreatProp.SPRITE_FILE.get(k, "") == k and not nk.uses_sprite(), "add3: %s has a sprite name and falls back to its code drawing (no art yet)" % k)
+		nk.free()
+		t.check(HudIcon.PAINTED_PLACEHOLDER.has(k) and UiBars.available(UiBars.ICON_DIR, "guest_icon_" + k).is_empty(), "add3: the %s chip is a painted-style placeholder (no icon file yet)" % k)
+	var ns := TreatProp.make("seed")
+	t.check(ns.uses_sprite() and TreatProp.SPRITE_FILE["seed"] == "sunflower_seeds", "add3: seed draws guest_prop_sunflower_seeds")
+	ns.free()
+	for k in ["millet", "bone"]:
+		var sp: Array = TreatProp.sprite(k)
+		t.check(sp.size() == 2 and sp[0] != null and sp[1] != null, "add3: %s prop + its own shadow (guest_props v3)" % k)
+	var miss := []
+	for id in ["heart", "ball", "fish", "millet", "bone", "carrot", "seed", "acorn"]:
+		if UiBars.available(UiBars.ICON_DIR, "guest_icon_" + id) != [1, 2, 3]:
+			miss.append(id)
+	t.check(miss.is_empty(), "add3: guest icons v4 at 1x / 2x / 3x under the suffix-less names %s" % str(miss))
+	t.check(UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_millet", 2.745) == 3 and UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_seed", 1.33) == 2 and UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_seed", 1.0) == 1, "add3: pick_k follows ui_bars_v2_addendum_r2 (S 2.745 -> 3x, 1.33 -> 2x, 1.0 -> 1x)")
+	# the bug: feeding the cat shrimp showed sunflower seeds on the floor
+	var rf = main.room_round_f
+	var g = main.room_guests
+	if g != null and rf != null and rf.has_method("_show_treat"):
+		g.arrive("cat")
+		rf._show_treat("cat", "shrimp")
+		t.check(rf.treat_node != null and rf.treat_node.kind == "shrimp", "add3: feeding the cat shrimp puts a shrimp on the floor (was seed)")
+		rf._show_treat("cat", "chicken")
+		t.check(rf.treat_node != null and rf.treat_node.kind == "chicken", "add3: ... and chicken a chicken")
+		if is_instance_valid(rf.treat_node):
+			rf.treat_node.queue_free()
+		g.leave()
+		for i in 2:
+			await t.process_frame
 
 # ---------------------------------------------------------------- UX 1: bottom-left at 3 densities
 func _bar_densities(t, main0) -> void:
