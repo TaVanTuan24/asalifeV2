@@ -342,3 +342,69 @@ Round 1 fixes (no user decision needed):
 Still open (need the user or new art): keepsake icons (16), in-room keepsake shelf, story display items (mint teapot, music box), widget image, bigger guest sprites; floating-Asa invite design; guests visiting while the room is closed (would need a Kotlin-side guest schedule).
 
 Verification: engine 1763/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0. PCK 11,981,724 B sha256 `0daaa796…0308`.
+
+## Review round 2 (t283u, 2026-11-27): three independent reviewers scored 8470bf5 at 6.5 / 6.5 / 6.5
+
+Goal: average above 8. Code-only fixes on `feature/asahome`; no new art (approved poses, sprites and code-drawn effects only). Commits `b017b2a` (Kotlin life v2), `22a5d1a` (platform), `d0d4ec0` (engine UX), `ec78ad3` (engine game loop), `78f121b` (engine tests + previews).
+
+### Game design
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| G-01 | Weekly story: progress per story, 60 xu paid once per ISO week (idempotent), 3 chapters a day Fri-Sun, next story = first not finished, week 53 safe | DONE | `AsaHomeReviewR2Test` (story, pay once, week 53, migrate) |
+| G-02 | HUD chip "Việc nhỏ x/3 · ước y/1" opens a checklist; "Làm ngay" routes talk / arrange / care_X / photo / water / pet / story; completion = toast, coins fly to the jar, haptic; Lời mời + Nhạc nền moved to the dock's "Cài đặt" card | DONE | `test_r2`, `r2_checklist.png`, `r2_settings_*.png` |
+| G-03 | Care micro-moments 3-5 s (hold to pour tea, rhythm stir, pick 1 of 3 books; teddy / sit go straight on), outcomes 70 / 25 / 5 rolled in Kotlin (special = rare line + room trace + keepsake progress, secret = diary page), Asa proposes care 1-2 times a session (accept skips the cooldown), on cooldown she suggests a ready one | DONE | `AsaHomeReviewR2Test.care*`, `test_r2`, `r2_micro_*.png`, `r2_special_moment.png`, `r2_proposal.png` |
+| G-04 | Guests: tap to pet (hearts, line, haptic; guest task counts only on pet), milestones 3 / 10 / 25 leave a sparkle gift on the rug (code-drawn), lure conditions in the collection book, offline visits computed in Kotlin (never starts `:asahome`) with "Lúc bạn vắng…" + paw prints | DONE | `AsaHomeReviewR2Test.guests*`, `test_r2`, `r2_collect_lures.png`, `r2_overview_gift_paws.png` |
+| G-05 | Return card "Hôm nay Asa đã…" (once a day, also in the diary), endless friendship seasons after level 7 (every 60 points), no-coin wish in the checklist | DONE | `AsaHomeReviewR2Test.seasons*`, `r2_return_card.png`, `r2_journal_filled.png` |
+
+### Visual / UX
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| V-01 | `ScreenLayout.font(px)`: 14 sp floor, 12 sp captions only; every font override and `_label` goes through it (test scans the sources) | DONE | `test_r2` "fonts" |
+| V-02 | Touch targets 48 dp+ (`ScreenLayout.touch`), wider cards / dialogs | DONE | `test_r2`, all `r2_*` previews |
+| V-03 | Camera: COMPANION_FRAC 0.40, Asa slightly below centre, FOLLOW_DEAD (0.18, 0.14), 0.6 s smoothstep zoom, photo mode at companion zoom | DONE | `test_w1`, `test_r2`, `r2_home_companion.png` |
+| V-04 | Toasts: dark rounded pill top centre under the status chip, queued while a dialog / menu / bubble is up; photo hint pill; "Đã lưu vào Thư viện ảnh 📷" (no path) | DONE | `test_r2`, `test_room_comfort`, `r2_toast_pill.png`, `r2_photo_*.png` |
+| V-05 | HUD: "Sắp xếp" dock-size chip, persistent care heart, "Về app", settings gear (code-drawn), status chip = activity · mood (+ "Đang kết nối lại…"); dock wraps instead of covering the room | DONE | `test_r2`, `test_screen_layout`, `r2_home_*.png` |
+| V-06 | Hearts 14-22 px x7, tap pop 1.0 -> 1.06 over 0.15 s, a bubble on every tap | DONE | `test_r2` "feel" |
+| V-07 | Care menu 3+2 grid beside Asa, ⏳ / 🔒 + rounded time ("khoảng 1 tiếng nữa"), dim text alpha 0.8 | DONE | `test_w2`, `r2_care_grid.png` |
+| V-08 | CheckButton switches with a pink on-track (code-drawn) | DONE | `r2_settings_switches.png` |
+| V-09 | Journal: one title "Sổ tay của Asa", arrows only when there is something to page, friendly empty page + "Ghé chào Asa", mood check-in once a day | DONE | `test_p1_companion`, `r2_journal_*.png` |
+| V-10 | Occlusion 50 % + pink Asa silhouette; Lưu / Chia sẻ hidden until a shot; no blink at capture; locked "???" muted | DONE | `test_r2`, `r2_collect_book.png` |
+
+Emoji (⏳ 🔒 📷) use Godot's system font fallback; on the POCO F5 they come from the Android emoji font (not checked on device yet).
+
+### Technical
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| T-01 | Robolectric: photo export (MediaStore pending flow, failure cleanup, foreign path refused, share latest only), invite worker gate + stop, widget views / midnight / readSafely, host service order / reconnect / outbox / backoff | DONE | `AsaHomeR2PlatformTest` (6), `AsaHomeHostServiceTest` (4) |
+| T-02 | Bridge: outbox requeued on RemoteException, rebind with backoff on onBindingDied / onNullBinding, engine resends life + shop actions with the same op and shows "reconnecting", Kotlin life handlers idempotent by op | DONE | `AsaHomeReviewR2Test.ops_replayIsIdempotent_overTheBridge`, `test_r2` "bridge" / "shop" |
+| T-03 | Engine no longer persists mood.json / guests.json (one-time import to Kotlin, then deleted) | DONE | `test_p8_life`, `test_w2` |
+| T-04 | Store I/O on Dispatchers.IO, corrupt `life.json` -> `life.json.corrupt-<ts>` with `.bak` fallback | DONE | `AsaHomeReviewR2Test.corruptFile_*` |
+| T-05 | Widget midnight refresh, keeps last views, CancellationException rethrown | DONE | `AsaHomeR2PlatformTest.widget*` |
+| T-06 | LOW_MEMORY: `release_except(current outfit)` + album textures dropped (engine) and `onLowMemory` forwarded (activity) | DONE | `test_r2` "memory" |
+| T-07 | ETC2 / ASTC texture compression | SKIPPED: changes every atlas import and the PCK size / look; needs a device A/B first | n/a |
+| T-08 | configChanges + fontScale, fontWeightAdjustment, colorMode | DONE | `AndroidManifest.xml` |
+| T-09 | Notification permission denied: shown in settings (switch off + note), worker stops itself | DONE | `AsaHomeR2PlatformTest.invite*`, `r2_settings_blocked.png` |
+
+### POCO F5 measurement plan (to run on the device; not measured yet)
+
+| Check | How | Budget |
+|---|---|---|
+| Cold entry | `adb shell am force-stop <pkg>`; tap AsaHome; read `ASAHOME_ENTRY first_room_frame` in logcat (or `am start -W`) | < 2.5 s |
+| `:asahome` memory | `adb shell dumpsys meminfo <pkg>:asahome` after 2 min in the room, after photo mode, after the collection book | PSS < 450 MB |
+| Frame pacing | `adb shell dumpsys gfxinfo <pkg>:asahome reset`, 60 s of walking / care / camera zoom, then `dumpsys gfxinfo` | janky < 5 %, p90 < 16 ms |
+| Process death | in the room: `adb shell am kill <pkg>` from the background, then return | room + life restored, no double coins |
+| Don't keep activities | Developer options on; enter / leave the room, open the shop, come back | no crash, bridge rebinds, pending ops replayed once |
+| Font size | Settings -> font size max + bold text, return to the room | no relaunch (configChanges), text ≥ 14 sp, nothing clipped |
+| Overnight | leave the app, check the widget after midnight and the invite worker log | widget shows the new day, at most 2 invites, none 22-08 |
+
+### Skipped / needs the user
+
+- ETC2 / ASTC compression (T-07): needs a device A/B.
+- New keepsake / gift art (keepsake icons, story display items, guest gift sprite): the r2 gift is code-drawn; real art goes through Asa Asset -> Asa Reviewer -> user.
+- Floating-Asa invite: not decided, skipped.
+- Voice for the new lines (guest_pet, proposals, suggestions, away): text only; the 62 approved Ami lines are unchanged.
+
+Verification round 2: engine 1851/0 (new suite `test_r2` 74 checks), bridge 0 failures; Kotlin AsaHome shared 23 classes 146/0, `:asahome-godot` unit tests 7/0, `AsaHomeR2PlatformTest` 6/0. PCK 12,036,964 B sha256 `d5928239…ae638`. Previews `/workspace/asahome-int-preview/r2_*.png` (2400x1080, canvas_per_dp 1.65).
