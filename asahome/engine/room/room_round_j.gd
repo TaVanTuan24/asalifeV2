@@ -6,9 +6,9 @@ class_name RoomRoundJ
 extends CanvasLayer
 
 const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "chapter_ok": "Ừ, mình cùng làm nha",
-	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦"}
+	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦", "gift": "Asa tặng bạn", "gift_ok": "Cảm ơn Asa"}
 const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "chapter_ok": "Let's do it",
-	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦"}
+	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦", "gift": "A gift from Asa", "gift_ok": "Thank you, Asa"}
 
 var main
 var english := false
@@ -99,6 +99,10 @@ func on_life(l: Dictionary) -> void:
 	# review round M P1 1: a once-a-day player sees Asa work: the current hour's slot (Kotlin left it to
 	# us) is worked live a moment after the open; with no live slot, an open that credited slots plays
 	# one forced session (no extra point) after the away line
+	# review round N P1 3: a finish credited while the player was away is staged on this open
+	if bool(project.get("finalePending", false)) and str(project.get("month", "")) not in finale_months:
+		_finale_pending = true
+		_work_t = minf(_work_t, LIVE_DELAY_S)
 	var live := int(project.get("liveSlot", -1))
 	if live >= 0 and not worked_slots.has("%s|%d" % [today, live]):
 		_work_t = minf(_work_t, LIVE_DELAY_S)
@@ -133,11 +137,16 @@ func _process(delta: float) -> void:
 	if _work_pid != "" and _posed_on(_ctl(), _work_pid):
 		_work_status_t = maxf(_work_status_t, delta + 1.0)
 	_work_status_t = maxf(0.0, _work_status_t - delta)
+	if was_working and _work_status_t <= 0.0:
+		_side_now = false
 	if was_working and _work_status_t <= 0.0 and main.has_method("_refresh_status"):
 		main._refresh_status()   # round L game P2 3: the project line leaves the strip with the work
+	_tick_finale(delta)
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
+		if _finale_pending and _free_to_work() and play_finale():
+			return
 		if not maybe_work() and _forced_pending:
 			if _free_to_work():
 				_forced_pending = false
@@ -459,7 +468,11 @@ func on_result(r: Dictionary) -> void:
 		project_moves.append(pm)
 		show_project_chip(5.0)
 		if pm == "done":
-			_say(str(project.get("closing", "")))
+			# review round N P1 3: the finish is a moment (Asa performs it, the finished prop, the
+			# keepsake handed over, an album photo), not just the closing line
+			project["done"] = true
+			_finale_pending = true
+			_work_t = minf(_work_t, 0.5)
 
 func _say(line: String) -> void:
 	var ctl = _ctl()
@@ -471,8 +484,16 @@ func _say(line: String) -> void:
 ## Review round K: what the status strip says while a project runs and Asa is resting / at home
 ## ("Asa đang đan khăn len · 2/5"), else "".
 func project_status() -> String:
-	if project.is_empty() or bool(project.get("done", false)):
+	if project.is_empty():
 		return ""
+	if bool(project.get("done", false)):
+		var sd: Dictionary = project.get("side", {}) if project.get("side") is Dictionary else {}
+		var ss := str(sd.get("statusEn" if english else "status", ""))
+		for pre in ["Asa đang ", "Asa is "]:
+			if ss.begins_with(pre):
+				ss = ss.substr(pre.length())
+				break
+		return ss.left(1).to_upper() + ss.substr(1) if _side_now and ss != "" else ""
 	var s := str(project.get("statusEn" if english else "status", ""))
 	if s == "":
 		return ""
@@ -519,6 +540,9 @@ func sync_project_prop() -> void:
 	project_prop.project_id = pid
 	project_prop.stage = int(project.get("stage", 1)) if not bool(project.get("done", false)) else int(project.get("stages", 5))
 	project_prop.stages = int(project.get("stages", 5))
+	# review round N P1 3: once its moment played, the finished project stays on show
+	if bool(project.get("done", false)) and (not bool(project.get("finalePending", false)) or str(project.get("month", "")) in finale_months):
+		project_prop.finished = true
 	project_prop.position = ProjectProp.anchor_for(node)
 	project_prop.queue_redraw()
 
@@ -631,8 +655,12 @@ func on_interaction(pid: String, phase: String) -> void:
 ## Asa works at it by herself in the project's hours (and when [force]): she goes to the prop,
 ## plays its pose and an emote, the chip shows its stage.
 func maybe_work(force := false) -> bool:
-	if project.is_empty() or bool(project.get("done", false)):
+	if project.is_empty():
 		return false
+	# review round N P1 3: after the finish Asa keeps busy with her side project (no points)
+	var side: Dictionary = project.get("side", {}) if project.get("side") is Dictionary else {}
+	if bool(project.get("done", false)):
+		return _side_work(side, force)
 	var ctl = _ctl()
 	if ctl == null or ctl.away or ctl.asa == null:
 		return false
@@ -812,3 +840,148 @@ class RainFrog extends Node2D:
 			draw_circle(b + Vector2(sx, -7.4), 1.6, Color(1, 1, 1))
 			draw_circle(b + Vector2(sx, -7.2), 0.9, Color(0.1, 0.1, 0.1))
 		draw_arc(b + Vector2(0, -2), 3.0, 0.3, PI - 0.3, 8, Color(0.15, 0.3, 0.12), 1.0)
+
+
+# ---------------------------------------------------------------- round N P1 3: the finish moment
+const FINISH_ACTS := {"song": "sing", "cranes": "hang", "scarf": "wrap", "window_garden": "bloom"}
+const FINALE_S := 7.0
+var finale_months: Array = []    # months whose moment played (this run)
+var _finale_pending := false
+var _finale_t := 0.0
+var finale_plays := 0            # tests
+var finale_photo := ""           # tests: the album photo path of the last finale
+var gift_card: PanelContainer = null
+var _side_now := false
+var side_sessions := 0           # tests
+
+func finale_up() -> bool:
+	return _finale_t > 0.0
+
+## Asa performs the finished project where she worked on it, the finished prop shows, she hands the
+## keepsake over and the album gets a photo; Kotlin hears LOCAL_SET project finale <month> once.
+func play_finale() -> bool:
+	if project.is_empty() or not bool(project.get("done", false)):
+		_finale_pending = false
+		return false
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null:
+		return false
+	var month := str(project.get("month", ""))
+	_finale_pending = false
+	finale_months.append(month)
+	finale_plays += 1
+	_finale_t = FINALE_S
+	var f: Dictionary = project.get("finish", {}) if project.get("finish") is Dictionary else {}
+	var pid_s := str(project.get("id", ""))
+	var act := str(f.get("act", FINISH_ACTS.get(pid_s, "bloom")))
+	sync_project_prop()
+	if project_prop != null and is_instance_valid(project_prop):
+		project_prop.finished = true
+		project_prop.act = act
+		project_prop.queue_redraw()
+	var pid: String = main.room_round_f._placement_for(str(project.get("prop", ""))) if main.room_round_f != null else ""
+	match act:
+		"bloom":
+			if pid == "" or not ctl.go_water(pid, false, false):
+				ctl.asa.play_oneshot("react")
+		"wrap":
+			ctl.asa.play_shy()
+		_:
+			var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
+			if target != "" and not _posed_on(ctl, target):
+				ctl.handle_command({"command": "INTERACT", "placementId": target})
+			else:
+				ctl.asa.play_happy()
+	if ctl.emote != null:
+		ctl.emote.pop(str(f.get("emote", "sparkle")))
+	var line := str(f.get("lineEn" if english else "line", ""))
+	_say(line if line != "" else str(project.get("closing", "")))
+	_show_gift()
+	finale_photo = _finale_photo(pid_s, month)
+	if main.home_life != null and month != "":
+		main.home_life.set_local("project", "finale", month)
+	return true
+
+func _finale_photo(pid_s: String, month: String) -> String:
+	var comp = main.get("room_companion")
+	var id := "project_%s_%s" % [pid_s, month]
+	var path: String = comp.photo_path(id) if comp != null else "user://album/%s.png" % id
+	moment_photos.append(path)
+	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+		_grab_later(path, "")
+	return path
+
+func _show_gift() -> void:
+	var t := _t()
+	var name := str(project.get("keepsakeNameEn" if english else "keepsakeName", ""))
+	if name == "":
+		return
+	if gift_card == null or not is_instance_valid(gift_card):
+		gift_card = main.room_r2._panel("GiftCard")
+		var box := VBoxContainer.new()
+		box.name = "Box"
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		gift_card.add_child(box)
+		for n in ["Title", "Name"]:
+			var l := Label.new()
+			l.name = n
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CHIP if n == "Title" else RoomHud.TYPE_CHIP + 2))
+			l.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
+			box.add_child(l)
+		var ok := Button.new()
+		ok.name = "Ok"
+		ok.pressed.connect(func(): _finale_t = minf(_finale_t, 0.01))
+		box.add_child(ok)
+		if gift_card.get_parent() != null:
+			gift_card.reparent(self)
+		else:
+			add_child(gift_card)
+	(gift_card.get_node("Box/Title") as Label).text = t["gift"]
+	(gift_card.get_node("Box/Name") as Label).text = name
+	(gift_card.get_node("Box/Ok") as Button).text = t["gift_ok"]
+	gift_card.reset_size()
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	gift_card.position = Vector2(floor((vs.x - gift_card.size.x) * 0.5), floor(vs.y * 0.62 - gift_card.size.y * 0.5))
+	gift_card.visible = true
+
+func gift_up() -> bool:
+	return gift_card != null and is_instance_valid(gift_card) and gift_card.visible
+
+func _tick_finale(delta: float) -> void:
+	if _finale_t <= 0.0:
+		return
+	_finale_t = maxf(0.0, _finale_t - delta)
+	if _finale_t <= 0.0 and gift_up():
+		gift_card.visible = false
+
+## A side-project session in a work hour after the finish (the status line, no points).
+func _side_work(side: Dictionary, force: bool) -> bool:
+	if side.is_empty() or finale_up() or _finale_pending:
+		return false
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null:
+		return false
+	var h := int(ctl.get("clock_hour")) if ctl.get("clock_hour") != null else -1
+	var slot := "side|%s|%d" % [HomeClock.date_string(), h]
+	if not force:
+		var hours: Array = side.get("hours", []) if side.get("hours") is Array else []
+		if not hours.has(h) or worked_slots.has(slot) or not _free_to_work():
+			return false
+		worked_slots[slot] = true
+	side_sessions += 1
+	_side_now = true
+	var pid: String = main.room_round_f._placement_for(str(side.get("prop", ""))) if main.room_round_f != null else ""
+	var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
+	_work_pid = target
+	_work_status_t = WORK_LINE_MAX_S if target != "" else WORK_LINE_POSE_S
+	if target != "" and not _posed_on(ctl, target):
+		ctl.handle_command({"command": "INTERACT", "placementId": target})
+	elif target == "":
+		ctl.asa.play_oneshot("react")
+	if ctl.emote != null:
+		ctl.emote.pop(str(side.get("emote", "sparkle")))
+	_say(str(side.get("lineEn" if english else "line", "")))
+	if main.has_method("_refresh_status"):
+		main._refresh_status()
+	return true

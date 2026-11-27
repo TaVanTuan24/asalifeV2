@@ -18,7 +18,16 @@ object AsaHomeLifeRoundL {
         "cranes" to ("Lúc bạn vắng, Asa đã gấp thêm %d mẻ hạc giấy." to "While you were away Asa folded %d more batches of paper cranes."),
     )
     fun awayLine(id: String, n: Int): String = (AWAY[id]?.first ?: "Lúc bạn vắng, Asa đã làm dự án nhỏ %d lần.").replace("%d", n.toString())
-    fun awayLineEn(id: String, n: Int): String = (AWAY[id]?.second ?: "While you were away Asa worked on her project %d times.").replace("%d", n.toString())
+    /** Review round N P3 10: the English line in the singular for one slot ("1 more row", "once"). */
+    private val AWAY_EN_ONE = mapOf(
+        "window_garden" to "While you were away Asa tended her window garden once; a new sprout is up.",
+        "scarf" to "While you were away Asa knitted one more row of the scarf.",
+        "song" to "While you were away Asa wrote one more bit of her song.",
+        "cranes" to "While you were away Asa folded one more batch of paper cranes.",
+    )
+    fun awayLineEn(id: String, n: Int): String =
+        if (n == 1) AWAY_EN_ONE[id] ?: "While you were away Asa worked on her project once."
+        else (AWAY[id]?.second ?: "While you were away Asa worked on her project %d times.").replace("%d", n.toString())
 
     // ---------------------------------------------------------------- 2. epilogues: once a season, frozen, short arcs
     /** "2027-0" (spring) ... a story opens at most once per season from cycle 3 on. */

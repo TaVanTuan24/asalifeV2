@@ -40,23 +40,17 @@ object AsaHomeLifeRoundM {
         "Năm thứ ba rồi, cây ngoài cửa sổ đã cao quá bậu cửa." to "The third year; the tree outside has grown past the sill.",
         "Bao nhiêu năm trôi qua, căn phòng vẫn giữ mùi trà quen thuộc." to "So many years on, the room still smells of the same tea.",
     )
-    /** A cross-story memory: what the player chose in ANOTHER story (option 0 / 1), recalled in this one. */
-    val CROSS_MEMORY = listOf(
-        listOf("Asa nhớ lần bạn chọn ở lại nhà hôm ấy, và mỉm cười." to "Asa remembers the day you chose to stay in, and smiles.",
-            "Asa nhớ lần bạn rủ đi dạo dưới mưa, chân còn lấm bùn." to "Asa remembers the rainy walk you picked, muddy shoes and all."),
-        listOf("Chuyện cũ nhắc Asa nhớ món quà nhỏ bạn chọn tặng." to "The old story brings back the little gift you chose.",
-            "Chuyện cũ nhắc Asa nhớ bức thư bạn bảo Asa viết." to "The old story brings back the letter you told Asa to write."),
-    )
     fun yearIndex(firstDone: LocalDate?, d: LocalDate): Int =
         if (firstDone == null) 0 else ((d.toEpochDays() - firstDone.toEpochDays()) / 365).toInt().coerceIn(0, YEAR_LINES.size - 1)
 
     /** Cycle 3+: the round K text + the year line + a cross-story memory (from the flags), its slot
      *  order shifting by year so the same season reads differently in year 2. */
-    fun epilogueText(kText: String, cycle: Int, year: Int, crossPick: Int, crossSlot: Int, english: Boolean = false): String {
+    fun epilogueText(kText: String, cycle: Int, year: Int, crossStory: String?, crossPick: Int, english: Boolean = false): String {
         if (cycle < 2) return kText
         val y = YEAR_LINES[year.coerceIn(0, YEAR_LINES.size - 1)].let { if (english) it.second else it.first }
         val parts = mutableListOf(y, kText)
-        if (crossPick in 0..1) CROSS_MEMORY[crossSlot.mod(CROSS_MEMORY.size)][crossPick].let { parts.add(1 + (year % 2), if (english) it.second else it.first) }
+        // review round N P2 4: the memory names the option the player picked in THAT story (none = no line)
+        crossStory?.let { AsaHomeLifeRoundN.crossMemory(it, crossPick, english) }?.let { parts.add(1 + (year % 2), it) }
         return parts.joinToString(" ")
     }
 
@@ -92,7 +86,9 @@ object AsaHomeLifeRoundM {
     fun arc(id: String): AsaHomeLifeRoundL.Arc? = ALL_ARCS.firstOrNull { it.id == id }
     /** The arcs in this year's order: never-told ones first, then a rotation by the year (and season). */
     fun arcOrder(year: Int, season: Int, told: Set<String>): List<AsaHomeLifeRoundL.Arc> {
-        val all = ALL_ARCS
+        // review round N P2 5: only the arcs of this season (no mooncake in spring)
+        val all = ALL_ARCS.filter { AsaHomeLifeRoundN.inSeason(it.id, season) }
+        if (all.isEmpty()) return emptyList()
         val k = (year * 5 + season * 3).mod(all.size)
         val rot = all.drop(k) + all.take(k)
         return rot.filter { it.id !in told } + rot.filter { it.id in told }

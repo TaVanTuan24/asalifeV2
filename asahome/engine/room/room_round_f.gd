@@ -514,13 +514,26 @@ func _sync_watch_cue() -> void:
 		watch_cue = Label.new()
 		watch_cue.name = "WatchCue"
 		watch_cue.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CHIP))
-		watch_cue.add_theme_color_override("font_color", Color(0.45, 0.32, 0.4))
+		watch_cue.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
+		# review round N P3 9 / UX P2 6: a pill behind the cue (it read faint on the floor)
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Color(1, 0.97, 0.93, 0.94)
+		pill.border_color = Color(0.86, 0.66, 0.72, 0.9)
+		pill.set_border_width_all(1)
+		pill.set_corner_radius_all(int(ScreenLayout.dp(12)))
+		pill.content_margin_left = ScreenLayout.dp(10)
+		pill.content_margin_right = ScreenLayout.dp(10)
+		pill.content_margin_top = ScreenLayout.dp(3)
+		pill.content_margin_bottom = ScreenLayout.dp(3)
+		watch_cue.add_theme_stylebox_override("normal", pill)
+		watch_cue.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		guest_bar.add_child(watch_cue)
 		guest_bar.move_child(watch_cue, 0)
 	if watch_cue != null and is_instance_valid(watch_cue):
 		watch_cue.text = T_WATCH_EN if english else T_WATCH_VI
 		# a soft breathing alpha so the eye goes to the guest, not the text
-		var a := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * 2.4)
+		# review round N P3 9: never below 0.7
+		var a := 0.85 + 0.15 * sin(Time.get_ticks_msec() / 1000.0 * 2.4)
 		watch_cue.modulate = Color(1, 1, 1, a if on else 0.0)
 		watch_cue.visible = on
 

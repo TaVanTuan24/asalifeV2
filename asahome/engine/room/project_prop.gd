@@ -8,6 +8,10 @@ const ART_DIR := "res://assets/project_props/"
 var project_id := ""
 var stage := 1
 var stages := 5
+## Review round N P1 3: the finished project on show after its finish moment (a soft glow, the act's
+## finishing touch: the crane string hung up, the scarf folded, the song's second sheet, the bloom)
+var finished := false
+var act := ""
 
 ## Round L game P2 4: the prop reads from stage 1 (drawn at READ_SCALE on a soft base) and sits at
 ## the far END of its furniture (the last tile of the longer side), not at the seat where Asa sits
@@ -49,6 +53,16 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 11.6 * READ_SCALE, TRAY)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 	var k := clampi(stage, 1, stages)
+	if finished:
+		k = stages
+		draw_set_transform(Vector2(0, -10), 0.0, Vector2.ONE)
+		draw_circle(Vector2.ZERO, 22.0 * READ_SCALE, Color(1, 0.93, 0.7, 0.16))
+		for i in 6:
+			var a := TAU * float(i) / 6.0 + 0.3
+			var c := Vector2.from_angle(a) * 17.0 * READ_SCALE
+			draw_line(c + Vector2(-3, 0), c + Vector2(3, 0), Color(1, 0.85, 0.45, 0.9), 2.0)
+			draw_line(c + Vector2(0, -3), c + Vector2(0, 3), Color(1, 0.85, 0.45, 0.9), 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 	match project_id:
 		"scarf":
 			_yarn(k)

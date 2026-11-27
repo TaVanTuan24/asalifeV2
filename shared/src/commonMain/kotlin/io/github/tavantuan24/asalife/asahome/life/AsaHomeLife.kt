@@ -190,6 +190,7 @@ data class LifeState(
     val projectPoints: Map<String, Int> = emptyMap(),         // "yyyy-MM" -> project points
     val projectDay: Map<String, Int> = emptyMap(),            // date -> project points that day (7 days)
     val projectDone: Map<String, String> = emptyMap(),        // "yyyy-MM" -> date completed
+    val projectFinale: Map<String, String> = emptyMap(),      // review round N P1 3: "yyyy-MM" -> date the finish moment played
     val momentDates: Map<String, String> = emptyMap(),        // "kind|step" (1..3) -> date that album moment unlocked
     val weekGoal: Map<String, String> = emptyMap(),           // ISO week -> metric of the goal completed (stamp name)
     val perfectCount: Map<String, Int> = emptyMap(),          // care -> perfect results
@@ -737,7 +738,7 @@ class AsaHomeLife(
         val others = AsaHomeLifeContent.STORIES.map { it.id }.filter { it != id && it != e.crossFrom && pickOf(s, it) >= 0 }
         val slot = (cycle + AsaHomeLifeRoundM.yearIndex(first, today()))
         val other = others.getOrNull(slot.mod(maxOf(1, others.size)))
-        return AsaHomeLifeRoundM.epilogueText(kText, cycle, AsaHomeLifeRoundM.yearIndex(first, today()), other?.let { pickOf(s, it) } ?: -1, slot)
+        return AsaHomeLifeRoundM.epilogueText(kText, cycle, AsaHomeLifeRoundM.yearIndex(first, today()), other, other?.let { pickOf(s, it) } ?: -1)
     }
     /** Review round K: the epilogue's title by the real time since the story was first finished. */
     private fun epilogueTitle(s: LifeState, id: String, english: Boolean = false): String {
@@ -1053,6 +1054,13 @@ class AsaHomeLife(
             }
             // Review round K: Asa worked a project slot by herself (key = "work", value = the slot hour)
             "project" -> {
+                // review round N P1 3: the engine played the finish moment of [value] (a "yyyy-MM" month)
+                if (key == "finale") {
+                    if (!s.projectDone.containsKey(value)) return@locked LifeResult(accepted = false, reason = "not_done")
+                    if (s.projectFinale.containsKey(value)) return@locked LifeResult(accepted = false, reason = "seen")
+                    s = s.copy(projectFinale = s.projectFinale.filterKeys { it >= month(today().minus(DatePeriod(months = 13))) } + (value to today().toString()))
+                    special = LifeResult(kind = "project_finale")
+                } else {
                 if (key != "work") return@locked LifeResult(accepted = false, reason = "unknown_key")
                 val h = value.toIntOrNull() ?: return@locked LifeResult(accepted = false, reason = "bad_hour")
                 if (h !in AsaHomeLifeRoundJ.WORK_HOURS) return@locked LifeResult(accepted = false, reason = "not_a_slot")
@@ -1066,6 +1074,7 @@ class AsaHomeLife(
                 val st = AsaHomeLifeRoundJ.stageOf(s.projectPoints[mo0] ?: 0)
                 special = LifeResult(kind = "project_work", project = move, big = move == "done",
                     line = when { move == "done" -> pj.closing; move?.startsWith("stage:") == true -> pj.stageLines.getOrNull(st - 1); else -> null })
+                }
             }
             // Review round J G4: the rain-only visitor (key = "frog"), tapped in the garden on a rainy day
             "rainVisit" -> {
@@ -1173,7 +1182,7 @@ class AsaHomeLife(
         val before = s.projectPoints[mo] ?: 0
         val after = before + 1
         val keepFrom = month(today().minus(DatePeriod(months = 13)))
-        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= keepFrom } + (mo to after),
+        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= keepFrom || it == mo } + (mo to after),
             projectSince = s.projectSince.ifEmpty { today().toString() })
         val st0 = AsaHomeLifeRoundJ.stageOf(before)
         val st1 = AsaHomeLifeRoundJ.stageOf(after)
@@ -1192,10 +1201,10 @@ class AsaHomeLife(
      *  (within [AsaHomeLifeRoundM.CARRY_MONTHS]), else this month's. */
     private fun activeProjectMonth(s: LifeState, d: LocalDate = today()): String {
         val cur = month(d)
-        val from = month(d.minus(DatePeriod(months = AsaHomeLifeRoundM.CARRY_MONTHS)))
         // the day a carried project finishes it stays on show (its closing line, the keepsake); Asa rests
         s.projectDone.entries.firstOrNull { (m, on) -> m < cur && on == d.toString() }?.let { return it.key }
-        return s.projectPoints.filter { (m, p) -> m < cur && m >= from && p > 0 && !s.projectDone.containsKey(m) }.keys.minOrNull() ?: cur
+        // review round N P2 8: no cut-off: the oldest unfinished project with points stays Asa's until done
+        return s.projectPoints.filter { (m, p) -> m < cur && p > 0 && !s.projectDone.containsKey(m) }.keys.minOrNull() ?: cur
     }
 
     /** Review round L: today's WORK_HOURS slots that passed and Asa has not been credited for.
@@ -1206,9 +1215,15 @@ class AsaHomeLife(
         val d = today().toString()
         val now = hour()
         val moves = mutableListOf<String>()
-        val y = today().minus(DatePeriod(days = 1))
+        // review round N P2 8: Asa works every day; the missed days of the last week count (a once-a-week
+        // player's project keeps moving instead of being cut off at yesterday)
+        // (never days on or before the last finish: a new project does not inherit the old one's days)
+        val lastDone = s.projectDone.values.maxOrNull()
         val days = buildList {
-            if (s.projectSince.isNotEmpty() && y.toString() >= s.projectSince) AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(y to it) }
+            for (back in AsaHomeLifeRoundN.CREDIT_BACK_DAYS downTo 1) {
+                val y = today().minus(DatePeriod(days = back))
+                if (s.projectSince.isNotEmpty() && y.toString() >= s.projectSince && (lastDone == null || y.toString() > lastDone)) AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(y to it) }
+            }
             AsaHomeLifeRoundJ.WORK_HOURS.filter { it < now }.forEach { add(today() to it) }
         }
         for ((day, h) in days) {
@@ -1988,6 +2003,22 @@ class AsaHomeLife(
                     put("line", if (s.projectDone.containsKey(mo)) pj.closing else pj.stageLines.getOrNull(stage - 1).orEmpty())
                     put("closing", pj.closing)
                     put("prop", pj.prop); put("pose", pj.pose); put("emote", pj.emote)
+                    // review round N P1 3: the finish moment (played live, or on the next open when the
+                    // finish was credited while away), the keepsake handed over, then a side project
+                    val ksId = AsaHomeLifeRoundM.projectChain(pj).lastOrNull { doneOn != null && s.keepsakes[it.id] == doneOn }?.id ?: pj.keepsake.id
+                    AsaHomeLifeRoundN.keepsakeOf(pj, ksId)?.let { put("keepsakeName", it.name); put("keepsakeNameEn", it.nameEn) }
+                    if (doneOn != null) {
+                        put("finalePending", !s.projectFinale.containsKey(mo))
+                        val f = AsaHomeLifeRoundN.finish(pj.id)
+                        put("finish", buildJsonObject { put("act", f.act); put("emote", f.emote); put("line", f.line); put("lineEn", f.lineEn) })
+                        if (mo == month(date)) AsaHomeLifeRoundN.sideFor(mo).let { sp ->
+                            put("side", buildJsonObject {
+                                put("id", sp.id); put("prop", sp.prop); put("pose", sp.pose); put("emote", sp.emote)
+                                put("status", sp.status); put("statusEn", sp.statusEn); put("line", sp.line); put("lineEn", sp.lineEn)
+                                put("hours", buildJsonArray { AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(JsonPrimitive(it)) } })
+                            })
+                        }
+                    }
                     put("hours", buildJsonArray { AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(JsonPrimitive(it)) } })
                     // review round K: Asa's own slots (worked today), the care bonus left, the status strip line
                     val worked = s.projectSlots.filter { it.substringBefore('|') == date.toString() }.mapNotNull { it.substringAfter('|').toIntOrNull() }

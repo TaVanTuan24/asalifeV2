@@ -17,6 +17,10 @@ func run(t) -> void:
 	var main = await _boot(t)
 	await _work_keeps_pose(t, main)
 	await _bird_round2_count(t, main)
+	await _finale_away(t, main)
+	await _finale_live(t, main)
+	await _side_after(t, main)
+	await _watch_cue_pill(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -96,3 +100,126 @@ func _bird_round2_count(t, main) -> void:
 	t.check(cat.twist_text() == "Vòng 2: hai nhịp liền" and cat.need_taps() == 2, "N P1 2: the timing modes keep their real double beat (2 taps)")
 	cat.free()
 	await t.process_frame
+
+# ---------------------------------------------------------------- P1 3: the finish moment
+func _done_proj(id := "song", pending := true) -> Dictionary:
+	var p: Dictionary = r11._proj(5, [])
+	p["id"] = id
+	p["prop"] = "table" if id == "song" else "sofa"
+	p["stage"] = 5
+	p["done"] = true
+	p["month"] = "2027-03"
+	p["finalePending"] = pending
+	p["keepsakeName"] = "Bản nhạc Asa tự viết"
+	p["finish"] = {"act": "sing", "emote": "note", "line": "Bạn nghe nè, Asa hát trọn bài lần đầu tiên!", "lineEn": "Listen!"}
+	p["side"] = {"id": "sketch", "prop": "table", "pose": "sit", "emote": "sparkle", "status": "Asa đang vẽ phác thảo", "statusEn": "Asa is sketching",
+		"line": "Asa vẽ lại góc phòng mình.", "lineEn": "Asa sketches.", "hours": [10, 15, 20]}
+	return p
+
+func _tick(rj, secs: float) -> void:
+	var n := int(secs / 0.25)
+	for i in n:
+		rj._process(0.25)
+
+func _finale_away(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	_clear_guest(main)
+	ctl.asa.stop()
+	rj.finale_months = []
+	var n0: int = rj.finale_plays
+	var sent0: int = r10._sent_local("project").size()
+	_life_with(main, {"project": _done_proj()})
+	await t.process_frame
+	t.check(rj._finale_pending, "N P1 3: a finish credited while away is staged on the next open (pending)")
+	_tick(rj, 4.0)
+	await t.process_frame
+	t.check(rj.finale_plays == n0 + 1, "N P1 3: ...the moment plays a moment after the open")
+	t.check(rj.project_prop != null and rj.project_prop.finished and rj.project_prop.act == "sing", "N P1 3: the finished prop appears in the room (act sing)")
+	t.check(ctl.speech.is_showing() and ctl.speech.said.contains("hát trọn bài"), "N P1 3: Asa performs it: she sings it through (%s)" % ctl.speech.said)
+	t.check(rj.gift_up() and (rj.gift_card.get_node("Box/Name") as Label).text == "Bản nhạc Asa tự viết", "N P1 3: the keepsake is handed over (gift card)")
+	t.check(rj.finale_photo.contains("project_song_2027-03"), "N P1 3: an album photo is taken (%s)" % rj.finale_photo)
+	var sl: Array = r10._sent_local("project")
+	t.check(sl.size() == sent0 + 1 and str(sl[-1]["key"]) == "finale" and str(sl[-1]["value"]) == "2027-03", "N P1 3: Kotlin hears LOCAL_SET project finale 2027-03 once")
+	_tick(rj, 8.0)
+	t.check(not rj.gift_up(), "N P1 3: the gift card closes by itself")
+	# the same pending life again (a resync before Kotlin answered): not replayed
+	_life_with(main, {"project": _done_proj()})
+	_tick(rj, 25.0)
+	t.check(rj.finale_plays == n0 + 1, "N P1 3: ...played once per month")
+	# a later open (moment seen): the prop stays finished
+	_life_with(main, {"project": _done_proj("song", false)})
+	t.check(rj.project_prop.finished, "N P1 3: the finished project stays on show")
+
+func _finale_live(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	rj.finale_months = []
+	var p: Dictionary = _done_proj()
+	p["done"] = false
+	p["stage"] = 4
+	p["finalePending"] = false
+	p.erase("finish")
+	p["month"] = "2027-04"
+	_life_with(main, {"project": p})
+	await t.process_frame
+	var n0: int = rj.finale_plays
+	r10._result(main, {"accepted": true, "kind": "project_work", "project": "done", "line": "Xong!"})
+	_tick(rj, 2.0)
+	t.check(rj.finale_plays == n0 + 1 and rj.project_prop.finished, "N P1 3: a live finish plays the moment at once (no Kotlin finish data needed)")
+	_tick(rj, 8.0)
+
+func _side_after(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	_clear_guest(main)
+	rj.finale_months = ["2027-03"]
+	_life_with(main, {"project": _done_proj("song", false)})
+	await t.process_frame
+	rj._finale_pending = false
+	rj._finale_t = 0.0
+	rj.worked_slots = {}
+	ctl.clock_hour = 15
+	var s0: int = rj.side_sessions
+	t.check(rj.maybe_work(), "N P1 3: after the finish, a work hour gives Asa her side project")
+	main._refresh_status()
+	t.check(rj.side_sessions == s0 + 1 and main.room_hud.status_base == "Vẽ phác thảo", "N P1 3: ...with its own status line ('%s')" % main.room_hud.status_base)
+	ctl.asa.stop()
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	rj._process(0.1)
+
+# ---------------------------------------------------------------- P3 9: the watch cue reads
+func _watch_cue_pill(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	main.home_life.life["treats"] = r10._treats6()
+	g.set_process(false)
+	r10._stay(main, "cat")
+	var vc: Vector2 = rf._view() * 0.5
+	var best: Vector2 = g.pos
+	var best_d: float = g.screen_rect().get_center().distance_to(vc)
+	for x in range(0, 1024, 32):
+		for y in range(0, 768, 32):
+			g.pos = Vector2(x, y)
+			var d: float = g.screen_rect().get_center().distance_to(vc)
+			if d < best_d:
+				best_d = d
+				best = g.pos
+	g.pos = best
+	g._to = best
+	rf._stay_key = "r14|cue"
+	rf._guest_done = {}
+	rf._tick_guest_bar()
+	rf.give_clue("cat")
+	var lo := 1.0
+	for i in 30:
+		rf._tick_clue2(0.1)
+		if rf.watch_cue_up():
+			lo = minf(lo, rf.watch_cue.modulate.a)
+		await t.process_frame
+	t.check(rf.watch_cue_up() and lo >= 0.7, "N P3 9: the watch cue stays at alpha >= 0.7 (lowest %.2f)" % lo)
+	var sb = rf.watch_cue.get_theme_stylebox("normal") if rf.watch_cue != null else null
+	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a >= 0.9, "N P3 9: ...on a backing pill")
+	rf.give_treat("millet")
+	_clear_guest(main)
+	g.set_process(true)
