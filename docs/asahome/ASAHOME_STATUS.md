@@ -815,3 +815,49 @@ Counts read from the JUnit XML in each task's `build/test-results` right after i
 
 - [x] Clean deterministic PCK from `f1fefd59`: 15,932,284 bytes, sha256 `e94cdfb37e95adb617846b761d04b78414a7b23f14c0fc05b001d39f9a8f0772`. `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/tmp/r11_clean.pck scripts/asahome-verify-clean.sh f1fefd59`: two clean `git archive` exports give the same sha (engine 2889 / 0 and bridge 0 failures in each); the committed PCK is that file (same sha). An earlier verify-clean at `4192875f` failed only on the timing check `asa_path villa path < 2 ms` (worst 3.3 ms) while captures ran on the same box; it passed when rerun alone
 - [x] r11 previews in `/workspace/asahome-int-preview/r11/` (78 files): 25 shots each at cpd 1.65 (`r11_*`), 1.83 (`r11_cpd183_*`) and native 2400x1080 (`r11_native_*`); `r11_moments_2400x1080_native.mp4` (2400x1080, 3219 frames, 107 s); `r11_life.json` = the life each of the 75 shots ran on, with weather / lighting / cpd / tag / view; `r11_life_kotlin.json` = the input (real Kotlin life before Tết 2027, dumped at `cc20b610`, so the chicken shows as 'đùi gà luộc'). Overlap check: cpd 1.65 0 pairs, native 0 pairs, cpd 1.83 1 pair (`guest_bar x prop`: the bar's left edge over the sofa Asa sits on; the bar keeps to the left edge on purpose, UX 1). APK not built
+
+## Round L (2026-11-28, commits 01:14 to 03:11 UTC+7): game P1-P3, UX addendum, tech addendum
+
+Built on `1eb5dc56`, branch `feature/asahome`. Each item committed and pushed on its own; nothing merged, deployed or force-pushed; no APK built.
+
+### Progress checklist
+
+- [x] GAME P1 1: today's passed work slots (hour <= now) credited on open / sync with an away line; `STAGE_AT` tuned so a once-a-day player finishes in about 20-25 days (`eb736b90`, engine away line `0252b6b0`)
+- [x] GAME P1 2: cycle 3+ opens each story once per season, epilogue text / date frozen at unlock, 6 short arcs (2-3 chapters) (`eb736b90`)
+- [x] GAME P2 3: the project line only while `working_now()`, the strip refreshes when work starts / ends, compact 'Đan khăn len 2/5' (`4f299eee`)
+- [x] GAME P2 4: project prop readable from stage 1 (1.5x on a soft base), at the far end of its furniture clear of Asa, painted-art hook at 1/ART_K (`a8ea8915`)
+- [x] GAME P2 5-7, P3 9-12: sniff without lean until clue2 (12 s or a wrong treat), clue / clue2 / hint distinct, no answer or furniture in any clue, English chicken line fixed; round 2 / 3 twists (double beat, fake-out, moving target / pots); a second species' payoff line; cook progress `run % 3` (no alive reset) + 'x/3 → món mới' and the next tea reward in the album; rabbit / bird menus (lettuce, berries; code-drawn, `ART_PENDING`); a repeated project's variant keepsake; one English stamp name per Vietnamese one; the beat-tap pet only after Kotlin accepts (`899cffa0`)
+- [x] UX P1-1: play guests never invisible (sync strip load after the wait, code body for every kind, `sprite_visible` test) (`0252b6b0`)
+- [x] UX P1-2: tea card at every density: whole cup + handle fit, fill wall through run middles (no stair), steam fades out in bands, 3x / 4x hook kept (`84af7785`)
+- [x] UX P2 1: `capture_r12.gd` close-ups go through `close_up_in` (1.4x cap, the real 0.35 s ease, no `_snap()`); the capture logs the mid-ease frames (`f119708b`)
+- [x] UX P2 2: room light eases to its new tint over 0.4 s, lamp glows fade in / out over 0.3 s; reduced motion snaps (`2701c354`)
+- [x] UX P2 3: the clock face is a perspective ellipse in the wall plane fitted to the painted face (no flat peach disc, re-centred); garland halos are a soft radial falloff (`f119708b`, `4a98d60c`)
+- [x] UX P2 4: album tiles 3 per row, the moment line wraps whole (no cap, no ellipsis; a long one a size smaller) (`1689722e`)
+- [x] UX P2 5: the guest marker points at the top of the guest's body (the head / box rise with the nap lift, so the triangle stays off the cat's face); the play gauge keeps off the treats, tries raised / lowered spots on both sides, then above (centred / leaning), and may cover the prop Asa uses in a second pass; titles hold to 2 lines (13 -> 12 -> 11 sp, ribbon line shortened) (`4a98d60c`, `0de915d4`)
+- [x] UX P2 6 + P3 5: top-left chips share one height (48 dp: the HUD audit's touch minimum, above the 40 dp asked); a long project line keeps its count whole (`0973506a`)
+- [x] Bird line: `bird_on_screen` checks the bird itself (`room_visitor.pos`, not the node origin) inside the HUD's free view, perched and not faded; `capture_r12` lands the bird for real instead of forcing the line (`24c7c191`; `test_p2_visitor` frames the garden first, `0de915d4`)
+- [x] Lì xì card: while the lì xì / Tết chapter card is up it re-takes a slot when the tray slides under it (camera ease / follow) (`be624054`)
+- [x] UX P3 1-4: heart badge beside Asa's head first (bubble corners only when boxed in, tail toward her head), tier pill follows Asa (kept on screen); bubble lines balanced (2+ words a line, no lone 'kỹ.'); the Tết chapter title stays on its card, not repeated in the bubble; the shop sheet wears the painted cream 9-slice (`7e548f92`, `d089b40f`)
+- [x] TECH P2 1-4, P3 1-5: resync bypasses a full permission gate, orphan loads adopted back to pending, timing checks gated on avg / p95 (20 ms ceiling, worst printed), engine tests stage assets on a fresh tree (shared `asahome-stage-assets.sh`), API 34+ background trim -> LOW_MEMORY after 30 s (debounced), trimmed-life edges (`wireChars`, `trimKeep` clears, `splitOverCap` on `wireCap`, engine rev asserted), `lifecyclePosted` capped at 32, exit-with-permission-prompt documented, Kotlin life.update trace fixtures replayed by the engine (`06a1e0c4`, `2f9afe61`)
+- [x] Note: `be624054` broke `test_p2_visitor` (the stricter bird check); fixed in `0de915d4`. One full engine run in between showed 3 `speech bubble` failures in `room_hud` / `asa_routine` right after a hung run was killed; they passed alone and in every later full run
+- [ ] Still open (hooks only, art not drawn): lettuce / berry treat sprites (`TreatProp.ART_PENDING`), lì xì envelope sprites, tea cup 3x / 4x
+
+### Tests (one exact command per count, all from the repo root)
+
+| Count | Result | Command |
+|---|---|---|
+| Engine (at `54dcf52f`) | 3027 / 0, orphans 0 | `GODOT=<godot 4.7.2> scripts/asahome-engine-tests.sh asahome/engine` |
+| Bridge | failures=0 | run by `scripts/asahome-export-engine.sh` inside verify-clean |
+| Kotlin AsaHome (shared), both filters (at `d089b40f`) | 260 / 0 (43 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Kotlin, `*asahome*` only (at `d089b40f`) | 258 / 0 (42 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*'` |
+| `:asahome-godot` (at `d089b40f`) | 44 / 0 (11 classes) | `./gradlew --offline -q --rerun-tasks -Pasahome.godot=true :asahome-godot:testDebugUnitTest` |
+| androidApp AsaHome (at `d089b40f`) | 19 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Android AsaHome-only | 63 / 0 | the two rows above (44 + 19) |
+| TTS (separate, not AsaHome) (at `d089b40f`) | 62 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests 'io.github.tavantuan24.asalife.tts.ami.*'` |
+
+Counts read from the JUnit XML right after each task's own run (`/workspace/round-l-notes/kotlin_tests.sh`). `54dcf52f` only adds the movie script, so the Kotlin counts at `d089b40f` hold at `54dcf52f`.
+
+### PCK and previews
+
+- [x] Clean deterministic PCK from `54dcf52f`: 15,945,564 bytes, sha256 `4be12f85bc47bfd18a5ef40cff570a947843160f0ac4bde114f978cb5afe22a5`. `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/workspace/round-l-notes/r12_clean.pck scripts/asahome-verify-clean.sh 54dcf52f`: two clean `git archive` exports give the same sha (engine 3027 / 0 and bridge 0 failures in each), run after the captures finished; committed in `c3f4a837`
+- [x] r12 previews in `/workspace/asahome-int-preview/r12/` (78 files): 25 shots each at cpd 1.65 (`r12_*`), 1.83 (`r12_cpd183_*`) and native 2400x1080 (`r12_native_*`); `r12_moments_2400x1080_native.mp4` (2400x1080, 3259 frames, 108.6 s: two eased close-ups with 10 mid-ease frames each, the lì xì reveal, project work with the prop, cat / puppy / bird play all visible); `r12_life.json` = the life each of the 75 shots ran on; `r12_life_kotlin.json` = the input (`AsaHomeRoundJPreviewTest`, `ASAHOME_DUMP_LIFE_R10`, at `d089b40f`). Capture logs: invisible 0, overflows 0 in every run; overlap pairs: native 0, cpd 1.65 3 (`toast x story_card`, and the perched garden bird under the shop / album: `shop x guest`, `badge x guest`), cpd 1.83 5 (the same plus `guest_bar x prop`, kept on purpose since round K, and `more x guest`). The bird line was said in the native and movie runs; at 1.65 / 1.83 the bird was in view but Asa's bubble was busy, so no line (not forced). APK not built
