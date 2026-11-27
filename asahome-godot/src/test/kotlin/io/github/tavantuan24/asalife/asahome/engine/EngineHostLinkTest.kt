@@ -151,7 +151,8 @@ class EngineHostLinkTest {
     fun hostSend_limitIs200kChars() {
         assertEquals(200_000, HostSend.MAX_ENVELOPE_BYTES)
         val ok = BridgeEnvelope("h3", "scene.load", JsonObject(mapOf("pad" to kotlinx.serialization.json.JsonPrimitive("x".repeat(150_000)))))
-        assertEquals(HostSend.Outcome.SENT, HostSend.send(Messenger(FlakyBinder(1)), ok) {})
+        // round E: 150 K chars travel as 5 chunks of <= 64 KB
+        assertEquals(HostSend.Outcome.SENT, HostSend.send(Messenger(FlakyBinder(5)), ok) {})
         val over = BridgeEnvelope("h4", "scene.load", JsonObject(mapOf("pad" to kotlinx.serialization.json.JsonPrimitive("\u00e2".repeat(201_000)))))
         assertEquals(HostSend.Outcome.TOO_LARGE, HostSend.send(Messenger(FlakyBinder(1)), over) {})
     }

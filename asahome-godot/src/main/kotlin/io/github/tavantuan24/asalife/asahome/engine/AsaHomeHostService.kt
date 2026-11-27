@@ -27,13 +27,14 @@ class AsaHomeHostService : Service() {
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
     private val ordered = Mutex()
+    private val fromEngine = BridgeIpc.Reassembler()
 
     private val incoming = Messenger(
         object : Handler(Looper.getMainLooper()) {
             override fun handleMessage(msg: Message) {
                 when (msg.what) {
                     BridgeIpc.MSG_REGISTER -> engine = msg.replyTo
-                    BridgeIpc.MSG_ENVELOPE -> BridgeIpc.jsonOf(msg)?.let(::onEngineJson)
+                    BridgeIpc.MSG_ENVELOPE, BridgeIpc.MSG_CHUNK -> fromEngine.accept(msg)?.let(::onEngineJson)
                 }
             }
         },

@@ -84,7 +84,7 @@ internal class EngineHostLink(
         }
         val target = host ?: return
         try {
-            target.send(BridgeIpc.envelope(json))
+            transmit(target, json)
         } catch (e: DeadObjectException) {
             BridgeOutbox.requeueFront(outbox, json, maxQueued)
             failed(e)
@@ -100,7 +100,7 @@ internal class EngineHostLink(
      */
     fun flush(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
         try {
-            target.send(BridgeIpc.envelope(json))
+            transmit(target, json)
             BridgeOutbox.Sent.OK
         } catch (e: DeadObjectException) {
             failed(e)
@@ -108,6 +108,35 @@ internal class EngineHostLink(
         } catch (e: RemoteException) {
             poison(e)
             BridgeOutbox.Sent.DROP
+        }
+    }
+
+    /** Round E: DeadObjectException on a binder that still pings (sent again, no rebind). */
+    var liveRetries = 0
+        private set
+
+    /**
+     * Round E: sends [json] in 64 KB parts ([BridgeIpc.messages]). A DeadObjectException while the
+     * host binder is still alive and answers a ping is retried once in place; only a really dead
+     * binder throws on to the rebind path.
+     */
+    private fun transmit(target: Messenger, json: String) {
+        val parts = BridgeIpc.messages(json)
+        var i = 0
+        var retried = false
+        while (i < parts.size) {
+            try {
+                target.send(parts[i])
+                i++
+            } catch (e: DeadObjectException) {
+                if (!retried && HostSend.alive(target)) {
+                    retried = true
+                    liveRetries++
+                    log("host send hit DeadObject but the binder is alive, retrying once")
+                    continue
+                }
+                throw e
+            }
         }
     }
 

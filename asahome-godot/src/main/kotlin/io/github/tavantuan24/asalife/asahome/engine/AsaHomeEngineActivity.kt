@@ -28,13 +28,15 @@ class AsaHomeEngineActivity : GodotActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var killAfterDestroy = false
     private var lifecycleSeq = 0L
-    private var tracing = true   // until the first scene.load reached the engine
+    private var tracing = true
+    private val fromHost = BridgeIpc.Reassembler()   // until the first scene.load reached the engine
 
     private val replies = Messenger(
         object : Handler(Looper.getMainLooper()) {
             override fun handleMessage(msg: Message) {
-                if (msg.what == BridgeIpc.MSG_ENVELOPE) {
-                    BridgeIpc.jsonOf(msg)?.let { json ->
+                if (msg.what == BridgeIpc.MSG_ENVELOPE || msg.what == BridgeIpc.MSG_CHUNK) {
+                    // Round E: a big scene.load arrives in 64 KB chunks
+                    fromHost.accept(msg)?.let { json ->
                         if (tracing) traceType("host", json)
                         plugin?.postToEngine(json)
                     }
@@ -46,10 +48,8 @@ class AsaHomeEngineActivity : GodotActivity() {
     // Review r3: connection, ordered outbox and rebind backoff live in [EngineHostLink] (unit tested).
     private val link: EngineHostLink = EngineHostLink(
         replies = replies,
-        rebind = {
-            runCatching { unbindService(connection) }
-            bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
-        },
+        // Round E: bind the new connection before unbinding the old one (BindSwap).
+        rebind = { binding.rebind() },
         postDelayed = { delay, block -> main.postDelayed(block, delay) },
         onReconnected = { dropped ->
             postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped))))
@@ -59,18 +59,32 @@ class AsaHomeEngineActivity : GodotActivity() {
         onPoison = { postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(1), "reason" to JsonPrimitive("poison")))) },
     )
 
-    private val connection: ServiceConnection = object : ServiceConnection {
+    private fun connection(gen: Int): ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            if (service == null) return
+            if (service == null || !binding.isCurrent(gen)) return
             link.connected(Messenger(service))
             if (link.host != null) AsaHomeEntryTrace.mark("host_connected")
         }
 
-        override fun onServiceDisconnected(name: ComponentName?) = link.disconnected()
+        override fun onServiceDisconnected(name: ComponentName?) {
+            if (binding.isCurrent(gen)) link.disconnected()
+        }
 
-        override fun onBindingDied(name: ComponentName?) = link.bindingDied("binding died")
+        override fun onBindingDied(name: ComponentName?) {
+            if (binding.isCurrent(gen)) link.bindingDied("binding died")
+        }
 
-        override fun onNullBinding(name: ComponentName?) = link.bindingDied("null binding")
+        override fun onNullBinding(name: ComponentName?) {
+            if (binding.isCurrent(gen)) link.bindingDied("null binding")
+        }
+    }
+
+    private val binding: BindSwap<ServiceConnection> by lazy {
+        BindSwap(
+            make = ::connection,
+            bind = { c -> bindService(Intent(this, AsaHomeHostService::class.java), c, Context.BIND_AUTO_CREATE) },
+            unbind = { c -> unbindService(c) },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +92,7 @@ class AsaHomeEngineActivity : GodotActivity() {
         AsaHomeEntryTrace.mark("activity_create")
         // vc19: bind before Godot's own onCreate so the main-process host connects while the engine
         // initialises (messages sent before the connection are queued in [outbox] as before).
-        bindService(Intent(this, AsaHomeHostService::class.java), connection, Context.BIND_AUTO_CREATE)
+        binding.bindFirst()
         super.onCreate(savedInstanceState)
         AsaHomeEntryTrace.mark("godot_created")
     }
@@ -183,7 +197,7 @@ class AsaHomeEngineActivity : GodotActivity() {
         link.destroy()
         plugin = null
         main.removeCallbacksAndMessages(null)
-        runCatching { unbindService(connection) }
+        binding.release()
         super.onDestroy()
         if (killAfterDestroy || isFinishing) {
             main.post { Process.killProcess(Process.myPid()) }
