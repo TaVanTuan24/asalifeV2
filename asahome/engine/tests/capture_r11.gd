@@ -50,6 +50,8 @@ var shot_life := {}
 func _s(name: String) -> void:
 	await _ov(name)
 	var file := "r11_%s%s.png" % [tag, name]
+	if _main.room_round_f != null and _main.room_round_f.guest_bar != null and _main.room_round_f.guest_bar.is_visible_in_tree():
+		print("BAR ", tag, name, " spot=", _main.room_round_f.bar_spot, " rect=", _main.room_round_f.guest_bar.get_global_rect())
 	if _hl != null:
 		var lf: Dictionary = (_hl.life as Dictionary).duplicate(true)
 		var sur = _main.room_surround

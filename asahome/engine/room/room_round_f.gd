@@ -327,8 +327,9 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
 	if not fr.is_empty():
 		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
-	for i in range(1, fr.size()):   # round K wrap-up: and the prop Asa uses (sofa, bed, desk)
-		block.append(fr[i])
+	# round K wrap-up: the prop Asa uses (sofa, bed, desk) too, but only as a preference: when it
+	# blocks every left-edge spot the bar stays at the edge rather than float into the room
+	var props: Array = fr.slice(1)
 	if gr.has_area() and main.room_guests != null:
 		var gx: float = main.room_guests.head_point().x
 		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
@@ -340,16 +341,17 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 			bottom = minf(bottom, orr.position.y - ScreenLayout.dp(10))
 	var cands := {"bottom_left": Vector2(x, bottom - sz.y), "left_mid": Vector2(x, floor((vs.y - sz.y) * 0.5)),
 		"left_high": Vector2(x, _hud_top() + inset * 0.5)}
-	for k in ["bottom_left", "left_mid", "left_high"]:
-		var c: Vector2 = cands[k]
-		var rr := Rect2(c, sz)
-		var ok := c.y >= _hud_top() + inset * 0.5
-		for b in block + occ:
-			if ok and (b as Rect2).has_area() and rr.intersects(b as Rect2):
-				ok = false
-		if ok:
-			bar_spot = k
-			return c.floor()
+	for blockers in [block + props + occ, block + occ]:
+		for k in ["bottom_left", "left_mid", "left_high"]:
+			var c: Vector2 = cands[k]
+			var rr := Rect2(c, sz)
+			var ok := c.y >= _hud_top() + inset * 0.5
+			for b in blockers:
+				if ok and (b as Rect2).has_area() and rr.intersects(b as Rect2):
+					ok = false
+			if ok:
+				bar_spot = k
+				return c.floor()
 	bar_spot = "free"
 	return (main.room_hud.place_panel(cands["bottom_left"], sz, vs) if main.room_hud != null else cands["bottom_left"]).floor()
 
