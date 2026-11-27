@@ -57,7 +57,9 @@ data class LifeQuestWeek(val story: String, val read: Int = 0, val perDay: Map<S
 
 /** Review r2: chapter progress per story (not per ISO week). */
 @Serializable
-data class LifeStory(val read: Int = 0, val rewarded: Boolean = false, val doneDate: String = "", val cycle: Int = 0)
+data class LifeStory(val read: Int = 0, val rewarded: Boolean = false, val doneDate: String = "", val cycle: Int = 0,
+    // review round L: the season key this cycle opened in (cycle 3+: once a season) and a short arc told in its slot
+    val season: String = "", val arc: String = "")
 
 @Serializable
 data class LifeAway(val kind: String, val date: String, val shown: Boolean = false)
@@ -201,6 +203,10 @@ data class LifeState(
     val storyFirst: Map<String, String> = emptyMap(),         // story id -> the date it was first finished (epilogue titles)
     val playPayoffs: List<String> = emptyList(),              // "kind|level" play-level payoffs given
     val playStreaks: List<String> = emptyList(),              // "date|kind" a 3-round streak was paid
+    // review round L
+    val projectAway: String = "",                             // "date|slots" credited on open while the player was away
+    val epilogueFrozen: Map<String, List<String>> = emptyMap(), // "story|cycle" -> [date, title, titleEn, text] fixed at unlock
+    val arcsSeason: Map<String, String> = emptyMap(),          // arc id -> the season key it was last told in
 )
 
 @Serializable
@@ -682,16 +688,34 @@ class AsaHomeLife(
         val order = (1..all.size).map { all[(i + it) % all.size].id }
         val open = order.firstOrNull { (s.stories[it]?.read ?: 0) < chaptersOf(s, it) }
         if (open != null) return open to s.stories
-        val oldest = order.minByOrNull { s.stories[it]?.doneDate ?: "" } ?: all.first().id
+        // Review round L: from cycle 3 on a story opens at most once per season; when every story had its
+        // turn this season, a short arc (2-3 chapters, also once a season) is told in the oldest slot.
+        val cur = AsaHomeLifeRoundL.seasonKey(today())
+        val byAge = order.sortedBy { s.stories[it]?.doneDate ?: "" }
+        val pick = byAge.firstOrNull { id -> val p = s.stories[id] ?: LifeStory(); p.cycle + 1 < 2 || p.season != cur }
+        if (pick != null) {
+            val prev = s.stories[pick] ?: LifeStory()
+            return pick to (s.stories + (pick to LifeStory(cycle = prev.cycle + 1, season = cur)))
+        }
+        val oldest = byAge.firstOrNull() ?: all.first().id
         val prev = s.stories[oldest] ?: LifeStory()
-        return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle + 1)))
+        AsaHomeLifeRoundL.ARCS.firstOrNull { s.arcsSeason[it.id] != cur }?.let { a ->
+            return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle, season = prev.season, arc = a.id)))
+        }
+        return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle + 1, season = cur)))
     }
 
     private fun currentStoryId(s: LifeState): String = s.storyId.ifEmpty { AsaHomeLifeContent.STORIES.first().id }
 
     /** Review round J: cycle 2+ tells a story as ONE epilogue chapter that remembers the choices (not a repeat). */
-    private fun epilogue(s: LifeState, id: String): Boolean = (s.stories[id]?.cycle ?: 0) >= 1 && AsaHomeLifeRoundJ.EPILOGUES.containsKey(id)
-    private fun chaptersOf(s: LifeState, id: String): Int = if (epilogue(s, id)) AsaHomeLifeRoundJ.EPILOGUE_CHAPTERS else AsaHomeLifeContent.QUEST_CHAPTERS
+    private fun epilogue(s: LifeState, id: String): Boolean = (s.stories[id]?.cycle ?: 0) >= 1 && arcOf(s, id) == null && AsaHomeLifeRoundJ.EPILOGUES.containsKey(id)
+    /** Review round L: the short arc told in this story's slot right now (null = the story itself). */
+    private fun arcOf(s: LifeState, id: String): AsaHomeLifeRoundL.Arc? = s.stories[id]?.arc?.takeIf { it.isNotEmpty() }?.let { AsaHomeLifeRoundL.arc(it) }
+    private fun chaptersOf(s: LifeState, id: String): Int = arcOf(s, id)?.chapters?.size ?: if (epilogue(s, id)) AsaHomeLifeRoundJ.EPILOGUE_CHAPTERS else AsaHomeLifeContent.QUEST_CHAPTERS
+    private fun frozenKey(s: LifeState, id: String) = "$id|${s.stories[id]?.cycle ?: 0}"
+    /** Review round L: [title, titleEn, text] of the epilogue as it was when it unlocked (else as it reads now). */
+    private fun epilogueShown(s: LifeState, id: String): List<String> =
+        s.epilogueFrozen[frozenKey(s, id)]?.drop(1)?.takeIf { it.size == 3 } ?: listOf(epilogueTitle(s, id), epilogueTitle(s, id, true), epilogueText(s, id))
     private fun pickOf(s: LifeState, id: String): Int =
         s.storyChoice[id] ?: (0..1).firstOrNull { s.flags[AsaHomeLifeRoundJ.storyFlag(id, it)] == true } ?: -1
     private fun epilogueText(s: LifeState, id: String): String {
@@ -749,6 +773,10 @@ class AsaHomeLife(
         var coins = 0L
         val chapter = st.read
         val total = chaptersOf(s, id)
+        // review round L: the epilogue's title / text / date are fixed when it unlocks (not rebuilt on read)
+        if (epilogue(s, id) && st.read == 1 && !s.epilogueFrozen.containsKey(frozenKey(s, id)))
+            // only the current cycle is ever shown: drop this story's older frozen cycles so a year of play stays small
+            s = s.copy(epilogueFrozen = s.epilogueFrozen.filterKeys { !it.startsWith("$id|") } + (frozenKey(s, id) to listOf(d, epilogueTitle(s, id), epilogueTitle(s, id, true), epilogueText(s, id))))
         if (st.read >= total && !st.rewarded) {
             if (grant(userId, questKey(userId, week), AsaHomeLifeContent.QUEST_REWARD, "weekly_story_$id")) coins += AsaHomeLifeContent.QUEST_REWARD
             // Review round F: a second story in the same ISO week pays about half, once.
@@ -765,6 +793,7 @@ class AsaHomeLife(
         if (st.read >= total) {
             val (next, map) = nextStory(s, id)
             s = s.copy(storyId = next, stories = map, storyRelease = nextMonday(today()).toString())
+            map[next]?.arc?.takeIf { it.isNotEmpty() }?.let { a -> s = s.copy(arcsSeason = s.arcsSeason + (a to AsaHomeLifeRoundL.seasonKey(today()))) }
         }
         val (s1, r) = onEvent(userId, s, "story")
         val before = state(userId).keepsakes.keys
@@ -1000,6 +1029,8 @@ class AsaHomeLife(
                 if (key != "work") return@locked LifeResult(accepted = false, reason = "unknown_key")
                 val h = value.toIntOrNull() ?: return@locked LifeResult(accepted = false, reason = "bad_hour")
                 if (h !in AsaHomeLifeRoundJ.WORK_HOURS) return@locked LifeResult(accepted = false, reason = "not_a_slot")
+                // review round L: a slot counts only once its hour has come
+                if (h > hour()) return@locked LifeResult(accepted = false, reason = "not_yet")
                 if (AsaHomeLifeRoundK.slotKey(today().toString(), h) in s.projectSlots) return@locked LifeResult(accepted = false, reason = "slot_done")
                 val (sp, move) = projectStep(s, h)
                 s = sp
@@ -1121,6 +1152,26 @@ class AsaHomeLife(
             return s to "done"
         }
         return s to "stage:$st1"
+    }
+
+    /** Review round L: today's WORK_HOURS slots with hour <= now that Asa has not been credited for. */
+    private fun creditPassedSlots(s0: LifeState): Pair<LifeState, List<String>> {
+        var s = s0
+        val d = today().toString()
+        val now = hour()
+        val moves = mutableListOf<String>()
+        for (h in AsaHomeLifeRoundJ.WORK_HOURS) {
+            if (h > now || AsaHomeLifeRoundK.slotKey(d, h) in s.projectSlots) continue
+            val (sp, move) = projectStep(s, h)
+            if (move == null) break   // the project is done (or the month's slot table is full)
+            s = sp
+            moves += move
+        }
+        if (moves.isNotEmpty()) {
+            val prev = s.projectAway.takeIf { it.substringBefore('|') == d }?.substringAfter('|')?.toIntOrNull() ?: 0
+            s = s.copy(projectAway = "$d|${prev + moves.size}")
+        }
+        return s to moves
     }
 
     /** Review round I G5: a furniture place or move the host accepted (the decorate goal). */
@@ -1416,10 +1467,15 @@ class AsaHomeLife(
                 s = s.copy(callbacks = (s.callbacks.filterKeys { it >= date.minus(DatePeriod(days = 14)).toString() }) + (d to "$id|$text"))
             }
         }
+        // Review round L: Asa works whether or not the app is open; on open / sync Kotlin credits today's
+        // slots whose hour has come (up to WORK_HOURS.size) and remembers how many for the away line.
+        val (sw, credited) = creditPassedSlots(s)
+        s = sw
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
-        LifeResult(away = awayKinds, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
+        LifeResult(away = awayKinds, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g,
+            project = credited.lastOrNull { it == "done" || it.startsWith("stage:") } ?: credited.lastOrNull())
     }
 
     /** The engine showed the "Lúc bạn vắng…" message. */
@@ -1743,7 +1799,9 @@ class AsaHomeLife(
                 }
             })
             put("quest", buildJsonObject {
-                put("week", week); put("story", story.id); put("name", story.name); put("nameEn", story.nameEn)
+                val arc = arcOf(s, story.id)
+                put("week", week); put("story", story.id); put("name", arc?.name ?: story.name); put("nameEn", arc?.nameEn ?: story.nameEn)
+                arc?.let { put("arc", it.id) }
                 put("read", st.read); put("total", chaptersOf(s, story.id)); put("reward", AsaHomeLifeContent.QUEST_REWARD)
                 // review round J: cycle 2 = one epilogue chapter per story, remembering choices across stories
                 put("epilogue", epilogue(s, story.id))
@@ -1751,14 +1809,14 @@ class AsaHomeLife(
                 put("readToday", s.storyDay[date.toString()] ?: 0); put("perDay", chaptersPerDay(date)); put("cycle", st.cycle)
                 // review round F: the second story of a week pays about half; one choice; two beats
                 put("secondReward", AsaHomeLifeRoundF.SECOND_STORY_REWARD)
-                AsaHomeLifeRoundF.CHOICES[story.id]?.let { c ->
+                if (arc == null) AsaHomeLifeRoundF.CHOICES[story.id]?.let { c ->
                     put("choice", buildJsonObject {
                         put("at", c.at); put("ask", c.ask)
                         put("options", buildJsonArray { c.options.forEach { add(JsonPrimitive(it)) } })
                         s.storyChoice[story.id]?.let { put("picked", it) }
                     })
                 }
-                AsaHomeLifeRoundG.CHOICES2[story.id]?.let { c ->
+                if (arc == null) AsaHomeLifeRoundG.CHOICES2[story.id]?.let { c ->
                     put("choice2", buildJsonObject {
                         put("at", c.at); put("ask", c.ask); put("key", AsaHomeLifeRoundG.choice2Key(story.id))
                         put("options", buildJsonArray { c.options.forEach { add(JsonPrimitive(it)) } })
@@ -1766,7 +1824,7 @@ class AsaHomeLife(
                     })
                 }
                 put("beats", buildJsonArray {
-                    AsaHomeLifeRoundF.BEATS[story.id].orEmpty().forEach { b -> add(buildJsonObject { put("chapter", b.chapter); put("prop", b.prop); put("pose", b.pose) }) }
+                    if (arc == null) AsaHomeLifeRoundF.BEATS[story.id].orEmpty().forEach { b -> add(buildJsonObject { put("chapter", b.chapter); put("prop", b.prop); put("pose", b.pose) }) }
                 })
                 // Review r3: no 60 xu promise when this ISO week already paid; the story finished
                 // today stays readable until tomorrow; every finished story can be read again.
@@ -1784,14 +1842,17 @@ class AsaHomeLife(
                             })
                             // review round J: a cycle-2 story keeps its epilogue (with the remembered choices)
                             if (epilogue(s, f.id) && (s.stories[f.id]?.read ?: 0) >= 1) AsaHomeLifeRoundJ.EPILOGUES[f.id]?.let { e ->
-                                put("epilogue", buildJsonObject { put("title", epilogueTitle(s, f.id)); put("text", epilogueText(s, f.id)) })
+                                val shown = epilogueShown(s, f.id)
+                                put("epilogue", buildJsonObject { put("title", shown[0]); put("titleEn", shown[1]); put("text", shown[2]) })
                             }
                         })
                     }
                 })
                 put("chapters", buildJsonArray {
-                    if (epilogue(s, story.id)) {
-                        AsaHomeLifeRoundJ.EPILOGUES[story.id]?.let { e -> if (st.read >= 1) add(buildJsonObject { put("title", epilogueTitle(s, story.id)); put("titleEn", epilogueTitle(s, story.id, true)); put("text", epilogueText(s, story.id)); put("textEn", ""); put("epilogue", true) }) }
+                    if (arc != null) {
+                        arc.chapters.take(st.read).forEach { ch -> add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", ch.text); put("textEn", ch.textEn); put("arc", true) }) }
+                    } else if (epilogue(s, story.id)) {
+                        AsaHomeLifeRoundJ.EPILOGUES[story.id]?.let { e -> if (st.read >= 1) { val shown = epilogueShown(s, story.id); add(buildJsonObject { put("title", shown[0]); put("titleEn", shown[1]); put("text", shown[2]); put("textEn", ""); put("epilogue", true) }) } }
                     } else story.chapters.take(st.read).forEachIndexed { i, ch ->
                         add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", chapterTextG(s, story.id, i, ch.text)); put("textEn", ch.textEn) })
                     }
@@ -1879,6 +1940,10 @@ class AsaHomeLife(
                     put("careLeft", (AsaHomeLifeRoundK.CARE_BONUS_PER_DAY - (s.projectDay[date.toString()] ?: 0)).coerceAtLeast(0))
                     put("leftToday", (AsaHomeLifeRoundJ.PROJECT_PER_DAY - worked.size - (s.projectDay[date.toString()] ?: 0)).coerceAtLeast(0))
                     put("status", AsaHomeLifeRoundK.status(pj.id)); put("statusEn", AsaHomeLifeRoundK.statusEn(pj.id))
+                    // review round L: slots Kotlin credited on open today ("while you were away Asa knitted…")
+                    val away = s.projectAway.takeIf { it.substringBefore('|') == date.toString() }?.substringAfter('|')?.toIntOrNull() ?: 0
+                    put("awaySlots", away)
+                    if (away > 0) { put("awayLine", AsaHomeLifeRoundL.awayLine(pj.id, away)); put("awayLineEn", AsaHomeLifeRoundL.awayLineEn(pj.id, away)) }
                 })
             }
             // review round J G3: skill counters and what they unlock next

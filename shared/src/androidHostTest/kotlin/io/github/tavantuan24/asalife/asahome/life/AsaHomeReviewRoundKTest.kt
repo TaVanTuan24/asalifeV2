@@ -62,6 +62,8 @@ class AsaHomeReviewRoundKTest {
         assertEquals(1, l.snapshot("u")["project"]!!.jsonObject["points"]!!.jsonPrimitive.int, "a point from Asa alone (no care)")
         assertEquals("slot_done", l.localSet("u", "project", "work", "10").reason, "one point per slot per day")
         assertEquals("not_a_slot", l.localSet("u", "project", "work", "11").reason)
+        assertEquals("not_yet", l.localSet("u", "project", "work", "15").reason, "round L: not before 15:00")
+        fixture.epochMillis = at(d0, 15)
         l.localSet("u", "project", "work", "15")
         l.care("u", "tea"); fixture.epochMillis = at(d0, 16); l.care("u", "read")
         val p = l.snapshot("u")["project"]!!.jsonObject
