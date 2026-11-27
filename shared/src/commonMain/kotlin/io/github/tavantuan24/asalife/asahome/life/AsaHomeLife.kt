@@ -196,6 +196,11 @@ data class LifeState(
     val rainSeen: List<String> = emptyList(),                 // "date|cat" / "date|frog": rain bonus moments
     val fed: List<String> = emptyList(),                      // "date|kind" a treat was given (guest bar state, 7 days)
     val stays: Map<String, String> = emptyMap(),              // review round J T3: kind -> "stayId|startMs" of the live stay
+    // review round K
+    val projectSlots: List<String> = emptyList(),             // "date|hour" work slots Asa already did (7 days)
+    val storyFirst: Map<String, String> = emptyMap(),         // story id -> the date it was first finished (epilogue titles)
+    val playPayoffs: List<String> = emptyList(),              // "kind|level" play-level payoffs given
+    val playStreaks: List<String> = emptyList(),              // "date|kind" a 3-round streak was paid
 )
 
 @Serializable
@@ -588,8 +593,8 @@ class AsaHomeLife(
             if (id == "cook") {
                 val last = s.cookStreak.substringBefore('|', "")
                 val run = s.cookStreak.substringAfter('|', "0").toIntOrNull() ?: 0
-                val yest = today().minus(DatePeriod(days = 1)).toString()
-                val newRun = when (last) { d -> run; yest -> run + 1; else -> 1 }
+                // review round K: perfect cooks on different days count up (a gap no longer resets it)
+                val newRun = if (last == d) run else run + 1
                 s = s.copy(cookStreak = "$d|$newRun")
                 if (last != d && newRun % AsaHomeLifeRoundJ.COOK_STREAK_STEP == 0) {
                     AsaHomeLifeRoundJ.DISHES.firstOrNull { it.id !in s.dishes }?.let { dish -> s = s.copy(dishes = s.dishes + dish.id); dishLine = dish.line; bigWin = true }
@@ -597,7 +602,7 @@ class AsaHomeLife(
             }
         }
         // review round J: Asa's monthly project moves with care
-        val (sp, projectMove) = projectStep(s)
+        val (sp, projectMove) = projectStep(s, null)
         s = sp
         if (projectMove == "done") bigWin = true
         val (s1, r) = onEvent(userId, s, "care_$id")
@@ -691,7 +696,17 @@ class AsaHomeLife(
         s.storyChoice[id] ?: (0..1).firstOrNull { s.flags[AsaHomeLifeRoundJ.storyFlag(id, it)] == true } ?: -1
     private fun epilogueText(s: LifeState, id: String): String {
         val e = AsaHomeLifeRoundJ.EPILOGUES[id] ?: return ""
-        return AsaHomeLifeRoundJ.epilogueText(id, pickOf(s, id), pickOf(s, e.crossFrom)).orEmpty()
+        val base = AsaHomeLifeRoundJ.epilogueText(id, pickOf(s, id), pickOf(s, e.crossFrom)).orEmpty()
+        // review round K: cycle 3+ draws seasonal / guest / closing variants so nothing repeats verbatim
+        val guest = s.guestVisits.entries.filter { it.value > 0 }.maxWithOrNull(compareBy({ it.value }, { it.key }))?.key
+        return AsaHomeLifeRoundK.epilogueCycleText(base, s.stories[id]?.cycle ?: 0, today(), guest)
+    }
+    /** Review round K: the epilogue's title by the real time since the story was first finished. */
+    private fun epilogueTitle(s: LifeState, id: String, english: Boolean = false): String {
+        val e = AsaHomeLifeRoundJ.EPILOGUES[id] ?: return ""
+        val since = (s.storyFirst[id] ?: s.storyFinished[id])?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val days = since?.let { (today().toEpochDays() - it.toEpochDays()).toInt().coerceAtLeast(0) } ?: 365
+        return (if (english) AsaHomeLifeRoundK.elapsedTitleEn(days) else AsaHomeLifeRoundK.elapsedTitle(days)) + ": " + AsaHomeLifeRoundK.subject(e.title)
     }
 
     /** Review round E: Saturday and Sunday 2 chapters a day, weekdays 1. */
@@ -740,7 +755,8 @@ class AsaHomeLife(
             else if (grant(userId, questKey2(userId, week), AsaHomeLifeRoundF.SECOND_STORY_REWARD, "weekly_story2_$id")) coins += AsaHomeLifeRoundF.SECOND_STORY_REWARD
             st = st.copy(rewarded = true, doneDate = d)
             s = withKeepsake(s, AsaHomeLifeContent.STORIES.first { it.id == id }.keepsake)
-            s = s.copy(storiesDone = s.storiesDone + 1, storyFinished = s.storyFinished + (id to d))
+            s = s.copy(storiesDone = s.storiesDone + 1, storyFinished = s.storyFinished + (id to d),
+                storyFirst = if (s.storyFirst.containsKey(id)) s.storyFirst else s.storyFirst + (id to d))
             // Review round G: the pick is remembered as a preference (next week's greeting recalls it).
             s.storyChoice[id]?.let { s = s.copy(prefs = s.prefs + (AsaHomeLifeRoundG.prefKey(id) to it)) }
             s = bumpMonth(s) { it.copy(stories = it.stories + 1) }
@@ -899,14 +915,37 @@ class AsaHomeLife(
                 val cutP = today().minus(DatePeriod(days = 7)).toString()
                 s = s.copy(guestPlays = s.guestPlays + (key to (s.guestPlays[key] ?: 0) + 1),
                     playDay = s.playDay.filterKeys { it.substringBefore('|') >= cutP } + (pk to played + 1))
-                // Review round I: a great play counts once a day per species: its own line + a moment unlock step
+                // Review round K: value = "tier" or "tier|round|streak" (rounds of one visit, a good+ run)
+                val tier = value.substringBefore('|')
+                val streak = value.split('|').getOrNull(2)?.toIntOrNull() ?: 0
                 val d = today().toString()
-                special = if (value == "great" && s.playGreatDay[key] != d) {
+                val gw = (AsaHomeLifeRoundH.GUEST_WORD[key] ?: key).replaceFirstChar { it.uppercase() }
+                // a play level's payoff: the first great play at this level (per species) gives its keepsake + line
+                val lvl = AsaHomeLifeRoundJ.playLevel(s.guestVisits[key] ?: 0)
+                val payKey = "$key|$lvl"
+                var payLine: String? = null
+                if (tier == "great" && payKey !in s.playPayoffs) {
+                    AsaHomeLifeRoundK.LEVEL_PAYOFFS.getOrNull(lvl)?.let { po ->
+                        s = s.copy(playPayoffs = s.playPayoffs + payKey)
+                        s = withKeepsake(s, po.keepsake.id)
+                        payLine = po.line.replace("%s", gw)
+                    }
+                }
+                // the streak: every round of a visit good or great (rewards only, once a day per species)
+                val stKey = "$d|$key"
+                var streakLine: String? = null
+                if (streak >= AsaHomeLifeRoundK.ROUNDS_PER_VISIT && tier != "ok" && stKey !in s.playStreaks) {
+                    s = s.copy(playStreaks = s.playStreaks.filter { it.substringBefore('|') >= cutP } + stKey)
+                    s = withKeepsake(s, AsaHomeLifeRoundK.STREAK_KEEPSAKE.id)
+                    streakLine = AsaHomeLifeRoundK.STREAK_LINE.replace("%s", gw)
+                }
+                // Review round I: a great play counts once a day per species: its own line + a moment unlock step
+                special = if (tier == "great" && s.playGreatDay[key] != d) {
                     s = s.copy(playGreatDay = s.playGreatDay + (key to d), playGreats = s.playGreats + (key to (s.playGreats[key] ?: 0) + 1))
                     val (sm, step) = dateMoments(s, key)
                     s = sm
-                    LifeResult(kind = "guest_play_great", line = AsaHomeLifeRoundH.PLAY_GREAT_LINES[key], chapter = step)
-                } else LifeResult(kind = "guest_play")
+                    LifeResult(kind = "guest_play_great", line = listOfNotNull(AsaHomeLifeRoundH.PLAY_GREAT_LINES[key], payLine, streakLine).joinToString(" "), chapter = step, big = streakLine != null)
+                } else LifeResult(kind = "guest_play", line = listOfNotNull(payLine, streakLine).joinToString(" ").ifEmpty { null }, big = streakLine != null)
             }
             // Review round J: the Tết chain (tray = one fruit a day, vase = "x,y", lixi = envelope, choice = option)
             "tet" -> {
@@ -922,7 +961,10 @@ class AsaHomeLife(
                         if (days.size >= AsaHomeLifeRoundJ.TRAY_MAX) return@locked LifeResult(accepted = false, reason = "full")
                         s = s.copy(tetDays = s.tetDays + (tk to days + date.toString()))
                         val n = days.size + 1
-                        special = LifeResult(kind = "tet_tray", chapter = n, line = AsaHomeLifeRoundJ.FRUITS[n - 1].line)
+                        // review round K: a full tray gives a keepsake (and adds to the lì xì)
+                        if (n == AsaHomeLifeRoundJ.TRAY_FULL) s = withKeepsake(s, AsaHomeLifeRoundK.TRAY_KEEPSAKE.id)
+                        special = LifeResult(kind = "tet_tray", chapter = n, big = n == AsaHomeLifeRoundJ.TRAY_FULL,
+                            line = if (n == AsaHomeLifeRoundJ.TRAY_FULL) AsaHomeLifeRoundJ.FRUITS[n - 1].line + " " + AsaHomeLifeRoundK.TRAY_FULL_LINE else AsaHomeLifeRoundJ.FRUITS[n - 1].line)
                     }
                     "vase" -> {
                         val cell = value.split(',').mapNotNull { it.trim().toIntOrNull() }
@@ -936,7 +978,9 @@ class AsaHomeLife(
                         val env = value.toIntOrNull()?.takeIf { it in AsaHomeLifeRoundJ.ENVELOPES.indices } ?: return@locked LifeResult(accepted = false, reason = "bad_option")
                         s = s.copy(tetLixi = s.tetLixi + (y to env))
                         s = withKeepsake(s, AsaHomeLifeRoundJ.TET_KEEPSAKE.id)
-                        val amount = AsaHomeLifeRoundJ.LIXI_COINS_MIN + roll("tet_lixi|$userId|$y").mod(AsaHomeLifeRoundJ.LIXI_COINS_SPAN)
+                        val full = s.tetDays[tk].orEmpty().size >= AsaHomeLifeRoundJ.TRAY_FULL
+                        val amount = AsaHomeLifeRoundJ.LIXI_COINS_MIN + roll("tet_lixi|$userId|$y").mod(AsaHomeLifeRoundJ.LIXI_COINS_SPAN) +
+                            (if (full) AsaHomeLifeRoundK.TRAY_LIXI_BONUS else 0L)
                         val paid = if (grant(userId, AsaHomeLifeRoundJ.lixiKey(userId, tet.year), amount, "tet_lixi_$y")) amount else 0L
                         special = LifeResult(kind = "tet_lixi", coins = paid, line = AsaHomeLifeRoundJ.ENVELOPES[env].line, big = true,
                             story = listOf(AsaHomeLifeRoundJ.TET_CHAPTER_TITLE, AsaHomeLifeRoundJ.TET_CHAPTER))
@@ -950,6 +994,19 @@ class AsaHomeLife(
                     }
                     else -> return@locked LifeResult(accepted = false, reason = "unknown_key")
                 }
+            }
+            // Review round K: Asa worked a project slot by herself (key = "work", value = the slot hour)
+            "project" -> {
+                if (key != "work") return@locked LifeResult(accepted = false, reason = "unknown_key")
+                val h = value.toIntOrNull() ?: return@locked LifeResult(accepted = false, reason = "bad_hour")
+                if (h !in AsaHomeLifeRoundJ.WORK_HOURS) return@locked LifeResult(accepted = false, reason = "not_a_slot")
+                if (AsaHomeLifeRoundK.slotKey(today().toString(), h) in s.projectSlots) return@locked LifeResult(accepted = false, reason = "slot_done")
+                val (sp, move) = projectStep(s, h)
+                s = sp
+                val pj = AsaHomeLifeRoundJ.projectFor(month())
+                val st = AsaHomeLifeRoundJ.stageOf(s.projectPoints[month()] ?: 0)
+                special = LifeResult(kind = "project_work", project = move, big = move == "done",
+                    line = when { move == "done" -> pj.closing; move?.startsWith("stage:") == true -> pj.stageLines.getOrNull(st - 1); else -> null })
             }
             // Review round J G4: the rain-only visitor (key = "frog"), tapped in the garden on a rainy day
             "rainVisit" -> {
@@ -996,7 +1053,7 @@ class AsaHomeLife(
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
         val out = r.copy(justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
-        special?.let { sp -> out.copy(kind = sp.kind, line = sp.line ?: out.line, story = sp.story.ifEmpty { out.story }, chapter = sp.chapter ?: out.chapter, coins = out.coins + sp.coins, talk = sp.talk ?: out.talk, big = sp.big || out.big) } ?: out
+        special?.let { sp -> out.copy(kind = sp.kind, line = sp.line ?: out.line, story = sp.story.ifEmpty { out.story }, chapter = sp.chapter ?: out.chapter, coins = out.coins + sp.coins, talk = sp.talk ?: out.talk, big = sp.big || out.big, project = sp.project ?: out.project) } ?: out
     }
 
     /** Review round I G5: per-week counters and marks for the system goals (kept 3 weeks). */
@@ -1032,22 +1089,32 @@ class AsaHomeLife(
         return s to newStep
     }
 
-    /** Review round J: Asa's monthly project, one point per accepted care (PROJECT_PER_DAY a day). */
-    private fun projectStep(s0: LifeState): Pair<LifeState, String?> {
+    /**
+     * Review round J: Asa's monthly project. Review round K: it is Asa's own: one point per work slot
+     * a day ([workHour] = the WORK_HOURS slot she just worked), and the player's care adds a bonus
+     * ([workHour] = null, RoundK.CARE_BONUS_PER_DAY a day).
+     */
+    private fun projectStep(s0: LifeState, workHour: Int?): Pair<LifeState, String?> {
         var s = s0
         val mo = month()
         val d = today().toString()
         if (s.projectDone.containsKey(mo)) return s to null
-        val today = s.projectDay[d] ?: 0
-        if (today >= AsaHomeLifeRoundJ.PROJECT_PER_DAY) return s to null
+        val cut = today().minus(DatePeriod(days = 7)).toString()
+        if (workHour != null) {
+            val slot = AsaHomeLifeRoundK.slotKey(d, workHour)
+            if (workHour !in AsaHomeLifeRoundJ.WORK_HOURS || slot in s.projectSlots) return s to null
+            s = s.copy(projectSlots = s.projectSlots.filter { it.substringBefore('|') >= cut } + slot)
+        } else {
+            val today = s.projectDay[d] ?: 0
+            if (today >= AsaHomeLifeRoundK.CARE_BONUS_PER_DAY) return s to null
+            s = s.copy(projectDay = s.projectDay.filterKeys { it >= cut } + (d to today + 1))
+        }
         val before = s.projectPoints[mo] ?: 0
         val after = before + 1
-        val cut = today().minus(DatePeriod(days = 7)).toString()
-        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= month().take(4) } + (mo to after),
-            projectDay = s.projectDay.filterKeys { it >= cut } + (d to today + 1))
+        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= month().take(4) } + (mo to after))
         val st0 = AsaHomeLifeRoundJ.stageOf(before)
         val st1 = AsaHomeLifeRoundJ.stageOf(after)
-        if (st1 == st0) return s to null
+        if (st1 == st0) return s to "point"
         if (st1 >= AsaHomeLifeRoundJ.STAGE_AT.size) {
             s = s.copy(projectDone = s.projectDone + (mo to d))
             s = withKeepsake(s, AsaHomeLifeRoundJ.projectFor(mo).keepsake.id)
@@ -1273,7 +1340,9 @@ class AsaHomeLife(
             // Review round H: the tree-top star is earned by placing it, not by visiting.
             if (ev.id != "xmas") s = withKeepsake(s, ev.keepsake.id)
             // Review round G: each season unlocks its own diary page on a visit during it.
-            AsaHomeLifeRoundG.EVENT_PAGES[ev.id]?.let { pg -> if (pg.id !in s.pages) s = s.copy(pages = s.pages + (pg.id to d)) }
+            // review round K: the Tết page waits for mùng 1 (no page dated before Tết)
+            val tetOk = ev.id != "tet" || (AsaHomeLifeRoundJ.tetOffset(date) ?: 0) >= 0
+            AsaHomeLifeRoundG.EVENT_PAGES[ev.id]?.let { pg -> if (pg.id !in s.pages && tetOk) s = s.copy(pages = s.pages + (pg.id to d)) }
         }
         // Review round H: the Christmas chain moves by a tap on the tree (LOCAL_SET xmas/hang), not on arrive.
         s = s.copy(lastLures = lures.sorted())
@@ -1605,9 +1674,12 @@ class AsaHomeLife(
             put("streak", s.streak)
             AsaHomeLifeRoundF.eventOn(date)?.let { ev ->
                 put("event", buildJsonObject {
-                    put("id", ev.id); put("name", ev.name); put("nameEn", ev.nameEn); put("decor", ev.decor)
-                    put("lines", buildJsonArray { ev.lines.forEach { add(JsonPrimitive(it)) } })
-                    put("linesEn", buildJsonArray { ev.linesEn.forEach { add(JsonPrimitive(it)) } })
+                    // review round K: before mùng 1 it is "Sắp Tết" and no line says Tết is here already
+                    val soon = ev.id == "tet" && (AsaHomeLifeRoundJ.tetOffset(date) ?: 0) < 0
+                    put("id", ev.id); put("name", if (soon) AsaHomeLifeRoundK.TET_SOON_NAME else ev.name); put("nameEn", if (soon) AsaHomeLifeRoundK.TET_SOON_NAME_EN else ev.nameEn); put("decor", ev.decor)
+                    put("soon", soon)
+                    put("lines", buildJsonArray { ev.lines.filterIndexed { i, l -> !soon || AsaHomeLifeRoundK.tetLineOk(l) }.forEach { add(JsonPrimitive(it)) } })
+                    put("linesEn", buildJsonArray { ev.linesEn.filterIndexed { i, _ -> !soon || AsaHomeLifeRoundK.tetLineOk(ev.lines.getOrElse(i) { "" }) }.forEach { add(JsonPrimitive(it)) } })
                     put("keepsake", ev.keepsake.id); put("wish", ev.wish.id)
                     // review round H: day index (rain: inside the spell) and whether today is the event wish's day
                     val day = AsaHomeLifeRoundF.eventDay(ev.id, date)
@@ -1712,14 +1784,14 @@ class AsaHomeLife(
                             })
                             // review round J: a cycle-2 story keeps its epilogue (with the remembered choices)
                             if (epilogue(s, f.id) && (s.stories[f.id]?.read ?: 0) >= 1) AsaHomeLifeRoundJ.EPILOGUES[f.id]?.let { e ->
-                                put("epilogue", buildJsonObject { put("title", e.title); put("text", epilogueText(s, f.id)) })
+                                put("epilogue", buildJsonObject { put("title", epilogueTitle(s, f.id)); put("text", epilogueText(s, f.id)) })
                             }
                         })
                     }
                 })
                 put("chapters", buildJsonArray {
                     if (epilogue(s, story.id)) {
-                        AsaHomeLifeRoundJ.EPILOGUES[story.id]?.let { e -> if (st.read >= 1) add(buildJsonObject { put("title", e.title); put("titleEn", e.title); put("text", epilogueText(s, story.id)); put("textEn", ""); put("epilogue", true) }) }
+                        AsaHomeLifeRoundJ.EPILOGUES[story.id]?.let { e -> if (st.read >= 1) add(buildJsonObject { put("title", epilogueTitle(s, story.id)); put("titleEn", epilogueTitle(s, story.id, true)); put("text", epilogueText(s, story.id)); put("textEn", ""); put("epilogue", true) }) }
                     } else story.chapters.take(st.read).forEachIndexed { i, ch ->
                         add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", chapterTextG(s, story.id, i, ch.text)); put("textEn", ch.textEn) })
                     }
@@ -1801,7 +1873,12 @@ class AsaHomeLife(
                     put("closing", pj.closing)
                     put("prop", pj.prop); put("pose", pj.pose); put("emote", pj.emote)
                     put("hours", buildJsonArray { AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(JsonPrimitive(it)) } })
-                    put("leftToday", (AsaHomeLifeRoundJ.PROJECT_PER_DAY - (s.projectDay[date.toString()] ?: 0)).coerceAtLeast(0))
+                    // review round K: Asa's own slots (worked today), the care bonus left, the status strip line
+                    val worked = s.projectSlots.filter { it.substringBefore('|') == date.toString() }.mapNotNull { it.substringAfter('|').toIntOrNull() }
+                    put("worked", buildJsonArray { worked.sorted().forEach { add(JsonPrimitive(it)) } })
+                    put("careLeft", (AsaHomeLifeRoundK.CARE_BONUS_PER_DAY - (s.projectDay[date.toString()] ?: 0)).coerceAtLeast(0))
+                    put("leftToday", (AsaHomeLifeRoundJ.PROJECT_PER_DAY - worked.size - (s.projectDay[date.toString()] ?: 0)).coerceAtLeast(0))
+                    put("status", AsaHomeLifeRoundK.status(pj.id)); put("statusEn", AsaHomeLifeRoundK.statusEn(pj.id))
                 })
             }
             // review round J G3: skill counters and what they unlock next
@@ -1838,7 +1915,8 @@ class AsaHomeLife(
                 put("picked", s.weekPick[wk].orEmpty())
                 put("pickOpen", date.dayOfWeek.isoDayNumber == 1 && !s.weekPick.containsKey(wk) && !s.weekDone.containsKey(wk))
                 put("done", s.weekDone.containsKey(wk))
-                put("stamp", AsaHomeLifeRoundI.stamp(wk)); put("stampEn", AsaHomeLifeRoundI.stampEn(wk))
+                // review round K: one stamp name everywhere (the goal's named stamp, not "Tem tuần N")
+                put("stamp", AsaHomeLifeRoundJ.stampName(s.weekGoal[wk] ?: goal.metric, wk)); put("stampEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[wk] ?: goal.metric))
                 val got = s.weekDone.values.count { it.isNotEmpty() }
                 val idx = (got - if (s.weekDone[wk]?.isNotEmpty() == true) 1 else 0).coerceAtLeast(0)
                 val set = AsaHomeLifeRoundJ.setFor(idx)
@@ -1958,7 +2036,11 @@ class AsaHomeLife(
             })
             put("pages", buildJsonArray {
                 s.pages.entries.sortedByDescending { it.value }.forEach { (id, d) ->
-                    pageOf(id)?.let { pg -> add(buildJsonObject { put("id", id); put("title", pg.title); put("text", pg.text); put("date", d) }) }
+                    pageOf(id)?.let { pg ->
+                        // review round K: the Tết page reads the chapter's choice back (tet_<year>_<opt>)
+                        val echo = if (id == "p_ev_tet") (0..1).firstOrNull { o -> s.flags["tet_${d.take(4)}_$o"] == true }?.let { AsaHomeLifeRoundK.TET_PAGE_ECHO[it] } else null
+                        add(buildJsonObject { put("id", id); put("title", pg.title); put("text", if (echo != null) "${pg.text} $echo" else pg.text); put("date", d) })
+                    }
                 }
             })
             put("season", s.season)

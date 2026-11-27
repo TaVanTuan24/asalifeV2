@@ -130,7 +130,7 @@ class AsaHomeReviewRoundHTest {
         val snap = l.snapshot("u")
         val tr = snap["treats"]!!.jsonArray.map { it.jsonObject }.first { it["kind"]!!.jsonPrimitive.content == "puppy" }
         assertTrue(tr["options"]!!.jsonArray.size in 2..3)
-        assertTrue(tr["hint"]!!.jsonPrimitive.content.startsWith("Cún con:") && tr["clue"]!!.jsonPrimitive.content.isNotEmpty(), "round I: a riddle, not the answer")
+        assertTrue(tr["hint"]!!.jsonPrimitive.content.contains("cún con") && tr["clue"]!!.jsonPrimitive.content.isNotEmpty(), "round I: a riddle, not the answer")
     }
 
     @Test

@@ -74,7 +74,7 @@ class AsaHomeReviewRoundJTest {
             val r = l.localSet("u", "tet", "tray", "")
             if (i < AsaHomeLifeRoundJ.TRAY_MAX) {
                 assertEquals("tet_tray", r.kind, "day $i"); assertEquals(i + 1, r.chapter)
-                assertEquals(AsaHomeLifeRoundJ.FRUITS[i].line, r.line)
+                assertTrue(r.line!!.startsWith(AsaHomeLifeRoundJ.FRUITS[i].line))
                 assertEquals("tray_today", l.localSet("u", "tet", "tray", "").reason, "one fruit a day")
             } else assertEquals("full", r.reason)
         }
@@ -95,7 +95,8 @@ class AsaHomeReviewRoundJTest {
         assertEquals(3, tetSnap["envelopes"]!!.jsonArray.size)
         val x = l.localSet("u", "tet", "lixi", "1")
         assertEquals("tet_lixi", x.kind); assertTrue(x.big, "delight")
-        assertTrue(x.coins in AsaHomeLifeRoundJ.LIXI_COINS_MIN until AsaHomeLifeRoundJ.LIXI_COINS_MIN + AsaHomeLifeRoundJ.LIXI_COINS_SPAN)
+        val bonus = AsaHomeLifeRoundK.TRAY_LIXI_BONUS   // round K: the tray is full -> the lì xì is bigger
+        assertTrue(x.coins in AsaHomeLifeRoundJ.LIXI_COINS_MIN + bonus until AsaHomeLifeRoundJ.LIXI_COINS_MIN + AsaHomeLifeRoundJ.LIXI_COINS_SPAN + bonus)
         assertEquals(AsaHomeLifeRoundJ.ENVELOPES[1].line, x.line)
         assertTrue(AsaHomeLifeRoundJ.TET_KEEPSAKE.id in x.justKeepsakes || AsaHomeLifeRoundJ.TET_KEEPSAKE.id in l.snapshot("u")["keepsakes"]!!.jsonArray.filter { it.jsonObject["date"] != null }.map { it.jsonObject["id"]!!.jsonPrimitive.content })
         assertEquals("picked", l.localSet("u", "tet", "lixi", "0").reason, "once a year")
@@ -115,21 +116,27 @@ class AsaHomeReviewRoundJTest {
     fun project_rotatesMonthly_stagesFromCare_dailyCap_doneKeepsake() = runBlocking<Unit> {
         assertEquals(3, (0 until 3).map { AsaHomeLifeRoundJ.projectFor("2026-${(it + 1).toString().padStart(2, '0')}").id }.toSet().size)
         AsaHomeLifeRoundJ.PROJECTS.forEach { p -> assertTrue(p.stages.size in 4..5, "${p.id}: 4-5 stages") }
+        // review round K: Asa's own work slots carry it, care is a bonus
         val l = life()
         val start = LocalDate(2026, 12, 1)
         var done = false
         var moves = 0
-        for (d in 0 until 10) {
-            for (k in 0 until 4) {
-                fixture.epochMillis = at(LocalDate.fromEpochDays(start.toEpochDays() + d), 8) + k * 3 * hour
-                val r = l.care("u", listOf("tea", "read", "sit", "teddy")[k])
-                if (r.project != null) moves++
+        for (d in 0 until 16) {
+            val day0 = LocalDate.fromEpochDays(start.toEpochDays() + d)
+            for (h in AsaHomeLifeRoundJ.WORK_HOURS) {
+                fixture.epochMillis = at(day0, h)
+                val r = l.localSet("u", "project", "work", "$h")
+                if (r.project?.startsWith("stage:") == true || r.project == "done") moves++
                 if (r.project == "done") { done = true; assertTrue(r.big, "completion plays delight") }
             }
+            fixture.epochMillis = at(day0, 21)
+            val r = l.care("u", "sit")
+            if (r.project?.startsWith("stage:") == true || r.project == "done") moves++
+            if (r.project == "done") done = true
             val p = l.snapshot("u")["project"]!!.jsonObject
             assertTrue(p["points"]!!.jsonPrimitive.int <= (d + 1) * AsaHomeLifeRoundJ.PROJECT_PER_DAY, "capped per day")
         }
-        assertTrue(done, "18 points in 6 days at 3 a day")
+        assertTrue(done, "45 points at 4 a day")
         assertEquals(AsaHomeLifeRoundJ.STAGE_AT.size - 1, moves, "3 stage moves + done (stage 1 shows from the start)")
         val p = l.snapshot("u")["project"]!!.jsonObject
         assertTrue(p["done"]!!.jsonPrimitive.boolean)
@@ -162,7 +169,7 @@ class AsaHomeReviewRoundJTest {
         val q = l.snapshot("u")["quest"]!!.jsonObject
         val ep = q["finished"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == "teapot" }["epilogue"]!!.jsonObject
         val text = ep["text"]!!.jsonPrimitive.content
-        assertEquals(e.title, ep["title"]!!.jsonPrimitive.content)
+        assertTrue(ep["title"]!!.jsonPrimitive.content.endsWith(AsaHomeLifeRoundK.subject(e.title)), "round K: retitled by elapsed time")
         assertTrue(text.contains(e.own[1]), "own pick 1 remembered: $text")
         assertTrue(text.contains(e.cross[0]), "cross-story flag remembered: $text")
         assertTrue(AsaHomeLifeRoundJ.storyFlag("a#b", 1) == "story_a_b_1")
@@ -216,11 +223,11 @@ class AsaHomeReviewRoundJTest {
         val ks = l.snapshot("u")["keepsakes"]!!.jsonArray.filter { it.jsonObject["date"] != null }.map { it.jsonObject["id"]!!.jsonPrimitive.content }
         assertTrue("card_tea_lotus" in ks); assertFalse("tea_set_porcelain" in ks)
         assertEquals(AsaHomeLifeRoundJ.TEA_CARD_AT, l.snapshot("u")["skills"]!!.jsonObject["teaPerfect"]!!.jsonPrimitive.int)
-        // 3 perfect cooks on 3 days in a row -> a dish
+        // 3 perfect cooks on 3 different days (round K: gaps are fine) -> a dish
         val c = life()
         var line: String? = null
         for (d in 0 until AsaHomeLifeRoundJ.COOK_STREAK_STEP) {
-            fixture.epochMillis = monday + d * day + 12 * hour
+            fixture.epochMillis = monday + d * 2 * day + 12 * hour
             line = c.care("u", "cook", quality = "perfect").line
         }
         assertEquals(AsaHomeLifeRoundJ.DISHES[0].line, line)

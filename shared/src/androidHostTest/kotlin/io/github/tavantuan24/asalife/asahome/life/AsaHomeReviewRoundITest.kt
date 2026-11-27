@@ -44,7 +44,7 @@ class AsaHomeReviewRoundITest {
         val m0 = moments(l, "cat")
         val g = l.localSet("u", "guestPlay", "cat", "great")
         assertEquals("guest_play_great", g.kind)
-        assertEquals(AsaHomeLifeRoundH.PLAY_GREAT_LINES["cat"], g.line, "a line only play gives")
+        assertTrue(g.line!!.startsWith(AsaHomeLifeRoundH.PLAY_GREAT_LINES["cat"]!!), "a line only play gives (round K: + the level payoff)")
         assertEquals(1, l.snapshot("u")["treats"]!!.jsonArray.map { it.jsonObject }.first { it["kind"]!!.jsonPrimitive.content == "cat" }["playGreats"]!!.jsonPrimitive.int)
         val g2 = l.localSet("u", "guestPlay", "cat", "great")
         assertEquals("guest_play", g2.kind, "a second great the same day is a normal play")

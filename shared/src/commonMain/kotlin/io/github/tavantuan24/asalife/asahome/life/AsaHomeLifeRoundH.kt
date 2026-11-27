@@ -122,10 +122,11 @@ object AsaHomeLifeRoundH {
         Treat("fish", "cá khô", "dried fish"), Treat("carrot", "cà rốt", "carrot"), Treat("millet", "hạt kê", "millet"),
         Treat("bone", "bánh xương", "bone biscuit"), Treat("seed", "hạt hướng dương", "sunflower seeds"), Treat("acorn", "hạt dẻ", "acorn"),
     )
-    fun treat(id: String): Treat? = TREATS.firstOrNull { it.id == id }
+    fun treat(id: String): Treat? = (TREATS + AsaHomeLifeRoundK.TREATS_MORE).firstOrNull { it.id == id }
     /** The three treats the guest bar offers per species; one of them is this week's favourite. */
     val MENU: Map<String, List<String>> = mapOf(
-        "cat" to listOf("fish", "millet", "bone"), "rabbit" to listOf("carrot", "seed", "millet"),
+        // review round K: species-plausible (a cat gets fish, dried shrimp, plain chicken; no millet / bone)
+        "cat" to listOf("fish", "shrimp", "chicken"), "rabbit" to listOf("carrot", "seed", "millet"),
         "bird" to listOf("millet", "seed", "acorn"), "puppy" to listOf("bone", "carrot", "fish"),
         "hamster" to listOf("seed", "carrot", "acorn"), "squirrel" to listOf("acorn", "seed", "carrot"),
     )
@@ -154,11 +155,11 @@ object AsaHomeLifeRoundH {
         "seed" to ("What hides in the big flower that follows the sun?" to "A hint: crack the black shell, the seed is inside."),
         "acorn" to ("What wears a tiny cap and falls from an oak?" to "A hint: round, with a little hat on top."),
     )
-    fun riddle(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES[it]?.first }.orEmpty()
-    fun riddleEn(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES_EN[it]?.first }.orEmpty()
-    fun clue2(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { RIDDLES[it]?.second }.orEmpty()
-    fun hint(kind: String, isoWeek: String): String =
-        riddle(kind, isoWeek).takeIf { it.isNotEmpty() }?.let { "${(GUEST_WORD[kind] ?: kind).replaceFirstChar { c -> c.uppercase() }}: $it" }.orEmpty()
+    /** Review round K: the clue is the guest's behaviour in the room, not a riddle about the item. */
+    fun riddle(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { AsaHomeLifeRoundK.BEHAVIOUR[it]?.first?.replace("%s", GUEST_WORD[kind] ?: kind) }.orEmpty()
+    fun riddleEn(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { AsaHomeLifeRoundK.BEHAVIOUR_EN[it]?.replace("%s", (GUEST_WORD_EN[kind] ?: kind).lowercase()) }.orEmpty()
+    fun clue2(kind: String, isoWeek: String): String = favorite(kind, isoWeek)?.let { AsaHomeLifeRoundK.BEHAVIOUR[it]?.second?.replace("%s", GUEST_WORD[kind] ?: kind) }.orEmpty()
+    fun hint(kind: String, isoWeek: String): String = riddle(kind, isoWeek)
     /** The special line when the right treat comes, and the gentle one otherwise. */
     val FAV_LINES = mapOf(
         "cat" to "Đúng món bé mèo mê rồi! Nó dụi đầu vào tay Asa, rừ rừ không ngớt.",

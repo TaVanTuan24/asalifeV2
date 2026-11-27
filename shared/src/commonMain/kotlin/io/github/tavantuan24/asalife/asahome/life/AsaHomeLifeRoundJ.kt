@@ -129,19 +129,25 @@ object AsaHomeLifeRoundJ {
             listOf("Asa ngân nga được một giai điệu nhỏ, nghe dễ thương ghê.", "Asa viết được câu đầu tiên rồi: \"Có một căn nhà nhỏ...\"", "Điệp khúc xong rồi! Asa hát đi hát lại hoài.", "Asa tập hát cả bài, chỉ còn chỗ nốt cao hơi run."),
             "table", "read", "note"),
     )
-    /** Points to reach stage 1..5 (5 = complete). One point per accepted care, at most 3 a day. */
-    val STAGE_AT = listOf(0, 3, 7, 12, 18)
-    const val PROJECT_PER_DAY = 3
+    /** Points to reach stage 1..5 (5 = complete). Review round K: Asa earns one point per work slot
+     *  (WORK_HOURS) a day by herself; the player's care adds a bonus (RoundK.CARE_BONUS_PER_DAY). */
+    val STAGE_AT = AsaHomeLifeRoundK.STAGE_AT
+    /** Most points a day: the work slots plus the care bonus. */
+    val PROJECT_PER_DAY: Int get() = WORK_HOURS.size + AsaHomeLifeRoundK.CARE_BONUS_PER_DAY
     /** Asa works on it by herself in these hours (engine schedule slots). */
     val WORK_HOURS = listOf(10, 15, 20)
+    /** Review round K: from 2027-01 the rotation has a 4th project (earlier months keep their project). */
+    const val FOUR_FROM = "2027-01"
+    fun projectsFor(month: String): List<Project> = if (month >= FOUR_FROM) PROJECTS + AsaHomeLifeRoundK.CRANES else PROJECTS
     fun projectFor(month: String): Project {
         val y = month.substringBefore('-').toIntOrNull() ?: 0
         val m = month.substringAfter('-').toIntOrNull() ?: 1
-        return PROJECTS[(y * 12 + m - 1).mod(PROJECTS.size)]
+        val all = projectsFor(month)
+        return all[(y * 12 + m - 1).mod(all.size)]
     }
     /** Stage 1..5 for [points]. */
     fun stageOf(points: Int): Int = STAGE_AT.count { points >= it }
-    val PROJECT_KEEPSAKES = PROJECTS.map { it.keepsake }
+    val PROJECT_KEEPSAKES = PROJECTS.map { it.keepsake } + AsaHomeLifeRoundK.CRANES.keepsake
 
     // ---------------------------------------------------------------- 3. story cycle 2 (epilogues)
     /** A story's choice sets a flag; the epilogues read flags of OTHER stories too. */
@@ -211,8 +217,10 @@ object AsaHomeLifeRoundJ {
         FurnitureSet("tea", "Góc trà chiều", "Tea corner", listOf("table_coffee_wood", "chair_cushion_pink", "lamp_round_table", "plant_small_b")),
         FurnitureSet("rain", "Góc nghe mưa", "Rain nook", listOf("bench_cushion_butter", "rug_rounded_lavender", "lamp_wall", "radio_retro")),
     )
-    /** The n-th completed week's piece (0-based): set (n / 4) % 3, piece n % 4. */
-    fun setFor(n: Int): FurnitureSet = SETS[(n / 4).mod(SETS.size)]
+    /** Review round K: six sets (24 weeks) before one comes back. */
+    val ALL_SETS: List<FurnitureSet> get() = SETS + AsaHomeLifeRoundK.SETS_MORE
+    /** The n-th completed week's piece (0-based): set (n / 4) % 6, piece n % 4. */
+    fun setFor(n: Int): FurnitureSet = ALL_SETS[(n / 4).mod(ALL_SETS.size)]
     fun pieceFor(n: Int): String = setFor(n).pieces[n.mod(4)]
     /** A stamp is named after the goal it marks (variants by week). */
     private val STAMP_NAMES = mapOf(
@@ -240,7 +248,7 @@ object AsaHomeLifeRoundJ {
         AsaHomeLifeContent.Keepsake("card_tea_lotus", "Thẻ công thức trà sen", "Lotus tea recipe card", "Pha $TEA_CARD_AT ấm trà hoàn hảo", "Brew $TEA_CARD_AT perfect teas"),
         AsaHomeLifeContent.Keepsake("tea_set_porcelain", "Bộ ấm chén sứ men lam", "Blue porcelain tea set", "Pha $TEA_SET_AT ấm trà hoàn hảo", "Brew $TEA_SET_AT perfect teas"),
     )
-    /** A perfect cook on consecutive days: every 3 in a row adds a dish to Asa's menu. */
+    /** Review round K: perfect cooks on 3 different days (no reset after a gap) add a dish to Asa's menu. */
     const val COOK_STREAK_STEP = 3
     data class Dish(val id: String, val name: String, val nameEn: String, val line: String)
     val DISHES = listOf(
@@ -262,5 +270,6 @@ object AsaHomeLifeRoundJ {
         AsaHomeLifeContent.Keepsake("frog_leaf", "Lá khoai của bạn ếch", "Frog's taro leaf", "Gặp bạn ếch ngày mưa", "Meet the frog on a rainy day"),
     )
 
-    val KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = listOf(TET_KEEPSAKE) + PROJECT_KEEPSAKES + SKILL_KEEPSAKES + RAIN_KEEPSAKES
+    val KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = listOf(TET_KEEPSAKE) + PROJECT_KEEPSAKES + SKILL_KEEPSAKES + RAIN_KEEPSAKES +
+        listOf(AsaHomeLifeRoundK.TRAY_KEEPSAKE, AsaHomeLifeRoundK.STREAK_KEEPSAKE) + AsaHomeLifeRoundK.LEVEL_PAYOFFS.map { it.keepsake }
 }
