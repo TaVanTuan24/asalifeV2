@@ -327,6 +327,8 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
 	if not fr.is_empty():
 		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
+	for i in range(1, fr.size()):   # round K wrap-up: and the prop Asa uses (sofa, bed, desk)
+		block.append(fr[i])
 	if gr.has_area() and main.room_guests != null:
 		var gx: float = main.room_guests.head_point().x
 		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
