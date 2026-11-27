@@ -9,12 +9,12 @@ extends CanvasLayer
 const PHOTO_DIR := "user://photos/"
 const KEEP := 30
 const ZOOM_IN := 1.55            # relative to the fit zoom
-const T_VI := {"hint": "Kéo để di chuyển, chụm hai ngón để thu phóng", "saved": "Đã lưu ảnh trong app", "close": "Xong",
-	"save": "Lưu vào máy", "share": "Chia sẻ", "gallery_ok": "Đã lưu vào Thư viện ảnh 📷", "gallery_fail": "Chưa lưu được ảnh, thử lại sau nha",
-	"permission": "Cần cho phép lưu ảnh trong Cài đặt của máy", "share_fail": "Chưa mở được chia sẻ, thử lại sau nha"}
-const T_EN := {"hint": "Drag to move, pinch to zoom", "saved": "Photo saved in the app", "close": "Done",
-	"save": "Save to phone", "share": "Share", "gallery_ok": "Saved to your Photos 📷", "gallery_fail": "Couldn't save the photo, try again later",
-	"permission": "Allow saving photos in the phone's Settings", "share_fail": "Couldn't open sharing, try again later"}
+const T_VI := {"hint": "Kéo để di chuyển, chụm hai ngón để thu phóng", "saved": "Đã chụp, ảnh lưu trong app", "close": "Xong",
+	"save": "Lưu ảnh vào máy", "share": "Chia sẻ ảnh", "gallery_ok": "Đã lưu ảnh vào máy", "gallery_fail": "Chưa lưu được ảnh, thử lại sau nha",
+	"permission": "Cần cho phép lưu ảnh trong Cài đặt của máy", "share_fail": "Chưa chia sẻ được ảnh, thử lại sau nha"}
+const T_EN := {"hint": "Drag to move, pinch to zoom", "saved": "Photo taken, kept in the app", "close": "Done",
+	"save": "Save photo to phone", "share": "Share photo", "gallery_ok": "Photo saved to your phone", "gallery_fail": "Couldn't save the photo, try again later",
+	"permission": "Allow saving photos in the phone's Settings", "share_fail": "Couldn't share the photo, try again later"}
 
 var main
 var english := false
@@ -64,6 +64,12 @@ func _ready() -> void:
 		sb.set_corner_radius_all(44)
 		btn_shutter.add_theme_stylebox_override(st, sb)
 	btn_shutter.pressed.connect(shoot)
+	# review r3: a camera glyph so the round button reads as "take a photo"
+	var cam_icon := HudIcon.make("camera", 44)
+	cam_icon.name = "CameraGlyph"
+	cam_icon.position = Vector2(22, 22)
+	btn_shutter.add_child(cam_icon)
+	btn_shutter.tooltip_text = ""
 	root.add_child(btn_shutter)
 	btn_close = Button.new()
 	btn_close.name = "Close"
@@ -172,6 +178,7 @@ func _place() -> void:
 	btn_share.reset_size()
 	btn_save.position = Vector2(24.0, vs.y - btn_save.size.y - 44.0)
 	btn_share.position = Vector2(vs.x - btn_share.size.x - 24.0, vs.y - btn_share.size.y - 44.0)
+	hint.visible = active and not toast.visible
 
 func _edit_hud():
 	if main == null or main.editor == null or not ("hud" in main.editor):
@@ -313,6 +320,9 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		if _toast_t <= 0.0:
 			toast.visible = false
+	# review r3: one pill at a time at the top: the hint steps aside while a toast shows
+	if hint != null:
+		hint.visible = active and not toast.visible
 
 func _unhandled_input(event: InputEvent) -> void:
 	if active and event.is_action_pressed("ui_cancel"):

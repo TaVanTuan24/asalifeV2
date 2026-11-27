@@ -290,7 +290,7 @@ func run(t) -> void:
 	AsaCharacter.capture_still = true
 	t.check(ctl.asa.frame_index() == 0, "photo: capture holds the first frame (no blink)")
 	AsaCharacter.capture_still = false
-	t.check(RoomPhotoMode.T_VI["gallery_ok"] == "Đã lưu vào Thư viện ảnh 📷", "photo: saved copy without a path")
+	t.check(RoomPhotoMode.T_VI["gallery_ok"] == "Đã lưu ảnh vào máy", "photo: saved copy without a path")
 
 	# ------------------------------------------------ feel: pop, hearts, occlusion, low memory
 	ctl.asa.reduced_motion = false

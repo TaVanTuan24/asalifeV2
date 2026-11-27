@@ -16,12 +16,14 @@ const DIM_ALPHA := 0.8
 ## Review fix: say what is missing, so the user knows what to place (the generic text stays as fallback).
 const NEED_VI := {"tea": "Chưa pha được lúc này", "cook": "Cần bếp hoặc kệ bếp", "teddy": "Cần gấu bông", "read": "Cần kệ sách", "sit": "Cần ghế hoặc sofa"}
 const NEED_EN := {"tea": "Not right now", "cook": "Needs a stove or counter", "teddy": "Needs a teddy", "read": "Needs a bookshelf", "sit": "Needs a chair or sofa"}
-const ICONS := {"tea": "tea", "cook": "heart", "teddy": "heart", "read": "book", "sit": "heart"}
+## Review r3: code-drawn HudIcon per choice (no emoji); a lock replaces it when furniture is missing.
+const ICONS := {"tea": "tea", "cook": "pot", "teddy": "teddy", "read": "book", "sit": "cushion"}
+const ICON_PX := 30.0
 
 var main
 var english := false
 var panel: PanelContainer
-var row: GridContainer
+var row: VBoxContainer             # review r3: rows of up to 3 equal-width buttons, centred (no empty cell)
 var tail: Control
 var buttons := {}                  # kind -> Button
 var opened := 0
@@ -46,11 +48,9 @@ func _ready() -> void:
 	sb.content_margin_top = 10
 	sb.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", sb)
-	row = GridContainer.new()
+	row = VBoxContainer.new()
 	row.name = "CareGrid"
-	row.columns = COLUMNS
-	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 8)
+	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 	panel.visible = false
 	add_child(panel)
@@ -108,6 +108,7 @@ func _build() -> void:
 		row.remove_child(c)
 		c.queue_free()
 	buttons.clear()
+	order.clear()
 	var t: Dictionary = T_EN if english else T_VI
 	var life := _life()
 	var ctl = _ctl()
@@ -132,10 +133,16 @@ func _build() -> void:
 		var left := life.cooldown_left(kind) if life != null else 0.0
 		var block: String = ctl.care_block(kind) if ctl != null else "busy"
 		if block == "missing":
-			label = "🔒 " + label + "\n" + str((NEED_EN if english else NEED_VI).get(kind, t["missing"]))
+			label = label + "\n" + str((NEED_EN if english else NEED_VI).get(kind, t["missing"]))
 		elif left > 0.0:
-			label = "⏳ " + label + "\n" + _fmt_left(left)
+			label = label + "\n" + _fmt_left(left)
 		b.text = label
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var ic := HudIcon.make("lock" if block == "missing" else str(ICONS.get(kind, "heart")), ICON_PX)
+		ic.name = "Icon"
+		ic.dim = block != "" or left > 0.0
+		b.add_child(ic)
+		b.resized.connect(func(): ic.position = Vector2(10, (b.size.y - ic.size.y) * 0.5))
 		b.custom_minimum_size = Vector2(maxf(ScreenLayout.w(128.0), touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
 		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
 		var ink := RoomHud.INK if block == "" and left <= 0.0 else Color(RoomHud.INK, DIM_ALPHA)
@@ -148,12 +155,32 @@ func _build() -> void:
 			s2.border_color = Color(0.9, 0.65, 0.74)
 			s2.set_border_width_all(1)
 			s2.set_corner_radius_all(18)
-			s2.content_margin_left = 10
+			s2.content_margin_left = 16 + ICON_PX
 			s2.content_margin_right = 10
 			b.add_theme_stylebox_override(st, s2)
 		b.pressed.connect(choose.bind(kind))
-		row.add_child(b)
 		buttons[kind] = b
+		order.append(kind)
+	# equal widths: every button as wide as the widest one; rows of 3 (5 = 3 + 2, centred)
+	var bw := 0.0
+	for k in order:
+		bw = maxf(bw, (buttons[k] as Button).get_combined_minimum_size().x)
+	var line: HBoxContainer = null
+	for i in order.size():
+		if i % COLUMNS == 0:
+			line = HBoxContainer.new()
+			line.name = "CareRow%d" % (i / COLUMNS)
+			line.alignment = BoxContainer.ALIGNMENT_CENTER
+			line.add_theme_constant_override("separation", 8)
+			row.add_child(line)
+		var b2: Button = buttons[order[i]]
+		b2.custom_minimum_size.x = bw
+		line.add_child(b2)
+
+## Review r3: the button order (ready, later, missing) for tests and previews.
+var order: Array = []
+func ordered_kinds() -> Array:
+	return order.duplicate()
 
 ## A choice: missing furniture or cooldown answer kindly; otherwise Kotlin decides.
 ## `proposed`: Asa offered it herself (Kotlin lets it skip the cooldown, twice a day).

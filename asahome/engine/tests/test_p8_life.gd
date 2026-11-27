@@ -221,7 +221,7 @@ func run(t) -> void:
 	t.check(not main.room_hud.visible and not main.editor.hud.visible, "G7: the HUD and the arrange button step aside")
 	t.check(main.camera.target_zoom > main.camera.fit_zoom * 1.3, "G7: the camera eases in toward Asa")
 	var path = await pm.shoot()
-	t.check(pm.shots == 1 and pm.last_path.begins_with(pm.photo_dir) and pm.toast.visible and pm.toast.text == "Đã lưu ảnh trong app", "G7: the shutter saves inside the app and says so")
+	t.check(pm.shots == 1 and pm.last_path.begins_with(pm.photo_dir) and pm.toast.visible and pm.toast.text == "Đã chụp, ảnh lưu trong app" and not pm.hint.visible, "G7: the shutter saves inside the app and says so")
 	t.check(not pm.last_path.begins_with("/") and pm.photo_dir.begins_with("user://"), "G7: photos stay in the app sandbox (no gallery, no share)")
 	pm.exit()
 	t.check(not pm.active and main.room_hud.visible and main.editor.hud.visible, "G7: 'Xong' brings the HUD back")

@@ -16,11 +16,11 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
 	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Sổ tay còn trống trơn. Ghé chào Asa một câu, trang đầu tiên sẽ có ngay hôm nay.", "diary_cta": "Ghé chào Asa",
-	"settings_title": "Cài đặt nhà Asa", "set_invites": "Lời mời ghé nhà", "set_bgm": "Nhạc nền trong phòng", "set_note": "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ.", "set_blocked": "Máy đang chặn thông báo của AsaLife. Bật lại trong Cài đặt của máy để nhận lời mời.",
+	"settings_title": "Cài đặt nhà Asa", "set_invites": "Lời mời ghé nhà", "set_bgm": "Nhạc nền trong phòng", "set_note": "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ.", "set_blocked": "Máy đang chặn thông báo của AsaLife. Bật lại để nhận lời mời.", "set_open": "Mở cài đặt", "set_storage": "Asa chưa đọc được sổ lưu trên máy. Asa sẽ tự thử lại, đồ của bạn vẫn còn nguyên.",
 	"return_title": "Hôm nay Asa đã…", "return_ok": "Ghé chơi thôi", "pages_title": "Trang bí mật", "season": "Mùa thân thiết %d", "season_next": "Còn %d điểm tới mùa %d",
 	"lures_title": "Cách mời khách", "lure_met": "Đã đủ", "lure_visits": "%d lần ghé", "lure_next": "quà ở lần %d", "lure_kind": {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim"}, "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
-	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_later": "Để sau", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh bạn chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
+	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_later": "Để sau", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh đã chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
 	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
 	"walk_title": "Asa đi dạo về", "walk_body": "Asa mang về %s cho bạn.", "walk_away": "Asa đi dạo · khoảng %d phút nữa về", "today_pick": "Hôm nay"}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
@@ -29,7 +29,7 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
 	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "The notebook is empty. Say hi to Asa and today's first page appears.", "diary_cta": "Say hi to Asa",
-	"settings_title": "Asa's home settings", "set_invites": "Visit invites", "set_bgm": "Room music", "set_note": "At most 2 a day, never between 22:00 and 08:00.", "set_blocked": "Your phone blocks AsaLife notifications. Turn them on in the phone's Settings to get invites.",
+	"settings_title": "Asa's home settings", "set_invites": "Visit invites", "set_bgm": "Room music", "set_note": "At most 2 a day, never between 22:00 and 08:00.", "set_blocked": "Your phone blocks AsaLife notifications. Turn them on to get invites.", "set_open": "Open settings", "set_storage": "Asa couldn't read her saved notebook. She will try again; your things are safe.",
 	"return_title": "Today Asa…", "return_ok": "Let's visit", "pages_title": "Secret pages", "season": "Friendship season %d", "season_next": "%d points to season %d",
 	"lures_title": "How to invite guests", "lure_met": "Ready", "lure_visits": "%d visits", "lure_next": "gift at visit %d", "lure_kind": {"cat": "Kitty", "rabbit": "Bunny", "bird": "Little bird"}, "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -49,6 +49,11 @@ var title_label: Label
 var body: VBoxContainer
 var footer: HBoxContainer
 var body_scroll: ScrollContainer
+var tabs_bar: HBoxContainer        # review r3: book tabs sit above the scroll, never scroll away
+var scroll_fade: Control           # review r3: soft fade at the bottom while more is below
+var reread_id := ""                # review r3: a finished story opened again from Sưu tập
+const PLUM := Color(0.55, 0.42, 0.62)
+const CARD_BG := Color(1, 0.97, 0.93, 0.98)
 var btn_close: Button
 var btn_action: Button
 var btn_prev: Button
@@ -66,12 +71,16 @@ var coin_flights := 0
 const BOOK_MODES := ["diary", "album", "sets", "story", "collect"]
 ## Wave 2 texts (Vietnamese first, no dashes).
 const W2_VI := {"tab_story": "Truyện", "tab_collect": "Sưu tập", "story_title": "Truyện tuần: %s", "story_progress": "Đã đọc %d/%d chương. Đọc hết được +%d xu và một món trưng bày.",
-	"story_read": "Đọc chương tiếp", "story_locked": "Chăm sóc Asa hoặc làm một nhiệm vụ để mở chương tiếp (tối đa 2 chương mỗi ngày).", "story_done": "Đã đọc hết truyện tuần này. Tuần sau có truyện mới nha.",
+	"story_read": "Đọc chương tiếp", "story_locked": "Chăm sóc Asa hoặc làm một việc nhỏ để mở chương tiếp (tối đa %d chương mỗi ngày).",
+	"story_day_full": "Hôm nay đã đọc đủ %d chương rồi. Mai mình đọc tiếp nha.", "story_progress_paid": "Đã đọc %d/%d chương. Xu truyện tuần này bạn nhận rồi, cứ đọc cho vui nha.",
+	"finale_title": "Vừa đọc xong: %s", "reread_title": "Truyện đã đọc", "reread_none": "Đọc hết một truyện, truyện sẽ nằm ở đây để đọc lại.", "reread_back": "‹ Sưu tập", "story_done": "Đã đọc hết truyện tuần này. Tuần sau có truyện mới nha.",
 	"tasks_today": "Việc hôm nay", "collect_title": "Sổ sưu tập", "shelf": "Kệ kỷ niệm", "shelf_empty": "Chưa có món nào. Kỷ niệm đầu tiên sẽ nằm ở đây.",
 	"keepsakes": "Kỷ niệm %d/%d", "goals": "Mục tiêu thân thiết %d/%d", "memory": "Sổ kỷ niệm tháng %s", "memory_line": "%d ngày ghé, %d lần chăm sóc, %d ảnh, %d lần khách ghé, %d truyện",
 	"memory_open": "Mở sổ", "memory_none": "Sổ kỷ niệm sẽ có trang đầu tiên sau vài ngày bên Asa.", "placeholder": "(hình tạm)"}
 const W2_EN := {"tab_story": "Story", "tab_collect": "Collection", "story_title": "Weekly story: %s", "story_progress": "%d/%d chapters read. Finish it for +%d coins and a display item.",
-	"story_read": "Read next chapter", "story_locked": "Care for Asa or finish a task to open the next chapter (2 chapters a day at most).", "story_done": "You finished this week's story. A new one comes next week.",
+	"story_read": "Read next chapter", "story_locked": "Care for Asa or finish a small task to open the next chapter (%d chapters a day at most).",
+	"story_day_full": "You read %d chapters today. More tomorrow.", "story_progress_paid": "%d/%d chapters read. This week's story coins are already yours, read for fun.",
+	"finale_title": "Just finished: %s", "reread_title": "Stories read", "reread_none": "Finish a story and it will wait here to be read again.", "reread_back": "‹ Collection", "story_done": "You finished this week's story. A new one comes next week.",
 	"tasks_today": "Today", "collect_title": "Collection book", "shelf": "Keepsake shelf", "shelf_empty": "Nothing yet. Your first keepsake will sit here.",
 	"keepsakes": "Keepsakes %d/%d", "goals": "Friendship goals %d/%d", "memory": "Memory book %s", "memory_line": "%d visits, %d care moments, %d photos, %d guests, %d stories",
 	"memory_open": "Open", "memory_none": "The memory book gets its first page after a few days with Asa.", "placeholder": "(placeholder)"}
@@ -150,6 +159,12 @@ func _ready() -> void:
 	title_label = _label(28)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title_label)
+	tabs_bar = HBoxContainer.new()
+	tabs_bar.name = "Tabs"
+	tabs_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs_bar.add_theme_constant_override("separation", 8)
+	tabs_bar.visible = false
+	col.add_child(tabs_bar)
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.add_theme_constant_override("separation", 10)
@@ -159,6 +174,20 @@ func _ready() -> void:
 	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body_scroll.add_child(body)
 	col.add_child(body_scroll)
+	_style_scrollbar(body_scroll)
+	scroll_fade = Control.new()
+	scroll_fade.name = "ScrollFade"
+	scroll_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll_fade.visible = false
+	scroll_fade.draw.connect(func():
+		var h := scroll_fade.size.y
+		var bands := 12
+		for i in bands:
+			var a := float(i + 1) / float(bands)
+			scroll_fade.draw_rect(Rect2(0, h * float(i) / float(bands), scroll_fade.size.x, h / float(bands) + 1.0), Color(CARD_BG, a * a * 0.95)))
+	body_scroll.add_child(scroll_fade, false, Node.INTERNAL_MODE_BACK)
+	body_scroll.get_v_scroll_bar().value_changed.connect(func(_v): _update_fade())
+	body_scroll.resized.connect(_update_fade)
 	footer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 12)
@@ -490,6 +519,8 @@ func _render() -> void:
 	btn_prev.visible = false
 	btn_next.visible = false
 	btn_action.visible = false
+	btn_close.visible = true
+	tabs_bar.visible = mode in BOOK_MODES
 	if mode in BOOK_MODES:
 		_render_tabs(t)
 	match mode:
@@ -513,6 +544,13 @@ func _render() -> void:
 			_render_settings(t)
 		"return":
 			_render_return(t)
+	if mode in BOOK_MODES:
+		# review r3: one title for the whole notebook; each tab keeps its own small heading
+		if mode != "diary" and title_label.text != t["diary_title"]:
+			_section(title_label.text)
+		title_label.text = t["diary_title"]
+	if body_scroll != null:
+		body_scroll.scroll_vertical = 0
 	card.reset_size()
 	_place()
 
@@ -529,11 +567,35 @@ func _place() -> void:
 	var sz := card.get_combined_minimum_size()
 	card.size = sz
 	card.position = ((vs - sz) * 0.5).floor().max(Vector2(16, 16))
+	if mode == "return":
+		_anchor_beside_asa(vs, sz)
 	if not _place_again:
 		_place_again = true
 		call_deferred("_place")
 	else:
 		_place_again = false
+		_update_fade()
+
+## Review r3: the return card sits beside Asa (right side first), not over her, so it reads as
+## Asa telling you about her day. Falls back to centre when Asa is not on screen.
+var anchored_to_asa := false
+func _anchor_beside_asa(vs: Vector2, sz: Vector2) -> void:
+	anchored_to_asa = false
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or not is_instance_valid(ctl.asa):
+		return
+	var xf: Transform2D = ctl.asa.get_global_transform_with_canvas()
+	var at: Vector2 = xf.origin
+	if at.x < -50.0 or at.x > vs.x + 50.0:
+		return
+	var gap := 70.0 * clampf(xf.get_scale().x, 0.5, 2.0)
+	var x := at.x + gap
+	if x + sz.x > vs.x - 16.0:
+		x = at.x - gap - sz.x
+	var head: Vector2 = xf * (ctl.asa.head_point() if ctl.asa.has_method("head_point") else Vector2(0, -118))
+	var y := head.y - 20.0
+	card.position = Vector2(clampf(x, 16.0, maxf(16.0, vs.x - sz.x - 16.0)), clampf(y, 16.0, maxf(16.0, vs.y - sz.y - 16.0))).floor()
+	anchored_to_asa = true
 
 ## Height left for the card body after title, footer and margins.
 func _max_body_h() -> float:
@@ -541,6 +603,8 @@ func _max_body_h() -> float:
 	if main != null and main.layout != null:
 		vs = main.layout.view
 	var chrome := 36.0 + 12.0 * 2.0 + float(ScreenLayout.font(28)) * 1.4 + ScreenLayout.touch(56) + 32.0
+	if tabs_bar != null and tabs_bar.visible:
+		chrome += ScreenLayout.touch(48) + 12.0
 	return maxf(160.0, vs.y - chrome)
 
 func _render_gift(t: Dictionary) -> void:
@@ -697,11 +761,63 @@ func _render_wish(t: Dictionary) -> void:
 				nl.text = (t["season"] % season + " · " if season > 0 else "") + t["season_next"] % [maxi(0, next_at - pts), season + 1]
 		body.add_child(nl)
 
+## Review r3: a thin plum scrollbar that matches the card (no default grey bar).
+static func _style_scrollbar(sc: ScrollContainer) -> void:
+	var vb := sc.get_v_scroll_bar()
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(PLUM, 0.10)
+	track.set_corner_radius_all(4)
+	track.content_margin_left = 3
+	track.content_margin_right = 3
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(PLUM, 0.65)
+	grab.set_corner_radius_all(4)
+	grab.content_margin_left = 3
+	grab.content_margin_right = 3
+	var grab_hi := grab.duplicate()
+	grab_hi.bg_color = Color(PLUM, 0.85)
+	vb.add_theme_stylebox_override("scroll", track)
+	vb.add_theme_stylebox_override("scroll_focus", track)
+	vb.add_theme_stylebox_override("grabber", grab)
+	vb.add_theme_stylebox_override("grabber_highlight", grab_hi)
+	vb.add_theme_stylebox_override("grabber_pressed", grab_hi)
+	vb.custom_minimum_size.x = 6
+
+## True while there is more text below the visible part of the card body.
+func more_below() -> bool:
+	if body_scroll == null:
+		return false
+	var vb := body_scroll.get_v_scroll_bar()
+	return vb.max_value - vb.page > 2.0 and vb.value < vb.max_value - vb.page - 2.0
+
+func _update_fade() -> void:
+	if scroll_fade == null:
+		return
+	var h := minf(44.0, body_scroll.size.y * 0.3)
+	scroll_fade.position = Vector2(0, body_scroll.size.y - h)
+	scroll_fade.size = Vector2(maxf(0.0, body_scroll.size.x - 10.0), h)
+	scroll_fade.visible = card.visible and more_below()
+	scroll_fade.queue_redraw()
+
+## Review r3: the open book tab's own heading (the card title is always "Sổ tay của Asa").
+func section_title() -> String:
+	var h := body.get_node_or_null("SectionTitle") if body != null else null
+	return (h as Label).text if h != null else ""
+
+func _section(text: String) -> void:
+	var h := _label(22)
+	h.name = "SectionTitle"
+	h.text = text
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	body.add_child(h)
+	body.move_child(h, 0)
+
 func _render_tabs(t: Dictionary) -> void:
-	var row := HBoxContainer.new()
-	row.name = "Tabs"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
+	var row := tabs_bar
+	for c in row.get_children():
+		row.remove_child(c)
+		c.queue_free()
 	for m in BOOK_MODES:
 		var b := _button(str(t.get("tab_" + m, _w2().get("tab_" + m, m))), 104)
 		b.name = "Tab_" + m
@@ -716,7 +832,6 @@ func _render_tabs(t: Dictionary) -> void:
 		var target: String = m
 		b.pressed.connect(func(): switch_tab(target) if target != mode else null)
 		row.add_child(b)
-	body.add_child(row)
 
 static func _style_selected_tab(b: Button) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -730,8 +845,8 @@ static func _style_selected_tab(b: Button) -> void:
 		b.add_theme_color_override(c, Color(1, 1, 1))
 
 func is_tab_selected(m: String) -> bool:
-	var row := body.get_node_or_null("Tabs") if body != null else null
-	var b: Button = row.get_node_or_null("Tab_" + m) if row != null else null
+	var row := tabs_bar
+	var b: Button = row.get_node_or_null("Tab_" + m) if row != null and row.visible else null
 	return b != null and b.button_pressed and not b.disabled
 
 func switch_tab(m: String) -> void:
@@ -739,6 +854,7 @@ func switch_tab(m: String) -> void:
 		return
 	mode = m
 	diary_page = 0
+	reread_id = ""
 	_render()
 
 func _render_album(t: Dictionary) -> void:
@@ -1269,6 +1385,17 @@ func _render_settings(t: Dictionary) -> void:
 	note.name = "InvitesNote"
 	note.add_theme_color_override("font_color", Color(0.72, 0.36, 0.4) if blocked else MUTED)
 	body.add_child(note)
+	if blocked:
+		# review r3: one tap to the phone's notification settings for AsaLife
+		var ob := _button(t["set_open"], 220)
+		ob.name = "OpenNotifySettings"
+		ob.pressed.connect(func(): hl.open_notification_settings())
+		body.add_child(ob)
+	if hl.storage_blocked():
+		var sn := _wrap(15, t["set_storage"], TEXT_W)
+		sn.name = "StorageNote"
+		sn.add_theme_color_override("font_color", Color(0.72, 0.36, 0.4))
+		body.add_child(sn)
 	if main.home_bgm != null and main.home_bgm.available():
 		var bg := make_switch("BgmToggle", t["set_bgm"], hl.flag("bgm"))
 		bg.toggled.connect(func(on: bool):
@@ -1341,12 +1468,24 @@ func _render_return(t: Dictionary) -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
 		r.add_child(HudIcon.make("heart", 30))
-		var l := _wrap(20, str(it.get("textEn" if english else "text", "")), TEXT_W - 50.0)
+		var l := _wrap(20, return_item_text(it), TEXT_W - 50.0)
 		r.add_child(l)
 		body.add_child(r)
+	# review r3: one button only ("Ghé chơi thôi" also closes)
 	btn_action.visible = true
 	btn_action.disabled = false
 	btn_action.text = t["return_ok"]
+	btn_close.visible = false
+
+## Review r3: Kotlin sends a clear line and an optional rainy twin; the engine knows the weather.
+func raining() -> bool:
+	return main != null and main.room_surround != null and main.room_surround.garden != null and main.room_surround.garden.is_raining()
+
+func return_item_text(it: Dictionary) -> String:
+	var src: Dictionary = it
+	if raining() and typeof(it.get("rain")) == TYPE_DICTIONARY:
+		src = it["rain"]
+	return str(src.get("textEn" if english else "text", ""))
 
 ## The same card, recorded on today's notebook page.
 func _render_return_today() -> void:
@@ -1361,7 +1500,7 @@ func _render_return_today() -> void:
 	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
 	box.add_child(h)
 	for it in c.get("items", []):
-		box.add_child(_wrap(17, "♡ " + str(it.get("textEn" if english else "text", "")), TEXT_W))
+		box.add_child(_wrap(17, "♡ " + return_item_text(it), TEXT_W))
 	body.add_child(box)
 
 ## Secret and season pages unlocked by care moments and friendship seasons.
@@ -1449,7 +1588,21 @@ func _render_story() -> void:
 	title_label.text = w["story_title"] % str(q.get("nameEn" if english else "name", ""))
 	var read := int(q.get("read", 0))
 	var total := int(q.get("total", 7))
-	var prog := _wrap(17, w["story_progress"] % [read, total, int(q.get("reward", 60))])
+	# review r3: the story finished today stays on top until tomorrow (its last chapter)
+	var fin := str(q.get("finishedToday", ""))
+	if fin != "":
+		for f in finished_stories():
+			if str(f.get("id", "")) == fin:
+				var fh := _label(19)
+				fh.name = "FinaleTitle"
+				fh.text = w["finale_title"] % str(f.get("nameEn" if english else "name", ""))
+				fh.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+				body.add_child(fh)
+				var chs: Array = f.get("chapters", [])
+				if not chs.is_empty():
+					var last: Dictionary = chs[chs.size() - 1]
+					body.add_child(_wrap(17, "%s\n%s" % [str(last.get("titleEn" if english else "title", "")), str(last.get("textEn" if english else "text", ""))]))
+	var prog := _wrap(17, story_progress_text(q))
 	prog.name = "StoryProgress"
 	body.add_child(prog)
 	var chapters: Array = q.get("chapters", [])
@@ -1460,6 +1613,11 @@ func _render_story() -> void:
 		body.add_child(_wrap(17, str(ch.get("textEn" if english else "text", ""))))
 	if read >= total:
 		body.add_child(_wrap(17, w["story_done"]))
+	elif not bool(q.get("canRead", false)) and int(q.get("readToday", 0)) >= int(q.get("perDay", 2)):
+		var full := _wrap(15, w["story_day_full"] % int(q.get("perDay", 2)))
+		full.name = "StoryLocked"
+		full.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		body.add_child(full)
 	elif bool(q.get("canRead", false)):
 		var b := _button(w["story_read"], 260)
 		b.name = "StoryRead"
@@ -1471,7 +1629,7 @@ func _render_story() -> void:
 					ctl.say_pool("story"))
 		body.add_child(b)
 	else:
-		var hint := _wrap(15, w["story_locked"])
+		var hint := _wrap(15, w["story_locked"] % int(q.get("perDay", 2)))
 		hint.name = "StoryLocked"
 		hint.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
 		body.add_child(hint)
@@ -1485,6 +1643,64 @@ func _render_story() -> void:
 			row.name = "Task_" + str(tk.get("id", ""))
 			row.text = "%s %s  +%d xu" % ["✓" if bool(tk.get("done", false)) else "○", str(tk.get("nameEn" if english else "name", "")), int(tk.get("reward", 0))]
 			body.add_child(row)
+
+## Review r3: "Truyện đã đọc": every finished story can be opened again from Sưu tập.
+func finished_stories() -> Array:
+	return ((life.get("quest", {}) as Dictionary).get("finished", []) as Array).filter(func(f): return typeof(f) == TYPE_DICTIONARY)
+
+func _render_reread_list(box: VBoxContainer) -> void:
+	var w := _w2()
+	var done := finished_stories()
+	var h := _label(19)
+	h.name = "RereadTitle"
+	h.text = w["reread_title"]
+	box.add_child(h)
+	if done.is_empty():
+		var e := _wrap(15, w["reread_none"], 540)
+		e.add_theme_color_override("font_color", MUTED)
+		box.add_child(e)
+		return
+	var flow := HFlowContainer.new()
+	flow.name = "RereadList"
+	flow.custom_minimum_size.x = ScreenLayout.w(540)
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	for f in done:
+		var b := _button(str(f.get("nameEn" if english else "name", "")), 150)
+		b.name = "Reread_" + str(f.get("id", ""))
+		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
+		var id := str(f.get("id", ""))
+		b.pressed.connect(func(): open_reread(id))
+		flow.add_child(b)
+	box.add_child(flow)
+
+func open_reread(id: String) -> void:
+	reread_id = id
+	if mode != "collect":
+		mode = "collect"
+	_render()
+
+func _render_reread() -> void:
+	var w := _w2()
+	var f: Dictionary = {}
+	for x in finished_stories():
+		if str(x.get("id", "")) == reread_id:
+			f = x
+	var back := _button(w["reread_back"], 160)
+	back.name = "RereadBack"
+	back.pressed.connect(func():
+		reread_id = ""
+		_render())
+	body.add_child(back)
+	var h := _label(22)
+	h.name = "RereadName"
+	h.text = str(f.get("nameEn" if english else "name", ""))
+	body.add_child(h)
+	for ch in f.get("chapters", []):
+		var head := _label(19)
+		head.text = str(ch.get("titleEn" if english else "title", ""))
+		body.add_child(head)
+		body.add_child(_wrap(17, str(ch.get("textEn" if english else "text", ""))))
 
 func _keepsake_icon(id: String, got: bool) -> Control:
 	var c := Control.new()
@@ -1506,18 +1722,28 @@ func _keepsake_icon(id: String, got: bool) -> Control:
 			c.draw_string(ThemeDB.fallback_font, Vector2(22, 36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MUTED))
 	return c
 
+## Review r3: no coin promise when this week's story coins are already paid.
+func story_progress_text(q: Dictionary) -> String:
+	var w := _w2()
+	var read := int(q.get("read", 0))
+	var total := int(q.get("total", 7))
+	if bool(q.get("weekPaid", false)) or bool(q.get("rewarded", false)):
+		return w["story_progress_paid"] % [read, total]
+	return w["story_progress"] % [read, total, int(q.get("reward", 60))]
+
 func _render_collect() -> void:
 	var w := _w2()
 	title_label.text = w["collect_title"]
-	var scroll := ScrollContainer.new()
-	scroll.name = "CollectScroll"
-	scroll.custom_minimum_size = Vector2(ScreenLayout.w(580), minf(380.0 * ScreenLayout.ui_scale(), _max_body_h()))
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if reread_id != "":
+		_render_reread()
+		return
+	# review r3: no scroll inside the scroll: the collection lays out straight in the card body
 	var box := VBoxContainer.new()
+	box.name = "CollectBox"
 	box.add_theme_constant_override("separation", 8)
 	box.custom_minimum_size.x = ScreenLayout.w(560)
-	scroll.add_child(box)
-	body.add_child(scroll)
+	body.add_child(box)
+	_render_reread_list(box)
 	var ks: Array = life.get("keepsakes", [])
 	var got := ks.filter(func(k): return k.has("date"))
 	# shelf (6 slots)
@@ -1564,13 +1790,15 @@ func _render_collect() -> void:
 		var met: Array = main.room_guests.eligible() if main != null and main.room_guests != null else []
 		for lu in lures:
 			var k := str(lu.get("kind", ""))
-			var bits := ["%s: %s" % [str((t["lure_kind"] as Dictionary).get(k, k)), str(lu.get("textEn" if english else "text", ""))]]
-			if k in met:
-				bits.append(t["lure_met"])
-			bits.append(t["lure_visits"] % int(lu.get("visits", 0)))
+			# review r3: one fact per line instead of a long "·" chain
+			var lines := ["%s %s" % ["✓" if k in met else "○", str((t["lure_kind"] as Dictionary).get(k, k))],
+				"   " + str(lu.get("textEn" if english else "text", ""))]
+			var tail := [t["lure_met"]] if k in met else []
+			tail.append(t["lure_visits"] % int(lu.get("visits", 0)))
 			if int(lu.get("next", 0)) > 0:
-				bits.append(t["lure_next"] % int(lu.get("next", 0)))
-			var ll := _wrap(15, ("✓ " if k in met else "○ ") + " · ".join(bits), 540)
+				tail.append(t["lure_next"] % int(lu.get("next", 0)))
+			lines.append("   " + ", ".join(tail))
+			var ll := _wrap(15, "\n".join(lines), 540)
 			ll.name = "Lure_" + k
 			box.add_child(ll)
 	# goals

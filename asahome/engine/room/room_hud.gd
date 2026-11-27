@@ -35,7 +35,7 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"tip3": "Cửa hàng dùng xu AsaLife, không mua trong ứng dụng.",
 	"more": "Thêm", "less": "Thu gọn",
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
-	"guest_photo": "Có khách nhỏ trong phòng. Chụp một tấm ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
+	"guest_photo": "Có khách nhỏ ghé chơi. Chụp ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
 const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
 	"moods": {"happy": "happy", "ok": "okay", "tired": "tired", "sad": "sad", "stressed": "stressed"}, "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
@@ -417,18 +417,20 @@ func _sync_separators() -> void:
 		return
 	var hb := status_bar.get_node("StatusRow")
 	var kids := hb.get_children()
+	# review r3: one separator between two shown chips, never two in a row or one at an end
+	var seen_chip := false
 	for i in kids.size():
 		if kids[i].name.begins_with("Sep"):
-			var left_vis := false
+			kids[i].visible = false
+	for i in kids.size():
+		if kids[i].name.begins_with("Sep") or not kids[i].visible:
+			continue
+		if seen_chip:
 			for j in range(i - 1, -1, -1):
-				if not kids[j].name.begins_with("Sep"):
-					left_vis = left_vis or kids[j].visible
-			var right_vis := false
-			for j in range(i + 1, kids.size()):
-				if not kids[j].name.begins_with("Sep") and kids[j].visible:
-					right_vis = true
+				if kids[j].name.begins_with("Sep"):
+					kids[j].visible = true
 					break
-			kids[i].visible = left_vis and right_vis
+		seen_chip = true
 
 ## Stats that used to be HUD pills, now shown in the journal (diary card) header.
 func journal_stats() -> Array:
@@ -1100,7 +1102,12 @@ func _tick_toast(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_blocked():
-			toast_label.visible = false   # a dialog opened on top: the rest waits in the queue
+			# a dialog / photo / edit mode opened on top: this toast goes back to the front of the queue
+			if toast_label.visible and _toast_t > 0.5 and not _toast_queue.any(func(q): return q[0] == toast_label.text):
+				_toast_queue.push_front([toast_label.text, maxf(_toast_t, 1.6)])
+				while _toast_queue.size() > 3:
+					_toast_queue.pop_back()
+			toast_label.visible = false
 			_toast_t = 0.0
 		elif _toast_t <= 0.0:
 			toast_label.visible = false

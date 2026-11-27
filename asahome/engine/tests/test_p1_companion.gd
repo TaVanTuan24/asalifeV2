@@ -135,11 +135,11 @@ func run(t) -> void:
 	hud.btn_diary.pressed.emit()
 	await t.process_frame
 	t.check(comp.mode == "diary" and comp.diary_days().size() == 2, "diary has two written days")
-	var head: Label = comp.body.get_child(1)  # 0 = book tabs (P2)
+	var head: Label = comp.body.get_child(0)  # review r3: the tabs sit above the scroll now
 	t.check(head.text == "Hôm nay", "newest page is today")
 	t.check(comp.btn_next.disabled and not comp.btn_prev.disabled, "page arrows: older available, newer not")
 	comp._turn(1)
-	head = comp.body.get_child(1)
+	head = comp.body.get_child(0)
 	t.check(head.text == "Hôm qua", "older page is yesterday")
 	t.check(comp.date_heading("2026-11-16", "2026-11-18") == "Thứ Hai, 16/11", "weekday heading: %s" % comp.date_heading("2026-11-16", "2026-11-18"))
 	comp.close()

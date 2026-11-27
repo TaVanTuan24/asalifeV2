@@ -45,7 +45,7 @@ func run(t) -> void:
 	pm.last_path = "user://photos/asahome_20261126_140000_1.png"
 	pm.btn_save.visible = true
 	pm.btn_share.visible = true
-	t.check(pm.btn_save.text == "Lưu vào máy" and pm.btn_share.text == "Chia sẻ", "photo: Vietnamese labels (%s / %s)" % [pm.btn_save.text, pm.btn_share.text])
+	t.check(pm.btn_save.text == "Lưu ảnh vào máy" and pm.btn_share.text == "Chia sẻ ảnh", "photo: Vietnamese labels (%s / %s)" % [pm.btn_save.text, pm.btn_share.text])
 	t.check(pm.btn_save.custom_minimum_size.y >= 48.0, "photo: buttons are at least 48 dp tall")
 	var n0 := _sent_actions(main).size()
 	pm.request_export("PHOTO_SAVE")
@@ -55,7 +55,7 @@ func run(t) -> void:
 	t.check(sent.size() == 2 and str(sent[0]["path"]).begins_with("/") and str(sent[0]["path"]).ends_with("asahome_20261126_140000_1.png"), "photo: an absolute path to the engine's own photo is sent")
 	_push("photo.result", {"action": "PHOTO_SAVE", "ok": true, "reason": ""})
 	await t.process_frame
-	t.check(pm.toast.visible and pm.toast.text == "Đã lưu vào Thư viện ảnh 📷" and not "/" in pm.toast.text, "photo: saved toast is friendly, no path (%s)" % pm.toast.text)
+	t.check(pm.toast.visible and pm.toast.text == "Đã lưu ảnh vào máy" and not "/" in pm.toast.text, "photo: saved toast is friendly, no path (%s)" % pm.toast.text)
 	_push("photo.result", {"action": "PHOTO_SAVE", "ok": false, "reason": "permission"})
 	await t.process_frame
 	t.check("Cài đặt" in pm.toast.text, "photo: permission refusal explains where to allow it (%s)" % pm.toast.text)
@@ -151,8 +151,8 @@ func run(t) -> void:
 	t.check(RoomCareMenu.NEED_VI["cook"] == "Cần bếp hoặc kệ bếp" and RoomCareMenu.NEED_VI.size() == 5, "care: a missing choice says what to place")
 	main.open_care_menu()
 	var order: Array = []
-	for c in main.care_menu.row.get_children():
-		order.append(str(c.name))
+	for k in main.care_menu.ordered_kinds():
+		order.append("Care_" + str(k))
 	var seen_blocked := false
 	var sorted_ok := true
 	for n in order:

@@ -117,9 +117,9 @@ func run(t) -> void:
 	await t.process_frame
 	n0 = _sent_actions(main).size()
 	main.open_care_menu()
-	t.check(menu.buttons["tea"].text.begins_with("⏳") and "khoảng" in menu.buttons["tea"].text, "review r2: cooldown shows ⏳ and a rounded time (%s)" % menu.buttons["tea"].text)
+	t.check(not "⏳" in menu.buttons["tea"].text and "khoảng" in menu.buttons["tea"].text and menu.buttons["tea"].get_node("Icon").dim, "review r3: cooldown shows a dimmed icon and a rounded time (%s)" % menu.buttons["tea"].text)
 	t.check(RoomCareMenu.fmt_left(5400) == "khoảng 2 tiếng nữa" and RoomCareMenu.fmt_left(3500) == "khoảng 1 tiếng nữa" and RoomCareMenu.fmt_left(14 * 60) == "khoảng 15 phút nữa" and RoomCareMenu.fmt_left(30) == "sắp xong rồi", "review r2: friendly rounded times")
-	t.check(menu.row is GridContainer and menu.row.columns == 3, "review r2: care menu is a 3+2 grid")
+	t.check(menu.row.get_child_count() == 2 and menu.row.get_child(0).get_child_count() == 3 and menu.row.get_child(1).get_child_count() == 2, "review r3: care menu is 3 + 2 rows (no empty cell)")
 	var dim_c: Color = menu.buttons["tea"].get_theme_color("font_color")
 	t.check(dim_c.a >= 0.75, "review r2: a waiting choice stays readable (alpha %.2f)" % dim_c.a)
 	var sug0 := menu.suggested.size()

@@ -241,6 +241,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	var asa_ctl := AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	if asa_ctl != null and asa_ctl.speech != null:
+		asa_ctl.speech.blocker = quiet_mode
+		asa_ctl.speech.top_limit = speech_top
 	room_traces = RoomTraces.new()
 	room_traces.name = "RoomTraces"
 	add_child(room_traces)
@@ -591,7 +594,22 @@ func open_care_menu(force := false) -> bool:
 	return care_menu.open()
 
 ## Review r2: toasts wait while a dialog, a menu or Asa's bubble is up.
+## Review r3: photo and edit mode are quiet: no speech, guest bubbles or room toasts (toasts wait).
+func quiet_mode() -> bool:
+	if photo_mode != null and photo_mode.active:
+		return true
+	var ctl = asa_controller()
+	return ctl != null and ctl.edit_mode
+
+## Review r3: speech bubbles stay under the status chip.
+func speech_top() -> float:
+	if room_hud == null or room_hud.status_bar == null or not room_hud.status_bar.visible:
+		return 8.0
+	return room_hud.status_bar.get_global_rect().end.y + 8.0
+
 func toast_blocked() -> bool:
+	if quiet_mode():
+		return true
 	if room_companion != null and room_companion.is_open():
 		return true
 	if care_menu != null and care_menu.is_open():

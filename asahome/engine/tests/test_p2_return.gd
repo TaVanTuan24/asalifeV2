@@ -79,12 +79,12 @@ func run(t) -> void:
 	# --- album tab (14 slots, locked ones show ??? and a hint)
 	main.room_hud.btn_diary.pressed.emit()
 	await t.process_frame
-	t.check(comp.mode == "diary" and comp.body.get_node_or_null("Tabs") != null, "diary opens with book tabs")
+	t.check(comp.mode == "diary" and comp.tabs_bar.visible and comp.tabs_bar.get_node_or_null("Tab_diary") != null, "diary opens with book tabs")
 	comp.switch_tab("album")
 	await t.process_frame
 	var grid: GridContainer = comp.body.get_node_or_null("AlbumGrid")
 	t.check(grid != null and grid.get_child_count() == 14, "album shows 14 moments")
-	t.check(comp.title_label.text == "Album ký ức", "album title")
+	t.check(comp.section_title() == "Album ký ức" and comp.title_label.text == "Sổ tay của Asa", "album title")
 	var locked = grid.get_node_or_null("Slot_bond_7")
 	var lab: Label = locked.get_child(0).get_child(1) if locked != null else null
 	t.check(lab != null and lab.text == "???", "locked moment stays a mystery")
@@ -94,7 +94,7 @@ func run(t) -> void:
 	comp.switch_tab("sets")
 	await t.process_frame
 	var srow = comp.body.get_node_or_null("Set_living")
-	t.check(srow != null and comp.title_label.text == "Bộ đồ theo chủ đề", "sets tab lists the themed sets")
+	t.check(srow != null and comp.section_title() == "Bộ đồ theo chủ đề", "sets tab lists the themed sets")
 	var miss_ok := false
 	for c in srow.get_children():
 		if c is Label and (c as Label).text == "Còn thiếu: TV, Radio cổ":

@@ -71,10 +71,12 @@ func _ready() -> void:
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.add_theme_font_size_override("font_size", ScreenLayout.font(26))
-	status.add_theme_color_override("font_color", Color(0.32, 0.2, 0.36))
-	status.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.9))
-	status.add_theme_constant_override("outline_size", 6)
+	# review r3: the same rounded plum pill as the room toasts, at the toast size
+	status.name = "StatusPill"
+	status.add_theme_font_size_override("font_size", ScreenLayout.font(18))
+	status.add_theme_color_override("font_color", Color.WHITE)
+	status.add_theme_stylebox_override("normal", RoomHud.toast_style())
+	status.visible = false
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(status)
 
@@ -236,6 +238,7 @@ func refresh(s: FurnitureEditorSession, names: Callable) -> void:
 	else:
 		btn_confirm.text = strings.t("confirm")
 	status.text = status_text(s)
+	status.visible = status.text != ""
 	tray_scroll.visible = s.enabled and s.has_inventory and not g
 	if tray_scroll.visible:
 		_fill_tray(s, names)
