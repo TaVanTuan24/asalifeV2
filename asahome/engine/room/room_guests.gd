@@ -129,7 +129,39 @@ static func fnv1a(s: String) -> int:
 		h = (h * 0x01000193) & 0xFFFFFFFF
 	return h
 
+## Round I TECH: June to September the rain comes in short spells, like Kotlin's weatherFor
+## (AsaHomeLifeRoundH.spellDay): 4-day blocks, 45% of them open with 2-4 rainy days.
+const RAIN_SEASON_FROM := "06-01"
+const RAIN_SEASON_TO := "09-30"
+const SPELL_BLOCK := 4
+const SPELL_PCT := 45
+
+static func in_rain_season(date: String) -> bool:
+	var md := date.substr(5, 5)
+	return md >= RAIN_SEASON_FROM and md <= RAIN_SEASON_TO
+
+static func _epoch_day(date: String) -> int:
+	return int(floor(Time.get_unix_time_from_datetime_string(date.substr(0, 10)) / 86400.0))
+
+## Day index inside today's rainy spell (0 = its first day), -1 when not in one.
+static func spell_day(date: String) -> int:
+	if not in_rain_season(date):
+		return -1
+	var e := _epoch_day(date)
+	var block := int(floor(float(e) / SPELL_BLOCK))
+	var h := fnv1a("spell|%d" % block) % 100
+	if h >= SPELL_PCT:
+		return -1
+	var length := 2 + h % 3
+	var i := e - block * SPELL_BLOCK
+	var start := Time.get_date_string_from_unix_time(block * SPELL_BLOCK * 86400)
+	if not in_rain_season(start):
+		return -1   # a spell never starts before the season does
+	return i if i < length else -1
+
 static func weather_for(date: String) -> String:
+	if in_rain_season(date):
+		return "rain" if spell_day(date) >= 0 else "clear"
 	return "rain" if fnv1a(date) % 100 < RAIN_PCT else "clear"
 
 ## Today's weather for the guests: Kotlin's value, else the garden's forced one, else the date hash.

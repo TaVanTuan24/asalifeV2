@@ -42,4 +42,7 @@ func _run() -> void:
 	print("ENGINE_ORPHANS %d" % orphans)
 	if orphans > 0 and OS.get_cmdline_user_args().has("--orphans"):
 		Node.print_orphan_nodes()
+	# a click / pop still in the audio mixer holds its AudioStreamPlaybackWAV: let the mixer drop it
+	AudioServer.set_bus_mute(0, true)
+	await create_timer(0.3).timeout
 	quit(1 if failures > 0 else 0)

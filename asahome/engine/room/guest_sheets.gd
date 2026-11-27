@@ -209,6 +209,7 @@ func poll() -> int:
 		pending.erase(p)
 		if st != ResourceLoader.THREAD_LOAD_LOADED:
 			in_flight.erase(p)
+			push_warning("AsaHome: guest strip threaded load failed (%d) %s" % [st, p])
 		var strip: Dictionary = sheets.get(w[0], {}).get(w[1], {}).get(w[2], {})
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var res = ResourceLoader.load_threaded_get(p)

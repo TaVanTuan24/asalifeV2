@@ -14,10 +14,11 @@ const PRIORITY := {
 	"micro": 80,     # tea / cook / teddy micro-moment, proposal
 	"play": 75,      # 3 s guest play
 	"story": 60,     # story choice card
+	"goal": 55,      # round I GAME 5: Monday's weekly goal pick (1 of 2)
 	"recap": 50,     # end-of-week recap
 }
 ## Cards that wait while the scene is the subject (close-up, seasonal moment, photo mode).
-const QUIET := ["story", "recap"]
+const QUIET := ["story", "goal", "recap"]
 
 var main
 var _want := {}          # id -> true while that card has something to show
@@ -68,6 +69,8 @@ func showing() -> Array:
 			out.append("story")
 	if main.room_round_h != null and main.room_round_h.recap_up():
 		out.append("recap")
+	if main.room_round_h != null and main.room_round_h.has_method("goal_up") and main.room_round_h.goal_up():
+		out.append("goal")
 	return out
 
 ## Why the scene holds quiet cards back ("" = it does not).

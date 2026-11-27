@@ -125,6 +125,9 @@ var room_shape := PackedVector2Array()   # room floor+walls in viewport coords (
 var status_base := ""
 var minutes_left := -1
 var gift_waiting := false
+## Round I GAME 4: the week's recap waits behind a badge on Nhật ký (never opens by itself).
+var recap_waiting := false
+var diary_badge: Label
 var wishes_open := 0
 var _bond := {}
 var status_bar: PanelContainer   # wave 1: coin jar + bond + Asa status merged into one chip
@@ -214,6 +217,7 @@ func _ready() -> void:
 	wish_icon = btn_wish.get_node("Icon")
 	gift_badge = _badge(btn_gift)
 	wish_badge = _badge(btn_wish)
+	diary_badge = _badge(btn_diary)
 	style_toggle_pressed.connect(func(): _toggle_style_panel())
 	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_settings, btn_help, btn_more_items]:
 		_want_vis[b] = true
@@ -548,7 +552,7 @@ func _apply_dock_visibility() -> void:
 	chev.queue_redraw()
 	btn_collapse.tooltip_text = _texts["less"] if dock_expanded else _texts["more"]
 	more_panel.visible = more_open and not _edit_mode and more_row.get_children().any(func(c): return bool(_want_vis.get(c, false)))
-	more_badge.visible = not more_open and (wishes_open > 0 or gift_waiting)
+	more_badge.visible = not more_open and (wishes_open > 0 or gift_waiting or recap_waiting)
 	more_badge.text = "•"
 
 func _place_more_panel() -> void:
@@ -1586,6 +1590,16 @@ func apply_presence(p: Dictionary) -> void:
 ## Bond milestone reward table mirrors AsaHomeCompanion.BOND_LEVELS (Kotlin is authoritative; display only).
 static func _bond_reward(level: int) -> int:
 	return {2: 10, 3: 20, 4: 30, 5: 40, 6: 50, 7: 80}.get(level, 0)
+
+func set_recap_waiting(on: bool) -> void:
+	if recap_waiting == on:
+		return
+	recap_waiting = on
+	if on:
+		_want(btn_diary, true)
+	if diary_badge != null:
+		diary_badge.visible = on
+	_apply_dock_visibility()
 
 func set_gift_waiting(on: bool) -> void:
 	gift_waiting = on

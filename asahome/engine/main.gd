@@ -156,7 +156,13 @@ func _ready() -> void:
 	room_hud.toast_blocker = toast_blocked
 	room_hud.focus_rects = focus_rects
 	room_hud.world_rects = world_rects
-	room_hud.diary_pressed.connect(func(): _open_companion("diary"))
+	room_hud.diary_pressed.connect(func():
+		# round I GAME 4: a waiting week's recap opens from the Nhật ký badge
+		if room_round_h != null and room_round_h.recap_waiting():
+			room_hud.set_more_open(false)
+			room_round_h.open_from_badge()
+		else:
+			_open_companion("diary"))
 	room_hud.back_pressed.connect(request_exit)
 	room_hud.shop_pressed.connect(toggle_shop)
 	room_hud.inventory_pressed.connect(toggle_inventory)
@@ -823,6 +829,8 @@ func _on_guest_left(_kind: String) -> void:
 func _on_life_result(r: Dictionary) -> void:
 	var ctl = asa_controller()
 	_on_round_h_result(r, ctl)
+	if room_round_h != null:
+		room_round_h.on_result(r)   # round I GAME 4: the recap may open after the first care
 	var ks: Array = r.get("justKeepsakes", [])
 	var goals: Array = r.get("justGoals", [])
 	if not ks.is_empty() and room_hud != null:
