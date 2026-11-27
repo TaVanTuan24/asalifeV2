@@ -129,6 +129,9 @@ func _process(delta: float) -> void:
 	_tick_reveal(delta)
 	_tick_tet_line()
 	var was_working := _work_status_t > 0.0
+	# review round N P1 1: the line holds for as long as Asa really is on the work seat
+	if _work_pid != "" and _posed_on(_ctl(), _work_pid):
+		_work_status_t = maxf(_work_status_t, delta + 1.0)
 	_work_status_t = maxf(0.0, _work_status_t - delta)
 	if was_working and _work_status_t <= 0.0 and main.has_method("_refresh_status"):
 		main._refresh_status()   # round L game P2 3: the project line leaves the strip with the work
@@ -566,6 +569,11 @@ func show_project_chip(secs := 4.0) -> bool:
 	project_chip.visible = true
 	return true
 
+var kept_pose := 0   # tests: sessions that started on the seat Asa already used
+func _posed_on(ctl, pid: String) -> bool:
+	var a = ctl.asa if ctl != null else null
+	return a != null and a.mode == AsaCharacter.Mode.POSE and str(a.interaction_placement()) == pid
+
 func _interactive(pid: String) -> bool:
 	var node = main.room.placement_node(pid) if main.room != null else null
 	if node == null or not (node is FurnitureNode):
@@ -658,7 +666,12 @@ func maybe_work(force := false) -> bool:
 			if target != "":
 				_work_pid = target
 				_work_status_t = WORK_LINE_MAX_S
-				ctl.handle_command({"command": "INTERACT", "placementId": target})
+				# review round N P1 1: INTERACT on the placement Asa already poses on toggles her
+				# off it (asa_character.interact); she simply keeps working there
+				if not _posed_on(ctl, target):
+					ctl.handle_command({"command": "INTERACT", "placementId": target})
+				else:
+					kept_pose += 1
 			else:
 				ctl.asa.play_oneshot("react")
 	if main.has_method("_refresh_status"):
