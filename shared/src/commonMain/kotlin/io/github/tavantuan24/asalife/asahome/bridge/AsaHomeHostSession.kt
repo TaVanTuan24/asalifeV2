@@ -134,7 +134,12 @@ class AsaHomeHostSession(
         throw cancelled
     } catch (error: Exception) {
         log("host error on $type: ${error.message ?: error::class.simpleName}")
-        if (type == "engine.ready") readyFailed(id, error) else emptyList()
+        when (type) {
+            "engine.ready" -> readyFailed(id, error)
+            // Round I TECH 4: a resync is always answered, so the engine clears its in-flight flag.
+            "request.resync" -> listOf(lifeError("life_io", (error.message ?: error::class.simpleName ?: "").take(120), id))
+            else -> emptyList()
+        }
     }
 
     /**
@@ -205,8 +210,21 @@ class AsaHomeHostSession(
                 lifeOnlyResyncs++
                 // Round H TECH 1: always answered. No life (no user / store not ready): engine.error, so the
                 // engine clears its in-flight flag at once instead of waiting for its timeout.
-                lifeJson()?.let { j -> val (l, rev) = lifeFull(j); listOf(HostMessage("scene.life", buildJsonObject { put("life", l); put("lifeRev", rev) }, id)) }
-                    ?: listOf(HostMessage("engine.error", buildJsonObject { put("code", "life_unavailable"); put("detail", "request.resync lifeOnly") }, id))
+                // Round I TECH 4: a throwing snapshot (store I/O) answers engine.error life_io, and an
+                // over-cap life answers life_too_big, never silence (the engine would wait for its timeout).
+                val snap = try {
+                    Result.success(lifeJson())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    log("lifeOnly resync: life snapshot failed: ${error.message ?: error::class.simpleName}")
+                    Result.failure(error)
+                }
+                when {
+                    snap.isFailure -> listOf(lifeError("life_io", (snap.exceptionOrNull()?.message ?: "snapshot").take(120), id))
+                    snap.getOrNull() == null -> listOf(lifeError("life_unavailable", "request.resync lifeOnly", id))
+                    else -> { val (l, rev) = lifeFull(snap.getOrThrow()!!); listOf(lifeMessage(l, JsonPrimitive(rev), id)) }
+                }
             } else {
                 (if (needHello) listOf(hello()) else emptyList()) + sceneLoads()
             }
@@ -453,8 +471,31 @@ class AsaHomeHostSession(
         log("scene.load over the cap (${AsaHomeLifeWire.wireChars(load)} chars): split into scene.load + scene.life")
         return listOf(
             load.copy(payload = JsonObject(load.payload - "life" - "lifeRev")),
-            HostMessage("scene.life", buildJsonObject { put("life", life); put("lifeRev", rev) }, load.replyTo),
+            lifeMessage(life, rev, load.replyTo),
         )
+    }
+
+    /** Round I TECH 4: life-only resync answers that could not carry a life. */
+    var lifeErrors = 0
+        private set
+
+    private fun lifeError(code: String, detail: String, replyTo: String?): HostMessage {
+        lifeErrors++
+        return HostMessage("engine.error", buildJsonObject { put("code", code); put("detail", detail) }, replyTo)
+    }
+
+    /**
+     * Round I TECH 4: scene.life checked against the wire cap. A life that alone is over the cap cannot
+     * be split further: the engine would drop it, so it gets engine.error life_too_big and the next
+     * life.update (with a fresh base) carries it as a delta-free full life again.
+     */
+    fun lifeMessage(life: kotlinx.serialization.json.JsonElement, rev: kotlinx.serialization.json.JsonElement, replyTo: String?): HostMessage {
+        val msg = HostMessage("scene.life", buildJsonObject { put("life", life); put("lifeRev", rev) }, replyTo)
+        val n = AsaHomeLifeWire.wireChars(msg)
+        if (n <= MAX_WIRE_CHARS) return msg
+        log("scene.life over the cap ($n chars): engine.error life_too_big")
+        lastLife = null
+        return lifeError("life_too_big", "scene.life $n chars", replyTo)
     }
 
     var splits = 0

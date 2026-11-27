@@ -140,6 +140,42 @@ class AsaHomeRoundGTechTest {
     }
 
     @Test
+    fun lifeOnlyResync_throwingSnapshot_isAnsweredWithLifeIo() = runBlocking<Unit> {
+        // Round I TECH 4: the snapshot throws (store / user lookup I/O): engine.error life_io, not silence
+        val (db, uid) = fixture.seededDatabase()
+        fixture.epochMillis = monday + 10 * hour
+        var boom = false
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = InMemoryAsaHomeLifeStore()) {
+            if (boom) error("disk gone") else uid
+        }
+        feature.ensureReady()
+        val s = feature.hostSession()
+        s.onEngineMessage("engine.ready", "r1", JsonObject(emptyMap()))
+        boom = true
+        val out = s.onEngineMessage("request.resync", "rs1", lifeOnly)
+        assertEquals(listOf("engine.error"), out.map { it.type })
+        assertEquals("life_io", out.single().payload["code"]!!.jsonPrimitive.content)
+        assertEquals("rs1", out.single().replyTo)
+        assertEquals(1, s.lifeErrors)
+    }
+
+    @Test
+    fun sceneLife_overTheCap_isAnsweredWithLifeTooBig() = runBlocking<Unit> {
+        // Round I TECH 4: scene.life alone over the wire cap cannot be split again: engine.error
+        val s = session()
+        s.onEngineMessage("engine.ready", "r1", JsonObject(emptyMap()))
+        val huge = kotlinx.serialization.json.JsonPrimitive("x".repeat(AsaHomeHostSession.MAX_WIRE_CHARS + 10))
+        val m = s.lifeMessage(huge, kotlinx.serialization.json.JsonPrimitive(3L), "q1")
+        assertEquals("engine.error", m.type)
+        assertEquals("life_too_big", m.payload["code"]!!.jsonPrimitive.content)
+        val small = s.lifeMessage(kotlinx.serialization.json.JsonPrimitive("ok"), kotlinx.serialization.json.JsonPrimitive(4L), "q2")
+        assertEquals("scene.life", small.type)
+        // and a scene.load split whose life is still over the cap
+        val load = io.github.tavantuan24.asalife.asahome.bridge.HostMessage("scene.load", buildJsonObject { put("life", huge); put("lifeRev", 5L) }, "r2")
+        assertEquals(listOf("scene.load", "engine.error"), s.splitOverCap(load).map { it.type })
+    }
+
+    @Test
     fun lifeDeltaFuzz_lossAndReorder_engineAlwaysConvergesToTheHost() = runBlocking<Unit> {
         val steps = listOf(
             ui("CARE", "kind" to "tea"), ui("CARE", "kind" to "read"), ui("LIFE_EVENT", "event" to "notice"),
