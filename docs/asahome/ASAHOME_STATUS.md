@@ -861,3 +861,56 @@ Counts read from the JUnit XML right after each task's own run (`/workspace/roun
 
 - [x] Clean deterministic PCK from `54dcf52f`: 15,945,564 bytes, sha256 `4be12f85bc47bfd18a5ef40cff570a947843160f0ac4bde114f978cb5afe22a5`. `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/workspace/round-l-notes/r12_clean.pck scripts/asahome-verify-clean.sh 54dcf52f`: two clean `git archive` exports give the same sha (engine 3027 / 0 and bridge 0 failures in each), run after the captures finished; committed in `c3f4a837`
 - [x] r12 previews in `/workspace/asahome-int-preview/r12/` (78 files): 25 shots each at cpd 1.65 (`r12_*`), 1.83 (`r12_cpd183_*`) and native 2400x1080 (`r12_native_*`); `r12_moments_2400x1080_native.mp4` (2400x1080, 3259 frames, 108.6 s: two eased close-ups with 10 mid-ease frames each, the lì xì reveal, project work with the prop, cat / puppy / bird play all visible); `r12_life.json` = the life each of the 75 shots ran on; `r12_life_kotlin.json` = the input (`AsaHomeRoundJPreviewTest`, `ASAHOME_DUMP_LIFE_R10`, at `d089b40f`). Capture logs: invisible 0, overflows 0 in every run; overlap pairs: native 0, cpd 1.65 3 (`toast x story_card`, and the perched garden bird under the shop / album: `shop x guest`, `badge x guest`), cpd 1.83 5 (the same plus `guest_bar x prop`, kept on purpose since round K, and `more x guest`). The bird line was said in the native and movie runs; at 1.65 / 1.83 the bird was in view but Asa's bubble was busy, so no line (not forced). APK not built
+
+## Round M (2026-11-28, commits 03:25 to 05:52 UTC+7): game P1-P3, UX 1-12, tech P1-P3, wrap-up
+
+Built on `66a3d106`, branch `feature/asahome`. Each item committed and pushed on its own; nothing merged, deployed or force-pushed; no APK built.
+
+### Progress checklist
+
+- [x] GAME P1-P3: live slot left to the engine, yesterday's slots count, projects carry until done, one forced work session, project line owned by `_refresh_status` (`4f89446c`, `bf07ac34`); the watch-the-guest cue during the clue2 wait and a second try after a wrong first treat (`240d9b50`); cycle 3+ epilogues with the house year and a cross-story memory, 12 arcs (`fc52e1e1`)
+- [x] UX 1 + 9: the sky, clouds and garden night ease with the room light over 0.4 s (`3a087796`)
+- [x] UX 2-7, 10-12: toasts wait behind the story, lì xì and chapter cards; guests spawn off the wall rows and the door; type scale; centred album (`50c82cd8`)
+- [x] TECH P1-P3: per-run user data (temp `XDG_DATA_HOME`; the engine run fails if the shared cfg is written), injectable per-suite hints, API 34+ BACKGROUND trim posts LOW_MEMORY at once, LOW_MEMORY frees off-screen guest sheets and idle caches (`1efac7dc`, `7d1ee8dc`, `7c4d75f9`)
+- [x] Kotlin preview dump: every habit (evening, morning, midday, late) finishes the month's project in 21 / 21 / 21 / 20 days (`34299e74`)
+- [x] Wrap-up fixes (`3539e2db`, `8ed5e7f3`): a desk project is worked from the chair beside the desk (the desk is not interactive); the project chip keeps off Asa's away-line bubble, now re-checked every frame because the bubble lays out a frame after the chip (the first mp4 showed about 2 frames of overlap at frames 119-121); the album body fills the card (centred grid); guests never spawn within 1 tile of a door; the whistle notes are spread out
+- [x] Test fix (`8ed5e7f3`): `test_r13` M P2 7 put the cat at a random stay spot that could be off a zoomed view (the guest bar then hides, by design), so it failed on some runs. It now places the cat at view centre
+- [x] Capture: `capture_r13.gd` + `scripts/asahome-capture-r13-movie.sh` (`3539e2db`, `b406a7b3`, `f550edb2`). Pixel proofs diff each element on/off on the real frame, net of a noise frame
+- [ ] Still open: P3 9 engine sticker display; art hooks (lettuce / berry treats, lì xì envelopes, tea cup 3x / 4x) not drawn
+
+### Tests (one exact command per count, all from the repo root)
+
+| Count | Result | Command |
+|---|---|---|
+| Engine (at `f550edb2`) | 3123 / 0, orphans 0; shared `asahome_vc22.cfg` unchanged (cmp with the backup) | `GODOT=<godot 4.7.2> ASAHOME_TEST_LOG=/tmp/eng13.log scripts/asahome-engine-tests.sh asahome/engine` |
+| Bridge | failures=0 | run by `scripts/asahome-export-engine.sh` inside verify-clean |
+| Kotlin AsaHome (shared), both filters (at `eef8816c`) | 269 / 0 (44 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Kotlin, `*asahome*` only (at `eef8816c`) | 267 / 0 (43 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*'` |
+| `:asahome-godot` (at `eef8816c`) | 44 / 0 (11 classes) | `./gradlew --offline -q --rerun-tasks -Pasahome.godot=true :asahome-godot:testDebugUnitTest` |
+| androidApp AsaHome (at `eef8816c`) | 19 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Android AsaHome-only | 63 / 0 | the two rows above (44 + 19) |
+| TTS (separate, not AsaHome) (at `eef8816c`) | 62 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests 'io.github.tavantuan24.asalife.tts.ami.*'` |
+
+Counts are read from the JUnit XML right after each task's own run (`/workspace/round-l-notes/kotlin_tests.sh`). `f550edb2` only changes `tests/capture_r13.gd`, so the Kotlin counts at `eef8816c` still apply.
+
+### PCK and previews
+
+- [x] Clean deterministic PCK from `8ed5e7f3`: 15,961,436 bytes, sha256 `894de003840733cac7b18bd517ca27267c2029d03078c1086a7ea265334fc8c0`. Command: `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/workspace/round-m-notes/r13_clean_8ed5.pck scripts/asahome-verify-clean.sh 8ed5e7f3`. Two clean `git archive` exports give the same sha, with engine 3123 / 0 and bridge 0 failures in each. It ran before the captures. Committed in `eef8816c`, replacing `f4cff7ff` (from `3539e2db`, sha256 `c121f54a…d2bc`). The export leaves out `tests/*`, so later capture edits do not change it
+- [x] r13 previews in `/workspace/asahome-int-preview/r13/` (127 files):
+  - 41 shots each at cpd 1.65 (`r13_*`), cpd 1.83 (`r13_cpd183_*`) and native 2400x1080 (`r13_native_*`). They cover:
+    - the evening open with the away line, then project work with the prop and the status line;
+    - the project done for each of the four habits;
+    - cat, rabbit and bird twists for rounds 2 and 3;
+    - the Tết lì xì and the toast queue;
+    - the puppy spawning off the door;
+    - the more panel and the album.
+  - `r13_moments_2400x1080_native.mp4`: 2400x1080, 5477 frames, 182.6 s, re-rendered at `8ed5e7f3`. The chip stays off the bubble in frames 110-125. Every lighting change is an eased 12-frame run. The remaining single-frame jumps are the capture's instant companion-view reframe (about frame 120) and UI panels opening.
+  - `r13_life.json` (the life the shots ran on) and the inputs `r13_life_kotlin.json` and `r13_players_kotlin.json`.
+- [x] Pixel checks on the actual captures (final runs):
+  - cpd 1.65, cpd 1.83 and native each passed all 14 `R13_PIXEL` checks (0 failed) with `checks_fail` 0: away_line, prop_visible, status_line, sky_ease, lixi_close_off_asa, toast_held, toast_after_card, the twist card and room marks, guest_spawn_off_door, type_scale, album_centred.
+  - invisible 0 and overlaps 0 in every run.
+  - Overlap pairs:
+    - 1.65 (1 shot): `guest_bar x bubble` and `bubble x guest`;
+    - 1.83 (4 shots): `guest_bar x guest` ×3, plus `tab x guest_bar` and `guest_bar x bubble` on project_done_late;
+    - native (1 shot): `badge x guest` on more_panel_cat_bed.
+  - Earlier runs were flaky because guest placement is random. A rabbit hidden under the play card at 1.65 failed one fake-mark check, and a guest-arrival toast came ahead of the held Tết toast. The final runs pass. APK not built
