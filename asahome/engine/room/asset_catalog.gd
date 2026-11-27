@@ -64,6 +64,7 @@ func atlas(key: String) -> Texture2D:
 		atlas_files.erase(key)
 		return null
 	atlases[key] = tex
+	TextureLedger.note("atlas", file, tex)   # round H TECH 3
 	return tex
 
 func has_sprite(key: String) -> bool:

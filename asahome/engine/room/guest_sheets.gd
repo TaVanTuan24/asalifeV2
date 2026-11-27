@@ -34,6 +34,33 @@ var releases := 0
 ## Bytes of guest strips resident across every lazy GuestSheets (counted in the shared 24 MB
 ## budget with Asa's strips, see AsaSpriteSet.loaded_bytes). Eager sheets (tools, tests) do not count.
 static var resident := {}    # path -> bytes
+## Round H TECH 3: a hard cap on resident guest strips. One species is ~4.7 MB, so a second
+## species (the bird while a cat visits) waits until the first is released, then loads.
+const GUEST_CAP_BYTES := 6 * 1024 * 1024
+static var cap_bytes := GUEST_CAP_BYTES
+var deferred := {}           # kind -> true: asked while over the cap, loads when room frees
+var deferrals := 0
+
+## What kind [k]'s strips will take once loaded (from the manifest frame counts).
+func estimate_bytes(k: String) -> int:
+	var n := 0
+	for e in _strips(k):
+		var st: Dictionary = e[2]
+		if st.get("tex") != null:
+			continue
+		n += int(st.get("frames", 8)) * cell * cell * 4
+	return n
+
+## Bytes resident for kinds other than [k] (any GuestSheets).
+func _others_bytes(k: String) -> int:
+	var mine := {}
+	for e in _strips(k):
+		mine[_rkey(e[2])] = true
+	var n := 0
+	for p in resident:
+		if not mine.has(p):
+			n += int(resident[p])
+	return n
 
 static func shared_bytes() -> int:
 	var n := 0
@@ -120,6 +147,12 @@ func _strips(k: String) -> Array:
 ## Round F: start loading kind [k] (threaded). [sync] loads at once (tests, capture).
 func request(k: String, sync := false) -> void:
 	requests += 1
+	if lazy and not sync and _others_bytes(k) > 0 and _others_bytes(k) + estimate_bytes(k) > cap_bytes:
+		if not deferred.has(k):
+			deferrals += 1
+		deferred[k] = true   # code-drawn until the other species leaves (poll retries)
+		return
+	deferred.erase(k)
 	for e in _strips(k):
 		var st: Dictionary = e[2]
 		if st.get("tex") != null:
@@ -128,7 +161,10 @@ func request(k: String, sync := false) -> void:
 		if sync or not ResourceLoader.exists(p):
 			_set_tex(st, _tex(p))
 			pending.erase(p)
-		elif not pending.has(p):
+		elif pending.has(p):
+			# round H: a load left pending by a release is wanted again: keep it, current generation
+			pending[p][3] = int(generation.get(k, 0))
+		else:
 			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 			else:
@@ -137,6 +173,8 @@ func request(k: String, sync := false) -> void:
 ## Round F: picks up finished threaded loads (call every frame).
 func poll() -> int:
 	var done := 0
+	for k in deferred.keys():
+		request(k)
 	for p in pending.keys():
 		var st := ResourceLoader.load_threaded_get_status(p)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -169,16 +207,14 @@ func release(k: String) -> void:
 	if not lazy:
 		return
 	releases += 1
+	deferred.erase(k)
 	generation[k] = int(generation.get(k, 0)) + 1
 	for e in _strips(k):
 		var st: Dictionary = e[2]
 		var p := str(st.get("path", ""))
-		# Round G TECH 2: drain this species' pending threaded load (load_threaded_get finishes it
-		# and hands the resource over, so the loader holds nothing) and forget it.
-		if pending.has(p):
-			ResourceLoader.load_threaded_get(p)
-			pending.erase(p)
-			stale_dropped += 1
+		# Round G TECH 2 + round H: a pending threaded load stays in [pending] tagged with the old
+		# generation; poll() hands it over once it has finished (never a blocking get here) and
+		# drops it as stale.
 		st["tex"] = null
 		resident.erase(_rkey(st))
 

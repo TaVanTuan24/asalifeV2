@@ -517,7 +517,7 @@ func leave() -> void:
 		_t = WALK_TIME   # review r4: gone at once, no walk out
 
 func _process(delta: float) -> void:
-	if gs != null and not gs.pending.is_empty() and gs.poll() > 0:
+	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty()) and gs.poll() > 0:
 		queue_redraw()
 	step(delta)
 

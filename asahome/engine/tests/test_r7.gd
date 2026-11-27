@@ -240,8 +240,10 @@ func _tech(t, main) -> void:
 	var g0 := int(gs.generation.get(kind, 0))
 	gs.request(kind)
 	gs.release(kind)
-	for i in 30:
+	for i in 400:
 		gs.poll()
+		if gs.pending.is_empty():
+			break
 		OS.delay_msec(5)
 	t.check(GuestSheets.shared_bytes() == 0 and gs.pending.is_empty(), "guest_sheets: request, release, poll -> nothing resident (%d B)" % GuestSheets.shared_bytes())
 	t.check(int(gs.generation.get(kind, 0)) == g0 + 1, "guest_sheets: release bumps the generation")

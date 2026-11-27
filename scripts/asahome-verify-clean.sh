@@ -5,6 +5,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
+# Round H: pinned Godot 4.7.2.stable (version + sha256)
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check.sh"
+asahome_godot_check
 REF="${1:-HEAD}"
 # ASAHOME_SKIP_PCK=1 skips the two exports (e.g. only the Kotlin repeat run).
 # Round F (tech 5): two exports from two clean trees must give the same sha (deterministic), and

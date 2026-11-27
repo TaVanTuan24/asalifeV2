@@ -122,6 +122,13 @@ var _pinned := {}         # strip path -> true
 static func tex_bytes(t: Texture2D) -> int:
 	return t.get_width() * t.get_height() * 4 if t != null else 0
 
+## Round H TECH 3: Asa's own resident strips (the ledger's "asa" line).
+func strip_bytes() -> int:
+	var n := 0
+	for p in _loaded:
+		n += tex_bytes((_loaded[p] as Dictionary).get("texture"))
+	return n
+
 func loaded_bytes() -> int:
 	# Round F TECH 4: resident guest strips count in the same 24 MB budget.
 	var n := GuestSheets.shared_bytes() if count_guests else 0

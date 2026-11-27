@@ -5,6 +5,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
+# Round H: pinned Godot 4.7.2.stable (version + sha256)
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check.sh"
+asahome_godot_check
 PROJECT="$ROOT/asahome/engine"
 OUT="$ROOT/asahome-godot/src/main/assets/asahome/asahome.pck"
 mkdir -p "$(dirname "$OUT")"

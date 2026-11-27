@@ -4,6 +4,7 @@
 # --resolution, so a temporary override.cfg sets the viewport to 2400x1080 for the run.
 set -euo pipefail
 G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
+GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check.sh"; asahome_godot_check
 OUT=${1:-/tmp/r7_moments_2400x1080_native.mp4}
 PROJ="$(cd "$(dirname "$0")/.." && pwd)/asahome/engine"
 AVI=$(mktemp -u /tmp/r7_moments.XXXX.avi)

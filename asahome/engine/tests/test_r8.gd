@@ -14,6 +14,7 @@ func run(t) -> void:
 	var main = await _boot(t)
 	await _life_timeout(t, main)
 	await _xmas_tree(t, main)
+	await _ledger(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -106,7 +107,7 @@ func _xmas_tree(t, main) -> void:
 	df.apply_life(life)
 	t.check(df.tree_node.ornaments_shown == 3, "G2: the new ornament stays while Kotlin confirms")
 	# the result: Asa's line / chapter
-	var told0: int = main.xmas_chapters_told.size()
+	main.room_hud.set_flag("xc_%s_3" % HomeClock.date_string().substr(0, 4), false)
 	main.home_life.result.emit({"accepted": true, "kind": "xmas_hang", "chapter": 3, "line": "Quả thứ ba!", "story": []})
 	await t.process_frame
 	var ctl = main.asa_controller()
@@ -129,10 +130,52 @@ func _xmas_tree(t, main) -> void:
 	t.check(df.tree_node.ornaments_shown == 7 and df.can_place_star(), "G2: seven hung -> the star waits")
 	# the star: coins toast, bounce then shy, chapter 7
 	ctl.asa.reduced_motion = false
-	ctl.speech.hide_now() if ctl.speech.has_method("hide_now") else null
+	main.room_hud.set_flag("xc_%s_7" % HomeClock.date_string().substr(0, 4), false)   # hud flags persist between runs
 	main.home_life.result.emit({"accepted": true, "kind": "xmas_star", "coins": 41, "chapter": 7, "story": ["Ngôi sao", "Asa đặt ngôi sao lên đỉnh cây."]})
 	await t.process_frame
 	t.check(main.star_results == 1 and main.bounce_shy_seq.size() >= 1, "G2: the star result is handled")
 	await t.create_timer(1.3).timeout
 	t.check(main.bounce_shy_seq.size() == 2 and main.bounce_shy_seq[1] in ["shy", "react", "wave"], "G2: bounce, then shy %s" % [main.bounce_shy_seq])
 	t.check(7 in main.xmas_chapters_told, "G2: chapter 7 is told with the star")
+
+# ---------------------------------------------------------------- T3 texture ledger + guest cap
+func _ledger(t, main) -> void:
+	var r := TextureLedger.report()
+	t.check(int(r["atlas"]) > 0 and int(r["backdrop"]) > 0 and int(r["asa"]) > 0, "T3: the ledger counts atlases, the backdrop and Asa %s" % [r])
+	t.check(int(r["total"]) == int(r["atlas"]) + int(r["backdrop"]) + int(r["guests"]) + int(r["asa"]), "T3: total = the sum")
+	GuestSheets.resident = {}
+	var a := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var b := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var k1 := "cat" if a.known("cat") else "rabbit"
+	var k2 := "bird"
+	a.request(k1, true)
+	var one := GuestSheets.shared_bytes()
+	t.check(one > 0 and one <= GuestSheets.GUEST_CAP_BYTES, "T3: one species resident (%d B)" % one)
+	b.request(k2)
+	t.check(b.deferred.has(k2) and b.pending.is_empty() and GuestSheets.shared_bytes() == one, "T3: the second species waits under the cap")
+	a.release(k1)
+	for i in 400:
+		b.poll()
+		if b.pending.is_empty() and not b.deferred.has(k2):
+			break
+		OS.delay_msec(5)
+	b.finish(k2)
+	t.check(not b.deferred.has(k2) and GuestSheets.shared_bytes() > 0 and GuestSheets.shared_bytes() <= GuestSheets.GUEST_CAP_BYTES, "T3: it loads once the first leaves")
+	b.release(k2)
+	for i in 400:
+		b.poll()
+		if b.pending.is_empty():
+			break
+		OS.delay_msec(5)
+	t.check(GuestSheets.shared_bytes() == 0, "T3: and releases")
+	# release never blocks on a threaded load: a request + release leaves it pending (stale)
+	a.request(k1)
+	var t0 := Time.get_ticks_usec()
+	a.release(k1)
+	t.check(Time.get_ticks_usec() - t0 < 20000, "T3: release does not wait for the loader")
+	for i in 400:
+		a.poll()
+		if a.pending.is_empty():
+			break
+		OS.delay_msec(5)
+	t.check(a.pending.is_empty() and GuestSheets.shared_bytes() == 0, "T3: the stale load is drained by poll and dropped")

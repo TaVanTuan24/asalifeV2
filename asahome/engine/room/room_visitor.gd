@@ -101,7 +101,7 @@ func leave() -> void:
 		_t = FLY_TIME
 
 func _process(delta: float) -> void:
-	if gs != null and not gs.pending.is_empty() and gs.poll() > 0:
+	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty()) and gs.poll() > 0:
 		queue_redraw()
 	step(delta)
 

@@ -195,6 +195,10 @@ func _ready() -> void:
 	room_decor_f.garland = room_garland
 	room.add_child(room_decor_f)
 	# round G GAME 5: the Christmas star you place on the tree is kept by Kotlin (a flag)
+	# round H TECH 3: the texture ledger reads Asa's strips from the live controller
+	TextureLedger.asa_bytes_fn = func() -> int:
+		var c0 = asa_controller()
+		return c0.asa.sprites.strip_bytes() if c0 != null and c0.asa != null and c0.asa.sprites != null else 0
 	room_decor_f.on_place_star = func(flag: String):
 		if home_life != null and flag != "":
 			home_life.set_local("flags", flag, "true")

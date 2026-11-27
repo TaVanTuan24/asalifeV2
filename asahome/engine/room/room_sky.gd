@@ -65,7 +65,9 @@ func _ready() -> void:
 func _load_atlas() -> Texture2D:
 	# Must use the imported resource — Image.load(res://*.webp) breaks inside the exported PCK.
 	if ResourceLoader.exists(ATLAS_PATH):
-		return load(ATLAS_PATH)
+		var t: Texture2D = load(ATLAS_PATH)
+		TextureLedger.note("backdrop", ATLAS_PATH, t)   # round H TECH 3 (shared by sky + garden: one entry)
+		return t
 	return null
 
 func set_state(p_lighting: String, p_theme: String, p_reduced: bool) -> void:
