@@ -24,6 +24,7 @@ func run(t) -> void:
 	await _forced_with_guest(t, main)
 	await _decor_fades_over_asa(t, main)
 	_album_moment_thumbs(t, main)
+	await _stickers_shown(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -304,3 +305,27 @@ func _album_moment_thumbs(t, main) -> void:
 		t.check(not comp.has_photo(id) and ph is TextureRect and (ph as TextureRect).texture != null and tile.find_child("SoftIcon", true, false) == null,
 			"N P3 11: an earned %s moment with no photo yet shows a real thumbnail (not a heart)" % k)
 		tile.free()
+
+# ---------------------------------------------------------------- P3 12: species stickers on display
+func _stickers_shown(t, main) -> void:
+	var comp = main.room_companion
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	var ks: Array = l.get("keepsakes", []) if l.get("keepsakes") is Array else []
+	ks = ks.filter(func(k): return not str(k.get("id", "")).begins_with("sticker_"))
+	ks.append({"id": "sticker_cat", "name": "Nhãn dán bé mèo", "nameEn": "Cat sticker", "date": "2027-03-04"})
+	ks.append({"id": "sticker_rabbit", "name": "Nhãn dán bé thỏ", "nameEn": "Rabbit sticker"})
+	l["keepsakes"] = ks
+	main.home_life.apply(l)
+	await t.process_frame
+	t.check(comp.sticker_owned("cat") and not comp.sticker_owned("rabbit"), "N P3 12: stickers owned from the keepsakes (cat yes, rabbit not yet)")
+	t.check(comp._sticker_tex("sticker_cat") != null, "N P3 12: a sticker draws its guest's sprite")
+	main.room_hud.btn_diary.pressed.emit()
+	await t.process_frame
+	comp.switch_tab("album")
+	await t.process_frame
+	var cat: Node = comp.body.find_child("Species_cat", true, false)
+	var st = cat.find_child("Sticker", true, false) if cat != null else null
+	t.check(st is Button, "N P3 12: the album's cat card shows the cat sticker beside its name")
+	var rb: Node = comp.body.find_child("Species_rabbit", true, false)
+	t.check(rb == null or rb.find_child("Sticker", true, false) == null, "N P3 12: ...and no sticker for a species that has none")
+	comp.close()

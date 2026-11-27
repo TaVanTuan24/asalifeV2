@@ -1019,7 +1019,18 @@ func _render_species(t: Dictionary) -> bool:
 			nm = guest_word(kind, english)   # review round J U2: never the raw kind
 		nl.text = "%s · %s" % [nm, ("%d visits" if english else "đã ghé %d lần") % int(e.get("visits", 0))]
 		nl.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
-		sp.add_child(nl)
+		if sticker_owned(kind):
+			# review round N P3 12: the species' sticker sits beside its name
+			var hr := HBoxContainer.new()
+			hr.name = "NameRow"
+			hr.alignment = BoxContainer.ALIGNMENT_CENTER
+			sp.add_child(hr)
+			hr.add_child(nl)
+			var st := _keepsake_icon("sticker_" + kind, true)
+			st.name = "Sticker"
+			hr.add_child(st)
+		else:
+			sp.add_child(nl)
 		# review round J U2: the grid is centred in the card
 		var cc := CenterContainer.new()
 		cc.name = "MomentsCenter"
@@ -1256,20 +1267,7 @@ func _moment_thumb(id: String) -> Texture2D:
 		return null
 	if has_photo(gp):
 		return _album_texture(gp)
-	var g = main.get("room_guests") if main != null else null
-	var k := gp.substr(6)
-	if g == null or g.gs == null:
-		return null
-	if not g.gs.has_kind(k):
-		g.gs.request(k, true)
-	var sel: Dictionary = g.gs.strip_for(k, "idle" if g.gs.has_anim(k, "idle") else "walk", "S")
-	if sel.is_empty() or (sel["strip"] as Dictionary).get("tex") == null:
-		return null
-	var at := AtlasTexture.new()
-	at.atlas = sel["strip"]["tex"]
-	var c := float(g.gs.cell)
-	at.region = Rect2(0, 0, c, c)
-	return at
+	return _guest_sprite_tex(gp.substr(6))
 
 func release_images() -> int:
 	var n := _album_tex.size()
@@ -2155,6 +2153,29 @@ func _render_reread() -> void:
 		body.add_child(head)
 		body.add_child(_wrap(17, str(ch.get("textEn" if english else "text", ""))))
 
+## Review round N P3 12: "sticker_<kind>" keepsakes draw that guest (its idle frame).
+func _sticker_tex(id: String) -> Texture2D:
+	if not id.begins_with("sticker_"):
+		return null
+	return _guest_sprite_tex(id.substr(8))
+
+func _guest_sprite_tex(k: String) -> Texture2D:
+	var g = main.get("room_guests") if main != null else null
+	if g == null or g.gs == null:
+		return null
+	if not g.gs.has_kind(k):
+		g.gs.request(k, true)
+	var sel: Dictionary = g.gs.strip_for(k, "idle" if g.gs.has_anim(k, "idle") else "walk", "S")
+	if sel.is_empty() or (sel["strip"] as Dictionary).get("tex") == null:
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = sel["strip"]["tex"]
+	at.region = Rect2(0, 0, float(g.gs.cell), float(g.gs.cell))
+	return at
+
+func sticker_owned(kind: String) -> bool:
+	return str(_keepsake_info("sticker_" + kind).get("date", "")) != ""
+
 func _keepsake_info(id: String) -> Dictionary:
 	for k in life.get("keepsakes", []):
 		if typeof(k) == TYPE_DICTIONARY and str(k.get("id", "")) == id:
@@ -2180,7 +2201,14 @@ func _keepsake_icon(id: String, got: bool) -> Control:
 		var col := Color(0.98, 0.78, 0.84) if got else Color(0.9, 0.88, 0.88)
 		c.draw_circle(ctr, rad, col)
 		c.draw_arc(ctr, rad, 0, TAU, 32, Color(0.85, 0.6, 0.7) if got else Color(0.75, 0.72, 0.72), maxf(1.0, ScreenLayout.dp(1.5)), true)
-		if got:
+		var stk := _sticker_tex(id) if got else null
+		if stk != null:
+			# review round N P3 12: a species sticker shows the guest itself, die-cut on white
+			c.draw_circle(ctr, rad * 0.92, Color(1, 1, 1))
+			c.draw_arc(ctr, rad * 0.92, 0, TAU, 32, Color(0.85, 0.6, 0.7), maxf(1.0, ScreenLayout.dp(1.5)), true)
+			var sz := rad * 1.9
+			c.draw_texture_rect(stk, Rect2(ctr - Vector2(sz, sz) * 0.5 + Vector2(0, -rad * 0.08), Vector2(sz, sz)), false)
+		elif got:
 			# placeholder glyph (no new art): a small star
 			var pts := PackedVector2Array()
 			for i in 10:

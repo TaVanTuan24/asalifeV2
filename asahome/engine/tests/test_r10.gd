@@ -427,7 +427,7 @@ func _bar_album(t, main) -> void:
 	await t.process_frame
 	await t.process_frame
 	var pup: Node = comp.body.find_child("Species_puppy", true, false)
-	var nl: Label = pup.get_node("Name") if pup != null else null
+	var nl: Label = pup.find_child("Name", true, false) if pup != null else null
 	t.check(nl != null and nl.text.begins_with("Cún con"), "U2: a species without a name reads its word, not the kind (%s)" % (nl.text if nl != null else "-"))
 	var cat: Node = comp.body.find_child("Species_cat", true, false)
 	var mom: GridContainer = cat.find_child("Moments", true, false)
