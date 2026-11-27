@@ -111,16 +111,79 @@ func _load() -> void:
 			steam.append(t)
 	ok = inner != null and shell != null and steam.size() == 3 and not spans.is_empty()
 	if ok:
+		_build_walls()
+		_measure_boxes()
 		_build_masks()
 
-## Left / right wall (1x canvas px, right edge exclusive) at canvas height [yf], interpolated
-## between row centres so the wall is a smooth slope, not a stair.
+## Left / right wall (1x canvas px, right edge exclusive) at canvas height [yf]. Review r11 UX P1-2:
+## the manifest spans hold one value for runs of 3-7 rows, so interpolating row to row still left a
+## stair; the wall now goes through the MIDDLE of each run (a piecewise-linear slope, no steps).
+var _wl: PackedVector2Array = PackedVector2Array()   # (y, x) knots of the left wall
+var _wr: PackedVector2Array = PackedVector2Array()   # (y, x) knots of the right wall (exclusive edge)
+func _build_walls() -> void:
+	_wl = _knots(0)
+	_wr = _knots(1)
+
+func _knots(side: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var y := top_y
+	while y < bottom_edge:
+		var v: int = span_at(y)[side]
+		var e := y
+		while e + 1 < bottom_edge and span_at(e + 1)[side] == v:
+			e += 1
+		var x := float(v) + (1.0 if side == 1 else 0.0)
+		if out.is_empty():
+			out.append(Vector2(float(top_y), x))
+		out.append(Vector2((float(y) + float(e) + 1.0) * 0.5, x))
+		y = e + 1
+	if not out.is_empty():
+		out.append(Vector2(float(bottom_edge), out[out.size() - 1].y))
+	return out
+
+static func _lerp_knots(k: PackedVector2Array, yf: float) -> float:
+	if k.is_empty():
+		return 0.0
+	if yf <= k[0].x:
+		return k[0].y
+	for i in range(1, k.size()):
+		if yf <= k[i].x:
+			var u := (yf - k[i - 1].x) / maxf(0.0001, k[i].x - k[i - 1].x)
+			return lerpf(k[i - 1].y, k[i].y, u)
+	return k[k.size() - 1].y
+
 func wall_at(yf: float) -> Vector2:
-	var a := floori(yf - 0.5)
-	var u := clampf(yf - 0.5 - float(a), 0.0, 1.0)
-	var s0 := span_at(a)
-	var s1 := span_at(a + 1)
-	return Vector2(lerpf(s0.x, s1.x, u), lerpf(s0.y + 1, s1.y + 1, u))
+	if _wl.is_empty():
+		_build_walls()
+	return Vector2(_lerp_knots(_wl, yf), _lerp_knots(_wr, yf))
+
+## Review r11 UX P1-2: the painted bounds of the whole set (shell + handle + steam), canvas px.
+var shell_box := Rect2(3, 72, 90, 54)
+var steam_box := Rect2(28, 7, 23, 63)
+func _measure_boxes() -> void:
+	var b := _alpha_box(shell)
+	if b.size.x > 0:
+		shell_box = b
+	var sb := Rect2()
+	for t in steam:
+		var r := _alpha_box(t)
+		if r.size.x > 0:
+			sb = r if sb.size.x <= 0 else sb.merge(r)
+	if sb.size.x > 0:
+		steam_box = sb
+
+static func _alpha_box(t: Texture2D) -> Rect2:
+	if t == null:
+		return Rect2()
+	var im := t.get_image()
+	if im == null:
+		return Rect2()
+	if im.is_compressed():
+		im = im.duplicate()
+		im.decompress()
+	var sc := float(im.get_width()) / 96.0
+	var r := im.get_used_rect()
+	return Rect2(Vector2(r.position) / sc, Vector2(r.size) / sc)
 
 func _build_masks() -> void:
 	var ss := MASK_SS

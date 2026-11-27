@@ -1049,8 +1049,13 @@ var steam_frame := -1        # tests
 var tea_fill_masked := 0     # tests (round K UX 3): the fill came from the filtered mask
 func _draw_cup_art(art: TeaCupArt, c: Vector2, r: float) -> void:
 	var z := ScreenLayout.dp(1.0)
-	var s := (r * 1.55) / art.body_w
-	var o := c - art.centre * s      # canvas (0,0) in gauge space
+	# review r11 UX P1-2: the whole painted set (shell + handle) fits the gauge's width, centred on
+	# its own box (the handle is no longer hard-clipped at the card's inner edge); the shell sits a
+	# little low so the steam has room to fade out above it
+	var sb: Rect2 = art.shell_box
+	var s := minf((r * 1.55) / art.body_w, (2.0 * r * CUP_FIT_W) / maxf(1.0, sb.size.x))
+	var o := Vector2(c.x - (sb.position.x + sb.size.x * 0.5) * s, c.y + r * CUP_LOW - (sb.position.y + sb.size.y * 0.5) * s)
+	cup_box = Rect2(o + sb.position * s, sb.size * s)
 	var to_g := func(p: Vector2) -> Vector2: return o + p * s
 	cup_frac = art.body_w * s / (2.0 * r)
 	gauge.draw_texture_rect(art.inner, Rect2(o, Vector2(96, 128) * s), false)
@@ -1094,11 +1099,45 @@ func _draw_cup_art(art: TeaCupArt, c: Vector2, r: float) -> void:
 	# steam f0..f2 at 4 fps once there is tea
 	if micro_progress > 0.2:
 		steam_frame = int(floor(micro_t * TeaCupArt.STEAM_FPS)) % 3
-		gauge.draw_texture_rect(art.steam[steam_frame], Rect2(o, Vector2(96, 128) * s), false)
+		steam_alpha_top = _draw_steam_faded(art.steam[steam_frame], art, o, s, z)
 	if micro_progress > tea_line + TEA_TOL:
 		gauge.draw_circle(to_g.call(Vector2(art.anchor.x + 30, art.anchor.y - 8)), 3.0 * z, Color(0.76, 0.5, 0.28, 0.85))
 	cup_drawn = 6
 	cup_art_drawn += 1
+
+## Review r11 UX P1-2: the steam is drawn in thin bands whose alpha eases in just above the rim and
+## out to 0 before the gauge's top edge (no flat cut where the clip ends). Returns the alpha of the
+## topmost band that still lies inside the gauge (tests: ~0).
+const CUP_FIT_W := 0.98
+const CUP_LOW := 0.30
+const STEAM_BANDS := 24
+var cup_box := Rect2()          # tests: the painted cup set in gauge space
+var steam_alpha_top := -1.0     # tests
+func _draw_steam_faded(tex: Texture2D, art: TeaCupArt, o: Vector2, s: float, z: float) -> float:
+	var sb: Rect2 = art.steam_box
+	var y_top := sb.position.y
+	var y_bot := sb.end.y
+	var lim := 3.0 * z                                   # gauge px: fully gone by here
+	var rim_y := o.y + art.shell_box.position.y * s      # the shell's top
+	var vis_top := maxf(o.y + y_top * s, lim)
+	var span := maxf(1.0, rim_y - vis_top)
+	var tw := float(tex.get_width()) / 96.0
+	var step := (y_bot - y_top) / float(STEAM_BANDS)
+	for i in STEAM_BANDS:
+		var a0 := y_top + step * float(i)
+		var gy := o.y + (a0 + step * 0.5) * s
+		if gy + step * s < 0.0:
+			continue
+		var up := clampf((gy - lim) / (span * 0.55), 0.0, 1.0)          # fades out toward the top
+		var down := clampf((rim_y - gy) / maxf(1.0, 6.0 * z), 0.0, 1.0) # eases in above the rim
+		var al := smoothstep(0.0, 1.0, up) * down
+		if al <= 0.001:
+			continue
+		gauge.draw_texture_rect_region(tex, Rect2(Vector2(o.x, o.y + a0 * s), Vector2(96.0 * s, step * s)),
+			Rect2(0, a0 * tw, 96.0 * tw, step * tw), Color(1, 1, 1, al), false, true)
+	# the alpha at the topmost band inside the gauge
+	var top_in := maxf(0.0, o.y + y_top * s)
+	return smoothstep(0.0, 1.0, clampf((top_in + step * s * 0.5 - lim) / (span * 0.55), 0.0, 1.0)) if top_in < rim_y else 0.0
 
 var _tea_place_t := 0.0
 var cup_frac := 0.0              # tests: the cup's box / the gauge's box
