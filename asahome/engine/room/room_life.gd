@@ -237,6 +237,7 @@ func _attach_glass(furn: FurnitureNode) -> void:
 ## Round I art: while it rains, the rain-window v2 frames replace the atlas frames (and back).
 var rain_art_windows := 0      # tests: windows showing the painted rain frame
 var rain_glass_drawn := 0      # tests: rain-on-glass overlay draws
+var glass_skipped_rain := 0    # review round J: code glass skipped while raining (no v2 art)
 var pane_clouds_drawn := 0     # tests: painted pane clouds
 var rain_glass_frames := {}    # tests: loop indexes drawn
 var rain_glass_mirrored := 0   # review round J T5: mirrored glass draws (rotations 2 / 3)
@@ -282,7 +283,12 @@ func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 				n.draw_texture(art.glass[key]["texs"][li], art.glass[key]["offset"] + furn.life_offset)
 			rain_glass_drawn += 1
 			rain_glass_frames[li] = true
-			return
+		return
+	# review round J: while it rains the code-drawn glass (sky at GLASS_ALPHA 0.62 + bands) is
+	# skipped completely, so it can never sit under / over the painted rain glass, offset from it
+	if raining():
+		glass_skipped_rain += 1
+		return
 	var cols := sky_colors()
 	var rain := raining()
 	var night := lighting.begins_with("NIGHT")

@@ -26,6 +26,7 @@ func run(t) -> void:
 	await _rain_mirror(t, main)
 	_texloader(t)
 	await _u4_rain(t, main)
+	_rain_glass_only(t, main)
 	await _u5_xmas_toasts(t, main)
 	await _item5(t, main)
 	await _minors(t, main)
@@ -255,10 +256,13 @@ func _world_play(t, main) -> void:
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	t.check(pr.size.x <= vs.x * 0.3 and pr.size.y <= vs.y * 0.45, "play: the gauge is small (%s of %s)" % [pr.size, vs])
 	t.check(not pr.intersects(gr.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, gr])
-	t.check(pr.get_center().distance_to(gr.get_center()) < vs.x * 0.4, "play: ... and close to it")
+	t.check(pr.get_center().distance_to(gr.get_center()) < gr.size.length() * 0.5 + vs.x * 0.25, "play: ... and close to it (%s vs %s)" % [pr, gr])
 	var sb = rf.play.get_theme_stylebox("panel")
 	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).shadow_size > 0 and (sb as StyleBoxFlat).border_width_left <= int(ScreenLayout.dp(2)), "play: a painted-style frame (soft shadow, thin warm edge)")
 	# the ribbon swings: the cat paws up at its low point
+	await t.process_frame
+	t.check(not GuestPlayProp.ribbon_art().is_empty() and rf.play_prop.ribbon_sprites_drawn > 0, "ART: the approved ribbon v2 + wand are the cat's world prop (scale %.1f)" % GuestPlayProp.RIBBON_SCALE)
+	t.check(rf.play_prop.ribbon_pivot().y < g.pos.y - 80.0, "ART: the wand's tip hangs the ribbon over the cat")
 	rf.play.tick(rf.play.land_s)
 	t.check(rf.play_prop.paw() > 0.9 and rf.play_prop.offset().y < -4.0, "play: the cat paws at the ribbon (%.2f)" % rf.play_prop.paw())
 	var pets0: int = g.pets
@@ -523,6 +527,31 @@ func _u4_rain(t, main) -> void:
 	if sh != "":
 		t.check(sh.contains("rain_window") and sh.contains("asahome-defringe.py"), "U4: the export defringes the window_v2 rain frames")
 	garden.set_weather("clear")
+	main.room_surround._sync_rain()
+
+func _rain_glass_only(t, main) -> void:
+	var life = main.room_life
+	main.room_surround.set_weather("rain")
+	main.room_surround._sync_rain()
+	var fake := FurnitureNode.new()
+	fake.furniture_id = "window_round_blue"
+	var n := Node2D.new()
+	var s0: int = life.glass_skipped_rain
+	life._draw_glass(n, fake)
+	t.check(life.glass_skipped_rain == s0 + 1, "rain: the code-drawn glass (0.62 sky) is skipped completely while it rains")
+	n.free()
+	fake.free()
+	var p := "res://assets/seasonal/rain_window/overlays/window_curtain_pink_rain_glass_v2_f0_l0.png"
+	if ResourceLoader.exists(p):
+		var img: Image = (load(p) as Texture2D).get_image()
+		var soft := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var a := img.get_pixel(x, y).a
+				if a > 0.02 and a < 0.98:
+					soft += 1
+		t.check(soft > 50, "rain: the glass overlay's hard pane edge got a one-pixel alpha ramp at export (%d soft px)" % soft)
+	main.room_surround.set_weather("clear")
 	main.room_surround._sync_rain()
 
 func _u5_xmas_toasts(t, main) -> void:

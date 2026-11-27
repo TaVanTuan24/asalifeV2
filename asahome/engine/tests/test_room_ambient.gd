@@ -23,11 +23,12 @@ func run(t) -> void:
 	await t.process_frame
 	var amb: RoomAmbient = main.room_ambient
 	# round G UX 11: a rainy day (the date hash) cools the light; the clear day stays clear
-	var was_rain := amb.raining
+	var _was_rain := amb.raining
 	amb.set_rain(false)
 	t.check(amb.lighting == "DAY" and amb.overlay.color.a == 0.0, "day overlay is clear")
 	amb.set_rain(true)
-	t.check(amb.overlay.color.a > 0.0 and amb.overlay.color.b > amb.overlay.color.r and amb.vignette_strength() > RoomAmbient.VIGNETTE["DAY"], "rain: cooler, dimmer light")
+	# review round J U4: the grey is outside only; inside a rainy day is warm, a touch dimmer, lamps on
+	t.check(amb.overlay.color.a > 0.0 and amb.overlay.color.r > amb.overlay.color.b and amb.vignette_strength() > RoomAmbient.VIGNETTE["DAY"] and amb.lamps_lit(), "rain: warm, dimmer light with the lamps on")
 	amb.set_rain(false)
 	var sky: RoomSky = main.room_surround.sky
 	var sky_was: bool = sky.raining
@@ -37,7 +38,7 @@ func run(t) -> void:
 	sky.set_rain(true)
 	t.check(sky.cloud_color().r < c0.r and sky.palette_now()[0] != p0[0], "rain: grey clouds and a greyer sky")
 	sky.set_rain(sky_was)
-	amb.set_rain(was_rain)
+	amb.set_rain(false)   # the rest is about the clock (a rainy day lights the lamps on purpose)
 	t.check(amb._glows.is_empty(), "no lamp glow in daytime")
 
 	_push("asa.command", {"command": "SET_AMBIENT", "scheduleSlot": "EVENING", "clockHour": 21, "lighting": "NIGHT"})
@@ -57,7 +58,7 @@ func run(t) -> void:
 
 	_push("asa.command", {"command": "SET_AMBIENT", "clockHour": 8, "lighting": "DAY"})
 	await t.process_frame
-	t.check(amb.lighting == "DAY" and amb._glows.is_empty(), "day turns the glows off")
+	t.check(amb.lighting == "DAY" and (amb._glows.is_empty() or amb.raining), "day turns the glows off (unless it rains: round J lamps on)")
 
 	main.queue_free()
 	await t.process_frame

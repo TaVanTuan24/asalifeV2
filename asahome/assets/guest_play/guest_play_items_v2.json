@@ -1,0 +1,92 @@
+{
+ "group": "guest_play",
+ "version": "v2",
+ "status": "PREVIEW_ONLY",
+ "folder": "guest_play/",
+ "supersedes": "guest_play_items.json (ribbon v1, FAILED: jerky motion, f2 bow redrawn, scale note)",
+ "engineUse": "GuestPlay (room/guest_play.gd) mode 'ribbon' = the cat's play from the guest bar 'Chơi cùng bé' (room_round_f.gd play_with_guest), UI PanelContainer above the guest in the close-up. _draw_gauge draws a pendulum in a fixed 220x110 gauge: pivot top=(0.5w,0.08h)=(110,8.8); tip = top + (sin a*0.6h, cos a*0.62h); a = 0.9*sin(TAU*(t-land_s)/(2*land_s)+PI/2) (±0.9 rad); today a pink line + blob; target ring at top+0.62h=(110,77); tap when the ribbon is lowest (|t-land_s|<=0.21 s).",
+ "fit": "Engine keeps its pendulum maths and draws sprites instead of the line+blob, at SCALE 1.0 (1 sprite px = 1 gauge canvas px; the gauge is a fixed 220x110 via touch(), and the target ring is fixed at pivot + 68.2 px, neither is multiplied by dp/z): draw_set_transform(pivot, -a, Vector2.ONE); draw_texture(ribbon_frame, -Vector2(20, 8)); draw_set_transform(pivot, 0, Vector2.ONE); draw_texture(wand, -Vector2(62, 8)); draw_set_transform_matrix(Transform2D.IDENTITY). If the engine ever scales the gauge geometry by a factor, the sprites must be scaled by the SAME factor (then the 68 px becomes 68*factor and still meets the ring).",
+ "scale": 1.0,
+ "scaleNote": "scale 1.0 everywhere: 1 sprite px = 1 canvas px of the 220x110 gauge (no dp/z factor). Pivot->pompom centre 68 px = 0.62*110, so at a=0 the pompom sits on the ring.",
+ "drawOrder": [
+  "ribbon frame (rotated by -a around its anchor [20,8])",
+  "wand (not rotated, tipAnchor [62,8] on the pivot)"
+ ],
+ "items": {
+  "ribbon": {
+   "files": [
+    "guest_play/guest_play_ribbon_v2_f0.png",
+    "guest_play/guest_play_ribbon_v2_f1.png",
+    "guest_play/guest_play_ribbon_v2_f2.png",
+    "guest_play/guest_play_ribbon_v2_f3.png",
+    "guest_play/guest_play_ribbon_v2_f4.png",
+    "guest_play/guest_play_ribbon_v2_f5.png",
+    "guest_play/guest_play_ribbon_v2_f6.png",
+    "guest_play/guest_play_ribbon_v2_f7.png"
+   ],
+   "strip": "guest_play/guest_play_ribbon_v2_8f_strip.png",
+   "stripLayout": "8 frames left->right, 40x96 each (320x96)",
+   "size": [
+    40,
+    96
+   ],
+   "anchor": [
+    20,
+    8
+   ],
+   "anchorMeaning": "pivot = centre of the bow knot; bow rows 0-14 are pixel-identical in all 8 frames",
+   "pompomCentre": [
+    20.0,
+    76.0
+   ],
+   "pivotToPompomPx": 68.0,
+   "pompomDxPerFrame": [
+    0,
+    -1,
+    -1,
+    -1,
+    0,
+    1,
+    2,
+    1
+   ],
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "loopSeconds": 1.0,
+   "frameNotes": "travelling-wave flutter, every consecutive step incl. f7->f0 moves the midline <=3 px and the silhouettes overlap on every row; f0 has a slight S curve (no straight frame); use f0 alone for reduced motion",
+   "md5": [
+    "fac40dd9422ca69047acef69510ab69e",
+    "c37a16257c014b611129d25ae3b67641",
+    "aa1f4d72dfc13fd8f9431006d6ac4560",
+    "931d0ac01e961909a7478591141be7ef",
+    "cb7de48f670066fb13cb2ffa743a82cc",
+    "4a322f1006e2ff6d927d326b0db4c3aa",
+    "46c9e2f8da82543f4eb68f3052b3cb21",
+    "b75587c9509b9bb6bc8c87436a0760f6"
+   ],
+   "stripMd5": "df7b013a826e2dc13821aa455e5ab8a1"
+  },
+  "wand": {
+   "file": "guest_play/guest_play_ribbon_wand.png",
+   "unchanged": "same file as v1",
+   "size": [
+    68,
+    11
+   ],
+   "tipAnchor": [
+    62,
+    8
+   ],
+   "grip": [
+    29,
+    5
+   ],
+   "orientation": "horizontal, handle LEFT, tip RIGHT on the pivot",
+   "md5": "062ecdbf5abfaeeff4b28236ed10f3ad"
+  }
+ },
+ "edges": "outer-edge AA only (0 interior semi px); outline rings 62%/22% toward (144,81,69) like tea cup v2 / guest props",
+ "paint": "GenerateImage repaint of a geometry guide (8 ribbons on a travelling wave), one sheet; key + BOX downscale (scale 0.15409, knot -> pixel (20,8)); hard cuts: f0 bow rows 0-14 stamped in every frame, f0 pompom rows>=70 stamped with an integer x shift (rows>=72 pixel-identical to f0 shifted; rows 70-71 seam); 1 px holes/notches/diagonal leaks hard-filled to alpha 255 before the outline; no flow/blend/warp/blur/TELEA",
+ "shadow": "none (hangs in the UI panel)"
+}

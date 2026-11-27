@@ -2,8 +2,9 @@
 ## the GuestPlay clock (its t / land_s / second beat), in the guest node's local (room) space:
 ##  ball (puppy, rabbit/hop uses the carrot): the approved ball floor prop rolls in from Asa's side,
 ##        lands on the beat, and the guest chases it a few px and back.
-##  ribbon (cat): a little wand + ribbon (code-drawn until the ribbon art lands) swings over the
-##        cat; the cat paws up at the low point.
+##  ribbon (cat): the approved ribbon v2 (8 frames at 8 fps, anchor [20,8] on the pivot) hangs
+##        from the approved wand (tipAnchor [62,8]) and swings over the cat at scale 1.0 (the
+##        manifest's scale); the cat paws up at the low point. Code-drawn only if the art is missing.
 ##  hop (rabbit) / whistle (bird) / wheel (hamster) / pots (squirrel): the guest hops along in
 ##        short arcs on the beat; music notes or the acorn as the small world cue.
 ## [offset()] is the guest's play offset (RoomGuests.play_off), [paw()] a 0..1 lift for the pose.
@@ -94,12 +95,79 @@ func paw() -> float:
 	var a := sin(TAU * (_t() - land) / (land * 2.0) + PI * 0.5)
 	return clampf(a, 0.0, 1.0)
 
+## Review round J ART (approved): guest_play_items_v2.json (scale 1.0).
+const RIBBON_DIR := "res://assets/guest_play/"
+const RIBBON_ANCHOR := Vector2(20, 8)
+const WAND_TIP := Vector2(62, 8)
+const RIBBON_FPS := 8.0
+const RIBBON_SCALE := 1.0
+const PIVOT_UP := 104.0             # pivot above the guest's feet: the pompom (68 px down) meets the cat's head
+static var _ribbon: Array = []      # 8 Texture2D (empty = missing -> code-drawn)
+static var _wand: Texture2D = null
+static var _ribbon_tried := false
+var ribbon_sprites_drawn := 0       # tests
+
+static var live := 0
+static func ribbon_idle() -> bool:
+	return live <= 0 and not _ribbon.is_empty()
+
+static func release_ribbon() -> void:
+	for t in _ribbon + [_wand]:
+		if t != null:
+			TextureLedger.forget((t as Texture2D).resource_path)
+	_ribbon = []
+	_wand = null
+	_ribbon_tried = false
+
+func _enter_tree() -> void:
+	live += 1
+
+func _exit_tree() -> void:
+	live -= 1
+
+static func ribbon_art() -> Array:
+	if not _ribbon_tried:
+		_ribbon_tried = true
+		TextureLedger.register_evictor("GuestPlayRibbon", "props", GuestPlayProp.ribbon_idle, GuestPlayProp.release_ribbon)
+		var fr: Array = []
+		for i in 8:
+			var t := RoomXmasArt._tex_at(RIBBON_DIR + "guest_play_ribbon_v2_f%d.png" % i, "props")
+			if t != null:
+				fr.append(t)
+		_wand = RoomXmasArt._tex_at(RIBBON_DIR + "guest_play_ribbon_wand.png", "props")
+		_ribbon = fr if fr.size() == 8 and _wand != null else []
+	return _ribbon
+
+func _swing_a(t: float) -> float:
+	if reduced_motion:
+		return 0.0
+	# 0 at the low point (t = land_s), +-0.9 rad at the ends of the swing
+	return 0.9 * sin(TAU * (t - _land()) / (_land() * 2.0))
+
+## Room-local pivot of the ribbon (the wand's tip).
+func ribbon_pivot() -> Vector2:
+	return guest_pos + Vector2(26.0 * side, -PIVOT_UP)
+
 func _draw() -> void:
 	if play == null or not is_instance_valid(play):
 		return
 	var t := _t()
 	match play.mode:
 		"ribbon":
+			var art := ribbon_art()
+			if not art.is_empty():
+				var pv := ribbon_pivot()
+				var a := _swing_a(t)
+				var fi := 0 if reduced_motion else int(floor(t * RIBBON_FPS)) % 8
+				var sc := Vector2(RIBBON_SCALE, RIBBON_SCALE)
+				draw_set_transform(pv, -a, sc)
+				draw_texture(art[fi], -RIBBON_ANCHOR)
+				# the wand: handle toward Asa (the manifest's handle is LEFT, tip on the pivot)
+				draw_set_transform(pv, 0.0, Vector2(-side * RIBBON_SCALE, RIBBON_SCALE))
+				draw_texture(_wand, -WAND_TIP)
+				draw_set_transform_matrix(Transform2D.IDENTITY)
+				ribbon_sprites_drawn += 1
+				return
 			# a wand held from Asa's side, a pink ribbon swinging over the cat
 			var top := guest_pos + Vector2(30.0 * side, -74.0)
 			var a := sin(TAU * (t - _land()) / (_land() * 2.0) + PI * 0.5) * 0.9 if not reduced_motion else 0.0

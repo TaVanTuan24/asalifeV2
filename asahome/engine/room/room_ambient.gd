@@ -127,7 +127,7 @@ func _apply_tint() -> void:
 		# a touch dimmer, with the lamps on
 		var a2 := c.a
 		c = c.lerp(RAIN_TINT, 0.5) if a2 > 0.0 else RAIN_TINT
-		c.a = clampf(RAIN_TINT.a + maxf(a2, 0.0) * 0.5, 0.0, 0.4)
+		c.a = clampf(maxf(a2, RAIN_TINT.a + maxf(a2, 0.0) * 0.5), 0.0, maxf(0.4, a2))   # never lightens the night
 	overlay.color = c
 	_apply_vignette()
 

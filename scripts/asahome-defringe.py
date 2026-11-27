@@ -29,6 +29,21 @@ def defringe(im: Image.Image) -> Image.Image:
     return Image.fromarray(out, "RGBA")
 
 
+def soften_alpha(im: Image.Image) -> Image.Image:
+    """Review round J: a hard 0/255 alpha mask (the rain-on-glass overlays) shows stair steps once
+    the room zooms it ~2x with bilinear filtering. Edge pixels only (a mask pixel next to a
+    transparent one, or the reverse) take the 3x3 mean alpha: a one-pixel ramp along the edge.
+    Interior and far-outside pixels are unchanged; RGB is defringed so the ramp has no dark rim."""
+    a = np.array(defringe(im).convert("RGBA"))
+    alpha = a[..., 3].astype(np.float32)
+    mean = ndimage.uniform_filter(alpha, size=3, mode="constant", cval=0.0)
+    inside = alpha >= 128
+    edge = ndimage.binary_dilation(inside) & ~ndimage.binary_erosion(inside, border_value=1)
+    out = a.copy()
+    out[edge, 3] = np.clip(np.round(mean[edge]), 0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
 def check_versions(req_path: str) -> int:
     """Round G TECH: exit 1 unless numpy / scipy / Pillow match the pinned requirements file."""
     import PIL
@@ -57,7 +72,9 @@ def main(argv):
     opts = {}
     i = 0
     while i < len(argv):
-        if argv[i].startswith("--"):
+        if argv[i] == "--soften-alpha":
+            i += 1
+        elif argv[i].startswith("--"):
             opts[argv[i][2:]] = argv[i + 1]
             i += 2
         else:
@@ -65,8 +82,11 @@ def main(argv):
     src = args[0]
     dst = args[1] if len(args) > 1 else src
     im = Image.open(src)
-    out = defringe(im)
-    out.save(dst, "WEBP", lossless=True, quality=100, method=6, exact=True)
+    out = soften_alpha(im) if "--soften-alpha" in argv else defringe(im)
+    if dst.lower().endswith(".png"):
+        out.save(dst, "PNG", optimize=False, compress_level=9)   # deterministic (no time chunk)
+    else:
+        out.save(dst, "WEBP", lossless=True, quality=100, method=6, exact=True)
     if "crop" in opts:
         x, y, w, h = [int(v) for v in opts["crop"].split(",")]
         def show(img, path):

@@ -36,7 +36,8 @@ if [ -f "$ASSETS/manifest.json" ]; then
     mkdir -p "$PROJECT/assets/seasonal/rain_window/overlays" && cp "$ASSETS"/seasonal/rain_window/*.png "$ASSETS"/seasonal/rain_window/*_items_v2.json "$PROJECT/assets/seasonal/rain_window/" \
       && cp "$ASSETS"/seasonal/rain_window/overlays/*.png "$PROJECT/assets/seasonal/rain_window/overlays/"
   fi
-  for grp in minigame/tea_cup guest_props sky_clouds; do
+  # Review round J ART (approved): ribbon v2 (8 frames) + wand, the cat's play prop in the room
+  for grp in minigame/tea_cup guest_props sky_clouds guest_play; do
     if [ -d "$ASSETS/$grp" ]; then mkdir -p "$PROJECT/assets/$grp" && cp "$ASSETS"/$grp/*.png "$ASSETS"/$grp/*.json "$PROJECT/assets/$grp/"; fi
   done
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)
@@ -57,6 +58,9 @@ if [ -f "$ASSETS/manifest.json" ]; then
     echo "defringe: painted a-e"
     # Review round J U4: the rain window v2 frames (window_*_rain_v2_f*.png) had a light alpha fringe
     for f in "$PROJECT"/assets/seasonal/rain_window/window_*_rain_v2_f*.png; do [ -f "$f" ] && python3 "$ROOT/scripts/asahome-defringe.py" "$f"; done
+    # ... and the hard 0/255 rain-on-glass overlays get a one-pixel alpha ramp on their pane edges
+    # (no stair steps at the room's ~2x zoom; interior pixels unchanged)
+    for f in "$PROJECT"/assets/seasonal/rain_window/overlays/*_rain_glass_v2_*.png; do [ -f "$f" ] && python3 "$ROOT/scripts/asahome-defringe.py" "$f" --soften-alpha; done
     echo "defringe: rain window v2"
   else
     echo "defringe: skipped (ASAHOME_DEFRINGE=0)"
