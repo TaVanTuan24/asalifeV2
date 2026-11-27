@@ -15,7 +15,10 @@ mkdir -p "$(dirname "$OUT")"
 # stage the same way on a fresh tree)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-stage-assets.sh"
 asahome_stage_assets "$ROOT" "$PROJECT" || exit 1
-"$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
+# round M tech P1: the bridge test runs on its own user data too (never the shared user://)
+BRIDGE_DATA="$(mktemp -d /tmp/asahome-bridge-userdata.XXXX)"
+XDG_DATA_HOME="$BRIDGE_DATA" "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
+rm -rf "$BRIDGE_DATA"
 # round I (tech 2): fails on ERROR lines, ObjectDB leaks or orphan nodes, not only on failed checks
 GODOT="$GODOT" bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-engine-tests.sh" "$PROJECT" || exit 1
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"

@@ -18,6 +18,9 @@ func _boot(t, transport_script := "res://tests/fake_transport.gd"):
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": false, "soundEnabled": true, "authoritative": "kotlin", "coins": 100,
 		"nowEpochMs": 1795665600000.0, "utcOffsetMinutes": 420})
 	main.room_hud._finish_tips()
+	# round M tech P1: the day's return card was seen (the shared cfg used to carry this flag for the
+	# fixed host date; every suite now starts from a fresh hints file)
+	main.room_hud.host_flags["return_" + HomeClock.date_string()] = true
 	var p: Dictionary = DemoScene.starter(930)
 	p["clockHour"] = 14
 	p["lighting"] = "DAY"
@@ -337,10 +340,10 @@ func _scan(t) -> void:
 func _onboarding(t, main) -> void:
 	var hud: RoomHud = main.room_hud
 	var cf := ConfigFile.new()
-	cf.load("user://asahome_vc22.cfg")
+	cf.load(RoomHud.flags_path)
 	cf.set_value("tips", "done", false)
 	cf.set_value("flags", "tip_guest", false)
-	cf.save("user://asahome_vc22.cfg")
+	cf.save(RoomHud.flags_path)
 	hud.set_flag("tip_guest", false)
 	main.room_guests.leave() if main.room_guests.kind != "" else null
 	hud.tips_shown.clear()

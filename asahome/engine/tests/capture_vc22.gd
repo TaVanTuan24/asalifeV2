@@ -45,7 +45,7 @@ func _run() -> void:
 			prefix = a.substr(9)
 			do_motion = false
 	DirAccess.make_dir_recursive_absolute(out)
-	DirAccess.remove_absolute("user://asahome_vc22.cfg")
+	DirAccess.remove_absolute(RoomHud.flags_path)
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

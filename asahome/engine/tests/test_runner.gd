@@ -17,6 +17,23 @@ func check(cond: bool, what: String) -> void:
 		failures += 1
 		print("FAIL [%s] %s" % [current, what])
 
+## Round M tech P1: every suite starts from a fresh install's hints file (none), its own path under
+## user://test_flags/, never the shared user://asahome_vc22.cfg; suites that need the tour done say so.
+const FLAGS_DIR := "user://test_flags"
+func reset_flags(suite: String) -> void:
+	DirAccess.make_dir_recursive_absolute(FLAGS_DIR)
+	RoomHud.flags_path = "%s/%s.cfg" % [FLAGS_DIR, suite]
+	if FileAccess.file_exists(RoomHud.flags_path):
+		DirAccess.remove_absolute(RoomHud.flags_path)
+
+## A returning player's hints file: the first-run tour is done (suites that check bubbles / bars
+## that the tour holds back call this before they boot main).
+func tour_done() -> void:
+	var cf := ConfigFile.new()
+	cf.load(RoomHud.flags_path)
+	cf.set_value("tips", "done", true)
+	cf.save(RoomHud.flags_path)
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -30,6 +47,7 @@ func _run() -> void:
 		if not only.is_empty() and not only.has(s):
 			continue
 		current = s
+		reset_flags(s)
 		var suite = load("res://tests/test_%s.gd" % s).new()
 		await suite.run(self)
 	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])

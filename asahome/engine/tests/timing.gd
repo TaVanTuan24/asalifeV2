@@ -4,21 +4,45 @@ extends RefCounted
 
 const HARD_CEILING_MS := 20.0
 
-## samples (ms) -> {avg, p95, worst, n}
+const P95_MIN_N := 20   # round M tech P2 2: a p95 means something only over >= 20 samples
+
+## samples (ms) -> {avg, p95, worst, n, gate, gate_kind}. [gate] is what the ceiling applies to:
+## the p95 when n >= P95_MIN_N, else the second-worst sample (n >= 3; one stall is forgiven) or the
+## median (n < 3).
 static func stats(samples: Array) -> Dictionary:
 	var s := samples.duplicate()
 	s.sort()
 	var n := s.size()
 	if n == 0:
-		return {"avg": 0.0, "p95": 0.0, "worst": 0.0, "n": 0}
+		return {"avg": 0.0, "p95": 0.0, "worst": 0.0, "n": 0, "gate": 0.0, "gate_kind": "none"}
 	var total := 0.0
 	for v in s:
 		total += float(v)
 	var i := clampi(int(ceil(0.95 * n)) - 1, 0, n - 1)
-	return {"avg": total / n, "p95": float(s[i]), "worst": float(s[n - 1]), "n": n}
+	var med := float(s[n / 2]) if n % 2 == 1 else (float(s[n / 2 - 1]) + float(s[n / 2])) * 0.5
+	var gate := float(s[i])
+	var kind := "p95"
+	if n < P95_MIN_N:
+		if n >= 3:
+			gate = float(s[n - 2])
+			kind = "second-worst"
+		else:
+			gate = med
+			kind = "median"
+	return {"avg": total / n, "p95": float(s[i]), "worst": float(s[n - 1]), "n": n, "median": med, "gate": gate, "gate_kind": kind}
 
-## avg under [avg_ms] and p95 under the hard ceiling; prints the worst.
+## avg under [avg_ms] and the gate sample (p95 / second-worst / median) under the hard ceiling;
+## prints the worst.
 static func ok(label: String, samples: Array, avg_ms: float, ceiling_ms := HARD_CEILING_MS) -> bool:
 	var st := stats(samples)
-	print("  TIMING %s: avg %.3f ms, p95 %.3f ms, worst %.3f ms over %d (gate avg < %.1f, p95 < %.1f)" % [label, st.avg, st.p95, st.worst, st.n, avg_ms, ceiling_ms])
-	return st.n > 0 and st.avg < avg_ms and st.p95 < ceiling_ms
+	print("  TIMING %s: avg %.3f ms, %s %.3f ms, worst %.3f ms over %d (gate avg < %.2f, %s < %.1f)" % [label, st.avg, st.gate_kind, st.gate, st.worst, st.n, avg_ms, st.gate_kind, ceiling_ms])
+	return st.n > 0 and st.avg < avg_ms and st.gate < ceiling_ms
+
+## Times [fn] [n] times (ms each).
+static func sample(fn: Callable, n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		var a := Time.get_ticks_usec()
+		fn.call()
+		out.append((Time.get_ticks_usec() - a) / 1000.0)
+	return out

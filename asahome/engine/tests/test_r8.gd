@@ -277,6 +277,10 @@ func _guests(t, main) -> void:
 	g._t = 0.0
 	g._stay = 60.0
 	main.room_hud.tip_panel.visible = false
+	# round M tech P1: with no shared cfg this is a fresh install: the day's return card is open
+	# (the old cfg's return_<date> flag hid that, only on the day it was written)
+	if main.room_companion.is_open():
+		main.room_companion.close()
 	rf._tick_guest_bar()
 	t.check(rf.guest_bar_up(), "G4: the guest bar shows while the cat stays")
 	var row = rf.guest_bar.get_node("Treats")
@@ -421,9 +425,9 @@ func _ux_overlap(t) -> void:
 		main.apply_screen_layout()
 		await t.process_frame
 		var cf := ConfigFile.new()
-		cf.load("user://asahome_vc22.cfg")
+		cf.load(RoomHud.flags_path)
 		cf.set_value("tips", "done", false)
-		cf.save("user://asahome_vc22.cfg")
+		cf.save(RoomHud.flags_path)
 		hud.set_flag("tip_guest", false)
 		hud.maybe_show_tips()
 		var steps := 0

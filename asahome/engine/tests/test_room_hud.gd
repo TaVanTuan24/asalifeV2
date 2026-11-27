@@ -12,7 +12,8 @@ func _ui_actions() -> Array:
 	var out := []
 	for s in tr.received:
 		var e = JSON.parse_string(s)
-		if e["type"] == "event.ui":
+		# round M tech P1: LOCAL_SET is the life mirror (a one-time hint flag on a fresh install), not a UI action
+		if e["type"] == "event.ui" and str(e["payload"]["action"]) != "LOCAL_SET":
 			out.append(e["payload"]["action"])
 	return out
 
@@ -24,6 +25,7 @@ func _count(type: String) -> int:
 	return n
 
 func run(t) -> void:
+	t.tour_done()   # round M tech P1: no shared cfg; this suite runs as a returning player
 	main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
 	await t.process_frame

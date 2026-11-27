@@ -1,6 +1,8 @@
 ## AsaCharacter + AsaController in the real main scene, driven through the bridge (fake transport).
 extends RefCounted
 
+const TestTiming = preload("res://tests/timing.gd")
+
 const DT := 1.0 / 60.0
 
 var tree
@@ -333,18 +335,17 @@ func run(t) -> void:
 	_push("scene.load", DemoScene.villa(40))
 	asa.place_at(Vector2i(1, 11), "E")
 	asa.walk_to(Vector2i(14, 0))
-	var t_us := 0
 	var frames := 0
+	var walk_ms: Array = []   # round M tech P2 2: per-frame samples through TestTiming
 	while asa.mode == AsaCharacter.Mode.WALK and frames < 2000:
 		var a0 := Time.get_ticks_usec()
 		ctl.tick(DT)
 		if room._sort_dirty:
 			room.resort_now()
-		t_us += Time.get_ticks_usec() - a0
+		walk_ms.append((Time.get_ticks_usec() - a0) / 1000.0)
 		frames += 1
-	var per := t_us / 1000.0 / maxi(frames, 1)
-	print("  villa walk: %d frames, %.4f ms/frame (Asa tick + depth resort when dirty)" % [frames, per])
-	t.check(asa.tile == Vector2i(14, 0) and per < 1.0, "villa corner-to-corner walk arrives; %.4f ms/frame (< 1 ms)" % per)
+	var walk_ok := TestTiming.ok("villa walk per frame (Asa tick + depth resort when dirty)", walk_ms, 1.0)
+	t.check(asa.tile == Vector2i(14, 0) and walk_ok, "villa corner-to-corner walk arrives; avg < 1 ms/frame over %d frames" % frames)
 
 	# ---- no engine writes: Asa never sends request.*
 	var req := 0

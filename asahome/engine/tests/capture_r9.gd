@@ -262,9 +262,9 @@ func _run() -> void:
 	await _quiet(ctl, hud)
 	# 3. onboarding: tips placed by their target with a dim scrim and a short arrow
 	var cf := ConfigFile.new()
-	cf.load("user://asahome_vc22.cfg")
+	cf.load(RoomHud.flags_path)
 	cf.set_value("tips", "done", false)
-	cf.save("user://asahome_vc22.cfg")
+	cf.save(RoomHud.flags_path)
 	hud.set_flag("tip_guest", false)
 	hud.maybe_show_tips()
 	var step := 1

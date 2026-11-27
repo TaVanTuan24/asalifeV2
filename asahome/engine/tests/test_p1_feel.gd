@@ -34,6 +34,7 @@ func run(t) -> void:
 	t.check(AsaEmote.ambient_for("read") == "sparkle" and AsaEmote.ambient_for("sit") == "note", "read -> sparkle, sit -> note")
 	t.check(AsaEmote.ambient_for("idle") == "" and AsaEmote.ambient_for("idle", true) == "wish", "idle shows '!' only with an open wish")
 
+	t.tour_done()   # round M tech P1: no shared cfg; this suite runs as a returning player
 	main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
 	await t.process_frame

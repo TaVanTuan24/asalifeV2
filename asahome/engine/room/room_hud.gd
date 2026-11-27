@@ -66,6 +66,9 @@ const MIN_FONT := 16
 const CAPTION_FONT := 14
 const DOCK_COLLAPSE_S := 8.0
 const FLAGS_PATH := "user://asahome_vc22.cfg"
+## Round M tech P1: the one-time hints / tips file, injectable (the test runner points each suite at
+## its own fresh file, so no run depends on a shared user://asahome_vc22.cfg left by another).
+static var flags_path := FLAGS_PATH
 const CHIP_H := 40.0
 const INK := Color(0.3, 0.2, 0.36)
 
@@ -501,16 +504,16 @@ func flag(key: String) -> bool:
 	if host_flags.has(key):
 		return bool(host_flags[key])
 	var cf := ConfigFile.new()
-	if cf.load(FLAGS_PATH) != OK:
+	if cf.load(RoomHud.flags_path) != OK:
 		return false
 	return bool(cf.get_value("flags", key, false))
 
 func set_flag(key: String, value := true) -> void:
 	host_flags[key] = value
 	var cf := ConfigFile.new()
-	cf.load(FLAGS_PATH)
+	cf.load(RoomHud.flags_path)
 	cf.set_value("flags", key, value)
-	cf.save(FLAGS_PATH)
+	cf.save(RoomHud.flags_path)
 	if on_flag_changed.is_valid():
 		on_flag_changed.call(key, value)
 
@@ -2119,7 +2122,7 @@ func replay_tips() -> void:
 
 func tips_done() -> bool:
 	var cf := ConfigFile.new()
-	if cf.load("user://asahome_vc22.cfg") != OK:
+	if cf.load(RoomHud.flags_path) != OK:
 		return false
 	return bool(cf.get_value("tips", "done", false))
 
@@ -2336,9 +2339,9 @@ func _finish_tips() -> void:
 	if tip_highlight != null:
 		tip_highlight.visible = false
 	var cf := ConfigFile.new()
-	cf.load("user://asahome_vc22.cfg")
+	cf.load(RoomHud.flags_path)
 	cf.set_value("tips", "done", true)
-	cf.save("user://asahome_vc22.cfg")
+	cf.save(RoomHud.flags_path)
 	var p := get_parent()
 	if p != null and p.has_method("greet_asa"):
 		p.greet_asa()

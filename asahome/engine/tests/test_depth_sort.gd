@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TestTiming = preload("res://tests/timing.gd")
+
 func _o(items: Array) -> Array:
 	return DepthSort.order(items)
 
@@ -61,12 +63,9 @@ func run(t) -> void:
 	t.check(all_ok, "200 random 12x12 layouts (<=25 multi-tile pieces) satisfy all constraints")
 	t.check(det_ok, "order is independent of input order")
 	var big := _random_layout(rng, 12, 12, 60)
-	var t0 := Time.get_ticks_usec()
-	for i in 10:
-		_o(big)
-	var ms := (Time.get_ticks_usec() - t0) / 10000.0
-	print("  depth sort of %d entities: %.3f ms" % [big.size(), ms])
-	t.check(ms < 16.0, "sorting %d entities takes %.2f ms (< 16 ms, re-sort only when dirty)" % [big.size(), ms])
+	# round M tech P2 2: through TestTiming (avg < 16 ms, the second-worst of 10 under the ceiling)
+	var sort_ms := TestTiming.sample(func(): _o(big), 10)
+	t.check(TestTiming.ok("depth sort of %d entities" % big.size(), sort_ms, 16.0, 40.0), "sorting %d entities: avg < 16 ms (re-sort only when dirty)" % big.size())
 
 	# Explicit work-pose insertion (overrides bias / geometry)
 	var base := ["lamp", "desk", "chair", "asa"]

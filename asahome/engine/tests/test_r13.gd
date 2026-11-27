@@ -15,6 +15,8 @@ func _boot(t):
 	return main
 
 func run(t) -> void:
+	_flags_isolated(t)
+	_timing_gate(t)
 	var main = await _boot(t)
 	await _live_slot(t, main)
 	await _forced_session(t, main)
@@ -220,3 +222,28 @@ func _bird_scale(t, main) -> void:
 	g.kind = "bird"
 	t.check(bird_h <= cat_h * 0.72, "M UX 8: the guest bird is garden-bird sized (%.0f px vs the cat's %.0f)" % [bird_h, cat_h])
 	_clear_guest(main)
+
+# ---------------------------------------------------------------- tech P1: no shared hints file
+func _flags_isolated(t) -> void:
+	t.check(RoomHud.flags_path != RoomHud.FLAGS_PATH and RoomHud.flags_path.ends_with("/r13.cfg"), "M tech P1: the suite has its own hints file (%s)" % RoomHud.flags_path)
+	t.check(not FileAccess.file_exists(RoomHud.flags_path), "M tech P1: ...reset (absent) when the suite starts")
+	var hud := RoomHud.new()
+	t.check(not hud.flag("camera_hint") and not hud.tips_done(), "M tech P1: a fresh install: no hint seen, the tour not done")
+	hud.free()
+	t.tour_done()
+	t.check(FileAccess.file_exists(RoomHud.flags_path) and not FileAccess.file_exists(RoomHud.FLAGS_PATH), "M tech P1: writes go to the suite's file, never the shared user://asahome_vc22.cfg")
+
+# ---------------------------------------------------------------- tech P2 2: the timing gate
+func _timing_gate(t) -> void:
+	var TT = load("res://tests/timing.gd")
+	var few: Array = [1.0, 1.1, 0.9, 30.0, 1.2]
+	var st: Dictionary = TT.stats(few)
+	t.check(st.gate_kind == "second-worst" and is_equal_approx(st.gate, 1.2), "M tech P2 2: under 20 samples the gate is the second-worst (one stall forgiven) (%s)" % [st])
+	var many: Array = []
+	for i in 25:
+		many.append(1.0)
+	many.append(50.0)
+	st = TT.stats(many)
+	t.check(st.gate_kind == "p95" and is_equal_approx(st.gate, 1.0), "M tech P2 2: p95 from 20 samples on (%s)" % [st])
+	st = TT.stats([2.0, 4.0])
+	t.check(st.gate_kind == "median" and is_equal_approx(st.gate, 3.0), "M tech P2 2: two samples gate on the median")

@@ -329,7 +329,7 @@ func _sync_flags(push: bool) -> void:
 		hud.host_flags[k] = bool(host[k])
 	if push:
 		var cf := ConfigFile.new()
-		if cf.load(RoomHud.FLAGS_PATH) == OK and cf.has_section("flags"):
+		if cf.load(RoomHud.flags_path) == OK and cf.has_section("flags"):
 			for k in cf.get_section_keys("flags"):
 				if not host.has(k):
 					set_local("flags", k, "true" if bool(cf.get_value("flags", k, false)) else "false")

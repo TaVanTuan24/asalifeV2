@@ -6,6 +6,22 @@ set -uo pipefail
 G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
 PROJECT=${1:?project dir}
 shift
+# Round M tech P3 2: the same 4.7.2 sha pin as the export
+GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check.sh"; asahome_godot_check || exit 2
+# Round M tech P1: each run gets its own user data (user:// = $XDG_DATA_HOME/godot/app_userdata/AsaHome),
+# so no run reads or writes the shared ~/.local/share/.../asahome_vc22.cfg (or album, photos) of
+# another; it starts empty, which also proves the suite passes with no cfg present.
+# ASAHOME_ENGINE_USERDATA=<dir> keeps a chosen folder instead (e.g. to inspect it after a run).
+if [ -n "${ASAHOME_ENGINE_USERDATA:-}" ]; then
+  export XDG_DATA_HOME="$ASAHOME_ENGINE_USERDATA"
+else
+  export XDG_DATA_HOME="$(mktemp -d /tmp/asahome-engine-userdata.XXXX)"
+  trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+fi
+USER_CFG="$XDG_DATA_HOME/godot/app_userdata/AsaHome/asahome_vc22.cfg"
+if [ -f "$USER_CFG" ]; then echo "engine tests: note: $USER_CFG exists before the run (ASAHOME_ENGINE_USERDATA reused)"; fi
+# Round M tech P2 3: a hung run fails (exit 124) instead of blocking CI
+TIMEOUT_S=${ASAHOME_ENGINE_TIMEOUT:-1800}
 LOG=${ASAHOME_TEST_LOG:-$(mktemp /tmp/asahome-engine-tests.XXXX.log)}
 # Review round J T5: runner args are user args; accept --suite=x without the leading "--".
 args=("$@")
@@ -33,9 +49,9 @@ if [ "$need_stage" = "1" ]; then
 fi
 # Review round J T1: ASAHOME_ENGINE_DISPLAY=xvfb runs a real renderer (opengl3) under xvfb-run.
 if [ "${ASAHOME_ENGINE_DISPLAY:-}" = "xvfb" ]; then
-  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --rendering-driver opengl3 --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
+  timeout --kill-after=30 "$TIMEOUT_S" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --rendering-driver opengl3 --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
 else
-  "$G" --headless --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
+  timeout --kill-after=30 "$TIMEOUT_S" "$G" --headless --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1
 fi
 code=$?
 grep -E "^FAIL|ENGINE_TEST|ENGINE_ORPHANS" "$LOG" | tail -n 40
@@ -43,7 +59,9 @@ errs=$(grep -cE "^(ERROR|SCRIPT ERROR):" "$LOG")
 leaks=$(grep -ciE "leaked at exit|ObjectDB instances leaked" "$LOG")
 orph=$(sed -n 's/^ENGINE_ORPHANS \([0-9]*\)$/\1/p' "$LOG" | tail -1)
 fail=0
-if [ "$code" -ne 0 ]; then echo "engine tests: runner exit $code"; fail=1; fi
+if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "engine tests: TIMEOUT after ${TIMEOUT_S}s (exit $code)"; fail=1
+elif [ "$code" -ne 0 ]; then echo "engine tests: runner exit $code"; fail=1; fi
+if [ -f "$USER_CFG" ] && [ -z "${ASAHOME_ENGINE_USERDATA:-}" ]; then echo "engine tests: a suite wrote the shared hints file $USER_CFG (use RoomHud.flags_path)"; fail=1; fi
 if ! grep -q "^ENGINE_TEST passed=" "$LOG"; then echo "engine tests: no summary (hang or crash)"; fail=1; fi
 if [ "$errs" -ne 0 ]; then echo "engine tests: $errs ERROR line(s) in the log:"; grep -E "^(ERROR|SCRIPT ERROR):" "$LOG" | sort | uniq -c | head; fail=1; fi
 if [ "$leaks" -ne 0 ]; then echo "engine tests: ObjectDB leaks at exit"; fail=1; fi

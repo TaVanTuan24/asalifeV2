@@ -22,6 +22,7 @@ func _run_until(cond: Callable, max_s := 40.0) -> bool:
 	return bool(cond.call())
 
 func run(t) -> void:
+	t.tour_done()   # round M tech P1: no shared cfg; this suite runs as a returning player
 	main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
 	await t.process_frame

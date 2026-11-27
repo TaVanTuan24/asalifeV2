@@ -48,8 +48,8 @@ func run(t) -> void:
 	# Live HUD + SFX + tips (tips re-shown by clearing the cfg).
 	var cfg := ConfigFile.new()
 	cfg.set_value("tips", "done", false)
-	cfg.save("user://asahome_vc22.cfg")
-	DirAccess.remove_absolute("user://asahome_vc22.cfg")
+	cfg.save(RoomHud.flags_path)
+	DirAccess.remove_absolute(RoomHud.flags_path)
 
 	main = load("res://main.tscn").instantiate()
 	t.root.add_child(main)
