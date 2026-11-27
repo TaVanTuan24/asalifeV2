@@ -414,7 +414,20 @@ func _run() -> void:
 	await _frames(8)
 	await _s("toast_stack")
 	await _quiet(ctl, hud)
-	ctl.say_pool("moment_bird")
+	# round L: the bird line is not forced: the bird really lands (RoomVisitor -> main._on_visitor_landed),
+	# and Asa speaks only if the bird is in the free view at that moment
+	var v = main.room_visitor
+	var said0: int = main.bird_lines_said
+	if v != null:
+		v.arrive()
+		for i in 240:
+			if v.phase == "stay":
+				break
+			await process_frame
+	var bird_vis: bool = main.bird_on_screen()
+	print("BIRDLINE said=%d visible_at_line=%s at=%s" % [main.bird_lines_said - said0, str(bird_vis), str(main.bird_screen_point()) if v != null else "-"])
+	if main.bird_lines_said == said0:
+		ctl.say_pool("guest_bye")   # some line for the tier-and-bubble shot (not the bird's)
 	r2.show_tier("great")
 	await _frames(12)
 	print("TIER clear=%s" % str(hud.tier_clear()))

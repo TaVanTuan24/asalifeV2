@@ -26,6 +26,7 @@ func run(t) -> void:
 	await _album_tiles(t, main)
 	await _gauges_beside(t, main)
 	await _top_chips(t, main)
+	await _bird_line(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -521,3 +522,43 @@ func _top_chips(t, main) -> void:
 		t.check(absf(hud.status_bar.position.y - hud.tasks_chip.position.y) < 0.5 or hud.tasks_chip.position.y > hud.status_bar.position.y + sh, "UX P2 6 cpd %.2f: the chips share a top line (or the second wraps below)" % c)
 	hud.set_status_override("")
 	ScreenLayout.forced_cpd = cpd0
+
+# ---------------------------------------------------------------- the bird line only with the bird in view
+func _bird_line(t, main) -> void:
+	var v = main.room_visitor
+	var ctl = main.asa_controller()
+	if v == null:
+		t.check(false, "bird line: the visitor exists")
+		return
+	main.camera.enter_overview()
+	await t.process_frame
+	await t.process_frame
+	v.arrive()
+	for i in 200:
+		if v.phase == "stay":
+			break
+		v.pos = v._to   # (the flight itself is not under test)
+		v._t = 99.0
+		v.step(0.05)
+	t.check(v.phase == "stay", "bird line: the bird perches")
+	# off view: the node's origin may be on screen, the bird is not -> no line
+	v.pos = v.landing() + Vector2(6000, 0)
+	ctl.speech.clear()
+	var n0: int = main.bird_lines_said
+	main._on_visitor_landed()
+	t.check(main.bird_lines_said == n0 and not main.bird_on_screen(), "bird line: a bird off view gets no line (the check uses the bird, not the node origin)")
+	# in view and perched -> the line, and the bird is visible at that moment
+	v.pos = v.landing()
+	ctl.speech.clear()
+	var vis: bool = main.bird_on_screen()
+	main._on_visitor_landed()
+	var fv: Rect2 = main.room_hud.free_view()
+	t.check(not vis or (main.bird_lines_said == n0 + 1 and fv.has_point(main.bird_screen_point())), "bird line: a perched bird in the free view gets the line (vis=%s at %s in %s)" % [vis, main.bird_screen_point(), fv])
+	# faded out -> no line
+	v.modulate.a = 0.0
+	t.check(not main.bird_on_screen(), "bird line: a faded bird is not on screen")
+	v.modulate.a = 1.0
+	ctl.speech.clear()
+	v.leave()
+	for i in 100:
+		v.step(0.1)

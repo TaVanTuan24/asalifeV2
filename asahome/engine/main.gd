@@ -803,14 +803,24 @@ func _on_visitor_landed() -> void:
 	if not bird_on_screen():
 		return
 	ctl.say_pool("visitor_bird")
+	bird_lines_said += 1
 	if room_r2 != null:
 		room_r2.queue_guest_moment("bird", 4.0)
 
+## Round L: the BIRD (drawn at room_visitor.pos, not the node's origin) is in the free view (not
+## under the HUD chips / dock), not faded out, and perched. Asa's line only then.
+var bird_lines_said := 0   # tests / capture
 func bird_on_screen() -> bool:
 	if room_visitor == null or not is_instance_valid(room_visitor) or not room_visitor.is_visible_in_tree():
 		return false
-	var p: Vector2 = room_visitor.get_global_transform_with_canvas().origin
-	return get_viewport().get_visible_rect().grow(-8.0).has_point(p)
+	if room_visitor.phase == "idle" or room_visitor.modulate.a < 0.1 or room_visitor.self_modulate.a < 0.1:
+		return false
+	var p: Vector2 = bird_screen_point()
+	var view := room_hud.free_view() if room_hud != null else get_viewport().get_visible_rect().grow(-8.0)
+	return view.has_point(p)
+
+func bird_screen_point() -> Vector2:
+	return room_visitor.get_global_transform_with_canvas() * (room_visitor.pos + Vector2(0, -10.0 * RoomVisitor.SCALE))
 
 ## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
 ## visit ever is photographed for the album's guest row (on device only).
