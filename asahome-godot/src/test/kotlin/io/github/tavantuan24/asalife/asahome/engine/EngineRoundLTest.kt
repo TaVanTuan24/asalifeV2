@@ -82,17 +82,19 @@ class EngineRoundLTest {
         controller.pause()
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
         looper.idle()
-        assertEquals(1, lows(), "LOW_MEMORY at once on BACKGROUND (no 30 s wait)")
+        assertEquals(0, lows(), "round N tech P2 3: not at once (a ${AsaHomeEngineActivity.BACKGROUND_FLUSH_DELAY_MS} ms grace)")
+        looper.idleFor(java.time.Duration.ofMillis(AsaHomeEngineActivity.BACKGROUND_FLUSH_DELAY_MS))
+        assertEquals(1, lows(), "LOW_MEMORY after the short grace on BACKGROUND (no 30 s wait)")
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
-        looper.idle()
+        looper.idleFor(java.time.Duration.ofMillis(AsaHomeEngineActivity.BACKGROUND_FLUSH_DELAY_MS))
         assertEquals(1, lows(), "debounced: once per background stay")
         controller.resume()
         // a second stay within the debounce window: nothing
         now += 20_000
         controller.pause()
         a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
-        looper.idle()
+        looper.idleFor(java.time.Duration.ofMillis(AsaHomeEngineActivity.BACKGROUND_FLUSH_DELAY_MS))
         assertEquals(1, lows(), "not again within ${AsaHomeEngineActivity.LOW_DEBOUNCE_MS} ms")
         controller.resume()
         // after the window: a trim queued, then the user returns before it runs -> cancelled
@@ -104,6 +106,14 @@ class EngineRoundLTest {
         assertEquals(1, lows(), "the overdue LOW_MEMORY never runs after the return (strips kept)")
         assertEquals(1, a.backgroundLowCancelled)
         assertEquals("RESUMED", a.lifecyclePosted.last())
+        // round N tech P2 3: a quick shop round trip (back within the grace) flushes nothing
+        now += AsaHomeEngineActivity.LOW_DEBOUNCE_MS
+        controller.pause()
+        a.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        looper.idleFor(java.time.Duration.ofMillis(2_000))
+        controller.resume()
+        looper.idleFor(java.time.Duration.ofMillis(AsaHomeEngineActivity.BACKGROUND_FLUSH_DELAY_MS * 2))
+        assertEquals(1, lows(), "a 2 s shop round trip keeps the strips")
         controller.pause().stop().destroy()
     }
 

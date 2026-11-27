@@ -151,7 +151,9 @@ class AsaHomeEngineActivity : GodotActivity() {
         if (pausedAt < 0 || lowFromBackground) return
         if (clock() - lastBackgroundLow < LOW_DEBOUNCE_MS) return
         main.removeCallbacks(backgroundLow)
-        main.post(backgroundLow)
+        // review round N tech P2 3: a short grace (a quick shop / settings round trip comes back
+        // within it and keeps its strips); onResume cancels it
+        main.postDelayed(backgroundLow, BACKGROUND_FLUSH_DELAY_MS)
     }
 
     private fun maybeBackgroundLow() {
@@ -315,6 +317,8 @@ class AsaHomeEngineActivity : GodotActivity() {
         internal fun isLowMemory(level: Int): Boolean = level == TRIM_MEMORY_RUNNING_LOW ||
             level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_COMPLETE
         const val MAIN_PACK_PATH = "res://asahome/asahome.pck"
+        /** Review round N tech P2 3: BACKGROUND waits this long before it flushes (LOW_MEMORY). */
+        const val BACKGROUND_FLUSH_DELAY_MS = 5_000L
         const val LOW_DEBOUNCE_MS = 60_000L
         const val LIFECYCLE_KEEP = 32
 

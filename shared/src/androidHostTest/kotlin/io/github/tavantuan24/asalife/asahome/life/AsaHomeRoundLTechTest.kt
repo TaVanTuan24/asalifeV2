@@ -168,15 +168,16 @@ class AsaHomeRoundLTechTest {
             assertTrue(steps.size >= 10, "${t["name"]}: a real trace (${steps.size} messages)")
             assertTrue(steps.count { (it as JsonObject)["payload"]!!.jsonObject["delta"] != null } >= 5, "${t["name"]}: mostly deltas")
             assertTrue(t["finalRev"]!!.jsonPrimitive.long > 0)
-            if (root == null) continue
+            // review round N tech P3 3: no repo root is a failure (never a silently skipped check)
+            assertNotNull(root, "repo root not found: the fixture check cannot run")
             val f = File(root, "asahome/engine/tests/fixtures/life_trace_${t["name"]!!.jsonPrimitive.content}.json")
             // round M tech P3 1: never written into the source tree from a test: the generated trace goes
             // to the build dir (copy it over the committed one to regenerate) and must equal the committed one
             val gen = File(root, "shared/build/asahome-fixtures/${f.name}")
             gen.parentFile.mkdirs()
-            gen.writeText(t.toString())
+            gen.writeText(t.toString())   // for regenerating only; the check compares in memory
             assertTrue(f.exists(), "committed fixture ${f.name} missing (generated: $gen)")
-            assertEquals(Json.parseToJsonElement(f.readText()), Json.parseToJsonElement(gen.readText()),
+            assertEquals(Json.parseToJsonElement(f.readText()), Json.parseToJsonElement(t.toString()),
                 "the committed ${f.name} is the generated trace (regenerate: cp $gen $f)")
             // the committed fixture is self-consistent under the Kotlin apply (the engine replays the same)
             val c = Json.parseToJsonElement(f.readText()).jsonObject
