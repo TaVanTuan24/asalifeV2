@@ -720,7 +720,17 @@ func _draw() -> void:
 		"midautumn":
 			_draw_midautumn()
 
+const SHELF_ART_DIR := "res://assets/keepsakes/"
+const CODE_KEEPSAKES := false
+var keepsakes_drawn := 0   # tests: keepsake items drawn (art only)
+var code_keepsakes_drawn := 0   # tests: code-drawn keepsake shapes (none while CODE_KEEPSAKES is off)
+func _keepsake_art(id: String) -> Texture2D:
+	var p := SHELF_ART_DIR + "keepsake_%s.png" % id
+	return load(p) as Texture2D if ResourceLoader.exists(p) else null
+
 func _draw_shelf() -> void:
+	keepsakes_drawn = 0
+	code_keepsakes_drawn = 0
 	var slots := shelf_slots()
 	if slots.is_empty():
 		return
@@ -728,9 +738,20 @@ func _draw_shelf() -> void:
 	var b: Vector2 = shelf_ab[1]
 	draw_line(a, b, Color(0.72, 0.52, 0.4), 5.0)
 	draw_line(a + Vector2(0, 3), b + Vector2(0, 3), Color(0.55, 0.38, 0.3), 2.0)
+	# review round M UX 9: the code-drawn keepsakes (a mint box, frames, charms) read as stray
+	# boxes; until painted shelf art lands (SHELF_ART_DIR/keepsake_<id>.png) only real art is drawn
 	for i in slots.size():
 		var p: Vector2 = slots[i]
 		var id: String = keepsakes[i]
+		var art := _keepsake_art(id)
+		if art != null:
+			var sz := Vector2(art.get_size()) / 2.0
+			draw_texture_rect(art, Rect2(p - Vector2(sz.x * 0.5, sz.y), sz), false)
+			keepsakes_drawn += 1
+			continue
+		if not CODE_KEEPSAKES:
+			continue
+		code_keepsakes_drawn += 1
 		# round G: the story's choice shows: variant 1 swaps the shape and the colour, plus a mark
 		var v := int(variants.get(id, -1))
 		var c: Color = KEEP_COLORS[(abs(id.hash()) + (2 if v == 1 else 0)) % KEEP_COLORS.size()]

@@ -33,9 +33,11 @@ func run(t) -> void:
 	var sky: RoomSky = main.room_surround.sky
 	var sky_was: bool = sky.raining
 	sky.set_rain(false)
+	sky._tick_palette(1.0)
 	var c0: Color = sky.cloud_color()
 	var p0: Array = sky.palette_now()
 	sky.set_rain(true)
+	sky._tick_palette(RoomSky.FADE_S + 0.01)   # round M UX 1: the clouds ease with the room light
 	t.check(sky.cloud_color().r < c0.r and sky.palette_now()[0] != p0[0], "rain: grey clouds and a greyer sky")
 	sky.set_rain(sky_was)
 	amb.set_rain(false)   # the rest is about the clock (a rainy day lights the lamps on purpose)

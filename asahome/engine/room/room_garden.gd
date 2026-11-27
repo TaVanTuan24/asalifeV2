@@ -144,21 +144,45 @@ func setup(p_size: Vector2i, p_theme: String, p_doors: Array[Vector2i], p_lighti
 	size = p_size
 	theme = p_theme
 	doors = p_doors
+	var was := lighting
 	lighting = p_lighting.to_upper()
 	if lighting == "NIGHT_SLEEP":
 		lighting = "NIGHT"
 	reduced_motion = p_reduced
+	_ease_night(was)
 	_seed = absi(hash("%s-%dx%d" % [theme, size.x, size.y]))
 	_init_motion()
 	_rebuild_sorted_props()
 	queue_redraw_all()
 
 func set_ambient(p_lighting: String, p_reduced: bool) -> void:
+	var was := lighting
 	lighting = p_lighting.to_upper()
 	if lighting == "NIGHT_SLEEP":
 		lighting = "NIGHT"
 	reduced_motion = p_reduced
+	_ease_night(was)
 	queue_redraw_all()
+
+var _set_once := false
+func _ease_night(was: String) -> void:
+	if was != lighting and _set_once and not reduced_motion and is_inside_tree():
+		night_fades += 1
+	elif was != lighting or not _set_once or reduced_motion:
+		night_k = 1.0 if lighting == "NIGHT" else 0.0
+	_set_once = true
+
+## Review round M UX 1: the garden's night (fireflies) eases in / out with the room light
+## (RoomAmbient.LIGHT_FADE_S), never pops; reduced motion snaps.
+var night_k := 0.0
+var night_fades := 0   # tests
+func _tick_night(delta: float) -> void:
+	var want := 1.0 if lighting == "NIGHT" else 0.0
+	if night_k == want:
+		return
+	night_k = move_toward(night_k, want, delta / RoomAmbient.LIGHT_FADE_S)
+	if motion != null:
+		motion.queue_redraw()
 
 func set_weather(kind: String) -> void:
 	weather = kind.to_lower()
@@ -182,6 +206,7 @@ func rain_today() -> bool:
 	return RoomGuests.weather_for(HomeClock.date_string()) == "rain"
 
 func _process(delta: float) -> void:
+	_tick_night(delta)
 	if not reduced_motion:
 		_t += delta
 		_step_motion(delta)
@@ -810,18 +835,23 @@ func rain_layers() -> Array:
 			fa += 1
 	return [n, fa, 3.0, 2.0]
 
+## Review round M UX 9: the atlas leaf has a hard outline and floated against the sky; hidden until
+## a soft painted leaf arrives.
+const DRAW_LEAVES := false
+
 func _draw_motion() -> void:
-	if lighting == "NIGHT":
+	if night_k > 0.0:
 		for f in _flies:
 			var p: Vector2 = f["o"]
 			if not reduced_motion:
 				p += Vector2(sin(_t * 1.4 + f["ph"]), cos(_t * 1.1 + f["ph"] * 0.7)) * f["r"]
-			var glow := 0.55 if reduced_motion else 0.4 + 0.35 * sin(_t * 3.0 + f["ph"])
+			var glow := (0.55 if reduced_motion else 0.4 + 0.35 * sin(_t * 3.0 + f["ph"])) * night_k
 			cv.draw_circle(p, 5.0, Color(1.0, 0.95, 0.55, 0.16 * glow))
 			cv.draw_circle(p, 1.7, Color(1.0, 0.98, 0.75, 0.8 * glow))
-		_draw_rain()
-		return
-	elif lighting != "NIGHT" and atlas != null:
+		if lighting == "NIGHT":
+			_draw_rain()
+			return
+	if lighting != "NIGHT" and atlas != null and DRAW_LEAVES:
 		for leaf in _leaves:
 			var r: Rect2 = REG["leaf"]
 			var sc: float = leaf["s"]

@@ -108,16 +108,60 @@ func palette_now() -> Array:
 			pal[i] = c
 	return pal
 
+## Review round M UX 1: the sky palette and the cloud tint ease over the room light's fade
+## (RoomAmbient.LIGHT_FADE_S) instead of snapping (the mp4 jumped at each lighting change).
+const FADE_S := RoomAmbient.LIGHT_FADE_S
+var _pal_from: Array = []
+var _pal_to: Array = []
+var _pal_cur: Array = []
+var _pal_t := 1.0
+var _cloud_from := Color.WHITE
+var _cloud_cur := Color(1, 1, 1, -1)
+var _cloud_to := Color(1, 1, 1, -1)
+var fades := 0   # tests
 func _apply_palette() -> void:
+	var target: Array = palette_now()
+	if not _pal_to.is_empty() and target == _pal_to and _cloud_target() == _cloud_to:
+		_push_palette()
+		return
+	if _pal_cur.is_empty() or reduced_motion:
+		_pal_cur = target.duplicate()
+		_pal_to = target.duplicate()
+		_pal_t = 1.0
+		_cloud_cur = _cloud_target()
+	else:
+		_pal_from = _pal_cur.duplicate()
+		_pal_to = target.duplicate()
+		_cloud_from = _cloud_cur
+		_pal_t = 0.0
+		fades += 1
+	_cloud_to = _cloud_target()
+	_push_palette()
+
+func _push_palette() -> void:
 	if _mat == null:
 		return
-	var pal: Array = palette_now()
-	_mat.set_shader_parameter("top_color", pal[0])
-	_mat.set_shader_parameter("mid_color", pal[1])
-	_mat.set_shader_parameter("horizon_color", pal[2])
-	_mat.set_shader_parameter("hill_color", pal[3])
+	_mat.set_shader_parameter("top_color", _pal_cur[0])
+	_mat.set_shader_parameter("mid_color", _pal_cur[1])
+	_mat.set_shader_parameter("horizon_color", _pal_cur[2])
+	_mat.set_shader_parameter("hill_color", _pal_cur[3])
+
+func _tick_palette(delta: float) -> void:
+	if _pal_t >= 1.0:
+		return
+	_pal_t = minf(1.0, _pal_t + delta / FADE_S)
+	var u := 0.5 - 0.5 * cos(PI * _pal_t)   # sine in-out, like the room light's tween
+	for i in _pal_cur.size():
+		_pal_cur[i] = (_pal_from[i] as Color).lerp(_pal_to[i], u)
+	_cloud_cur = _cloud_from.lerp(_cloud_target(), u)
+	_push_palette()
+
+## The palette on screen now (tests).
+func palette_shown() -> Array:
+	return _pal_cur
 
 func _process(delta: float) -> void:
+	_tick_palette(delta)
 	if not reduced_motion:
 		_t += delta
 	_tick_rain_fade(delta)
@@ -210,6 +254,11 @@ func _draw_moon(vs: Vector2) -> void:
 		_fx.draw_circle(p, 18.0, Color(1.0, 0.94, 0.80, 0.9 * fade))
 
 func cloud_color() -> Color:
+	if _cloud_cur.a < 0.0:
+		_cloud_cur = _cloud_target()
+	return _cloud_cur
+
+func _cloud_target() -> Color:
 	if not raining:
 		return Color(1, 1, 1, 0.82 if lighting == "DAY" or lighting == "DAWN" else (0.22 if lighting == "NIGHT" else 0.50))
 	return Color(0.66, 0.68, 0.74, 0.92 if lighting != "NIGHT" else 0.45)
