@@ -130,7 +130,7 @@ func _apply_tint() -> void:
 	_apply_vignette()
 
 ## Round G UX 11: rain cools and slightly dims the room's light.
-const RAIN_TINT := Color(0.50, 0.58, 0.72, 0.22)
+const RAIN_TINT := Color(0.46, 0.56, 0.76, 0.22)   # round I UX minor: a cooler grade
 var raining := false
 func set_rain(on: bool) -> void:
 	if raining == on:

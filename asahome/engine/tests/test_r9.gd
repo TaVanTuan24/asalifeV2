@@ -22,6 +22,7 @@ func run(t) -> void:
 	await _recap_g4(t, main)
 	await _goal_pick(t, main)
 	await _art(t, main)
+	await _life_fuzz(t, main)
 	_guest_cap_in_flight(t)
 	_weather_parity(t)
 	if main.home_sfx != null:
@@ -599,3 +600,83 @@ func _art(t, main) -> void:
 		t.check(not any, "art rain window: back to the atlas frames when it clears")
 	else:
 		t.check(true, "art rain window: no curtain-pink / small-mint window in this room (skipped)")
+
+# ---------------------------------------------------------------- TECH: fuzz through the real home_life.gd
+## A host model sends life.update deltas (rev / base / delta / removed, like Kotlin's lifeWire) with
+## loss and reordering; every life-only resync the REAL HomeLife asks for is answered with a full
+## scene.life (new base), sometimes late or lost (then its timeout retries). The engine's life
+## must always converge to the host's.
+func _life_fuzz(t, main) -> void:
+	var hl = main.home_life
+	var keys := ["fz_a", "fz_b", "fz_c", "fz_d"]
+	var ok_seeds := 0
+	for seed_i in 6:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9100 + seed_i
+		var host: Dictionary = hl.life.duplicate(true)
+		for k in keys:
+			host[k] = 0
+		var rev := 1000 * (seed_i + 1)
+		hl.apply_full(host.duplicate(true), rev)
+		var last: Dictionary = host.duplicate(true)
+		var queue: Array = []
+		var asked0: int = hl.life_resyncs_sent
+		for i in 120:
+			# the host changes and sends a delta against what it sent last
+			var k: String = keys[rng.randi() % keys.size()]
+			host[k] = int(host[k]) + 1
+			var removed: Array = []
+			if rng.randf() < 0.1 and host.has("fz_tmp"):
+				host.erase("fz_tmp")
+				removed.append("fz_tmp")
+			elif rng.randf() < 0.1:
+				host["fz_tmp"] = i
+			var delta := {}
+			for hk in host:
+				if not last.has(hk) or str(last[hk]) != str(host[hk]):
+					delta[hk] = host[hk]
+			var base := rev
+			rev += 1
+			last = host.duplicate(true)
+			var msg := {"rev": rev, "base": base, "delta": delta, "removed": removed}
+			if rng.randf() < 0.15:
+				pass                                          # lost
+			elif rng.randf() < 0.15 and not queue.is_empty():
+				queue.insert(queue.size() - 1, msg)           # reordered
+			else:
+				queue.append(msg)
+			if rng.randf() < 0.6 and not queue.is_empty():
+				hl.on_update(queue.pop_front())
+			# a resync asked: answered with a full life (new base), lost 20% of the time
+			if hl.life_resync_inflight and hl.life_resyncs_sent > asked0:
+				asked0 = hl.life_resyncs_sent
+				if rng.randf() >= 0.2:
+					rev += 1
+					last = host.duplicate(true)
+					hl.apply_full(host.duplicate(true), rev)
+			hl.tick_life_resync(0.5)
+		# drain: deliver what is queued, answer resyncs until it settles
+		while not queue.is_empty():
+			hl.on_update(queue.pop_front())
+		for guard in 60:
+			if hl.life_resync_inflight or hl.life_behind:
+				if hl.life_resyncs_sent > asked0 or not hl.life_resync_inflight:
+					asked0 = hl.life_resyncs_sent
+					rev += 1
+					hl.apply_full(host.duplicate(true), rev)
+				hl.tick_life_resync(30.0)
+			else:
+				break
+		var same := true
+		for hk in keys + ["fz_tmp"]:
+			if str(hl.life.get(hk, "<none>")) != str(host.get(hk, "<none>")):
+				same = false
+		if same and not hl.life_behind:
+			ok_seeds += 1
+		else:
+			print("FUZZ seed %d host=%s engine=%s" % [seed_i, [host.get("fz_a"), host.get("fz_tmp")], [hl.life.get("fz_a"), hl.life.get("fz_tmp")]])
+	t.check(ok_seeds == 6, "fuzz: the real HomeLife converges to the host under loss + reorder + lost resync answers (%d / 6 seeds)" % ok_seeds)
+	var clean: Dictionary = hl.life.duplicate(true)
+	for k in keys + ["fz_tmp"]:
+		clean.erase(k)
+	hl.apply_full(clean, hl.life_rev + 1)

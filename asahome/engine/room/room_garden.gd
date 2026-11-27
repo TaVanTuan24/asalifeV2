@@ -87,6 +87,8 @@ var _leaves: Array = []
 var _flies: Array = []
 var _rain: Array = []
 var _splashes: Array = []    # round H UX 2: [{p, t}] little rings where a drop lands on the grass
+var puddles_drawn := 0
+var _puddles: Array = []     # round I UX minor: [{p, r}] soft puddles on the grass while it rains
 const RAIN_N := 140
 const SPLASH_S := 0.35
 var splashes_made := 0       # tests
@@ -212,7 +214,15 @@ func _init_motion() -> void:
 		})
 	_rain.clear()
 	_splashes.clear()
+	_puddles.clear()
 	var b := _island_bounds()
+	var isl := _island_pts()
+	for i in 60:
+		if _puddles.size() >= 4:
+			break
+		var pp := Vector2(b.position.x + rng.randf() * b.size.x, b.position.y + b.size.y * rng.randf_range(0.45, 0.95))
+		if _outside_room(pp) and Geometry2D.is_point_in_polygon(pp, isl):
+			_puddles.append({"p": pp, "r": rng.randf_range(14.0, 24.0)})
 	# round H UX 2: 140 streaks in two depth layers (far: thin, slow, faint; near: 3 dp, fast)
 	for i in RAIN_N:
 		var near := i % 7 < 3
@@ -220,7 +230,7 @@ func _init_motion() -> void:
 			"p": Vector2(b.position.x + rng.randf() * b.size.x, b.position.y + rng.randf() * b.size.y),
 			"len": rng.randf_range(24, 34) if near else rng.randf_range(12, 18),   # dp
 			"w": 3.0 if near else 2.0,                                                    # dp
-			"a": 0.52 if near else 0.30,
+			"a": 0.70 if near else 0.30,   # round I UX minor: near streaks 0.7, a little darker
 			"sp": rng.randf_range(420, 520) if near else rng.randf_range(260, 330),
 			"ground": b.position.y + b.size.y * rng.randf_range(0.35, 1.0),
 			"near": near,
@@ -757,6 +767,14 @@ func _draw_rain() -> void:
 	var k: float = maxf(0.3, cv.get_global_transform_with_canvas().get_scale().x) if cv.is_inside_tree() else 1.0
 	var dpw := ScreenLayout.dp(1.0) / k          # one dp in world units at this zoom
 	var slant := Vector2(0.16, 1.0)
+	# round I UX minor: soft puddles first (splashes ring on them)
+	for pd in _puddles:
+		var pr: float = float(pd["r"])
+		cv.draw_set_transform(pd["p"], 0.0, Vector2(1.0, 0.42))
+		cv.draw_circle(Vector2.ZERO, pr, Color(0.55, 0.64, 0.78, 0.22))
+		cv.draw_circle(Vector2(-pr * 0.25, -pr * 0.2), pr * 0.45, Color(0.85, 0.9, 1.0, 0.18))
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	puddles_drawn = _puddles.size()
 	for layer in [false, true]:                   # far layer first, near on top
 		for drop in _rain:
 			if drop["near"] != layer:
@@ -765,7 +783,7 @@ func _draw_rain() -> void:
 			var b: Vector2 = a + slant * float(drop["len"]) * dpw
 			if not _outside_room(a) or not _outside_room(b):
 				continue
-			var col := Color(0.78, 0.86, 0.97, float(drop["a"]))
+			var col := Color(0.66, 0.76, 0.90, float(drop["a"])) if drop["near"] else Color(0.78, 0.86, 0.97, float(drop["a"]))
 			cv.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.0), col]), float(drop["w"]) * dpw, true)
 	for s in _splashes:
 		var q: float = float(s["t"]) / SPLASH_S
