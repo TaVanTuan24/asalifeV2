@@ -86,22 +86,57 @@ class AsaHomeRoundGTechTest {
         assertNotNull(s.lastLifeSent)
     }
 
-    /** The engine side of the life protocol (mirrors home_life.gd): apply on base, else one life-only resync. */
+    /**
+     * The engine side of the life protocol (mirrors home_life.gd): apply on base, else one life-only
+     * resync; round H TECH 1: a resync with no answer in 3 s is retried with a doubling wait.
+     */
     private class EngineModel {
         var life: JsonObject? = null
         var rev = -1L
         var inflight = false
         var resyncs = 0
+        var retries = 0
+        var nowMs = 0L
+        private var askedAt = -1L
+        private var waitMs = 3_000L
+        private fun ask(): Boolean { inflight = true; askedAt = nowMs; resyncs++; return true }
+        /** true = send a life-only request.resync now */
         fun onLife(p: JsonObject): Boolean {
             val r = AsaHomeLifeWire.apply(life, rev, p)
-            if (r == null) {
-                if (!inflight) { inflight = true; resyncs++; return true }
-                return false
-            }
+            if (r == null) return if (!inflight) ask() else false
             life = r.first; rev = r.second
-            if (p["life"] != null) inflight = false
+            if (p["life"] != null) { inflight = false; waitMs = 3_000L }
             return false
         }
+        /** true = the in-flight resync timed out: ask again */
+        fun tick(ms: Long): Boolean {
+            nowMs += ms
+            if (!inflight || nowMs - askedAt < waitMs) return false
+            retries++; waitMs = minOf(waitMs * 2, 24_000L)
+            return ask()
+        }
+    }
+
+    /** The engine asks; the host's scene.life answer goes on the wire, and (with [rnd]) may be dropped. */
+    private suspend fun resync(s: AsaHomeHostSession, e: EngineModel, wire: ArrayDeque<JsonObject>, rnd: Random?, id: String, snapshots: MutableMap<Long, JsonObject>, lifeOnly: JsonObject) {
+        val back = s.onEngineMessage("request.resync", id, lifeOnly)
+        assertEquals(listOf("scene.life"), back.map { it.type }, "life-only answer")
+        snapshots[s.lifeRev] = s.lastLifeSent!!
+        if (rnd != null && rnd.nextInt(4) == 0) return   // round H: the answer itself is lost
+        wire.addLast(back.single().payload)
+    }
+
+    @Test
+    fun lifeOnlyResync_withoutLife_isAnsweredWithEngineError() = runBlocking<Unit> {
+        // a feature with no life store: the host has no life to give
+        val (db, uid) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false) { uid }
+        feature.ensureReady()
+        val s = feature.hostSession()
+        s.onEngineMessage("engine.ready", "r1", JsonObject(emptyMap()))
+        val out = s.onEngineMessage("request.resync", "rs1", buildJsonObject { put("reason", "life_rev"); put("lifeOnly", true); put("hello", true) })
+        assertEquals(listOf("engine.error"), out.map { it.type })
+        assertEquals("life_unavailable", out.single().payload["code"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -119,7 +154,7 @@ class AsaHomeRoundGTechTest {
             val ready = s.onEngineMessage("engine.ready", "r$seed", JsonObject(emptyMap()))
             e.onLife(ready.first { it.type == "scene.load" }.payload)
             val wire = ArrayDeque<JsonObject>()
-            val snapshots = mutableMapOf<Long, JsonObject>()
+            val snapshots = mutableMapOf<Long, JsonObject>(s.lifeRev to s.lastLifeSent!!)
             for (i in 0 until 40) {
                 fixture.epochMillis += 20 * 60_000L
                 val upd = s.onEngineMessage("event.ui", "s$seed-$i", steps[rnd.nextInt(steps.size)]).firstOrNull { it.type == "life.update" }?.payload ?: continue
@@ -132,22 +167,23 @@ class AsaHomeRoundGTechTest {
                 // deliver some (possibly out of order)
                 while (wire.isNotEmpty() && rnd.nextInt(3) != 0) {
                     val m = wire.removeFirst()
-                    if (e.onLife(m)) {
-                        val back = s.onEngineMessage("request.resync", "rs$seed-$i", lifeOnly)
-                        assertEquals(listOf("scene.life"), back.map { it.type }, "seed $seed: life-only answer")
-                        snapshots[s.lifeRev] = s.lastLifeSent!!
-                        e.onLife(back.single().payload)
-                    }
+                    if (e.onLife(m)) resync(s, e, wire, rnd, "rs$seed-$i", snapshots, lifeOnly)
                     // whatever the engine holds is exactly the host's life at that revision
                     assertEquals(snapshots[e.rev], e.life, "seed $seed step $i: engine life == host life @${e.rev}")
                 }
+                // a second passes; a resync whose scene.life was dropped times out and is asked again
+                if (e.tick(1_000L)) resync(s, e, wire, rnd, "rt$seed-$i", snapshots, lifeOnly)
             }
-            // drain, then a final life-only resync if the engine is behind
+            // drain; one more action reveals any gap; then only the timeout heals (no manual reset)
             while (wire.isNotEmpty()) e.onLife(wire.removeFirst())
-            if (e.rev != s.lifeRev) {
-                e.inflight = false
-                e.onLife(s.onEngineMessage("request.resync", "end$seed", lifeOnly).single().payload)
+            val last = s.onEngineMessage("event.ui", "last$seed", steps[0]).first { it.type == "life.update" }.payload
+            if (e.onLife(last)) resync(s, e, wire, null, "last$seed", snapshots, lifeOnly)
+            var guard = 0
+            while (e.rev != s.lifeRev && guard++ < 120) {
+                while (wire.isNotEmpty()) e.onLife(wire.removeFirst())
+                if (e.tick(1_000L)) resync(s, e, wire, null, "end$seed-$guard", snapshots, lifeOnly)
             }
+            assertTrue(e.resyncs >= 1 || e.rev == s.lifeRev)
             assertEquals(s.lastLifeSent, e.life, "seed $seed converges")
             assertEquals(s.lifeRev, e.rev)
         }

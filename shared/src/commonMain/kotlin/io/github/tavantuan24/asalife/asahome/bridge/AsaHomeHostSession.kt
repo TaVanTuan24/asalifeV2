@@ -203,8 +203,10 @@ class AsaHomeHostSession(
             // life, new base), never a scene.load + room rebuild. Real resyncs keep scene.load.
             if (payload["lifeOnly"]?.toString()?.trim('"') == "true" && !needHello) {
                 lifeOnlyResyncs++
+                // Round H TECH 1: always answered. No life (no user / store not ready): engine.error, so the
+                // engine clears its in-flight flag at once instead of waiting for its timeout.
                 lifeJson()?.let { j -> val (l, rev) = lifeFull(j); listOf(HostMessage("scene.life", buildJsonObject { put("life", l); put("lifeRev", rev) }, id)) }
-                    ?: emptyList()
+                    ?: listOf(HostMessage("engine.error", buildJsonObject { put("code", "life_unavailable"); put("detail", "request.resync lifeOnly") }, id))
             } else {
                 (if (needHello) listOf(hello()) else emptyList()) + sceneLoads()
             }

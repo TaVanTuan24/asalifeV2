@@ -47,6 +47,7 @@ func _process(delta: float) -> void:
 	for k in _local_cool.keys():
 		_local_cool[k] = maxf(0.0, float(_local_cool[k]) - delta)
 	tick_ops(delta)
+	tick_life_resync(delta)
 
 func _send(action: String, payload: Dictionary) -> void:
 	var p := payload.duplicate()
@@ -163,26 +164,72 @@ var delta_applied := 0
 var delta_gaps := 0
 var life_resync_inflight := false
 var life_resyncs_sent := 0
+## Round H TECH 1: when the life-only resync went out and how long to wait for its scene.life.
+## No answer in LIFE_RESYNC_TIMEOUT_S (lost, or the host restarted): the flag clears and it is
+## asked again, the wait doubling up to LIFE_RESYNC_MAX_S. host.reconnected re-asks at once.
+const LIFE_RESYNC_TIMEOUT_S := 3.0
+const LIFE_RESYNC_MAX_S := 24.0
+var life_resync_at := -1.0          # seconds (life clock) when the in-flight resync was sent
+var life_resync_wait := LIFE_RESYNC_TIMEOUT_S
+var life_resync_retries := 0
+var life_resync_errors := 0
+var _life_clock := 0.0
+var life_behind := false            # a gap is known and not yet healed by a full life
 func apply_full(l: Dictionary, rev) -> void:
 	if rev != null:
 		life_rev = int(rev)
-	life_resync_inflight = false
+	_life_healed()
 	apply(l)
 
+func _life_healed() -> void:
+	life_resync_inflight = false
+	life_resync_at = -1.0
+	life_resync_wait = LIFE_RESYNC_TIMEOUT_S
+	life_behind = false
+
 func _ask_life_resync() -> void:
+	life_behind = true
 	if life_resync_inflight:
 		return
 	life_resync_inflight = true
+	life_resync_at = _life_clock
 	life_resyncs_sent += 1
 	if main != null and main.get("client") != null:
 		main.client.send(BridgeProtocol.make("request.resync", {"reason": "life_rev", "lifeOnly": true, "hello": true}))
+
+## Called every frame (and by tests with a fake delta): times out a lost life-only resync.
+func tick_life_resync(delta: float) -> void:
+	_life_clock += delta
+	if not life_resync_inflight or life_resync_at < 0.0:
+		return
+	if _life_clock - life_resync_at >= life_resync_wait:
+		life_resync_inflight = false
+		life_resync_retries += 1
+		life_resync_wait = minf(life_resync_wait * 2.0, LIFE_RESYNC_MAX_S)
+		_ask_life_resync()
+
+## host.reconnected: a resync in flight went to the old host. main sends a full resync now (its
+## scene.load carries the life); restart the timer on it, so a lost answer is retried life-only.
+func on_host_reconnected() -> void:
+	if life_resync_inflight or life_behind:
+		life_resync_inflight = true
+		life_resync_at = _life_clock
+		life_resync_wait = LIFE_RESYNC_TIMEOUT_S
+
+## engine.error life_unavailable: the host has no life to send; stop waiting, retry on the backoff.
+func on_life_error() -> void:
+	life_resync_errors += 1
+	# the answer came (an error): the timer restarts with a doubled wait, then it asks again
+	life_resync_inflight = true
+	life_resync_at = _life_clock
+	life_resync_wait = minf(life_resync_wait * 2.0, LIFE_RESYNC_MAX_S)
 
 ## The life a life.update leads to ({} when it does not fit our revision).
 func _life_from(p: Dictionary) -> Dictionary:
 	if p.has("life"):
 		if p.has("lifeRev"):
 			life_rev = int(p["lifeRev"])
-		life_resync_inflight = false
+		_life_healed()
 		return p["life"]
 	if not p.has("delta"):
 		return {}

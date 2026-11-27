@@ -500,6 +500,7 @@ func handle_message(env: Dictionary) -> void:
 			client.send(BridgeProtocol.make("request.resync", {"reason": "reconnected", "dropped": int(p.get("dropped", 0)), "hello": hello_received}))
 			if home_life != null:
 				home_life.resend_pending()   # review r2: same op ids, Kotlin replays instead of doing twice
+				home_life.on_host_reconnected()   # round H TECH 1: the life resync timer restarts on the new host
 		"host.hello":
 			entry_mark("hello_received")
 			hello_received = true
@@ -583,6 +584,9 @@ func handle_message(env: Dictionary) -> void:
 			# review r4: the host could not answer engine.ready (failed twice): show the retry card now
 			if str(p.get("code", "")) == "host_ready_failed" and not handshake_done:
 				show_handshake_card()
+			# round H TECH 1: the host had no life for a life-only resync: stop waiting, retry on the backoff
+			if str(p.get("code", "")) == "life_unavailable" and home_life != null:
+				home_life.on_life_error()
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
 
