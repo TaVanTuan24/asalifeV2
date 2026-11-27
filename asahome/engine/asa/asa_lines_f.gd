@@ -11,6 +11,10 @@ const POOLS := {
 		["f_ham_1", "Bé hamster lon ton tới rồi, má phồng ghê.", "The hamster scurried in, cheeks all puffy."],
 		["f_ham_2", "Suỵt, bé hamster đang tìm hạt đó.", "Shh, the hamster is looking for seeds."],
 	],
+	"guest_squirrel_in": [
+		["f_sq_1", "Bé sóc nhảy vào rồi nè, đuôi xù to ghê!", "The squirrel hopped in, what a fluffy tail!"],
+		["f_sq_2", "Suỵt, bé sóc đang ôm hạt dẻ kìa.", "Shh, the squirrel is hugging an acorn."],
+	],
 	"tea_overfill": [
 		["f_over_1", "Ối, tràn ra đĩa rồi! Thôi coi như trà mời luôn cái đĩa.", "Oops, it spilled! Guess the saucer gets tea too."],
 		["f_over_2", "Đầy quá trời, Asa phải húp một ngụm trước nè.", "So full! Asa has to sip a bit first."],

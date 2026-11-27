@@ -274,6 +274,11 @@ func _game(t, main) -> void:
 	t.check(rf.name_prompt_up() and sp.is_showing() and rf.name_prompt.get_global_rect().position.y >= sp.bubble_rect().end.y - 1.0, "naming: Asa asks in her bubble, the field sits under it")
 	var fr0: Array = main.focus_rects()
 	t.check(fr0.is_empty() or not rf.name_prompt.get_global_rect().intersects(fr0[0]), "naming: the field never covers Asa")
+	var hud_hit := false
+	for hr0 in hud.occupied_rects(false):
+		if (hr0 as Rect2).has_area() and rf.name_prompt.get_global_rect().intersects(hr0):
+			hud_hit = true
+	t.check(not hud_hit, "naming: the field stays clear of the dock / chips")
 	var nb: Button = rf.name_prompt.find_child("NameOk", true, false)
 	t.check(nb != null and nb.get_theme_font_size("font_size") == ScreenLayout.type(16), "naming: readable button type (16)")
 	var le: LineEdit = rf.name_prompt.find_child("NameField", true, false)
@@ -308,6 +313,11 @@ func _game(t, main) -> void:
 	rf.on_life(main.home_life.life)
 	t.check(rf.story_card_up() and main.choice_up() and main.bubbles_hidden(), "story: the choice card after its chapter (bubbles hide)")
 	_audit(t, main, "story choice")
+	var card_hit := false
+	for hr1 in hud.occupied_rects(false):
+		if (hr1 as Rect2).has_area() and rf.story_card.get_global_rect().intersects(hr1):
+			card_hit = true
+	t.check(not card_hit, "story: the card stays off the dock / its toggle / the chips")
 	var lb: Button = rf.story_card.find_child("Later", true, false)
 	var ob: Button = rf.story_card.find_child("Option0", true, false)
 	t.check(lb != null and ob != null and lb.get_theme_font_size("font_size") == ob.get_theme_font_size("font_size"), "story: 'Để sau' uses the options' type size")
@@ -336,7 +346,57 @@ func _game(t, main) -> void:
 	t.check(df.decor == "" and df.shelf_slots().is_empty(), "event: the decor goes when the window ends")
 
 	# ------------------------------------------------ puppy + hamster shipped (v8), squirrel not
-	t.check(g.gs.known("puppy") and g.gs.known("hamster") and not g.gs.known("squirrel"), "guests: puppy + hamster sheets ship, no squirrel")
+	t.check(g.gs.known("puppy") and g.gs.known("hamster") and g.gs.known("squirrel"), "guests: puppy + hamster + squirrel sheets ship (lazy)")
+	t.check(g.has_look("squirrel") and g.rules["squirrel"]["needs"].size() == 2 and not bool(g.rules["squirrel"]["rainOk"]), "guests: the squirrel's lure rule (a window + 2 plants, by day, not in the rain)")
+	t.check(not g.gs.has_kind("squirrel") or g.gs.lazy, "guests: the squirrel's strips stay unloaded until it arrives")
+	t.check(AsaLinesF.POOLS.has("guest_squirrel_in"), "guests: Asa has squirrel arrival lines")
+
+	# ------------------------------------------------ Asa bounce (asa_sheets_p8_v1): one-shot happy state
+	var asa: AsaCharacter = ctl.asa
+	var ss: AsaSpriteSet = asa.sprites
+	var have := 0
+	for o in ["default", "pajama", "office"]:
+		for d in ["E", "S", "W", "N"]:
+			var bc := ss.exact_clip(o, "bounce", d)
+			if not bc.is_empty() and int(bc["frames"]) == 8 and is_equal_approx(float(bc["fps"]), 8.0) and not bool(bc["loop"]):
+				have += 1
+	t.check(have == 12, "bounce: 12 strips (3 outfits x 4 dirs), 8 frames at 8 fps, played once (%d)" % have)
+	t.check("bounce" in AsaSpriteSet.STATES, "bounce: an engine state")
+	asa.stop()
+	asa.clear_oneshot()
+	asa.set_reduced_motion(false)
+	for i in 30:
+		asa.tick(0.05)   # settle (a walk / pose from the moments above ends first)
+	var anim0 := asa.anim
+	var b0 := asa.bounces
+	t.check(asa.play_happy() == "bounce" and asa.is_bouncing() and asa.bounces == b0 + 1, "bounce: play_happy plays the bounce")
+	for i in 19:
+		asa.tick(0.05)
+	t.check(asa.is_bouncing(), "bounce: still going before its 8 frames (1 s) are done")
+	for i in 3:
+		asa.tick(0.05)
+	t.check(not asa.is_bouncing() and asa._oneshot == "", "bounce: lands back on idle after one pass (no hold) [%s t=%.2f hold=%.2f anim %s->%s mode %d]" % [asa._oneshot, asa._anim_t, asa._oneshot_hold, anim0, asa.anim, asa.mode])
+	asa.set_reduced_motion(true)
+	t.check(asa.play_happy() in ["react", "wave"] and not asa.is_bouncing(), "bounce: reduced motion uses the small react instead")
+	asa.clear_oneshot()
+	asa.set_reduced_motion(false)
+	var bn0 := asa.bounces
+	r2.show_perfect()
+	t.check(asa.bounces == bn0 + 1, "bounce: a perfect micro-moment")
+	asa.clear_oneshot()
+	r2._on_gift_opened({"kind": "cat", "coins": 5})
+	t.check(asa.bounces == bn0 + 2, "bounce: opening a guest's gift")
+	asa.clear_oneshot()
+	g.arrive("cat")
+	g.phase = "stay"
+	g._t = 0.0
+	g._stay = 60.0
+	var pet_ok: bool = main.pet_guest()
+	t.check(not pet_ok or asa.bounces == bn0 + 3, "bounce: petting a guest")
+	asa.clear_oneshot()
+	g.leave()
+	for i in 200:
+		g.step(0.05)
 	t.check(g.has_look("puppy") and g.has_look("hamster"), "guests: puppy + hamster lure rules on")
 
 	# ------------------------------------------------ TECH 3: life revisions, scene.life

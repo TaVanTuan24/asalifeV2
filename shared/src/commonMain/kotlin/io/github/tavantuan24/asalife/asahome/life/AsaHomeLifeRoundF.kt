@@ -273,6 +273,8 @@ object AsaHomeLifeRoundF {
         GuestTaste("puppy", "puppy_bench", "Dạo này cún con thích nằm cạnh băng ghế", listOf("bench_"), "Cún con nằm cạnh băng ghế, đuôi vẫy liên tục."),
         GuestTaste("puppy", "puppy_rug", "Dạo này cún con thích lăn trên thảm", listOf("rug_"), "Cún con lăn tròn trên thảm, vui ghê."),
         GuestTaste("hamster", "hamster_books", "Dạo này bé hamster thích trốn sau chồng sách", listOf("books_"), "Bé hamster trốn sau chồng sách, chỉ ló cái mũi."),
+        GuestTaste("squirrel", "squirrel_plant", "Dạo này bé sóc thích núp sau chậu cây", listOf("plant_"), "Bé sóc núp sau chậu cây, chỉ ló cái đuôi xù."),
+        GuestTaste("squirrel", "squirrel_window", "Dạo này bé sóc thích ngồi bậu cửa sổ", listOf("window_"), "Bé sóc ngồi bậu cửa sổ gặm hạt dẻ, ngoan ghê."),
         GuestTaste("hamster", "hamster_shelf", "Dạo này bé hamster thích leo kệ sách", listOf("bookshelf_"), "Bé hamster leo lên kệ sách, nhanh thoăn thoắt."),
     )
 
@@ -369,6 +371,7 @@ object AsaHomeLifeRoundF {
     // ---------------------------------------------------------------- guests: new keepsakes (puppy, hamster)
     val GUEST_KEEPSAKES = listOf(
         AsaHomeLifeContent.Keepsake("puppy_ball", "Quả bóng của cún con", "Puppy's ball", "Cún con ghé chơi lần đầu", "The puppy's first visit"),
+        AsaHomeLifeContent.Keepsake("squirrel_acorn", "Hạt dẻ của bé sóc", "Squirrel's acorn", "Bé sóc ghé chơi lần đầu", "The squirrel's first visit"),
         AsaHomeLifeContent.Keepsake("hamster_seed", "Hạt hướng dương của bé hamster", "Hamster's sunflower seed", "Bé hamster ghé chơi lần đầu", "The hamster's first visit"),
     )
 }

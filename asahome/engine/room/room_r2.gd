@@ -39,7 +39,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
 	"hug": "Giữ để ôm gấu thật chặt", "hug_p": "Ôm chặt %d%%", "talk": "Mình nói chuyện gì nhỉ?", "talk_p": "Chạm vào một chuyện",
 	"topics": ["Sở thích của Asa", "Bây giờ thế nào", "Thời tiết hôm nay"],
-	"guest_trace": {"cat": "Dấu chân bé mèo còn trên sàn nè.", "rabbit": "Bé thỏ để lại mấy dấu chân nhỏ xíu.", "bird": "Bạn chim để quên một chiếc lông nè.", "puppy": "Cún con để lại dấu chân lấm tấm nè.", "hamster": "Bé hamster rơi mấy vỏ hạt hướng dương nè.", "gift": "Có một món quà nhỏ ai để lại nè."},
+	"guest_trace": {"cat": "Dấu chân bé mèo còn trên sàn nè.", "rabbit": "Bé thỏ để lại mấy dấu chân nhỏ xíu.", "bird": "Bạn chim để quên một chiếc lông nè.", "puppy": "Cún con để lại dấu chân lấm tấm nè.", "hamster": "Bé hamster rơi mấy vỏ hạt hướng dương nè.", "gift": "Có một món quà nhỏ ai để lại nè.", "squirrel": "Bé sóc làm rơi một vỏ hạt dẻ nè."},
 	"trace_hint": "Nhìn trên sàn kìa.",
 	"souvenir": "Khách đặc biệt! %s mang tặng: %s",
 	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
@@ -47,7 +47,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
 	"gift": "%s để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
 	"op_failed": "Mất kết nối với ứng dụng, thử lại sau nha",
-	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim", "puppy": "cún con", "hamster": "bé hamster"},
+	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim", "puppy": "cún con", "hamster": "bé hamster", "squirrel": "bé sóc"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
 const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "done_label": "✓ Done", "close": "Close", "reward": "+%d coins",
 	"perfect": "Perfect! Asa is so happy", "wish_row": "Asa wishes for %s", "wish_free": "just for Asa",
@@ -59,7 +59,7 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
 	"hug": "Hold to give the teddy a big hug", "hug_p": "Hug %d%%", "talk": "What shall we talk about?", "talk_p": "Tap a topic",
 	"topics": ["Asa's hobbies", "How it's going", "Today's weather"],
-	"guest_trace": {"cat": "The kitty's paw prints are still on the floor.", "rabbit": "The bunny left tiny footprints.", "bird": "The bird left a feather behind.", "puppy": "The puppy left muddy little paw prints.", "hamster": "The hamster dropped some sunflower shells.", "gift": "Someone left a little gift."},
+	"guest_trace": {"cat": "The kitty's paw prints are still on the floor.", "rabbit": "The bunny left tiny footprints.", "bird": "The bird left a feather behind.", "puppy": "The puppy left muddy little paw prints.", "hamster": "The hamster dropped some sunflower shells.", "gift": "Someone left a little gift.", "squirrel": "The squirrel dropped an acorn shell."},
 	"trace_hint": "Look at the floor.",
 	"souvenir": "A special guest! %s brought: %s",
 	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
@@ -67,7 +67,7 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
 	"gift": "%s left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
 	"op_failed": "Lost the connection to the app, try again later",
-	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird", "puppy": "the puppy", "hamster": "the hamster"},
+	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird", "puppy": "the puppy", "hamster": "the hamster", "squirrel": "the squirrel"},
 	"care_verb": {"tea": "make tea", "cook": "cook something", "teddy": "hug the teddy", "read": "read", "sit": "sit together"}}
 
 var main
@@ -915,7 +915,7 @@ func show_perfect() -> void:
 	var ctl = _ctl()
 	if ctl != null:
 		if ctl.asa != null:
-			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+			ctl.asa.play_happy()   # round F: the bounce on a perfect micro-moment
 		if ctl.emote != null:
 			ctl.emote.pop("heart")
 	_sparkle_asa(14)
@@ -962,6 +962,9 @@ func _finish_outcome(kind: String, r: Dictionary) -> void:
 				var id: String = ctl.say_pool("care_" + kind)
 				if id != "":
 					normal_lines.append(id)
+			# round F: a good (non-perfect) care moment ends on the happy bounce too
+			if ctl != null and ctl.asa != null and not ctl.asa.is_bouncing() and kind != "teddy" and kind != "sit":
+				ctl.asa.play_happy()
 			_sparkle_asa(5)
 
 func _sparkle_asa(n := 8) -> void:
@@ -1395,13 +1398,13 @@ func play_guest_moment(kind: String) -> void:
 			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
 	match kind:
 		"cat":
-			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+			ctl.asa.play_happy()
 			if g != null:
 				g.pet()
 				if main.room_juice != null:
 					main.room_juice.hearts(g.head_point(), 6)
 		"rabbit":
-			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+			ctl.asa.play_happy()
 			_show_carrot()
 			if g != null:
 				g.pet()
@@ -1443,6 +1446,9 @@ func _on_gift_opened(g: Dictionary) -> void:
 	var who := str((t["guests"] as Dictionary).get(str(g.get("kind", "")), ""))
 	main.room_hud.toast(t["gift"] % [who.capitalize() if not english else who, int(g.get("coins", 0))], 3.0)
 	haptic()
+	var gc = _ctl()
+	if gc != null and gc.asa != null and not gc.away:
+		gc.asa.play_happy()   # round F: a gift makes her bounce
 
 func _draw_gift() -> void:
 	var tt := float(Time.get_ticks_msec()) / 1000.0

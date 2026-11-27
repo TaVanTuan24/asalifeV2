@@ -210,9 +210,10 @@ object AsaHomeLifeExtras {
             rainOk = true, hasSprite = true,
         ),
         Guest(
-            "squirrel", "Sóc nhỏ ghé ban ngày khi có cửa sổ và từ 2 chậu cây", "The squirrel visits by day when there is a window and 2 or more plants", "",
+            // Round F: the squirrel (p8 v9, md5 568147eb) is approved and ships.
+            "squirrel", "Sóc nhỏ ghé ban ngày khi có cửa sổ và từ 2 chậu cây", "The squirrel visits by day when there is a window and 2 or more plants", "squirrel_acorn",
             listOf(Need(listOf("window_")), Need(listOf("plant_"), min = 2)), DAYLIGHT,
-            rainOk = false, hasSprite = false,
+            rainOk = false, hasSprite = true,
         ),
     )
 

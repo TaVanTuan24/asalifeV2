@@ -7,7 +7,7 @@
  ],
  "displayScale": 1.0,
  "mirrorWN": true,
- "source": "asa-iso guest_sheets_p8_v4.json (cat, rabbit, bird; t285u) + guest_sheets_p8_v8.json (puppy with the front-facing S from v6, hamster; approved t286u)",
+ "source": "asa-iso guest_sheets_p8_v4.json (cat, rabbit, bird; t285u) + guest_sheets_p8_v8.json (puppy with the front-facing S from v6, hamster; approved t286u) + guest_sheets_p8_v9.json (squirrel; md5 568147eb, approved round F)",
  "strips": [
   "guest_cat_walk_E_8f_144.webp",
   "guest_cat_walk_S_8f_144.webp",
@@ -48,7 +48,15 @@
   "guest_hamster_sleep_E_6f_144.webp",
   "guest_hamster_sleep_S_6f_144.webp",
   "guest_hamster_pet_E_8f_144.webp",
-  "guest_hamster_pet_S_8f_144.webp"
+  "guest_hamster_pet_S_8f_144.webp",
+  "guest_squirrel_walk_E_6f_144.webp",
+  "guest_squirrel_walk_S_6f_144.webp",
+  "guest_squirrel_idle_E_8f_144.webp",
+  "guest_squirrel_idle_S_8f_144.webp",
+  "guest_squirrel_sleep_E_6f_144.webp",
+  "guest_squirrel_sleep_S_6f_144.webp",
+  "guest_squirrel_pet_E_8f_144.webp",
+  "guest_squirrel_pet_S_8f_144.webp"
  ],
  "meta": {
   "guest_cat_walk_E_8f_144.webp": {
@@ -364,6 +372,70 @@
    ]
   },
   "guest_hamster_pet_S_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_walk_E_6f_144.webp": {
+   "fps": 12,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_walk_S_6f_144.webp": {
+   "fps": 12,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_idle_E_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_idle_S_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_sleep_E_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_sleep_S_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_pet_E_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_squirrel_pet_S_8f_144.webp": {
    "fps": 8,
    "loop": false,
    "footAnchor": [

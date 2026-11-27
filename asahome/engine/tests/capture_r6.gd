@@ -90,7 +90,12 @@ func _check_toast(name: String, hud: RoomHud) -> void:
 		print("TOAST_SLAB ", tag, name, " ", r)
 	_check("toast_" + name, r, hud, true)
 
+## --movie (with --write-movie): hold each moment for ~2 s instead of saving a still.
+var movie := false
 func _s(name: String) -> void:
+	if movie:
+		await _frames(60)
+		return
 	await _shot("r6_%s%s.png" % [tag, name])
 
 func _real_life() -> Dictionary:
@@ -116,6 +121,8 @@ func _run() -> void:
 			cpd = float(a.substr(6))
 		elif a.begins_with("--life="):
 			life_path = a.substr(7)
+		elif a == "--movie":
+			movie = true
 		elif a.begins_with("--tag="):
 			tag = a.substr(6)
 	var vs: Vector2 = root.get_visible_rect().size
@@ -159,6 +166,7 @@ func _run() -> void:
 	comp.close()
 	# 1. greeting: Kotlin's callback line (real snapshot)
 	ctl._greeted = false
+	hud.set_flag("cb_" + HomeClock.date_string(), false)   # once a day: an earlier capture run said it
 	await _reset_speech(ctl)
 	ctl.maybe_greet()
 	await _frames(20)
@@ -243,6 +251,37 @@ func _run() -> void:
 	rf.give_treat()
 	await _frames(30)
 	await _s("hamster_treat")
+	g.leave()
+	for i in 200:
+		g.step(0.05)
+	await _reset_speech(ctl)
+	hud.toast("")
+	await _frames(10)
+	# 6b. the squirrel (p8 v9) scurries in, named, then a pet: Asa's happy bounce (p8 v1)
+	g.phase = "idle"
+	g.arrive("squirrel")
+	await _frames(14)
+	await _s("squirrel_walk")
+	await _frames(120)
+	if rf.name_prompt_up():
+		rf.submit_name("Hạt Tiêu")
+	await _reset_speech(ctl)
+	hud.toast("")
+	g.phase = "stay"
+	g._t = 0.0
+	g._stay = 60.0
+	await _frames(10)
+	await _s("squirrel_idle")
+	main.pet_guest()
+	if movie:
+		await _frames(40)
+	else:
+		ctl.asa._anim_t = 0.42   # the airborne key of the bounce
+		ctl.asa._update_frame()
+		await _frames(1)
+	print("BOUNCE kind=%s bounces=%d" % [ctl.asa._oneshot, ctl.asa.bounces])
+	await _s("bounce_pet")
+	await _frames(40)
 	g.leave()
 	for i in 200:
 		g.step(0.05)

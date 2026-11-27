@@ -5,7 +5,7 @@
 ## the cat comes indoors in the rain (only the bunny and bird stay away); with reduced motion the
 ## guests still come but are shown still; the bunny keeps to DAWN / DAY lighting. New species
 ## (puppy, hamster, squirrel) are ready from data and stay hidden until a guest sheet exists.
-## Round F (t286u): the puppy (p8 v6) and the hamster (p8 v8) ship; the squirrel still waits.
+## Round F (t286u): the puppy (p8 v6) and the hamster (p8 v8) ship; then the squirrel (p8 v9, md5 568147eb).
 ## Guest sheets (review r4, no art in this round): res://assets/guests/guest_sheets.json lists
 ## strips named guest_<kind>_<anim>_<E|S>_<n>f_144 (anim walk / idle / sleep / pet, 144 px cells);
 ## a missing sheet falls back to the code-drawn cat and rabbit.
@@ -25,7 +25,7 @@ const GUEST_DEFS := {
 	"bird": {"hours": ["DAY", "DUSK"], "rainOk": false, "sprite": true},
 	"puppy": {"needs": [{"prefixes": ["rug_doormat"], "min": 1}, {"prefixes": ["bench_"], "min": 1}], "hours": ["DAWN", "DAY", "DUSK"], "rainOk": true, "sprite": true},
 	"hamster": {"needs": [{"prefixes": ["bookshelf_"], "min": 1}, {"prefixes": ["books_"], "min": 1}], "hours": ["DUSK", "NIGHT"], "rainOk": true, "sprite": true},
-	"squirrel": {"needs": [{"prefixes": ["window_"], "min": 1}, {"prefixes": ["plant_"], "min": 2}], "hours": DAYLIGHT, "rainOk": false, "sprite": false},
+	"squirrel": {"needs": [{"prefixes": ["window_"], "min": 1}, {"prefixes": ["plant_"], "min": 2}], "hours": DAYLIGHT, "rainOk": false, "sprite": true},
 }
 const RAIN_PCT := 32
 ## Review r4: the rug decides how long the cat naps and where on it.

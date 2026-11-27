@@ -170,20 +170,22 @@ class AsaHomeReviewRoundFTest {
         assertEquals(AsaHomeLifeRoundF.lruOrder(kinds, last, today, 7), AsaHomeLifeRoundF.lruOrder(kinds, last, today, 7), "seeded")
         val g = AsaHomeLifeExtras.GUESTS.associateBy { it.kind }
         assertTrue(g["puppy"]!!.hasSprite && g["hamster"]!!.hasSprite)
-        assertFalse(g["squirrel"]!!.hasSprite, "the squirrel is not approved")
-        assertTrue(AsaHomeLifeContent.KEEPSAKES.any { it.id == "puppy_ball" } && AsaHomeLifeContent.KEEPSAKES.any { it.id == "hamster_seed" })
+        assertTrue(g["squirrel"]!!.hasSprite, "the squirrel (p8 v9) is approved and ships")
+        assertEquals("squirrel_acorn", g["squirrel"]!!.keepsake)
+        assertTrue(listOf("puppy_ball", "hamster_seed", "squirrel_acorn").all { id -> AsaHomeLifeContent.KEEPSAKES.any { it.id == id } })
+        assertTrue(AsaHomeLifeRoundF.TASTES.count { it.kind == "squirrel" } >= 2, "the squirrel has weekly tastes")
     }
 
     @Test
     fun guestTastes_changeOverWeeks_andAreInTheSnapshot() = runBlocking<Unit> {
-        for (k in listOf("cat", "rabbit", "bird", "puppy", "hamster")) {
+        for (k in listOf("cat", "rabbit", "bird", "puppy", "hamster", "squirrel")) {
             val weeks = (1..8).mapNotNull { AsaHomeLifeRoundF.tasteFor(k, "2026-W${40 + it}")?.id }.toSet()
             assertTrue(weeks.size >= 2, "$k's taste changes over time ($weeks)")
         }
         val l = life()
         fixture.epochMillis = monday + 9 * hour
         val tastes = l.snapshot("u")["guestTastes"]!!.jsonArray
-        assertEquals(5, tastes.size)
+        assertEquals(6, tastes.size, "one taste per shipped guest (squirrel too)")
         assertTrue(tastes.all { it.jsonObject["line"]!!.jsonPrimitive.content.isNotEmpty() })
     }
 

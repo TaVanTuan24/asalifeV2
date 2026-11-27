@@ -100,20 +100,22 @@ class AsaHomeReviewR4GameTest {
         val kinds = AsaHomeLifeExtras.GUESTS.map { it.kind }
         assertTrue(kinds.containsAll(listOf("cat", "rabbit", "bird", "puppy", "hamster", "squirrel")))
         val puppyRoom = listOf("rug_doormat", "bench_cushion_butter")
-        // Review round F (t286u): the puppy and the hamster are approved and shipped; the squirrel still waits.
+        // Review round F (t286u): the puppy and the hamster are approved and shipped; then the squirrel (p8 v9).
         assertTrue("puppy" in AsaHomeLifeExtras.luresMet(puppyRoom), "shipped with its sprite")
-        assertFalse("squirrel" in AsaHomeLifeExtras.luresMet(listOf("window_small_mint", "plant_small_a", "plant_small_b")), "squirrel hidden")
+        assertTrue("squirrel" in AsaHomeLifeExtras.luresMet(listOf("window_small_mint", "plant_small_a", "plant_small_b")), "squirrel shipped: window + 2 plants")
+        assertFalse("squirrel" in AsaHomeLifeExtras.luresMet(listOf("window_small_mint", "plant_small_a")), "one plant is not enough")
         assertTrue("puppy" in AsaHomeLifeExtras.luresMet(puppyRoom, includeHidden = true), "but its lure rule works")
         assertTrue("hamster" in AsaHomeLifeExtras.luresMet(listOf("bookshelf_low", "books_stack"), includeHidden = true))
         assertTrue("squirrel" in AsaHomeLifeExtras.luresMet(listOf("window_small_mint", "plant_small_a", "plant_small_b"), includeHidden = true))
-        assertEquals(listOf("cat", "rabbit", "bird", "puppy", "hamster"), AsaHomeLifeExtras.LURES.map { it.kind })
-        assertEquals(listOf("cat", "rabbit", "bird", "puppy", "hamster"), AsaHomeLifeExtras.ALBUM_KINDS)
+        assertEquals(listOf("cat", "rabbit", "bird", "puppy", "hamster", "squirrel"), AsaHomeLifeExtras.LURES.map { it.kind })
+        assertEquals(listOf("cat", "rabbit", "bird", "puppy", "hamster", "squirrel"), AsaHomeLifeExtras.ALBUM_KINDS)
         val l = life()
         fixture.epochMillis = monday + 10 * hour
-        assertFalse(l.pet("u", "squirrel").accepted)
+        assertFalse(l.pet("u", "fox").accepted, "an unknown species is refused")
         val rules = l.snapshot("u")["guestRules"]!!.jsonObject
         assertTrue(rules["puppy"]!!.jsonObject["sprite"]!!.jsonPrimitive.boolean)
-        assertFalse(rules["squirrel"]!!.jsonObject["sprite"]!!.jsonPrimitive.boolean)
+        assertTrue(rules["squirrel"]!!.jsonObject["sprite"]!!.jsonPrimitive.boolean)
+        assertEquals(false, rules["squirrel"]!!.jsonObject["rainOk"]!!.jsonPrimitive.boolean, "the squirrel stays out of the rain")
         assertTrue(rules["cat"]!!.jsonObject["rainOk"]!!.jsonPrimitive.boolean)
         assertEquals(listOf("DAWN", "DAY"), rules["rabbit"]!!.jsonObject["hours"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals(3, rules["rabbit"]!!.jsonObject["needs"]!!.jsonArray[0].jsonObject["min"]!!.jsonPrimitive.int)

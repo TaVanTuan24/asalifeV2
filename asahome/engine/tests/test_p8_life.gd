@@ -144,17 +144,20 @@ func run(t) -> void:
 
 	# ---------------------------------------------------------------- C5 guests
 	var g: RoomGuests = main.room_guests
-	t.check(g.eligible() == ["cat"], "C5: the starter room (rug + sofa, 2 plants) calls only the cat: %s" % str(g.eligible()))
+	# round F: the squirrel ships (a window + 2 plants by day); these checks are about the cat / rabbit
+	var el := func() -> Array: return g.eligible().filter(func(k): return k != "squirrel")
+	t.check(g.eligible().has("squirrel"), "C5 (round F): the starter's window + 2 plants call the squirrel by day")
+	t.check(el.call() == ["cat"], "C5: the starter room (rug + sofa, 2 plants) calls only the cat: %s" % str(g.eligible()))
 	var no_rug: Dictionary = _scene([], 15, "DAY")
 	no_rug["placements"] = (no_rug["placements"] as Array).filter(func(p): return not str(p["furnitureId"]).begins_with("rug_round"))
 	_push("scene.load", no_rug)
 	await t.process_frame
 	await t.process_frame
-	t.check(g.eligible().is_empty(), "C5: without a rug (a doormat does not count) no cat: %s" % str(g.eligible()))
+	t.check(el.call().is_empty(), "C5: without a rug (a doormat does not count) no cat: %s" % str(g.eligible()))
 	_push("scene.load", _scene([["p-rug", "rug_round_pink", 2, 3], ["p-pl2", "plant_potted", 5, 0], ["p-pl3", "plant_small_b", 0, 5]], 15, "DAY"))
 	await t.process_frame
 	await t.process_frame
-	t.check(g.eligible() == ["cat", "rabbit"], "C5: a rug + cushion seat calls the cat, 3 plants call the rabbit: %s" % str(g.eligible()))
+	t.check(el.call() == ["cat", "rabbit"], "C5: a rug + cushion seat calls the cat, 3 plants call the rabbit: %s" % str(g.eligible()))
 	main.room_ambient.set_lighting("NIGHT")
 	t.check(not g.time_ok("rabbit") and g.time_ok("cat"), "C5 (review r3): at night only the cat comes, to sleep on the rug")
 	main.room_ambient.set_lighting("DUSK")
@@ -168,7 +171,7 @@ func run(t) -> void:
 	g.phase = "idle"
 	g._wait = 0.01
 	g.step(0.05)
-	t.check(g.phase == "in" and g.kind in ["cat", "rabbit"] and g.visible, "C5: a guest walks in when its wait is over (%s)" % g.kind)
+	t.check(g.phase == "in" and g.kind in ["cat", "rabbit", "squirrel"] and g.visible, "C5: a guest walks in when its wait is over (%s)" % g.kind)
 	var k1 := g.kind
 	g.step(RoomGuests.WALK_TIME + 0.05)
 	t.check(g.phase == "stay" and g.pos.distance_to(g.spot(k1)) < 40.0, "C5: settles on the front-left grass")
@@ -195,8 +198,10 @@ func run(t) -> void:
 	t.check(g.weather_ok("cat"), "C5 (review r4): reduced motion shows guests still instead of hiding them")
 	g.reduced_motion = false
 	main.reduced_motion = false
-	# album row
+	# album row (round F: the random walk-in above may be the squirrel, so the three are marked here)
 	g.mark_seen("bird")
+	g.mark_seen("cat")
+	g.mark_seen("rabbit")
 	var comp: RoomCompanion = main.room_companion
 	var slots := comp.guest_slots()
 	t.check(slots.size() == 3 and slots.all(func(a): return str(a["date"]) != ""), "C5: album guest row has bird, cat and rabbit, all seen now")

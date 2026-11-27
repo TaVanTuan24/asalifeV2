@@ -216,13 +216,16 @@ func run(t) -> void:
 
 	# ------------------------------------------------ GAME 4: guests from data + sheets
 	t.check(g.rules.has("puppy") and g.rules.has("hamster") and g.rules.has("squirrel"), "guests: new species come from data")
-	t.check(not "squirrel" in g.lure_kinds(), "guests: a species without a sheet stays hidden (squirrel)")
+	# round F: the squirrel ships too (p8 v9); a rule without a sheet still stays hidden
+	g.rules["fox_test"] = {"needs": [], "hours": ["DAY"], "rainOk": true, "sprite": false}
+	t.check(not "fox_test" in g.lure_kinds() and "squirrel" in g.lure_kinds(), "guests: a species without a sheet stays hidden; the squirrel is in")
+	g.rules.erase("fox_test")
 	var info := RoomGuests.parse_strip("guest_puppy_walk_E_8f_144.webp")
 	t.check(info.get("kind") == "puppy" and info.get("anim") == "walk" and info.get("dir") == "E" and int(info.get("frames")) == 8, "sheets: strip names parse")
 	t.check(RoomGuests.parse_strip("guest_dragon_walk_E_8f_144.webp").is_empty() and RoomGuests.parse_strip("guest_cat_walk_E_8f_96.webp").is_empty(), "sheets: unknown kinds / cell sizes are ignored")
 	# round E: the approved P8 strips (cat, rabbit, bird) ship; puppy / hamster / squirrel stay code-drawn (hidden)
 	# round F (t286u): puppy (v6) + hamster (v8) ship too; the squirrel falls back
-	t.check(g.sheets.has("cat") and g.sheets.has("rabbit") and g.sheets.has("bird") and g.sheets.has("puppy") and g.sheets.has("hamster") and not g.sheets.has("squirrel"), "sheets: approved cat, rabbit, bird, puppy and hamster strips load; the rest falls back")
+	t.check(g.sheets.has("cat") and g.sheets.has("rabbit") and g.sheets.has("bird") and g.sheets.has("puppy") and g.sheets.has("hamster") and g.sheets.has("squirrel"), "sheets: all six approved guest strips load (squirrel p8 v9)")
 	var scratch := "user://r4_sheets/guest_sheets.json"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://r4_sheets"))
 	var img := Image.create(144 * 2, 144, false, Image.FORMAT_RGBA8)

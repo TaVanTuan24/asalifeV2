@@ -9,8 +9,8 @@ extends RefCounted
 
 const SPEC := "asahome-asa-sheets/1"
 const DEFAULT_PATH := "res://assets/asa/asa_sheets.json"
-const STATES := ["idle", "walk", "sleep", "sit", "read", "work", "wave", "react"]
-const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0, "work": 4.0, "wave": 8.0, "react": 8.0}
+const STATES := ["idle", "walk", "sleep", "sit", "read", "work", "wave", "react", "bounce"]
+const DEFAULT_FPS := {"idle": 6.0, "walk": 10.0, "sleep": 2.0, "sit": 4.0, "read": 4.0, "work": 4.0, "wave": 8.0, "react": 8.0, "bounce": 8.0}
 
 var ok := false
 var error := ""
@@ -77,7 +77,7 @@ func apply(data: Dictionary, base_dir: String) -> void:
 			var ccell := Iso.parse_size(c.get("cell"), cell)
 			var an = c.get("footAnchor", null)
 			var clip_d := {"texture": tex, "path": path, "frames": frames, "state": st,
-				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", st not in ["wave", "react"])),
+				"fps": float(c.get("fps", DEFAULT_FPS.get(st, 6.0))), "loop": bool(c.get("loop", st not in ["wave", "react", "bounce"])),
 				"cell": ccell, "anchor": Vector2(float(an[0]), float(an[1])) if an != null else foot}
 			if c.get("sortBias") != null:
 				clip_d["sortBias"] = int(c["sortBias"])   # pose clips: depth tie-break vs the furniture

@@ -177,6 +177,23 @@ func play_oneshot(state: String, hold := 0.45) -> bool:
 	_update_frame()
 	return true
 
+## Round F (asa_sheets_p8_v1, md5 7ba4fb23): the happy bounce, 8 frames at 8 fps played once;
+## f0 and f7 are idle f0, so it lands straight back on idle (no hold). Reduced motion or an outfit
+## without the strip: the react / wave one-shot instead.
+var bounces := 0
+func play_happy() -> String:
+	if not reduced_motion and play_oneshot("bounce", 0.0):
+		bounces += 1
+		return "bounce"
+	if play_oneshot("react"):
+		return "react"
+	if play_oneshot("wave"):
+		return "wave"
+	return ""
+
+func is_bouncing() -> bool:
+	return _oneshot == "bounce"
+
 func clear_oneshot() -> void:
 	if _oneshot == "":
 		return

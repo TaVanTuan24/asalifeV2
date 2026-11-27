@@ -937,6 +937,8 @@ func pet_guest() -> bool:
 	var ctl = asa_controller()
 	if ctl != null and not ctl.away and ctl.speech != null:
 		ctl.say_pool("guest_pet")
+	if ctl != null and not ctl.away and ctl.asa != null:
+		ctl.asa.play_happy()   # round F: petting the guest makes her bounce
 	return true
 
 func apply_sets(sets: Array) -> void:

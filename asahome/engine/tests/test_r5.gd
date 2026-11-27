@@ -59,7 +59,7 @@ func run(t) -> void:
 	# ------------------------------------------------ guest sheets (approved P8 v4: cat, rabbit, bird)
 	var gs := GuestSheets.new().load_from()
 	t.check(gs.has_kind("cat") and gs.has_kind("rabbit") and gs.has_kind("bird"), "sheets: cat, rabbit and bird load from the shipped manifest")
-	t.check(gs.has_kind("puppy") and gs.has_kind("hamster") and not gs.has_kind("squirrel"), "sheets: puppy + hamster ship (round F), the squirrel is not shipped (code-drawn fallback)")
+	t.check(gs.has_kind("puppy") and gs.has_kind("hamster") and gs.has_kind("squirrel"), "sheets: puppy + hamster + squirrel ship (round F)")
 	var idle: Dictionary = gs.strip_for("cat", "idle", "S")["strip"]
 	var sleep: Dictionary = gs.strip_for("cat", "sleep", "S")["strip"]
 	var pet: Dictionary = gs.strip_for("cat", "pet", "E")["strip"]

@@ -9,9 +9,9 @@ class_name RoomRoundF
 extends CanvasLayer
 
 const T_VI := {"name_btn": "Đặt tên", "later": "Để sau", "name_hint": "Tên cho bé…", "treat": "Cho ăn vặt", "sit": "Ngồi cạnh bé",
-	"choice_later": "Để sau", "kind": {"cat": "mèo", "rabbit": "thỏ", "bird": "chim", "puppy": "cún", "hamster": "hamster"}}
+	"choice_later": "Để sau", "kind": {"cat": "mèo", "rabbit": "thỏ", "bird": "chim", "puppy": "cún", "hamster": "hamster", "squirrel": "sóc"}}
 const T_EN := {"name_btn": "Name", "later": "Later", "name_hint": "A name…", "treat": "Give a treat", "sit": "Sit together",
-	"choice_later": "Later", "kind": {"cat": "kitty", "rabbit": "bunny", "bird": "bird", "puppy": "puppy", "hamster": "hamster"}}
+	"choice_later": "Later", "kind": {"cat": "kitty", "rabbit": "bunny", "bird": "bird", "puppy": "puppy", "hamster": "hamster", "squirrel": "squirrel"}}
 ## Beat prop -> furniture id prefixes (the first placed match is used).
 const PROP_PREFIX := {"bookshelf": ["bookshelf_"], "bed": ["bed_"], "plant": ["plant_"], "window": ["window_"],
 	"door": ["door_", "rug_doormat"], "table": ["table_", "desk_"], "sofa": ["sofa_", "armchair_", "bench_"],
@@ -138,23 +138,46 @@ func place_name_prompt() -> void:
 		var br: Rect2 = ctl.speech.bubble_rect()
 		at = Vector2(br.get_center().x - sz.x * 0.5, br.end.y + ScreenLayout.dp(8))
 	var m := ScreenLayout.dp(12)
-	at.x = clampf(at.x, m, vs.x - sz.x - m)
-	at.y = clampf(at.y, m, vs.y - sz.y - m)
-	# round F UX: never over Asa herself; step to the roomier side of her, still under the bubble
+	# round F UX: never over Asa herself nor the HUD (dock, chips); under the bubble first (centred,
+	# then the roomier side of Asa), beside the bubble only when nothing under it is clear.
+	var block: Array = []
+	var asa_r := Rect2()
 	var fr: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
 	if not fr.is_empty():
-		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6))
-		if Rect2(at, sz).intersects(asa_r):
-			var right := asa_r.end.x + m
-			var left := asa_r.position.x - sz.x - m
-			if vs.x - asa_r.end.x >= asa_r.position.x and right + sz.x <= vs.x - m:
-				at.x = right
-			elif left >= m:
-				at.x = left
-			else:
-				at.x = right
-			at.x = clampf(at.x, m, vs.x - sz.x - m)
-			dodged_asa += 1
+		asa_r = (fr[0] as Rect2).grow(ScreenLayout.dp(6))
+		block.append(asa_r)
+	if main != null and main.room_hud != null:
+		block.append_array(main.room_hud.occupied_rects(false))
+	var br := Rect2()
+	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
+		br = ctl.speech.bubble_rect()
+		block.append(br)
+	var cands: Array = [at]
+	if asa_r.has_area():
+		var right := Vector2(asa_r.end.x + m, at.y)
+		var left := Vector2(asa_r.position.x - sz.x - m, at.y)
+		if vs.x - asa_r.end.x >= asa_r.position.x:
+			cands.append_array([right, left])
+		else:
+			cands.append_array([left, right])
+	if br.has_area():
+		cands.append_array([Vector2(br.end.x + m, br.position.y), Vector2(br.position.x - sz.x - m, br.position.y)])
+	var pick: Vector2 = Vector2.INF
+	for c in cands:
+		var q := Vector2(clampf(c.x, m, vs.x - sz.x - m), clampf(c.y, m, vs.y - sz.y - m))
+		var ok := true
+		for r in block:
+			if (r as Rect2).has_area() and Rect2(q, sz).intersects(r as Rect2):
+				ok = false
+				break
+		if ok:
+			pick = q
+			break
+	if pick == Vector2.INF:
+		pick = Vector2(clampf(at.x, m, vs.x - sz.x - m), clampf(at.y, m, vs.y - sz.y - m))
+	if pick != Vector2(clampf(at.x, m, vs.x - sz.x - m), clampf(at.y, m, vs.y - sz.y - m)):
+		dodged_asa += 1
+	at = pick
 	name_prompt.position = at
 
 func submit_name(raw: String) -> void:
@@ -396,6 +419,36 @@ func _build_story_card(ask: String, options: Array) -> void:
 	var sz := story_card.get_combined_minimum_size()
 	story_card.size = sz
 	story_card.position = ((_view() - sz) * 0.5).max(Vector2(16, 16))
+	place_story_card()
+
+## Round F UX: centred, then nudged up / sideways off the HUD (dock, its toggle, the chips).
+func place_story_card() -> void:
+	if story_card == null:
+		return
+	var vs := _view()
+	var sz := story_card.size
+	var m := ScreenLayout.dp(12)
+	var hud_r: Array = main.room_hud.occupied_rects(false) if main != null and main.room_hud != null else []
+	var at := ((vs - sz) * 0.5).max(Vector2(m, m))
+	var top := m
+	for r in hud_r:
+		if (r as Rect2).has_area() and (r as Rect2).position.y < vs.y * 0.25:
+			top = maxf(top, (r as Rect2).end.y + m)
+	for i in 4:
+		var hit: Rect2 = Rect2()
+		for r in hud_r:
+			if (r as Rect2).has_area() and Rect2(at, sz).intersects(r as Rect2):
+				hit = r
+				break
+		if not hit.has_area():
+			break
+		if hit.position.y > vs.y * 0.5:
+			at.y = maxf(top, hit.position.y - m - sz.y)
+		else:
+			at.y = hit.end.y + m
+		if Rect2(at, sz).intersects(hit):
+			at.x = maxf(m, hit.position.x - m - sz.x)
+	story_card.position = at
 
 func pick_story_option(i: int) -> void:
 	choices_sent.append([_story, i])
