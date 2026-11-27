@@ -300,12 +300,14 @@ func _guests(t, main) -> void:
 	# play: the cat ribbon (a timing tap at LAND_S)
 	var z0: int = main.guest_close_ups
 	t.check(rf.play_with_guest() and rf.play_up() and rf.play.mode == "ribbon", "G5: the cat's play is the ribbon")
-	t.check(main.guest_close_ups == z0 + 1 or main.reduced_motion, "UX7: the camera closes in on the play")
+	t.check(main.guest_close_ups == z0 and rf.play_prop != null, "round J U1: the play happens in the room beside the guest (no close-up)")
+	rf.play.hold = false
 	rf.play.tick(rf.play.land_s)
 	t.check(rf.play.tap(), "G5: a tap as the ribbon swings lowest is good")
 	for i in 10:
 		rf.play.tick(0.1)
 	t.check(not rf.play_up() and rf.plays_done.back() == ["cat", "great"], "G5: the play ends great %s" % [rf.plays_done])
+	main.home_life.result.emit({"accepted": true, "kind": "guest_play_great", "line": "Bé mèo vồ trúng dải ruy băng!"})
 	ls = _sent("LOCAL_SET").filter(func(p): return str(p.get("section", "")) == "guestPlay")
 	t.check(not ls.is_empty() and str(ls.back().get("value", "")) == "great", "G5: LOCAL_SET guestPlay cat great")
 	t.check(not rf.guest_bar_up() or rf._guest_done.size() == 3, "G5: each act once per stay")

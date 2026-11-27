@@ -121,7 +121,9 @@ func coins(from: Vector2, to: Vector2, count := 8) -> void:
 	_sfx("buy")
 
 ## Wave 1 tap juice: a few small hearts float up from [at] (screen space).
+var heart_calls := 0   # tests (review round J T3: no optimistic hearts)
 func hearts(at: Vector2, count := 7) -> void:
+	heart_calls += 1
 	if reduced_motion:
 		return
 	for i in count:

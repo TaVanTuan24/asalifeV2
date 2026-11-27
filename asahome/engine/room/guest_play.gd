@@ -37,42 +37,61 @@ var reduced_motion := false
 var on_beat_tap: Callable           # main feedback (SFX + haptic) on a good tap
 var land_s := LAND_S
 var beat_s := BEAT_S
+## Review round J G3: the play grows with friendship (Kotlin's treats[].playLevel):
+## level 1 (5+ visits) = a smaller window and a second beat (timing modes), level 2 (10+) =
+## smaller again; the squirrel hides the acorn under 4 pots at level 2.
+var level := 0
+var land2_s := 0.0                  # the second beat (0 = none)
+var pots := 3
+## Review round J U1: the play waits (no clock) until the guest's strip is loaded.
+var hold := false
 
-static func make(p_kind: String, seed_i: int, p_english := false) -> GuestPlay:
+static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0) -> GuestPlay:
 	var g := GuestPlay.new()
 	g.kind = p_kind
 	g.mode = str(MODE.get(p_kind, "ball"))
 	g.english = p_english
-	g.acorn_pot = absi(seed_i) % 3
+	g.level = clampi(p_level, 0, 2)
+	g.pots = 4 if g.mode == "pots" and g.level >= 2 else 3
+	g.acorn_pot = absi(seed_i) % g.pots
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(seed_i) * 2654435761 + 17
 	g.land_s = snappedf(rng.randf_range(1.1, 1.9), 0.01)
 	g.beat_s = snappedf(rng.randf_range(0.5, 0.7), 0.01)
+	if g.level >= 1 and g.mode in ["ball", "ribbon", "hop"]:
+		g.land2_s = snappedf(g.land_s + rng.randf_range(0.8, 1.0), 0.01)
 	g.name = "GuestPlay"
 	g._build()
 	return g
 
 func _build() -> void:
+	# review round J U1: a small painted-style frame next to the guest (warm paper, soft shadow,
+	# a thin warm edge; no heavy outline), the play itself happens in the room (GuestPlayProp)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1.0, 0.97, 0.95, 0.96)
-	sb.border_color = Color(0.86, 0.62, 0.72)
-	sb.set_border_width_all(int(maxf(1.0, ScreenLayout.dp(2.0))))
-	sb.set_corner_radius_all(int(ScreenLayout.dp(18)))
-	sb.set_content_margin_all(ScreenLayout.dp(12))
+	sb.bg_color = Color(1.0, 0.965, 0.92, 0.94)
+	sb.border_color = Color(0.82, 0.66, 0.56, 0.7)
+	sb.set_border_width_all(int(maxf(1.0, ScreenLayout.dp(1.5))))
+	sb.set_corner_radius_all(int(ScreenLayout.dp(14)))
+	sb.set_content_margin_all(ScreenLayout.dp(8))
+	sb.shadow_color = Color(0.35, 0.22, 0.18, 0.18)
+	sb.shadow_size = int(ScreenLayout.dp(6))
+	sb.shadow_offset = Vector2(0, ScreenLayout.dp(2))
 	add_theme_stylebox_override("panel", sb)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	box.add_theme_constant_override("separation", int(ScreenLayout.dp(4)))
 	add_child(box)
 	var title := Label.new()
 	title.name = "Title"
 	title.text = str((T_EN if english else T_VI).get(mode, ""))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", ScreenLayout.type(16))
+	title.add_theme_font_size_override("font_size", ScreenLayout.type(13))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size.x = ScreenLayout.touch(150)
 	title.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
 	box.add_child(title)
 	gauge = Control.new()
 	gauge.name = "Gauge"
-	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(220), ScreenLayout.touch(110))
+	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(150), ScreenLayout.touch(72))
 	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
 	gauge.draw.connect(_draw_gauge)
 	gauge.gui_input.connect(_on_input)
@@ -82,11 +101,11 @@ func _build() -> void:
 		row.name = "Pots"
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
-		for i in 3:
+		for i in pots:
 			var b := Button.new()
 			b.name = "Pot_%d" % i
-			b.text = ["A", "B", "C"][i]
-			b.custom_minimum_size = Vector2(ScreenLayout.touch(64), ScreenLayout.touch(48))
+			b.text = ["A", "B", "C", "D"][i]
+			b.custom_minimum_size = Vector2(ScreenLayout.touch(48), ScreenLayout.touch(48))
 			UiKit.style_secondary(b, 16)
 			b.pressed.connect(pick.bind(i))
 			row.add_child(b)
@@ -100,11 +119,13 @@ func _process(delta: float) -> void:
 func tick(delta: float) -> void:
 	if done:
 		return
+	if hold:
+		return
 	t += delta
 	if gauge != null:
 		gauge.queue_redraw()
-	var need := 3 if mode in ["whistle", "wheel"] else 1
-	if t >= maxf(PLAY_S, land_s + 0.6) or (mode != "pots" and taps.size() >= need and t >= (taps.back() as float) + 0.25) or (mode == "pots" and picked >= 0 and t >= 0.6):
+	var need := need_taps()
+	if t >= maxf(PLAY_S, maxf(land_s, land2_s) + 0.6) or (mode != "pots" and taps.size() >= need and t >= (taps.back() as float) + 0.25) or (mode == "pots" and picked >= 0 and t >= 0.6):
 		_finish()
 
 func _on_input(ev: InputEvent) -> void:
@@ -116,8 +137,8 @@ func _on_input(ev: InputEvent) -> void:
 func tap() -> bool:
 	if done or mode == "pots":
 		return false
-	var need := 3 if mode in ["whistle", "wheel"] else 1
-	if taps.size() >= need:
+	var need := need_taps()
+	if taps.size() >= need or hold:
 		return false
 	taps.append(t)
 	var good := tap_good(t)
@@ -125,11 +146,23 @@ func tap() -> bool:
 		on_beat_tap.call()
 	return good
 
+## Review round J G3: the window narrows with the level (1.0 / 0.8 / 0.65).
+func window_s() -> float:
+	return WINDOW_S * [1.0, 0.8, 0.65][level]
+
+func need_taps() -> int:
+	if mode in ["whistle", "wheel"]:
+		return 3
+	return 2 if land2_s > 0.0 else 1
+
 func tap_good(at: float) -> bool:
 	if mode in ["whistle", "wheel"]:
 		var ph := fmod(at, beat_s)
-		return minf(ph, beat_s - ph) <= WINDOW_S and at > 0.2
-	return absf(at - land_s) <= WINDOW_S * 1.5
+		return minf(ph, beat_s - ph) <= window_s() and at > 0.2
+	var near := absf(at - land_s)
+	if land2_s > 0.0:
+		near = minf(near, absf(at - land2_s))
+	return near <= window_s() * 1.5
 
 func pick(i: int) -> void:
 	if done or picked >= 0:
@@ -144,8 +177,10 @@ func result_tier() -> String:
 	var good := taps.filter(func(x): return tap_good(float(x))).size()
 	if mode in ["whistle", "wheel"]:
 		return "great" if good >= 3 else ("good" if good >= 1 else "ok")
-	if good >= 1:
+	if good >= need_taps():
 		return "great"
+	if good >= 1:
+		return "good"
 	return "good" if taps.size() > 0 else "ok"
 
 func _finish() -> void:
@@ -174,6 +209,8 @@ func _draw_gauge() -> void:
 			if u > 1.0:
 				y = ground - 10 * z - sz.y * 0.12 * sin(PI * (u - 1.0) * 5.0)
 			_target(Vector2(sz.x * 0.62, ground), z)
+			if land2_s > 0.0:
+				_beat_dot(Vector2(sz.x * 0.82, ground), z, land2_s)
 			_blob(Vector2(x, y), 10 * z, Color(0.98, 0.5, 0.56), z)
 		"ribbon":
 			var a := sin(TAU * (t - land_s) / (land_s * 2.0) + PI * 0.5) * 0.9
@@ -202,18 +239,26 @@ func _draw_gauge() -> void:
 					var on := i < taps.size()
 					_blob(c + Vector2((i - 1) * r * 0.9, 0), 7 * z, Color(0.5, 0.75, 0.95) if on else Color(0.85, 0.85, 0.9), z)
 		"pots":
-			for i in 3:
-				var px := sz.x * (0.25 + i * 0.25)
+			for i in pots:
+				var px := sz.x * (1.0 + i) / (pots + 1.0)
 				var peek := t < 0.8 and i == acorn_pot
 				gauge.draw_rect(Rect2(Vector2(px - 18 * z, ground - 26 * z), Vector2(36 * z, 26 * z)), Color(0.78, 0.5, 0.36))
 				gauge.draw_rect(Rect2(Vector2(px - 21 * z, ground - 30 * z), Vector2(42 * z, 7 * z)), Color(0.66, 0.4, 0.3))
 				if peek or (picked >= 0 and i == acorn_pot):
 					_blob(Vector2(px, ground - 36 * z), 7 * z, Color(0.74, 0.5, 0.28), z)
 
+## Review round J G3: the second beat's small marker (fills as it comes).
+func _beat_dot(p: Vector2, z: float, at: float) -> void:
+	var near := clampf(1.0 - absf(t - at) / 0.6, 0.0, 1.0)
+	gauge.draw_arc(p, 9 * z, 0, TAU, 24, Color(0.95, 0.4, 0.6, 0.5 + near * 0.4), maxf(1.0, STROKE_DP * z), true)
+
 ## Round I UX 4: a full target ring with a soft glow that swells as the moment comes.
 var ring_glow := 0.0   # tests
 func _target(p: Vector2, z: float) -> void:
-	var near := clampf(1.0 - absf(t - land_s) / 0.6, 0.0, 1.0)
+	var d := absf(t - land_s)
+	if land2_s > 0.0:
+		d = minf(d, absf(t - land2_s))
+	var near := clampf(1.0 - d / 0.6, 0.0, 1.0)
 	ring_glow = near
 	for i in 3:   # glow
 		gauge.draw_circle(p, (18.0 + i * 5.0 + near * 4.0) * z, Color(1.0, 0.55, 0.72, (0.10 + near * 0.12) / (i + 1)))

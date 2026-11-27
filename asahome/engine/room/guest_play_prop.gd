@@ -1,0 +1,127 @@
+## Review round J (item 4 / UX U1): the guest play happens IN the room, beside the guest. Driven by
+## the GuestPlay clock (its t / land_s / second beat), in the guest node's local (room) space:
+##  ball (puppy, rabbit/hop uses the carrot): the approved ball floor prop rolls in from Asa's side,
+##        lands on the beat, and the guest chases it a few px and back.
+##  ribbon (cat): a little wand + ribbon (code-drawn until the ribbon art lands) swings over the
+##        cat; the cat paws up at the low point.
+##  hop (rabbit) / whistle (bird) / wheel (hamster) / pots (squirrel): the guest hops along in
+##        short arcs on the beat; music notes or the acorn as the small world cue.
+## [offset()] is the guest's play offset (RoomGuests.play_off), [paw()] a 0..1 lift for the pose.
+class_name GuestPlayProp
+extends Node2D
+
+var play: GuestPlay
+var guest_pos := Vector2.ZERO
+var side := 1.0                     # +1: the prop comes from the right of the guest (toward Asa)
+var ball: TreatProp = null
+var reduced_motion := false
+var chases := 0                     # tests: frames the guest moved after the ball
+
+static func make(p_play: GuestPlay, at: Vector2, p_side: float) -> GuestPlayProp:
+	var n := GuestPlayProp.new()
+	n.name = "GuestPlayProp"
+	n.play = p_play
+	n.guest_pos = at
+	n.side = 1.0 if p_side >= 0.0 else -1.0
+	if p_play.mode in ["ball", "hop", "pots"]:
+		n.ball = TreatProp.make({"ball": "ball", "hop": "carrot", "pots": "acorn"}[p_play.mode], 22.0)
+		n.add_child(n.ball)
+	return n
+
+func _t() -> float:
+	return play.t if play != null and is_instance_valid(play) else 0.0
+
+func _land() -> float:
+	return play.land_s if play != null and is_instance_valid(play) else 1.5
+
+func _process(_delta: float) -> void:
+	if play == null or not is_instance_valid(play):
+		return
+	if ball != null:
+		ball.position = ball_pos()
+	queue_redraw()
+
+## Where the floor prop is now (room-local).
+func ball_pos() -> Vector2:
+	var t := _t()
+	var land := _land()
+	match play.mode:
+		"ball":
+			var from := guest_pos + Vector2(70.0 * side, 6.0)
+			var to := guest_pos + Vector2(-26.0 * side, 4.0)
+			var u := clampf(t / land, 0.0, 1.0)
+			var p := from.lerp(to, u)
+			p.y -= 34.0 * sin(PI * u) if not reduced_motion else 0.0
+			if t > land:   # rolls on a little, the guest after it
+				p += Vector2(-10.0 * side, 0) * clampf((t - land) / 0.5, 0.0, 1.0)
+			return p
+		"hop":
+			return guest_pos + Vector2(-30.0 * side, 4.0)
+		"pots":
+			return guest_pos + Vector2(28.0 * side, 4.0)
+	return guest_pos
+
+## The guest's play offset now (room-local px): a chase, a paw lift or short hops.
+func offset() -> Vector2:
+	if play == null or not is_instance_valid(play) or reduced_motion:
+		return Vector2.ZERO
+	var t := _t()
+	var land := _land()
+	match play.mode:
+		"ball":
+			if t <= land:
+				return Vector2(4.0 * side * sin(t * 9.0), 0)   # wiggles, ready
+			var u := clampf((t - land) / 0.6, 0.0, 1.0)
+			chases += 1
+			return Vector2(-22.0 * side * sin(PI * u * 0.5), 0)
+		"ribbon":
+			return Vector2(0, -6.0 * paw())
+		"hop", "whistle", "wheel":
+			var beat: float = play.beat_s if play.mode != "hop" else land / 2.0
+			var ph := fmod(t, beat) / beat
+			var hop := sin(PI * ph)
+			var along := (t / maxf(0.1, GuestPlay.PLAY_S)) * 18.0
+			return Vector2(along * -side, -10.0 * hop)
+		"pots":
+			return Vector2(0, -3.0 * absf(sin(t * 6.0)))
+	return Vector2.ZERO
+
+## Cat: 0..1 paw lift, highest as the ribbon swings to its low point.
+func paw() -> float:
+	if play == null or not is_instance_valid(play) or play.mode != "ribbon":
+		return 0.0
+	var land := _land()
+	var a := sin(TAU * (_t() - land) / (land * 2.0) + PI * 0.5)
+	return clampf(a, 0.0, 1.0)
+
+func _draw() -> void:
+	if play == null or not is_instance_valid(play):
+		return
+	var t := _t()
+	match play.mode:
+		"ribbon":
+			# a wand held from Asa's side, a pink ribbon swinging over the cat
+			var top := guest_pos + Vector2(30.0 * side, -74.0)
+			var a := sin(TAU * (t - _land()) / (_land() * 2.0) + PI * 0.5) * 0.9 if not reduced_motion else 0.0
+			var tip := top + Vector2(sin(a) * 30.0 - 18.0 * side, cos(a) * 46.0)
+			draw_line(top + Vector2(16.0 * side, -10.0), top, Color(0.55, 0.38, 0.26), 3.0, true)
+			var pts := PackedVector2Array()
+			for i in 9:
+				var u := i / 8.0
+				pts.append(top.lerp(tip, u) + Vector2(sin(u * PI * 2.0 + t * 8.0) * 3.0, 0))
+			draw_polyline(pts, Color(0.9, 0.42, 0.6), 3.0, true)
+			draw_circle(tip, 4.0, Color(0.95, 0.6, 0.78))
+			draw_circle(tip + Vector2(-1, -1), 1.4, Color(1, 0.88, 0.94))
+		"whistle":
+			for i in 3:
+				var u := fmod(t * 0.8 + i * 0.33, 1.0)
+				var p := guest_pos + Vector2((10.0 + 14.0 * i) * side, -40.0 - 30.0 * u)
+				var c := Color(0.45, 0.62, 0.86, 0.85 * (1.0 - u))
+				draw_circle(p, 3.2, c)
+				draw_line(p + Vector2(3, 0), p + Vector2(3, -9), c, 1.6)
+		"wheel":
+			var c2 := guest_pos + Vector2(26.0 * side, -18.0)
+			draw_arc(c2, 16.0, 0, TAU, 28, Color(0.6, 0.5, 0.45), 3.0, true)
+			for i in 6:
+				var ang := TAU * i / 6.0 + t * 4.0
+				draw_line(c2, c2 + Vector2(cos(ang), sin(ang)) * 15.0, Color(0.6, 0.5, 0.45, 0.8), 2.0)

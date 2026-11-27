@@ -213,6 +213,7 @@ func _process(_delta: float) -> void:
 		place_name_prompt()
 	_park_story_card()   # round I UX: the card keeps ONE slot while open (no re-placing)
 	_tick_guest_bar()
+	_tick_play_hold(_delta)
 	if play_up():
 		place_play()
 
@@ -593,20 +594,78 @@ func play_with_guest() -> bool:
 	g._stay += 15.0
 	if play != null and is_instance_valid(play):
 		play.queue_free()
-	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english)
+	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english, play_level(str(g.kind)))
 	play.reduced_motion = main.reduced_motion if main.get("reduced_motion") != null else false
-	play.on_beat_tap = func(): if main.has_method("_feedback"): main._feedback("hit")
+	play.on_beat_tap = func():
+		if main.has_method("_feedback"):
+			main._feedback("hit")
+		if main.room_guests != null:
+			main.room_guests.pet()   # review round J G3: the guest reacts (pet strip) on a good tap
 	play.finished.connect(_on_play_done)
 	add_child(play)
+	# review round J U1: the play runs IN the room next to the guest (no close-up): a world prop
+	# (ball / ribbon / hops) and the small painted gauge beside the guest. It waits for the guest's
+	# strip to load, the guest wakes (the napping cat too) and Asa turns toward it.
+	_start_world_play(g)
 	place_play()
-	if main.has_method("guest_close_up"):
-		main.guest_close_up(true)   # round I UX 4: the play runs inside the guest close-up
-	# round I UX 4: Asa turns toward the guest; her old line (e.g. "cuộn tròn ngủ") goes away
 	var ctl = _ctl()
 	if ctl != null and ctl.speech != null:
 		ctl.speech.clear()
 	asa_faced = face_guest()
 	return true
+
+## Review round J G3: Kotlin's play level for this guest (treats[].playLevel: 0 / 1 at 5+ / 2 at 10+ visits).
+func play_level(kind: String) -> int:
+	for tt in _life().get("treats", []):
+		if typeof(tt) == TYPE_DICTIONARY and str(tt.get("kind", "")) == kind:
+			return int(tt.get("playLevel", 0))
+	return 0
+
+var play_prop: GuestPlayProp = null
+var play_waits := 0                  # tests: plays that waited for the guest's strip
+var _play_wait_t := 0.0
+const PLAY_TEX_WAIT_S := 1.5
+func _start_world_play(g) -> void:
+	if play_prop != null and is_instance_valid(play_prop):
+		play_prop.queue_free()
+	var ctl = _ctl()
+	var side := 1.0
+	if ctl != null and ctl.asa != null:
+		side = 1.0 if ctl.asa.position.x >= g.pos.x else -1.0
+	play_prop = GuestPlayProp.make(play, g.pos, side)
+	play_prop.reduced_motion = play.reduced_motion
+	g.add_child(play_prop)
+	g.play_prop = play_prop
+	g.playing = true
+	g.napping_live = false
+	g.queue_redraw()
+	# hold the clock until the strip is in (a lazy species may still be loading)
+	var gs = g.get("gs")
+	if gs != null and gs.known(str(g.kind)) and not gs.loaded_kind(str(g.kind)):
+		gs.request(str(g.kind))
+		play.hold = true
+		play_waits += 1
+		_play_wait_t = 0.0
+
+func _end_world_play() -> void:
+	var g = main.room_guests if main != null else null
+	if g != null:
+		g.playing = false
+		g.play_prop = null
+		g.play_off = Vector2.ZERO
+		g.queue_redraw()
+	if play_prop != null and is_instance_valid(play_prop):
+		play_prop.queue_free()
+	play_prop = null
+
+func _tick_play_hold(delta: float) -> void:
+	if not play_up() or not play.hold:
+		return
+	_play_wait_t += delta
+	var g = main.room_guests
+	var gs = g.get("gs") if g != null else null
+	if gs == null or gs.loaded_kind(str(g.kind)) or _play_wait_t >= PLAY_TEX_WAIT_S:
+		play.hold = false
 
 ## Round I UX 4: Asa looks at the guest she plays with (screen direction -> her facing).
 var asa_faced := ""
@@ -629,31 +688,58 @@ func place_play() -> void:
 	var sz := play.get_combined_minimum_size()
 	var vs := _view()
 	var gr: Rect2 = main.room_guests.screen_rect() if main.room_guests != null else Rect2()
-	var want := Vector2(gr.get_center().x - sz.x * 0.5, gr.position.y - sz.y - ScreenLayout.dp(12)) if gr.has_area() else (vs - sz) * 0.5
-	play.position = main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want
+	# review round J U1: small, BESIDE the guest (the side away from Asa), clear of the play itself
+	var want := (vs - sz) * 0.5
+	if gr.has_area():
+		var away := -1.0 if play_prop != null and is_instance_valid(play_prop) and play_prop.side > 0.0 else 1.0
+		var x := gr.end.x + ScreenLayout.dp(14) if away > 0.0 else gr.position.x - sz.x - ScreenLayout.dp(14)
+		if x < ScreenLayout.dp(8) or x + sz.x > vs.x - ScreenLayout.dp(8):
+			x = gr.position.x - sz.x - ScreenLayout.dp(14) if away > 0.0 else gr.end.x + ScreenLayout.dp(14)
+		want = Vector2(x, gr.get_center().y - sz.y * 0.5)
+	play.position = (main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want).floor()
 
 func _on_play_done(kind: String, tier: String) -> void:
 	plays_done.append([kind, tier])
 	if play != null and is_instance_valid(play):
 		play.visible = false
 		play.queue_free()
-	if main.has_method("guest_close_up"):
-		main.guest_close_up(false)
+	_end_world_play()
 	var g = main.room_guests
-	var ctl = _ctl()
 	if g != null and g.kind == kind:
 		g.pet()
-		if main.room_juice != null:
-			main.room_juice.hearts(g.head_point(), 8 if tier == "great" else 4)
-	if ctl != null and ctl.asa != null and tier != "ok":
-		ctl.asa.play_happy()
+	# review round J T3: no optimistic hearts / happy: Kotlin's answer (guest_play / _great, or
+	# not_here / played_enough) decides in _on_guest_result
+	_play_pending = kind
+	_play_pending_tier = tier
 	if main.home_life != null:
 		main.home_life.set_local("guestPlay", kind, tier)
 
 ## Round H: Kotlin's answers to the guest bar (the line is the one it chose).
 var guest_lines: Array = []         # tests: [kind, line]
+var _play_pending := ""
+var _play_pending_tier := ""
+var play_rejects: Array = []        # tests: reasons Kotlin refused a play for
+const PLAY_REJECT_LINE := {"not_here": "Ơ, bé đi mất rồi. Lần sau mình chơi tiếp nha.", "played_enough": "Hôm nay bé chơi đủ rồi, để bé nghỉ chút nha."}
+const PLAY_REJECT_LINE_EN := {"not_here": "Oh, the little one has gone. Next time!", "played_enough": "That's enough play for today, let it rest."}
 func _on_guest_result(r: Dictionary) -> bool:
 	var k := str(r.get("kind", ""))
+	var reason := str(r.get("reason", ""))
+	if _play_pending != "" and not bool(r.get("accepted", true)) and reason in ["not_here", "played_enough"]:
+		play_rejects.append(reason)
+		_play_pending = ""
+		var c0 = _ctl()
+		var rl := str((PLAY_REJECT_LINE_EN if english else PLAY_REJECT_LINE).get(reason, ""))
+		if c0 != null and c0.speech != null and not c0.away and rl != "":
+			c0.speech.say(rl, c0.asa)
+		return true
+	if k in ["guest_play", "guest_play_great"] and _play_pending != "":
+		var g0 = main.room_guests
+		var c1 = _ctl()
+		if g0 != null and g0.kind == _play_pending and main.room_juice != null and k == "guest_play":
+			main.room_juice.hearts(g0.head_point(), 8 if _play_pending_tier == "great" else 4)
+		if c1 != null and c1.asa != null and _play_pending_tier != "ok":
+			c1.asa.play_happy()
+		_play_pending = ""
 	if not k in ["treat_fav", "treat", "guest_sit", "guest_play", "guest_play_great"]:
 		return false
 	var ctl = _ctl()

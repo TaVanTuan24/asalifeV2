@@ -195,7 +195,8 @@ func _play(t, main) -> void:
 	t.check(rf.play_with_guest() and rf.play_up(), "UX4: the play starts")
 	t.check(not ctl.speech.is_showing(), "UX4: the old line ('cuộn tròn ngủ') is gone during the game")
 	t.check(main.quiet_mode() and main.toast_blocked(), "UX4: toasts and ambient bubbles wait during the play")
-	t.check(main.guest_cam_on or main.reduced_motion, "UX4: inside the guest close-up")
+	t.check(not main.guest_cam_on and rf.play_prop != null, "round J U1: in the room (world prop), not a close-up")
+	rf.play.hold = false
 	t.check(rf.asa_faced != "" and (ctl.asa.facing == rf.asa_faced or ctl.asa.mode != AsaCharacter.Mode.IDLE), "UX4: Asa turns toward the guest (%s)" % rf.asa_faced)
 	t.check(main.overlay.showing().has("play"), "UX4: the arbiter knows the play is up")
 	rf.play.tick(rf.play.land_s)

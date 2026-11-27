@@ -19,6 +19,7 @@ func run(t) -> void:
 	await _project(t, main)
 	await _frog(t, main)
 	await _moment_photo(t, main)
+	await _world_play(t, main)
 	await _life_cap(t, main)
 	_deferred_and_drain(t)
 	await _rain_mirror(t, main)
@@ -210,6 +211,115 @@ func _moment_photo(t, main) -> void:
 	t.check(rj.auto_photo("", 1) == "" and rj.auto_photo("cat", 0) == "", "album: no photo without a guest or a step")
 	if main.has_method("guest_close_up"):
 		main.guest_close_up(false)
+
+# ---------------------------------------------------------------- item 4 / U1 / G3: guest play in the world
+func _stay(main, k: String) -> void:
+	var g = main.room_guests
+	var rf = main.room_round_f
+	if rf.play_up():
+		rf.play._finish()
+	rf._guest_done = {}
+	rf._stay_key = ""
+	g.arrive(k)
+	g.phase = "stay"
+	g.pos = g._to
+	g._t = 0.0
+	g._stay = 60.0
+	main.room_hud.tip_panel.visible = false
+
+func _world_play(t, main) -> void:
+	var g = main.room_guests
+	var rf = main.room_round_f
+	var ctl = main.asa_controller()
+	ctl.asa.stop()
+	_stay(main, "cat")
+	t.check(g.sheet_anim() == "sleep", "play: the cat naps before the play")
+	var z0: int = main.guest_close_ups
+	t.check(rf.play_with_guest() and rf.play_up(), "play: starts")
+	t.check(main.guest_close_ups == z0 and not main.guest_cam_on, "play: in the room, no close-up")
+	t.check(rf.play_prop != null and rf.play_prop.get_parent() == g and g.playing, "play: a world prop beside the guest (ribbon wand for the cat)")
+	t.check(g.sheet_anim() == "idle", "play: the cat wakes for it")
+	t.check(rf.asa_faced != "", "play: Asa turns toward the guest (%s)" % rf.asa_faced)
+	rf.play.hold = false
+	rf.place_play()
+	await t.process_frame
+	var pr: Rect2 = rf.play.get_global_rect()
+	var gr: Rect2 = g.screen_rect()
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	t.check(pr.size.x <= vs.x * 0.3 and pr.size.y <= vs.y * 0.45, "play: the gauge is small (%s of %s)" % [pr.size, vs])
+	t.check(not pr.intersects(gr.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, gr])
+	t.check(pr.get_center().distance_to(gr.get_center()) < vs.x * 0.4, "play: ... and close to it")
+	var sb = rf.play.get_theme_stylebox("panel")
+	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).shadow_size > 0 and (sb as StyleBoxFlat).border_width_left <= int(ScreenLayout.dp(2)), "play: a painted-style frame (soft shadow, thin warm edge)")
+	# the ribbon swings: the cat paws up at its low point
+	rf.play.tick(rf.play.land_s)
+	t.check(rf.play_prop.paw() > 0.9 and rf.play_prop.offset().y < -4.0, "play: the cat paws at the ribbon (%.2f)" % rf.play_prop.paw())
+	var pets0: int = g.pets
+	t.check(rf.play.tap(), "play: the tap on the beat is good")
+	t.check(g.pets == pets0 + 1, "play: the guest reacts (pet strip) on a good tap")
+	for i in 10:
+		rf.play.tick(0.1)
+	t.check(not rf.play_up() and not g.playing and rf.play_prop == null, "play: over -> the prop goes, the guest settles")
+	# T3: Kotlin refuses -> no hearts, a gentle line
+	var h0: int = main.room_juice.heart_calls if main.room_juice != null else -1
+	main.home_life.result.emit({"accepted": false, "reason": "played_enough"})
+	t.check(rf.play_rejects.back() == "played_enough", "T3: played_enough is handled")
+	if h0 >= 0:
+		t.check(main.room_juice.heart_calls == h0, "T3: no optimistic hearts")
+	# the puppy chases the approved ball prop
+	_stay(main, "puppy")
+	ctl.speech.clear()
+	t.check(rf.play_with_guest() and rf.play.mode == "ball", "play: the puppy's ball")
+	rf.play.hold = false
+	t.check(rf.play_prop.ball != null and rf.play_prop.ball.kind == "ball", "play: the approved ball floor prop rolls in")
+	rf.play.tick(rf.play.land_s + 0.4)
+	rf.play_prop._process(0.0)
+	t.check(absf(rf.play_prop.offset().x) > 4.0, "play: the puppy chases it (%s)" % rf.play_prop.offset())
+	rf.play._finish()
+	# the bird hops along
+	_stay(main, "bird")
+	if rf.play_with_guest():
+		rf.play.hold = false
+		var ys: Array = []
+		for i in 12:
+			rf.play.tick(0.05)
+			ys.append(rf.play_prop.offset().y)
+		t.check(ys.min() < -5.0, "play: the bird hops along (%.1f)" % ys.min())
+		rf.play._finish()
+	# wait for the guest's strip
+	var gs = g.gs
+	if gs != null and gs.known("rabbit"):
+		_stay(main, "rabbit")
+		gs.release("rabbit")
+		var w0: int = rf.play_waits
+		t.check(rf.play_with_guest(), "play: rabbit")
+		if not gs.loaded_kind("rabbit"):
+			t.check(rf.play_waits == w0 + 1 and rf.play.hold, "U1: the play waits for the guest's strip")
+			var t0: float = rf.play.t
+			rf.play.tick(0.5)
+			t.check(rf.play.t == t0, "U1: no clock while it waits")
+		for i in 6:
+			await t.process_frame
+		rf._tick_play_hold(2.0)
+		t.check(not rf.play.hold, "U1: then it starts")
+		rf.play._finish()
+	# G3: levels
+	var p1 := GuestPlay.make("puppy", 3, false, 1)
+	t.check(p1.land2_s > p1.land_s and p1.need_taps() == 2 and p1.window_s() < GuestPlay.WINDOW_S, "G3: level 1 = a second beat and a smaller window")
+	p1.tick(p1.land_s)
+	p1.tap()
+	p1.tick(p1.land2_s - p1.land_s)
+	p1.tap()
+	t.check(p1.result_tier() == "great", "G3: both beats = great")
+	p1.free()
+	var p2 := GuestPlay.make("squirrel", 7, false, 2)
+	t.check(p2.pots == 4 and p2.acorn_pot < 4 and p2.find_child("Pot_3", true, false) != null, "G3: 10+ visits = 4 pots for the squirrel")
+	p2.free()
+	var p0 := GuestPlay.make("squirrel", 7, false, 0)
+	t.check(p0.pots == 3, "G3: 3 pots before")
+	p0.free()
+	if main.room_guests != null:
+		main.room_guests.leave()
 
 # ---------------------------------------------------------------- T2 / T4
 func _life_cap(t, main) -> void:

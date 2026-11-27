@@ -205,6 +205,9 @@ static func needs_met(needs: Array, ids: Array) -> bool:
 ## Round E: the approved P8 strips (cat, rabbit, bird) through GuestSheets; anything missing stays
 ## code-drawn. [sheets] keeps the kind -> anim -> dir map for callers and tests.
 var drained_on_exit := 0     # review round J T5
+var playing := false         # review round J U1: an in-room play is running with this guest
+var play_prop: GuestPlayProp = null
+var play_off := Vector2.ZERO
 var gs: GuestSheets
 ## Round F TECH 4: per-kind lazy loading (threaded), released when the guest leaves.
 var lazy_sheets := true
@@ -220,6 +223,8 @@ func sheet_anim() -> String:
 		return "walk"
 	if _pet_t > 0.0:
 		return "pet"
+	if playing:
+		return "idle"   # review round J U1 / G3: the guest is awake while it plays (the cat wakes)
 	if phase == "stay" and (kind == "cat" or napping_live):
 		return "sleep"
 	return "idle"
@@ -739,6 +744,15 @@ func save_seen() -> void:
 func _draw() -> void:
 	if phase == "idle" or kind == "":
 		return
+	# review round J U1: the in-room play moves the guest (chase / paw / hops) without moving its stay spot
+	var home := pos
+	if playing and play_prop != null and is_instance_valid(play_prop):
+		play_off = play_prop.offset()
+		pos = home + play_off
+	_draw_at()
+	pos = home
+
+func _draw_at() -> void:
 	draw_set_transform(pos + Vector2(0, 2), 0.0, Vector2(1.0, 0.32))
 	draw_circle(Vector2.ZERO, 14.0 * SCALE, Color(0, 0, 0, 0.16))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
