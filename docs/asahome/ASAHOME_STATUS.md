@@ -724,3 +724,22 @@ Built on `2dedc64e`, branch `feature/asahome`. Nothing is merged or deployed, no
 |---|---|---|
 | `xmas_ornament_01..07` (80x162, anchor 40,95) stacked over the bare tree (manifest `xmas_items_v2.json`); the region-clip path is gone; one layer is hung per day by a tap on the tree | DONE | `76e78a20`, `r8_xmas_overview.png`, `r8_xmas_close.png`, `r8_xmas_hang_tap.png` |
 | Rain window v2, tea cup, treat props, clouds | WAITING | not delivered yet; code-drawn versions are used |
+
+## Review round I (2026-11-27): UX 7.0 / game 7.2 lists (tech list pending)
+
+Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed on its own. Nothing is merged or deployed, and no history is rewritten.
+
+### Progress checklist
+
+- [x] UX 1 OverlayArbiter: one card at a time by priority, one fixed slot per card; story / recap wait during a close-up, a seasonal moment and photo mode (`7b346c53`)
+- [x] UX 2 guest bar: labelled pill chips, anchored beside the guest with a tail (`7b346c53`)
+- [x] UX 3 tea: pale rim, tolerance band, status "Asa đang pha trà" (`502e52b4`)
+- [ ] UX 4 guest play in the close-up, Asa faces the guest, quiet toasts / bubbles, >= 3 dp strokes, glow ring, gauge by the guest, matching text
+- [ ] UX 5 album count, hint padding, 2 x 96 dp thumbs, dock hidden under sheets, full shop dimmer, 'Giường' tab
+- [ ] UX minor: rain grade / drips / puddles, night + dusk frames, stable dock count, bird emote vs bubble, smaller story card
+- [ ] G1 skill results carry (read perfect, play tier counts, seeded LAND_S / beat)
+- [ ] G2 treats: in-room clue + riddle, softer second clue, fnv1a favourite
+- [ ] G3 album from ALBUM_KINDS (6 species), 3/10/25 silhouettes + souvenirs
+- [ ] G4 recap: dock badge / after the first care, never with a pending seasonal beat, "Tuần sau" line + stamp
+- [ ] G5 weekly goal rotates across systems, keepsake / set piece reward, Monday pick 1 of 2
+- [ ] Tests, clean PCK, r9 previews (3 scales + native mp4, night / dusk, clean xmas / rain / ornament hang)
