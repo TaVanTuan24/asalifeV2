@@ -2,6 +2,13 @@ package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import kotlin.test.assertFailsWith
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -435,7 +442,47 @@ class Wp4ScheduleUiTest {
                 composeRule.wp4AboveIme("schedule_save", imePx)
                 composeRule.wp4AboveIme("schedule_back", imePx)
             }
+            ScheduleWeekday.entries.forEach { day -> composeRule.wp4Operational("schedule_weekday_" + day.name) }
+            // Each picker, in both modes, is fully usable after scrolling to it.
+            listOf("schedule_editor_start", "schedule_editor_end").forEach { field ->
+                composeRule.wp4Operational(field)
+                composeRule.onNodeWithTag(field).performClick()
+                composeRule.wp4IdleUntil("schedule_time_picker")
+                composeRule.wp4Operational("alarm_time_numeric_mode")
+                composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
+                composeRule.wp4IdleUntil("alarm_hour_input")
+                listOf("alarm_time_dial_mode", "alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
+                composeRule.onNodeWithTag("alarm_time_dial_mode").performClick()
+                composeRule.wp4IdleUntil("alarm_time_dial")
+                composeRule.wp4Operational("alarm_time_numeric_mode")
+                composeRule.wp4Complete("alarm_time_dial")
+                composeRule.wp4Operational(field)
+                composeRule.onNodeWithTag(field).performClick()
+                composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("schedule_time_picker").fetchSemanticsNodes().isEmpty() }
+            }
         }
+    }
+
+    @Test
+    fun labelFits_rejectsTextOutsideOrUnderAPinnedBar() {
+        composeRule.activity.setContent {
+            AsaV2Theme {
+                Column {
+                    Box(Modifier.size(160.dp, 48.dp).testTag("probe_fits")) { Text("Lưu") }
+                    Box(Modifier.size(160.dp, 48.dp).testTag("probe_offset")) { Text("Lưu", Modifier.offset(x = 150.dp)) }
+                    Box(Modifier.size(160.dp, 48.dp)) {
+                        Box(Modifier.size(160.dp, 48.dp).testTag("probe_covered")) { Text("Lưu") }
+                        Box(Modifier.size(160.dp, 24.dp).testTag("time_actions"))
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.wp4LabelFits("probe_fits")
+        val offset = assertFailsWith<AssertionError> { composeRule.wp4LabelFits("probe_offset") }
+        assertTrue(offset.message.orEmpty().contains("outside the visible control"), offset.message)
+        val covered = assertFailsWith<AssertionError> { composeRule.wp4LabelFits("probe_covered") }
+        assertTrue(covered.message.orEmpty().contains("under the pinned time_actions"), covered.message)
     }
 
     private fun showFailingSave() {

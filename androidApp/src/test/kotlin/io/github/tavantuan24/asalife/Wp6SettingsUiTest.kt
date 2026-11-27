@@ -329,18 +329,26 @@ class Wp6SettingsUiTest {
 
     @Test
     @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun onlineConsent_withRetainedChatDraft_doesNotSend() {
+    fun onlineConsent_withRetainedChatDraft_doesNotSend() = consentEnablesOnly("nháp giữ")
+
+    @Test
+    @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
+    fun onlineConsent_withEmptyChatDraft_doesNotSend() = consentEnablesOnly("")
+
+    /** Accepting online chat in Settings only stores the choice: no gateway call, no new transcript line. */
+    private fun consentEnablesOnly(draft: String) {
         val app = ApplicationProvider.getApplicationContext<RecordingHomeApplication>()
-        val draft = "nháp giữ"
         try {
             Locale.setDefault(Locale.forLanguageTag("vi-VN"))
             composeRule.wp5WaitForTag("open_settings")
-            composeRule.onNodeWithTag("home_chat").performClick()
-            composeRule.wp5WaitForTag("chat_input")
-            composeRule.onNodeWithTag("chat_input").performTextInput(draft)
-            composeRule.onNodeWithTag("chat_sheet_close").performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodes(hasTestTag("chat_sheet")).fetchSemanticsNodes().isEmpty()
+            if (draft.isNotEmpty()) {
+                composeRule.onNodeWithTag("home_chat").performClick()
+                composeRule.wp5WaitForTag("chat_input")
+                composeRule.onNodeWithTag("chat_input").performTextInput(draft)
+                composeRule.onNodeWithTag("chat_sheet_close").performClick()
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodes(hasTestTag("chat_sheet")).fetchSemanticsNodes().isEmpty()
+                }
             }
             composeRule.onNodeWithTag("open_settings").performClick()
             composeRule.wp5WaitForTag("settings_chat_online")
@@ -370,18 +378,18 @@ class Wp6SettingsUiTest {
             }
             assertTrue(storedOnline)
             assertEquals(CHAT_CONSENT_VERSION, storedVersion)
-            assertTrue(app.calls.none { it == "chat.reply" })
+            assertTrue(app.calls.none { it.startsWith("chat.") }, "gateway calls: " + app.calls)
             composeRule.onNodeWithTag("settings_back").performClick()
             composeRule.wp5WaitForTag("open_settings")
             composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.wp5WaitForTag("chat_input")
-            composeRule.onNodeWithTag("chat_input").assertTextEquals(draft)
+            assertEquals(draft, composeRule.onNodeWithTag("chat_input").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
             composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()
             composeRule.onNodeWithTag("chat_mode").assertTextContains("Trực tuyến")
             assertTrue(composeRule.onAllNodes(hasTestTag("chat_typing")).fetchSemanticsNodes().isEmpty())
             val lines = runBlocking { app.ownedContainer.database.chatDao().all() }
             assertEquals(emptyList(), lines.map { it.content })
-            assertTrue(app.calls.none { it == "chat.reply" })
+            assertTrue(app.calls.none { it.startsWith("chat.") }, "gateway calls: " + app.calls)
         } finally {
             app.restoreNetwork()
         }
