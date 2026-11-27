@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.schedule
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,24 +54,43 @@ import org.jetbrains.compose.resources.stringResource
 internal val GridHourHeight = 56.dp
 private val GridTimeColumn = 32.dp
 private val GridMinTouch = 48.dp
+/** Day columns never get narrower than a touch target; on a narrow phone the days scroll sideways. */
+private val GridDayMinWidth = 48.dp
 private const val GRID_HOURS = (TEMPLATE_END_MINUTE - TEMPLATE_START_MINUTE) / 60
 
 private fun minutesToDp(minutes: Int): Dp = GridHourHeight * minutes / 60
 
+/** True where seven days would be narrower than a touch target; the header and body then scroll sideways. */
+private fun gridDaysScroll(rowWidth: Dp): Boolean = (rowWidth - GridTimeColumn) / GRID_DAYS.size < GridDayMinWidth
+
+/**
+ * Header and body decide from the same row width, so their columns line up. Where the days fit,
+ * nothing changes (equal weights, no extra scroll container, so scroll-to-node still reaches the
+ * screen's list); where they do not, each day is 48dp and the days scroll on [scroll].
+ */
+private fun Modifier.gridDaysRow(scrolls: Boolean, scroll: ScrollState): Modifier =
+    if (scrolls) horizontalScroll(scroll) else this
+
+private fun androidx.compose.foundation.layout.RowScope.gridDay(scrolls: Boolean): Modifier =
+    if (scrolls) Modifier.width(GridDayMinWidth) else Modifier.weight(1f)
+
 /** One label line per ~18 minutes of block height (56dp per hour, ~16dp per labelSmall line). */
 internal fun gridTitleLines(durationMinutes: Int): Int = (durationMinutes / 18).coerceIn(1, 6)
 
+/** Pass the grid's [scroll] so the day names move with the columns when the days scroll sideways. */
 @Composable
-fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier) {
+fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier, scroll: ScrollState = rememberScrollState()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val scrolls = gridDaysScroll(maxWidth)
     Row(
-        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp),
     ) {
         Spacer(Modifier.width(GridTimeColumn))
+        Row(Modifier.weight(1f).gridDaysRow(scrolls, scroll).testTag("schedule_grid_header_days")) {
         GRID_DAYS.forEach { day ->
             val isToday = day == today
             Box(
-                Modifier
-                    .weight(1f)
+                gridDay(scrolls)
                     .semantics { heading(); contentDescription = scheduleWeekdayLong(day) }
                     .testTag("schedule_grid_header_" + day.name),
                 contentAlignment = Alignment.Center,
@@ -89,6 +112,8 @@ fun ScheduleWeekHeader(today: ScheduleWeekday?, modifier: Modifier = Modifier) {
                 )
             }
         }
+        }
+    }
     }
 }
 
@@ -99,11 +124,15 @@ fun ScheduleWeekGrid(
     onBlock: (GridBlock) -> Unit,
     onEmpty: ((ScheduleWeekday, Int, Int) -> Unit)?,
     modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val lanes = gridLanes(blocks)
+    val room = remember(blocks) { gridTouchRoomMinutes(blocks) }
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val todayColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
-    Row(modifier.fillMaxWidth().height(GridHourHeight * GRID_HOURS).testTag("schedule_grid")) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val scrolls = gridDaysScroll(maxWidth)
+    Row(Modifier.fillMaxWidth().height(GridHourHeight * GRID_HOURS).testTag("schedule_grid")) {
         Column(Modifier.width(GridTimeColumn)) {
             repeat(GRID_HOURS) { hour ->
                 Text(
@@ -116,10 +145,10 @@ fun ScheduleWeekGrid(
                 )
             }
         }
+        Row(Modifier.weight(1f).fillMaxHeight().gridDaysRow(scrolls, scroll).testTag("schedule_grid_days")) {
         GRID_DAYS.forEach { day ->
             BoxWithConstraints(
-                Modifier
-                    .weight(1f)
+                gridDay(scrolls)
                     .fillMaxHeight()
                     .background(if (day == today) todayColor else Color.Transparent)
                     .drawBehind {
@@ -139,9 +168,14 @@ fun ScheduleWeekGrid(
                 blocks.filter { it.day == day }.forEach { block ->
                     val lane = lanes[block.key] ?: GridLane(0, 1)
                     val laneWidth = maxWidth / lane.count
+                    val drawn = minutesToDp(block.endMinute - block.startMinute)
+                    val touch = maxOf(drawn, minOf(GridMinTouch, minutesToDp(room[block.key] ?: 0)))
+                    // Only a distinct 48dp box is a grid action; denser blocks open from the weekly list.
+                    val actionable = touch >= GridMinTouch && laneWidth >= GridMinTouch
                     GridBlockView(
                         block = block,
-                        onClick = { onBlock(block) },
+                        onClick = if (actionable) ({ onBlock(block) }) else null,
+                        touchHeight = touch,
                         modifier = Modifier
                             .offset(x = laneWidth * lane.index, y = minutesToDp(block.startMinute - TEMPLATE_START_MINUTE))
                             .width(laneWidth),
@@ -149,11 +183,13 @@ fun ScheduleWeekGrid(
                 }
             }
         }
+        }
+    }
     }
 }
 
 @Composable
-private fun GridBlockView(block: GridBlock, onClick: () -> Unit, modifier: Modifier) {
+private fun GridBlockView(block: GridBlock, onClick: (() -> Unit)?, touchHeight: Dp, modifier: Modifier) {
     val duration = block.endMinute - block.startMinute
     val height = minutesToDp(duration)
     val colors = scheduleCategoryColors(block.category)
@@ -170,11 +206,18 @@ private fun GridBlockView(block: GridBlock, onClick: () -> Unit, modifier: Modif
         else -> colors.content
     }
     val tag = if (draft) "schedule_draft_${block.draftIndex}_${block.day.name}" else "schedule_event_${block.key}"
-    // The touch area is at least 48dp tall even when the block is drawn shorter.
+    // A short block's touch area grows to 48dp only into free time below it.
+    // Without an action it still swallows taps, so they do not add an event underneath.
     Box(
         modifier
-            .height(maxOf(height, GridMinTouch))
-            .clickable(onClick = onClick)
+            .height(touchHeight)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier.pointerInput(Unit) { detectTapGestures { } }
+                },
+            )
             .semantics { contentDescription = description }
             .testTag(tag),
     ) {
