@@ -31,7 +31,7 @@ object AsaHomeLifeExtras {
         Page("p_read_fairy_secret", "Cô tiên nhỏ", "Hồi bé Asa tin là có một cô tiên sống trong ấm trà. Giờ Asa vẫn hơi tin."),
         Page("p_read_plant_secret", "Chậu cây đầu tiên", "Chậu cây đầu tiên Asa trồng là một nhánh trầu bà xin của hàng xóm. Nó vẫn còn xanh."),
         Page("p_read_poem_secret", "Bài thơ chưa gửi", "Asa từng viết một bài thơ ngắn tặng bạn, nhưng ngại quá nên kẹp vào sách."),
-    )
+    ) + AsaHomeLifeRoundG.PAGES   // round G
 
     /** Review r3: the secret page a care unlocks first (book page, night page, then the care's own). */
     fun secretOrder(care: String, choice: String, night: Boolean): List<String> = buildList {
@@ -203,17 +203,20 @@ object AsaHomeLifeExtras {
             "puppy", "Cún con ghé khi có thảm chùi chân và một băng ghế", "The puppy visits when there is a doormat and a bench", "puppy_ball",
             listOf(Need(listOf("rug_doormat")), Need(listOf("bench_"))), setOf(AsaHomeAmbient.DAWN, AsaHomeAmbient.DAY, AsaHomeAmbient.DUSK),
             rainOk = true, hasSprite = true,
+            souvenirs = AsaHomeLifeRoundG.SOUVENIRS["puppy"].orEmpty(),   // round G
         ),
         Guest(
             "hamster", "Bé hamster ghé buổi tối khi có kệ sách và một chồng sách", "The hamster visits in the evening when there is a bookshelf and a stack of books", "hamster_seed",
             listOf(Need(listOf("bookshelf_")), Need(listOf("books_"))), setOf(AsaHomeAmbient.DUSK, AsaHomeAmbient.NIGHT),
             rainOk = true, hasSprite = true,
+            souvenirs = AsaHomeLifeRoundG.SOUVENIRS["hamster"].orEmpty(),   // round G
         ),
         Guest(
             // Round F: the squirrel (p8 v9, md5 568147eb) is approved and ships.
             "squirrel", "Sóc nhỏ ghé ban ngày khi có cửa sổ và từ 2 chậu cây", "The squirrel visits by day when there is a window and 2 or more plants", "squirrel_acorn",
             listOf(Need(listOf("window_")), Need(listOf("plant_"), min = 2)), DAYLIGHT,
             rainOk = false, hasSprite = true,
+            souvenirs = AsaHomeLifeRoundG.SOUVENIRS["squirrel"].orEmpty(),   // round G
         ),
     )
 

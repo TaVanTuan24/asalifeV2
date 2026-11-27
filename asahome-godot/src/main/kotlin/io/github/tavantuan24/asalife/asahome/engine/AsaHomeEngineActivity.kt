@@ -149,7 +149,11 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     override fun getHostPlugins(engine: Godot): Set<GodotPlugin> {
-        val created = AsaHomeBridgePlugin(engine) { json -> main.post { deliver(json) } }
+        // Round G TECH: outboxSize = posts not yet handed to the link + the link's queue (read from the
+        // render thread; a plain size read, the exit only polls it).
+        val created = AsaHomeBridgePlugin(engine, { json -> posted.incrementAndGet(); main.post { try { deliver(json) } finally { posted.decrementAndGet() } } }) {
+            posted.get() + link.outbox.size
+        }
         plugin = created
         return setOf(created)
     }
@@ -161,6 +165,8 @@ class AsaHomeEngineActivity : GodotActivity() {
         ask = { perm -> runCatching { requestPermissions(arrayOf(perm), EnginePermissions.REQUEST) }.isSuccess },
         send = { json -> link.deliver(json) },
     )
+
+    private val posted = java.util.concurrent.atomic.AtomicInteger(0)
 
     private fun deliver(json: String) {
         if (tracing) traceType("engine", json)

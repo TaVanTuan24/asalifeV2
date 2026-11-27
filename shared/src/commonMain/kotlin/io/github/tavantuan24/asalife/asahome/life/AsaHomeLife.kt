@@ -159,6 +159,11 @@ data class LifeState(
     val streak: Int = 0,                                      // days in a row with a visit
     val seasonEvents: Map<String, String> = emptyMap(),       // seasonal event id -> first date seen
     val questPaid2: Map<String, Boolean> = emptyMap(),        // ISO week -> the second story's half reward paid
+    // review round G
+    val storyFinished: Map<String, String> = emptyMap(),      // storyId -> date finished (choice callback)
+    val xmasDays: Map<String, List<String>> = emptyMap(),     // "xmas|year" -> dates visited in the window
+    val tasteGift: Map<String, String> = emptyMap(),          // kind -> ISO week its taste gift was left
+    val weeklyGift: Map<String, Boolean> = emptyMap(),        // ISO week -> weekend gift given
 )
 
 @Serializable
@@ -547,7 +552,9 @@ class AsaHomeLife(
             moment = "secret"
             page = AsaHomeLifeExtras.secretOrder(id, book, night).firstOrNull { it in lockedPages } ?: lockedPages.first()
             s = s.copy(pages = s.pages + (page to d))
-        } else if (roll < secretPct + specialPct) {
+        } else if (roll < secretPct + specialPct || (perfect && s.flags[AsaHomeLifeRoundG.perfectFlag(d)] != true)) {
+            // Review round G: a perfect skill moment guarantees one rare line a day.
+            if (perfect) s = s.copy(flags = s.flags + (AsaHomeLifeRoundG.perfectFlag(d) to true))
             // A special moment is a rare line only: it no longer adds to careCount (keepsakes stay honest).
             moment = "special"
             val (l, bagged) = drawLine(userId, s, id, book)
@@ -641,7 +648,9 @@ class AsaHomeLife(
             else if (grant(userId, questKey2(userId, week), AsaHomeLifeRoundF.SECOND_STORY_REWARD, "weekly_story2_$id")) coins += AsaHomeLifeRoundF.SECOND_STORY_REWARD
             st = st.copy(rewarded = true, doneDate = d)
             s = withKeepsake(s, AsaHomeLifeContent.STORIES.first { it.id == id }.keepsake)
-            s = s.copy(storiesDone = s.storiesDone + 1)
+            s = s.copy(storiesDone = s.storiesDone + 1, storyFinished = s.storyFinished + (id to d))
+            // Review round G: the pick is remembered as a preference (next week's greeting recalls it).
+            s.storyChoice[id]?.let { s = s.copy(prefs = s.prefs + (AsaHomeLifeRoundG.prefKey(id) to it)) }
             s = bumpMonth(s) { it.copy(stories = it.stories + 1) }
         }
         s = s.copy(stories = s.stories + (id to st))
@@ -682,7 +691,8 @@ class AsaHomeLife(
             "flags" -> s = s.copy(flags = s.flags + (key to (value == "true" || value == "1")))
             // Review round F: a story's one choice (key = storyId, value = option index), set once
             "storyChoice" -> {
-                val c = AsaHomeLifeRoundF.CHOICES[key] ?: return@locked LifeResult(accepted = false, reason = "unknown_story")
+                // Review round G: "<storyId>#2" is the second choice (chapter 5) of three stories.
+                val c = (if (key.endsWith("#2")) AsaHomeLifeRoundG.CHOICES2[key.removeSuffix("#2")] else AsaHomeLifeRoundF.CHOICES[key]) ?: return@locked LifeResult(accepted = false, reason = "unknown_story")
                 val opt = value.toIntOrNull()?.takeIf { it in c.options.indices } ?: return@locked LifeResult(accepted = false, reason = "bad_option")
                 if (!s.storyChoice.containsKey(key)) s = s.copy(storyChoice = s.storyChoice + (key to opt))
             }
@@ -748,9 +758,19 @@ class AsaHomeLife(
         if (n in AsaHomeLifeExtras.GUEST_MILESTONES && s.gifts.none { it.kind == kind && it.milestone == n }) {
             s = s.copy(gifts = s.gifts + LifeGift(kind, n, AsaHomeLifeExtras.milestoneCoins(n)))
         }
+        // Review round G: a met taste (decor no lure asks for) makes a special visit 3x as likely and
+        // leaves a small gift once a week per species.
+        val week = isoWeek(today())
+        val tasteMet = AsaHomeLifeRoundF.tasteFor(kind, week)?.let { AsaHomeLifeRoundF.tasteMet(it, lastPlaced) } == true
+        if (tasteMet && s.tasteGift[kind] != week) {
+            val m = AsaHomeLifeRoundG.tasteGiftMilestone(week)
+            s = s.copy(tasteGift = s.tasteGift + (kind to week))
+            if (s.gifts.none { it.kind == kind && it.milestone == m }) s = s.copy(gifts = s.gifts + LifeGift(kind, m, AsaHomeLifeRoundG.TASTE_GIFT_COINS))
+        }
         // Review r4: about 5% of counted visits are special and bring a souvenir (deterministic).
         val left = AsaHomeLifeExtras.guest(kind)?.souvenirs.orEmpty().filter { sv -> s.souvenirs.none { it.id == sv.id } }
-        if (left.isNotEmpty() && roll("special|$userId|$kind|$n") < AsaHomeLifeExtras.SPECIAL_VISIT_PCT) {
+        val specialPct = AsaHomeLifeExtras.SPECIAL_VISIT_PCT * if (tasteMet) AsaHomeLifeRoundG.TASTE_SPECIAL_MULT else 1
+        if (left.isNotEmpty() && roll("special|$userId|$kind|$n") < specialPct) {
             s = s.copy(souvenirs = s.souvenirs + LifeSouvenir(kind, left.first().id, today().toString()))
         }
         return s
@@ -829,6 +849,15 @@ class AsaHomeLife(
         val story = s.stories.entries.filter { it.value.doneDate.isNotEmpty() }.maxByOrNull { it.value.doneDate }
             ?.let { e -> AsaHomeLifeContent.STORIES.firstOrNull { it.id == e.key }?.name }.orEmpty()
         if (story.isNotEmpty()) facts += "story"
+        // Review round G: a story finished 2-10 days ago with a pick -> Asa recalls the pick.
+        var picked = ""
+        var pickedStory = ""
+        s.storyFinished.entries.filter { (k, v) -> s.storyChoice.containsKey(k) && runCatching { LocalDate.parse(v) }.getOrNull()?.let { (date.toEpochDays() - it.toEpochDays()).toInt() in AsaHomeLifeRoundG.STORY_CALLBACK_MIN_DAYS..AsaHomeLifeRoundG.STORY_CALLBACK_MAX_DAYS } == true }
+            .maxByOrNull { it.value }?.let { e ->
+                picked = AsaHomeLifeRoundF.CHOICES[e.key]?.options?.getOrNull(s.storyChoice[e.key] ?: -1).orEmpty()
+                pickedStory = AsaHomeLifeContent.STORIES.firstOrNull { it.id == e.key }?.name.orEmpty()
+                if (picked.isNotEmpty() && pickedStory.isNotEmpty()) facts += "story_choice"
+            }
         when {
             s.daysAway >= 7 -> facts += "days_7"
             s.daysAway >= 3 -> facts += "days_3"
@@ -836,14 +865,14 @@ class AsaHomeLife(
             s.daysAway == 1 -> facts += "days_1"
         }
         val used = s.callbacks.values.map { it.substringBefore('|') }.toSet()
-        val fits = (AsaHomeLifeRoundE.CALLBACKS + AsaHomeLifeRoundF.PREF_CALLBACKS).filter { facts.containsAll(it.needs) }
+        val fits = (AsaHomeLifeRoundE.CALLBACKS + AsaHomeLifeRoundF.PREF_CALLBACKS + AsaHomeLifeRoundG.STORY_CALLBACK).filter { facts.containsAll(it.needs) }
         if (fits.isEmpty()) return null
         // Feelings first (a low mood or a long absence), then a fresh memory over a repeated one.
         val ranked = fits.sortedWith(compareBy({ if (it.needs.any { n -> n == "mood_low" || n == "mood_stressed" || n == "days_3" || n == "days_7" }) 0 else 1 }, { if (it.id in used) 1 else 0 }))
         val top = ranked.takeWhile { a -> ranked.first().let { b -> (a.id in used) == (b.id in used) && a.needs.any { n -> n.startsWith("mood_l") || n.startsWith("mood_s") || n == "days_3" || n == "days_7" } == b.needs.any { n -> n.startsWith("mood_l") || n.startsWith("mood_s") || n == "days_3" || n == "days_7" } } }
         val pick = top[seedOf("cb|$userId|$date").mod(top.size)]
         val text = pick.text.replace("{mood}", AsaHomeLifeRoundE.MOOD_WORD[yMood].orEmpty()).replace("{item}", item)
-            .replace("{guest}", guest).replace("{story}", story).replace("{days}", s.daysAway.toString())
+            .replace("{guest}", guest).replace("{choice}", picked).replace("{story}", if (pick.id == AsaHomeLifeRoundG.STORY_CALLBACK.id) pickedStory else story).replace("{days}", s.daysAway.toString())
         return pick.id to text.replaceFirstChar { it.uppercase() }
     }
 
@@ -870,6 +899,8 @@ class AsaHomeLife(
         // Review r3: the first arrive of the day fixes today's tasks for what this room can do.
         // Review r4: Kotlin computes today's weather (same date hash as the engine) and filters on it.
         val raining = AsaHomeLifeExtras.weatherFor(d) == AsaHomeLifeExtras.RAIN
+        // Review round G: placed decor first, so this arrive's visits already see the guest tastes.
+        if (placed != null) lastPlaced = placed
         // Review round E memory: days since the previous visit, fixed at today's first arrive.
         if (s.lastVisitDate != d) {
             val prev = s.lastVisitDate.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -881,6 +912,14 @@ class AsaHomeLife(
         AsaHomeLifeRoundF.eventOn(date)?.let { ev ->
             if (!s.seasonEvents.containsKey(ev.id + "|" + date.year)) s = s.copy(seasonEvents = s.seasonEvents + ((ev.id + "|" + date.year) to d))
             s = withKeepsake(s, ev.keepsake.id)
+            // Review round G: each season unlocks its own diary page on a visit during it.
+            AsaHomeLifeRoundG.EVENT_PAGES[ev.id]?.let { pg -> if (pg.id !in s.pages) s = s.copy(pages = s.pages + (pg.id to d)) }
+        }
+        // Review round G: Christmas is a daily chain, one ornament per day visited in the window.
+        if (AsaHomeLifeRoundF.inWindow("xmas", date)) {
+            val ck = AsaHomeLifeRoundG.chainKey(AsaHomeLifeRoundG.xmasYear(date))
+            val days = s.xmasDays[ck].orEmpty()
+            if (d !in days) s = s.copy(xmasDays = s.xmasDays + (ck to days + d))
         }
         s = s.copy(lastLures = lures.sorted())
         val needTasks = caps != null && !s.taskSet.containsKey(d)
@@ -945,7 +984,6 @@ class AsaHomeLife(
             val guestNow = s.nap.split('|').getOrNull(1) == d || awayKinds.isNotEmpty()
             s = s.copy(taskSet = s.taskSet + (d to tasksFor(userId, date, caps, hour(), done, raining, guestNow).map { it.id }))
         }
-        if (placed != null) lastPlaced = placed
         if (!s.callbacks.containsKey(d)) {
             callbackFor(userId, s, date, placed)?.let { (id, text) ->
                 s = s.copy(callbacks = (s.callbacks.filterKeys { it >= date.minus(DatePeriod(days = 14)).toString() }) + (d to "$id|$text"))
@@ -1072,6 +1110,18 @@ class AsaHomeLife(
                 s.copy(season = n, seasonLines = s.seasonLines + (n.toString() to lines[(n / 2 - 1).mod(lines.size)]))
             }
         }
+        // Review round G: the new three get a second keepsake at their 10th visit.
+        AsaHomeLifeRoundG.SECOND_KEEPSAKE.forEach { (kind, k) -> if ((s.guestVisits[kind] ?: 0) >= AsaHomeLifeRoundG.SECOND_KEEPSAKE_AT) s = withKeepsake(s, k) }
+        // Review round G: 3 different species this ISO week -> a gift on the weekend.
+        val today = today()
+        val wk = isoWeek(today)
+        val kindsThisWeek = s.guestLast.values.count { runCatching { isoWeek(LocalDate.parse(it)) }.getOrNull() == wk }
+        val weekend = today.dayOfWeek.isoDayNumber >= 6
+        if (kindsThisWeek >= AsaHomeLifeRoundG.WEEKLY_KINDS && weekend && s.weeklyGift[wk] != true) {
+            val m = AsaHomeLifeRoundG.weeklyGiftMilestone(wk)
+            s = s.copy(weeklyGift = s.weeklyGift + (wk to true))
+            if (s.gifts.none { it.kind == AsaHomeLifeRoundG.WEEKLY_GIFT_KIND && it.milestone == m }) s = s.copy(gifts = s.gifts + LifeGift(AsaHomeLifeRoundG.WEEKLY_GIFT_KIND, m, AsaHomeLifeRoundG.WEEKLY_GIFT_COINS))
+        }
         val care = c.values.sum()
         val goals = mutableMapOf<String, Boolean>(
             "care_10" to (care >= 10), "care_50" to (care >= 50), "care_100" to (care >= 100),
@@ -1079,6 +1129,7 @@ class AsaHomeLife(
             "read_25" to ((c["read"] ?: 0) >= 25), "sit_25" to ((c["sit"] ?: 0) >= 25),
             "photo_25" to (s.months.values.sumOf { it.photos } >= 25 || s.photos.size >= 25),
             "guests_all" to (s.guests.keys.containsAll(AsaHomeLifeExtras.GUEST_GOAL_KINDS)),
+            "guests_6" to (s.guests.keys.containsAll(AsaHomeLifeRoundG.SIX_KINDS)),
             "keepsake_8" to (s.keepsakes.size >= 8),
             "keepsake_all" to (s.keepsakes.size >= AsaHomeLifeContent.KEEPSAKES.size),
             "story_1" to (s.storiesDone >= 1), "story_4" to (s.storiesDone >= 4),
@@ -1124,12 +1175,19 @@ class AsaHomeLife(
         }
     }
 
+    /** Round G: chapter text with both choices' echoes. */
+    private fun chapterTextG(s: LifeState, storyId: String, i: Int, base: String): String {
+        val t = AsaHomeLifeRoundF.chapterText(storyId, i, base, s.storyChoice[storyId] ?: -1)
+        val e2 = AsaHomeLifeRoundG.echo2(storyId, i, s.storyChoice[AsaHomeLifeRoundG.choice2Key(storyId)] ?: -1)
+        return if (e2.isEmpty()) t else "$t $e2"
+    }
+
     /** Round F: the furniture placed at the last arrive (guest tastes, {item}); memory only. */
     @Volatile var lastPlaced: List<String> = emptyList()
 
     /** Round F: the player's pick in a story's one choice (LOCAL_SET section "storyChoice"). */
     suspend fun storyChoice(userId: String, storyId: String, option: Int): LifeResult = locked {
-        val c = AsaHomeLifeRoundF.CHOICES[storyId] ?: return@locked LifeResult(accepted = false, reason = "unknown_story")
+        val c = (if (storyId.endsWith("#2")) AsaHomeLifeRoundG.CHOICES2[storyId.removeSuffix("#2")] else AsaHomeLifeRoundF.CHOICES[storyId]) ?: return@locked LifeResult(accepted = false, reason = "unknown_story")
         if (option !in c.options.indices) return@locked LifeResult(accepted = false, reason = "bad_option")
         val s = state(userId)
         if (s.storyChoice.containsKey(storyId)) return@locked LifeResult(accepted = false, reason = "chosen")
@@ -1185,6 +1243,7 @@ class AsaHomeLife(
                         add(buildJsonObject {
                             put("kind", g.kind); put("id", tt.id); put("text", tt.text); put("line", tt.met)
                             put("met", AsaHomeLifeRoundF.tasteMet(tt, lastPlaced))
+                            put("stayMult", AsaHomeLifeRoundG.TASTE_STAY_MULT)
                         })
                     }
                 }
@@ -1248,6 +1307,13 @@ class AsaHomeLife(
                         s.storyChoice[story.id]?.let { put("picked", it) }
                     })
                 }
+                AsaHomeLifeRoundG.CHOICES2[story.id]?.let { c ->
+                    put("choice2", buildJsonObject {
+                        put("at", c.at); put("ask", c.ask); put("key", AsaHomeLifeRoundG.choice2Key(story.id))
+                        put("options", buildJsonArray { c.options.forEach { add(JsonPrimitive(it)) } })
+                        s.storyChoice[AsaHomeLifeRoundG.choice2Key(story.id)]?.let { put("picked", it) }
+                    })
+                }
                 put("beats", buildJsonArray {
                     AsaHomeLifeRoundF.BEATS[story.id].orEmpty().forEach { b -> add(buildJsonObject { put("chapter", b.chapter); put("prop", b.prop); put("pose", b.pose) }) }
                 })
@@ -1263,14 +1329,14 @@ class AsaHomeLife(
                             put("id", f.id); put("name", f.name); put("nameEn", f.nameEn); put("keepsake", f.keepsake)
                             s.stories[f.id]?.doneDate?.takeIf { it.isNotEmpty() }?.let { put("date", it) }
                             put("chapters", buildJsonArray {
-                                f.chapters.forEachIndexed { i, ch -> add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", AsaHomeLifeRoundF.chapterText(f.id, i, ch.text, s.storyChoice[f.id] ?: -1)); put("textEn", ch.textEn) }) }
+                                f.chapters.forEachIndexed { i, ch -> add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", chapterTextG(s, f.id, i, ch.text)); put("textEn", ch.textEn) }) }
                             })
                         })
                     }
                 })
                 put("chapters", buildJsonArray {
                     story.chapters.take(st.read).forEachIndexed { i, ch ->
-                        add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", AsaHomeLifeRoundF.chapterText(story.id, i, ch.text, s.storyChoice[story.id] ?: -1)); put("textEn", ch.textEn) })
+                        add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", chapterTextG(s, story.id, i, ch.text)); put("textEn", ch.textEn) })
                     }
                 })
             })
@@ -1279,10 +1345,33 @@ class AsaHomeLife(
                     add(buildJsonObject {
                         put("id", k.id); put("name", k.name); put("nameEn", k.nameEn); put("hint", k.hint); put("hintEn", k.hintEn)
                         s.keepsakes[k.id]?.let { put("date", it) }
+                        // Review round G: a story keepsake comes in the variant its choice picked.
+                        AsaHomeLifeContent.STORIES.firstOrNull { it.keepsake == k.id }?.let { st0 ->
+                            s.storyChoice[st0.id]?.let { v -> put("variant", v); AsaHomeLifeRoundG.VARIANT_NAMES[k.id]?.getOrNull(v)?.let { put("variantName", it) } }
+                        }
                     })
                 }
             })
             put("shelf", buildJsonArray { s.shelf.forEach { add(JsonPrimitive(it)) } })
+            // review round G: the Christmas chain and the weekly goal
+            if (AsaHomeLifeRoundF.inWindow("xmas", date) || s.xmasDays.containsKey(AsaHomeLifeRoundG.chainKey(date.year))) {
+                val y = AsaHomeLifeRoundG.xmasYear(date)
+                val n = s.xmasDays[AsaHomeLifeRoundG.chainKey(y)].orEmpty().size.coerceAtMost(AsaHomeLifeRoundG.ORNAMENT_DAYS)
+                put("xmas", buildJsonObject {
+                    put("ornaments", n); put("total", AsaHomeLifeRoundG.ORNAMENT_DAYS); put("active", AsaHomeLifeRoundF.inWindow("xmas", date))
+                    put("starReady", n >= AsaHomeLifeRoundG.ORNAMENT_DAYS); put("starFlag", AsaHomeLifeRoundG.starFlag(y))
+                    put("starPlaced", s.flags[AsaHomeLifeRoundG.starFlag(y)] == true)
+                    put("chapters", buildJsonArray { AsaHomeLifeRoundG.XMAS_STORY.filter { it.at <= n }.forEach { c -> add(buildJsonObject { put("at", c.at); put("title", c.title); put("text", c.text) }) } })
+                })
+            }
+            put("weekly", buildJsonObject {
+                val wk = week
+                val kinds = s.guestLast.filterValues { runCatching { isoWeek(LocalDate.parse(it)) }.getOrNull() == wk }.keys.sorted()
+                put("id", AsaHomeLifeRoundG.WEEKLY_GOAL.id); put("name", AsaHomeLifeRoundG.WEEKLY_GOAL.name)
+                put("need", AsaHomeLifeRoundG.WEEKLY_KINDS); put("have", kinds.size)
+                put("kinds", buildJsonArray { kinds.forEach { add(JsonPrimitive(it)) } })
+                put("gift", s.weeklyGift[wk] == true); put("coins", AsaHomeLifeRoundG.WEEKLY_GIFT_COINS)
+            })
             // review r2
             put("wish", buildJsonObject {
                 // review round F: the tea wish remembers how you like your tea
@@ -1370,6 +1459,7 @@ class AsaHomeLife(
 
         fun pageOf(id: String): AsaHomeLifeExtras.Page? {
             AsaHomeLifeExtras.SECRET_PAGES.firstOrNull { it.id == id }?.let { return it }
+            AsaHomeLifeRoundG.EVENT_PAGES.values.firstOrNull { it.id == id }?.let { return it }
             val n = id.removePrefix("season_").toIntOrNull() ?: return null
             val pages = AsaHomeLifeExtras.SEASON_PAGES
             return AsaHomeLifeExtras.Page(id, "Mùa thứ $n", pages[(n - 1).mod(pages.size)])

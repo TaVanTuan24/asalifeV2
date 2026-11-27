@@ -261,22 +261,8 @@ object AsaHomeLifeRoundF {
     // ---------------------------------------------------------------- guests: tastes that change
     data class GuestTaste(val kind: String, val id: String, val text: String, val prefixes: List<String>, val met: String)
 
-    val TASTES: List<GuestTaste> = listOf(
-        GuestTaste("cat", "cat_rug", "Dạo này bé mèo mê nằm trên thảm", listOf("rug_"), "Bé mèo nằm ngay trên tấm thảm, đúng chỗ nó mê dạo này."),
-        GuestTaste("cat", "cat_sun", "Dạo này bé mèo thích chỗ có nắng bên cửa sổ", listOf("window_"), "Nắng bên cửa sổ ấm ghê, bé mèo thích lắm đó."),
-        GuestTaste("cat", "cat_box", "Dạo này bé mèo thích chui vào thùng", listOf("box_", "basket_"), "Có chiếc thùng nhỏ, bé mèo chui vào liền."),
-        GuestTaste("rabbit", "rabbit_plant", "Dạo này bé thỏ thích gặm lá cây", listOf("plant_"), "Bé thỏ đang ngó mấy chậu cây kìa, đúng thứ nó thích."),
-        GuestTaste("rabbit", "rabbit_rug", "Dạo này bé thỏ thích nằm thảm mềm", listOf("rug_"), "Bé thỏ nằm dài trên thảm, sướng ghê."),
-        GuestTaste("rabbit", "rabbit_light", "Dạo này bé thỏ thích chỗ sáng đèn", listOf("lamp_", "light_"), "Đèn sáng ấm áp, bé thỏ ngồi yên không muốn về."),
-        GuestTaste("bird", "bird_plant", "Dạo này bạn chim thích hót gần cây xanh", listOf("plant_"), "Bạn chim hót bên chậu cây, nghe vui tai ghê."),
-        GuestTaste("bird", "bird_window", "Dạo này bạn chim thích đậu bậu cửa sổ", listOf("window_"), "Bạn chim đậu ngay bậu cửa sổ, đúng chỗ quen."),
-        GuestTaste("puppy", "puppy_bench", "Dạo này cún con thích nằm cạnh băng ghế", listOf("bench_"), "Cún con nằm cạnh băng ghế, đuôi vẫy liên tục."),
-        GuestTaste("puppy", "puppy_rug", "Dạo này cún con thích lăn trên thảm", listOf("rug_"), "Cún con lăn tròn trên thảm, vui ghê."),
-        GuestTaste("hamster", "hamster_books", "Dạo này bé hamster thích trốn sau chồng sách", listOf("books_"), "Bé hamster trốn sau chồng sách, chỉ ló cái mũi."),
-        GuestTaste("squirrel", "squirrel_plant", "Dạo này bé sóc thích núp sau chậu cây", listOf("plant_"), "Bé sóc núp sau chậu cây, chỉ ló cái đuôi xù."),
-        GuestTaste("squirrel", "squirrel_window", "Dạo này bé sóc thích ngồi bậu cửa sổ", listOf("window_"), "Bé sóc ngồi bậu cửa sổ gặm hạt dẻ, ngoan ghê."),
-        GuestTaste("hamster", "hamster_shelf", "Dạo này bé hamster thích leo kệ sách", listOf("bookshelf_"), "Bé hamster leo lên kệ sách, nhanh thoăn thoắt."),
-    )
+    /** Review round G: tastes moved off the lure categories (see [AsaHomeLifeRoundG.TASTES]). */
+    val TASTES: List<GuestTaste> get() = AsaHomeLifeRoundG.TASTES
 
     /** This week's taste for [kind] (changes every ISO week, seeded per kind). */
     fun tasteFor(kind: String, week: String): GuestTaste? {
@@ -302,7 +288,7 @@ object AsaHomeLifeRoundF {
     val WINDOWS: Map<String, List<Pair<String, String>>> = mapOf(
         "tet" to TET_DATES.map { d -> LocalDate.parse(d).let { it.minus(DatePeriod(days = 10)).toString() to it.plus(DatePeriod(days = 6)).toString() } },
         "rain" to listOf("06-01" to "09-30"),
-        "xmas" to listOf("12-15" to "12-31"),
+        "xmas" to listOf("12-15" to "12-30"),
     )
 
     val EVENTS = listOf(
@@ -356,17 +342,20 @@ object AsaHomeLifeRoundF {
         ),
     )
 
-    val EVENT_KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = EVENTS.map { it.keepsake }
+    val EVENT_KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = ALL_EVENTS.map { it.keepsake }
 
     fun inWindow(id: String, date: LocalDate): Boolean {
         val d = date.toString()
         val md = d.substring(5)
-        return WINDOWS[id].orEmpty().any { (a, b) -> if (a.length == 5) md in a..b else d in a..b }
+        return (WINDOWS[id] ?: AsaHomeLifeRoundG.WINDOWS[id]).orEmpty().any { (a, b) -> if (a.length == 5) md in a..b else d in a..b }
     }
 
     /** The seasonal event running on [date] (Tết first, then Christmas, then rainy season), or null. */
     fun eventOn(date: LocalDate): SeasonEvent? =
-        listOf("tet", "xmas", "rain").firstOrNull { inWindow(it, date) }?.let { id -> EVENTS.first { it.id == id } }
+        AsaHomeLifeRoundG.EVENT_ORDER.firstOrNull { inWindow(it, date) }?.let { id -> ALL_EVENTS.first { it.id == id } }
+
+    /** Review round G: Round F's three plus New Year and Mid-Autumn. */
+    val ALL_EVENTS: List<SeasonEvent> get() = EVENTS + AsaHomeLifeRoundG.NEW_EVENTS
 
     // ---------------------------------------------------------------- guests: new keepsakes (puppy, hamster)
     val GUEST_KEEPSAKES = listOf(

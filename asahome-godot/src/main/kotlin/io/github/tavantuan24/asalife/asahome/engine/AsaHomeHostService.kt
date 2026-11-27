@@ -10,6 +10,8 @@ import android.os.Messenger
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -26,6 +28,9 @@ class AsaHomeHostService : Service() {
     // Round F TECH 2: engine messages run on the process-wide app scope, so the service going away
     // (the engine unbinding at exit) never cancels a write half way; repo writes are NonCancellable.
     private val scope = appScope
+    // Round G TECH 1: everything else this service starts (the outfit watch, the invites read) lives
+    // on its own scope and is cancelled in onDestroy, so opening the room again never stacks loops.
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
@@ -72,7 +77,7 @@ class AsaHomeHostService : Service() {
                     if (decoded.envelope.type == "engine.ready") {
                         Log.i(AsaHomeEntryTrace.TAG, "host built ${replies.map { it.type }} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     }
-                    replies.forEach { sendRetrying(it) }
+                    replies.forEach { if (!sendRetrying(it)) handler.onUndelivered(it) }
                 }
             }
         }
@@ -92,8 +97,16 @@ class AsaHomeHostService : Service() {
     var adopted = 0
         private set
 
-    /** Work tied to this service's lifetime (cancelled in [onDestroy]). */
-    fun launchOnHost(block: suspend () -> Unit) = scope.launch { block() }
+    /** Work tied to this service's lifetime: runs on [serviceScope], cancelled in [onDestroy]. */
+    fun launchOnHost(block: suspend () -> Unit): Job {
+        val job = serviceScope.launch { block() }
+        liveHostJobs.incrementAndGet()
+        job.invokeOnCompletion { liveHostJobs.decrementAndGet() }
+        return job
+    }
+
+    /** Round G TECH 1 (tests): this service's live launchOnHost jobs. */
+    val hostJobs: Int get() = serviceScope.coroutineContext[Job]?.children?.count { it.isActive } ?: 0
 
     private fun send(envelope: BridgeEnvelope): Boolean {
         val outcome = HostSend.send(engine, envelope) { Log.w(TAG, it) }
@@ -104,8 +117,9 @@ class AsaHomeHostService : Service() {
     }
 
     override fun onDestroy() {
-        // Round F TECH 2: no scope.cancel(): queued engine messages (ops sent just before EXIT) still
-        // finish on the app scope.
+        // Round F TECH 2: the app scope is never cancelled: queued engine messages (ops sent just
+        // before EXIT) still finish there. Round G TECH 1: this service's own work (launchOnHost) is.
+        serviceScope.cancel()
         engine = null
         super.onDestroy()
     }
@@ -119,5 +133,8 @@ class AsaHomeHostService : Service() {
 
         /** Round F TECH 2: process-wide scope for engine messages (outlives one service instance). */
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        /** Round G TECH 1: launchOnHost jobs still running across every service instance (leak check). */
+        val liveHostJobs = java.util.concurrent.atomic.AtomicInteger(0)
     }
 }

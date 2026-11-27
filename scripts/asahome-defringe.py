@@ -29,7 +29,30 @@ def defringe(im: Image.Image) -> Image.Image:
     return Image.fromarray(out, "RGBA")
 
 
+def check_versions(req_path: str) -> int:
+    """Round G TECH: exit 1 unless numpy / scipy / Pillow match the pinned requirements file."""
+    import PIL
+    import scipy
+    have = {"numpy": np.__version__, "scipy": scipy.__version__, "pillow": PIL.__version__}
+    bad = []
+    for line in open(req_path, encoding="utf-8"):
+        line = line.split("#", 1)[0].strip()
+        if "==" not in line:
+            continue
+        name, want = (x.strip() for x in line.split("==", 1))
+        got = have.get(name.lower())
+        if got != want:
+            bad.append(f"{name} {got} (pinned {want})")
+    if bad:
+        print("defringe: version mismatch: " + ", ".join(bad) + f"; pip install -r {req_path} (or ASAHOME_DEFRINGE_ANY_VERSION=1)", file=sys.stderr)
+        return 1
+    print("defringe: pinned versions ok " + " ".join(f"{k}={v}" for k, v in have.items()))
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["--check-versions"]:
+        return check_versions(argv[1])
     args = [x for x in argv if not x.startswith("--")]
     opts = {}
     i = 0
@@ -60,4 +83,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]) or 0)

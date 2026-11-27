@@ -1,0 +1,5 @@
+# Round G TECH: pinned deps for scripts/asahome-defringe.py (the PCK sha depends on them).
+#   python3 -m pip install -r scripts/asahome-defringe-requirements.txt
+numpy==2.5.5
+scipy==1.18.1
+Pillow==13.0.0

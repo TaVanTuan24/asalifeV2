@@ -26,8 +26,12 @@ if [ -f "$ASSETS/manifest.json" ]; then
   # only an explicit ASAHOME_DEFRINGE=0 skips it.
   if [ "${ASAHOME_DEFRINGE:-1}" = "1" ]; then
     if ! python3 -c "import numpy, scipy, PIL" 2>/dev/null; then
-      echo "defringe: python3 numpy + scipy + PIL are required (or set ASAHOME_DEFRINGE=0 on purpose)" >&2
+      echo "defringe: python3 numpy + scipy + PIL are required: pip install -r scripts/asahome-defringe-requirements.txt (or set ASAHOME_DEFRINGE=0 on purpose)" >&2
       exit 1
+    fi
+    # Round G TECH: the pinned versions (scripts/asahome-defringe-requirements.txt) or a loud stop.
+    if [ "${ASAHOME_DEFRINGE_ANY_VERSION:-0}" != "1" ]; then
+      python3 "$ROOT/scripts/asahome-defringe.py" --check-versions "$ROOT/scripts/asahome-defringe-requirements.txt" || exit 1
     fi
     for f in "$PROJECT"/assets/atlases/asahome_furniture_painted_[a-e].webp; do python3 "$ROOT/scripts/asahome-defringe.py" "$f"; done
     echo "defringe: painted a-e"

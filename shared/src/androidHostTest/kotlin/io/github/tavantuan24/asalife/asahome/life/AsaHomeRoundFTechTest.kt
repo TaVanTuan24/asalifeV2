@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -42,10 +43,12 @@ class AsaHomeRoundFTechTest {
         f.forEach { (k, v) -> put(k, v) }
     }
 
-    private suspend fun session(): Pair<AsaHomeFeature, AsaHomeHostSession> {
+    private suspend fun session(life: ((String) -> LifeState)? = null): Pair<AsaHomeFeature, AsaHomeHostSession> {
         val (db, uid) = fixture.seededDatabase()
         fixture.epochMillis = monday + 10 * hour
-        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = InMemoryAsaHomeLifeStore()) { uid }
+        // Round G TECH 5: a preloaded life (max keepsakes / stories) for the max-size scene.load.
+        val store = InMemoryAsaHomeLifeStore(life?.let { kotlinx.serialization.json.Json.encodeToString(LifeFile.serializer(), LifeFile(users = mapOf(uid to it(uid)))) })
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = store) { uid }
         feature.ensureReady()
         return feature to feature.hostSession()
     }
@@ -92,11 +95,27 @@ class AsaHomeRoundFTechTest {
 
     @Test
     fun sceneLoad_maxSizeFitsTheCap_overTheCapSplitsIntoSceneLife() = runBlocking<Unit> {
-        val (feature, s) = session()
-        val life = feature.dailyRewards!!.life!!
-        val uid = feature.dailyRewards!!.let { "" }
+        // Round G TECH 5: a full life: every keepsake (with variants), every story finished with both
+        // choices, every page and souvenir, plus max photos below. (No filler asserts.)
+        val (_, s) = session { _ ->
+            val d = "2026-11-2"
+            LifeState(
+                keepsakes = AsaHomeLifeContent.KEEPSAKES.associate { it.id to "2026-11-20" },
+                shelf = AsaHomeLifeContent.KEEPSAKES.take(AsaHomeLifeContent.SHELF_SLOTS).map { it.id },
+                stories = AsaHomeLifeContent.STORIES.associate { it.id to LifeStory(read = AsaHomeLifeContent.QUEST_CHAPTERS, rewarded = true, doneDate = "${d}0", cycle = 2) },
+                storyChoice = AsaHomeLifeContent.STORIES.associate { it.id to 1 } + AsaHomeLifeRoundG.CHOICES2.keys.associate { AsaHomeLifeRoundG.choice2Key(it) to 1 },
+                storyFinished = AsaHomeLifeContent.STORIES.associate { it.id to "${d}0" },
+                pages = (AsaHomeLifeExtras.SECRET_PAGES.map { it.id } + AsaHomeLifeRoundG.EVENT_PAGES.values.map { it.id }).associateWith { "${d}1" },
+                souvenirs = AsaHomeLifeExtras.GUESTS.flatMap { g -> g.souvenirs.map { LifeSouvenir(g.kind, it.id, "${d}2") } },
+                goals = AsaHomeLifeContent.GOALS.associate { it.id to "${d}3" },
+                guests = AsaHomeLifeRoundG.SIX_KINDS.associateWith { "${d}4" },
+                guestVisits = AsaHomeLifeRoundG.SIX_KINDS.associateWith { 30 },
+            )
+        }
         s.onEngineMessage("engine.ready", "r1", JsonObject(emptyMap()))
-        // a full life: max photos, every keepsake, stories read
+        val held = s.lastLifeSent!!
+        assertEquals(AsaHomeLifeContent.KEEPSAKES.size, held["keepsakes"]!!.jsonArray.count { it.jsonObject["date"] != null }, "every keepsake owned")
+        assertEquals(AsaHomeLifeContent.STORIES.size, held["quest"]!!.jsonObject["finished"]!!.jsonArray.size, "every story finished")
         for (i in 0 until AsaHomeLife.MAX_PHOTOS) {
             s.onEngineMessage("event.ui", "p$i", ui("LOCAL_SET", "section" to "photos", "key" to "ph$i", "value" to "2026-11-30|window_${"x".repeat(40)}"))
         }
@@ -112,7 +131,6 @@ class AsaHomeRoundFTechTest {
         assertEquals(load.payload["life"], parts[1].payload["life"])
         assertNotNull(parts[1].payload["lifeRev"])
         assertEquals(1, s.splits)
-        assertTrue(uid.isEmpty() && life.toString().isNotEmpty())
     }
 
     @Test

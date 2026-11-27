@@ -158,10 +158,14 @@ internal object AsaHomeEngineEntry {
                 runCatching { schedule.run(feature.userId()) }
                     .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "outfit watch stopped", it) }
             }
-            AsaHomeHostHandler { envelope ->
-                session.onEngineMessage(envelope.type, envelope.id, envelope.payload).map { message ->
-                    BridgeEnvelope(UUID.randomUUID().toString(), message.type, message.payload, message.replyTo)
-                }
+            object : AsaHomeHostHandler {
+                override suspend fun onEngineMessage(envelope: BridgeEnvelope): List<BridgeEnvelope> =
+                    session.onEngineMessage(envelope.type, envelope.id, envelope.payload).map { message ->
+                        BridgeEnvelope(UUID.randomUUID().toString(), message.type, message.payload, message.replyTo)
+                    }
+
+                // Round G TECH 4: a life message that never reached the engine: the next one is full.
+                override fun onUndelivered(envelope: BridgeEnvelope) = session.onUndelivered(envelope.type)
             }
         }
     }

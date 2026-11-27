@@ -105,7 +105,8 @@ object AsaHomeLifeRoundE {
         "bird|25" to listOf("Bạn chim làm tổ gần vườn mình rồi.", "Sáng nào cũng có tiếng hót đánh thức Asa.", "Mình có một chiếc đồng hồ báo thức dễ thương nhất."),
     )
 
-    fun milestoneStory(kind: String, milestone: Int): List<String> = MILESTONE_STORIES["$kind|$milestone"].orEmpty()
+    fun milestoneStory(kind: String, milestone: Int): List<String> =
+        (MILESTONE_STORIES["$kind|$milestone"] ?: AsaHomeLifeRoundG.MILESTONE_STORIES["$kind|$milestone"]).orEmpty()
 
     /** Review round E: a guest name the player typed. Letters, digits, spaces; at most 16 chars. */
     fun cleanName(raw: String): String =

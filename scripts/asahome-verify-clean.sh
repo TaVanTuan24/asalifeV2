@@ -6,10 +6,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
 REF="${1:-HEAD}"
+# ASAHOME_SKIP_PCK=1 skips the two exports (e.g. only the Kotlin repeat run).
 # Round F (tech 5): two exports from two clean trees must give the same sha (deterministic), and
 # with --compare the tree's committed PCK must match it too.
 COMPARE="${ASAHOME_COMPARE:-1}"
 shas=()
+if [ "${ASAHOME_SKIP_PCK:-0}" != "1" ]; then
 for run in 1 2; do
   TMP="$(mktemp -d)"
   git -C "$ROOT" archive "$REF" asahome scripts | tar -x -C "$TMP"
@@ -31,4 +33,15 @@ TREE="$ROOT/asahome-godot/src/main/assets/asahome/asahome.pck"
 if [ "$COMPARE" = "1" ] && [ -f "$TREE" ]; then
   t="$(git -C "$ROOT" show "$REF:asahome-godot/src/main/assets/asahome/asahome.pck" 2>/dev/null | sha256sum | cut -d' ' -f1)"
   if [ "$t" = "${shas[0]}" ]; then echo "committed PCK at $REF matches the clean export"; else echo "committed PCK at $REF differs ($t)"; exit 2; fi
+fi
+fi   # ASAHOME_SKIP_PCK
+# Round G TECH 5: ASAHOME_KT_REPEAT=N reruns the Kotlin AsaHome suite N times (flake hunt; every run
+# must pass). Needs JAVA_HOME; offline like the rest of the build.
+REPEAT="${ASAHOME_KT_REPEAT:-0}"
+if [ "$REPEAT" -gt 0 ]; then
+  for i in $(seq 1 "$REPEAT"); do
+    echo "kotlin AsaHome suite run $i/$REPEAT"
+    (cd "$ROOT" && ./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*' --tests '*AsaHome*') || { echo "kotlin suite FAILED on run $i/$REPEAT"; exit 3; }
+  done
+  echo "kotlin suite: $REPEAT/$REPEAT runs passed"
 fi

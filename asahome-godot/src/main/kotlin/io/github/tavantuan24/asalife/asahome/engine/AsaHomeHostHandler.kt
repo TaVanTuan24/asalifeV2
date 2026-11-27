@@ -7,4 +7,7 @@ package io.github.tavantuan24.asalife.asahome.engine
  */
 fun interface AsaHomeHostHandler {
     suspend fun onEngineMessage(envelope: BridgeEnvelope): List<BridgeEnvelope>
+
+    /** Round G TECH 4: a reply that was not SENT (dead engine or retries spent). Default: ignore. */
+    fun onUndelivered(envelope: BridgeEnvelope) {}
 }

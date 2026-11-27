@@ -93,13 +93,16 @@ class AsaHomeLifeTest {
         val before = e.balance()
         val r = e.life.care(e.userId, "tea")
         assertEquals(setOf("tea"), r.justTasks)
-        assertEquals(10L, r.coins)
-        assertEquals(before + 10L, e.balance())
+        // Review round G (tech 5): the profile id is random, so the day's wish may also be the tea
+        // wish and pay on top; the task part is always exactly 10 (was flaky: got 20).
+        val wishCoins = r.wish?.let { id -> (AsaHomeLifeExtras.WISHES + AsaHomeLifeRoundF.ALL_EVENTS.map { it.wish }).first { it.id == id }.reward } ?: 0L
+        assertEquals(10L, r.coins - wishCoins)
+        assertEquals(before + 10L + wishCoins, e.balance())
         fixture.epochMillis += 3 * hour
         val r2 = e.life.care(e.userId, "tea")
         assertTrue(r2.accepted)
         assertTrue(r2.justTasks.isEmpty())
-        assertEquals(before + 10L, e.balance(), "the same task never pays twice")
+        assertEquals(before + 10L + wishCoins, e.balance(), "the same task never pays twice")
         val p = e.feature.dailyRewards!!.snapshot(e.userId)
         assertEquals(3, p.tasks.size)
         assertTrue(p.tasks.single { it.id == "tea" }.done)
@@ -156,7 +159,7 @@ class AsaHomeLifeTest {
         assertEquals("p1.png", snap["photos"]!!.jsonArray.single().jsonObject["id"]!!.jsonPrimitive.content)
         assertTrue(snap["shelf"]!!.jsonArray.any { it.jsonPrimitive.content == "cat_bell" }, "new keepsakes go on the shelf")
         assertEquals(AsaHomeLifeContent.KEEPSAKES.size, snap["keepsakes"]!!.jsonArray.size)
-        assertEquals(15, snap["goals"]!!.jsonArray.size)
+        assertEquals(AsaHomeLifeContent.GOALS.size, snap["goals"]!!.jsonArray.size)
         assertTrue(snap["memory"]!!.jsonArray.isNotEmpty())
     }
 

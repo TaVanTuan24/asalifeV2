@@ -13,6 +13,8 @@ import org.godotengine.godot.plugin.UsedByGodot
 class AsaHomeBridgePlugin(
     godot: Godot,
     private val onEngineMessage: (String) -> Unit,
+    /** Round G TECH: messages still waiting to reach the host (link outbox + permission gate). */
+    private val pendingCount: () -> Int = { 0 },
 ) : GodotPlugin(godot) {
     override fun getPluginName(): String = NAME
 
@@ -22,6 +24,10 @@ class AsaHomeBridgePlugin(
     fun sendToHost(json: String) {
         onEngineMessage(json)
     }
+
+    /** Round G TECH: the engine's exit waits (up to ~3 s) until nothing is left to send. */
+    @UsedByGodot
+    fun outboxSize(): Int = pendingCount()
 
     fun postToEngine(json: String) {
         emitSignal(HOST_MESSAGE.name, json)

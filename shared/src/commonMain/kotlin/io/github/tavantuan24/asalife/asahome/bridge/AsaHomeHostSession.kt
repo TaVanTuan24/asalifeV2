@@ -199,7 +199,15 @@ class AsaHomeHostSession(
             // The engine says whether it has one ("hello"); without the flag, whether this session sent one.
             val flag = payload["hello"]?.toString()?.trim('"')
             val needHello = if (flag != null) flag == "false" else !helloSent
-            (if (needHello) listOf(hello()) else emptyList()) + sceneLoads()
+            // Round G TECH 3: a life revision mismatch asks for the life only: scene.life (a full
+            // life, new base), never a scene.load + room rebuild. Real resyncs keep scene.load.
+            if (payload["lifeOnly"]?.toString()?.trim('"') == "true" && !needHello) {
+                lifeOnlyResyncs++
+                lifeJson()?.let { j -> val (l, rev) = lifeFull(j); listOf(HostMessage("scene.life", buildJsonObject { put("life", l); put("lifeRev", rev) }, id)) }
+                    ?: emptyList()
+            } else {
+                (if (needHello) listOf(hello()) else emptyList()) + sceneLoads()
+            }
         }
         "event.ui" -> when (val action = payload.str("action")) {
             // Round F TECH 2: the host answers EXIT after everything queued before it was handled
@@ -384,6 +392,23 @@ class AsaHomeHostSession(
     private var lastLife: JsonObject? = null
     /** The full life the engine holds after the last scene.load / life.update (tests, tools). */
     val lastLifeSent: JsonObject? get() = lastLife
+    /** Round G TECH 3: life-only resyncs answered with scene.life. */
+    var lifeOnlyResyncs = 0
+        private set
+    /** Round G TECH 4: life messages the service could not deliver. */
+    var lifeUndelivered = 0
+        private set
+
+    /**
+     * Round G TECH 4: a message the service could not deliver (not SENT). For a life carrier the
+     * engine's base is unknown now, so forget it: the next life.update is full (with a new lifeRev).
+     */
+    fun onUndelivered(type: String) {
+        if (type in LIFE_CARRIERS) {
+            lifeUndelivered++
+            lastLife = null
+        }
+    }
 
     /** A full life (scene.load / scene.life): resets the base. */
     private fun lifeFull(snapshot: JsonObject): Pair<JsonObject, Long> {
@@ -672,6 +697,8 @@ class AsaHomeHostSession(
     companion object {
         /** Wave 2: engine moments accepted by `LIFE_EVENT` (care, story, photo, guests have their own actions). */
         val LIFE_EVENTS = setOf("water", "notice", "treat")   // round F: "notice" = a guest trace tapped or Asa's note read
+        /** Round G TECH 4: host messages that carry a life (full or delta). */
+        val LIFE_CARRIERS = setOf("life.update", "scene.load", "scene.life")
         const val PROTOCOL_VERSION = 1
         /** Round F TECH 3: the one wire cap (chars) shared with the engine side (BridgeEnvelope.MAX_WIRE_CHARS). */
         const val MAX_WIRE_CHARS = 256 * 1024
