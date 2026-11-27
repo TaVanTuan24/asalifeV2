@@ -750,6 +750,7 @@ func play_level(kind: String) -> int:
 
 var play_prop: GuestPlayProp = null
 var play_waits := 0                  # tests: plays that waited for the guest's strip
+var play_sync_loads := 0             # review round L: plays whose strip had to load synchronously
 var _play_wait_t := 0.0
 const PLAY_TEX_WAIT_S := 1.5
 func _start_world_play(g) -> void:
@@ -796,6 +797,12 @@ func _tick_play_hold(delta: float) -> void:
 	_play_wait_t += delta
 	var g = main.room_guests
 	var gs = g.get("gs") if g != null else null
+	if gs != null and not gs.loaded_kind(str(g.kind)) and (_play_wait_t >= PLAY_TEX_WAIT_S or gs.deferred.has(str(g.kind))):
+		# review round L UX P1-1: never play with an invisible guest. A load still in flight after the
+		# wait, or one deferred by the texture cap (another species holds it), loads right now.
+		gs.request(str(g.kind), true)
+		play_sync_loads += 1
+		g.queue_redraw()
 	if gs == null or gs.loaded_kind(str(g.kind)) or _play_wait_t >= PLAY_TEX_WAIT_S:
 		play.hold = false
 

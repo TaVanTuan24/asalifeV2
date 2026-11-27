@@ -21,6 +21,7 @@ var tag := ""
 var movie := false
 var nostretch := false
 var overlaps := 0
+var invisible := 0   # round L: shots where a playing guest could not be seen
 var host
 
 func _initialize() -> void:
@@ -278,14 +279,18 @@ func _run() -> void:
 			rf._guest_done = {}
 			await _frames(4)
 		if rf.play_with_guest():
-			for i in 90:
+			# round L: no forced hold release; the play waits for (or sync-loads) the guest's strip itself
+			for i in 150:
 				if not rf.play.hold:
 					break
 				await process_frame
-			rf.play.hold = false
 			rf.place_play()
 			rf.play.tick(rf.play.land_s - 0.05)
 			await _frames(6)
+			await _frames(2)
+			print("PLAYVIS %s visible=%s draw=%s sync=%d" % [k, g.sprite_visible(), g.last_draw, rf.play_sync_loads])
+			if not g.sprite_visible():
+				invisible += 1
 			await _s("play_%s" % k)
 			if rf.play_up() and is_instance_valid(rf.play):
 				rf.play._finish()
@@ -433,5 +438,5 @@ func _run() -> void:
 		f.store_string(JSON.stringify({"source": life_path.get_file(), "note": "the life each shot actually ran on (hl.life at the shot); _scene = weather / lighting / cpd / tag / view", "shots": all_shots}))
 		f.close()
 	print("LIFE_SHOTS ", shot_life.size())
-	print("R11_CAPTURE overlaps=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d" % [overlaps, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size()])
+	print("R11_CAPTURE overlaps=%d invisible=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d" % [overlaps, invisible, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size()])
 	quit(0)

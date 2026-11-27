@@ -792,12 +792,16 @@ func _draw_at() -> void:
 	draw_circle(Vector2.ZERO, 14.0 * SCALE, Color(0, 0, 0, 0.16))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _draw_sheet():
+		last_draw = "sheet"
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
+	last_draw = "code"
 	if kind == "cat":
 		_draw_cat()
 	elif kind == "rabbit":
 		_draw_rabbit()
+	else:
+		_draw_generic()   # review round L: every species has a code body until its strip lands
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## Round E: a frame from the guest's strip. Walking faces the way it moves (grid direction ->
@@ -911,6 +915,46 @@ func _draw_rabbit() -> void:
 	_oval(Vector2(9, -24 - hy), Vector2(1.0, 5), PINK, 0.2)
 	draw_circle(Vector2(11, -15 - hy), 1.1, INK)
 	draw_circle(Vector2(13.6, -13 - hy + nib), 0.9, PINK)
+
+## Review round L UX P1-1: a soft code-drawn body for species without one (puppy, bird, hamster,
+## squirrel) so a guest is never invisible while its strip loads (or the cap defers it).
+const GENERIC_FUR := {"puppy": Color(0.86, 0.68, 0.48), "bird": Color(0.55, 0.75, 0.95), "hamster": Color(0.95, 0.8, 0.6), "squirrel": Color(0.74, 0.48, 0.3)}
+func _draw_generic() -> void:
+	var p := pos
+	if walking():
+		p.y -= absf(sin(_anim * 7.0)) * 4.0
+	var fur: Color = GENERIC_FUR.get(kind, Color(0.8, 0.7, 0.6))
+	draw_set_transform(p, 0.0, Vector2(_face, 1.0) * SCALE)
+	var small := kind == "bird" or kind == "hamster"
+	var b := 0.7 if small else 1.0
+	_oval(Vector2(0, -8 * b), Vector2(11, 8) * b, fur.darkened(0.25))
+	_oval(Vector2(0, -8 * b), Vector2(10, 7) * b, fur)
+	_oval(Vector2(8, -15 * b), Vector2(6.5, 6) * b, fur)
+	if kind == "bird":
+		draw_colored_polygon(PackedVector2Array([Vector2(13, -11) * b, Vector2(17, -10) * b, Vector2(13, -9) * b]), Color(0.98, 0.72, 0.3))
+	elif kind == "squirrel":
+		_oval(Vector2(-11, -16), Vector2(5, 10), fur.lightened(0.1), -0.4)
+	elif kind == "puppy":
+		_oval(Vector2(4, -20), Vector2(2.6, 4.5), fur.darkened(0.3), -0.3)
+	draw_circle(Vector2(10, -16) * b, 1.1, INK)
+
+## Review round L UX P1-1: what was drawn last ("sheet" / "code" / "" = nothing) and whether the
+## guest can be seen at all (tests: never invisible while its play gauge shows).
+var last_draw := ""
+func sprite_visible() -> bool:
+	if kind == "" or phase == "idle" or not is_visible_in_tree():
+		return false
+	var n: Node = self
+	while n is CanvasItem:
+		if (n as CanvasItem).modulate.a < 0.05 or (n as CanvasItem).self_modulate.a < 0.05:
+			return false
+		n = n.get_parent()
+	if last_draw == "sheet":
+		var sel: Dictionary = gs.strip_for(kind, sheet_anim(), guest_facing()) if gs != null else {}
+		if sel.is_empty():
+			sel = gs.strip_for(kind, "idle", "S") if gs != null else {}
+		return not sel.is_empty() and sel["strip"].get("tex") != null
+	return last_draw == "code"
 
 ## Review round J T5: drain this node's in-flight threaded strip loads on leaving the tree.
 func _exit_tree() -> void:

@@ -30,6 +30,8 @@ var moment_photos: Array = []
 var frog_taps := 0
 var _chip_t := 0.0
 var _work_status_t := 0.0
+var away_shown := ""     # review round L: "date|slots" of the away line already said
+var away_said := ""
 var _work_t := 0.0
 var _said_day := ""
 var _last_stage := -1
@@ -77,6 +79,14 @@ func on_life(l: Dictionary) -> void:
 		worked_slots["%s|%d" % [today, int(h)]] = true
 	_sync_frog()
 	sync_project_prop()
+	# review round L: Kotlin credited the slots that passed while the app was closed; Asa says so once
+	var away := int(project.get("awaySlots", 0))
+	var akey := "%s|%d" % [today, away]
+	if away > 0 and akey != away_shown:
+		away_shown = akey
+		away_said = str(project.get("awayLineEn" if english else "awayLine", ""))
+		if away_said != "":
+			_say_away.call_deferred()
 
 func lixi_open() -> bool:
 	return bool(tet.get("lixiOpen", false)) and _lixi_local < 0
@@ -399,6 +409,12 @@ func project_status() -> String:
 	if s == "":
 		return ""
 	return "%s · %d/%d" % [s, int(project.get("stage", 1)), int(project.get("stages", 5))]
+
+func _say_away() -> void:
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and ctl.asa != null and away_said != "":
+		ctl.speech.say(away_said, ctl.asa)
+	show_project_chip(5.0)
 
 func working_now() -> bool:
 	return _work_status_t > 0.0
