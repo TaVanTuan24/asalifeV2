@@ -749,4 +749,4 @@ Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed
 - [x] ART (approved 18:15): rain window v2, tea cup v2, guest floor props, sky clouds + cloud drift fix (P2) (`11ce05b0`; manifests still say PREVIEW_ONLY, approved by the reviewer)
 - [x] TECH fuzz through the real `home_life.gd`: loss + reorder + lost resync answers, 6 seeds converge (`9f63559f`, `test_r9`)
 - [ ] Bigger game items skipped: Tết chain, monthly project, story cycle 2, guest play out in the world (each needs content / art / design sign-off; the r9 ornament-hang capture is done)
-- [ ] Tests, clean PCK, r9 previews (3 scales + native mp4, night / dusk, clean xmas / rain / ornament hang)
+- [x] Tests (engine 2619/0, r9 115/0, Kotlin asahome 226/0, Android 68/0), clean deterministic PCK 14 954 888 bytes sha256 `65bb1ded…5b21`, r9 previews in `/workspace/asahome-int-preview/r9/` at 1.65 / 1.83 / native + `r9_moments_2400x1080_native.mp4` (night / dusk, clean xmas / rain / ornament hang, rain window v2, tea v2, recap badge, goal pick)
