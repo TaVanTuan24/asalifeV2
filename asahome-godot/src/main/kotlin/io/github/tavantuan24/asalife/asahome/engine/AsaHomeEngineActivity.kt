@@ -140,9 +140,29 @@ class AsaHomeEngineActivity : GodotActivity() {
         return setOf(created)
     }
 
+    /** Review r4: one message waits for a runtime permission answer, then goes to the host. */
+    private var heldForPermission: String? = null
+
     private fun deliver(json: String) {
         if (tracing) traceType("engine", json)
+        val perm = EnginePermissions.needed(json, android.os.Build.VERSION.SDK_INT)
+        if (perm != null && heldForPermission == null &&
+            checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            heldForPermission = json
+            val asked = runCatching { requestPermissions(arrayOf(perm), EnginePermissions.REQUEST) }.isSuccess
+            if (asked) return
+            heldForPermission = null
+        }
         link.deliver(json)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != EnginePermissions.REQUEST) return
+        // Granted or not, the host decides (invites stay off without permission; save says why).
+        heldForPermission?.let(link::deliver)
+        heldForPermission = null
     }
 
     /**

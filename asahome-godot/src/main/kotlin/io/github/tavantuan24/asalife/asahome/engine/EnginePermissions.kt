@@ -1,0 +1,32 @@
+package io.github.tavantuan24.asalife.asahome.engine
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Review r4: runtime permissions the room needs before the host can act. The engine activity is the
+ * only foreground activity while the room is open, so it asks, then forwards the held message.
+ *  - invites turned on, Android 13+: POST_NOTIFICATIONS
+ *  - "Lưu vào máy", Android 8-9: WRITE_EXTERNAL_STORAGE (MediaStore needs nothing on 10+)
+ */
+internal object EnginePermissions {
+    const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+    const val WRITE_EXTERNAL_STORAGE = "android.permission.WRITE_EXTERNAL_STORAGE"
+    const val REQUEST = 8_310
+
+    fun needed(json: String, sdk: Int): String? {
+        if ("event.ui" !in json) return null
+        val o = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+        if (o["type"]?.jsonPrimitive?.contentOrNull != "event.ui") return null
+        val p = o["payload"] as? JsonObject ?: return null
+        return when (p["action"]?.jsonPrimitive?.contentOrNull) {
+            "INVITES_SET" -> POST_NOTIFICATIONS.takeIf { sdk >= 33 && p["on"]?.jsonPrimitive?.booleanOrNull == true }
+            "PHOTO_SAVE" -> WRITE_EXTERNAL_STORAGE.takeIf { sdk in 26..28 }
+            else -> null
+        }
+    }
+}

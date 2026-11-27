@@ -353,6 +353,34 @@ func run(t) -> void:
 	var perf: Dictionary = main.perf_snapshot()
 	t.check(perf.has("texMemMb") and perf.has("strips"), "perf: event.perf logs texture memory and loaded strips")
 
+	# ------------------------------------------------ TECH 5: photo PNG off the main thread, index trim
+	var pm: RoomPhotoMode = main.photo_mode
+	DirAccess.make_dir_recursive_absolute(pm.photo_dir)
+	var shot_img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	shot_img.fill(Color(0.9, 0.6, 0.4))
+	var png_path: String = pm.photo_dir + "asahome_r4_async.png"
+	var saved: bool = await pm.save_png_async(shot_img, png_path)
+	t.check(saved and FileAccess.file_exists(png_path) and not pm.encoding, "photo: the PNG is encoded on the WorkerThreadPool and lands on disk")
+	var back_img := Image.load_from_file(ProjectSettings.globalize_path(png_path))
+	t.check(back_img != null and back_img.get_width() == 64, "photo: the async PNG reads back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(png_path))
+	for pi in RoomPhotoMode.KEEP + 2:
+		var pf := FileAccess.open(pm.photo_dir + "asahome_r4_%03d.png" % pi, FileAccess.WRITE)
+		pf.store_string("x")
+		pf.close()
+	t.check(pm.prune() == 2, "photo: prune says how many files it removed")
+	pm.sync_index()
+	var keep := _last(main, "LOCAL_SET")
+	var kept := str(keep.get("value", "")).split(",")
+	t.check(str(keep.get("section", "")) == "photos_keep" and kept.size() == RoomPhotoMode.KEEP and not kept.has("asahome_r4_000.png") and kept.has("asahome_r4_%03d.png" % (RoomPhotoMode.KEEP + 1)),
+		"photo index: Kotlin is told exactly which files are still on disk")
+	for pf2 in pm.photos():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(pm.photo_dir + pf2))
+	var inv0 := _count(main, "INVITES_SET")
+	hl.set_invites(true)
+	t.check(_count(main, "INVITES_SET") == inv0 + 1, "invites: the engine sends INVITES_SET; the activity asks for the permission (no second prompt from the engine)")
+	hl.pending_ops.clear()
+
 	main.queue_free()
 	await t.process_frame
 

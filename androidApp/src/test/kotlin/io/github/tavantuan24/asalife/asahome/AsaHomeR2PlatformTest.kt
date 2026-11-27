@@ -136,7 +136,7 @@ class AsaHomeR2PlatformTest {
         assertEquals(31 * 60_000L, AsaHomeWidgetProvider.millisToMidnight(at2330, bkk))
         val at0000 = java.time.ZonedDateTime.of(2026, 11, 28, 0, 0, 30, 0, bkk).toInstant().toEpochMilli()
         assertTrue(AsaHomeWidgetProvider.millisToMidnight(at0000, bkk) > 23 * 3_600_000L)
-        AsaHomeWidgetProvider.scheduleMidnight(app, at2330)
+        assertEquals(31 * 60_000L, AsaHomeWidgetProvider.scheduleMidnight(app, source = at2330 to kotlinx.datetime.TimeZone.of("Asia/Bangkok")))
         val info = WorkManager.getInstance(app).getWorkInfosForUniqueWork(AsaHomeWidgetProvider.MIDNIGHT_WORK).get().single()
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         val mw = TestListenableWorkerBuilder<AsaHomeWidgetMidnightWorker>(app).build()

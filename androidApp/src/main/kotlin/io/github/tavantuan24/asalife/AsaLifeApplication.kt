@@ -63,6 +63,8 @@ open class AsaLifeApplication : Application() {
         // open Room, schedule alarms or start WorkManager; only the main process owns app data.
         if (!isMainProcess()) return
         io.github.tavantuan24.asalife.asahome.AsaHomeEngineEntry.install(this)
+        // Review r4: the AsaHome widget redraws on unlock.
+        io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.watchUnlock(this)
         installWorkManager()
         if (!deviceUserUnlocked()) return
         Handler(Looper.getMainLooper()).post { startUnlockedWork() }

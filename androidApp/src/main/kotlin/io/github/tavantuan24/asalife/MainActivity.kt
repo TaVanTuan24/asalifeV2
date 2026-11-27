@@ -118,6 +118,8 @@ class MainActivity : ComponentActivity() {
                 io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.resync(this@MainActivity, on)
             }
         }
+        // Review r4: app open redraws the widget (a no-op when none is placed).
+        runCatching { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(this) }
         if (timeChanges == null) {
             timeChanges = AndroidTimeChanges(this) {
                 app.appContainer.notifyTimeChanged()

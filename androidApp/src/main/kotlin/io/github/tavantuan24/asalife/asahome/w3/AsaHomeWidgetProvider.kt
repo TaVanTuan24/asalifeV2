@@ -31,6 +31,16 @@ class AsaHomeWidgetProvider : AppWidgetProvider() {
         runCatching { androidx.work.WorkManager.getInstance(context).cancelUniqueWork(MIDNIGHT_WORK) }
     }
 
+    /** Review r4: the clock or the zone changed: re-aim the midnight job and redraw now. */
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action in CLOCK_ACTIONS) {
+            scheduleMidnight(context)
+            refresh(context)
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
         scope.launch {
@@ -72,6 +82,29 @@ class AsaHomeWidgetProvider : AppWidgetProvider() {
         private fun markDrawn(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("drawn", true).apply()
 
         const val MIDNIGHT_WORK = "asahome_widget_midnight"
+        val CLOCK_ACTIONS = setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
+
+        /**
+         * Review r4: unlock (USER_PRESENT cannot be a manifest receiver on 8+), registered once in the
+         * main process. App open refreshes from MainActivity.onStart.
+         */
+        @Volatile private var unlockWatch: android.content.BroadcastReceiver? = null
+        fun watchUnlock(context: Context): Boolean {
+            if (unlockWatch != null) return false
+            val app = context.applicationContext
+            val r = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (i.action == Intent.ACTION_USER_PRESENT) refresh(app)
+                }
+            }
+            unlockWatch = r
+            runCatching {
+                androidx.core.content.ContextCompat.registerReceiver(
+                    app, r, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+            }
+            return true
+        }
 
         /** Millis until the next local midnight (+1 min so the date has surely changed). */
         fun millisToMidnight(nowMs: Long, zone: java.time.ZoneId): Long {
@@ -81,17 +114,19 @@ class AsaHomeWidgetProvider : AppWidgetProvider() {
         }
 
         /** r2: one-shot WorkManager job at local midnight; the job redraws and schedules the next. */
+        /** Review r4: aimed with the app's time source (debug clock and zone), not the system clock. */
         fun scheduleMidnight(
             context: Context,
-            nowMs: Long = System.currentTimeMillis(),
             policy: androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.REPLACE,
-        ) {
-            val wm = runCatching { androidx.work.WorkManager.getInstance(context) }.getOrNull() ?: return
-            val delay = millisToMidnight(nowMs, java.time.ZoneId.systemDefault())
+            source: Pair<Long, kotlinx.datetime.TimeZone> = AsaHomeInviteWorker.timeSource(context),
+        ): Long? {
+            val wm = runCatching { androidx.work.WorkManager.getInstance(context) }.getOrNull() ?: return null
+            val delay = millisToMidnight(source.first, java.time.ZoneId.of(source.second.id))
             val req = androidx.work.OneTimeWorkRequestBuilder<AsaHomeWidgetMidnightWorker>()
                 .setInitialDelay(delay, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
             wm.enqueueUniqueWork(MIDNIGHT_WORK, policy, req)
+            return delay
         }
 
         fun statusText(glance: LifeGlance?, coins: Long?): String {

@@ -131,4 +131,36 @@ class AsaHomeReviewR4TechTest {
         assertTrue(i2.life()["flags"]!!.jsonObject["invites"]!!.jsonPrimitive.boolean)
         assertEquals(months1, h.feature.dailyRewards!!.life!!.snapshot(h.userId)["memory"]!!.jsonArray.toString(), "month counters unchanged by the resends")
     }
+    // ---------------------------------------------------------------- TECH 5
+
+    @Test
+    fun invites_nextAttempt_aimsAtTheNextAllowedWindow() {
+        val bkk = kotlinx.datetime.TimeZone.of("Asia/Bangkok")
+        val ten = at2(27, 10)
+        assertEquals(ten + AsaHomeInvites.MIN_RETRY_MS, AsaHomeInvites.nextAttemptMs(ten, bkk, 0, 0, false), "free now: soon, never a tight loop")
+        assertEquals(ten + AsaHomeInvites.MIN_GAP_MS, AsaHomeInvites.nextAttemptMs(ten, bkk, 1, ten, false), "5 h after the last one")
+        assertEquals(at2(28, 8), AsaHomeInvites.nextAttemptMs(at2(27, 19), bkk, 1, at2(27, 19), false), "gap ends in quiet hours: next morning 08:00")
+        assertEquals(at2(28, 8), AsaHomeInvites.nextAttemptMs(ten, bkk, 2, at2(27, 9), false), "2 sent today: tomorrow morning")
+        assertEquals(at2(28, 8), AsaHomeInvites.nextAttemptMs(ten, bkk, 0, 0, true), "already visited: tomorrow morning")
+        assertEquals(at2(28, 8), AsaHomeInvites.nextAttemptMs(at2(27, 23), bkk, 0, 0, false), "22:00+ : tomorrow 08:00")
+        assertEquals(at2(28, 8), AsaHomeInvites.nextAttemptMs(at2(28, 2), bkk, 0, 0, false), "before 08:00: this morning 08:00")
+    }
+
+    private fun at2(d: Int, h: Int): Long =
+        java.time.ZonedDateTime.of(2026, 11, d, h, 0, 0, 0, java.time.ZoneId.of("Asia/Bangkok")).toInstant().toEpochMilli()
+
+    @Test
+    fun photoIndex_followsTheFilesOnDisk_countersStay() = runBlocking<Unit> {
+        fixture.epochMillis = monday + 10 * hour
+        val h = start()
+        val life = h.feature.dailyRewards!!.life!!
+        for (i in 1..4) life.localSet(h.userId, "photos", "p$i.png", "2026-11-30|")
+        val month = life.snapshot(h.userId)["memory"]!!.jsonArray.toString()
+        val r = life.localSet(h.userId, "photos_keep", "", "p3.png,p4.png")
+        assertTrue(r.accepted)
+        val ids = life.snapshot(h.userId)["photos"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertEquals(listOf("p3.png", "p4.png"), ids, "deleted files leave the index")
+        assertEquals(month, life.snapshot(h.userId)["memory"]!!.jsonArray.toString(), "month photo counts are history, not trimmed")
+    }
 }
+

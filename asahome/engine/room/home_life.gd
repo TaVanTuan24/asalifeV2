@@ -241,11 +241,10 @@ func _set_flag_local(key: String, on: bool) -> void:
 	f[key] = on
 	life["flags"] = f
 
-## Wave 3: visit invites (Kotlin schedules or cancels the worker). Asks Android for the
-## notification permission first when turning on.
+## Wave 3: visit invites (Kotlin schedules or cancels the worker). Review r4: the engine activity
+## holds this message, asks Android 13+ for POST_NOTIFICATIONS and forwards it after the answer,
+## so the host sees the real permission (the engine no longer asks on its own: one prompt).
 func set_invites(on: bool) -> void:
-	if on and OS.get_name() == "Android":
-		OS.request_permission("android.permission.POST_NOTIFICATIONS")
 	_set_flag_local("invites", on)
 	_send("INVITES_SET", {"on": on})
 

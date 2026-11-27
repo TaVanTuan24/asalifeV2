@@ -638,6 +638,12 @@ class AsaHomeLife(
                     event = "photo"
                 }
             }
+            // Review r4: the engine keeps the newest photos on disk; the index follows the files
+            // actually there (value = file names, comma separated). Counters and keepsakes stay.
+            "photos_keep" -> {
+                val keep = value.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                s = s.copy(photos = s.photos.filter { it.id in keep })
+            }
             else -> return@locked LifeResult(accepted = false, reason = "unknown_section")
         }
         val before = state(userId).keepsakes.keys

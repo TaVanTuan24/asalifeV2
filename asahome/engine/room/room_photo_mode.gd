@@ -305,11 +305,32 @@ func shoot() -> String:
 	var ok := false
 	if img != null and not img.is_empty():
 		DirAccess.make_dir_recursive_absolute(photo_dir)
-		ok = img.save_png(path) == OK
+		ok = await save_png_async(img, path)
 	_after_shot(ok)
 	if ok:
 		_show_shot_card(img)
 	return path if ok else ""
+
+## Review r4: PNG encoding (tens of ms for a 2400x1080 frame) runs on the WorkerThreadPool, the
+## frame keeps drawing. Only the grab above needs the main thread.
+var encoding := false
+func save_png_async(img: Image, path: String) -> bool:
+	var res := [ERR_BUSY]
+	encoding = true
+	var task := WorkerThreadPool.add_task(func() -> void: res[0] = img.save_png(path), false, "asahome_photo_png")
+	while not WorkerThreadPool.is_task_completed(task):
+		if is_inside_tree():
+			await get_tree().process_frame
+		else:
+			break
+	WorkerThreadPool.wait_for_task_completion(task)
+	encoding = false
+	return int(res[0]) == OK
+
+## Review r4: the Kotlin photo index follows the files kept on disk (newest KEEP).
+func sync_index() -> void:
+	if main != null and main.get("home_life") != null:
+		main.home_life.set_local("photos_keep", "", ",".join(PackedStringArray(photos())))
 
 func _after_shot(ok: bool) -> void:
 	_flash_t = 0.0 if main != null and main.reduced_motion else 0.35
@@ -318,7 +339,7 @@ func _after_shot(ok: bool) -> void:
 	btn_save.visible = ok
 	btn_share.visible = ok
 	if ok:
-		prune()
+		var trimmed := prune()
 		# wave 2: the photo index lives in Kotlin (task "photo", keepsakes, memory book)
 		if main != null and main.get("home_life") != null:
 			var g = main.room_guests
@@ -326,6 +347,8 @@ func _after_shot(ok: bool) -> void:
 			if who == "" and near_window():
 				who = "window"
 			main.home_life.set_local("photos", last_path.get_file(), "%s|%s" % [HomeClock.date_string(), who])
+			if trimmed > 0:
+				sync_index()
 	toast.text = _t()["saved"]
 	toast.visible = true
 	_toast_t = 2.2
@@ -357,10 +380,12 @@ func photos() -> Array:
 	out.sort()
 	return out
 
-func prune() -> void:
+func prune() -> int:
 	var all := photos()
-	for i in maxi(0, all.size() - KEEP):
+	var n := maxi(0, all.size() - KEEP)
+	for i in n:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(photo_dir + str(all[i])))
+	return n
 
 func _process(delta: float) -> void:
 	if _flash_t > 0.0:
