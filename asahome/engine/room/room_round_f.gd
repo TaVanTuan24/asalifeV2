@@ -856,6 +856,7 @@ func face_guest() -> String:
 
 var play_near := false   # tests: placed right beside the guest (not moved by the HUD)
 var play_side := ""   # tests: "guest" (the guest's side of Asa) / "other"
+var play_over_prop := false   # tests: placed in the second pass (over the prop Asa uses)
 func place_play() -> void:
 	if not play_up():
 		return
@@ -878,19 +879,35 @@ func place_play() -> void:
 		var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
 		var asa_r: Rect2 = fr[0] if not fr.is_empty() else Rect2()
 		var hy: float = main.room_guests.head_point().y
-		# the guest's side, the other side, then just above the guest's head
-		var cands := [Vector2(gx + half + gap if away > 0.0 else gx - half - gap - sz.x, y),
-			Vector2(gx - half - gap - sz.x if away > 0.0 else gx + half + gap, y),
-			Vector2(clampf(gx - sz.x * 0.5, ScreenLayout.dp(8), vs.x - sz.x - ScreenLayout.dp(8)), hy - sz.y - gap)]
+		# the guest's side, the other side (each level with the guest, then raised, then lowered:
+		# round L UX P2 5, a guest by the wall or near Asa still gets its gauge beside it), then
+		# just above the guest's head
+		var gside := gx + half + gap if away > 0.0 else gx - half - gap - sz.x
+		var oside := gx - half - gap - sz.x if away > 0.0 else gx + half + gap
+		var lo := ScreenLayout.dp(8)
+		var hi := vs.y - sz.y - ScreenLayout.dp(8)
+		var y_up := clampf(gr.position.y - sz.y * 0.35, lo, hi)
+		var y_dn := clampf(gr.end.y - sz.y * 0.65, lo, hi)
+		var cands := [Vector2(gside, y), Vector2(oside, y), Vector2(gside, y_up), Vector2(gside, y_dn),
+			Vector2(oside, y_up), Vector2(oside, y_dn),
+			Vector2(clampf(gx - sz.x * 0.5, lo, vs.x - sz.x - lo), minf(hy, main.room_guests.body_rect().position.y) - sz.y - gap)]
 		want = cands[0]
 		var view := Rect2(Vector2.ZERO, vs).grow(-ScreenLayout.dp(8))
 		var occ: Array = main.room_hud.occupied_rects(false) if main.room_hud != null else []
 		var found := false
+		# round L UX P2 5: the prop Asa uses is a preference (like the guest bar, round K wrap-up):
+		# a second pass may cover it, never Asa, the guest or the treats
+		var all_c: Array = []
 		for c in cands:
+			all_c.append([c, true])
+		for c in cands:
+			all_c.append([c, false])
+		for cc in all_c:
+			var c: Vector2 = cc[0]
 			var r := Rect2(c, sz)
 			var ok := view.encloses(r) and not (asa_r.has_area() and r.intersects(asa_r))
 			# round K wrap-up: also clear of the prop Asa uses and of the guest's own body
-			for b in fr.slice(1) + [main.room_guests.body_rect()]:
+			for b in (fr.slice(1) if cc[1] else []) + [main.room_guests.body_rect()] + play_avoid_rects():
 				if ok and (b as Rect2).has_area() and (b as Rect2).intersects(r):
 					ok = false
 			for o in occ:
@@ -899,14 +916,28 @@ func place_play() -> void:
 			if ok:
 				want = c
 				found = true
+				play_over_prop = not cc[1]
 				break
-		play_side = "guest" if want == cands[0] else ("other" if want == cands[1] else "above")
+		var ci := cands.find(want)
+		play_side = "above" if ci == cands.size() - 1 else ("guest" if ci in [0, 2, 3] else "other")
 		if found:
 			play.position = want.floor()
 			play_near = true
 			return
 	play_near = false
 	play.position = (main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want).floor()
+
+## Round L UX P2 5: the floor props the gauge keeps off (the treat given, the offered treats), on screen.
+func play_avoid_rects() -> Array:
+	var out: Array = []
+	for n in option_props + [treat_node]:
+		if n != null and is_instance_valid(n) and (n as Node2D).is_visible_in_tree() and n.has_method("local_rect"):
+			var lr: Rect2 = n.local_rect()
+			var xf: Transform2D = (n as Node2D).get_global_transform_with_canvas()
+			var a: Vector2 = xf * lr.position
+			var b: Vector2 = xf * lr.end
+			out.append(Rect2(a.min(b), (b - a).abs()).grow(ScreenLayout.dp(4)))
+	return out
 
 func _on_play_done(kind: String, tier: String) -> void:
 	plays_done.append([kind, tier])

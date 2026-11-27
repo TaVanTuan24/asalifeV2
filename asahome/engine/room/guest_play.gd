@@ -18,7 +18,7 @@ const WINDOW_S := 0.14
 const LAND_S := 1.5                 # default; round I GAME 1: each play draws 1.1-1.9 s from its seed
 const STROKE_DP := 3.0              # round I UX 4: every stroke >= 3 dp
 const MODE := {"puppy": "ball", "cat": "ribbon", "rabbit": "hop", "bird": "whistle", "hamster": "wheel", "squirrel": "pots"}
-const T_VI := {"ball": "Chạm khi bóng chạm đất", "ribbon": "Chạm khi dải ruy băng xuống thấp nhất", "hop": "Chạm khi cà rốt tới chỗ bé thỏ",
+const T_VI := {"ball": "Chạm khi bóng chạm đất", "ribbon": "Chạm khi ruy băng xuống thấp nhất", "hop": "Chạm khi cà rốt tới chỗ bé thỏ",
 	"whistle": "Huýt sáo theo nhịp (3 lần)", "wheel": "Quay bánh xe theo nhịp (3 lần)", "pots": "Hạt dẻ ở chậu nào?"}
 const T_EN := {"ball": "Tap as the ball lands", "ribbon": "Tap as the ribbon swings lowest", "hop": "Tap as the carrot reaches the bunny",
 	"whistle": "Whistle on the beat (3 times)", "wheel": "Spin the wheel on the beat (3 times)", "pots": "Which pot hides the acorn?"}
@@ -51,6 +51,17 @@ var round_i := 1
 var streak := 0
 ## Review round K UX 2: the card is wide enough that the instruction takes 2 balanced lines
 const CARD_DP := 210.0
+var title_lines := 0   # tests
+
+## Lines [l] shows at [width]: its explicit breaks, each wrapped by the font when autowrap is on.
+static func title_line_count(l: Label, width: float) -> int:
+	var font: Font = l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var n := 0
+	for line in l.text.split("\n"):
+		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		n += maxi(1, int(ceil(w / maxf(width, 1.0)))) if l.autowrap_mode != TextServer.AUTOWRAP_OFF else 1
+	return n
 
 ## Round L game P2 6: rounds 2 and 3 of a visit each get their own twist, per mode:
 ##  timing (ball / ribbon / hop): round 2 "double" (a second beat), round 3 "fake" (a fake-out
@@ -140,9 +151,15 @@ func _build() -> void:
 	var title := Label.new()
 	title.name = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", ScreenLayout.type(13))
 	title.custom_minimum_size.x = ScreenLayout.touch(CARD_DP)
-	title.text = UiKit.balanced(str((T_EN if english else T_VI).get(mode, "")), title, ScreenLayout.touch(CARD_DP))
+	# round L UX P2 5: the title holds to 2 lines (a size or two smaller before a 3rd line)
+	var raw := str((T_EN if english else T_VI).get(mode, ""))
+	for fs in [13, 12, 11]:
+		title.add_theme_font_size_override("font_size", ScreenLayout.type(fs))
+		title.text = UiKit.balanced(raw, title, ScreenLayout.touch(CARD_DP))
+		title_lines = title_line_count(title, ScreenLayout.touch(CARD_DP))
+		if title_lines <= 2:
+			break
 	title.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
 	box.add_child(title)
 	if twist != "":

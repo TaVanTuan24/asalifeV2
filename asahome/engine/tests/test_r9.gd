@@ -266,7 +266,7 @@ func _album(t, main) -> void:
 	if ga != null:
 		var cat: Node = ga.get_node("Species_cat")
 		var mom: GridContainer = cat.find_child("Moments", true, false)   # round J U2: inside a CenterContainer
-		t.check(mom.columns == 2, "UX5: two thumbnails per row")
+		t.check(mom.columns == RoomCompanion.ALBUM_COLS, "UX5: thumbnails per row (round L UX P2 4: 3)")
 		var filled := 0
 		var locked := 0
 		for i in 3:

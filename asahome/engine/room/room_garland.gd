@@ -104,19 +104,18 @@ func _draw() -> void:
 		draw_circle(p + Vector2(-1, 1), 1.2, Color(1, 1, 1, 0.8))
 		i += 1
 
-## Round L UX P2 3: a white radial falloff (alpha 1 -> 0, eased) shared by every bulb halo.
+## Round L UX P2 3: a white radial falloff (alpha 1 at the centre -> 0 at the edge, eased) shared
+## by every bulb halo. Built from an Image (no lazily rendered texture: ready on first use).
+const HALO_PX := 64
 static var _halo: Texture2D = null
 static func halo_tex() -> Texture2D:
 	if _halo == null:
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.18), Color(1, 1, 1, 0)])
-		var t := GradientTexture2D.new()
-		t.gradient = g
-		t.fill = GradientTexture2D.FILL_RADIAL
-		t.fill_from = Vector2(0.5, 0.5)
-		t.fill_to = Vector2(1.0, 0.5)
-		t.width = 64
-		t.height = 64
-		_halo = t
+		var img := Image.create(HALO_PX, HALO_PX, false, Image.FORMAT_RGBA8)
+		var c := (HALO_PX - 1) * 0.5
+		for y in HALO_PX:
+			for x in HALO_PX:
+				var d := clampf(Vector2(x - c, y - c).length() / c, 0.0, 1.0)
+				var a := pow(1.0 - d, 2.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		_halo = ImageTexture.create_from_image(img)
 	return _halo

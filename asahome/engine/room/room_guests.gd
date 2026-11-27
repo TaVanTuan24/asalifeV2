@@ -675,7 +675,13 @@ func pet() -> bool:
 	return true
 
 func head_point() -> Vector2:
-	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE))
+	# round L UX P2 5: a guest napping on a seat is drawn nap_lift higher; so is its head
+	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE - nap_lift))
+
+## Round L UX P2 5: where a marker over the guest points: the top of its visible body (never its face).
+func mark_point() -> Vector2:
+	var b := body_rect()
+	return Vector2(head_point().x, b.position.y) if b.has_area() else head_point()
 
 ## Round K wrap-up: the guest's visible BODY on screen. The strip rect (screen_rect) is padded, the
 ## body is about a third of its width either side of the head, from just above the head to the feet.
@@ -693,6 +699,7 @@ func screen_rect() -> Rect2:
 	if phase == "idle" or kind == "" or not visible:
 		return Rect2()
 	var r := guest_rect_at(pos)
+	r.position.y -= nap_lift   # round L UX P2 5: the drawn box moves up with the nap lift
 	var xf := get_global_transform_with_canvas()
 	var a: Vector2 = xf * r.position
 	var b: Vector2 = xf * r.end

@@ -24,6 +24,7 @@ func run(t) -> void:
 	await _light_fade(t, main)
 	_clock_and_halos(t)
 	await _album_tiles(t, main)
+	await _gauges_beside(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -437,3 +438,61 @@ func _album_tiles(t, main) -> void:
 
 func process_frame_of(n: Node) -> Signal:
 	return n.get_tree().process_frame
+
+# ---------------------------------------------------------------- UX P2 5: markers + gauges beside the guest
+func _gauges_beside(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var hud = main.room_hud
+	var cpd0: float = ScreenLayout.forced_cpd
+	g.set_process(false)
+	# a napping cat: the pointer's triangle stays above its body (not on its face)
+	r10._stay(main, "cat")
+	await t.process_frame
+	var h0: Vector2 = g.head_point()
+	g.nap_lift = 22.0
+	var h1: Vector2 = g.head_point()
+	t.check(h1.y < h0.y - 10.0, "UX P2 5: a napping guest's head point rises with its nap lift (%.0f -> %.0f)" % [h0.y, h1.y])
+	hud.point_at(func(): return g.mark_point())
+	await t.process_frame
+	var tip_y: float = hud.pointer_at.y - ScreenLayout.dp(30.0) + ScreenLayout.dp(16.0) * 0.5 + ScreenLayout.dp(4.0)   # lowest bob
+	var body: Rect2 = g.body_rect()
+	t.check(not hud.pointer_offscreen and tip_y < body.position.y and body.position.y <= h1.y, "UX P2 5: the cat's marker tip sits above its body (%.0f < %.0f), off its face" % [tip_y, body.position.y])
+	hud.pointer.visible = false
+	g.nap_lift = 0.0
+	for c in [1.65, 1.83]:
+		ScreenLayout.forced_cpd = c
+		for k in ["puppy", "bird", "cat"]:
+			r10._stay(main, k)
+			rf._stay_key = "r12g|%s|%.2f" % [k, c]
+			rf._play_stay = ""
+			rf._guest_done.erase("play")
+			main.camera.companion = false
+			main.camera.reset_view()
+			await t.process_frame
+			rf._sniff(false)   # the offered treats lie on the floor in front of it
+			if not rf.play_with_guest():
+				t.check(false, "UX P2 5 %s: play starts" % k)
+				continue
+			rf.play.hold = false
+			rf.place_play()
+			await t.process_frame
+			rf.place_play()
+			var pr: Rect2 = rf.play.get_global_rect()
+			var hits := []
+			if pr.intersects(g.body_rect()):
+				hits.append("body")
+			for r in rf.play_avoid_rects():
+				if pr.intersects(r):
+					hits.append("treat")
+			t.check(rf.play_near and hits.is_empty(), "UX P2 5 cpd %.2f %s: the gauge sits beside the guest (%s at %s, guest %s), off its body and the treats %s" % [c, k, rf.play_side, pr, g.body_rect(), hits])
+			var tl: int = rf.play.title_lines
+			t.check(tl <= 2, "UX P2 5 cpd %.2f %s: the title holds to 2 lines (%d)" % [c, k, tl])
+			rf.play._finish()
+			main.home_life.result.emit({"accepted": true, "kind": "guest_play", "line": ""})
+			await t.process_frame
+	ScreenLayout.forced_cpd = cpd0
+	g.set_process(true)
+	g.leave()
+	for i in 200:
+		g.step(0.05)

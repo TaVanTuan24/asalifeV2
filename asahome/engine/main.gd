@@ -845,7 +845,7 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 	if room_hud != null:
 		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
 		# round F UX: the toast points at the guest (marker over it, or an edge arrow when off view)
-		room_hud.point_at(func(): return room_guests.head_point() if room_guests != null and room_guests.kind != "" else null)
+		room_hud.point_at(func(): return room_guests.mark_point() if room_guests != null and room_guests.kind != "" else null)
 	if first and room_round_f != null and room_round_f.offer_name(kind):
 		return   # round F: name it at the first visit (Asa asks in her bubble, the field sits under it)
 	if ctl.speech == null or ctl.speech.is_showing():
