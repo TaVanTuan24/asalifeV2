@@ -1,0 +1,140 @@
+## Round I: one overlay arbiter (one card at a time, fixed slots), guest bar chips, tea gauge,
+## guest play, album / shop, rain, and the game items from the 7.2 review.
+extends RefCounted
+
+var r7 = load("res://tests/test_r7.gd").new()
+var tr
+
+func _boot(t):
+	var main = await r7._boot(t)
+	tr = r7.tr
+	return main
+
+func run(t) -> void:
+	var main = await _boot(t)
+	await _arbiter(t, main)
+	await _guest_bar(t, main)
+	main.queue_free()
+	await t.process_frame
+
+func _recap_life(main) -> void:
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	l["recap"] = {"week": "2026-W48", "care": 9, "chapters": 4, "fav": 2, "kinds": ["cat", "bird", "rabbit"], "keepsakes": ["Ấm trà nhỏ"], "line": "Tuần này nhà mình đông vui ghê.", "flag": "recap_2026-W48"}
+	var fl: Dictionary = l.get("flags", {}).duplicate()
+	fl.erase("recap_2026-W48")
+	l["flags"] = fl
+	main.home_life.apply(l)
+
+# ---------------------------------------------------------------- UX 1: the overlay arbiter
+func _arbiter(t, main) -> void:
+	var arb: OverlayArbiter = main.overlay
+	var rh = main.room_round_h
+	var hud = main.room_hud
+	hud.tip_panel.visible = false
+	_recap_life(main)
+	await t.process_frame
+	t.check(arb.may_show("recap"), "UX1 arbiter: nothing else up -> the recap may show (%s)" % arb.last_reason)
+	t.check(rh.show_recap() and rh.recap_up(), "UX1: the recap shows")
+	await t.process_frame
+	var p0: Vector2 = rh.recap_card.position
+	var n0: int = rh.places
+	for i in 20:   # Asa walks about: the card keeps its one slot (no re-placing every 0.25 s)
+		await t.process_frame
+	rh._place()
+	t.check(rh.recap_card.position == p0 and rh.places == n0, "UX1: the recap keeps ONE fixed slot while open")
+	# a seasonal moment (ornament hang): the recap parks, then comes back to the same slot
+	arb.season_moment(1.0)
+	await t.process_frame
+	await t.process_frame
+	t.check(not rh.recap_up() and rh.recap_parked and arb.scene_busy() == "season", "UX1: parked during a seasonal moment")
+	arb.tick(1.1)
+	await t.process_frame
+	await t.process_frame
+	t.check(rh.recap_up() and rh.recap_card.position == p0, "UX1: back in the same slot after it")
+	# camera close-up
+	main.guest_cam_on = true
+	await t.process_frame
+	await t.process_frame
+	t.check(not rh.recap_up() and arb.scene_busy() == "close_up", "UX1: parked during a camera close-up")
+	main.guest_cam_on = false
+	var cam = main.camera
+	var comp0: bool = cam.companion
+	var z0: float = cam.target_zoom
+	cam.companion = false
+	cam.target_zoom = cam.fit_zoom * 1.6
+	t.check(arb.scene_busy() == "close_up", "UX1: a zoomed-in camera (e.g. the tree close-up) is a close-up")
+	cam.target_zoom = z0
+	cam.companion = comp0
+	# photo mode
+	main.photo_mode.active = true
+	t.check(arb.scene_busy() == "photo" and not arb.may_show("recap"), "UX1: photo mode holds the recap")
+	main.photo_mode.active = false
+	await t.process_frame
+	await t.process_frame
+	t.check(rh.recap_up(), "UX1: the recap returns when the scene is free")
+	# one card at a time: a tip (higher) hides the recap
+	hud.tip_panel.visible = true
+	await t.process_frame
+	await t.process_frame
+	t.check(not rh.recap_up() and arb.last_reason.begins_with("showing:tip"), "UX1: one card at a time (the tip wins)")
+	hud.tip_panel.visible = false
+	await t.process_frame
+	await t.process_frame
+	t.check(rh.recap_up() and rh.recap_card.position == p0, "UX1: ... and the recap returns to its slot")
+	# priority: a higher card that wants the screen holds the lower one back
+	arb.want("play", true)
+	t.check(not arb.may_show("recap") and arb.last_reason == "waiting:play", "UX1: a waiting higher card keeps the lower one back")
+	arb.want("play", false)
+	t.check(OverlayArbiter.PRIORITY["tip"] > OverlayArbiter.PRIORITY["sheet"] and OverlayArbiter.PRIORITY["story"] > OverlayArbiter.PRIORITY["recap"], "UX1: priorities tip > sheet > ... > story > recap")
+	rh.close_recap()
+	t.check(not arb.has_slot("recap"), "UX1: closing frees the slot")
+	await t.process_frame
+
+# ---------------------------------------------------------------- UX 2: labelled pill chips + a tail
+func _guest_bar(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var opts := [{"id": "fish", "name": "cá khô", "nameEn": "dried fish"}, {"id": "millet", "name": "hạt kê", "nameEn": "millet"}, {"id": "bone", "name": "bánh xương", "nameEn": "bone biscuit"}]
+	main.home_life.life["treats"] = [{"kind": "cat", "hint": "", "visits": 4, "moments": 1, "talkOpen": false, "options": opts}]
+	rf._guest_done = {}
+	rf._stay_key = ""
+	g.arrive("cat")
+	g.phase = "stay"
+	g.pos = g._to
+	g._t = 0.0
+	g._stay = 60.0
+	main.room_hud.tip_panel.visible = false
+	main.camera.enter_overview()
+	main.camera._snap()
+	for i in 6:
+		await t.process_frame
+	rf._bar_kind = ""
+	rf._tick_guest_bar()
+	await t.process_frame
+	rf._tick_guest_bar()
+	t.check(rf.guest_bar_up(), "UX2: the bar shows")
+	var font: Font = ThemeDB.fallback_font
+	var all_ok := true
+	var names: Array = []
+	for row in ["Treats", "Acts"]:
+		for b in rf.guest_bar.get_node(row).get_children():
+			var btn := b as Button
+			var fs: int = btn.get_theme_font_size("font_size")
+			var tw: float = btn.get_theme_font("font").get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			names.append(btn.text)
+			if btn.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING or btn.size.x < tw + ScreenLayout.dp(24) or btn.text == "":
+				all_ok = false
+	t.check(all_ok, "UX2: every chip shows its whole label (%s)" % str(names))
+	var sb = (rf.guest_bar.get_node("Acts/Sit") as Button).get_theme_stylebox("normal")
+	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).corner_radius_top_left >= int(ScreenLayout.touch(48) * 0.5) - 1, "UX2: pill chips")
+	t.check(rf.bar_tail_shown(), "UX2: a small tail points at the guest (bar %s top %s below %s view %s)" % [str(rf.guest_bar.get_global_rect()), str(g.top_point()), str(rf.guest_bar_below), str(rf._view())])
+	if not rf.bar_tail_shown():
+		print("DBG side=", rf.guest_bar_side, " gr=", g.screen_rect(), " occ=", main.room_hud.occupied_rects(), " tier=", main.room_hud.tier_rect(), " toast=", main.room_hud.toast_rect())
+		return
+	var tip: Vector2 = rf.bar_tail_pts[2]
+	var gr: Rect2 = g.screen_rect()
+	t.check(tip.distance_to(g.top_point()) < ScreenLayout.dp(64) or gr.grow(ScreenLayout.dp(16)).has_point(tip), "UX2: the tail ends by the guest")
+	g.leave() if g.has_method("leave") else null
+	g.phase = "idle"
+	rf._tick_guest_bar()
+

@@ -62,6 +62,9 @@ func sync() -> void:
 	_sync_rain()
 
 func set_weather(kind: String) -> void:
+	# round I UX 1: a rain spell beginning is a seasonal moment (quiet cards wait a little)
+	if kind.to_lower() == "rain" and garden != null and garden.weather != "rain" and main != null and main.get("overlay") != null:
+		main.overlay.season_moment(6.0)
 	if garden != null:
 		garden.set_weather(kind)
 	_sync_rain()

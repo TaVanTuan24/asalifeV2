@@ -43,20 +43,12 @@ func recap_due() -> bool:
 func recap_up() -> bool:
 	return recap_card != null and is_instance_valid(recap_card) and recap_card.visible
 
-## Round H UX 1: the recap steps aside while a tip, a care moment, a panel or a guest play is up.
+## Round H UX 1 / round I UX 1: the recap asks main's OverlayArbiter: it waits while any other card
+## is up (tip, sheet, care, micro, play, story) and while the scene is the subject (a camera
+## close-up, a seasonal moment, photo mode); it parks and comes back to the SAME slot.
 var recap_parked := false
-var _place_t := 0.0
 func _blocked() -> bool:
-	var hud = main.room_hud
-	if hud != null and ((hud.tip_panel != null and hud.tip_panel.visible) or hud.more_open or hud.sheet_open):
-		return true
-	if main.care_menu != null and main.care_menu.is_open():
-		return true
-	if main.room_r2 != null and main.room_r2.micro != null and main.room_r2.micro.visible:
-		return true
-	if main.room_round_f != null and (main.room_round_f.play_up() or main.room_round_f.story_card_up()):
-		return true
-	return main.room_companion != null and main.room_companion.is_open()
+	return main.get("overlay") != null and not main.overlay.may_show("recap")
 
 func _process(delta: float) -> void:
 	if recap_card != null and is_instance_valid(recap_card):
@@ -66,11 +58,8 @@ func _process(delta: float) -> void:
 		elif recap_parked and not _blocked():
 			recap_parked = false
 			recap_card.visible = true
-	if recap_up():
-		_place_t -= delta
-		if _place_t <= 0.0:
-			_place_t = 0.25
 			_place()
+	if recap_up():
 		return
 	if recap_parked:
 		return
@@ -79,6 +68,8 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0:
 		return
+	if main.get("overlay") != null:
+		main.overlay.want("recap", true)
 	if main.bubbles_hidden() or _blocked() or (main.room_r2 != null and main.room_r2.is_busy()) or (main.room_hud != null and not main.room_hud.tips_done()):
 		_wait = 2.0
 		return
@@ -138,19 +129,28 @@ func _card_w() -> float:
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size if main != null and main.is_inside_tree() else Vector2(1280, 720)
 	return clampf(vs.x * 0.36, ScreenLayout.touch(300), ScreenLayout.touch(520))
 
+## Round I UX 1: ONE fixed slot (chosen when the card first shows, clear of the HUD, Asa and the
+## guest), kept while it is open or parked: the card never jumps.
+var places := 0   # tests: slot choices
 func _place() -> void:
 	if recap_card == null:
 		return
-	main.room_r2._place_center(recap_card)
-	if main.room_hud != null:   # clear of the chips, the dock, Asa and the guest
-		recap_card.reset_size()
-		var sz := recap_card.get_combined_minimum_size()
-		recap_card.size = sz
-		var vs: Vector2 = main.get_viewport().get_visible_rect().size
-		recap_card.position = main.room_hud.place_best(recap_card.position, sz, vs)
+	recap_card.reset_size()
+	var sz := recap_card.get_combined_minimum_size()
+	recap_card.size = sz
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var arb = main.get("overlay")
+	if arb == null:
+		main.room_r2._place_center(recap_card)
+		return
+	if not arb.has_slot("recap"):
+		places += 1
+	recap_card.position = arb.slot("recap", sz, vs, ((vs - sz) * 0.5).floor()).floor()
 
 func close_recap() -> void:
 	recap_parked = false
+	if main.get("overlay") != null:
+		main.overlay.want("recap", false)
 	if not recap_up():
 		return
 	recap_card.visible = false

@@ -53,6 +53,7 @@ var room_surround: RoomSurround = null # sky + garden island around the room
 var room_juice: RoomJuice = null     # place / buy / reward feedback (G3)
 var room_garland: RoomGarland
 var room_visitor: RoomVisitor          # Phase 2 C5: a little bird visits the garden
+var overlay := OverlayArbiter.new()   # round I UX: one card at a time, fixed slots
 var photo_mode: RoomPhotoMode = null  # G7 photo mode (saves inside the app only)
 var room_guests: RoomGuests            # C5: a cat (rug + cushion seat) and a rabbit (3+ plants)
 var room_shadows: RoomShadows = null # soft contact shadows under furniture (G1)
@@ -204,6 +205,7 @@ func _ready() -> void:
 		var c0 = asa_controller()
 		return c0.asa.sprites.strip_bytes() if c0 != null and c0.asa != null and c0.asa.sprites != null else 0
 	room_decor_f.on_place_star = func(flag: String):
+		overlay.season_moment(6.0)   # round I UX 1: the star is the subject; quiet cards wait
 		if home_life != null and flag != "":
 			home_life.set_local("flags", flag, "true")
 		var c = asa_controller()
@@ -211,6 +213,7 @@ func _ready() -> void:
 			c.say_pool("xmas_star")
 	# round H GAME 2: hanging today's ornament is a tap on the tree (Kotlin keeps the day)
 	room_decor_f.on_hang = func():
+		overlay.season_moment(6.0)
 		if home_life != null:
 			home_life.set_local("xmas", "hang", "1")
 		_feedback("tap")
@@ -1323,6 +1326,8 @@ func _tick_fps_cap(delta: float) -> void:
 		Engine.max_fps = fps_cap
 
 func _process(delta: float) -> void:
+	overlay.main = self
+	overlay.tick(delta)
 	tick_exit(delta)
 	tick_handshake(delta)
 	if paused:

@@ -211,12 +211,7 @@ var _story_place_t := 0.0
 func _process(_delta: float) -> void:
 	if name_prompt_up():
 		place_name_prompt()
-	_park_story_card()
-	if story_card_up():
-		_story_place_t -= _delta
-		if _story_place_t <= 0.0:   # round H UX 1: Asa / the guest move: keep the card off them
-			_story_place_t = 0.25
-			place_story_card()
+	_park_story_card()   # round I UX: the card keeps ONE slot while open (no re-placing)
 	_tick_guest_bar()
 	if play_up():
 		place_play()
@@ -240,6 +235,8 @@ func _tick_guest_bar() -> void:
 	if not show:
 		if guest_bar != null:
 			guest_bar.visible = false
+		if bar_tail != null:
+			bar_tail.visible = false
 		return
 	if guest_bar == null:
 		_build_guest_bar()
@@ -251,6 +248,8 @@ func _tick_guest_bar() -> void:
 	var vs := _view()
 	if gr.has_area() and not Rect2(Vector2.ZERO, vs).intersects(gr):
 		guest_bar.visible = false
+		if bar_tail != null:
+			bar_tail.visible = false
 		if not guest_offscreen:
 			guest_offscreen = true
 			if main.room_hud != null:
@@ -276,12 +275,110 @@ func _tick_guest_bar() -> void:
 	at.x = clampf(at.x, m, vs.x - sz.x - m)
 	at.y = clampf(at.y, m, vs.y - sz.y - ScreenLayout.dp(96))
 	# round H UX 1: never on the HUD's own panels (toast, tier slot, chips)
+	# round I UX 2: anchored BESIDE the guest: above, below, left or right of it, the first that
+	# is clear; only then wherever place_panel finds room (and no tail).
 	if main.room_hud != null and main.room_hud.has_method("place_panel"):
-		at = main.room_hud.place_panel(at, sz, vs)
+		var hud = main.room_hud
+		var occ: Array = []
+		var own := guest_bar.get_global_rect()
+		for r in hud.occupied_rects():   # not the bar itself (it is a pin for the bubble)
+			if not (r as Rect2).is_equal_approx(own):
+				occ.append(r)
+		for r in [hud.tier_rect(), hud.toast_rect()]:
+			if (r as Rect2).has_area():
+				occ.append(r)
+		var g2: Rect2 = gr if gr.has_area() else Rect2(top - Vector2(30, 0), Vector2(60, 60))
+		var gap := ScreenLayout.dp(14)
+		var inset := ScreenLayout.dp(44)   # the bar may slide so its end still sits over the guest
+		var below_y := g2.end.y + gap
+		var cands: Array = [at, Vector2(top.x - sz.x + inset, at.y), Vector2(top.x - inset, at.y),
+			Vector2(g2.get_center().x - sz.x * 0.5, below_y), Vector2(top.x - sz.x + inset, below_y), Vector2(top.x - inset, below_y),
+			Vector2(g2.end.x + gap, g2.get_center().y - sz.y * 0.5),
+			Vector2(g2.position.x - gap - sz.x, g2.get_center().y - sz.y * 0.5)]
+		var sides := ["above", "above", "above", "below", "below", "below", "right", "left"]
+		if guest_bar_below:
+			for i in 3:
+				sides[i] = "below"
+		var lo := Vector2(m, maxf(m, _hud_top() + m))
+		var hi := (vs - sz - Vector2(m, m)).max(lo)
+		var picked := false
+		for i in cands.size():
+			var c: Vector2 = (cands[i] as Vector2).clamp(lo, hi)
+			var rr := Rect2(c, sz).grow(ScreenLayout.dp(6))
+			var clear := not rr.intersects(g2)
+			for o in occ:
+				if clear and (o as Rect2).has_area() and rr.intersects(o as Rect2):
+					clear = false
+			if clear:
+				at = c
+				guest_bar_side = sides[i]
+				guest_bar_below = guest_bar_side == "below"
+				picked = true
+				break
+		if not picked:
+			guest_bar_side = "free"
+			at = hud.place_panel(at, sz, vs)
 	guest_bar.position = at
+	_sync_bar_tail(Rect2(at, sz), top, gr)
+
+## Round I UX 2: a small tail from the bar to the guest it acts on (the bar is anchored beside
+## the guest; no tail when a panel pushed it far away).
+var bar_tail: Control = null
+var bar_tail_pts := PackedVector2Array()
+var bar_back := Rect2()
+func _sync_bar_tail(br: Rect2, top: Vector2, gr: Rect2) -> void:
+	if bar_tail == null:
+		bar_tail = Control.new()
+		bar_tail.name = "GuestBarTail"
+		bar_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_tail.draw.connect(func():
+			if bar_back.has_area():   # a soft backing card behind the chips
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(UiKit.CREAM, 0.92)
+				sb.border_color = UiKit.PINK_BORDER
+				sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2.0))))
+				sb.set_corner_radius_all(int(ScreenLayout.dp(18)))
+				bar_tail.draw_style_box(sb, bar_back)
+			if bar_tail_pts.size() == 3:
+				bar_tail.draw_colored_polygon(bar_tail_pts, UiKit.CREAM)
+				bar_tail.draw_polyline(PackedVector2Array([bar_tail_pts[0], bar_tail_pts[2], bar_tail_pts[1]]), UiKit.PLUM, maxf(2.0, ScreenLayout.dp(2.0)), true))
+		add_child(bar_tail)
+		move_child(bar_tail, 0)
+	bar_tail.position = Vector2.ZERO
+	bar_tail.size = _view()
+	br = br.grow(ScreenLayout.dp(6))
+	var to := top if not guest_bar_below else Vector2(top.x, gr.end.y if gr.has_area() else top.y)
+	if guest_bar_side == "above":
+		to = top
+	var w := ScreenLayout.dp(10)
+	var reach := ScreenLayout.dp(64)
+	var pts := PackedVector2Array()
+	if to.y >= br.end.y and to.y - br.end.y < reach:   # bar above the guest
+		var x := clampf(to.x, br.position.x + ScreenLayout.dp(28), br.end.x - ScreenLayout.dp(28))
+		var tip_y := minf(to.y - ScreenLayout.dp(4), br.end.y + ScreenLayout.dp(12))
+		pts = PackedVector2Array([Vector2(x - w, br.end.y - 1.0), Vector2(x + w, br.end.y - 1.0), Vector2(x, tip_y)])
+	elif to.y <= br.position.y and br.position.y - to.y < reach:   # bar below the guest
+		var x2 := clampf(to.x, br.position.x + ScreenLayout.dp(28), br.end.x - ScreenLayout.dp(28))
+		var tip_y2 := maxf(to.y + ScreenLayout.dp(4), br.position.y - ScreenLayout.dp(12))
+		pts = PackedVector2Array([Vector2(x2 - w, br.position.y + 1.0), Vector2(x2 + w, br.position.y + 1.0), Vector2(x2, tip_y2)])
+	var gc: Rect2 = gr if gr.has_area() else Rect2(top, Vector2.ONE)
+	if pts.is_empty() and guest_bar_side == "right" and gc.end.x <= br.position.x and br.position.x - gc.end.x < reach:
+		var y := clampf(gc.get_center().y, br.position.y + ScreenLayout.dp(20), br.end.y - ScreenLayout.dp(20))
+		pts = PackedVector2Array([Vector2(br.position.x + 1.0, y - w), Vector2(br.position.x + 1.0, y + w), Vector2(maxf(gc.end.x + ScreenLayout.dp(4), br.position.x - ScreenLayout.dp(12)), y)])
+	elif pts.is_empty() and guest_bar_side == "left" and gc.position.x >= br.end.x and gc.position.x - br.end.x < reach:
+		var y2 := clampf(gc.get_center().y, br.position.y + ScreenLayout.dp(20), br.end.y - ScreenLayout.dp(20))
+		pts = PackedVector2Array([Vector2(br.end.x - 1.0, y2 - w), Vector2(br.end.x - 1.0, y2 + w), Vector2(minf(gc.position.x - ScreenLayout.dp(4), br.end.x + ScreenLayout.dp(12)), y2)])
+	bar_tail_pts = pts
+	bar_back = br
+	bar_tail.visible = guest_bar != null and guest_bar.visible
+	bar_tail.queue_redraw()
+
+func bar_tail_shown() -> bool:
+	return bar_tail != null and bar_tail.visible and bar_tail_pts.size() == 3
 
 var guest_offscreen := false
 var guest_bar_below := false
+var guest_bar_side := "above"   # round I UX 2: above / below / right / left of the guest, or free
 var _bar_kind := ""
 const TREAT_ICON := {"cat": "fish", "rabbit": "carrot", "bird": "millet", "puppy": "bone", "hamster": "seed", "squirrel": "acorn"}
 
@@ -344,13 +441,16 @@ func _build_guest_bar() -> void:
 		acts.add_child(b)
 	add_child(guest_bar)
 
+## Round I UX 2: labelled pill chips. No ellipsis overrun (it drops the text from the minimum
+## size, so the chips showed only their icons): the chip is as wide as icon + label.
 func _bar_button(text: String, icon: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(ScreenLayout.touch(96), ScreenLayout.touch(48))
 	b.add_theme_font_size_override("font_size", ScreenLayout.type(15))
-	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	UiKit.style_secondary(b, 18)
+	b.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	b.clip_text = false
+	UiKit.style_secondary(b, int(ScreenLayout.touch(48) * 0.5))   # a pill
 	UiKit.add_press(b)
 	var isz := ScreenLayout.dp(24)
 	var ic := HudIcon.make(icon, isz)
@@ -361,6 +461,7 @@ func _bar_button(text: String, icon: String) -> Button:
 		if sb is StyleBox:
 			sb = (sb as StyleBox).duplicate()
 			sb.content_margin_left = maxf(sb.content_margin_left, 0.0) + isz + ScreenLayout.dp(10)
+			sb.content_margin_right = maxf(sb.content_margin_right, ScreenLayout.dp(14))
 			b.add_theme_stylebox_override(st, sb)
 	b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(10), (b.size.y - isz) * 0.5).floor())
 	return b
@@ -594,16 +695,9 @@ var story_parked := false
 func _story_blocked() -> bool:
 	if main == null:
 		return false
-	var hud = main.room_hud
-	if hud != null and ((hud.tip_panel != null and hud.tip_panel.visible) or hud.more_open or hud.sheet_open):
-		return true
-	if main.care_menu != null and main.care_menu.is_open():
-		return true
-	if main.room_round_h != null and main.room_round_h.recap_up():
-		return true
-	if main.room_r2 != null and main.room_r2.micro != null and main.room_r2.micro.visible:
-		return true
-	return main.room_companion != null and main.room_companion.is_open()
+	if main.get("overlay") != null:   # round I UX: one card at a time, by priority (OverlayArbiter)
+		return not main.overlay.may_show("story")
+	return false
 
 func _park_story_card() -> void:
 	if story_card == null or not is_instance_valid(story_card):
@@ -614,7 +708,8 @@ func _park_story_card() -> void:
 	elif story_parked and not _story_blocked():
 		story_parked = false
 		story_card.visible = true
-		place_story_card()
+		if _story_slot_view != _view():
+			place_story_card()
 
 func story_card_up() -> bool:
 	return story_card != null and story_card.visible
@@ -643,6 +738,8 @@ func maybe_story_choice(q: Dictionary) -> bool:
 		return true
 	return false
 
+## Round I UX minor: the story card is smaller (340 wide, tighter margins and rows).
+const STORY_W := 340.0
 func _build_story_card(ask: String, options: Array) -> void:
 	if story_card != null:
 		story_card.queue_free()
@@ -654,24 +751,24 @@ func _build_story_card(ask: String, options: Array) -> void:
 	sb.border_color = UiKit.PINK_BORDER
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(22)
-	sb.set_content_margin_all(ScreenLayout.dp(16))
+	sb.set_content_margin_all(ScreenLayout.dp(12))   # round I: a smaller card
 	story_card.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
+	v.add_theme_constant_override("separation", int(ScreenLayout.dp(6)))
 	story_card.add_child(v)
 	var l := Label.new()
 	l.name = "Ask"
 	l.text = ask
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(ScreenLayout.w(420), 0)
-	l.add_theme_font_size_override("font_size", ScreenLayout.type(18))
+	l.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), 0)
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(17))
 	l.add_theme_color_override("font_color", UiKit.PLUM)
 	v.add_child(l)
 	for i in options.size():
 		var b := Button.new()
 		b.name = "Option%d" % i
 		b.text = str(options[i])
-		b.custom_minimum_size = Vector2(ScreenLayout.w(420), ScreenLayout.touch(48))
+		b.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), ScreenLayout.touch(48))
 		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 		UiKit.style_primary(b, 18)
 		UiKit.add_press(b)
@@ -680,7 +777,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 	var later := Button.new()
 	later.name = "Later"
 	later.text = str(_t()["choice_later"])
-	later.custom_minimum_size = Vector2(ScreenLayout.w(420), ScreenLayout.touch(48))
+	later.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), ScreenLayout.touch(48))
 	later.add_theme_font_size_override("font_size", ScreenLayout.type(16))   # same type as the options
 	UiKit.style_secondary(later, 18)
 	UiKit.add_press(later)
@@ -697,6 +794,8 @@ func _build_story_card(ask: String, options: Array) -> void:
 ## Round G UX 8: Asa (and the item she talks about) is an obstacle too: the card takes the first
 ## candidate spot (centre, then left / right of Asa, then above / below) that covers nothing.
 var story_dodged_asa := false
+var _story_slot_view := Vector2.ZERO
+var story_places := 0   # tests: slot choices (one per card unless the view changes)
 func place_story_card() -> void:
 	if story_card == null:
 		return
@@ -743,6 +842,8 @@ func place_story_card() -> void:
 	if best_cost > 0.0:   # round H: the spot on screen that covers least (tight gaps included)
 		best = RoomHud.least_cover(centre, sz, obstacles, vs, m, 0.0)
 	story_card.position = best.floor()
+	_story_slot_view = vs
+	story_places += 1
 	story_dodged_asa = not asa_rects.is_empty() and not Rect2(story_card.position, sz).intersects(asa_rects[0])
 
 func pick_story_option(i: int) -> void:
