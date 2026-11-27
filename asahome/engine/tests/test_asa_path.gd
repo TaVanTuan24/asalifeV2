@@ -116,11 +116,11 @@ func run(t) -> void:
 			samples.append((Time.get_ticks_usec() - t0) / 1000.0)
 	var plan_samples := []
 	var full := {}
-	for rep in 9:
+	for rep in 24:   # round N tech P2 4: n >= 20, gated on the median
 		var t1 := Time.get_ticks_usec()
 		full = vf.plan(Vector2i(1, 11), Vector2i(8, 4))  # blocked target -> BFS fallback + A*
 		plan_samples.append((Time.get_ticks_usec() - t1) / 1000.0)
 	t.check(TestTiming.ok("villa 16x12 A*", samples, 2.0), "villa path: avg < 2 ms, p95 under the ceiling (%s)" % [TestTiming.stats(samples)])
-	t.check(TestTiming.ok("villa plan() with unreachable fallback", plan_samples, 4.0) and not full["reachable"], "villa unreachable plan incl. BFS fallback: avg < 4 ms (%s)" % [TestTiming.stats(plan_samples)])
+	t.check(TestTiming.ok_median("villa plan() with unreachable fallback", plan_samples, 4.0) and not full["reachable"], "villa unreachable plan incl. BFS fallback: median < 4 ms over >= 20 (%s)" % [TestTiming.stats(plan_samples)])
 	main.queue_free()
 	await t.process_frame

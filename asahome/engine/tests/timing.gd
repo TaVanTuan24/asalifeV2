@@ -46,3 +46,10 @@ static func sample(fn: Callable, n: int) -> Array:
 		fn.call()
 		out.append((Time.get_ticks_usec() - a) / 1000.0)
 	return out
+
+## Review round N tech P2 4: the median under [med_ms] (one stall cannot move it) and the gate sample
+## under the ceiling; for short, stall-prone checks (the villa plan()).
+static func ok_median(label: String, samples: Array, med_ms: float, ceiling_ms := HARD_CEILING_MS) -> bool:
+	var st := stats(samples)
+	print("  TIMING %s: median %.3f ms, avg %.3f ms, %s %.3f ms, worst %.3f ms over %d (gate median < %.2f, %s < %.1f)" % [label, st.median, st.avg, st.gate_kind, st.gate, st.worst, st.n, med_ms, st.gate_kind, ceiling_ms])
+	return st.n >= P95_MIN_N and st.median < med_ms and st.gate < ceiling_ms
