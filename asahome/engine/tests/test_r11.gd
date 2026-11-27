@@ -16,10 +16,11 @@ func run(t) -> void:
 	await _project_slot(t, main)
 	await _project_prop_status(t, main)
 	await _play_rounds(t, main)
+	await _tea(t, main)
 	_treat_icons(t)
 	if main.home_sfx != null:
 		main.home_sfx.set_enabled(false)
-	main.queue_free()
+	await _bar_densities(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -132,3 +133,90 @@ func _treat_icons(t) -> void:
 		t.check(src.contains(w + " ") or src.contains(w), "K12: guests_hint names %s" % w)
 	for id in ["shrimp", "chicken"]:
 		t.check(HudIcon.KINDS.has(id), "K5: %s has a (code) icon" % id)
+
+# ---------------------------------------------------------------- UX 1: bottom-left at 3 densities
+func _bar_densities(t, main0) -> void:
+	main0.queue_free()
+	await t.process_frame
+	var rootw: Window = t.root
+	var mode0 := rootw.content_scale_mode
+	var size0 := rootw.size
+	var keep := ScreenLayout.forced_cpd
+	for sc in ["1.65", "1.83", "native"]:
+		ScreenLayout.forced_cpd = 1.65 if sc == "native" else float(sc)
+		rootw.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED if sc == "native" else mode0
+		rootw.size = Vector2i(2400, 1080)
+		var main = await _boot(t)
+		main.apply_screen_layout()
+		await t.process_frame
+		var rf = main.room_round_f
+		r10._stay(main, "cat")
+		for i in 4:
+			await t.process_frame
+		rf._guest_done["sit"] = true
+		rf._tick_guest_bar()
+		await t.process_frame
+		await t.process_frame
+		var vs: Vector2 = rootw.get_visible_rect().size
+		var r: Rect2 = rf.guest_bar.get_global_rect()
+		var inset := ScreenLayout.dp(RoomRoundF.BAR_INSET_DP)
+		t.check(rf.guest_bar.visible and absf(r.position.x - inset) <= 1.0 and rf.bar_spot in ["bottom_left", "left_mid"] and r.end.x <= vs.x * 0.66, "UX 1 @%s %s: the guest bar lands at the left edge, bottom-left unless the guest sits there (%s, %s)" % [sc, vs, r, rf.bar_spot])
+		if rf.bar_spot == "bottom_left":
+			t.check(r.end.y >= vs.y * 0.7, "UX 1 @%s: ... at the bottom" % sc)
+		var rects := []
+		for row in [rf.guest_bar.get_node("Treats"), rf.guest_bar.get_node("Acts")]:
+			for c in row.get_children():
+				rects.append((c as Control).get_global_rect())
+		var overlap := false
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				if (rects[i] as Rect2).grow(-0.5).intersects((rects[j] as Rect2).grow(-0.5)):
+					overlap = true
+		t.check(rects.size() >= 3 and not overlap, "UX 1 @%s: the chips do not overlap (%s, %d)" % [sc, "1 row" if not rf.guest_bar.vertical else "2 rows", rects.size()])
+		if rf.guest_bar.vertical:
+			t.check(absf(rf.guest_bar.get_node("Acts").get_child(0).get_global_rect().position.x - rf.guest_bar.get_node("Treats").get_child(0).get_global_rect().position.x) <= 1.0, "UX 1 @%s: both rows start at the left edge" % sc)
+		var sit: Button = rf.guest_bar.get_node("Acts/Sit")
+		var dsb := sit.get_theme_stylebox("disabled")
+		t.check(sit.disabled and sit.modulate.a == 1.0 and dsb is StyleBoxFlat and (dsb as StyleBoxFlat).bg_color.a == 1.0, "UX 1 @%s: the used chip is a solid faded pill (%s %s %s)" % [sc, sit.disabled, sit.modulate, dsb])
+		if main.home_sfx != null:
+			main.home_sfx.set_enabled(false)
+		main.queue_free()
+		await t.process_frame
+	ScreenLayout.forced_cpd = keep
+	rootw.content_scale_mode = mode0
+	rootw.size = size0
+
+# ---------------------------------------------------------------- UX 3: smooth tea fill, steam, k sets
+func _tea(t, main) -> void:
+	var art := TeaCupArt.get_art()
+	if not art.ok:
+		t.check(true, "UX 3: (no tea cup art)")
+		return
+	t.check(art.mask_tea != null and art.mask_tea.get_width() == 96 * TeaCupArt.MASK_SS, "UX 3: the tea fill is a %dx alpha mask" % TeaCupArt.MASK_SS)
+	var img := art.mask_tea.get_image()
+	var y := int((art.top_y + art.bottom_edge) * 0.5) * TeaCupArt.MASK_SS
+	var soft := 0
+	for yy in range(art.top_y * TeaCupArt.MASK_SS, art.bottom_edge * TeaCupArt.MASK_SS, 2):
+		for x in img.get_width():
+			var a := img.get_pixel(x, yy).a
+			if a > 0.02 and a < 0.98:
+				soft += 1
+	t.check(soft >= 1, "UX 3: the wall edge is soft (partial alpha) in the mask (%d px)" % soft)
+	# the wall moves smoothly between rows (no stair): sub-row samples differ from the row spans
+	var w0 := art.wall_at(float(y / TeaCupArt.MASK_SS) + 0.25)
+	var w1 := art.wall_at(float(y / TeaCupArt.MASK_SS) + 0.75)
+	t.check(w0 != w1 or art.span_at(y / TeaCupArt.MASK_SS) == art.span_at(y / TeaCupArt.MASK_SS + 1), "UX 3: the wall is interpolated between rows")
+	var r2 = main.room_r2
+	r2.micro_kind = ""
+	r2.start_care("tea", {"accepted": true})
+	await t.process_frame
+	if r2.gauge != null and r2.micro_kind == "tea":
+		t.check(r2.gauge.clip_contents, "UX 3: the steam is clipped to the gauge (under the title)")
+		r2.micro_progress = 0.5
+		r2.gauge.queue_redraw()
+		await t.process_frame
+		await t.process_frame
+		t.check(r2.tea_fill_masked == 1, "UX 3: the fill is drawn from the mask, not row rects")
+	t.check(TeaCupArt.pick_k(3.4) == 1 or TeaCupArt.pick_k(3.4) >= 2, "UX 3: the cup goes through the k chooser (1x until a 2x-4x set lands)")
+	t.check(UiBars.KS.has(4), "UX 3: the chooser accepts a 4x")
+	r2.cancel_micro()

@@ -22,6 +22,14 @@ var rows := 37
 var anchor := Vector2(39, 126)
 var centre := Vector2(39, 95)   # the inner's middle (what the gauge centres)
 var body_w := 65.0
+## Review round K UX 3: the tea fill is a smoothly filtered alpha mask (built once from the row
+## spans at MASK_SS x, the wall edge interpolated between row centres) instead of one rect per row.
+const MASK_SS := 4
+var mask_tea: ImageTexture      # tea colour, light at the top to deep at the bottom, soft alpha edge
+var mask_white: ImageTexture    # the same coverage in white (the tolerance band tint)
+## Review round K UX 3: a 2x / 3x / 4x cup set drops in later as <name>_<k>x.png (UiBars.pick_k);
+## the 1x is the v2 file itself. Coordinates stay in 1x canvas px.
+var k := 1
 
 ## Review round J TECH: soft-evict (props): drop the cached cup and forget it in the ledger.
 static func release_cache() -> void:
@@ -36,12 +44,48 @@ static func release_cache() -> void:
 static func cache_idle() -> bool:
 	return _cache != null and _cache.get_reference_count() <= 2
 
-static func get_art() -> TeaCupArt:
+static func get_art(need := 1.0) -> TeaCupArt:
 	if _cache == null:
 		_cache = TeaCupArt.new()
 		TextureLedger.register_evictor("TeaCupArt", "props", TeaCupArt.cache_idle, TeaCupArt.release_cache)
 		_cache._load()
+	var want := pick_k(need)
+	if _cache.ok and want != _cache.k:
+		_cache._load_k(want)
 	return _cache
+
+## The variant for [need] texture px per 1x px: 1 (the v2 files) or a <name>_<k>x set.
+static func pick_k(need: float) -> int:
+	var ks: Array = [1]
+	for kk in UiBars.available(DIR, "tea_cup_inner_v2"):
+		if int(kk) > 1 and ResourceLoader.exists(UiBars._path(DIR, "tea_cup_shell_v2", int(kk))):
+			ks.append(int(kk))
+	var out: int = ks.back()
+	for kk in ks:
+		if float(kk) >= need - 0.01:
+			out = kk
+			break
+	UiBars._note("tea_cup", need, out)
+	return out
+
+func _name(base: String, kk: int) -> String:
+	return DIR + base + ".png" if kk <= 1 else UiBars._path(DIR, base, kk)
+
+func _load_k(kk: int) -> void:
+	var i2 := RoomXmasArt._tex_at(_name("tea_cup_inner_v2", kk), "props")
+	var s2 := RoomXmasArt._tex_at(_name("tea_cup_shell_v2", kk), "props")
+	var st: Array = []
+	for i in 3:
+		var t := RoomXmasArt._tex_at(_name("tea_cup_steam_v2_f%d" % i, kk), "props")
+		if t == null:
+			t = RoomXmasArt._tex_at(_name("tea_cup_steam_v2_f%d" % i, 1), "props")
+		st.append(t)
+	if i2 == null or s2 == null:
+		return
+	inner = i2
+	shell = s2
+	steam = st
+	k = kk
 
 func _load() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)) if FileAccess.file_exists(MANIFEST) else null
@@ -66,6 +110,49 @@ func _load() -> void:
 		if t != null:
 			steam.append(t)
 	ok = inner != null and shell != null and steam.size() == 3 and not spans.is_empty()
+	if ok:
+		_build_masks()
+
+## Left / right wall (1x canvas px, right edge exclusive) at canvas height [yf], interpolated
+## between row centres so the wall is a smooth slope, not a stair.
+func wall_at(yf: float) -> Vector2:
+	var a := floori(yf - 0.5)
+	var u := clampf(yf - 0.5 - float(a), 0.0, 1.0)
+	var s0 := span_at(a)
+	var s1 := span_at(a + 1)
+	return Vector2(lerpf(s0.x, s1.x, u), lerpf(s0.y + 1, s1.y + 1, u))
+
+func _build_masks() -> void:
+	var ss := MASK_SS
+	var w := 96 * ss
+	var h := 128 * ss
+	var tea := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var wh := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var light := Color(0.84, 0.56, 0.30)
+	var deep := Color(0.62, 0.36, 0.17)
+	for yy in range(top_y * ss, bottom_edge * ss):
+		var yf := (float(yy) + 0.5) / float(ss)
+		var wl := wall_at(yf) * float(ss)
+		var kk := clampf((yf - float(top_y)) / maxf(1.0, float(bottom_edge - top_y)), 0.0, 1.0)
+		var col := light.lerp(deep, kk)
+		# the bottom row eases out too (no hard cut where the mask ends)
+		var va := clampf(float(bottom_edge * ss - yy) / float(ss), 0.0, 1.0)
+		for xx in range(maxi(0, floori(wl.x) - 1), mini(w, ceili(wl.y) + 1)):
+			var cov := clampf(minf(float(xx) + 1.0, wl.y) - maxf(float(xx), wl.x), 0.0, 1.0) * va
+			if cov > 0.0:
+				tea.set_pixel(xx, yy, Color(col.r, col.g, col.b, cov))
+				wh.set_pixel(xx, yy, Color(1, 1, 1, cov))
+	mask_tea = ImageTexture.create_from_image(tea)
+	mask_white = ImageTexture.create_from_image(wh)
+
+## Draw rows [y_from, y_to) (fractional 1x canvas rows) of [mask] on [ci], canvas (0,0) at [o],
+## canvas px scale [s], tinted [mod]; filtered linearly so the walls are smooth.
+func draw_mask(ci: CanvasItem, mask: Texture2D, o: Vector2, s: float, y_from: float, y_to: float, mod := Color.WHITE) -> void:
+	if mask == null or y_to <= y_from:
+		return
+	var ss := float(MASK_SS)
+	ci.draw_texture_rect_region(mask, Rect2(o + Vector2(0, y_from * s), Vector2(96.0 * s, (y_to - y_from) * s)),
+		Rect2(0, y_from * ss, 96.0 * ss, (y_to - y_from) * ss), mod, false, true)
 
 ## Canvas row of fill level [p] (0..1): rows >= this are tea (the manifest's fill rule).
 func row_for(p: float) -> int:

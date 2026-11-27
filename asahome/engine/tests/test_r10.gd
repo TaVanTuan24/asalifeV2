@@ -256,8 +256,17 @@ func _world_play(t, main) -> void:
 	var gr: Rect2 = g.screen_rect()
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	t.check(pr.size.x <= vs.x * 0.3 and pr.size.y <= vs.y * 0.45, "play: the gauge is small (%s of %s)" % [pr.size, vs])
-	t.check(not pr.intersects(gr.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, gr])
-	t.check(pr.get_center().distance_to(gr.get_center()) < gr.size.length() * 0.5 + vs.x * 0.25, "play: ... and close to it (%s vs %s)" % [pr, gr])
+	var gx: float = g.head_point().x
+	var hy: float = g.head_point().y   # the sprite rect is padded: the body is the head down
+	var body := Rect2(gx - gr.size.x * 0.3, hy - ScreenLayout.dp(4), gr.size.x * 0.6, gr.end.y - hy + ScreenLayout.dp(4))
+	t.check(not pr.intersects(body.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, body])
+	var ax: float = ctl.asa.get_global_transform_with_canvas().origin.x
+	var room_there: bool = (gx - gr.size.x * 0.32 - ScreenLayout.dp(18) - pr.size.x >= 0.0) if gx < ax else (gx + gr.size.x * 0.32 + ScreenLayout.dp(18) + pr.size.x <= vs.x)
+	t.check(not room_there or rf.play_side == "guest", "round K UX 2: on the guest's side when there is room (%s)" % rf.play_side)
+	t.check(not rf.play_near or absf(pr.get_center().x - gx) <= gr.size.x * 0.32 + ScreenLayout.dp(10) + pr.size.x * 0.5 + 2.0, "round K UX 2: hugging the guest (%s, guest x %.0f, Asa x %.0f)" % [pr, gx, ax])
+	var lines: int = (rf.play.find_child("Title", true, false) as Label).text.split("\n").size()
+	t.check(lines <= 2 and Array((rf.play.find_child("Title", true, false) as Label).text.split("\n")).all(func(l): return l.split(" ", false).size() >= 2), "round K UX 2: the instruction fits in 2 lines, no orphan word (%s)" % (rf.play.find_child("Title", true, false) as Label).text.c_escape())
+	t.check(pr.get_center().distance_to(gr.get_center()) < gr.size.length() * 0.5 + vs.x * 0.25, "play: ... and close to it (%s vs %s, %s near=%s head=%s asa=%s)" % [pr, gr, rf.play_side, rf.play_near, g.head_point(), main.focus_rects()])
 	var sb = rf.play.get_theme_stylebox("panel")
 	t.check(str(rf.play.get_meta("painted", "")) == "ui_guest_panel_9s" and is_equal_approx(sb.content_margin_left, ScreenLayout.dp(8)) and is_equal_approx(sb.content_margin_top, ScreenLayout.dp(8)), "ART: the guest play panel is the hand-drawn 9-slice (content margin dp 8)")
 	t.check(rf.play.tray_on and GuestPlay.TIME_BAR_Y < 0.9, "ART: the gauge sits on the painted tray, the time bar at 0.88 h")
@@ -567,7 +576,7 @@ func _ui_bars(t, main) -> void:
 	t.check(UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 0.9) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.0) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.2) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.0) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.75) == top, "ART: the smallest variant that covers the on-screen size, else the largest")
 	t.check(UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 1.5) == 2 and UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 2.75) == UiBars.available(UiBars.ICON_DIR, "guest_icon_heart").back(), "ART: the guest icons use the same chooser")
 	var src := FileAccess.get_file_as_string("res://room/ui_bars.gd")
-	t.check(src.contains("const KS := [1, 2, 3]") and not src.contains("> 1.5"), "ART: a 3x drops in without code changes; no fixed cpd threshold")
+	t.check(UiBars.KS.has(3) and not src.contains("> 1.5"), "ART: a 3x drops in without code changes; no fixed cpd threshold")
 	t.check(ks == [1, 2, 3], "ART: ui_bars v2 ships 1x / 2x / 3x (%s)" % [ks])
 	for k in ks:
 		var tx := UiBars.tex_k(UiBars.DIR, "ui_guest_gauge_9s", k)
@@ -600,7 +609,8 @@ func _ui_bars(t, main) -> void:
 	var sit: Button = rf.guest_bar.get_node("Acts/Sit")
 	sit.disabled = true
 	rf._fade_used_chips()
-	t.check(is_equal_approx(sit.modulate.a, 0.45) and (rf.guest_bar.get_node("Acts/Play") as Control).modulate.a == 1.0, "ART: a used guest chip fades to modulate a 0.45")
+	var dsb := sit.get_theme_stylebox("disabled")
+	t.check(sit.modulate.a == 1.0 and is_equal_approx((sit.get_node("Icon") as CanvasItem).modulate.a, 0.45) and dsb is StyleBoxFlat and (dsb as StyleBoxFlat).bg_color.a == 1.0, "ART (round K UX 1): a used guest chip is a solid faded pill, its icon at 0.45")
 	sit.disabled = false
 	rf._fade_used_chips()
 	var r2 = main.room_r2

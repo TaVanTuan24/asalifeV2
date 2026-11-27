@@ -22,7 +22,7 @@ var english := false
 var name_prompt: PanelContainer
 var name_kind := ""
 var story_card: PanelContainer
-var guest_bar: VBoxContainer
+var guest_bar: BoxContainer   # round K UX 1: vertical (2 rows) or not (1 row)
 var offered: Array = []            # tests
 var named: Array = []
 var dodged_asa := 0               # tests: the naming prompt stepped off Asa
@@ -269,12 +269,9 @@ func _tick_guest_bar() -> void:
 	(guest_bar.get_node("Acts/Sit") as Button).disabled = _guest_done.has("sit")
 	(guest_bar.get_node("Acts/Play") as Button).disabled = _guest_done.has("play")
 	_fade_used_chips()
-	guest_bar.reset_size()
-	var sz := guest_bar.get_combined_minimum_size()
-	# review round J U3: ONE fixed spot, bottom-left (inset from the edge, above the dock), clear of
-	# Asa and the guest; if one of them stands there, the left-middle spot; then wherever is free.
-	var at := fixed_bar_pos(sz, vs, gr)
-	guest_bar.position = at
+	# review round K UX 1: always bottom-left (one row of 5 chips when it fits, else 2 rows at the
+	# left edge), at every density
+	guest_bar.position = layout_bar(vs, gr)
 	guest_bar_side = "dock"
 	guest_bar_below = false
 	if bar_tail != null:
@@ -286,29 +283,62 @@ func _tick_guest_bar() -> void:
 
 const BAR_INSET_DP := 24.0
 var bar_spot := ""                   # tests: "bottom_left" / "left_mid" / "free"
+## Review round K UX 1: one row of all chips if it fits in the left 62 % of the screen, else two
+## rows aligned to the left edge; then the fixed bottom-left spot. Returns the bar's position.
+const BAR_ROW_FRAC := 0.62
+func layout_bar(vs: Vector2, gr := Rect2()) -> Vector2:
+	var row_w := 0.0
+	var n := 0
+	for row in [guest_bar.get_node("Treats"), guest_bar.get_node("Acts")]:
+		for c in row.get_children():
+			row_w += (c as Control).get_combined_minimum_size().x
+			n += 1
+	row_w += ScreenLayout.dp(8) * maxf(0.0, n - 1)
+	var room_w := vs.x * BAR_ROW_FRAC
+	var hud = main.room_hud
+	if hud != null and hud.dock != null and hud.dock.is_visible_in_tree():
+		var dr: Rect2 = hud.dock_rect()
+		if dr.has_area() and dr.end.y > vs.y * 0.6 and dr.position.x > vs.x * 0.3:
+			room_w = minf(room_w, dr.position.x - ScreenLayout.dp(BAR_INSET_DP) * 2.0)
+	var one := row_w <= room_w
+	for pass_i in 2:
+		guest_bar.vertical = not one
+		guest_bar.reset_size()
+		var sz := guest_bar.get_combined_minimum_size()
+		guest_bar.size = sz
+		var at := fixed_bar_pos(sz, vs, gr)
+		if bar_spot != "free" or not one:
+			return at
+		one = false   # the long row hits Asa / the guest: try the narrower 2 rows at the left edge
+	return guest_bar.position
+
 func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	var inset := ScreenLayout.dp(BAR_INSET_DP)
 	var bottom := vs.y - inset
 	var occ: Array = []
 	if main.room_hud != null:
 		var own := guest_bar.get_global_rect() if guest_bar != null else Rect2()
-		for r in main.room_hud.occupied_rects():
+		for r in main.room_hud.occupied_rects(false):   # round K UX 1: HUD panels only
 			if not (r as Rect2).is_equal_approx(own):
 				occ.append(r)
+	# review round K UX 1: the spot is fixed (bottom-left, else left-middle, both at the left edge);
+	# HUD panels, Asa and the guest's BODY (not its padded sprite rect) move it up the left edge
 	var block: Array = []
 	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
 	if not fr.is_empty():
 		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
-	if gr.has_area():
-		block.append(gr.grow(ScreenLayout.dp(6)))
+	if gr.has_area() and main.room_guests != null:
+		var gx: float = main.room_guests.head_point().x
+		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
 	# above whatever HUD panel sits in the bottom-left column (the dock)
 	var x := inset
 	for o in occ:
 		var orr := o as Rect2
 		if orr.has_area() and orr.position.x < x + sz.x and orr.end.x > x and orr.end.y > vs.y * 0.6:
 			bottom = minf(bottom, orr.position.y - ScreenLayout.dp(10))
-	var cands := {"bottom_left": Vector2(x, bottom - sz.y), "left_mid": Vector2(x, floor((vs.y - sz.y) * 0.5))}
-	for k in ["bottom_left", "left_mid"]:
+	var cands := {"bottom_left": Vector2(x, bottom - sz.y), "left_mid": Vector2(x, floor((vs.y - sz.y) * 0.5)),
+		"left_high": Vector2(x, _hud_top() + inset * 0.5)}
+	for k in ["bottom_left", "left_mid", "left_high"]:
 		var c: Vector2 = cands[k]
 		var rr := Rect2(c, sz)
 		var ok := c.y >= _hud_top() + inset * 0.5
@@ -498,17 +528,18 @@ func _treat_name(kind: String, id: String) -> String:
 ## Round H GAME 4/5: two rows. Treats: the 2-3 options (an active choice; the album hints the
 ## week's favourite). Acts: "Ngồi cạnh bé" (bond + a talk) and "Chơi cùng bé" (the 3 s play).
 func _build_guest_bar() -> void:
-	guest_bar = VBoxContainer.new()
+	guest_bar = BoxContainer.new()
+	guest_bar.vertical = true
 	guest_bar.name = "GuestBar"
 	guest_bar.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
 	var tr := HBoxContainer.new()
 	tr.name = "Treats"
-	tr.alignment = BoxContainer.ALIGNMENT_CENTER
+	tr.alignment = BoxContainer.ALIGNMENT_BEGIN   # round K UX 1: rows start at the left edge
 	tr.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
 	guest_bar.add_child(tr)
 	var acts := HBoxContainer.new()
 	acts.name = "Acts"
-	acts.alignment = BoxContainer.ALIGNMENT_CENTER
+	acts.alignment = BoxContainer.ALIGNMENT_BEGIN
 	acts.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
 	guest_bar.add_child(acts)
 	var t := _t()
@@ -522,10 +553,18 @@ func _build_guest_bar() -> void:
 ## Round I UX 2: labelled pill chips. No ellipsis overrun (it drops the text from the minimum
 ## size, so the chips showed only their icons): the chip is as wide as icon + label.
 const CHIP_OFF_A := 0.45
-## Review round J ART: a used (disabled) guest chip fades, icon and label, to modulate a 0.45.
+## Review round K UX 1: a used chip is a SOLID faded pill (opaque pale background, faded label and
+## icon), not the whole chip at alpha 0.45 over the room.
+const CHIP_OFF_BG := Color(0.94, 0.91, 0.9, 1.0)
+const CHIP_OFF_BORDER := Color(0.8, 0.74, 0.76, 1.0)
+const CHIP_OFF_INK := Color(0.62, 0.55, 0.6, 1.0)
 func _fade_used_chips() -> void:
 	for b in guest_bar.get_node("Treats").get_children() + guest_bar.get_node("Acts").get_children():
-		(b as Control).modulate = Color(1, 1, 1, CHIP_OFF_A) if (b as Button).disabled else Color.WHITE
+		var off := (b as Button).disabled
+		(b as Control).modulate = Color.WHITE
+		var ic := (b as Node).get_node_or_null("Icon") as CanvasItem
+		if ic != null:
+			ic.modulate = Color(1, 1, 1, CHIP_OFF_A) if off else Color.WHITE
 
 func _bar_button(text: String, icon: String) -> Button:
 	var b := Button.new()
@@ -560,7 +599,11 @@ func _bar_button(text: String, icon: String) -> Button:
 			sb = (sb as StyleBox).duplicate()
 			sb.content_margin_left = maxf(sb.content_margin_left, 0.0) + isz + ScreenLayout.dp(10)
 			sb.content_margin_right = maxf(sb.content_margin_right, ScreenLayout.dp(14))
+			if st == "disabled" and sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).bg_color = CHIP_OFF_BG
+				(sb as StyleBoxFlat).border_color = CHIP_OFF_BORDER
 			b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_disabled_color", CHIP_OFF_INK)
 	b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(10), (b.size.y - isz) * 0.5).floor())
 	return b
 
@@ -764,6 +807,8 @@ func face_guest() -> String:
 		ctl.asa._set_facing(f)
 	return f
 
+var play_near := false   # tests: placed right beside the guest (not moved by the HUD)
+var play_side := ""   # tests: "guest" (the guest's side of Asa) / "other"
 func place_play() -> void:
 	if not play_up():
 		return
@@ -774,11 +819,42 @@ func place_play() -> void:
 	# review round J U1: small, BESIDE the guest (the side away from Asa), clear of the play itself
 	var want := (vs - sz) * 0.5
 	if gr.has_area():
-		var away := -1.0 if play_prop != null and is_instance_valid(play_prop) and play_prop.side > 0.0 else 1.0
-		var x := gr.end.x + ScreenLayout.dp(14) if away > 0.0 else gr.position.x - sz.x - ScreenLayout.dp(14)
-		if x < ScreenLayout.dp(8) or x + sz.x > vs.x - ScreenLayout.dp(8):
-			x = gr.position.x - sz.x - ScreenLayout.dp(14) if away > 0.0 else gr.end.x + ScreenLayout.dp(14)
-		want = Vector2(x, gr.get_center().y - sz.y * 0.5)
+		# review round K UX 2: on the GUEST's side (away from Asa), hugging the guest's body (the
+		# sprite rect is padded, so its visible half-width is about a third of the rect)
+		var gx: float = main.room_guests.head_point().x
+		var ctl = main.asa_controller()
+		var ax: float = ctl.asa.get_global_transform_with_canvas().origin.x if ctl != null and ctl.asa != null else vs.x * 0.5
+		var away := 1.0 if gx >= ax else -1.0
+		var half := gr.size.x * 0.32
+		var gap := ScreenLayout.dp(10)
+		var y := clampf(gr.get_center().y - sz.y * 0.5, ScreenLayout.dp(8), vs.y - sz.y - ScreenLayout.dp(8))
+		var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
+		var asa_r: Rect2 = fr[0] if not fr.is_empty() else Rect2()
+		var hy: float = main.room_guests.head_point().y
+		# the guest's side, the other side, then just above the guest's head
+		var cands := [Vector2(gx + half + gap if away > 0.0 else gx - half - gap - sz.x, y),
+			Vector2(gx - half - gap - sz.x if away > 0.0 else gx + half + gap, y),
+			Vector2(clampf(gx - sz.x * 0.5, ScreenLayout.dp(8), vs.x - sz.x - ScreenLayout.dp(8)), hy - sz.y - gap)]
+		want = cands[0]
+		var view := Rect2(Vector2.ZERO, vs).grow(-ScreenLayout.dp(8))
+		var occ: Array = main.room_hud.occupied_rects(false) if main.room_hud != null else []
+		var found := false
+		for c in cands:
+			var r := Rect2(c, sz)
+			var ok := view.encloses(r) and not (asa_r.has_area() and r.intersects(asa_r))
+			for o in occ:
+				if ok and (o as Rect2).has_area() and (o as Rect2).intersects(r):
+					ok = false
+			if ok:
+				want = c
+				found = true
+				break
+		play_side = "guest" if want == cands[0] else ("other" if want == cands[1] else "above")
+		if found:
+			play.position = want.floor()
+			play_near = true
+			return
+	play_near = false
 	play.position = (main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want).floor()
 
 func _on_play_done(kind: String, tier: String) -> void:

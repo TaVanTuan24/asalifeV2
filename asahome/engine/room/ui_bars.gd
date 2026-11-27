@@ -18,7 +18,7 @@ const ICON_PX := 24          # 1x guest icon
 const PLATE_PX := 180        # 1x tea saucer
 ## 9-slice texture margins at 1x (l = t = r = b); variant k multiplies them
 const NINE := {"ui_tea_panel_9s": 28, "ui_guest_panel_9s": 18, "ui_guest_gauge_9s": 12}
-const KS := [1, 2, 3]
+const KS := [1, 2, 3, 4]   # round K UX 3: a 4x (tea cup) set is accepted too
 static var _tex := {}        # path -> Texture2D (or null)
 static var picks: Array = [] # tests / previews: [base, need px per 1x px, chosen k]
 

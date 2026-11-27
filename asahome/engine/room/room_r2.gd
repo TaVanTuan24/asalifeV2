@@ -690,6 +690,11 @@ func _build_micro() -> void:
 	gauge.custom_minimum_size = Vector2(gs, gs)   # round H UX 3: the tea gauge is >= 180 dp
 	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
+	if micro_kind == "tea":
+		# review round K UX 3: the steam stays under the title (clipped to the gauge, inside the
+		# card) and the tea mask is filtered linearly
+		gauge.clip_contents = true
+		gauge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	gauge.draw.connect(_draw_gauge)
 	gauge.gui_input.connect(_on_gauge_input)
 	micro_box.add_child(gauge)
@@ -970,7 +975,8 @@ func _draw_gauge() -> void:
 const CUP_OUTLINE := Color(0.36, 0.24, 0.40)
 const GAUGE_TEA_DP := 180.0
 func _draw_cup(c: Vector2, r: float) -> void:
-	var art := TeaCupArt.get_art()
+	# review round K UX 3: the cup set's variant from the real on-screen size (1x .. 4x)
+	var art := TeaCupArt.get_art(r * 1.55 / 65.0 * UiBars.screen_per_canvas(gauge))
 	if art.ok:
 		_draw_cup_art(art, c, r)
 		return
@@ -1040,6 +1046,7 @@ var cup_art_drawn := 0
 var tea_fill_rows := 0       # tests: rows of tea drawn
 var tea_line_row := -1       # tests: the canvas row of the target line
 var steam_frame := -1        # tests
+var tea_fill_masked := 0     # tests (round K UX 3): the fill came from the filtered mask
 func _draw_cup_art(art: TeaCupArt, c: Vector2, r: float) -> void:
 	var z := ScreenLayout.dp(1.0)
 	var s := (r * 1.55) / art.body_w
@@ -1047,30 +1054,27 @@ func _draw_cup_art(art: TeaCupArt, c: Vector2, r: float) -> void:
 	var to_g := func(p: Vector2) -> Vector2: return o + p * s
 	cup_frac = art.body_w * s / (2.0 * r)
 	gauge.draw_texture_rect(art.inner, Rect2(o, Vector2(96, 128) * s), false)
-	# tea, clipped to the mask: one rect per mask row from the surface down
+	# review round K UX 3: the tea is the smoothly filtered alpha mask, cut at a FRACTIONAL level
+	# (it rises continuously, no row steps); the walls are interpolated, not row spans
 	var fill := minf(micro_progress, 1.0)
 	var y0 := art.row_for(fill)
-	var deep := Color(0.62, 0.36, 0.17)
-	var light := Color(0.84, 0.56, 0.30)
-	tea_fill_rows = 0
-	for y in range(maxi(y0, art.top_y), art.bottom_edge):
-		var sp := art.span_at(y)
-		var k := clampf(float(y - y0) / maxf(1.0, float(art.bottom_edge - y0)), 0.0, 1.0)
-		gauge.draw_rect(Rect2(to_g.call(Vector2(sp.x, y)), Vector2(sp.y - sp.x + 1, 1) * s + Vector2(0, 0.5)), light.lerp(deep, k))
-		tea_fill_rows += 1
-	if fill > 0.02 and y0 >= art.top_y:
-		var sp0 := art.span_at(y0)
-		# surface highlight: a pale band at the top row and a short glint
-		gauge.draw_rect(Rect2(to_g.call(Vector2(sp0.x + 1, y0)), Vector2(sp0.y - sp0.x - 1, 1.0) * s), Color(0.97, 0.80, 0.55, 0.9))
-		gauge.draw_line(to_g.call(Vector2(sp0.x + 6, y0 + 2)), to_g.call(Vector2(sp0.x + 18, y0 + 2)), Color(1, 0.93, 0.80, 0.7), maxf(1.0, s * 0.8), true)
+	var yf := float(art.bottom_edge) - clampf(fill, 0.0, 1.0) * float(art.rows)
+	tea_fill_rows = art.bottom_edge - maxi(y0, art.top_y)
+	tea_fill_masked = 0
+	if art.mask_tea != null:
+		art.draw_mask(gauge, art.mask_tea, o, s, maxf(yf, float(art.top_y)), float(art.bottom_edge))
+		tea_fill_masked += 1
+	if fill > 0.02 and yf >= float(art.top_y):
+		var wl := art.wall_at(yf + 0.5)
+		# surface highlight: a pale antialiased line across the wall at this level and a short glint
+		gauge.draw_line(to_g.call(Vector2(wl.x + 0.6, yf + 0.5)), to_g.call(Vector2(wl.y - 0.6, yf + 0.5)), Color(0.97, 0.80, 0.55, 0.9), maxf(1.0, s), true)
+		gauge.draw_line(to_g.call(Vector2(wl.x + 6, yf + 2)), to_g.call(Vector2(wl.x + 18, yf + 2)), Color(1, 0.93, 0.80, 0.7), maxf(1.0, s * 0.8), true)
 	# tolerance band (from the spans), under the shell
 	var hi_row := art.row_for(minf(1.0, tea_line + TEA_TOL))
 	var lo_row := art.row_for(maxf(0.0, tea_line - TEA_TOL))
 	var bsp := art.span_at(hi_row)
 	tea_band = Rect2(to_g.call(Vector2(bsp.x, hi_row)), Vector2(bsp.y - bsp.x + 1, lo_row - hi_row) * s)
-	for y in range(hi_row, lo_row):
-		var sp := art.span_at(y)
-		gauge.draw_rect(Rect2(to_g.call(Vector2(sp.x, y)), Vector2(sp.y - sp.x + 1, 1) * s + Vector2(0, 0.5)), Color(1.0, 0.55, 0.72, 0.16))
+	art.draw_mask(gauge, art.mask_white, o, s, float(hi_row), float(lo_row), Color(1.0, 0.55, 0.72, 0.16))
 	gauge.draw_texture_rect(art.shell, Rect2(o, Vector2(96, 128) * s), false)
 	cup_rim_pale = true
 	# target line: across the mask span at this cup's row, notches just outside the cup wall
