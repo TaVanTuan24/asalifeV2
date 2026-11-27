@@ -22,14 +22,26 @@ import kotlinx.serialization.json.put
 interface AsaHomeLifeStore {
     fun read(): String?
     fun write(text: String)
+    /** Review r2: the last good write (life.json.bak). */
+    fun readBackup(): String? = null
+    /** Review r2: move an unreadable file aside (life.json.corrupt-<ts>) so it is never overwritten. */
+    fun quarantine(): Unit = Unit
 }
 
 class InMemoryAsaHomeLifeStore(var text: String? = null) : AsaHomeLifeStore {
     var writes = 0
+    var backup: String? = null
+    var quarantined: String? = null
     override fun read(): String? = text
     override fun write(text: String) {
         this.text = text
+        backup = text
         writes++
+    }
+    override fun readBackup(): String? = backup
+    override fun quarantine() {
+        quarantined = text
+        text = null
     }
 }
 
@@ -38,6 +50,19 @@ data class LifePhoto(val id: String, val date: String, val kind: String = "")
 
 @Serializable
 data class LifeQuestWeek(val story: String, val read: Int = 0, val perDay: Map<String, Int> = emptyMap(), val rewarded: Boolean = false)
+
+/** Review r2: chapter progress per story (not per ISO week). */
+@Serializable
+data class LifeStory(val read: Int = 0, val rewarded: Boolean = false, val doneDate: String = "", val cycle: Int = 0)
+
+@Serializable
+data class LifeAway(val kind: String, val date: String, val shown: Boolean = false)
+
+@Serializable
+data class LifeGift(val kind: String, val milestone: Int, val coins: Long, val opened: Boolean = false)
+
+@Serializable
+data class LifeOp(val id: String, val result: String)
 
 @Serializable
 data class LifeMonth(
@@ -80,6 +105,22 @@ data class LifeState(
     val goals: Map<String, String> = emptyMap(),
     val months: Map<String, LifeMonth> = emptyMap(),
     val waterDays: Int = 0,
+    // review r2
+    val stories: Map<String, LifeStory> = emptyMap(),
+    val storyId: String = "",
+    val storyDay: Map<String, Int> = emptyMap(),
+    val ops: List<LifeOp> = emptyList(),
+    val lastSeenMs: Long = 0L,
+    val away: List<LifeAway> = emptyList(),
+    val awayDay: Map<String, String> = emptyMap(),
+    val petCount: Map<String, Int> = emptyMap(),
+    val gifts: List<LifeGift> = emptyList(),
+    val returnCards: Map<String, List<String>> = emptyMap(),
+    val pages: Map<String, String> = emptyMap(),
+    val season: Int = 0,
+    val seasonLines: Map<String, String> = emptyMap(),
+    val proposalsDay: Map<String, Int> = emptyMap(),
+    val wishDone: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -95,6 +136,16 @@ data class LifeResult(
     val coins: Long = 0L,
     val care: String? = null,
     val chapter: Int? = null,
+    // review r2
+    val moment: String? = null,          // normal | special | secret
+    val page: String? = null,            // a diary page unlocked now
+    val line: String? = null,            // a rare prewritten line to say now
+    val suggest: String? = null,         // an available care when this one waits
+    val gift: LifeGift? = null,          // a guest milestone gift appeared (or was opened)
+    val away: List<String> = emptyList(),
+    val season: Int? = null,
+    val wish: String? = null,
+    val replayed: Boolean = false,
 ) {
     val hasCoins: Boolean get() = coins > 0L
 }
@@ -114,6 +165,9 @@ class AsaHomeLife(
     private val granted: suspend (key: String) -> Boolean = { false },
     /** Bond level for (userId, care points); must not call back into this class (its lock is held). */
     private val bondLevel: suspend (userId: String, carePoints: Int) -> Int = { _, _ -> 1 },
+    /** Review r2: total bond points for (userId, care points), for season levels after level 7. Same lock rule. */
+    private val bondPoints: suspend (userId: String, carePoints: Int) -> Int = { _, c -> c },
+    private val log: (String) -> Unit = {},
 ) {
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -121,20 +175,55 @@ class AsaHomeLife(
 
     // ------------------------------------------------------------------ persistence
 
+    /** True when the file could not be read at all (I/O error): this session never writes over it. */
+    var writesBlocked = false
+        private set
+
+    private fun decode(text: String?): LifeFile? =
+        text?.let { runCatching { json.decodeFromString(LifeFile.serializer(), it) }.getOrNull() }
+
     private fun load(): LifeFile {
         file?.let { return it }
-        val text = runCatching { store.read() }.getOrNull()
-        val parsed = text?.let { runCatching { json.decodeFromString(LifeFile.serializer(), it) }.getOrNull() } ?: LifeFile()
-        file = parsed
-        return parsed
+        val read = runCatching { store.read() }
+        if (read.isFailure) {
+            log("life: read failed, writes blocked this session (${read.exceptionOrNull()?.message})")
+            writesBlocked = true
+            val empty = decode(runCatching { store.readBackup() }.getOrNull()) ?: LifeFile()
+            file = empty
+            return empty
+        }
+        val text = read.getOrNull()
+        var parsed = decode(text)
+        if (parsed == null && text != null) {
+            // Garbage on disk: keep it aside (never overwrite it) and fall back to the last good write.
+            log("life: life.json unreadable, moved aside")
+            runCatching { store.quarantine() }
+            parsed = decode(runCatching { store.readBackup() }.getOrNull())
+        }
+        val out = parsed ?: LifeFile()
+        file = out
+        return out
     }
 
-    private fun state(userId: String): LifeState = load().users[userId] ?: LifeState()
+    private fun state(userId: String): LifeState = migrate(load().users[userId] ?: LifeState())
+
+    /** Old builds kept story progress per ISO week; carry the latest week into the per-story map once. */
+    private fun migrate(s: LifeState): LifeState {
+        if (s.storyId.isNotEmpty()) return s
+        val last = s.quest.entries.maxByOrNull { it.key }?.value
+            ?: return s.copy(storyId = AsaHomeLifeContent.STORIES.first().id)
+        val stories = s.stories + (last.story to LifeStory(read = last.read, rewarded = last.rewarded))
+        val sd = last.perDay
+        var m = s.copy(stories = stories, storyId = last.story, storyDay = s.storyDay + sd)
+        if (last.read >= AsaHomeLifeContent.QUEST_CHAPTERS) m = m.copy(storyId = nextStory(m, last.story).first, stories = nextStory(m, last.story).second)
+        return m
+    }
 
     private fun save(userId: String, s: LifeState) {
-        val next = load().copy(users = load().users + (userId to prune(s)))
-        store.write(json.encodeToString(LifeFile.serializer(), next))
+        val next = load().copy(users = load().users + (userId to prune(s.copy(lastSeenMs = nowMs()))))
         file = next
+        if (writesBlocked) return
+        store.write(json.encodeToString(LifeFile.serializer(), next))
     }
 
     private fun prune(s: LifeState): LifeState {
@@ -146,6 +235,14 @@ class AsaHomeLife(
             careBondDay = s.careBondDay.filterKeys { it >= keep },
             photos = s.photos.takeLast(MAX_PHOTOS),
             quest = s.quest.entries.sortedBy { it.key }.takeLast(8).associate { it.key to it.value },
+            storyDay = s.storyDay.filterKeys { it >= keep },
+            returnCards = s.returnCards.filterKeys { it >= keep },
+            wishDone = s.wishDone.filterKeys { it >= keep },
+            proposalsDay = s.proposalsDay.filterKeys { it >= keep },
+            awayDay = s.awayDay,
+            away = s.away.filter { it.date >= keep },
+            ops = s.ops.takeLast(MAX_OPS),
+            gifts = s.gifts.filter { !it.opened || it.milestone >= 0 }.takeLast(40),
         )
     }
 
@@ -204,9 +301,21 @@ class AsaHomeLife(
             just += task.id
             s = s.copy(tasksDone = s.tasksDone + (d to ((s.tasksDone[d] ?: emptyList()) + task.id)))
         }
+        var wish: String? = null
+        val w = wishFor(userId, date)
+        if (w.event == event && s.wishDone[d] != w.id) {
+            s = s.copy(wishDone = s.wishDone + (d to w.id))
+            wish = w.id
+        }
         if (event == "visit" && "visit" !in todays) s = bumpMonth(s) { it.copy(visits = it.visits + 1) }
         if (event == "water" && "water" !in todays) s = s.copy(waterDays = s.waterDays + 1)
-        return s to LifeResult(justTasks = just, coins = coins)
+        return s to LifeResult(justTasks = just, coins = coins, wish = wish)
+    }
+
+    /** Review r2: one no-coin wish a day (rearrange, window photo, evening sit, pet the kitty). */
+    fun wishFor(userId: String, date: LocalDate): AsaHomeLifeExtras.Wish {
+        val all = AsaHomeLifeExtras.WISHES
+        return all[seedOf("wish|$userId|$date").mod(all.size)]
     }
 
     suspend fun event(userId: String, event: String): LifeResult = lock.withLock {
@@ -226,11 +335,18 @@ class AsaHomeLife(
     }
 
     /** One care moment. Cooldown only hides the reward: no penalty, no lost points, ever. */
-    suspend fun care(userId: String, id: String, raining: Boolean = false): LifeResult = lock.withLock {
+    suspend fun care(userId: String, id: String, raining: Boolean = false, proposed: Boolean = false): LifeResult = lock.withLock {
         AsaHomeLifeContent.CARE.firstOrNull { it.id == id } ?: return@withLock LifeResult(accepted = false, reason = "unknown_care")
         var s = state(userId)
-        if (cooldownLeftS(s, id) > 0L) return@withLock LifeResult(accepted = false, reason = "cooldown", care = id)
         val d = today().toString()
+        // Review r2: Asa's own proposal (1-2 a day) skips the cooldown; otherwise a waiting care suggests a free one.
+        val usedProposals = s.proposalsDay[d] ?: 0
+        val viaProposal = proposed && usedProposals < AsaHomeLifeExtras.PROPOSALS_PER_DAY
+        if (cooldownLeftS(s, id) > 0L && !viaProposal) {
+            val free = AsaHomeLifeContent.CARE.firstOrNull { it.id != id && cooldownLeftS(s, it.id) == 0L }?.id
+            return@withLock LifeResult(accepted = false, reason = "cooldown", care = id, suggest = free)
+        }
+        if (viaProposal) s = s.copy(proposalsDay = s.proposalsDay + (d to usedProposals + 1))
         val bondToday = s.careBondDay[d] ?: 0
         val point = if (bondToday < AsaHomeLifeContent.CARE_BOND_PER_DAY) 1 else 0
         s = s.copy(
@@ -242,12 +358,34 @@ class AsaHomeLife(
         s = bumpMonth(s) { it.copy(care = it.care + 1) }
         val (s1, r) = onEvent(userId, s, "care_$id")
         s = s1
+        var wishNow = r.wish
+        if (id == "sit" && hour() >= 17) {
+            val (s1b, rb) = onEvent(userId, s, "care_sit_evening")
+            s = s1b
+            wishNow = wishNow ?: rb.wish
+        }
         if (raining) s = withKeepsake(s, "rain_drop")
         if (id == "sit" && (hour() >= 19 || hour() < 5)) s = withKeepsake(s, "night_star")
+        // Review r2 outcomes: 70% normal, 25% special (rare line + extra keepsake progress), 5% secret diary page.
+        val n = s.careCount[id] ?: 0
+        val roll = roll("care|$userId|$id|$n|$d")
+        var moment = "normal"
+        var page: String? = null
+        var line: String? = null
+        val locked = AsaHomeLifeExtras.SECRET_PAGES.filter { it.id !in s.pages }
+        if (roll < AsaHomeLifeExtras.SECRET_PCT && locked.isNotEmpty()) {
+            moment = "secret"
+            page = (locked.firstOrNull { it.id == "p_${id}_secret" } ?: locked.first()).id
+            s = s.copy(pages = s.pages + (page to d))
+        } else if (roll < AsaHomeLifeExtras.SECRET_PCT + AsaHomeLifeExtras.SPECIAL_PCT) {
+            moment = "special"
+            line = AsaHomeLifeExtras.SPECIAL_LINES[id]
+            s = s.copy(careCount = s.careCount + (id to n + 1))   // a special moment counts double toward its keepsake
+        }
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
-        r.copy(care = id, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
+        r.copy(care = id, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g, moment = moment, page = page, line = line, wish = wishNow)
     }
 
     // ------------------------------------------------------------------ weekly story
@@ -258,46 +396,74 @@ class AsaHomeLife(
         return "${thursday.year}-W${week.toString().padStart(2, '0')}"
     }
 
-    private fun storyFor(week: String): AsaHomeLifeContent.Story {
-        val n = week.substringAfter("-W").toIntOrNull() ?: 1
-        return AsaHomeLifeContent.STORIES[n % AsaHomeLifeContent.STORIES.size]
+    /**
+     * Review r2: progress is per story. The next story starts only once the current one is finished;
+     * it is the first one not finished yet (rotation order after the finished one). When every story
+     * is finished, the one finished longest ago starts a new cycle. No ISO-week parity (week 53 safe).
+     */
+    private fun nextStory(s: LifeState, finished: String): Pair<String, Map<String, LifeStory>> {
+        val all = AsaHomeLifeContent.STORIES
+        val i = all.indexOfFirst { it.id == finished }.coerceAtLeast(0)
+        val order = (1..all.size).map { all[(i + it) % all.size].id }
+        val open = order.firstOrNull { (s.stories[it]?.read ?: 0) < AsaHomeLifeContent.QUEST_CHAPTERS }
+        if (open != null) return open to s.stories
+        val oldest = order.minByOrNull { s.stories[it]?.doneDate ?: "" } ?: all.first().id
+        val prev = s.stories[oldest] ?: LifeStory()
+        return oldest to (s.stories + (oldest to LifeStory(cycle = prev.cycle + 1)))
     }
 
-    private fun questOf(s: LifeState, week: String): LifeQuestWeek = s.quest[week] ?: LifeQuestWeek(storyFor(week).id)
+    private fun currentStoryId(s: LifeState): String = s.storyId.ifEmpty { AsaHomeLifeContent.STORIES.first().id }
 
-    /** Care moments + tasks done today (visit excluded): each one opens one more chapter, at most 2 a day. */
+    /** Friday to Sunday: 3 chapters a day, otherwise 2. */
+    fun chaptersPerDay(d: LocalDate): Int = when (d.dayOfWeek.isoDayNumber) {
+        5, 6, 7 -> AsaHomeLifeExtras.CHAPTERS_WEEKEND
+        else -> AsaHomeLifeExtras.CHAPTERS_WEEKDAY
+    }
+
+    /** Care moments + tasks done today (visit excluded): each one opens one more chapter, up to the day's limit. */
     private fun questAllowance(s: LifeState, d: String): Int =
         (s.events[d] ?: emptyList()).count { it != "visit" && it != "story" }
 
     fun canReadChapter(s: LifeState): Boolean {
-        val d = today().toString()
-        val q = questOf(s, isoWeek(today()))
-        val readToday = q.perDay[d] ?: 0
-        return q.read < AsaHomeLifeContent.QUEST_CHAPTERS && readToday < AsaHomeLifeContent.QUEST_PER_DAY && questAllowance(s, d) > readToday
+        val date = today()
+        val d = date.toString()
+        val st = s.stories[currentStoryId(s)] ?: LifeStory()
+        val readToday = s.storyDay[d] ?: 0
+        return st.read < AsaHomeLifeContent.QUEST_CHAPTERS && readToday < chaptersPerDay(date) && questAllowance(s, d) > readToday
     }
 
-    /** Reads the next chapter. Chapter 7 pays 60 coins once per ISO week (Kotlin-owned ledger key). */
+    /**
+     * Reads the next chapter of the current story. Finishing a story pays 60 coins once per ISO week
+     * (ledger key `asahome:weekly_story:<user>:<YYYY-Www>`, unchanged), gives its display keepsake and
+     * starts the next unfinished story.
+     */
     suspend fun readChapter(userId: String): LifeResult = lock.withLock {
         var s = state(userId)
         if (!canReadChapter(s)) return@withLock LifeResult(accepted = false, reason = "locked")
         val d = today().toString()
         val week = isoWeek(today())
-        var q = questOf(s, week)
-        q = q.copy(read = q.read + 1, perDay = q.perDay + (d to (q.perDay[d] ?: 0) + 1))
+        val id = currentStoryId(s)
+        var st = (s.stories[id] ?: LifeStory()).let { it.copy(read = it.read + 1) }
+        s = s.copy(storyDay = s.storyDay + (d to (s.storyDay[d] ?: 0) + 1))
         var coins = 0L
-        if (q.read >= AsaHomeLifeContent.QUEST_CHAPTERS && !q.rewarded) {
-            if (grant(userId, questKey(userId, week), AsaHomeLifeContent.QUEST_REWARD, "weekly_story_${q.story}")) coins += AsaHomeLifeContent.QUEST_REWARD
-            q = q.copy(rewarded = true)
-            s = withKeepsake(s, AsaHomeLifeContent.STORIES.first { it.id == q.story }.keepsake)
+        val chapter = st.read
+        if (st.read >= AsaHomeLifeContent.QUEST_CHAPTERS && !st.rewarded) {
+            if (grant(userId, questKey(userId, week), AsaHomeLifeContent.QUEST_REWARD, "weekly_story_$id")) coins += AsaHomeLifeContent.QUEST_REWARD
+            st = st.copy(rewarded = true, doneDate = d)
+            s = withKeepsake(s, AsaHomeLifeContent.STORIES.first { it.id == id }.keepsake)
             s = s.copy(storiesDone = s.storiesDone + 1)
             s = bumpMonth(s) { it.copy(stories = it.stories + 1) }
         }
-        s = s.copy(quest = s.quest + (week to q))
+        s = s.copy(stories = s.stories + (id to st))
+        if (st.read >= AsaHomeLifeContent.QUEST_CHAPTERS) {
+            val (next, map) = nextStory(s, id)
+            s = s.copy(storyId = next, stories = map)
+        }
         val (s1, r) = onEvent(userId, s, "story")
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s1)
         save(userId, s2)
-        r.copy(coins = r.coins + coins, chapter = q.read, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
+        r.copy(coins = r.coins + coins, chapter = chapter, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
     }
 
     // ------------------------------------------------------------------ engine-local data moved here
@@ -318,9 +484,8 @@ class AsaHomeLife(
                 val first = !s.guests.containsKey(key)
                 if (first) s = s.copy(guests = s.guests + (key to value.ifEmpty { today().toString() }))
                 if (value != "import") {
-                    s = s.copy(guestVisits = s.guestVisits + (key to (s.guestVisits[key] ?: 0) + 1))
-                    s = bumpMonth(s) { it.copy(guests = it.guests + 1) }
-                    event = "guest"
+                    // Review r2: a visit counts toward milestones; the "guest" task needs a pet (tap).
+                    s = visitOnce(userId, s, key)
                 }
                 when (key) {
                     "cat" -> s = withKeepsake(s, "cat_bell")
@@ -340,15 +505,131 @@ class AsaHomeLife(
             else -> return@withLock LifeResult(accepted = false, reason = "unknown_section")
         }
         val before = state(userId).keepsakes.keys
-        var r = LifeResult()
+        var r = LifeResult(gift = s.gifts.lastOrNull()?.takeIf { g -> state(userId).gifts.none { it.kind == g.kind && it.milestone == g.milestone } })
+        if (section == "photos" && value.split('|').getOrNull(1) == "window" && !value.endsWith("|import")) {
+            val (s0, er) = onEvent(userId, s, "photo_window")
+            s = s0
+            r = r.copy(wish = er.wish)
+        }
         if (event != null) {
             val (s1, er) = onEvent(userId, s, event)
             s = s1
-            r = er
+            r = er.copy(gift = r.gift, wish = er.wish ?: r.wish)
         }
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
         r.copy(justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
+    }
+
+    // ------------------------------------------------------------------ guests (review r2)
+
+    private fun visitOnce(userId: String, s0: LifeState, kind: String): LifeState {
+        var s = s0
+        val n = (s.guestVisits[kind] ?: 0) + 1
+        s = s.copy(guestVisits = s.guestVisits + (kind to n))
+        s = bumpMonth(s) { it.copy(guests = it.guests + 1) }
+        if (n in AsaHomeLifeExtras.GUEST_MILESTONES && s.gifts.none { it.kind == kind && it.milestone == n }) {
+            s = s.copy(gifts = s.gifts + LifeGift(kind, n, AsaHomeLifeExtras.milestoneCoins(n)))
+        }
+        return s
+    }
+
+    /** Tap to pet a guest: the only thing that counts the "guest" task (and the "pet the kitty" wish). */
+    suspend fun pet(userId: String, kind: String): LifeResult = lock.withLock {
+        if (kind !in setOf("cat", "rabbit", "bird")) return@withLock LifeResult(accepted = false, reason = "unknown_guest")
+        var s = state(userId)
+        s = s.copy(petCount = s.petCount + (kind to (s.petCount[kind] ?: 0) + 1))
+        val (s1, r) = onEvent(userId, s, "guest")
+        val (s2, r2) = onEvent(userId, s1, "pet_$kind")
+        val before = state(userId).keepsakes.keys
+        val (s3, k, g) = awards(userId, s2)
+        save(userId, s3)
+        r.copy(justTasks = r.justTasks + r2.justTasks, coins = r.coins + r2.coins, wish = r.wish ?: r2.wish, justKeepsakes = k + (s3.keepsakes.keys - before - k), justGoals = g)
+    }
+
+    /** The sparkle gift on the rug: 5-10 coins once per guest milestone (ledger key per kind + milestone). */
+    suspend fun openGift(userId: String, kind: String, milestone: Int): LifeResult = lock.withLock {
+        var s = state(userId)
+        val g = s.gifts.firstOrNull { it.kind == kind && it.milestone == milestone } ?: return@withLock LifeResult(accepted = false, reason = "no_gift")
+        if (g.opened) return@withLock LifeResult(accepted = false, reason = "opened")
+        var coins = 0L
+        if (grant(userId, guestGiftKey(userId, kind, milestone), g.coins, "guest_gift_$kind")) coins = g.coins
+        val opened = g.copy(opened = true)
+        s = s.copy(gifts = s.gifts.map { if (it === g) opened else it })
+        save(userId, s)
+        LifeResult(coins = coins, gift = opened)
+    }
+
+    /**
+     * Entering the room: offline guest visits and the "Hôm nay Asa đã…" return card, both
+     * deterministic from (user, date, clock, lures). Runs in Kotlin only; the engine is not needed.
+     * [lures] = guest kinds whose furniture is in the room; [slot] = the app schedule slot name.
+     */
+    suspend fun arrive(userId: String, lures: Set<String>, slot: String = ""): LifeResult = lock.withLock {
+        var s = state(userId)
+        val now = nowMs()
+        val date = today()
+        val d = date.toString()
+        val last = s.lastSeenMs
+        val awayKinds = mutableListOf<String>()
+        if (last > 0L && now - last >= AsaHomeLifeExtras.AWAY_MIN_MS) {
+            for (kind in lures.sorted()) {
+                if (s.awayDay[kind] == d) continue
+                s = s.copy(awayDay = s.awayDay + (kind to d))
+                if (roll("away|$userId|$kind|$d") >= AsaHomeLifeExtras.AWAY_PCT) continue
+                s = visitOnce(userId, s, kind)
+                if (!s.guests.containsKey(kind)) s = s.copy(guests = s.guests + (kind to d))
+                when (kind) {
+                    "cat" -> s = withKeepsake(s, "cat_bell")
+                    "rabbit" -> s = withKeepsake(s, "rabbit_clover")
+                }
+                s = s.copy(away = s.away + LifeAway(kind, d))
+                awayKinds += kind
+            }
+        }
+        if (last > 0L && now - last >= 2L * 60 * 60 * 1000 && !s.returnCards.containsKey(d)) {
+            val zone = time.snapshot().zone
+            val fromMs = maxOf(last, now - 18L * 60 * 60 * 1000)
+            val buckets = mutableListOf<String>()
+            var t = fromMs
+            while (t <= now) {
+                val b = AsaHomeLifeExtras.bucketOf(kotlinx.datetime.Instant.fromEpochMilliseconds(t).toLocalDateTime(zone).hour)
+                if (b !in buckets) buckets += b
+                t += 60L * 60 * 1000
+            }
+            val ids = buckets.takeLast(3).map { b ->
+                val opts = AsaHomeLifeExtras.DID.getValue(b)
+                opts[seedOf("did|$userId|$d|$b").mod(opts.size)].id
+            }.toMutableList()
+            if (slot.uppercase().let { "WORK" in it || "OFFICE" in it } && ids.size < 3) ids += AsaHomeLifeExtras.DID_WORK.id
+            if (ids.isNotEmpty()) s = s.copy(returnCards = s.returnCards + (d to ids))
+        }
+        val before = state(userId).keepsakes.keys
+        val (s2, k, g) = awards(userId, s)
+        save(userId, s2)
+        LifeResult(away = awayKinds, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g)
+    }
+
+    /** The engine showed the "Lúc bạn vắng…" message. */
+    suspend fun awaySeen(userId: String): LifeResult = lock.withLock {
+        val s = state(userId)
+        save(userId, s.copy(away = s.away.map { it.copy(shown = true) }))
+        LifeResult()
+    }
+
+    // ------------------------------------------------------------------ operation ids (review r2)
+
+    /** A result already produced for [op] (engine resend after a reconnect), or null. */
+    suspend fun replay(userId: String, op: String): LifeResult? = lock.withLock {
+        if (op.isBlank()) return@withLock null
+        state(userId).ops.lastOrNull { it.id == op }?.let { resultFromJson(it.result) }
+    }
+
+    suspend fun remember(userId: String, op: String, r: LifeResult) = lock.withLock {
+        if (op.isBlank()) return@withLock
+        val s = state(userId)
+        if (s.ops.any { it.id == op }) return@withLock
+        save(userId, s.copy(ops = (s.ops + LifeOp(op, resultJson(r).toString())).takeLast(MAX_OPS)))
     }
 
     suspend fun setShelf(userId: String, ids: List<String>): LifeResult = lock.withLock {
@@ -391,6 +672,17 @@ class AsaHomeLife(
         if (s.photos.size >= 10) s = withKeepsake(s, "photo_frame")
         if (s.waterDays >= 7) s = withKeepsake(s, "sprout")
         if (bondLevel(userId, s.carePoints) >= 7) s = withKeepsake(s, "star_jar")
+        // Review r2: endless season levels after bond level 7, every 60 points (diary page or line, no coins).
+        val season = AsaHomeLifeExtras.seasonOf(bondPoints(userId, s.carePoints))
+        while (s.season < season) {
+            val n = s.season + 1
+            s = if (n % 2 == 1) {
+                s.copy(season = n, pages = s.pages + ("season_$n" to today().toString()))
+            } else {
+                val lines = AsaHomeLifeExtras.SEASON_LINES
+                s.copy(season = n, seasonLines = s.seasonLines + (n.toString() to lines[(n / 2 - 1).mod(lines.size)]))
+            }
+        }
         val care = c.values.sum()
         val goals = mutableMapOf<String, Boolean>(
             "care_10" to (care >= 10), "care_50" to (care >= 50), "care_100" to (care >= 100),
@@ -425,8 +717,10 @@ class AsaHomeLife(
         val s = state(userId)
         val date = today()
         val week = isoWeek(date)
-        val q = questOf(s, week)
-        val story = AsaHomeLifeContent.STORIES.first { it.id == q.story }
+        val sid = currentStoryId(s)
+        val st = s.stories[sid] ?: LifeStory()
+        val story = AsaHomeLifeContent.STORIES.first { it.id == sid }
+        val wish = wishFor(userId, date)
         buildJsonObject {
             put("date", date.toString())
             put("mood", JsonObject(s.mood.mapValues { JsonPrimitive(it.value) }))
@@ -450,16 +744,17 @@ class AsaHomeLife(
                 tasksFor(userId, date).forEach { t ->
                     add(buildJsonObject {
                         put("id", t.id); put("name", t.name); put("nameEn", t.nameEn); put("reward", t.reward)
-                        put("done", taskDone(userId, s, date, t.id))
+                        put("done", taskDone(userId, s, date, t.id)); put("action", AsaHomeLifeExtras.actionFor(t.id))
                     })
                 }
             })
             put("quest", buildJsonObject {
                 put("week", week); put("story", story.id); put("name", story.name); put("nameEn", story.nameEn)
-                put("read", q.read); put("total", AsaHomeLifeContent.QUEST_CHAPTERS); put("reward", AsaHomeLifeContent.QUEST_REWARD)
-                put("rewarded", q.rewarded); put("canRead", canReadChapter(s)); put("keepsake", story.keepsake)
+                put("read", st.read); put("total", AsaHomeLifeContent.QUEST_CHAPTERS); put("reward", AsaHomeLifeContent.QUEST_REWARD)
+                put("rewarded", st.rewarded); put("canRead", canReadChapter(s)); put("keepsake", story.keepsake)
+                put("readToday", s.storyDay[date.toString()] ?: 0); put("perDay", chaptersPerDay(date)); put("cycle", st.cycle)
                 put("chapters", buildJsonArray {
-                    story.chapters.take(q.read).forEach { ch ->
+                    story.chapters.take(st.read).forEach { ch ->
                         add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", ch.text); put("textEn", ch.textEn) })
                     }
                 })
@@ -473,6 +768,42 @@ class AsaHomeLife(
                 }
             })
             put("shelf", buildJsonArray { s.shelf.forEach { add(JsonPrimitive(it)) } })
+            // review r2
+            put("wish", buildJsonObject {
+                put("id", wish.id); put("name", wish.name); put("nameEn", wish.nameEn); put("action", wish.action)
+                put("done", s.wishDone[date.toString()] == wish.id)
+            })
+            put("petCount", JsonObject(s.petCount.mapValues { JsonPrimitive(it.value) }))
+            put("lures", buildJsonArray {
+                AsaHomeLifeExtras.LURES.forEach { l ->
+                    add(buildJsonObject {
+                        put("kind", l.kind); put("text", l.text); put("textEn", l.textEn)
+                        put("visits", s.guestVisits[l.kind] ?: 0)
+                        put("next", AsaHomeLifeExtras.GUEST_MILESTONES.firstOrNull { it > (s.guestVisits[l.kind] ?: 0) } ?: 0)
+                    })
+                }
+            })
+            put("gifts", buildJsonArray {
+                s.gifts.filter { !it.opened }.forEach { g -> add(buildJsonObject { put("kind", g.kind); put("milestone", g.milestone); put("coins", g.coins) }) }
+            })
+            put("away", buildJsonArray { s.away.filter { !it.shown }.forEach { add(buildJsonObject { put("kind", it.kind); put("date", it.date) }) } })
+            put("returnCards", buildJsonArray {
+                s.returnCards.entries.sortedByDescending { it.key }.take(7).forEach { (d, ids) ->
+                    add(buildJsonObject {
+                        put("date", d)
+                        put("items", buildJsonArray {
+                            ids.forEach { id -> didOf(id)?.let { add(buildJsonObject { put("id", it.id); put("text", it.text); put("textEn", it.textEn) }) } }
+                        })
+                    })
+                }
+            })
+            put("pages", buildJsonArray {
+                s.pages.entries.sortedByDescending { it.value }.forEach { (id, d) ->
+                    pageOf(id)?.let { pg -> add(buildJsonObject { put("id", id); put("title", pg.title); put("text", pg.text); put("date", d) }) }
+                }
+            })
+            put("season", s.season)
+            put("proposalsLeft", (AsaHomeLifeExtras.PROPOSALS_PER_DAY - (s.proposalsDay[date.toString()] ?: 0)).coerceAtLeast(0))
             put("goals", buildJsonArray {
                 AsaHomeLifeContent.GOALS.forEach { g ->
                     add(buildJsonObject { put("id", g.id); put("name", g.name); put("nameEn", g.nameEn); s.goals[g.id]?.let { put("date", it) } })
@@ -493,6 +824,20 @@ class AsaHomeLife(
     companion object {
         const val TASKS_PER_DAY = 3
         const val MAX_PHOTOS = 300
+        const val MAX_OPS = 64
+        fun guestGiftKey(userId: String, kind: String, milestone: Int) = "asahome:guest_gift:$userId:$kind:$milestone"
+
+        fun didOf(id: String): AsaHomeLifeExtras.Did? =
+            if (id == AsaHomeLifeExtras.DID_WORK.id) AsaHomeLifeExtras.DID_WORK else AsaHomeLifeExtras.DID.values.flatten().firstOrNull { it.id == id }
+
+        fun pageOf(id: String): AsaHomeLifeExtras.Page? {
+            AsaHomeLifeExtras.SECRET_PAGES.firstOrNull { it.id == id }?.let { return it }
+            val n = id.removePrefix("season_").toIntOrNull() ?: return null
+            val pages = AsaHomeLifeExtras.SEASON_PAGES
+            return AsaHomeLifeExtras.Page(id, "Mùa thứ $n", pages[(n - 1).mod(pages.size)])
+        }
+
+        fun roll(seed: String): Int = seedOf(seed).mod(100)
         fun taskKey(userId: String, date: String, id: String) = "asahome:daily_task:$userId:$id:$date"
         fun questKey(userId: String, isoWeek: String) = "asahome:weekly_story:$userId:$isoWeek"
 
@@ -514,6 +859,27 @@ class AsaHomeLife(
             put("justTasks", buildJsonArray { r.justTasks.forEach { add(JsonPrimitive(it)) } })
             put("justKeepsakes", buildJsonArray { r.justKeepsakes.forEach { add(JsonPrimitive(it)) } })
             put("justGoals", buildJsonArray { r.justGoals.forEach { add(JsonPrimitive(it)) } })
+            r.moment?.let { put("moment", it) }
+            r.page?.let { put("page", it) }
+            r.line?.let { put("line", it) }
+            r.suggest?.let { put("suggest", it) }
+            r.gift?.let { g -> put("gift", buildJsonObject { put("kind", g.kind); put("milestone", g.milestone); put("coins", g.coins); put("opened", g.opened) }) }
+            if (r.away.isNotEmpty()) put("away", buildJsonArray { r.away.forEach { add(JsonPrimitive(it)) } })
+            r.season?.let { put("season", it) }
+            r.wish?.let { put("wish", it) }
+            if (r.replayed) put("replayed", true)
         }
+
+        fun resultFromJson(text: String): LifeResult? = runCatching {
+            val o = Json.parseToJsonElement(text) as JsonObject
+            fun str(k: String) = (o[k] as? JsonPrimitive)?.content
+            fun set(k: String) = (o[k] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet() ?: emptySet()
+            LifeResult(
+                accepted = str("accepted") == "true", reason = str("reason"), care = str("care"),
+                chapter = str("chapter")?.toIntOrNull(), coins = 0L, justTasks = set("justTasks"),
+                justKeepsakes = set("justKeepsakes"), justGoals = set("justGoals"), moment = str("moment"),
+                page = str("page"), line = str("line"), suggest = str("suggest"), replayed = true,
+            )
+        }.getOrNull()
     }
 }

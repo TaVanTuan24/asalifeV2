@@ -197,6 +197,7 @@ class AsaHomeFeature(
                     grant = { uid, key, amount, source -> rewards.grantOnce(uid, key, amount, source) },
                     granted = { key -> rewards.isGranted(key) },
                     bondLevel = { uid, care -> rewards.bondLevelWith(uid, care) },
+                    bondPoints = { uid, care -> rewards.bondPointsWith(uid, care) },
                 )
             }
             return AsaHomeFeature(

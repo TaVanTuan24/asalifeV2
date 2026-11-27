@@ -124,6 +124,8 @@ class AsaHomeHostSession(
         "engine.ready" -> {
             prepare()
             trayActive = false
+            // Review r2: offline guest visits + the return card, computed in Kotlin before the visit is recorded.
+            arriveLife()
             val presence = dailyRewards?.onEnter(userId())
             runCatching { onLifeChanged() }
             val out = mutableListOf(hello(replyTo = id))
@@ -199,8 +201,16 @@ class AsaHomeHostSession(
             // Phase 2 walk (C4): the engine's "back in N minutes" countdown ran out; Kotlin decides and grants.
             "WALK_CHECK" -> listOfNotNull(dailyRewards?.snapshot(userId())?.let { presenceMessage(it) })
             // Wave 2 life (Kotlin-owned): care menu, weekly story, engine-local data, keepsake shelf, memory book.
-            "CARE" -> withLife { life, uid -> life.care(uid, payload.str("kind").orEmpty(), payload["raining"]?.toString() == "true") }
-            "STORY_READ" -> withLife { life, uid -> life.readChapter(uid) }
+            "CARE" -> withLife(payload.str("op")) { life, uid ->
+                life.care(uid, payload.str("kind").orEmpty(), payload["raining"]?.toString() == "true", proposed = payload["proposed"]?.toString() == "true")
+            }
+            "STORY_READ" -> withLife(payload.str("op")) { life, uid -> life.readChapter(uid) }
+            // Review r2: guests (pet = the guest task), milestone gifts, the offline-visit message.
+            "GUEST_PET" -> withLife(payload.str("op")) { life, uid -> life.pet(uid, payload.str("kind").orEmpty()) }
+            "GUEST_GIFT_OPEN" -> withLife(payload.str("op")) { life, uid ->
+                life.openGift(uid, payload.str("kind").orEmpty(), payload.str("milestone")?.toIntOrNull() ?: -1)
+            }
+            "AWAY_SEEN" -> withLife { life, uid -> life.awaySeen(uid) }
             "LOCAL_SET" -> withLife { life, uid ->
                 life.localSet(uid, payload.str("section").orEmpty(), payload.str("key").orEmpty(), payload.str("value").orEmpty())
             }
@@ -263,19 +273,27 @@ class AsaHomeHostSession(
         }
     }
 
+    /**
+     * Review r2: [op] makes a resend after a reconnect idempotent: the cached result comes back
+     * (no second grant, no second cooldown), with `op` echoed so the engine can drop its pending copy.
+     */
     private suspend fun withLife(
+        op: String? = null,
         block: suspend (io.github.tavantuan24.asalife.asahome.life.AsaHomeLife, String) -> io.github.tavantuan24.asalife.asahome.life.LifeResult,
     ): List<HostMessage> {
         val rewards = dailyRewards ?: return emptyList()
         val life = rewards.life ?: return emptyList()
         val uid = userId()
-        val r = block(life, uid)
+        val cached = if (!op.isNullOrBlank()) life.replay(uid, op) else null
+        val r = cached ?: block(life, uid)
+        if (cached == null && !op.isNullOrBlank()) life.remember(uid, op, r)
         val out = mutableListOf(
             HostMessage(
                 "life.update",
                 buildJsonObject {
                     put("result", io.github.tavantuan24.asalife.asahome.life.AsaHomeLife.resultJson(r))
                     put("life", life.snapshot(uid))
+                    if (!op.isNullOrBlank()) put("op", op)
                 },
             ),
         )
@@ -285,6 +303,18 @@ class AsaHomeHostSession(
     }
 
     private suspend fun lifeJson(): JsonObject? = dailyRewards?.life?.snapshot(userId())
+
+    private suspend fun arriveLife() {
+        val life = dailyRewards?.life ?: return
+        val uid = userId()
+        val ids = runCatching {
+            val scene = home.loadScene(uid, geometry)
+            val room = scene?.state?.activeRoomId
+            scene?.placements?.filter { room == null || it.roomId == room }?.map { it.furnitureId }
+        }.getOrNull() ?: emptyList()
+        val lures = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.luresMet(ids)
+        runCatching { life.arrive(uid, lures, scheduleSlot()) }.onFailure { if (it is CancellationException) throw it }
+    }
 
     // ------------------------------------------------------------------ outgoing builders
 

@@ -127,10 +127,10 @@ class AsaHomeLifeTest {
             }
             fixture.epochMillis += day
         }
-        assertEquals(7, read, "at most 2 chapters a day, 7 in total")
+        // Review r2: Mon-Thu at 2 a day = 8 reads: 7 finish the first story, the 8th opens the next one.
+        assertEquals(8, read, "at most 2 chapters a day on weekdays")
         assertTrue(coins >= AsaHomeLifeContent.QUEST_REWARD)
         assertTrue(keepsakes.any { it.startsWith("quest_") })
-        assertFalse(e.life.readChapter(e.userId).accepted)
         assertTrue(e.feature.dailyRewards!!.isGranted(AsaHomeLife.questKey(e.userId, week)))
         assertTrue(e.balance() >= before + AsaHomeLifeContent.QUEST_REWARD)
     }

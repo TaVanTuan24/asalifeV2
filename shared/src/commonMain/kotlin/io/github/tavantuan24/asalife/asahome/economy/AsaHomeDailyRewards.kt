@@ -49,6 +49,9 @@ class AsaHomeDailyRewards(
     suspend fun isGranted(key: String): Boolean = has(key)
 
     /** Bond level with [carePoints] given by the caller (the life store calls this under its own lock). */
+    /** Review r2: total bond points (ledger + care) for the season levels after level 7. */
+    suspend fun bondPointsWith(userId: String, carePoints: Int): Int = bondPointsOf(ledger(userId)) + carePoints
+
     suspend fun bondLevelWith(userId: String, carePoints: Int): Int = AsaHomeCompanion.bondLevel(bondPointsOf(ledger(userId)) + carePoints).level
 
     private suspend fun points(userId: String, l: Ledger): Int = bondPointsOf(l) + (life?.carePoints(userId) ?: 0)
