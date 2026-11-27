@@ -118,6 +118,7 @@ var subject: Callable
 var hidden_by: Callable
 var side := "above"            # above | right | left | below (where the bubble went)
 var hidden_count := 0
+var searched := 0   # tests: placements that needed the view search
 
 func bubble_rect() -> Rect2:
 	return panel.get_global_rect() if is_showing() else Rect2()
@@ -175,8 +176,32 @@ func _place() -> void:
 		pos = c
 		break
 	if pick == "":
+		# review round N UX P1 1: no side is free: search the view for the nearest spot off every
+		# reserved zone (the guest bar's dock, cards, the HUD); else the least overlap
 		pick = order[0]
-		pos = (cands[pick] as Vector2).clamp(lo, hi)
+		var want: Vector2 = (cands[pick] as Vector2).clamp(lo, hi)
+		pos = want
+		var best_cost := INF
+		var step := maxf(24.0, sz.y * 0.33)
+		var y := lo.y
+		while y <= hi.y + 0.5:
+			var x := lo.x
+			while x <= hi.x + 0.5:
+				var r2 := Rect2(Vector2(x, y), sz)
+				var over := 0.0
+				for h in hud:
+					if h is Rect2 and (h as Rect2).has_area():
+						over += r2.intersection(h as Rect2).get_area()
+				over += r2.intersection(subj.grow(-2.0)).get_area() * 0.5
+				var cost := over * 1000.0 + Vector2(x, y).distance_to(want)
+				if cost < best_cost:
+					best_cost = cost
+					pos = Vector2(x, y)
+				x += step
+			y += step
+		var c2 := pos + sz * 0.5
+		pick = "above" if c2.y < vp.y - sz.y * 0.25 else ("below" if c2.y > vp.y + sz.y * 0.5 else ("right" if c2.x > vp.x else "left"))
+		searched += 1
 	side = pick
 	beside = pick == "right" or pick == "left"
 	panel.position = pos.floor()

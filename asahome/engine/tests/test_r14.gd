@@ -25,6 +25,7 @@ func run(t) -> void:
 	await _decor_fades_over_asa(t, main)
 	_album_moment_thumbs(t, main)
 	await _stickers_shown(t, main)
+	await _ux_bubble_off_reserved(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -329,3 +330,23 @@ func _stickers_shown(t, main) -> void:
 	var rb: Node = comp.body.find_child("Species_rabbit", true, false)
 	t.check(rb == null or rb.find_child("Sticker", true, false) == null, "N P3 12: ...and no sticker for a species that has none")
 	comp.close()
+
+# ---------------------------------------------------------------- UX P1 1: the bubble never sits on a reserved zone
+func _ux_bubble_off_reserved(t, main) -> void:
+	var ctl = main.asa_controller()
+	var sp = ctl.speech
+	var keep: Callable = sp.avoid
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var head: Vector2 = ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
+	# every side of Asa is taken (a bar-sized zone on each), one corner of the view is free
+	var zones: Array = [Rect2(head + Vector2(-400, -300), Vector2(800, 290)), Rect2(head + Vector2(30, -200), Vector2(700, 400)),
+		Rect2(head + Vector2(-730, -200), Vector2(700, 400)), Rect2(head + Vector2(-400, 40), Vector2(800, 300))]
+	sp.avoid = func() -> Array: return zones
+	sp.say("Lúc bạn vắng, Asa đã viết thêm 3 đoạn cho bài hát.", ctl.asa)
+	await t.process_frame
+	await t.process_frame
+	var br: Rect2 = sp.bubble_rect()
+	var hit := zones.filter(func(z): return (z as Rect2).intersects(br))
+	t.check(sp.is_showing() and hit.is_empty() and Rect2(Vector2.ZERO, vs).encloses(br), "N UX P1 1: with every side taken, the bubble finds a free spot (%s, %d zones hit)" % [br, hit.size()])
+	sp.avoid = keep
+	sp.clear()
