@@ -1,45 +1,57 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarm_challenge_tap
+import io.github.tavantuan24.asalife.resources.alarm_ring_greeting
 import io.github.tavantuan24.asalife.resources.alarms_dismiss
 import io.github.tavantuan24.asalife.resources.alarms_snooze
 import io.github.tavantuan24.asalife.resources.alarms_snooze_count
@@ -47,6 +59,10 @@ import io.github.tavantuan24.asalife.resources.wp4_alarm_ended
 import io.github.tavantuan24.asalife.resources.wp4_close
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * The ringing screen. With room, the time sits big and centred over Asa waving on a warm ground;
+ * on a short screen or at large text it falls back to a plain stack so every command stays reachable.
+ */
 @Composable
 fun AlarmRingingScreen(
     state: RingingUiState,
@@ -55,83 +71,192 @@ fun AlarmRingingScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    var left by rememberSaveable(state.challengeTaps) { mutableIntStateOf(state.challengeTaps) }
+    val tapAsa = {
+        left -= 1
+        if (left <= 0) onDismiss()
+    }
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (state.empty) scheme.background else scheme.secondaryContainer)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val scale = LocalDensity.current.fontScale
         val showArt = !state.empty && maxHeight >= Wp4Layout.compactHeight && scale < Wp4Layout.compactFontScale
-        Column(Modifier.fillMaxSize().padding(horizontal = Wp4Layout.rowPadding)) {
+        // Asa takes what the time, the label and the commands leave over.
+        val artHeight = (maxHeight - 480.dp).coerceIn(140.dp, 380.dp)
+        val ink = if (state.empty) scheme.onBackground else scheme.onSecondaryContainer
+        Column(Modifier.fillMaxSize().padding(horizontal = Wp4Layout.rowPadding).padding(bottom = AsaSpacing.sm)) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = if (showArt) Alignment.CenterHorizontally else Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(Wp4Layout.titleGap),
             ) {
                 if (state.empty) {
                     Text(
                         stringResource(Res.string.wp4_alarm_ended),
                         style = MaterialTheme.typography.headlineLarge,
+                        color = ink,
                         modifier = Modifier.testTag("ringing_ended"),
                     )
                 } else {
+                    Text(
+                        state.clock,
+                        style = if (showArt) {
+                            MaterialTheme.typography.displayLarge.copy(fontSize = 96.sp, lineHeight = 104.sp, fontFeatureSettings = "tnum")
+                        } else {
+                            MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                        },
+                        color = ink,
+                        modifier = Modifier
+                            .padding(top = if (showArt) AsaSpacing.lg else 0.dp, start = Wp4Layout.ringingClockInset, end = Wp4Layout.ringingClockInset)
+                            .testTag("ringing_clock"),
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                    )
+                    if (state.label.isNotBlank()) LabelChip(state.label, centred = showArt)
                     if (showArt) {
-                        AsaCharacter(
-                            expression = AsaExpression.HAPPY,
-                            modifier = Modifier.size(Wp4Layout.ringingArtWidth, Wp4Layout.ringingArtHeight).testTag("ringing_asa"),
-                            contentDescription = "",
-                            motionAllowed = false,
-                            decorative = true,
-                        )
-                    }
-                    if (state.label.isNotBlank()) {
-                        Text(state.label, style = MaterialTheme.typography.titleLarge)
+                        if (state.challengeTaps > 0) {
+                            ChallengeAsa(state.challengeTaps, left, artHeight, tapAsa)
+                        } else {
+                            Greeting(Modifier.padding(top = AsaSpacing.md))
+                            AsaCharacter(
+                                expression = AsaExpression.HAPPY,
+                                modifier = Modifier.size(width = artHeight * 0.83f, height = artHeight).testTag("ringing_asa"),
+                                contentDescription = "",
+                                motionAllowed = false,
+                                decorative = true,
+                            )
+                        }
                     }
                 }
             }
-            if (!state.empty) {
-                Text(
-                    state.clock,
-                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Wp4Layout.ringingClockInset)
-                        .testTag("ringing_clock"),
-                    softWrap = false,
-                    overflow = TextOverflow.Visible,
-                )
-                if (state.challengeTaps > 0) {
-                    ChallengeStop(state.challengeTaps, onDismiss)
-                } else {
-                    AsaPrimaryButton(
-                        label = stringResource(Res.string.alarms_dismiss),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).testTag("dismiss_alarm"),
-                    )
-                }
-                if (state.snoozeAllowed) {
-                    AsaSecondaryButton(
-                        label = stringResource(Res.string.alarms_snooze),
-                        onClick = onSnooze,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("snooze_alarm"),
-                    )
-                    Text(stringResource(Res.string.alarms_snooze_count, state.snoozeCount.toString()))
-                }
-            } else {
+            if (state.empty) {
                 AsaPrimaryButton(
                     label = stringResource(Res.string.wp4_close),
                     onClick = onClose,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ringing_close"),
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+                    if (state.challengeTaps == 0) {
+                        AsaPrimaryButton(
+                            label = stringResource(Res.string.alarms_dismiss),
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).testTag("dismiss_alarm"),
+                        )
+                    } else if (!showArt) {
+                        ChallengeRow(left, tapAsa)
+                    }
+                    if (state.snoozeAllowed) {
+                        AsaSecondaryButton(
+                            label = stringResource(Res.string.alarms_snooze),
+                            onClick = onSnooze,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("snooze_alarm"),
+                        )
+                        Text(
+                            stringResource(Res.string.alarms_snooze_count, state.snoozeCount.toString()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink,
+                            textAlign = if (showArt) TextAlign.Center else TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabelChip(label: String, centred: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = if (centred) Modifier else Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.xs),
+        )
+    }
+}
+
+/** A short line from Asa above her, so the screen reads as her waking you, not a system dialog. */
+@Composable
+private fun Greeting(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.widthIn(max = 280.dp),
+    ) {
+        Text(
+            stringResource(Res.string.alarm_ring_greeting),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm),
+        )
+    }
+}
+
+/** Asa herself is the stop button: each tap counts, the last one stops the alarm. */
+@Composable
+private fun ChallengeAsa(taps: Int, left: Int, artHeight: androidx.compose.ui.unit.Dp, onTap: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val label = stringResource(Res.string.alarm_challenge_tap, left.toString())
+    val ring = artHeight + 24.dp
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+        Box(
+            Modifier
+                .padding(top = AsaSpacing.md)
+                .size(ring)
+                .clip(CircleShape)
+                .background(scheme.surface)
+                .border(BorderStroke(5.dp, scheme.primary.copy(alpha = 0.45f)), CircleShape)
+                .clickable(onClickLabel = label, onClick = onTap)
+                .semantics(mergeDescendants = true) { contentDescription = label }
+                .testTag("challenge_stop"),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            AsaCharacter(
+                expression = AsaExpression.HAPPY,
+                modifier = Modifier.size(width = artHeight * 0.83f, height = artHeight),
+                contentDescription = "",
+                motionAllowed = false,
+                decorative = true,
+            )
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.titleLarge,
+            color = scheme.onSecondaryContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("challenge_left"),
+        )
+        // The words already say how many taps are left, so the bar stays out of TalkBack.
+        Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+            repeat(taps) { index ->
+                Box(
+                    Modifier
+                        .width(40.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (index < taps - left) scheme.primary else scheme.surface),
                 )
             }
         }
     }
 }
 
-/** One big button: each tap on Asa counts, the last one stops the alarm. */
+/** The compact stop for short screens and large text: one wide row with a small Asa. */
 @Composable
-private fun ChallengeStop(taps: Int, onDismiss: () -> Unit) {
-    var left by rememberSaveable(taps) { mutableIntStateOf(taps) }
+private fun ChallengeRow(left: Int, onTap: () -> Unit) {
     val label = stringResource(Res.string.alarm_challenge_tap, left.toString())
     Row(
         Modifier
@@ -139,10 +264,7 @@ private fun ChallengeStop(taps: Int, onDismiss: () -> Unit) {
             .heightIn(min = Wp4Layout.stopMinHeight)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable(onClickLabel = label) {
-                left -= 1
-                if (left <= 0) onDismiss()
-            }
+            .clickable(onClickLabel = label, onClick = onTap)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(12.dp)
             .testTag("challenge_stop"),

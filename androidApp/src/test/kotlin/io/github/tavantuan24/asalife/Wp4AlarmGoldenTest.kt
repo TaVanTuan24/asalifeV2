@@ -113,6 +113,8 @@ class Wp4AlarmGoldenTest {
     fun ringingAndEnded_360And411_lightDark_100And200() {
         bothSizesThemes { viewport, dark, scale ->
             ring(viewport, dark, scale, "ringing", RingingUiState("wp4-ring", "07:00", "Dậy đi học", 1, true, false), "dismiss_alarm")
+            // With room, Asa herself is the stop; at 200% the compact row takes over.
+            ring(viewport, dark, scale, "ringing_challenge", RingingUiState("wp4-ring", "07:00", "Dậy đi học", 1, true, false, challengeTaps = 3), "challenge_stop")
             if (scale >= 2f) {
                 ring(viewport, dark, scale, "ringing_midnight", RingingUiState("wp4-ring", "00:00", "Dậy đi học", 1, true, false), "dismiss_alarm")
                 ring(viewport, dark, scale, "ringing_locked", RingingUiState(null, "07:00", "Báo thức", 1, true, false), "dismiss_alarm")

@@ -349,7 +349,18 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 - **Not done.**
   - No live countdown ("còn 8 giờ"). The list only refreshes on load, resume and time changes, so a countdown would go stale.
   - The editor still shows the app's tab bar and the text "Quay lại" header, which the schedule editor shares.
-  - The ringing screen is unchanged.
+  - The ringing screen is covered in the next entry.
+
+**Ringing screen (Cozy Clay, mockup boards 3–4):**
+- **Full layout** (height ≥ 600 dp and font scale < 1.6):
+  - Warm `secondaryContainer` ground.
+  - The time is centred at 96 sp, with the label as a white chip under it.
+  - A short line from Asa ("Đến giờ rồi nè! Dậy thôi nào.") sits above her waving. Her height takes what is left, from 140 to 380 dp.
+- **Challenge alarms:** Asa in a ring is the stop button. Its caption says "Chạm vào Asa · còn N lần", over a tap bar that TalkBack skips. There is no one-tap stop.
+- **Compact layout** (short screens, large text): the old left-aligned stack, with the compact challenge row. Commands are pinned at the bottom in both layouts. The time, label and art scroll above them.
+- **Not done:**
+  - No date line: `RingingUiState` has no date, and the locked-boot path would need one too.
+  - The greeting is fixed text, not time-of-day aware.
 
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
