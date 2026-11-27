@@ -276,17 +276,29 @@ func _low_memory(t, main) -> void:
 	var had_rabbit: bool = g.gs.has_kind("rabbit")
 	TeaCupArt.get_art(1.0)
 	var tea_before := TeaCupArt._cache != null
-	UiBars.tex_k(UiBars.DIR, "ui_guest_panel_9s", 1)
+	# review round N tech P2 1: a cached 9-slice box (it holds its texture) is built and then hidden
+	# (the tea card's 3x box: nothing on screen draws it, the guest bar may draw its own panel)
+	var box_key := "ui_tea_panel_9s@3"
+	var sb: StyleBoxTexture = UiBars._nine_box("ui_tea_panel_9s", 3)
+	var tex_ref: WeakRef = weakref(sb.texture) if sb != null and sb.texture != null else null
+	var rc_before: int = sb.texture.get_reference_count() if sb != null and sb.texture != null else 0
+	sb = null
 	for i in 5:
 		await t.process_frame
 	var ui_before: int = UiBars._tex.size()
+	# no "X or" escapes: every precondition is a check of its own
+	t.check(had_rabbit and g.gs.has_kind("cat"), "M tech P3 3: setup: the rabbit and the cat sheets are in")
+	t.check(tea_before and ui_before > 0 and UiBars._boxes.has(box_key) and tex_ref != null, "M tech P3 3: setup: tea art, %d 9-slice textures and the cached box are in (refcount %d)" % [ui_before, rc_before])
 	main.set_lifecycle("LOW_MEMORY")
-	t.check(not had_rabbit or not g.gs.has_kind("rabbit"), "M tech P3 3: LOW_MEMORY frees the sheets of a species not on screen (rabbit loaded %s)" % had_rabbit)
-	t.check(g.gs.has_kind("cat") or not g.gs.sheets.has("cat"), "M tech P3 3: ...never the guest that is here (cat)")
-	t.check(not tea_before or TeaCupArt._cache == null, "M tech P3 3: the idle tea cup art goes")
-	t.check(ui_before == 0 or UiBars._tex.size() < ui_before, "M tech P3 3: 9-slice frames not drawn lately go (%d -> %d)" % [ui_before, UiBars._tex.size()])
+	t.check(not g.gs.has_kind("rabbit"), "M tech P3 3: LOW_MEMORY frees the sheets of a species not on screen")
+	t.check(g.gs.has_kind("cat"), "M tech P3 3: ...never the guest that is here (cat)")
+	t.check(TeaCupArt._cache == null, "M tech P3 3: the idle tea cup art goes")
+	t.check(UiBars._tex.size() < ui_before, "M tech P3 3: 9-slice frames not drawn lately go (%d -> %d)" % [ui_before, UiBars._tex.size()])
+	t.check(not UiBars._boxes.has(box_key), "N tech P2 1: ...and their cached StyleBoxTexture (%s) too" % box_key)
+	await t.process_frame
+	t.check(tex_ref != null and tex_ref.get_ref() == null, "N tech P2 1: ...so the texture itself is freed (refcount was %d, still alive: %s)" % [rc_before, tex_ref.get_ref() != null if tex_ref != null else "?"])
 	g.gs.request("rabbit", true)
-	t.check(not had_rabbit or g.gs.has_kind("rabbit"), "M tech P3 3: ...and come back lazily on request")
+	t.check(g.gs.has_kind("rabbit"), "M tech P3 3: ...and come back lazily on request")
 	t.check(TeaCupArt.get_art(1.0) != null, "M tech P3 3: the tea art reloads on its next use")
 	_clear_guest(main)
 

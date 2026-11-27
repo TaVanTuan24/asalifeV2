@@ -86,7 +86,16 @@ static func release_unused(frames := 3) -> int:
 				n += 1
 			_tex.erase(p)
 			_used.erase(p)
+	# review round N tech P2 1: the cached StyleBoxTexture of a dropped texture holds it too: drop
+	# "name@k" whose texture went (or that was not drawn lately), else the texture never frees
+	for key in _boxes.keys():
+		var parts := str(key).split("@")
+		var p2 := _path(DIR, parts[0], int(parts[1])) if parts.size() == 2 else ""
+		if not _tex.has(p2):
+			_boxes.erase(key)
+			boxes_dropped += 1
 	return n
+static var boxes_dropped := 0   # tests
 
 ## The texture for a piece of [base] drawn [canvas_px] wide from a [unit_px] 1x texture on [ci].
 static func tex_for(dir: String, base: String, canvas_px: float, unit_px: float, ci: CanvasItem) -> Texture2D:
@@ -130,6 +139,7 @@ static func draw_nine(ci: CanvasItem, name: String, rect: Rect2) -> int:
 	var sb := _nine_box(name, k)
 	if sb == null:
 		return 0
+	_used[_path(DIR, name, k)] = Engine.get_process_frames()   # round N tech P2 1: a cached box draw is a use
 	var s := dp / float(k)   # canvas px per texture px
 	ci.draw_set_transform(rect.position, 0.0, Vector2(s, s))
 	ci.draw_style_box(sb, Rect2(Vector2.ZERO, rect.size / s))
