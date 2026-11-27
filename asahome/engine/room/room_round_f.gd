@@ -564,8 +564,27 @@ func play_with_guest() -> bool:
 	add_child(play)
 	place_play()
 	if main.has_method("guest_close_up"):
-		main.guest_close_up(true)
+		main.guest_close_up(true)   # round I UX 4: the play runs inside the guest close-up
+	# round I UX 4: Asa turns toward the guest; her old line (e.g. "cuộn tròn ngủ") goes away
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null:
+		ctl.speech.clear()
+	asa_faced = face_guest()
 	return true
+
+## Round I UX 4: Asa looks at the guest she plays with (screen direction -> her facing).
+var asa_faced := ""
+func face_guest() -> String:
+	var ctl = _ctl()
+	var g = main.room_guests
+	if ctl == null or ctl.asa == null or g == null or g.kind == "":
+		return ""
+	var a: Vector2 = ctl.asa.get_global_transform_with_canvas().origin
+	var d: Vector2 = g.head_point() - a
+	var f := ("E" if d.x > 0.0 else "S") if d.y >= -ScreenLayout.dp(10) else ("N" if d.x > 0.0 else "W")
+	if ctl.asa.mode == AsaCharacter.Mode.IDLE and ctl.asa.has_method("_set_facing"):
+		ctl.asa._set_facing(f)
+	return f
 
 func place_play() -> void:
 	if not play_up():

@@ -298,7 +298,7 @@ func _guests(t, main) -> void:
 	var z0: int = main.guest_close_ups
 	t.check(rf.play_with_guest() and rf.play_up() and rf.play.mode == "ribbon", "G5: the cat's play is the ribbon")
 	t.check(main.guest_close_ups == z0 + 1 or main.reduced_motion, "UX7: the camera closes in on the play")
-	rf.play.tick(GuestPlay.LAND_S)
+	rf.play.tick(rf.play.land_s)
 	t.check(rf.play.tap(), "G5: a tap as the ribbon swings lowest is good")
 	for i in 10:
 		rf.play.tick(0.1)
@@ -309,7 +309,7 @@ func _guests(t, main) -> void:
 	# the other modes
 	var gp := GuestPlay.make("bird", 1)
 	for i in 3:
-		gp.tick(GuestPlay.BEAT_S if i > 0 else GuestPlay.BEAT_S)
+		gp.tick(gp.beat_s)
 		gp.tap()
 	t.check(gp.result_tier() == "great", "G5: bird whistle: three notes on the beat")
 	var gq := GuestPlay.make("hamster", 2)

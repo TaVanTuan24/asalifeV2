@@ -13,9 +13,10 @@ extends PanelContainer
 signal finished(kind: String, tier: String)
 
 const PLAY_S := 3.0
-const BEAT_S := 0.6
+const BEAT_S := 0.6                 # default; round I GAME 1: each play draws 0.5-0.7 s from its seed
 const WINDOW_S := 0.14
-const LAND_S := 1.5                 # ball / ribbon / carrot: the moment to tap
+const LAND_S := 1.5                 # default; round I GAME 1: each play draws 1.1-1.9 s from its seed
+const STROKE_DP := 3.0              # round I UX 4: every stroke >= 3 dp
 const MODE := {"puppy": "ball", "cat": "ribbon", "rabbit": "hop", "bird": "whistle", "hamster": "wheel", "squirrel": "pots"}
 const T_VI := {"ball": "Chạm khi bóng chạm đất", "ribbon": "Chạm khi dải ruy băng xuống thấp nhất", "hop": "Chạm khi cà rốt tới chỗ bé thỏ",
 	"whistle": "Huýt sáo theo nhịp (3 lần)", "wheel": "Quay bánh xe theo nhịp (3 lần)", "pots": "Hạt dẻ ở chậu nào?"}
@@ -34,6 +35,8 @@ var english := false
 var gauge: Control
 var reduced_motion := false
 var on_beat_tap: Callable           # main feedback (SFX + haptic) on a good tap
+var land_s := LAND_S
+var beat_s := BEAT_S
 
 static func make(p_kind: String, seed_i: int, p_english := false) -> GuestPlay:
 	var g := GuestPlay.new()
@@ -41,6 +44,10 @@ static func make(p_kind: String, seed_i: int, p_english := false) -> GuestPlay:
 	g.mode = str(MODE.get(p_kind, "ball"))
 	g.english = p_english
 	g.acorn_pot = absi(seed_i) % 3
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(seed_i) * 2654435761 + 17
+	g.land_s = snappedf(rng.randf_range(1.1, 1.9), 0.01)
+	g.beat_s = snappedf(rng.randf_range(0.5, 0.7), 0.01)
 	g.name = "GuestPlay"
 	g._build()
 	return g
@@ -97,7 +104,7 @@ func tick(delta: float) -> void:
 	if gauge != null:
 		gauge.queue_redraw()
 	var need := 3 if mode in ["whistle", "wheel"] else 1
-	if t >= PLAY_S or (mode != "pots" and taps.size() >= need and t >= (taps.back() as float) + 0.25) or (mode == "pots" and picked >= 0 and t >= 0.6):
+	if t >= maxf(PLAY_S, land_s + 0.6) or (mode != "pots" and taps.size() >= need and t >= (taps.back() as float) + 0.25) or (mode == "pots" and picked >= 0 and t >= 0.6):
 		_finish()
 
 func _on_input(ev: InputEvent) -> void:
@@ -120,9 +127,9 @@ func tap() -> bool:
 
 func tap_good(at: float) -> bool:
 	if mode in ["whistle", "wheel"]:
-		var ph := fmod(at, BEAT_S)
-		return minf(ph, BEAT_S - ph) <= WINDOW_S and at > 0.2
-	return absf(at - LAND_S) <= WINDOW_S * 1.5
+		var ph := fmod(at, beat_s)
+		return minf(ph, beat_s - ph) <= WINDOW_S and at > 0.2
+	return absf(at - land_s) <= WINDOW_S * 1.5
 
 func pick(i: int) -> void:
 	if done or picked >= 0:
@@ -153,14 +160,15 @@ func _draw_gauge() -> void:
 	var z := ScreenLayout.dp(1.0)
 	var sz := gauge.size
 	var ground := sz.y * 0.82
-	gauge.draw_line(Vector2(sz.x * 0.08, ground), Vector2(sz.x * 0.92, ground), Color(0.72, 0.6, 0.64), maxf(1.0, 2.0 * z))
+	var sw := maxf(1.0, STROKE_DP * z)
+	gauge.draw_line(Vector2(sz.x * 0.08, ground), Vector2(sz.x * 0.92, ground), Color(0.72, 0.6, 0.64), sw)
 	# the time bar
 	var tb := clampf(t / PLAY_S, 0.0, 1.0)
-	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * 0.94), Vector2(sz.x * 0.84 * (1.0 - tb), 3.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
+	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * 0.94), Vector2(sz.x * 0.84 * (1.0 - tb), 4.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
 	match mode:
 		"ball":
-			# arcs in from the left and lands at LAND_S on the target
-			var u := clampf(t / LAND_S, 0.0, 1.2)
+			# arcs in from the left and lands at land_s on the target
+			var u := clampf(t / land_s, 0.0, 1.2)
 			var x := lerpf(sz.x * 0.15, sz.x * 0.62, minf(u, 1.0))
 			var y := ground - sz.y * 0.6 * sin(PI * minf(u, 1.0)) - 10 * z
 			if u > 1.0:
@@ -168,27 +176,27 @@ func _draw_gauge() -> void:
 			_target(Vector2(sz.x * 0.62, ground), z)
 			_blob(Vector2(x, y), 10 * z, Color(0.98, 0.5, 0.56), z)
 		"ribbon":
-			var a := sin(TAU * (t - LAND_S) / (LAND_S * 2.0) + PI * 0.5) * 0.9
+			var a := sin(TAU * (t - land_s) / (land_s * 2.0) + PI * 0.5) * 0.9
 			var top := Vector2(sz.x * 0.5, sz.y * 0.08)
 			var tip := top + Vector2(sin(a) * sz.y * 0.6, cos(a) * sz.y * 0.62)
 			_target(Vector2(sz.x * 0.5, top.y + sz.y * 0.62), z)
-			gauge.draw_line(top, tip, Color(0.9, 0.42, 0.6), maxf(1.0, 3.0 * z), true)
+			gauge.draw_line(top, tip, Color(0.9, 0.42, 0.6), sw, true)
 			_blob(tip, 6 * z, Color(0.95, 0.6, 0.78), z)
 		"hop":
-			var x2 := lerpf(sz.x * 0.1, sz.x * 0.9, clampf(t / (LAND_S * 2.0), 0.0, 1.0))
+			var x2 := lerpf(sz.x * 0.1, sz.x * 0.9, clampf(t / (land_s * 2.0), 0.0, 1.0))
 			_target(Vector2(sz.x * 0.5, ground), z)
 			_blob(Vector2(sz.x * 0.5, ground - 20 * z), 12 * z, Color(0.96, 0.94, 0.94), z)   # the bunny
 			_blob(Vector2(x2, ground - 6 * z), 6 * z, Color(0.97, 0.56, 0.22), z)              # the carrot
 		"whistle", "wheel":
-			var ph := fmod(t, BEAT_S) / BEAT_S
+			var ph := fmod(t, beat_s) / beat_s
 			var pulse := maxf(0.0, 1.0 - ph * 3.0)
 			var c := Vector2(sz.x * 0.5, sz.y * 0.45)
 			var r := sz.y * 0.26
-			gauge.draw_arc(c, r + pulse * 6 * z, 0, TAU, 40, Color(0.9, 0.55, 0.68, 0.35 + pulse * 0.5), maxf(1.0, 3.0 * z))
+			gauge.draw_arc(c, r + pulse * 6 * z, 0, TAU, 40, Color(0.9, 0.55, 0.68, 0.35 + pulse * 0.5), sw)
 			if mode == "wheel":
 				for i in 6:
 					var ang := TAU * i / 6 + t * (2.0 + taps.size())
-					gauge.draw_line(c, c + Vector2(cos(ang), sin(ang)) * r, Color(0.6, 0.5, 0.45), maxf(1.0, 2.0 * z))
+					gauge.draw_line(c, c + Vector2(cos(ang), sin(ang)) * r, Color(0.6, 0.5, 0.45), sw)
 			else:
 				for i in 3:
 					var on := i < taps.size()
@@ -202,8 +210,14 @@ func _draw_gauge() -> void:
 				if peek or (picked >= 0 and i == acorn_pot):
 					_blob(Vector2(px, ground - 36 * z), 7 * z, Color(0.74, 0.5, 0.28), z)
 
+## Round I UX 4: a full target ring with a soft glow that swells as the moment comes.
+var ring_glow := 0.0   # tests
 func _target(p: Vector2, z: float) -> void:
-	gauge.draw_arc(p, 14 * z, PI, TAU, 16, Color(0.95, 0.4, 0.6, 0.8), maxf(1.0, 2.5 * z))
+	var near := clampf(1.0 - absf(t - land_s) / 0.6, 0.0, 1.0)
+	ring_glow = near
+	for i in 3:   # glow
+		gauge.draw_circle(p, (18.0 + i * 5.0 + near * 4.0) * z, Color(1.0, 0.55, 0.72, (0.10 + near * 0.12) / (i + 1)))
+	gauge.draw_arc(p, 14 * z, 0, TAU, 32, Color(0.95, 0.4, 0.6, 0.9), maxf(1.0, STROKE_DP * z), true)
 
 func _blob(c: Vector2, r: float, col: Color, z: float) -> void:
 	gauge.draw_circle(c + Vector2(0, r * 0.25), r * 1.05, col.darkened(0.35))

@@ -15,6 +15,7 @@ func run(t) -> void:
 	await _arbiter(t, main)
 	await _guest_bar(t, main)
 	await _tea(t, main)
+	await _play(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -162,3 +163,53 @@ func _tea(t, main) -> void:
 	r2.tick_micro(0.05)
 	await t.process_frame
 	t.check(hud.status_override == "" and hud.status_label.text != "Asa đang pha trà", "UX3: the usual status returns (%s / %s)" % [hud.status_label.text, before])
+
+# ---------------------------------------------------------------- UX 4 + G1: guest play
+func _play(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var ctl = main.asa_controller()
+	main.home_life.life["treats"] = [{"kind": "cat", "hint": "", "visits": 4, "moments": 1, "talkOpen": false, "options": []}]
+	rf._guest_done = {}
+	rf._stay_key = ""
+	g.arrive("cat")
+	g.phase = "stay"
+	g.pos = g._to
+	g._t = 0.0
+	g._stay = 60.0
+	main.room_hud.tip_panel.visible = false
+	ctl.asa.stop()
+	ctl.speech.say("Bé mèo cuộn tròn ngủ cạnh Asa rồi.", ctl.asa)
+	t.check(rf.play_with_guest() and rf.play_up(), "UX4: the play starts")
+	t.check(not ctl.speech.is_showing(), "UX4: the old line ('cuộn tròn ngủ') is gone during the game")
+	t.check(main.quiet_mode() and main.toast_blocked(), "UX4: toasts and ambient bubbles wait during the play")
+	t.check(main.guest_cam_on or main.reduced_motion, "UX4: inside the guest close-up")
+	t.check(rf.asa_faced != "" and (ctl.asa.facing == rf.asa_faced or ctl.asa.mode != AsaCharacter.Mode.IDLE), "UX4: Asa turns toward the guest (%s)" % rf.asa_faced)
+	t.check(main.overlay.showing().has("play"), "UX4: the arbiter knows the play is up")
+	rf.play.tick(rf.play.land_s)
+	rf.play.gauge.queue_redraw()
+	await t.process_frame
+	t.check(rf.play.ring_glow > 0.9, "UX4: the target ring glows at the moment (%.2f)" % rf.play.ring_glow)
+	var pr: Rect2 = rf.play.get_global_rect()
+	var gr: Rect2 = g.screen_rect()
+	t.check(pr.get_center().distance_to(gr.get_center()) < maxf(rf._view().x, rf._view().y) * 0.6, "UX4: the gauge sits near the guest")
+	t.check(rf.play.tap(), "UX4: the tap at the seeded land time is good")
+	for i in 12:
+		rf.play.tick(0.1)
+	t.check(not rf.play_up() and not main.quiet_mode(), "UX4: after the play the room talks again")
+	# G1: seeded timing
+	var lands := {}
+	var beats := {}
+	var ok := true
+	for s in 40:
+		var gp := GuestPlay.make("puppy", s * 7919)
+		lands[gp.land_s] = true
+		beats[gp.beat_s] = true
+		if gp.land_s < 1.099 or gp.land_s > 1.901 or gp.beat_s < 0.499 or gp.beat_s > 0.701:
+			ok = false
+		gp.free()
+	t.check(ok and lands.size() >= 10 and beats.size() >= 6, "G1: LAND_S 1.1-1.9 s and the beat 0.5-0.7 s vary by seed (%d / %d)" % [lands.size(), beats.size()])
+	var src := FileAccess.get_file_as_string("res://room/guest_play.gd")
+	t.check(not src.contains("2.0 * z))") and not src.contains("maxf(1.0, 2.5 * z)"), "UX4: no stroke under 3 dp in the play")
+	g.phase = "idle"
+	rf._tick_guest_bar()

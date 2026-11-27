@@ -934,6 +934,8 @@ func open_care_menu(force := false) -> bool:
 func quiet_mode() -> bool:
 	if photo_mode != null and photo_mode.active:
 		return true
+	if room_round_f != null and room_round_f.play_up():
+		return true   # round I UX 4: no toasts or ambient bubbles during a guest play
 	var ctl = asa_controller()
 	return ctl != null and ctl.edit_mode
 
