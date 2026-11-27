@@ -331,6 +331,26 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - `AsaChoiceChip` weights its label, so a wrapped label reports its real height.
   - The Đồ của mình / Cửa hàng pair splits the width into whole pixels. With weights, one chip lost a pixel after intrinsics, and at 411 dp × 1.6 the label wrapped and overflowed.
 
+**Alarm list and editor (Cozy Clay, mockup "Báo thức Cozy Clay"):**
+- **List.**
+  - The list drops its own "Quay lại" and title. It sits under the Lịch tab, so system back or the tab bar leaves it.
+  - A "Báo thức tiếp theo" card shows the next alarm big, with Asa beside it. Asa hides at font scale ≥ 1.5.
+  - Each alarm is a clay card with day dots. At font scale ≥ 1.5, or for a one-shot alarm, the days show as text instead. TalkBack reads the days as text either way.
+  - "Bật"/"Tắt" sits under the switch, so the state never relies on colour alone.
+  - A capability problem shows right under the next card. An all-clear stays at the end.
+  - The list stops above the pinned buttons, so a status row never scrolls under them.
+- **Editor.**
+  - The dial is replaced by looping hour and minute columns (`AlarmTimeWheel`). A scroll or tap applies at once, so "Dùng giờ này" / "Giữ giờ đang nhập" are gone for alarms. The schedule editor keeps its dial.
+  - Typed text the columns cannot show (e.g. hour 24) is replaced by what they show when you switch to them.
+  - "Nhập số" stays, and is still the default under TalkBack, at large text or on short screens.
+  - Repeat, label and challenge each sit in an `AsaCard`. The repeat card adds the presets "Mỗi ngày" and "Cuối tuần" beside "Một lần" and "T2–T6".
+  - Delete is an icon button beside "Lưu báo thức" in the pinned bar.
+- **Scaffold.** `TimeScreenScaffold` takes `onBack = null` to drop the header. A header-less screen still switches to the scroll-together layout on short landscape windows.
+- **Not done.**
+  - No live countdown ("còn 8 giờ"). The list only refreshes on load, resume and time changes, so a countdown would go stale.
+  - The editor still shows the app's tab bar and the text "Quay lại" header, which the schedule editor shares.
+  - The ringing screen is unchanged.
+
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 

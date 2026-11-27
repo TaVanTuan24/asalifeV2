@@ -1,14 +1,24 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,20 +29,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
-import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
+import io.github.tavantuan24.asalife.app.theme.AsaClay
+import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
+import io.github.tavantuan24.asalife.app.theme.clayLip
+import io.github.tavantuan24.asalife.art.AsaSpritePreview
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
+import io.github.tavantuan24.asalife.feature.schedule.scheduleWeekdayShort
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.alarm_list_all
 import io.github.tavantuan24.asalife.resources.alarm_trial
 import io.github.tavantuan24.asalife.resources.alarms_disabled
 import io.github.tavantuan24.asalife.resources.title_alarms
@@ -55,10 +75,11 @@ import io.github.tavantuan24.asalife.resources.wp4_switch_label
 import io.github.tavantuan24.asalife.resources.retry
 import org.jetbrains.compose.resources.stringResource
 
+private val HeroShape = RoundedCornerShape(28.dp)
+
 @Composable
 fun AlarmsScreen(
     state: AlarmsUiState,
-    onBack: () -> Unit,
     onAdd: () -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onEdit: (String) -> Unit,
@@ -72,9 +93,22 @@ fun AlarmsScreen(
 ) {
     val next = state.alarms.firstOrNull { it.id == state.nextAlarmId }
     var capabilityExpanded by rememberSaveable { mutableStateOf(false) }
+    // A problem sits under the next alarm, where it matters; an all-clear waits at the end.
+    val capabilityFirst = alarmCapability(state.permissions) != AlarmCapability.OK
+    val capability: LazyListScope.() -> Unit = {
+        alarmCapabilityItems(
+            permissions = state.permissions,
+            expanded = capabilityExpanded,
+            onToggle = { capabilityExpanded = !capabilityExpanded },
+            onExact = onOpenExactConsent,
+            onNotifications = onOpenNotificationSettings,
+            onFullScreen = onOpenFullScreenConsent,
+            onBattery = onOpenBatterySettings,
+        )
+    }
     TimeScreenScaffold(
         title = stringResource(Res.string.title_alarms),
-        onBack = onBack,
+        onBack = null,
         modifier = modifier,
         actions = {
             if (state.supported) {
@@ -85,19 +119,23 @@ fun AlarmsScreen(
                     modifier = Modifier.fillMaxWidth().testTag("add_alarm"),
                 )
                 if (onTrial != null) {
-                    AsaSecondaryButton(
+                    AsaTextButton(
                         label = stringResource(Res.string.alarm_trial),
                         onClick = onTrial,
                         enabled = !state.atLimit && !state.loading,
-                        modifier = Modifier.fillMaxWidth().testTag("trial_alarm"),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).testTag("trial_alarm"),
                     )
                 }
             }
         },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = AsaSpacing.md).testTag("alarm_list"),
-            contentPadding = padding,
+            // The list ends above the pinned buttons, so a status row in the middle never scrolls under them.
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = padding.calculateBottomPadding())
+                .testTag("alarm_list"),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding() + AsaSpacing.xs, bottom = AsaSpacing.xs),
             verticalArrangement = Arrangement.spacedBy(Wp4Layout.rowGap),
         ) {
             if (!state.supported) {
@@ -125,30 +163,61 @@ fun AlarmsScreen(
                 item { Text(stringResource(Res.string.wp4_alarm_limit), style = MaterialTheme.typography.bodyLarge) }
             }
             if (next != null) {
-                item {
-                    Column(Modifier.testTag("alarm_next_summary")) {
-                        Text(stringResource(Res.string.wp4_alarm_next_heading), style = MaterialTheme.typography.titleLarge)
-                        Text((next.nextTrigger ?: next.clock) + " · " + next.label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                item { NextAlarmCard(next) }
             }
+            if (state.supported && capabilityFirst) capability()
             if (state.supported && state.alarms.isEmpty() && !state.loadError) {
                 item { Text(stringResource(Res.string.wp4_alarm_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("alarm_empty")) }
+            }
+            if (state.alarms.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(Res.string.alarm_list_all),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = AsaSpacing.xs).semantics { heading() },
+                    )
+                }
             }
             items(state.alarms.size) { index ->
                 AlarmRow(state.alarms[index], state.supported, onToggle, onEdit)
             }
-            if (state.supported) {
-                alarmCapabilityItems(
-                    permissions = state.permissions,
-                    expanded = capabilityExpanded,
-                    onToggle = { capabilityExpanded = !capabilityExpanded },
-                    onExact = onOpenExactConsent,
-                    onNotifications = onOpenNotificationSettings,
-                    onFullScreen = onOpenFullScreenConsent,
-                    onBattery = onOpenBatterySettings,
-                )
-            }
+            if (state.supported && !capabilityFirst) capability()
+        }
+    }
+}
+
+/** The alarm that rings next, big enough to read at a glance, with Asa beside it. */
+@Composable
+private fun NextAlarmCard(next: AlarmRowUi) {
+    val scheme = MaterialTheme.colorScheme
+    // At large text Asa would sit under the words, so she steps aside.
+    val showAsa = LocalDensity.current.fontScale < 1.5f
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clayLip(AsaClay.lipFor(scheme.primaryContainer), HeroShape)
+            .clip(HeroShape)
+            .background(scheme.primaryContainer)
+            .semantics(mergeDescendants = true) {}
+            .testTag("alarm_next_summary"),
+    ) {
+        if (showAsa) {
+            AsaSpritePreview(
+                resourceName = "chibi_default_idle_6f_384",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 16.dp, y = 18.dp)
+                    .size(136.dp)
+                    .clearAndSetSemantics { },
+            )
+        }
+        Column(
+            Modifier.padding(start = 18.dp, top = 16.dp, bottom = 18.dp, end = if (showAsa) 104.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs),
+        ) {
+            Text(stringResource(Res.string.wp4_alarm_next_heading), style = MaterialTheme.typography.titleSmall, color = scheme.onPrimaryContainer)
+            Text(next.clock, style = MaterialTheme.typography.displayLarge, color = scheme.onPrimaryContainer)
+            Text((next.nextTrigger ?: next.clock) + " · " + next.label, style = MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
         }
     }
 }
@@ -161,37 +230,82 @@ private fun AlarmRow(
     onEdit: (String) -> Unit,
 ) {
     val wide = LocalDensity.current.fontScale >= 2f
+    val scheme = MaterialTheme.colorScheme
     val switchLabel = stringResource(Res.string.wp4_switch_label, alarm.clock, alarm.label)
     val stateLabel = if (alarm.enabled) stringResource(Res.string.wp4_on) else stringResource(Res.string.wp4_off)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (wide) {
+    // An alarm that is off goes flat and quiet; the state also reads as text under the switch.
+    val card = Modifier
+        .fillMaxWidth()
+        .then(if (alarm.enabled) Modifier.clayLip(scheme.primary.copy(alpha = 0.08f), AsaShapes.card) else Modifier)
+        .clip(AsaShapes.card)
+        .background(if (alarm.enabled) scheme.surface else scheme.surfaceVariant)
+        .padding(start = AsaSpacing.md, end = AsaSpacing.xs, top = AsaSpacing.sm, bottom = AsaSpacing.sm)
+    if (wide) {
+        Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             EditBlock(alarm, onEdit)
             SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-                EditBlock(alarm, onEdit, Modifier.weight(1f))
-                SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
-            }
         }
-        Text(
-            text = if (alarm.enabled && alarm.nextTrigger != null) alarm.nextTrigger else stringResource(Res.string.alarms_disabled),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    } else {
+        Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+            EditBlock(alarm, onEdit, Modifier.weight(1f))
+            SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditBlock(alarm: AlarmRowUi, onEdit: (String) -> Unit, modifier: Modifier = Modifier) {
+    val ink = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable { onEdit(alarm.id) }
             .testTag("alarm_" + alarm.id),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(alarm.clock, style = MaterialTheme.typography.headlineLarge)
-        Text(alarm.label, style = MaterialTheme.typography.titleMedium)
-        Text(alarm.repeat, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(alarm.clock, style = MaterialTheme.typography.headlineLarge, color = ink)
+            Text(alarm.label, style = MaterialTheme.typography.titleMedium, color = ink)
+        }
+        // Day dots need room; at large text the days read as words.
+        if (alarm.weekdays != 0 && LocalDensity.current.fontScale < 1.5f) {
+            WeekdayDots(alarm.weekdays, alarm.enabled, Modifier.clearAndSetSemantics { contentDescription = alarm.repeat })
+        } else {
+            Text(alarm.repeat, style = MaterialTheme.typography.bodyMedium, color = ink)
+        }
+        Text(
+            text = if (alarm.enabled && alarm.nextTrigger != null) alarm.nextTrigger else stringResource(Res.string.alarms_disabled),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun WeekdayDots(mask: Int, enabled: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        ScheduleWeekday.entries.forEach { day ->
+            val on = mask and day.bit != 0
+            val fill = when {
+                on && enabled -> scheme.primary
+                on -> scheme.outline
+                enabled -> scheme.surfaceVariant
+                else -> scheme.surface
+            }
+            Box(Modifier.size(26.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                Text(
+                    scheduleWeekdayShort(day),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -204,7 +318,6 @@ private fun SwitchBlock(
     onToggle: (String, Boolean) -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stateLabel, style = MaterialTheme.typography.labelLarge)
         Switch(
             checked = alarm.enabled,
             onCheckedChange = { if (supported) onToggle(alarm.id, it) },
@@ -217,6 +330,7 @@ private fun SwitchBlock(
                     stateDescription = stateLabel
                 },
         )
+        Text(stateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
