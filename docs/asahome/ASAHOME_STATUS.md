@@ -408,3 +408,55 @@ Emoji (⏳ 🔒 📷) use Godot's system font fallback; on the POCO F5 they come
 - Voice for the new lines (guest_pet, proposals, suggestions, away): text only; the 62 approved Ami lines are unchanged.
 
 Verification round 2: engine 1851/0 (new suite `test_r2` 74 checks), bridge 0 failures; Kotlin AsaHome shared 23 classes 146/0, `:asahome-godot` unit tests 7/0, `AsaHomeR2PlatformTest` 6/0. PCK 12,036,964 B sha256 `d5928239…ae638`. Previews `/workspace/asahome-int-preview/r2_*.png` (2400x1080, canvas_per_dp 1.65).
+
+## Review round 3 (t283u, 2026-11-27 09:23 UTC+7): reviewers scored f833765 at game 6.5 / UX 6.5 / tech 7.0 (avg 6.67)
+
+Goal: average above 8. Code-only fixes on `feature/asahome`, no new art. Commits: `f8484e1` (asahome-godot host link / host send), `00a1ebf` (Kotlin life r3 + 6 stories), `bed9fc9` (androidApp invites), `a197c36`, `6eeb1f9`, `51040dc`, `f406012`, `fb4c974` (engine), plus this STATUS / PCK commit.
+
+### Technical
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| T3-01 | Outbox: `EngineHostLink` flushes only while connected and non-empty, peeks the head and removes it only after a successful send, stops at the first failure (order kept); late connections after destroy ignored | DONE | `EngineHostLinkTest` (throwing Messenger via `FlakyBinder`), `AsaHomeEngineActivityTest` (create / bind once / register once / bindingDied then destroy = no rebind / unbind) |
+| T3-02 | `applyOnce(uid, op, action)`: action + op id in one save (re-entrant lock, batched `save()`), rollback + `reason=io` on write failure; one fsync per save (`.bak` atomic, not synced) | DONE | `AsaHomeReviewR3Test` (store that fails after the first write, fsync counter) |
+| T3-03 | Life store: missing main file loads `.bak`; transient read errors retried 3x, then `storage=blocked` reported (retry at most every 10 s, a good read unblocks) instead of blocking writes forever; settings shows a calm note | DONE | `AsaHomeReviewR3Test`, `test_r3` "settings", `r3_settings_open_settings.png` |
+| T3-04 | Host send: engine cleared only on `DeadObjectException`, every dropped type logged, 512 KB envelope guard; worst-case `scene.load` measured 88.7 KB (< 200 KB) | DONE | `EngineHostLinkTest.hostSend_onlyDeadClearsTheEngine_sizeGuard_dropsAreLogged`, `AsaHomeReviewR3Test.sceneLoad_worstCaseLife_staysUnder200KB` |
+| T3-05 | LOW_MEMORY: non-worn outfits released (default too), worn outfit trimmed to the 4 most recently drawn strips (LRU stamps kept outside the clip dicts), `loaded_count` asserted to drop | DONE | `test_r3` "LOW_MEMORY" |
+| T3-06 | ETC2 / ASTC: importer note below (ready to apply, not applied) | NOTE | this file |
+| T3-07 | Op timeout 4 / 8 / 16 s (4 tries, 28 s total) in step with the rebind backoff | DONE | `test_r3` "op timeout" |
+| T3-08 | HUD tells a host error ("Asa chưa lưu được, thử lại sau nha", reason io) apart from a disconnect ("Mất kết nối…" / "Đang kết nối lại…") | DONE | `test_r3` "host error" |
+| T3-09 | Invite worker: `isStopped` checked, CancellationException rethrown; re-scheduled (KEEP) when notifications are allowed again (MainActivity.onStart + notifyAllowed) | DONE | `AsaHomeR3PlatformTest` (2) |
+| T3-10 | Engine exit leaks checked: players stop and drop their streams in `_exit_tree`; the leftover `AudioStreamPlayback*` at quit are AudioServer playbacks freed on the next mix, which never comes at process exit (nothing grows during a session) | DONE (checked) | `--verbose` runs of `test_r3` (0 leaks), full run 2 exit-time playbacks |
+
+ETC2 / ASTC importer note (ready to apply after a device A/B): `project.godot` already has `rendering/textures/vram_compression/import_etc2_astc=true`. To switch, set in every `assets/atlases/*.webp.import` and `assets/asa/**/*.png.import`: `compress/mode=2` (VRAM Compressed), `compress/high_quality=true` (ASTC 4x4 on Android; avoids ETC2 banding on the pastel gradients), `mipmaps/generate=false`, keep `process/fix_alpha_border=true`; leave `assets/surround/*` lossless (`compress/mode=0`) because the sky gradient bands. Then `--import`, re-export, compare PCK size, `dumpsys meminfo :asahome` and the r3 previews side by side on the POCO F5.
+
+### Game
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| G3-01 | Story finale: the story finished today stays on top (its last chapter) until tomorrow; "Truyện đã đọc" reread list in Sưu tập opens the whole story; chapter limit copy uses `perDay`; no 60 xu promise when this ISO week is already paid | DONE | `AsaHomeReviewR3Test`, `test_r3` "story" / "reread", `r3_book_story_finale.png`, `r3_book_collect_reread.png`, `r3_book_reread_story.png` |
+| G3-02 | Tasks: `tasksFor` filters by room capability before the shuffle, day's set stored; idle watering does not count (only watering you asked for sends the event) | DONE | `AsaHomeReviewR3Test`, `test_r3` "idle watering" |
+| G3-03 | Guests: the cat may come at night and naps on the rug ("z z", longer stay); while the guest task / pet wish is open the first wait is 20-40 s and the gap 120-200 s; "Làm ngay" summons a guest in ~3 s when a lure is met | DONE | `test_r3` "guests", `test_p8_life` |
+| G3-04 | Care: the micro-moment runs first ("Thôi" sends nothing, progress text), then CARE goes out with quality + choice; perfect adds +7 special / +3 secret; the picked book chooses the line / page pool (fairy, plant, poem); 5+ special lines per care through a no-repeat bag; proposals only skip a real cooldown | DONE | `AsaHomeReviewR3Test`, `test_r3` "care", `test_r2`, `r3_micro_tea_cancel.png`, `r3_micro_cook_progress.png` |
+| G3-05 | Content: 6 more 7-chapter stories (garden, letters, lantern, scarf, cake, stars) with keepsakes; return card filters by placements and weather (6-7 lines per bucket, rainy twin picked by the engine's weather); soft wish renamed "Mong muốn nhỏ" | DONE | `AsaHomeReviewR3Test`, `test_r3` "return card", `r3_return_card_rain.png` |
+| G3-06 | Small bugs: questAllowance no longer double-counts, a special moment no longer adds to careCount, prune keeps unopened gifts + last 12, memory_book only for a past month, `p_night_secret` reachable, milestone gifts 10 / 15 / 25 xu | DONE | `AsaHomeReviewR3Test`, `AsaHomeReviewR2Test` updated |
+
+### UX
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| V3-01 | Photo and edit mode are quiet: no speech, guest bubbles or room toasts (toasts wait and show afterwards, a toast already up goes back to the queue); the photo hint steps aside while a toast shows | DONE | `test_r3` "photo mode" / "edit mode", `test_room_shop`, `r3_photo_mode_glyph.png`, `r3_photo_saved_toast.png` |
+| V3-02 | Book modal: tabs above the scroll, no nested CollectScroll, thin plum scrollbar + bottom fade while more is below, one title "Sổ tay của Asa" (each tab keeps a small heading) | DONE | `test_r3` "book", `test_p2_return`, `r3_book_*.png` |
+| V3-03 | Dock: 10 dp separation, side margins, chevron collapse (code-drawn), at most 5 buttons (Về app, Chăm sóc, Cửa hàng, Kho đồ, Thêm); Trang trí / Điều ước / Nhật ký / Quà / Cài đặt behind Thêm (dot when one waits) | DONE | `test_r3` "dock", `test_screen_layout`, `r3_dock_*.png` |
+| V3-04 | Speech bubble: tail toward `head_point`, clamped below the status chip, beside Asa at the whole-room zoom | DONE | `test_r3` "speech", `r3_speech_zoomed_in.png`, `r3_speech_overview_beside.png` |
+| V3-05 | Edit-mode status in the toast pill at font(18); orphan separator fixed (separators were renamed on add and taken for chips) | DONE | `test_r3` "separators" / "editor status", `r3_edit_mode_pill.png` |
+| V3-06 | Micro-moment cancel + progress text; return card with one button, beside Asa; "Mở cài đặt" when notifications are blocked; plain copy ("Việc nhỏ 1/3", "Phòng ấm cúng 80 điểm, có 13 trên 18 món đồ", "để Asa vui", no mood in the status pill); lure rows one fact per line; care rows 3 + 2 with equal widths and code-drawn icons (no emoji, no empty cell); photo wording ("Lưu ảnh vào máy", "Chia sẻ ảnh", "Đã lưu ảnh vào máy"); camera glyph on the shutter | DONE | `test_r3`, `test_w2`, `test_w3`, `r3_care_grid.png`, `r3_settings_open_settings.png`, `r3_book_collect_lures.png` |
+
+### Skipped / needs the user (round 3)
+
+- ETC2 / ASTC switch itself: note above, needs a device A/B.
+- New art (keepsake icons for the 6 new stories, gift sprite): code-drawn placeholders; real art goes Asa Asset -> Asa Reviewer -> user.
+- Voice for the new lines: text only.
+- APK: built locally for verification only, not uploaded or delivered (t283u).
+
+Verification round 3: engine 1917/0 (new suite `test_r3` 68 checks), bridge 0 failures; Kotlin AsaHome shared 24 classes 155/0; `:asahome-godot` unit tests 12/0; `AsaHomeR2PlatformTest` + `AsaHomeR3PlatformTest` 8/0. PCK 12,057,140 B sha256 `827652e7…dfa6b`. Local debug APKs verified with apksigner (not uploaded). Previews `/workspace/asahome-int-preview/r3_*.png` (19 shots, 2400x1080, canvas_per_dp 1.65).
