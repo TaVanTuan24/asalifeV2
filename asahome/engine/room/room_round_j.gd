@@ -126,7 +126,8 @@ func _process(delta: float) -> void:
 		return
 	_chip_t = maxf(0.0, _chip_t - delta)
 	if project_chip != null and is_instance_valid(project_chip):
-		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
+		# review round N UX P1 2: no project card while a dialog (naming a guest, a story card) is open
+		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden() and not dialog_open()
 		if project_chip.visible:
 			_chip_off_bubble()
 	_tick_lixi()
@@ -870,6 +871,10 @@ var gift_card: PanelContainer = null
 var _side_now := false
 var side_sessions := 0           # tests
 
+func dialog_open() -> bool:
+	var rf = main.room_round_f if main != null else null
+	return rf != null and (rf.name_prompt_up() or rf.story_card_up())
+
 func finale_up() -> bool:
 	return _finale_t > 0.0
 
@@ -968,8 +973,8 @@ func _tick_finale(delta: float) -> void:
 	if _finale_t <= 0.0:
 		return
 	_finale_t = maxf(0.0, _finale_t - delta)
-	if _finale_t <= 0.0 and gift_up():
-		gift_card.visible = false
+	if gift_card != null and is_instance_valid(gift_card):
+		gift_card.visible = _finale_t > 0.0 and not dialog_open()
 
 ## A side-project session in a work hour after the finish (the status line, no points).
 func _side_work(side: Dictionary, force: bool) -> bool:

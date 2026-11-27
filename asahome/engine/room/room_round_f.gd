@@ -75,6 +75,7 @@ func offer_name(kind: String) -> bool:
 	place_name_prompt()
 	return true
 
+const DIALOG_LAYER := 30
 func name_prompt_up() -> bool:
 	return name_prompt != null and name_prompt.visible
 
@@ -122,7 +123,12 @@ func _build_name_prompt() -> void:
 	ok.pressed.connect(func(): submit_name(le.text))
 	row.add_child(ok)
 	v.add_child(row)
-	add_child(name_prompt)
+	# review round N UX P1 2: a dialog sits on the top layer (above the project / gift cards)
+	var dl := CanvasLayer.new()
+	dl.name = "DialogLayer"
+	dl.layer = DIALOG_LAYER
+	add_child(dl)
+	dl.add_child(name_prompt)
 
 ## Under the bubble (clamped to the view); above Asa when the bubble is not showing.
 func place_name_prompt() -> void:

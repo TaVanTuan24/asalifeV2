@@ -26,6 +26,7 @@ func run(t) -> void:
 	_album_moment_thumbs(t, main)
 	await _stickers_shown(t, main)
 	await _ux_bubble_off_reserved(t, main)
+	await _ux_dialog_over_card(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -350,3 +351,31 @@ func _ux_bubble_off_reserved(t, main) -> void:
 	t.check(sp.is_showing() and hit.is_empty() and Rect2(Vector2.ZERO, vs).encloses(br), "N UX P1 1: with every side taken, the bubble finds a free spot (%s, %d zones hit)" % [br, hit.size()])
 	sp.avoid = keep
 	sp.clear()
+
+# ---------------------------------------------------------------- UX P1 2: a dialog hides the project card
+func _ux_dialog_over_card(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var rf = main.room_round_f
+	var ctl = main.asa_controller()
+	_life_with(main, {"project": r11._proj(3, [])})
+	await t.process_frame
+	ctl.speech.clear()
+	rj.show_project_chip(6.0)
+	rj._process(0.016)
+	t.check(rj.project_chip.visible, "N UX P1 2: setup: the project card is up")
+	rf.offered = []
+	var ok: bool = rf.offer_name("rabbit")
+	if not ok:
+		if rf.name_prompt == null:
+			rf._build_name_prompt()
+		rf.name_prompt.visible = true
+	rj._process(0.016)
+	var layer_ok: bool = rf.name_prompt.get_parent() is CanvasLayer and (rf.name_prompt.get_parent() as CanvasLayer).layer > rj.layer
+	t.check(rf.name_prompt_up() and not rj.project_chip.visible, "N UX P1 2: while the Đặt tên dialog is open the project card hides")
+	t.check(layer_ok, "N UX P1 2: ...and the dialog is on the top layer (%d > %d)" % [(rf.name_prompt.get_parent() as CanvasLayer).layer if rf.name_prompt.get_parent() is CanvasLayer else -1, rj.layer])
+	rf.name_prompt.visible = false
+	rj._process(0.016)
+	t.check(rj.project_chip.visible, "N UX P1 2: ...and comes back when it closes")
+	rj._chip_t = 0.0
+	rj._process(0.016)
+	ctl.speech.clear()
