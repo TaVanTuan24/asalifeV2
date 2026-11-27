@@ -204,10 +204,13 @@ func run(t) -> void:
 	var row = comp.body.find_child("GuestRow", true, false)
 	t.check(row != null and row.get_child_count() == 3, "C5: the album shows the 'Khách ghé chơi' row")
 	t.check(comp.btn_action.visible and comp.btn_action.text == "Chụp ảnh", "G7: the album offers 'Chụp ảnh'")
+	# review r2: the engine no longer writes guests.json; Kotlin's copy (life.guests) comes back on restart
 	var g2 := RoomGuests.new()
 	g2.seen_path = g.seen_path
 	g2._load_seen()
-	t.check(g2.has_seen("cat") and g2.has_seen("rabbit") and g2.has_seen("bird"), "C5: guests seen survive a restart (local file)")
+	g2.take_host(g.seen.duplicate())
+	t.check(g2.has_seen("cat") and g2.has_seen("rabbit") and g2.has_seen("bird"), "C5: guests seen survive a restart (from Kotlin)")
+	t.check(not FileAccess.file_exists(g.seen_path), "review r2: no engine guests.json is written")
 	g2.free()
 
 	# ---------------------------------------------------------------- G7 photo mode
@@ -269,14 +272,14 @@ func run(t) -> void:
 		if "mood" in msg and not ("local_set" in msg and "\"section\":\"mood\"" in msg):
 			mood_events += 1
 	t.check(mood_events == 0, "A5: the mood only goes to the on-device Kotlin store (no score, no coins)")
-	var sel = comp.body.find_child("Mood_tired", true, false)
-	t.check(sel != null, "A5: the card re-renders with the choice highlighted")
+	t.check(comp.body.find_child("MoodRow", true, false) == null, "review r2: once chosen, the check-in steps aside for today")
 	comp.set_mood("happy")
 	t.check(not main.room_ambient.cozy, "A5: 'Vui' brings the normal light back")
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(comp.mood_path))
-	t.check(typeof(saved) == TYPE_DICTIONARY and saved.size() == 1 and saved.values()[0] == "happy", "A5: one entry per day, stored locally: %s" % str(saved))
+	var saved := comp._moods()
+	t.check(saved.size() == 1 and saved.values()[0] == "happy", "A5: one entry per day: %s" % str(saved))
+	t.check(not FileAccess.file_exists(comp.mood_path), "review r2: no engine mood.json (Kotlin keeps it via LOCAL_SET)")
 	# tapping Asa: first tap of the day asks (once), skippable, then taps are normal again
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(comp.mood_path))
+	comp._mood_mem.clear()
 	comp.apply_mood()
 	comp.close()
 	comp.mood_offer = true
@@ -293,8 +296,8 @@ func run(t) -> void:
 	ctl.speech.clear()
 	ctl._on_asa_tapped()
 	t.check(not comp.mood_strip.visible, "A5: asked at most once a day")
-	var saved2 = JSON.parse_string(FileAccess.get_file_as_string(comp.mood_path))
-	t.check(typeof(saved2) == TYPE_DICTIONARY and saved2.get("_asked", "") != "" and saved2.size() == 1, "A5: only the 'asked today' mark is kept: %s" % str(saved2))
+	var saved2 := comp._moods()
+	t.check(saved2.get("_asked", "") != "" and saved2.size() == 1, "A5: only the 'asked today' mark is kept: %s" % str(saved2))
 	comp.mood_offer = false
 	for m in RoomCompanion.MOODS:
 		t.check(AsaLines.pool("mood_" + m).size() >= 1, "A5: prewritten reply for %s" % m)

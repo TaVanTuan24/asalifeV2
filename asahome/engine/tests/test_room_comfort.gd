@@ -76,7 +76,7 @@ func run(t) -> void:
 			main.room_hud._on_tip_got()
 	t.check(not main.room_hud.tip_panel.visible and main.room_hud.tips_done(), "dismissing three tips records them as done")
 	main.room_hud.toast("Đã đổi trang trí")
-	t.check(main.room_hud.toast_label.visible, "HUD toast becomes visible")
+	t.check(main.room_hud.toast_label.visible or main.room_hud.pending_toasts().has("Đã đổi trang trí"), "HUD toast becomes visible (or waits for Asa's bubble, review r2)")
 	# Auto-greet should have fired once.
 	var ctl = main.room.asa_layer.get_node_or_null("AsaController")
 	t.check(ctl != null and ctl._greeted, "Asa auto-greets on the first scene load")
@@ -96,7 +96,18 @@ func run(t) -> void:
 	t.check(main.room_hud.affection_label.visible and main.room_hud.affection_label.text.contains("Quen dần"), "HUD shows the affection line")
 	t.check(not main.room_hud.project_badge.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("Mở rộng phòng")), "wave 1: the project badge lives in the journal stats")
 	t.check(main.room_companion.is_open() and main.room_companion.mode == "gift" and int(main.room_companion.last_reveal.get("amount", 0)) == 20, "a just-claimed daily gift opens the gift card reveal")
-	t.check(main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Ghé nhà"), "task completion still shows a toast: %s" % main.room_hud.toast_label.text)
+	var queued: bool = main.room_hud.pending_toasts().any(func(x): return str(x).contains("Ghé nhà"))
+	t.check(queued and not (main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Ghé nhà")), "review r2: the task toast waits while the gift card is open")
 	main.room_companion.close()
+	var ctl2 = main.asa_controller()
+	if ctl2 != null and ctl2.speech != null:
+		ctl2.speech.clear()
+	var seen := false
+	for i in 40:
+		main.room_hud._tick_toast(0.5)
+		if main.room_hud.toast_label.visible and main.room_hud.toast_label.text.contains("Ghé nhà"):
+			seen = true
+			break
+	t.check(seen, "task completion still shows a toast once the card closes: %s" % main.room_hud.toast_label.text)
 	main.queue_free()
 	await t.process_frame

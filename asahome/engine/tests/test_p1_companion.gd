@@ -147,7 +147,10 @@ func run(t) -> void:
 	empty["diary"] = []
 	comp.presence = empty
 	comp.open_card("diary")
-	t.check((comp.body.get_child(1) as Label).text.begins_with("Nhật ký còn trống"), "empty diary is gentle")
+	var empty_l: Label = comp.body.find_child("DiaryEmpty", true, false)
+	t.check(empty_l != null and empty_l.text.begins_with("Sổ tay còn trống"), "empty diary is gentle")
+	t.check(comp.btn_action.visible and comp.btn_action.text == "Ghé chào Asa", "review r2: empty diary has one clear CTA")
+	t.check(not comp.btn_prev.visible and not comp.btn_next.visible, "review r2: no paging arrows when there is nothing to page")
 	comp.close()
 
 	# --- welcome back once per visit
@@ -188,7 +191,7 @@ func run(t) -> void:
 	top["bond"] = {"level": 7, "name": "Mãi bên nhau", "nameEn": "Always together", "points": 130}
 	comp.presence = top
 	comp.open_card("diary")
-	t.check(comp.title_label.text == "Nhật ký Mãi bên nhau của Asa", "level 7: special diary title")
+	t.check(comp.title_label.text == "Sổ tay của Asa", "review r2: one notebook title at every level (%s)" % comp.title_label.text)
 	comp.close()
 	# --- wish fulfilled: Asa uses the new item; granted coins fly to the jar
 	_push("scene.patch", {"revision": main.state.revision + 1, "upserts": [DemoScene._pl("p-wish-plant", "plant_small_b", 2, 5, 0, "FLOOR", "", "starter_main")], "removals": []})

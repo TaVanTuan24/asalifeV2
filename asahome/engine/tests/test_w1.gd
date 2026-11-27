@@ -58,9 +58,18 @@ func run(t) -> void:
 	t.check(cam.companion and not cam.is_overview(), "camera: starts in the companion view")
 	var vh: float = main.get_viewport().get_visible_rect().size.y
 	var frac: float = IsoCamera.ASA_BODY_PX * cam.target_zoom / vh
-	t.check(frac >= 0.19 and frac <= 0.3, "camera: Asa is about a quarter of the screen height (%.2f)" % frac)
+	t.check(frac >= 0.34 and frac <= 0.46, "review r2: Asa is about 40 %% of the screen height (%.2f)" % frac)
+	var off: Vector2 = (ctl.asa.global_position + Vector2(0, -IsoCamera.ASA_BODY_PX * 0.5) - cam.target_pos) * cam.target_zoom / main.get_viewport().get_visible_rect().size
+	t.check(off.y > 0.0 or cam.clamp_pos(cam.follow_point(), cam.target_zoom) != cam.follow_point(), "review r2: Asa sits slightly below the centre (%.3f)" % off.y)
+	t.check(IsoCamera.FOLLOW_DEAD.x >= 0.18 and IsoCamera.EASE_S == 0.6, "review r2: wider follow dead zone, 0.6 s eased zoom")
 	main._on_double_tap(Vector2.ZERO)
 	t.check(cam.is_overview() and not cam.companion, "camera: double tap shows the whole room")
+	t.check(cam.easing() or cam.reduced_motion, "review r2: the overview zoom eases instead of jumping")
+	var z_start := cam.zoom.x
+	cam._process(0.3)
+	var z_mid := cam.zoom.x
+	cam._process(0.35)
+	t.check(not cam.easing() and absf(cam.zoom.x - cam.target_zoom) < 0.001 and z_mid != z_start, "review r2: the eased zoom lands in ~0.6 s (%.2f -> %.2f -> %.2f)" % [z_start, z_mid, cam.zoom.x])
 	main._on_double_tap(Vector2.ZERO)
 	t.check(cam.companion, "camera: double tap again returns to Asa")
 	t.check(main.room_hud.flag("camera_hint") or true, "camera: hint flag readable")

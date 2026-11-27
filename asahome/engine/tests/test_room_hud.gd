@@ -34,7 +34,7 @@ func run(t) -> void:
 	_push("host.hello", {"protocol": 1, "locale": "vi", "reducedMotion": true, "authoritative": "kotlin", "coins": 1250})
 	var p := DemoScene.starter(3)
 	_push("scene.load", p)
-	t.check(hud.btn_back.text == "Về" and hud.btn_shop.text == "Cửa hàng" and hud.btn_inventory.text == "Kho đồ", "Vietnamese buttons: %s / %s / %s" % [hud.btn_back.text, hud.btn_shop.text, hud.btn_inventory.text])
+	t.check(hud.btn_back.text == "Về app" and hud.btn_shop.text == "Cửa hàng" and hud.btn_inventory.text == "Kho đồ", "Vietnamese buttons: %s / %s / %s" % [hud.btn_back.text, hud.btn_shop.text, hud.btn_inventory.text])
 	t.check(hud.btn_back.is_visible_in_tree() and hud.btn_shop.is_visible_in_tree() and hud.btn_inventory.is_visible_in_tree(), "buttons visible outside edit mode")
 	t.check(hud.coins_label.visible and hud.coins_label.text == "1.250 xu", "balance from host.hello: %s" % hud.coins_label.text)
 	var p2 := DemoScene.starter(4)

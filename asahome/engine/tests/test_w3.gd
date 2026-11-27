@@ -55,7 +55,7 @@ func run(t) -> void:
 	t.check(sent.size() == 2 and str(sent[0]["path"]).begins_with("/") and str(sent[0]["path"]).ends_with("asahome_20261126_140000_1.png"), "photo: an absolute path to the engine's own photo is sent")
 	_push("photo.result", {"action": "PHOTO_SAVE", "ok": true, "reason": ""})
 	await t.process_frame
-	t.check(pm.toast.visible and "Pictures/AsaLife" in pm.toast.text, "photo: saved toast names the album (%s)" % pm.toast.text)
+	t.check(pm.toast.visible and pm.toast.text == "Đã lưu vào Thư viện ảnh 📷" and not "/" in pm.toast.text, "photo: saved toast is friendly, no path (%s)" % pm.toast.text)
 	_push("photo.result", {"action": "PHOTO_SAVE", "ok": false, "reason": "permission"})
 	await t.process_frame
 	t.check("Cài đặt" in pm.toast.text, "photo: permission refusal explains where to allow it (%s)" % pm.toast.text)
@@ -76,21 +76,28 @@ func run(t) -> void:
 	# ------------------------------------------------ invites toggle
 	var hl: HomeLife = main.home_life
 	t.check(not hl.flag("invites"), "invites: off by default")
+	# review r2: the toggles moved from the diary to settings (Thêm -> Cài đặt), as switches
 	main.room_companion.open_card("diary")
 	await t.process_frame
-	var inv: Button = main.room_companion.body.find_child("InvitesToggle", true, false)
-	t.check(inv != null and "Tắt" in inv.text, "invites: diary shows the toggle, off (%s)" % (inv.text if inv != null else "missing"))
+	t.check(main.room_companion.body.find_child("InvitesToggle", true, false) == null, "review r2: the diary no longer holds the settings")
+	main.room_companion.close()
+	main.room_hud.settings_pressed.emit()
+	await t.process_frame
+	t.check(main.room_companion.mode == "settings", "review r2: the dock's Cài đặt opens the settings card")
+	var inv: CheckButton = main.room_companion.body.find_child("InvitesToggle", true, false)
+	t.check(inv != null and not inv.button_pressed, "invites: settings shows the switch, off (%s)" % (inv.text if inv != null else "missing"))
 	var note: Label = main.room_companion.body.find_child("InvitesNote", true, false)
 	t.check(note != null and "22 giờ" in note.text and "2 lời mời" in note.text, "invites: limits and quiet hours explained")
 	n0 = _sent_actions(main).size()
-	inv.pressed.emit()
+	inv.button_pressed = true
 	await t.process_frame
 	var inv_sent: Array = _sent_actions(main).slice(n0).filter(func(a): return a["action"] == "INVITES_SET")
 	t.check(inv_sent.size() == 1 and bool(inv_sent[0]["on"]), "invites: turning on asks Kotlin (INVITES_SET on)")
-	var inv2: Button = main.room_companion.body.find_child("InvitesToggle", true, false)
-	t.check(inv2 != null and "Bật" in inv2.text, "invites: toggle now reads on")
-	var bgt: Button = main.room_companion.body.find_child("BgmToggle", true, false)
-	t.check(bgt != null and "Nhạc nền: Tắt" in bgt.text, "music: approved tracks ship, so the toggle shows (off)")
+	var inv2: CheckButton = main.room_companion.body.find_child("InvitesToggle", true, false)
+	t.check(inv2 != null and inv2.button_pressed, "invites: switch now reads on")
+	var bgt: CheckButton = main.room_companion.body.find_child("BgmToggle", true, false)
+	t.check(bgt != null and not bgt.button_pressed and "Nhạc nền" in bgt.text, "music: approved tracks ship, so the switch shows (off)")
+	main.room_companion.close()
 
 	# ------------------------------------------------ music
 	var bgm: HomeBgm = main.home_bgm

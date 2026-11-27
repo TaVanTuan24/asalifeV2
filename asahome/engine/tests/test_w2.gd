@@ -117,10 +117,15 @@ func run(t) -> void:
 	await t.process_frame
 	n0 = _sent_actions(main).size()
 	main.open_care_menu()
-	t.check("Lát nữa" in menu.buttons["tea"].text, "care: cooldown shows 'Lát nữa' with time left (%s)" % menu.buttons["tea"].text)
+	t.check(menu.buttons["tea"].text.begins_with("⏳") and "khoảng" in menu.buttons["tea"].text, "review r2: cooldown shows ⏳ and a rounded time (%s)" % menu.buttons["tea"].text)
+	t.check(RoomCareMenu.fmt_left(5400) == "khoảng 2 tiếng nữa" and RoomCareMenu.fmt_left(3500) == "khoảng 1 tiếng nữa" and RoomCareMenu.fmt_left(14 * 60) == "khoảng 15 phút nữa" and RoomCareMenu.fmt_left(30) == "sắp xong rồi", "review r2: friendly rounded times")
+	t.check(menu.row is GridContainer and menu.row.columns == 3, "review r2: care menu is a 3+2 grid")
+	var dim_c: Color = menu.buttons["tea"].get_theme_color("font_color")
+	t.check(dim_c.a >= 0.75, "review r2: a waiting choice stays readable (alpha %.2f)" % dim_c.a)
+	var sug0 := menu.suggested.size()
 	menu.choose("tea")
 	t.check(_sent_actions(main).slice(n0).filter(func(a): return a["action"] == "CARE").is_empty(), "care: cooldown never asks Kotlin (no penalty)")
-	t.check(ctl.last_line_id.begins_with("c_wait") or ctl.last_line_id.begins_with("c_missing"), "care: Asa answers kindly (%s)" % ctl.last_line_id)
+	t.check(menu.suggested.size() == sug0 + 1 or ctl.last_line_id.begins_with("c_wait"), "review r2: on a cooldown Asa offers one she can do now (%s)" % str(menu.suggested))
 	# keepsake result -> toast + line
 	_push("life.update", {"result": {"accepted": true, "justKeepsakes": ["k3"], "justTasks": [], "justGoals": []}, "life": _life()})
 	await t.process_frame
