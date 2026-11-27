@@ -243,6 +243,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(apply_screen_layout)
 	apply_screen_layout()
 	var asa_ctl := AsaController.install(self)  # Agent 05: Asa character (res://asa/**)
+	if asa_ctl != null and camera != null:
+		camera.art_scale_fn = asa_art_scale
+		camera.reset_view()
 	if asa_ctl != null and asa_ctl.speech != null:
 		asa_ctl.speech.blocker = quiet_mode
 		asa_ctl.speech.top_limit = speech_top
@@ -302,7 +305,8 @@ const READY_ERROR_S := 20.0
 var _on_android := false
 var handshake_done := false        # scene.load arrived
 var hello_received := false
-var ready_sent := 0
+var ready_sent := 0               # attempt counter (sent as "attempt")
+var ready_skipped := 0            # round E: resends not sent because host.hello already came
 var _ready_wait := READY_RETRY_S
 var _handshake_t := 0.0
 var handshake_card: PanelContainer = null
@@ -325,8 +329,13 @@ func tick_handshake(delta: float) -> void:
 	_handshake_t += delta
 	_ready_wait -= delta
 	if _ready_wait <= 0.0:
-		send_engine_ready()
-		_ready_wait = minf(READY_RETRY_S * pow(1.5, float(ready_sent - 1)), READY_RETRY_MAX_S)
+		# round E TECH: once host.hello came the host is connected: no more engine.ready (the host
+		# coalesces repeats anyway); scene.load is on its way or comes from "Thử lại" (resync)
+		if hello_received:
+			ready_skipped += 1
+		else:
+			send_engine_ready()
+		_ready_wait = minf(READY_RETRY_S * pow(1.5, float(maxi(1, ready_sent) - 1)), READY_RETRY_MAX_S)
 	if _handshake_t >= READY_ERROR_S and (handshake_card == null or not handshake_card.visible):
 		show_handshake_card()
 
@@ -748,6 +757,12 @@ func speech_top() -> float:
 	return room_hud.status_bar.get_global_rect().end.y + 8.0
 
 ## Round E UX: screen rects of Asa and of the prop she is using (or walking to) right now.
+func asa_art_scale() -> float:
+	var ctl = asa_controller()
+	if ctl == null or ctl.asa == null or ctl.asa.sprites == null:
+		return 1.0
+	return float(ctl.asa.sprites.display_scale)
+
 func focus_rects() -> Array:
 	var out: Array = []
 	var ctl = asa_controller()

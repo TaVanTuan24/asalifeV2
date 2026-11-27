@@ -1181,6 +1181,10 @@ func apply_mood() -> void:
 	if main != null and main.room_ambient != null:
 		main.room_ambient.set_cozy(mood_today() in COZY_MOODS)
 
+const MOOD_CHIP := Color(0.99, 0.87, 0.91)
+const MOOD_CHIP_ON := Color(0.97, 0.7, 0.79)
+const MOOD_LATER_INK := Color(0.42, 0.33, 0.47)
+
 func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = "MoodCheck"
@@ -1205,11 +1209,12 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		b.text = t["mood_" + m]
 		b.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
 		b.add_theme_font_size_override("font_size", ScreenLayout.type(17))
-		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else Color(RoomHud.INK, 0.6))
+		# round E UX: solid ink (no see-through "later"), chips a touch deeper than the panel
+		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else MOOD_LATER_INK)
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(1, 0.8, 0.86) if m == cur else Color(1, 0.95, 0.96)
-			sb.border_color = Color(0.9, 0.62, 0.72) if m == cur else Color(0.9, 0.82, 0.85)
+			sb.bg_color = MOOD_CHIP_ON if m == cur else MOOD_CHIP
+			sb.border_color = Color(0.78, 0.45, 0.58) if m == cur else Color(0.8, 0.62, 0.7)
 			sb.set_border_width_all(2 if m == cur else 1)
 			sb.set_corner_radius_all(22)
 			sb.content_margin_left = 12
@@ -1220,6 +1225,12 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		else:
 			b.pressed.connect(set_mood.bind(m))
 		row.add_child(b)
+	# round E UX: every mood chip has the same width (the widest caption)
+	var wmax := 0.0
+	for c in row.get_children():
+		wmax = maxf(wmax, (c as Button).get_combined_minimum_size().x)
+	for c in row.get_children():
+		(c as Button).custom_minimum_size.x = wmax
 	box.add_child(row)
 	var h := _label(14)
 	h.text = t["mood_hint"]
@@ -1645,7 +1656,7 @@ func _finale_card(f: Dictionary) -> void:
 	hb.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 		hb.add_theme_color_override(c, Color(0.55, 0.3, 0.44))
-	hb.custom_minimum_size.y = ScreenLayout.touch(44)
+	hb.custom_minimum_size.y = ScreenLayout.touch(48)
 	hb.pressed.connect(func():
 		finale_collapsed = not finale_collapsed
 		_render())
@@ -1865,7 +1876,7 @@ func _render_reread() -> void:
 	back.focus_mode = Control.FOCUS_NONE
 	back.text = w["reread_back"]
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.custom_minimum_size = Vector2(0, ScreenLayout.touch(44))
+	back.custom_minimum_size = Vector2(ScreenLayout.touch(48) * 2.0, ScreenLayout.touch(48))   # round E UX: 48 dp
 	back.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 		back.add_theme_color_override(c, Color(0.55, 0.3, 0.44))

@@ -79,7 +79,7 @@ func fit_to(p_bounds: Rect2) -> void:
 ## Default view: whole room visible in the free area with FIT_MARGIN, centred there (a bit low in portrait).
 func reset_view() -> void:
 	auto_fit = true
-	fit_zoom = compute_fit_zoom(free_rect().size, bounds, _landscape())
+	fit_zoom = minf(compute_fit_zoom(free_rect().size, bounds, _landscape()), art_cap())
 	target_zoom = fit_zoom
 	target_pos = home_pos(fit_zoom)
 	_snap()
@@ -109,6 +109,27 @@ func fit_rect() -> Rect2:
 	var rb: Vector2 = fr.size * (m[1] as Vector2)
 	return Rect2(fr.position + lt, fr.size - lt - rb)
 
+## Round E UX: the default view never magnifies Asa's art past MAX_ART_SCALE screen px per art px
+## (blurry upscaling on big phones); bigger needs bigger art, which is a user decision.
+const MAX_ART_SCALE := 2.0
+var art_scale_fn: Callable      # main: Asa's display scale (art px -> canvas px)
+
+## Highest default zoom that keeps Asa at MAX_ART_SCALE or less on the real screen.
+func art_cap() -> float:
+	var a := 1.0
+	if art_scale_fn.is_valid():
+		a = maxf(0.01, float(art_scale_fn.call()))
+	var st := 1.0
+	if is_inside_tree():
+		st = maxf(0.01, get_viewport().get_final_transform().get_scale().x)
+	return MAX_ART_SCALE / (a * st)
+
+## Screen px per Asa art px at zoom [z].
+func art_scale_at(z: float) -> float:
+	var a := float(art_scale_fn.call()) if art_scale_fn.is_valid() else 1.0
+	var st := get_viewport().get_final_transform().get_scale().x if is_inside_tree() else 1.0
+	return z * a * st
+
 static func compute_fit_zoom(vs: Vector2, b: Rect2, landscape := false) -> float:
 	if b.size.x <= 0.0 or b.size.y <= 0.0:
 		return 1.0
@@ -137,7 +158,7 @@ func _refit() -> void:
 	if auto_fit:
 		reset_view()
 		return
-	fit_zoom = compute_fit_zoom(free_rect().size, bounds, _landscape())
+	fit_zoom = minf(compute_fit_zoom(free_rect().size, bounds, _landscape()), art_cap())
 	if companion and _hold_t <= 0.0:
 		target_zoom = companion_zoom()
 	target_zoom = clampf(target_zoom, min_zoom(), max_zoom())
