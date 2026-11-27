@@ -438,6 +438,59 @@ class QuestsViewModelTest {
         return TimeSnapshot(instant, zone, instant.toLocalDateTime(zone).date)
     }
 
+    @Test
+    fun goalSaveFailure_isReportedWithoutPublishingSuccess() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val date = LocalDate.parse("2026-11-03")
+            val writes = mutableListOf<String>()
+            var fail = true
+            val hold = CompletableDeferred<Unit>()
+            val stored = MutableStateFlow(listOf(sample(date, false)))
+            val quests = object : QuestRepository {
+                override suspend fun prepareDay(userId: String) = snap()
+                override fun observeDay(userId: String, date: LocalDate): Flow<List<DailyQuest>> = stored
+                override suspend fun complete(userId: String, questId: String, displayedDate: LocalDate, attemptId: String) =
+                    CompleteQuestResult.InvalidQuest
+                override suspend fun setPersonalGoal(userId: String, text: String) {
+                    writes += text
+                    if (fail) error("disk")
+                    hold.await()
+                }
+            }
+            val viewModel = model(CompletableDeferred<Unit>().also { it.complete(Unit) }, { false }, quests)
+            viewModel.onResume()
+            runCurrent()
+            viewModel.onSaveGoal("Đọc 20 trang")
+            runCurrent()
+            val failed = (viewModel.state.value as QuestsUiState.Content).goalSave
+            assertEquals(GoalSaveStatus.FAILED, failed?.status)
+            assertEquals("Đọc 20 trang", failed?.text)
+            // The failure stays with the editor; no generic banner, no reward or quest change.
+            assertEquals(null, (viewModel.state.value as QuestsUiState.Content).message)
+            assertEquals(listOf(sample(date, false)), (viewModel.state.value as QuestsUiState.Content).quests)
+
+            fail = false
+            viewModel.onSaveGoal("Đọc 20 trang")
+            runCurrent()
+            val saving = (viewModel.state.value as QuestsUiState.Content).goalSave
+            assertEquals(GoalSaveStatus.SAVING, saving?.status)
+            // A second tap while the write is held is ignored.
+            viewModel.onSaveGoal("Đọc 20 trang")
+            runCurrent()
+            assertEquals(listOf("Đọc 20 trang", "Đọc 20 trang"), writes)
+            hold.complete(Unit)
+            runCurrent()
+            val done = (viewModel.state.value as QuestsUiState.Content).goalSave
+            assertEquals(GoalSaveStatus.SAVED, done?.status)
+            assertTrue(done!!.request > failed!!.request)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun sample(date: LocalDate, claimed: Boolean) = DailyQuest(
         QuestDefinition("wake", "Thức dậy", "WAKE", 30L, 1, true),
         QuestAttempt("attempt-1", "wake", date, 1, if (claimed) QuestStatus.CLAIMED else QuestStatus.AVAILABLE),

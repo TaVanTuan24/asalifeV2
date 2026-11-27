@@ -37,6 +37,8 @@ class QuestsViewModel(
     private val sounds: SoundPlayer = NoOpSoundPlayer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<QuestsUiState>(QuestsUiState.Loading)
+    private var goalSave: GoalSave? = null
+    private var goalRequests = 0
     val state: StateFlow<QuestsUiState> = _state.asStateFlow()
 
     private var profileJob: Job? = null
@@ -133,18 +135,25 @@ class QuestsViewModel(
         }
     }
 
+    /** One goal write at a time. A failure keeps the editor's text; only success closes it. */
     fun onSaveGoal(text: String) {
         val id = userId ?: return
+        if (goalSave?.status == GoalSaveStatus.SAVING) return
+        val request = ++goalRequests
+        goalSave = GoalSave(request, text, GoalSaveStatus.SAVING)
+        publish()
         viewModelScope.launch {
-            try {
+            val saved = try {
                 questRepository.setPersonalGoal(id, text)
+                true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
-                message = QuestMessages.ACTION_ERROR
-                actionErrorQuestId = null
-                publish()
+                false
             }
+            if (goalSave?.request != request) return@launch
+            goalSave = GoalSave(request, text, if (saved) GoalSaveStatus.SAVED else GoalSaveStatus.FAILED)
+            publish()
         }
     }
 
@@ -228,6 +237,7 @@ class QuestsViewModel(
             earnedToday = earnedToday,
             maxToday = maxToday,
             week = lastWeek,
+            goalSave = goalSave,
         )
     }
 }
