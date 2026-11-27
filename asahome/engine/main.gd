@@ -603,7 +603,8 @@ func handle_message(env: Dictionary) -> void:
 			if str(p.get("code", "")) == "host_ready_failed" and not handshake_done:
 				show_handshake_card()
 			# round H TECH 1: the host had no life for a life-only resync: stop waiting, retry on the backoff
-			if str(p.get("code", "")) == "life_unavailable" and home_life != null:
+			# round I TECH 4: also life_io (the host's snapshot threw) and life_too_big (over the cap)
+			if str(p.get("code", "")) in ["life_unavailable", "life_io", "life_too_big"] and home_life != null:
 				home_life.on_life_error()
 		_:
 			client.send(BridgeProtocol.make(BridgeProtocol.ENGINE_ERROR, {"code": "unknown_type", "detail": t}, env["id"]))
@@ -915,9 +916,11 @@ func _bounce_then_shy(ctl) -> void:
 	bounce_shy_seq = [ctl.asa.play_happy()]
 	var tw := create_tween()
 	tw.tween_interval(1.1)
+	var wr: WeakRef = weakref(ctl)
 	tw.tween_callback(func():
-		if ctl != null and is_instance_valid(ctl.asa):
-			bounce_shy_seq.append(ctl.asa.play_shy()))
+		var c2 = wr.get_ref()
+		if c2 != null and is_instance_valid(c2.asa):
+			bounce_shy_seq.append(c2.asa.play_shy()))
 
 ## Wave 2 care menu (called by AsaController after a tap; the dock heart forces it open).
 func open_care_menu(force := false) -> bool:

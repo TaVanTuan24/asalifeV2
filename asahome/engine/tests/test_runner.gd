@@ -33,4 +33,13 @@ func _run() -> void:
 		await suite.run(self)
 	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
 	GuestSheets.drain_all()   # round H: never quit with unfetched threaded loads
+	# round I TECH 2: nodes left outside the tree are leaks (they become ObjectDB leaks at exit)
+	for c in root.get_children():
+		c.queue_free()
+	await process_frame
+	await process_frame
+	var orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	print("ENGINE_ORPHANS %d" % orphans)
+	if orphans > 0 and OS.get_cmdline_user_args().has("--orphans"):
+		Node.print_orphan_nodes()
 	quit(1 if failures > 0 else 0)

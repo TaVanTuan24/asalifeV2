@@ -1560,9 +1560,11 @@ func show_story(lines: Array) -> void:
 		if i == 0:
 			ctl.speech.say(line, ctl.asa)
 		elif is_inside_tree():
+			var wr: WeakRef = weakref(ctl)   # round I TECH 2: no lambda capture of a node that may be freed
 			get_tree().create_timer(2.8 * i).timeout.connect(func():
-				if ctl != null and is_instance_valid(ctl) and ctl.speech != null:
-					ctl.speech.say(line, ctl.asa))
+				var c2 = wr.get_ref()
+				if c2 != null and c2.speech != null:
+					c2.speech.say(line, c2.asa))
 
 # ---------------------------------------------------------------- round E: saving note
 
@@ -1857,7 +1859,7 @@ func _moment_prop(icon: String, toss := false, hide := false) -> void:
 		tw2.tween_interval(1.6)
 		tw2.tween_property(n, "position", at + Vector2(0, 14), 0.5)
 		tw2.parallel().tween_property(n, "modulate:a", 0.0, 0.5)
-	get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
+	UiKit.free_later(n, 4.0)
 
 func reduced_motion() -> bool:
 	var ctl = _ctl()
@@ -1876,7 +1878,7 @@ func _show_carrot() -> void:
 	g.add_child(carrot)
 	if is_inside_tree():
 		var c := carrot
-		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(c): c.queue_free())
+		UiKit.free_later(c, 4.0)
 
 func _on_gift_opened(g: Dictionary) -> void:
 	gift_opened.append(g)

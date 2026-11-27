@@ -558,7 +558,7 @@ func _show_treat(kind: String, id := "") -> void:
 	g.add_child(treat_node)
 	if is_inside_tree():
 		var n := treat_node
-		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
+		UiKit.free_later(n, 4.0)   # round I TECH 2: a node-bound tween (no lambda over a freed node)
 
 ## Round H GAME 5: "Ngồi cạnh bé": bond (inside the daily care cap) and that guest's talk opens.
 func sit_with_guest() -> bool:

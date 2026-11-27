@@ -158,3 +158,15 @@ static func _audit(n: Node, out: Array, check_style: bool) -> void:
 					out.append("text %s: %d px < 12 sp" % [path, fs])
 	for ch in n.get_children():
 		_audit(ch, out, check_style)
+
+## Round I TECH 2: free [n] after [secs] with a tween bound to [n] itself, so nothing fires (and no
+## lambda capture is reported freed) when the node or its owner goes away first.
+static func free_later(n: Node, secs: float) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if not n.is_inside_tree():
+		n.queue_free()
+		return
+	var tw := n.create_tween()
+	tw.tween_interval(secs)
+	tw.tween_callback(n.queue_free)

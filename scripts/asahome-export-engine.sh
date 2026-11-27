@@ -82,7 +82,8 @@ done < <(find "$PROJECT" \( -name '*.webp' -o -name '*.ogg' -o -name '*.png' \) 
 if [ "$missing" -ne 0 ]; then echo "import check failed: $missing missing"; exit 1; fi
 echo "import check: every webp, ogg and png imported"
 "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
-"$GODOT" --headless --path "$PROJECT" --script res://tests/test_runner.gd
+# round I (tech 2): fails on ERROR lines, ObjectDB leaks or orphan nodes, not only on failed checks
+GODOT="$GODOT" bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-engine-tests.sh" "$PROJECT" || exit 1
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"
 ls -l "$OUT"
 # Round F (tech 5): the sha of the export (verify-clean compares two clean exports and the tree's PCK)
