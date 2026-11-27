@@ -109,6 +109,7 @@ func on_life(l: Dictionary) -> void:
 	elif away > 0 and _forced_day != today and not bool(project.get("done", false)):
 		_forced_day = today
 		_forced_pending = true
+		_forced_age = 0.0
 		_work_t = minf(_work_t, LIVE_DELAY_S)
 
 func lixi_open() -> bool:
@@ -142,16 +143,23 @@ func _process(delta: float) -> void:
 	if was_working and _work_status_t <= 0.0 and main.has_method("_refresh_status"):
 		main._refresh_status()   # round L game P2 3: the project line leaves the strip with the work
 	_tick_finale(delta)
+	if _forced_pending:
+		_forced_age += delta
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
 		if _finale_pending and _free_to_work() and play_finale():
 			return
 		if not maybe_work() and _forced_pending:
-			if _free_to_work():
+			# review round N P2 7: a guest at the open no longer pushes the session out by 20 s steps:
+			# retry every 5 s, and from FORCED_WITH_GUEST_S on Asa works alongside the guest scene
+			# (not during a play or a busy r2 moment)
+			if _free_to_work() or (_forced_age >= FORCED_WITH_GUEST_S and _free_but_guest()):
 				_forced_pending = false
 				forced_sessions += 1
 				maybe_work(true)
+			else:
+				_work_t = FORCED_RETRY_S
 
 ## Round L: the lì xì / chapter card keeps off the scene's subject (the Tết tray) while it is up:
 ## the camera may still be easing or following Asa after the card took its slot, so the tray can
@@ -636,6 +644,14 @@ func _chip_off_bubble() -> void:
 		var vs: Vector2 = main.get_viewport().get_visible_rect().size
 		project_chip.position = main.room_hud.place_best(cr.position, cr.size, vs, [br]).floor()
 		chip_moves += 1
+
+const FORCED_RETRY_S := 5.0
+const FORCED_WITH_GUEST_S := 20.0
+var _forced_age := 0.0
+func _free_but_guest() -> bool:
+	if main.room_r2 != null and main.room_r2.is_busy():
+		return false
+	return main.room_round_f == null or not main.room_round_f.play_up()
 
 func _free_to_work() -> bool:
 	if main.room_r2 != null and main.room_r2.is_busy():

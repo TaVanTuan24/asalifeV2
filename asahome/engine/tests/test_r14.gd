@@ -21,6 +21,7 @@ func run(t) -> void:
 	await _finale_live(t, main)
 	await _side_after(t, main)
 	await _watch_cue_pill(t, main)
+	await _forced_with_guest(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -221,5 +222,40 @@ func _watch_cue_pill(t, main) -> void:
 	var sb = rf.watch_cue.get_theme_stylebox("normal") if rf.watch_cue != null else null
 	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a >= 0.9, "N P3 9: ...on a backing pill")
 	rf.give_treat("millet")
+	_clear_guest(main)
+	g.set_process(true)
+
+# ---------------------------------------------------------------- P2 7: a guest at the open does not cancel the session
+func _forced_with_guest(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	var g = main.room_guests
+	rj.finale_months = []
+	rj._finale_pending = false
+	g.set_process(false)
+	r10._stay(main, "cat")
+	var p: Dictionary = r11._proj(3, [])
+	p["awaySlots"] = 2
+	p["awayLine"] = "Lúc bạn vắng, Asa đã đan thêm 2 đoạn khăn len."
+	rj._forced_day = ""
+	rj.away_shown = ""
+	ctl.clock_hour = 18
+	var f0: int = rj.forced_sessions
+	_life_with(main, {"project": p})
+	await t.process_frame
+	t.check(rj._forced_pending and str(g.kind) == "cat", "N P2 7: setup: a forced session is pending with the cat here")
+	var at := -1.0
+	var el := 0.0
+	while el < 40.0:
+		rj._process(0.25)
+		el += 0.25
+		if rj.forced_sessions > f0:
+			at = el
+			break
+	t.check(at > 0.0 and at <= 30.0 and str(g.kind) == "cat", "N P2 7: ...it still runs within 30 s, alongside the guest (at %.1f s)" % at)
+	t.check(rj.working_now(), "N P2 7: ...with the project line")
+	ctl.asa.stop()
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
 	_clear_guest(main)
 	g.set_process(true)
