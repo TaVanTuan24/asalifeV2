@@ -401,7 +401,7 @@ class AsaHomeHostSession(
         // goes (rewards are never lost) without the life, flagged life_too_big; the engine's base is
         // forgotten, so it asks a life-only resync (answered with a trimmed life, T4).
         val n = AsaHomeLifeWire.wireChars(update)
-        if (n > MAX_WIRE_CHARS) {
+        if (n > wireCap) {
             log("life.update over the cap ($n chars): result only, life_too_big")
             lastLife = null
             lifeTooBigUpdates++
@@ -454,13 +454,29 @@ class AsaHomeHostSession(
         return snapshot to lifeRev
     }
 
+    /**
+     * Round K TECH 5: the engine's base is a TRIMMED life (scene.life over the cap): later updates
+     * are diffed trimmed-against-trimmed at the same [trimKeep], so only what changed goes (a
+     * trimmed list that moved, a counter), never the full lists against the trimmed base, which
+     * went over the cap and forced a resync on every action. Cleared once a full life fits again.
+     */
+    private var trimKeep: Int? = null
+    /** Tests: the engine's base is trimmed at this list length (null: a full life). */
+    val trimmedBase: Int? get() = trimKeep
+    /** Tests (round K TECH 5): the wire cap the session checks against (the engine's is fixed). */
+    internal var wireCap: Int = MAX_WIRE_CHARS
+
     /** life.update fields: {rev, base, delta, removed} when the engine has a base, else {life, lifeRev}. */
-    private fun lifeWire(snapshot: JsonObject): Map<String, kotlinx.serialization.json.JsonElement> {
+    private fun lifeWire(full: JsonObject): Map<String, kotlinx.serialization.json.JsonElement> {
         val old = lastLife
+        val keep = trimKeep
         if (old == null) {
-            val (l, rev) = lifeFull(snapshot)
+            // a full life: untrimmed when it fits again, else trimmed like the engine's last base
+            val snap = if (keep != null && full.toString().length > wireCap - 4096) AsaHomeLifeWire.trim(full, keep) else full.also { trimKeep = null }
+            val (l, rev) = lifeFull(snap)
             return mapOf("life" to l, "lifeRev" to JsonPrimitive(rev))
         }
+        val snapshot = if (keep != null) AsaHomeLifeWire.trim(full, keep) else full
         val (delta, removed) = AsaHomeLifeWire.diff(old, snapshot)
         val base = lifeRev
         lifeRev++
@@ -516,16 +532,20 @@ class AsaHomeHostSession(
     fun lifeMessage(life: kotlinx.serialization.json.JsonElement, rev: kotlinx.serialization.json.JsonElement, replyTo: String?): HostMessage {
         val msg = HostMessage("scene.life", buildJsonObject { put("life", life); put("lifeRev", rev) }, replyTo)
         val n = AsaHomeLifeWire.wireChars(msg)
-        if (n <= MAX_WIRE_CHARS) return msg
+        if (n <= wireCap) {
+            if (life is JsonObject && life["trimmed"] == null) trimKeep = null
+            return msg
+        }
         // Review round J T4: summarise before giving up (a full-but-trimmed life breaks the too-big loop).
         if (life is JsonObject) {
             for (keep in intArrayOf(AsaHomeLifeWire.TRIM_LIST, 8, 2)) {
                 val t = AsaHomeLifeWire.trim(life, keep)
                 val tm = HostMessage("scene.life", buildJsonObject { put("life", t); put("lifeRev", rev) }, replyTo)
-                if (AsaHomeLifeWire.wireChars(tm) <= MAX_WIRE_CHARS) {
+                if (AsaHomeLifeWire.wireChars(tm) <= wireCap) {
                     log("scene.life over the cap ($n chars): sent trimmed (keep $keep)")
                     lifeTrims++
                     lastLife = t
+                    trimKeep = keep
                     return tm
                 }
             }

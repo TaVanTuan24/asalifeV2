@@ -169,4 +169,48 @@ class AsaHomeReviewRoundKTest {
         val wk = s2["weekly"]!!.jsonObject
         assertEquals(wk["stampName"]!!.jsonPrimitive.content, wk["stamp"]!!.jsonPrimitive.content, "one stamp name")
     }
+
+    // ---------------------------------------------------------------- TECH P3 5: a trimmed base
+    @Test
+    fun t5_trimmedLife_doesNotResyncOnEveryAction() = runBlocking<Unit> {
+        val d = "2026-11-30"
+        val kinds = AsaHomeLifeRoundG.SIX_KINDS
+        val big = LifeState(
+            seenVisits = (0 until 14).flatMap { i -> kinds.map { "2026-11-${(30 - i).toString().padStart(2, '0')}|$it" } },
+            photos = (0 until AsaHomeLife.MAX_PHOTOS).map { LifePhoto("moment_cat_${it}_0123456789abcdef", d, "moment") },
+            ops = (0 until AsaHomeLife.MAX_OPS).map { LifeOp("op-$it-0123456789abcdef", "{\"accepted\":true,\"line\":\"${"x".repeat(200)}\"}") },
+        )
+        val (db, uid) = fixture.seededDatabase()
+        fixture.epochMillis = at(LocalDate(2026, 11, 30), 10)
+        val store = InMemoryAsaHomeLifeStore(Json.encodeToString(LifeFile.serializer(), LifeFile(users = mapOf(uid to big))))
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = store) { uid }
+        feature.ensureReady()
+        val s = feature.hostSession()
+        s.onEngineMessage("engine.ready", "r1", JsonObject(emptyMap()))
+        val full = s.lastLifeSent!!
+        // the engine got a trimmed life (as a scene.life over the cap would be): cap it below the full life
+        s.wireCap = (full.toString().length * 0.7).toInt()
+        val m = s.lifeMessage(full, JsonPrimitive(1L), "rs1")
+        assertEquals("scene.life", m.type)
+        assertNotNull(s.trimmedBase, "the engine's base is now trimmed")
+        var engineBase: JsonObject? = m.payload["life"]!!.jsonObject
+        var rev = 1L
+        // ...then the player keeps acting: every update is a small delta on that trimmed base
+        val acts = listOf("tea", "read", "sit", "teddy", "tea", "read")
+        for ((i, k) in acts.withIndex()) {
+            fixture.epochMillis = at(LocalDate(2026, 11, 30), 10) + (i + 1) * 3 * hour
+            val out = s.onEngineMessage("event.ui", "c$i", buildJsonObject { put("action", "CARE"); put("kind", k) })
+            val up = out.first { it.type == "life.update" }
+            assertNull(up.payload["error"], "no life_too_big on action $i")
+            assertNotNull(up.payload["delta"], "a delta, not a full life / resync on action $i")
+            assertTrue(AsaHomeLifeWire.wireChars(up) <= s.wireCap, "under the cap")
+            if (i == 0) rev = up.payload["base"]!!.jsonPrimitive.content.toLong()
+            val applied = AsaHomeLifeWire.apply(engineBase, rev, up.payload)
+            assertNotNull(applied, "the engine applies it on its trimmed base (no resync) on action $i")
+            engineBase = applied.first
+            rev = applied.second
+            assertEquals(true, engineBase["trimmed"]?.jsonPrimitive?.boolean, "the base stays the trimmed summary")
+        }
+        assertEquals(0, s.lifeTooBigUpdates, "no resync on every action")
+    }
 }
