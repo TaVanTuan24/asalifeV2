@@ -16,6 +16,7 @@ func run(t) -> void:
 	await _xmas_tree(t, main)
 	await _ledger(t, main)
 	await _skills(t, main)
+	await _guests(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -241,3 +242,108 @@ func _skills(t, main) -> void:
 	t.check(r2.stir_tap() and r2.micro_hits == 2, "G1: the next beat counts")
 	t.check(r2.beat_feedbacks.count("hit") == 2 and main.feedbacks.has("hit"), "UX7: SFX + haptic on each stir beat")
 	r2.cancel_micro()
+
+func _sent(kind: String) -> Array:
+	var out: Array = []
+	for m in tr.received:
+		var d = JSON.parse_string(m)
+		if typeof(d) == TYPE_DICTIONARY and str(d.get("type", "")) == "event.ui" and str(d["payload"].get("action", "")) == kind:
+			out.append(d["payload"])
+	return out
+
+# ---------------------------------------------------------------- G4 treats, G5 sit / play / moments, UX 5
+func _guests(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var opts := [{"id": "fish", "name": "cá khô", "nameEn": "dried fish"}, {"id": "millet", "name": "hạt kê", "nameEn": "millet"}, {"id": "bone", "name": "bánh xương", "nameEn": "bone biscuit"}]
+	main.home_life.life["treats"] = [{"kind": "cat", "hint": "Tuần này bé mèo đang mê cá khô", "visits": 11, "moments": 3, "talkOpen": false, "options": opts}]
+	g.arrive("cat")
+	g.phase = "stay"
+	g.pos = g._to
+	g._t = 0.0
+	g._stay = 60.0
+	main.room_hud.tip_panel.visible = false
+	rf._tick_guest_bar()
+	t.check(rf.guest_bar_up(), "G4: the guest bar shows while the cat stays")
+	var row = rf.guest_bar.get_node("Treats")
+	t.check(row.get_child_count() == 3 and row.get_node_or_null("Treat_millet") != null, "G4: the bar offers the 3 treats from Kotlin")
+	t.check(rf.guest_bar.get_node_or_null("Acts/Sit") != null and rf.guest_bar.get_node_or_null("Acts/Play") != null, "G5: 'Ngồi cạnh bé' and 'Chơi cùng bé'")
+	(row.get_node("Treat_millet") as Button).pressed.emit()
+	var ls: Array = _sent("LOCAL_SET").filter(func(p): return str(p.get("section", "")) == "treat")
+	t.check(not ls.is_empty() and str(ls.back().get("key", "")) == "cat" and str(ls.back().get("value", "")) == "millet", "G4: the picked treat goes to Kotlin (LOCAL_SET treat cat millet)")
+	t.check(rf.treat_node is TreatProp and rf.treat_node.kind == "millet", "UX5: the treat in the world is a drawn prop (millet)")
+	main.home_life.result.emit({"accepted": true, "kind": "treat_fav", "line": "Đúng món bé mèo mê rồi!"})
+	await t.process_frame
+	t.check(rf.guest_lines.back() == ["treat_fav", "Đúng món bé mèo mê rồi!"] and main.asa_controller().speech.is_showing(), "G4: the favourite's special line is said")
+	# tip open -> no bar (UX 1)
+	main.room_hud.tip_panel.visible = true
+	rf._tick_guest_bar()
+	t.check(not rf.guest_bar_up(), "UX1: the guest bar hides while a tip is open")
+	main.room_hud.tip_panel.visible = false
+	rf._tick_guest_bar()
+	# sit: LOCAL_SET guestSit, then the line and a talk
+	t.check(rf.sit_with_guest(), "G5: sit with the cat")
+	ls = _sent("LOCAL_SET").filter(func(p): return str(p.get("section", "")) == "guestSit")
+	t.check(not ls.is_empty() and str(ls.back().get("key", "")) == "cat", "G5: LOCAL_SET guestSit cat (bond + talk, separate from the treat)")
+	main.home_life.result.emit({"accepted": true, "kind": "guest_sit", "line": "Asa ngồi xuống cạnh bé mèo.", "talk": "Bạn nghĩ bé mèo thích nằm chỗ nào nhất?"})
+	await t.process_frame
+	t.check(rf.guest_lines.back()[0] == "guest_sit", "G5: the sit line comes back")
+	# play: the cat ribbon (a timing tap at LAND_S)
+	var z0: int = main.guest_close_ups
+	t.check(rf.play_with_guest() and rf.play_up() and rf.play.mode == "ribbon", "G5: the cat's play is the ribbon")
+	t.check(main.guest_close_ups == z0 + 1 or main.reduced_motion, "UX7: the camera closes in on the play")
+	rf.play.tick(GuestPlay.LAND_S)
+	t.check(rf.play.tap(), "G5: a tap as the ribbon swings lowest is good")
+	for i in 10:
+		rf.play.tick(0.1)
+	t.check(not rf.play_up() and rf.plays_done.back() == ["cat", "great"], "G5: the play ends great %s" % [rf.plays_done])
+	ls = _sent("LOCAL_SET").filter(func(p): return str(p.get("section", "")) == "guestPlay")
+	t.check(not ls.is_empty() and str(ls.back().get("value", "")) == "great", "G5: LOCAL_SET guestPlay cat great")
+	t.check(not rf.guest_bar_up() or rf._guest_done.size() == 3, "G5: each act once per stay")
+	# the other modes
+	var gp := GuestPlay.make("bird", 1)
+	for i in 3:
+		gp.tick(GuestPlay.BEAT_S if i > 0 else GuestPlay.BEAT_S)
+		gp.tap()
+	t.check(gp.result_tier() == "great", "G5: bird whistle: three notes on the beat")
+	var gq := GuestPlay.make("hamster", 2)
+	gq.tick(0.3)
+	gq.tap()
+	gq.tick(1.0)
+	t.check(gq.result_tier() == "good" or gq.result_tier() == "ok", "G5: hamster wheel off the beat is not great")
+	var gs2 := GuestPlay.make("squirrel", 4)
+	gs2.pick(gs2.acorn_pot)
+	t.check(gs2.result_tier() == "great", "G5: squirrel: the right pot")
+	var gs3 := GuestPlay.make("squirrel", 4)
+	gs3.pick((gs3.acorn_pot + 1) % 3)
+	t.check(gs3.result_tier() == "good", "G5: squirrel: a wrong pot is still kind")
+	var gb := GuestPlay.make("puppy", 0)
+	gb.tick(0.4)
+	gb.tap()
+	t.check(gb.result_tier() == "good", "G5: puppy ball: too early is good, not great")
+	gb.free()
+	gp.free()
+	gq.free()
+	gs2.free()
+	gs3.free()
+	# moment variants by visits (11 visits, 3 moments unlocked -> variant 11 % 3 = 2)
+	var r2 = main.room_r2
+	t.check(r2.moment_variant("cat") == 2, "G5: 11 visits, 3 moments -> variant 2")
+	main.home_life.life["treats"][0]["moments"] = 1
+	t.check(r2.moment_variant("cat") == 0, "G5: before 3 visits only the first moment")
+	main.home_life.life["treats"][0]["moments"] = 3
+	var ctl = main.asa_controller()
+	ctl.asa.reduced_motion = false
+	r2.play_guest_moment("cat")
+	t.check(r2.moment_variants.back() == ["cat", 2] and ctl.last_line_id.begins_with("h_mcat2"), "G5: the variant plays its own beat and line (%s)" % ctl.last_line_id)
+	t.check(r2.moment_prop is TreatProp, "UX5: moment props are drawn props")
+	# no HudIcon anywhere in the world
+	var icons := 0
+	var stack: Array = [main.room]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is HudIcon:
+			icons += 1
+		stack.append_array(n.get_children())
+	t.check(icons == 0, "UX5: no HudIcon glyphs in the world (%d)" % icons)
+	g.leave()

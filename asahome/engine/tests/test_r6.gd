@@ -304,7 +304,9 @@ func _game(t, main) -> void:
 	_audit(t, main, "guest bar")
 	t.check(rf.give_treat() and not rf.give_treat(), "guest: a treat, once per stay")
 	t.check(rf.sit_with_guest() and rf.sits_with == 1, "guest: Asa sits with it")
-	t.check(str(_sent("LIFE_EVENT").back().get("event", "")) == "treat", "guest: LIFE_EVENT treat")
+	# round H: the treat and the sit go to Kotlin as LOCAL_SET treat / guestSit (it counts the event)
+	var ls_sec: Array = _sent("LOCAL_SET").map(func(p): return str(p.get("section", "")))
+	t.check("treat" in ls_sec and "guestSit" in ls_sec, "guest: LOCAL_SET treat + guestSit")
 	g.leave()
 	for i in 200:
 		g.step(0.05)

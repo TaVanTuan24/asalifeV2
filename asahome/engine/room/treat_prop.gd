@@ -1,0 +1,84 @@
+## Round H UX 5: the small things Asa and the guests share in the world (fish, carrot, millet,
+## bone, seed, acorn, ball). No HudIcon glyphs in the world: until the painted props land
+## (treat props are on the art list), each is a soft shaded drawing: a contact shadow, a body in
+## two tones with a rim, and a highlight. Sizes are world px (the room zooms with the camera).
+class_name TreatProp
+extends Node2D
+
+const KINDS := ["fish", "carrot", "millet", "bone", "seed", "acorn", "ball"]
+var kind := "fish"
+var size_px := 22.0
+var shadow := true
+
+static func make(k: String, px := 22.0) -> TreatProp:
+	var p := TreatProp.new()
+	p.kind = k if k in KINDS else "seed"
+	p.size_px = px
+	p.name = "Treat_" + p.kind
+	return p
+
+func _ready() -> void:
+	queue_redraw()
+
+## Local box of the drawing (for overlap checks).
+func local_rect() -> Rect2:
+	var s := size_px
+	return Rect2(Vector2(-s * 0.6, -s * 0.75), Vector2(s * 1.2, s * 1.0))
+
+func _ellipse(c: Vector2, r: Vector2, col: Color, n := 18) -> void:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * i / n
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_colored_polygon(pts, col)
+
+func _soft(c: Vector2, r: Vector2, base: Color) -> void:
+	# rim, body, lower shade, highlight: a soft shaded blob
+	_ellipse(c, r + Vector2(1.2, 1.2), base.darkened(0.45))
+	_ellipse(c, r, base)
+	_ellipse(c + Vector2(0, r.y * 0.35), r * Vector2(0.92, 0.55), base.darkened(0.14))
+	_ellipse(c + Vector2(-r.x * 0.3, -r.y * 0.38), r * Vector2(0.38, 0.26), base.lightened(0.45))
+
+func _draw() -> void:
+	var s := size_px
+	if shadow:
+		_ellipse(Vector2(0, s * 0.18), Vector2(s * 0.5, s * 0.14), Color(0.15, 0.1, 0.12, 0.22))
+	match kind:
+		"fish":
+			var body := Color(0.62, 0.72, 0.86)
+			draw_colored_polygon(PackedVector2Array([Vector2(s * 0.28, -s * 0.18), Vector2(s * 0.58, -s * 0.42), Vector2(s * 0.58, s * 0.06)]), body.darkened(0.25))
+			_soft(Vector2(-s * 0.05, -s * 0.18), Vector2(s * 0.36, s * 0.2), body)
+			_ellipse(Vector2(-s * 0.26, -s * 0.22), Vector2(s * 0.045, s * 0.045), Color(0.2, 0.2, 0.28))
+		"carrot":
+			var o := Color(0.97, 0.56, 0.22)
+			draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.2, -s * 0.42), Vector2(s * 0.2, -s * 0.42), Vector2(s * 0.03, s * 0.12), Vector2(-s * 0.03, s * 0.12)]), o.darkened(0.3))
+			draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.17, -s * 0.4), Vector2(s * 0.17, -s * 0.4), Vector2(0, s * 0.08)]), o)
+			draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.1, -s * 0.38), Vector2(-s * 0.02, -s * 0.38), Vector2(-s * 0.03, -s * 0.05)]), o.lightened(0.35))
+			_soft(Vector2(-s * 0.08, -s * 0.52), Vector2(s * 0.08, s * 0.13), Color(0.4, 0.72, 0.38))
+			_soft(Vector2(s * 0.08, -s * 0.54), Vector2(s * 0.08, s * 0.13), Color(0.34, 0.64, 0.34))
+		"millet":
+			var g := Color(0.93, 0.8, 0.45)
+			draw_line(Vector2(0, s * 0.1), Vector2(s * 0.1, -s * 0.55), Color(0.6, 0.52, 0.3), maxf(1.0, s * 0.06))
+			for i in 6:
+				_soft(Vector2(s * (0.02 + i * 0.016) + (s * 0.07 if i % 2 == 0 else -s * 0.05), -s * (0.08 + i * 0.08)), Vector2(s * 0.08, s * 0.06), g)
+		"bone":
+			var b := Color(0.97, 0.92, 0.82)
+			draw_rect(Rect2(Vector2(-s * 0.3, -s * 0.24), Vector2(s * 0.6, s * 0.14)), b.darkened(0.3))
+			draw_rect(Rect2(Vector2(-s * 0.3, -s * 0.23), Vector2(s * 0.6, s * 0.12)), b)
+			for x in [-0.36, 0.36]:
+				for y in [-0.27, -0.1]:
+					_soft(Vector2(s * x, s * y), Vector2(s * 0.11, s * 0.1), b)
+		"seed":
+			var sd := Color(0.42, 0.36, 0.3)
+			for i in 3:
+				var c := Vector2(s * (-0.2 + i * 0.2), -s * (0.12 + (i % 2) * 0.08))
+				_soft(c, Vector2(s * 0.1, s * 0.16), sd)
+				draw_line(c + Vector2(0, -s * 0.12), c + Vector2(0, s * 0.12), Color(0.85, 0.82, 0.74, 0.8), maxf(1.0, s * 0.03))
+		"acorn":
+			_soft(Vector2(0, -s * 0.12), Vector2(s * 0.22, s * 0.26), Color(0.74, 0.5, 0.28))
+			_soft(Vector2(0, -s * 0.36), Vector2(s * 0.26, s * 0.12), Color(0.5, 0.36, 0.24))
+			draw_line(Vector2(0, -s * 0.46), Vector2(s * 0.05, -s * 0.58), Color(0.42, 0.3, 0.2), maxf(1.0, s * 0.06))
+		"ball":
+			_soft(Vector2(0, -s * 0.24), Vector2(s * 0.3, s * 0.3), Color(0.98, 0.5, 0.56))
+			draw_arc(Vector2(0, -s * 0.24), s * 0.3, -0.6, 0.6, 10, Color(1, 0.95, 0.7), maxf(1.0, s * 0.07))
+			draw_arc(Vector2(0, -s * 0.24), s * 0.3, PI - 0.6, PI + 0.6, 10, Color(1, 0.95, 0.7), maxf(1.0, s * 0.07))

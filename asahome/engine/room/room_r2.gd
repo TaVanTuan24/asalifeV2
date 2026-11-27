@@ -1667,11 +1667,33 @@ func _beside(t: Vector2i, from: Vector2i) -> Vector2i:
 			best = n
 	return best
 
+## Round H GAME 5: which moment plays: Kotlin unlocks variants at 3 / 10 / 25 visits
+## (life.treats[].moments = 1..4); they take turns by visit count.
+var moment_variants: Array = []     # tests: [kind, variant]
+func moment_variant(kind: String) -> int:
+	var n := 1
+	var visits := 0
+	for e in _life().get("treats", []):
+		if typeof(e) == TYPE_DICTIONARY and str(e.get("kind", "")) == kind:
+			n = clampi(int(e.get("moments", 1)), 1, 3)
+			visits = int(e.get("visits", 0))
+	return visits % n
+
 func play_guest_moment(kind: String) -> void:
 	var ctl = _ctl()
 	if ctl == null or ctl.asa == null:
 		return
 	guest_moments.append(kind)
+	var v := moment_variant(kind)
+	moment_variants.append([kind, v])
+	# round H UX 7: a gentle close-up on the moment, eased back after
+	if main != null and main.has_method("guest_close_up") and kind != "bird":
+		main.guest_close_up(true)
+		if is_inside_tree():
+			get_tree().create_timer(2.8).timeout.connect(func(): if main != null: main.guest_close_up(false))
+	if v > 0:
+		_play_variant(kind, v, ctl)
+		return
 	var g = main.room_guests if main != null else null
 	if kind in ["cat", "rabbit", "puppy", "hamster", "squirrel"] and g != null and g.spot_tile.x >= 0:
 		var d: Vector2 = Vector2(g.spot_tile) - Vector2(ctl.asa.tile)
@@ -1712,10 +1734,40 @@ func play_guest_moment(kind: String) -> void:
 		main.home_sfx.play("pop")
 	ctl.say_pool("moment_" + kind)
 
+## Round H GAME 5: variants 1 / 2 (a different beat, prop and line for each species).
+func _play_variant(kind: String, v: int, ctl) -> void:
+	var g = main.room_guests if main != null else null
+	match [kind, v]:
+		["cat", 1], ["rabbit", 2], ["hamster", 2]:
+			ctl.asa.play_shy()   # quiet closeness
+			if ctl.emote != null:
+				ctl.emote.pop("heart")
+		["cat", 2]:
+			ctl.asa.play_happy()
+			_moment_prop("ball", true)
+		["rabbit", 1], ["puppy", 1], ["hamster", 1]:
+			ctl.asa.play_happy()
+			if main.room_juice != null and g != null:
+				main.room_juice.hearts(g.head_point(), 8)
+		["puppy", 2]:
+			ctl.asa.play_happy()
+			_moment_prop("ball", false, true)
+		["squirrel", 1], ["squirrel", 2]:
+			ctl.asa.play_happy()
+			_moment_prop("acorn", false, v == 1)
+		_:
+			if ctl.emote != null:
+				ctl.emote.pop("note")
+	if g != null and kind != "bird":
+		g.pet()
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("pop")
+	ctl.say_pool("moment_%s_v%d" % [kind, v])
+
 ## Round G: a drawn prop for a guest moment. [toss] = arcs from Asa to the guest (the ball);
 ## [hide] = the squirrel tucks it down out of sight (the acorn) at the end.
 var moment_props: Array = []
-var moment_prop: Control = null
+var moment_prop: Node2D = null   # round H UX 5: a soft drawn TreatProp, no HUD glyph in the world
 func _moment_prop(icon: String, toss := false, hide := false) -> void:
 	var g = main.room_guests if main != null else null
 	var ctl = _ctl()
@@ -1724,9 +1776,9 @@ func _moment_prop(icon: String, toss := false, hide := false) -> void:
 	moment_props.append(icon)
 	if moment_prop != null and is_instance_valid(moment_prop):
 		moment_prop.queue_free()
-	moment_prop = HudIcon.make(icon, 24)
+	moment_prop = TreatProp.make(icon, 20.0)
 	moment_prop.name = "Moment_" + icon
-	var at: Vector2 = g.pos + Vector2(-24 * g._face - 12, -18)
+	var at: Vector2 = g.pos + Vector2(-24 * g._face, -2)
 	g.add_child(moment_prop)
 	moment_prop.position = at
 	if not is_inside_tree():
@@ -1757,14 +1809,9 @@ func _show_carrot() -> void:
 		return
 	if carrot != null and is_instance_valid(carrot):
 		carrot.queue_free()
-	carrot = Node2D.new()
+	carrot = TreatProp.make("carrot", 22.0)
 	carrot.name = "Carrot"
-	carrot.position = g.pos + Vector2(-26 * g._face, -6)
-	carrot.draw.connect(func():
-		carrot.draw_colored_polygon(PackedVector2Array([Vector2(-5, -4), Vector2(5, -4), Vector2(0, 14)]), Color(0.96, 0.55, 0.2))
-		carrot.draw_line(Vector2(-3, 1), Vector2(1, 1), Color(0.8, 0.4, 0.15), 1.0)
-		carrot.draw_colored_polygon(PackedVector2Array([Vector2(-1, -4), Vector2(-5, -12), Vector2(1, -6)]), Color(0.36, 0.7, 0.34))
-		carrot.draw_colored_polygon(PackedVector2Array([Vector2(1, -4), Vector2(5, -12), Vector2(-1, -6)]), Color(0.3, 0.62, 0.3)))
+	carrot.position = g.pos + Vector2(-26 * g._face, 4)
 	g.add_child(carrot)
 	if is_inside_tree():
 		var c := carrot

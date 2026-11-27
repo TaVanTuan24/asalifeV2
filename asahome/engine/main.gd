@@ -855,6 +855,30 @@ func _on_round_h_result(r: Dictionary, ctl) -> void:
 				xmas_chapters_told.append(int(r.get("chapter", 7)))
 				ctl.speech.say("%s: %s" % [str(story[0]), str(story[1])], ctl.asa)
 
+## Round H UX 7: a gentle close-up on guest moments and plays (eases back after).
+const GUEST_ZOOM := 1.18
+var guest_cam_on := false
+var _guest_cam_prev := 0.0
+var guest_close_ups := 0   # tests
+func guest_close_up(on: bool) -> void:
+	if camera == null or on == guest_cam_on or reduced_motion:
+		return
+	if on:
+		if room_guests == null or room_guests.kind == "":
+			return
+		guest_cam_on = true
+		guest_close_ups += 1
+		_guest_cam_prev = camera.target_zoom
+		var ctl = asa_controller()
+		var at: Vector2 = room_guests.head_point()
+		if ctl != null and ctl.asa != null:
+			at = at.lerp(ctl.asa.get_global_transform_with_canvas() * Vector2(0, -40), 0.5)
+		camera.set_zoom_target(_guest_cam_prev * GUEST_ZOOM, at)
+	else:
+		guest_cam_on = false
+		if _guest_cam_prev > 0.0:
+			camera.set_zoom_target(_guest_cam_prev)
+
 ## Round H UX 7: SFX + a short buzz for a skill beat (tap: a soft click; hit: a pop; perfect: sparkle).
 var feedbacks: Array = []   # tests
 func _feedback(kind: String) -> void:

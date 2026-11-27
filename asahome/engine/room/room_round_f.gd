@@ -8,9 +8,9 @@
 class_name RoomRoundF
 extends CanvasLayer
 
-const T_VI := {"name_btn": "Đặt tên", "later": "Để sau", "name_hint": "Tên cho bé…", "treat": "Cho ăn vặt", "sit": "Ngồi cạnh bé",
+const T_VI := {"name_btn": "Đặt tên", "later": "Để sau", "name_hint": "Tên cho bé…", "treat": "Cho ăn vặt", "sit": "Ngồi cạnh bé", "play": "Chơi cùng bé",
 	"choice_later": "Để sau", "kind": {"cat": "mèo", "rabbit": "thỏ", "bird": "chim", "puppy": "cún", "hamster": "hamster", "squirrel": "sóc"}}
-const T_EN := {"name_btn": "Name", "later": "Later", "name_hint": "A name…", "treat": "Give a treat", "sit": "Sit together",
+const T_EN := {"name_btn": "Name", "later": "Later", "name_hint": "A name…", "treat": "Give a treat", "sit": "Sit together", "play": "Play",
 	"choice_later": "Later", "kind": {"cat": "kitty", "rabbit": "bunny", "bird": "bird", "puppy": "puppy", "hamster": "hamster", "squirrel": "squirrel"}}
 ## Beat prop -> furniture id prefixes (the first placed match is used).
 const PROP_PREFIX := {"bookshelf": ["bookshelf_"], "bed": ["bed_"], "plant": ["plant_"], "window": ["window_"],
@@ -22,7 +22,7 @@ var english := false
 var name_prompt: PanelContainer
 var name_kind := ""
 var story_card: PanelContainer
-var guest_bar: HBoxContainer
+var guest_bar: VBoxContainer
 var offered: Array = []            # tests
 var named: Array = []
 var dodged_asa := 0               # tests: the naming prompt stepped off Asa
@@ -211,23 +211,34 @@ func _process(_delta: float) -> void:
 	if name_prompt_up():
 		place_name_prompt()
 	_tick_guest_bar()
+	if play_up():
+		place_play()
 
 func _tick_guest_bar() -> void:
 	var show: bool = _guest_staying() and not main.bubbles_hidden() and not name_prompt_up() and not story_card_up()
 	if main != null and main.room_r2 != null and main.room_r2.is_busy():
+		show = false
+	# round H UX 1: an onboarding tip owns the screen while it is open
+	if main != null and main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
+		show = false
+	if play_up():
 		show = false
 	if show:
 		var key := "%s|%d" % [main.room_guests.kind, int(main.room_guests.visits.get(main.room_guests.kind, 0))]
 		if key != _stay_key:
 			_stay_key = key
 			_guest_done = {}
-		show = not (_guest_done.has("treat") and _guest_done.has("sit"))
+			_bar_kind = ""
+		show = not (_guest_done.has("treat") and _guest_done.has("sit") and _guest_done.has("play"))
 	if not show:
 		if guest_bar != null:
 			guest_bar.visible = false
 		return
 	if guest_bar == null:
 		_build_guest_bar()
+	var kind := str(main.room_guests.kind)
+	if kind != _bar_kind:
+		_fill_guest_bar(kind)
 	# Round G UX 6: off screen -> no bar; the HUD points at the guest from the edge instead.
 	var gr: Rect2 = main.room_guests.screen_rect()
 	var vs := _view()
@@ -240,9 +251,11 @@ func _tick_guest_bar() -> void:
 		return
 	guest_offscreen = false
 	guest_bar.visible = true
-	(guest_bar.get_node("Treat") as Button).disabled = _guest_done.has("treat")
-	(guest_bar.get_node("Sit") as Button).disabled = _guest_done.has("sit")
-	_set_treat_icon(str(main.room_guests.kind))
+	var treats_row := guest_bar.get_node("Treats")
+	for b in treats_row.get_children():
+		(b as Button).disabled = _guest_done.has("treat")
+	(guest_bar.get_node("Acts/Sit") as Button).disabled = _guest_done.has("sit")
+	(guest_bar.get_node("Acts/Play") as Button).disabled = _guest_done.has("play")
 	guest_bar.reset_size()
 	var sz := guest_bar.get_combined_minimum_size()
 	var m := ScreenLayout.dp(12)
@@ -255,10 +268,14 @@ func _tick_guest_bar() -> void:
 		at.y = bottom + m
 	at.x = clampf(at.x, m, vs.x - sz.x - m)
 	at.y = clampf(at.y, m, vs.y - sz.y - ScreenLayout.dp(96))
+	# round H UX 1: never on the HUD's own panels (toast, tier slot, chips)
+	if main.room_hud != null and main.room_hud.has_method("place_panel"):
+		at = main.room_hud.place_panel(at, sz, vs)
 	guest_bar.position = at
 
 var guest_offscreen := false
 var guest_bar_below := false
+var _bar_kind := ""
 const TREAT_ICON := {"cat": "fish", "rabbit": "carrot", "bird": "millet", "puppy": "bone", "hamster": "seed", "squirrel": "acorn"}
 
 ## The status chips' bottom edge (the bar never sits under them).
@@ -270,88 +287,136 @@ func _hud_top() -> float:
 				y = maxf(y, (r as Rect2).end.y)
 	return y
 
-func _set_treat_icon(kind: String) -> void:
-	var b := guest_bar.get_node_or_null("Treat") as Button
-	if b == null:
-		return
-	var ic := b.get_node_or_null("Icon") as HudIcon
-	var want := str(TREAT_ICON.get(kind, "heart"))
-	if ic != null and ic.kind != want:
-		ic.kind = want
-		ic.queue_redraw()
-
 func guest_bar_up() -> bool:
 	return guest_bar != null and guest_bar.visible
 
+## Round H GAME 4: this guest's entry in Kotlin's life.treats (options, hint, visits, moments).
+func treat_entry(kind: String) -> Dictionary:
+	for e in _life().get("treats", []):
+		if typeof(e) == TYPE_DICTIONARY and str(e.get("kind", "")) == kind:
+			return e
+	return {}
+
+## The 2-3 treats offered to [kind] (ids); one of them is this week's favourite.
+func treat_options(kind: String) -> Array:
+	var out: Array = []
+	for o in treat_entry(kind).get("options", []):
+		if typeof(o) == TYPE_DICTIONARY:
+			out.append(str(o.get("id", "")))
+	if out.is_empty():
+		out = [str(TREAT_ICON.get(kind, "seed"))]
+	return out.slice(0, 3)
+
+func _treat_name(kind: String, id: String) -> String:
+	for o in treat_entry(kind).get("options", []):
+		if typeof(o) == TYPE_DICTIONARY and str(o.get("id", "")) == id:
+			return str(o.get("nameEn" if english else "name", id))
+	return id
+
+## Round H GAME 4/5: two rows. Treats: the 2-3 options (an active choice; the album hints the
+## week's favourite). Acts: "Ngồi cạnh bé" (bond + a talk) and "Chơi cùng bé" (the 3 s play).
 func _build_guest_bar() -> void:
-	var t := _t()
-	guest_bar = HBoxContainer.new()
+	guest_bar = VBoxContainer.new()
 	guest_bar.name = "GuestBar"
-	guest_bar.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
-	for id in ["treat", "sit"]:
-		var b := Button.new()
-		b.name = "Treat" if id == "treat" else "Sit"
-		# Round G UX 12: no emoji in buttons: a drawn icon (the species' own treat, a heart).
-		b.text = str(t[id])
-		b.custom_minimum_size = Vector2(ScreenLayout.touch(112), ScreenLayout.touch(48))
-		b.add_theme_font_size_override("font_size", ScreenLayout.type(15))
-		UiKit.style_secondary(b, 18)
-		UiKit.add_press(b)
-		var isz := ScreenLayout.dp(26)
-		var ic := HudIcon.make("fish" if id == "treat" else "heart", isz)
-		ic.name = "Icon"
-		b.add_child(ic)
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			var sb = b.get_theme_stylebox(st)
-			if sb is StyleBox:
-				sb = (sb as StyleBox).duplicate()
-				sb.content_margin_left = maxf(sb.content_margin_left, 0.0) + isz + ScreenLayout.dp(10)
-				b.add_theme_stylebox_override(st, sb)
-		b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(12), (b.size.y - isz) * 0.5).floor())
-		b.pressed.connect(give_treat if id == "treat" else sit_with_guest)
-		guest_bar.add_child(b)
+	guest_bar.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	var tr := HBoxContainer.new()
+	tr.name = "Treats"
+	tr.alignment = BoxContainer.ALIGNMENT_CENTER
+	tr.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	guest_bar.add_child(tr)
+	var acts := HBoxContainer.new()
+	acts.name = "Acts"
+	acts.alignment = BoxContainer.ALIGNMENT_CENTER
+	acts.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	guest_bar.add_child(acts)
+	var t := _t()
+	for id in ["sit", "play"]:
+		var b := _bar_button(str(t[id]), "heart" if id == "sit" else "ball")
+		b.name = "Sit" if id == "sit" else "Play"
+		b.pressed.connect(sit_with_guest if id == "sit" else play_with_guest)
+		acts.add_child(b)
 	add_child(guest_bar)
 
-func give_treat() -> bool:
+func _bar_button(text: String, icon: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(ScreenLayout.touch(96), ScreenLayout.touch(48))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(15))
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.style_secondary(b, 18)
+	UiKit.add_press(b)
+	var isz := ScreenLayout.dp(24)
+	var ic := HudIcon.make(icon, isz)
+	ic.name = "Icon"
+	b.add_child(ic)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb = b.get_theme_stylebox(st)
+		if sb is StyleBox:
+			sb = (sb as StyleBox).duplicate()
+			sb.content_margin_left = maxf(sb.content_margin_left, 0.0) + isz + ScreenLayout.dp(10)
+			b.add_theme_stylebox_override(st, sb)
+	b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(10), (b.size.y - isz) * 0.5).floor())
+	return b
+
+func _fill_guest_bar(kind: String) -> void:
+	_bar_kind = kind
+	var tr := guest_bar.get_node("Treats")
+	for c in tr.get_children():
+		tr.remove_child(c)
+		c.queue_free()
+	for id in treat_options(kind):
+		var b := _bar_button(_treat_name(kind, id), id)
+		b.name = "Treat_" + id
+		b.pressed.connect(give_treat.bind(id))
+		tr.add_child(b)
+
+## A treat for the staying guest; [id] one of its options (default: the first).
+func give_treat(id := "") -> bool:
 	if not _guest_staying() or _guest_done.has("treat"):
 		return false
+	var g = main.room_guests
+	var kind := str(g.kind)
+	if id == "":
+		id = treat_options(kind)[0]
 	_guest_done["treat"] = true
 	treats += 1
-	var g = main.room_guests
+	treat_given = id
 	g._stay += 15.0   # a treat makes it stay a little longer
 	if main.room_juice != null:
 		main.room_juice.sparkles(g.head_point(), 8)
-	_show_treat(str(g.kind))
+	_show_treat(kind, id)
 	var ctl = _ctl()
-	if ctl != null:
-		# Round G GAME 2: each species its own treat and line
-		var pool := "treat_" + str(g.kind)
-		ctl.say_pool(pool if AsaLinesG.POOLS.has(pool) else "treat")
-		if ctl.emote != null:
-			ctl.emote.pop("heart")
+	if ctl != null and ctl.emote != null:
+		ctl.emote.pop("heart")
 	if main.home_life != null:
-		main.home_life.event("treat")
+		# round H GAME 4: Kotlin says if it is this week's favourite (souvenir + its special line)
+		main.home_life.set_local("treat", kind, id)
+	elif ctl != null:
+		var pool := "treat_" + kind
+		ctl.say_pool(pool if AsaLinesG.POOLS.has(pool) else "treat")
 	return true
 
-var treat_node: Control = null
+var treat_given := ""
+var treat_node: Node2D = null
 var treats_shown: Array = []
-## The species' treat, drawn beside the guest for a few seconds.
-func _show_treat(kind: String) -> void:
+## The treat, drawn beside the guest for a few seconds.
+func _show_treat(kind: String, id := "") -> void:
 	var g = main.room_guests
 	if g == null:
 		return
 	if treat_node != null and is_instance_valid(treat_node):
 		treat_node.queue_free()
-	var icon := str(TREAT_ICON.get(kind, "heart"))
+	var icon := id if id != "" else str(TREAT_ICON.get(kind, "seed"))
 	treats_shown.append(icon)
-	treat_node = HudIcon.make(icon, 26)
+	treat_node = TreatProp.make(icon, 22.0)   # round H UX 5: a soft drawn prop, not a HUD glyph
 	treat_node.name = "Treat_" + icon
-	treat_node.position = g.pos + Vector2(-34 * g._face - 13, -20)
+	treat_node.position = g.pos + Vector2(-34 * g._face, -2)
 	g.add_child(treat_node)
 	if is_inside_tree():
 		var n := treat_node
 		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
 
+## Round H GAME 5: "Ngồi cạnh bé": bond (inside the daily care cap) and that guest's talk opens.
 func sit_with_guest() -> bool:
 	if not _guest_staying() or _guest_done.has("sit"):
 		return false
@@ -364,9 +429,82 @@ func sit_with_guest() -> bool:
 		var to := Vector2i(g.spot_tile.x + 1, g.spot_tile.y)
 		if ctl.asa.has_method("walk_to"):
 			ctl.asa.walk_to(to)
-		ctl.say_pool("sit_guest")
 	if main.home_life != null:
-		main.home_life.event("treat")
+		main.home_life.set_local("guestSit", str(g.kind), "1")
+	elif ctl != null:
+		ctl.say_pool("sit_guest")
+	return true
+
+## Round H GAME 5: the 3 s play for this species.
+var play: GuestPlay = null
+var plays_done: Array = []          # tests: [kind, tier]
+func play_up() -> bool:
+	return play != null and is_instance_valid(play) and play.visible and not play.done
+
+func play_with_guest() -> bool:
+	if not _guest_staying() or _guest_done.has("play") or play_up():
+		return false
+	_guest_done["play"] = true
+	var g = main.room_guests
+	g._stay += 15.0
+	if play != null and is_instance_valid(play):
+		play.queue_free()
+	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english)
+	play.reduced_motion = main.reduced_motion if main.get("reduced_motion") != null else false
+	play.on_beat_tap = func(): if main.has_method("_feedback"): main._feedback("hit")
+	play.finished.connect(_on_play_done)
+	add_child(play)
+	place_play()
+	if main.has_method("guest_close_up"):
+		main.guest_close_up(true)
+	return true
+
+func place_play() -> void:
+	if not play_up():
+		return
+	play.reset_size()
+	var sz := play.get_combined_minimum_size()
+	var vs := _view()
+	var gr: Rect2 = main.room_guests.screen_rect() if main.room_guests != null else Rect2()
+	var want := Vector2(gr.get_center().x - sz.x * 0.5, gr.position.y - sz.y - ScreenLayout.dp(12)) if gr.has_area() else (vs - sz) * 0.5
+	play.position = main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want
+
+func _on_play_done(kind: String, tier: String) -> void:
+	plays_done.append([kind, tier])
+	if play != null and is_instance_valid(play):
+		play.visible = false
+		play.queue_free()
+	if main.has_method("guest_close_up"):
+		main.guest_close_up(false)
+	var g = main.room_guests
+	var ctl = _ctl()
+	if g != null and g.kind == kind:
+		g.pet()
+		if main.room_juice != null:
+			main.room_juice.hearts(g.head_point(), 8 if tier == "great" else 4)
+	if ctl != null and ctl.asa != null and tier != "ok":
+		ctl.asa.play_happy()
+	if main.home_life != null:
+		main.home_life.set_local("guestPlay", kind, tier)
+
+## Round H: Kotlin's answers to the guest bar (the line is the one it chose).
+var guest_lines: Array = []         # tests: [kind, line]
+func _on_guest_result(r: Dictionary) -> bool:
+	var k := str(r.get("kind", ""))
+	if not k in ["treat_fav", "treat", "guest_sit", "guest_play"]:
+		return false
+	var ctl = _ctl()
+	var line := str(r.get("line", ""))
+	guest_lines.append([k, line])
+	if ctl != null and ctl.speech != null and line != "" and not ctl.away:
+		ctl.speech.say(line, ctl.asa)
+	if k == "treat_fav":
+		if ctl != null and ctl.asa != null:
+			ctl.asa.play_happy()
+		if main.room_juice != null and main.room_guests != null and main.room_guests.kind != "":
+			main.room_juice.hearts(main.room_guests.head_point(), 10)
+	if k == "guest_sit" and str(r.get("talk", "")) != "" and ctl != null and ctl.emote != null:
+		ctl.emote.pop("note")   # a new talk about this guest waits in "Ngồi cùng"
 	return true
 
 # ---------------------------------------------------------------- guest tastes
@@ -397,6 +535,10 @@ func on_life(l: Dictionary) -> void:
 	maybe_story_choice(q)
 
 func on_result(r: Dictionary) -> void:
+	if _on_guest_result(r):
+		return
+	if str(r.get("kind", "")) in ["xmas_hang", "xmas_star"]:
+		return   # round H: those chapters are the Christmas story, not a story beat
 	var ch := int(r.get("chapter", 0))
 	if ch <= 0 or not bool(r.get("accepted", true)):
 		return

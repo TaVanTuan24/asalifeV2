@@ -4,6 +4,55 @@ class_name AsaLinesG
 extends RefCounted
 
 const POOLS := {
+	# Round H GAME 5: the moment variants unlocked at 3 / 10 / 25 visits (v1, v2; v0 is the old one)
+	"moment_cat_v1": [
+		["h_mcat1_1", "Bé mèo cuộn tròn ngủ cạnh Asa rồi. Mình ngồi im thêm chút nha.", "The kitty curled up asleep by Asa. Let's sit still a bit."],
+		["h_mcat1_2", "Nghe tiếng rừ rừ đều đều, Asa cũng buồn ngủ theo.", "That steady purring makes Asa sleepy too."],
+	],
+	"moment_cat_v2": [
+		["h_mcat2_1", "Bé mèo vồ dải ruy băng hụt rồi, lại làm như không có gì.", "The kitty missed the ribbon and acts like nothing happened."],
+		["h_mcat2_2", "Lần này bắt trúng! Bé mèo vểnh đuôi đi một vòng khoe.", "Got it this time! The kitty parades its tail up."],
+	],
+	"moment_rabbit_v1": [
+		["h_mrab1_1", "Bé thỏ nhảy vòng quanh Asa ba vòng liền, vui quá trời.", "The bunny hops around Asa three times, so happy."],
+		["h_mrab1_2", "Hai tai bé thỏ cụp xuống, là bé đang thấy yên tâm đó.", "The bunny's ears lie back: it feels safe."],
+	],
+	"moment_rabbit_v2": [
+		["h_mrab2_1", "Bé thỏ gối đầu lên dép của Asa luôn rồi kìa.", "The bunny is resting its head on Asa's slipper."],
+		["h_mrab2_2", "Asa vuốt nhẹ lưng bé, bé nhắm mắt lim dim.", "Asa strokes its back and it half-closes its eyes."],
+	],
+	"moment_bird_v1": [
+		["h_mbrd1_1", "Bạn chim đậu lên bậu cửa, nghiêng đầu nhìn Asa.", "The bird lands on the sill and tilts its head at Asa."],
+		["h_mbrd1_2", "Asa huýt sáo một câu, bạn chim hót đáp lại liền.", "Asa whistles a line and the bird answers right away."],
+	],
+	"moment_bird_v2": [
+		["h_mbrd2_1", "Bạn chim mang theo một cọng lá nhỏ, như là quà vậy.", "The bird brought a little leaf, like a present."],
+		["h_mbrd2_2", "Hôm nay bạn chim hót bài mới, Asa chưa nghe bao giờ.", "Today the bird sings a new song Asa has never heard."],
+	],
+	"moment_puppy_v1": [
+		["h_mpup1_1", "Cún con lăn ra cho Asa gãi bụng nè.", "The puppy rolls over for a belly rub."],
+		["h_mpup1_2", "Đuôi vẫy nhanh quá, chắc vui lắm ha.", "That tail is wagging so fast, it must be happy."],
+	],
+	"moment_puppy_v2": [
+		["h_mpup2_1", "Cún con giấu bóng sau lưng, đợi Asa đi tìm.", "The puppy hides the ball behind it, waiting for Asa."],
+		["h_mpup2_2", "Tìm thấy rồi! Cún con sủa một tiếng mừng rỡ.", "Found it! The puppy gives one happy bark."],
+	],
+	"moment_hamster_v1": [
+		["h_mham1_1", "Bé hamster chạy bánh xe vù vù, như đang đua vậy.", "The hamster spins its wheel like it's in a race."],
+		["h_mham1_2", "Chạy xong bé ngồi rửa mặt, chăm chút ghê.", "After the run it washes its face, so neat."],
+	],
+	"moment_hamster_v2": [
+		["h_mham2_1", "Bé hamster leo lên tay Asa, ấm ấm nhỏ xíu.", "The hamster climbs onto Asa's hand, tiny and warm."],
+		["h_mham2_2", "Bé ngửi ngửi ngón tay Asa rồi ngồi luôn đó.", "It sniffs Asa's finger and just sits there."],
+	],
+	"moment_squirrel_v1": [
+		["h_msq1_1", "Bé sóc quay lại đào đúng chậu hôm qua, nhớ giỏi thiệt.", "The squirrel digs in yesterday's pot, what a memory."],
+		["h_msq1_2", "Bé ôm hạt dẻ bằng hai tay, nhìn Asa như cảm ơn.", "It hugs the acorn in both paws, like a thank-you."],
+	],
+	"moment_squirrel_v2": [
+		["h_msq2_1", "Bé sóc để lại một hạt dẻ trước cửa cho Asa nè.", "The squirrel left an acorn at the door for Asa."],
+		["h_msq2_2", "Asa cất hạt dẻ lên kệ, coi như quà của bạn nhỏ.", "Asa puts the acorn on the shelf, a little friend's gift."],
+	],
 	# GAME 2: in-room moments with Asa (the first three have moment_cat / _rabbit / _bird)
 	"moment_puppy": [
 		["g_mpup_1", "Bắt nè cún ơi! Ném nhẹ thôi nha.", "Catch, puppy! A gentle throw."],
