@@ -17,10 +17,10 @@ var shadow := true
 ## with its own soft shadow layer drawn first. Drawn at ~0.7 so they sit beside the guest's feet.
 const SPRITE_DIR := "res://assets/guest_props/"
 const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn", "shrimp": "shrimp", "chicken": "chicken"}
-## shrimp / chicken: no painted prop yet (Asset is drawing them); sprite() finds no file and the
-## node falls back to its code-drawn _draw branch. The art drops in under these names unchanged
+## A kind with no painted file falls back to its code-drawn _draw branch (shrimp / chicken did until
+## guest_props v4, addendum 4). The art drops in under these names unchanged
 ## (then drop the kind from ART_PENDING; test_r9 checks both lists).
-const ART_PENDING := ["shrimp", "chicken"]
+const ART_PENDING := []   # round K addendum 4: shrimp + chicken painted (guest_props v4)
 const SPRITE_ANCHOR := Vector2(24, 42)
 const SPRITE_SCALE := 0.7
 static var _sprites := {}    # kind -> [tex, shadow] (or [] when missing)

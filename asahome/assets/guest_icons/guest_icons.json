@@ -1,11 +1,11 @@
 {
  "group": "guest_icons",
- "version": "v4",
- "status": "APPROVED (round K addendum 3) - integrated under suffix-less names guest_icon_<id>_<k>x.png",
+ "version": "v5",
+ "status": "APPROVED (round K addendum 4) - integrated under guest_icon_<id>_<k>x.png",
  "scale": 1.0,
  "earlier_versions_untouched": true,
- "engine_read": "asahome-int @6410e84d (2026-11-27 22:26 UTC+7; working tree has uncommitted Code Bot edits in room_round_f.gd / tests, not ui_bars.gd / treat_prop.gd). UiBars.pick_k / tex_for / draw_nine unchanged since f6f6851a. TreatProp: SPRITE_FILE seed -> sunflower_seeds, others = kind; 0.7 * size_px / 22 world px; companion view: 2.0 screen px per world px (IsoCamera.MAX_ART_SCALE, Asa displayScale 1.0) -> 1.4 screen px per prop px. Round K (4abb5d80 / 6410e84d): the cat menu is now fish / shrimp / chicken (AsaHomeLifeRoundH.kt); shrimp and chicken are code placeholders (hud_icon.gd, treat_prop.gd) with no painted art (not in this brief).",
- "selection_rule": "The ENGINE decides (UiBars, asahome-int @6410e84d, pick_k / tex_for / draw_nine; unchanged since f6f6851a): need = canvas_px * screen_per_canvas(ci) / unit_px, where screen_per_canvas = |global canvas scale| * viewport final transform scale (stretch canvas_items / expand, base 1280x720). Guest icon: canvas_px = dp(24) = 24 * cpd, unit_px = 24, so need = cpd * stretch = S. 9-slice: need = dp(1) * screen_per_canvas = S. Tea plate: need = gauge_px * screen_per_canvas / 180. Variant k = the SMALLEST available k (1, 2, 3) with k >= need - 0.01; if none, the largest available (3x, upscaled x need/3). So S <= 1.01 -> 1x (S 1.01: 1.0 >= 1.01 - 0.01 holds, 1x drawn x1.01), S 1.02 -> 2x drawn x0.51, S <= 2.01 -> 2x, S 2.02 -> 3x drawn x0.673, S > 3.01 -> 3x upscaled. The engine loads <base>_<k>x.png with FIXED bases (guest_icon_<id>, ui_tea_panel_9s, ui_guest_panel_9s, ui_guest_gauge_9s, ui_tea_plate; TreatProp: guest_prop_<file>.png + guest_prop_<file>_shadow.png with <file> = TreatProp.SPRITE_FILE[kind], i.e. the kind except seed -> sunflower_seeds), so the _v2 / _v3 / _v4 suffix of these preview files must be dropped (rename on copy) or the base changed when they are integrated.",
+ "engine_read": "asahome-int @d18b5532 (2026-11-27 23:09 UTC+7; working tree clean except untracked r11 capture files). UiBars.pick_k / tex_for unchanged since f6f6851a; icons load guest_icon_<id>_<k>x.png (k = 1, 2, 3; UiBars.available) and fall back to HudIcon (shrimp / chicken = PAINTED_PLACEHOLDER code drawings) while no file exists. TreatProp @d18b5532: KINDS and SPRITE_FILE include shrimp -> shrimp, chicken -> chicken (seed -> sunflower_seeds); ART_PENDING = [shrimp, chicken] (test_r9 checks it; drop the kind when its file lands). Scale 0.7 * size_px / 22 world px; size 22 for the shown treat (room_round_f _show_treat), 20 for the three sniff options; companion view 2.0 screen px per world px -> 1.4 / 1.27 screen px per prop px. Cat menu = fish / shrimp / chicken (Kotlin AsaHomeLifeRoundH.MENU = TreatProp.SPECIES_MENU); Kotlin names: shrimp = \"tôm khô\" (dried shrimp), chicken = \"ức gà luộc\" (boiled chicken breast).",
+ "selection_rule": "The ENGINE decides (UiBars, asahome-int @d18b5532, pick_k / tex_for / draw_nine; unchanged since f6f6851a): need = canvas_px * screen_per_canvas(ci) / unit_px, where screen_per_canvas = |global canvas scale| * viewport final transform scale (stretch canvas_items / expand, base 1280x720). Guest icon: canvas_px = dp(24) = 24 * cpd, unit_px = 24, so need = cpd * stretch = S. 9-slice: need = dp(1) * screen_per_canvas = S. Tea plate: need = gauge_px * screen_per_canvas / 180. Variant k = the SMALLEST available k (1, 2, 3) with k >= need - 0.01; if none, the largest available (3x, upscaled x need/3). So S <= 1.01 -> 1x (S 1.01: 1.0 >= 1.01 - 0.01 holds, 1x drawn x1.01), S 1.02 -> 2x drawn x0.51, S <= 2.01 -> 2x, S 2.02 -> 3x drawn x0.673, S > 3.01 -> 3x upscaled. The engine loads <base>_<k>x.png with FIXED bases (guest_icon_<id>, ui_tea_panel_9s, ui_guest_panel_9s, ui_guest_gauge_9s, ui_tea_plate; TreatProp: guest_prop_<file>.png + guest_prop_<file>_shadow.png with <file> = TreatProp.SPRITE_FILE[kind], i.e. the kind except seed -> sunflower_seeds), so the _v2 / _v3 / _v4 suffix of these preview files must be dropped (rename on copy) or the base changed when they are integrated.",
  "worked_examples": {
   "A": {
    "case": "desktop window 1280x720 (cpd 1.0, stretch 1.0)",
@@ -71,32 +71,36 @@
    "texture_to_screen": 1.167
   }
  },
- "integration_names": "engine base guest_icon_<id>: copy the file listed per id/density as guest_icon_<id>_<k>x.png (or change the ICON base). Icon id seed <-> floor prop file guest_prop_sunflower_seeds(.png/_shadow.png).",
+ "integration_names": "copy guest_icon_shrimp_v5_<k>x.png -> guest_icon_shrimp_<k>x.png and guest_icon_chicken_v5_<k>x.png -> guest_icon_chicken_<k>x.png (k = 1, 2, 3); the other ids are already in the engine.",
  "icon_id_vs_prop_file": {
   "fish": "fish",
+  "carrot": "carrot",
   "millet": "millet",
   "bone": "bone",
-  "carrot": "carrot",
+  "ball": "ball",
   "seed": "sunflower_seeds",
   "acorn": "acorn",
-  "ball": "ball"
+  "shrimp": "shrimp",
+  "chicken": "chicken"
  },
  "mapping": {
   "sit": "heart",
   "play": "ball",
   "treat_ids": [
    "fish",
+   "shrimp",
+   "chicken",
    "millet",
    "bone",
    "carrot",
    "seed",
    "acorn"
   ],
-  "menu_per_species_at_roundJ": {
-   "cat_old_roundJ": [
+  "menu_per_species": {
+   "cat": [
     "fish",
-    "millet",
-    "bone"
+    "shrimp",
+    "chicken"
    ],
    "rabbit": [
     "carrot",
@@ -123,8 +127,149 @@
     "seed",
     "carrot"
    ]
+  }
+ },
+ "new": {
+  "shrimp": "shrimp_v1_g1.jpg: one plump pink-coral cooked shrimp, segmented body, fan tail lower left, head with eye and antennae upper right, lying diagonally (PCA slope -0.54 = rises to the right like bone v2 -0.51). Outline level 0 (62% / 22% toward (144,81,69)) = the lightest level passing the 8-dir and 4-dir rule.",
+  "chicken": "chicken_v1_g3.jpg: a plain boiled chicken DRUMSTICK (pale golden-peach meat, short off-white bone with one knob), lying diagonally (PCA slope -0.54). Chosen over a boiled breast fillet (chicken_v1_g1: read as a garlic clove / almond). Outline level 1 (80% / 45% toward (144,81,69))."
+ },
+ "distinctness": {
+  "shrimp_vs_bone": {
+   "1x": {
+    "iou_mask_a128": 0.54,
+    "iou_bbox_normalised": 0.471,
+    "mean_rgb_distance": 19.2
+   },
+   "2x": {
+    "iou_mask_a128": 0.47,
+    "iou_bbox_normalised": 0.504,
+    "mean_rgb_distance": 21.4
+   },
+   "3x": {
+    "iou_mask_a128": 0.49,
+    "iou_bbox_normalised": 0.486,
+    "mean_rgb_distance": 22.1
+   }
   },
-  "note_round_K": "engine @6410e84d: cat menu = fish / shrimp / chicken (no millet / bone); shrimp / chicken have no painted icon (out of this brief)"
+  "shrimp_vs_fish": {
+   "1x": {
+    "iou_mask_a128": 0.625,
+    "iou_bbox_normalised": 0.469,
+    "mean_rgb_distance": 53.7
+   },
+   "2x": {
+    "iou_mask_a128": 0.481,
+    "iou_bbox_normalised": 0.485,
+    "mean_rgb_distance": 70.9
+   },
+   "3x": {
+    "iou_mask_a128": 0.486,
+    "iou_bbox_normalised": 0.501,
+    "mean_rgb_distance": 77.6
+   }
+  },
+  "shrimp_vs_chicken": {
+   "1x": {
+    "iou_mask_a128": 0.537,
+    "iou_bbox_normalised": 0.47,
+    "mean_rgb_distance": 37.2
+   },
+   "2x": {
+    "iou_mask_a128": 0.443,
+    "iou_bbox_normalised": 0.493,
+    "mean_rgb_distance": 52.1
+   },
+   "3x": {
+    "iou_mask_a128": 0.494,
+    "iou_bbox_normalised": 0.476,
+    "mean_rgb_distance": 58.5
+   }
+  },
+  "shrimp_vs_carrot": {
+   "1x": {
+    "iou_mask_a128": 0.347,
+    "iou_bbox_normalised": 0.47,
+    "mean_rgb_distance": 60.0
+   },
+   "2x": {
+    "iou_mask_a128": 0.303,
+    "iou_bbox_normalised": 0.453,
+    "mean_rgb_distance": 74.0
+   },
+   "3x": {
+    "iou_mask_a128": 0.309,
+    "iou_bbox_normalised": 0.46,
+    "mean_rgb_distance": 76.8
+   }
+  },
+  "chicken_vs_bone": {
+   "1x": {
+    "iou_mask_a128": 0.672,
+    "iou_bbox_normalised": 0.672,
+    "mean_rgb_distance": 37.3
+   },
+   "2x": {
+    "iou_mask_a128": 0.659,
+    "iou_bbox_normalised": 0.655,
+    "mean_rgb_distance": 55.9
+   },
+   "3x": {
+    "iou_mask_a128": 0.673,
+    "iou_bbox_normalised": 0.655,
+    "mean_rgb_distance": 62.7
+   }
+  },
+  "chicken_vs_fish": {
+   "1x": {
+    "iou_mask_a128": 0.596,
+    "iou_bbox_normalised": 0.584,
+    "mean_rgb_distance": 30.5
+   },
+   "2x": {
+    "iou_mask_a128": 0.552,
+    "iou_bbox_normalised": 0.555,
+    "mean_rgb_distance": 39.0
+   },
+   "3x": {
+    "iou_mask_a128": 0.556,
+    "iou_bbox_normalised": 0.568,
+    "mean_rgb_distance": 41.5
+   }
+  },
+  "chicken_vs_shrimp": {
+   "1x": {
+    "iou_mask_a128": 0.537,
+    "iou_bbox_normalised": 0.47,
+    "mean_rgb_distance": 37.2
+   },
+   "2x": {
+    "iou_mask_a128": 0.443,
+    "iou_bbox_normalised": 0.493,
+    "mean_rgb_distance": 52.1
+   },
+   "3x": {
+    "iou_mask_a128": 0.494,
+    "iou_bbox_normalised": 0.476,
+    "mean_rgb_distance": 58.5
+   }
+  },
+  "chicken_vs_carrot": {
+   "1x": {
+    "iou_mask_a128": 0.509,
+    "iou_bbox_normalised": 0.653,
+    "mean_rgb_distance": 92.3
+   },
+   "2x": {
+    "iou_mask_a128": 0.499,
+    "iou_bbox_normalised": 0.644,
+    "mean_rgb_distance": 120.4
+   },
+   "3x": {
+    "iou_mask_a128": 0.49,
+    "iou_bbox_normalised": 0.627,
+    "mean_rgb_distance": 129.5
+   }
+  }
  },
  "floor_prop_match": {
   "fish": {
@@ -143,6 +288,40 @@
    "same_painting": false,
    "icon_id": "fish",
    "prop_file": "fish"
+  },
+  "shrimp": {
+   "icon_3x_mean_rgb": [
+    223,
+    143,
+    103
+   ],
+   "prop_mean_rgb": [
+    218,
+    139,
+    100
+   ],
+   "distance_rgb": 6.5,
+   "iou_bbox_normalised_a128": 0.926,
+   "same_painting": true,
+   "icon_id": "shrimp",
+   "prop_file": "shrimp"
+  },
+  "chicken": {
+   "icon_3x_mean_rgb": [
+    227,
+    185,
+    142
+   ],
+   "prop_mean_rgb": [
+    225,
+    183,
+    140
+   ],
+   "distance_rgb": 3.9,
+   "iou_bbox_normalised_a128": 0.938,
+   "same_painting": true,
+   "icon_id": "chicken",
+   "prop_file": "chicken"
   },
   "millet": {
    "icon_3x_mean_rgb": [
@@ -248,16 +427,19 @@
   }
  },
  "prop_axis_slope_pca": {
-  "millet": 0.469,
+  "shrimp": -0.543,
+  "chicken": -0.539,
   "bone": -0.508,
+  "millet": 0.469,
   "carrot": -1.428,
   "fish": -0.206,
-  "millet_icon_3x": 0.458
+  "shrimp_icon_3x": -0.54,
+  "chicken_icon_3x": -0.546
  },
  "items": {
   "guest_icon_heart_v3_1x": {
    "file": "guest_icons/guest_icon_heart_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_heart_1x.png)",
    "id": "heart",
    "density": "1x",
    "size": [
@@ -296,7 +478,7 @@
   },
   "guest_icon_heart_v3_2x": {
    "file": "guest_icons/guest_icon_heart_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_heart_2x.png)",
    "id": "heart",
    "density": "2x",
    "size": [
@@ -335,7 +517,7 @@
   },
   "guest_icon_heart_v3_3x": {
    "file": "guest_icons/guest_icon_heart_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_heart_3x.png)",
    "id": "heart",
    "density": "3x",
    "size": [
@@ -374,7 +556,7 @@
   },
   "guest_icon_ball_v3_1x": {
    "file": "guest_icons/guest_icon_ball_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_ball_1x.png)",
    "id": "ball",
    "density": "1x",
    "size": [
@@ -413,7 +595,7 @@
   },
   "guest_icon_ball_v3_2x": {
    "file": "guest_icons/guest_icon_ball_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_ball_2x.png)",
    "id": "ball",
    "density": "2x",
    "size": [
@@ -452,7 +634,7 @@
   },
   "guest_icon_ball_v3_3x": {
    "file": "guest_icons/guest_icon_ball_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_ball_3x.png)",
    "id": "ball",
    "density": "3x",
    "size": [
@@ -491,7 +673,7 @@
   },
   "guest_icon_fish_v3_1x": {
    "file": "guest_icons/guest_icon_fish_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_fish_1x.png)",
    "id": "fish",
    "density": "1x",
    "size": [
@@ -530,7 +712,7 @@
   },
   "guest_icon_fish_v3_2x": {
    "file": "guest_icons/guest_icon_fish_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_fish_2x.png)",
    "id": "fish",
    "density": "2x",
    "size": [
@@ -569,7 +751,7 @@
   },
   "guest_icon_fish_v3_3x": {
    "file": "guest_icons/guest_icon_fish_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_fish_3x.png)",
    "id": "fish",
    "density": "3x",
    "size": [
@@ -608,7 +790,7 @@
   },
   "guest_icon_millet_v4_1x": {
    "file": "guest_icons/guest_icon_millet_v4_1x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_millet_1x.png)",
    "id": "millet",
    "density": "1x",
    "size": [
@@ -619,21 +801,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    1,
-    5,
-    22,
-    13
-   ],
-   "outline": {
-    "t1": 0.9,
-    "t2": 0.1,
-    "line": [
-     112,
-     60,
-     50
-    ]
-   },
    "md5": "d6e45279af6146f00df9a2db8545eb69",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -662,7 +829,7 @@
   },
   "guest_icon_millet_v4_2x": {
    "file": "guest_icons/guest_icon_millet_v4_2x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_millet_2x.png)",
    "id": "millet",
    "density": "2x",
    "size": [
@@ -673,21 +840,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    2,
-    11,
-    44,
-    25
-   ],
-   "outline": {
-    "t1": 0.9,
-    "t2": 0.1,
-    "line": [
-     112,
-     60,
-     50
-    ]
-   },
    "md5": "d1320fddf5d80be8150a0a65f459216a",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -716,7 +868,7 @@
   },
   "guest_icon_millet_v4_3x": {
    "file": "guest_icons/guest_icon_millet_v4_3x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_millet_3x.png)",
    "id": "millet",
    "density": "3x",
    "size": [
@@ -727,21 +879,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    2,
-    17,
-    67,
-    37
-   ],
-   "outline": {
-    "t1": 0.9,
-    "t2": 0.1,
-    "line": [
-     112,
-     60,
-     50
-    ]
-   },
    "md5": "92750740d47f19e219b1eef289aba5d9",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -770,7 +907,7 @@
   },
   "guest_icon_bone_v3_1x": {
    "file": "guest_icons/guest_icon_bone_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_bone_1x.png)",
    "id": "bone",
    "density": "1x",
    "size": [
@@ -809,7 +946,7 @@
   },
   "guest_icon_bone_v3_2x": {
    "file": "guest_icons/guest_icon_bone_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_bone_2x.png)",
    "id": "bone",
    "density": "2x",
    "size": [
@@ -848,7 +985,7 @@
   },
   "guest_icon_bone_v3_3x": {
    "file": "guest_icons/guest_icon_bone_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_bone_3x.png)",
    "id": "bone",
    "density": "3x",
    "size": [
@@ -887,7 +1024,7 @@
   },
   "guest_icon_carrot_v3_1x": {
    "file": "guest_icons/guest_icon_carrot_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_carrot_1x.png)",
    "id": "carrot",
    "density": "1x",
    "size": [
@@ -926,7 +1063,7 @@
   },
   "guest_icon_carrot_v3_2x": {
    "file": "guest_icons/guest_icon_carrot_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_carrot_2x.png)",
    "id": "carrot",
    "density": "2x",
    "size": [
@@ -965,7 +1102,7 @@
   },
   "guest_icon_carrot_v3_3x": {
    "file": "guest_icons/guest_icon_carrot_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_carrot_3x.png)",
    "id": "carrot",
    "density": "3x",
    "size": [
@@ -1004,7 +1141,7 @@
   },
   "guest_icon_seed_v4_1x": {
    "file": "guest_icons/guest_icon_seed_v4_1x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_seed_1x.png)",
    "id": "seed",
    "density": "1x",
    "size": [
@@ -1015,21 +1152,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    1,
-    2,
-    22,
-    19
-   ],
-   "outline": {
-    "t1": 0.8,
-    "t2": 0.45,
-    "line": [
-     144,
-     81,
-     69
-    ]
-   },
    "md5": "8f4653a5f648a767cb8a119fc262f22a",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -1058,7 +1180,7 @@
   },
   "guest_icon_seed_v4_2x": {
    "file": "guest_icons/guest_icon_seed_v4_2x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_seed_2x.png)",
    "id": "seed",
    "density": "2x",
    "size": [
@@ -1069,21 +1191,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    1,
-    6,
-    45,
-    36
-   ],
-   "outline": {
-    "t1": 0.8,
-    "t2": 0.45,
-    "line": [
-     144,
-     81,
-     69
-    ]
-   },
    "md5": "b1833ddb94b42125291544b1ea1c8624",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -1112,7 +1219,7 @@
   },
   "guest_icon_seed_v4_3x": {
    "file": "guest_icons/guest_icon_seed_v4_3x.png",
-   "status": "NEW in v4",
+   "status": "UNCHANGED (v4 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_seed_3x.png)",
    "id": "seed",
    "density": "3x",
    "size": [
@@ -1123,21 +1230,6 @@
     0,
     0
    ],
-   "object_bbox_xywh": [
-    2,
-    9,
-    67,
-    53
-   ],
-   "outline": {
-    "t1": 0.8,
-    "t2": 0.45,
-    "line": [
-     144,
-     81,
-     69
-    ]
-   },
    "md5": "93a456bddd034bba647371b091514cf4",
    "edge_cr_8dir_median_p10": {
     "cream_pill": [
@@ -1166,7 +1258,7 @@
   },
   "guest_icon_acorn_v3_1x": {
    "file": "guest_icons/guest_icon_acorn_v3_1x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_acorn_1x.png)",
    "id": "acorn",
    "density": "1x",
    "size": [
@@ -1205,7 +1297,7 @@
   },
   "guest_icon_acorn_v3_2x": {
    "file": "guest_icons/guest_icon_acorn_v3_2x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_acorn_2x.png)",
    "id": "acorn",
    "density": "2x",
    "size": [
@@ -1244,7 +1336,7 @@
   },
   "guest_icon_acorn_v3_3x": {
    "file": "guest_icons/guest_icon_acorn_v3_3x.png",
-   "status": "UNCHANGED (v3 file, referenced byte-identical)",
+   "status": "UNCHANGED (v3 file, referenced byte-identical; integrated in the engine @d18b5532 as guest_icon_acorn_3x.png)",
    "id": "acorn",
    "density": "3x",
    "size": [
@@ -1280,37 +1372,352 @@
     "cream_pill": 5.53,
     "grey_disabled_pill": 4.95
    }
+  },
+  "guest_icon_shrimp_v5_1x": {
+   "file": "guest_icons/guest_icon_shrimp_v5_1x.png",
+   "status": "NEW in v5",
+   "id": "shrimp",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_shrimp_1x.png",
+   "object_bbox_xywh": [
+    1,
+    3,
+    22,
+    17
+   ],
+   "outline_level": 0,
+   "outline": {
+    "t1": 0.62,
+    "t2": 0.22,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "7cc1d4398bc529cbbcf88c1d7665eaf4",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     4.1,
+     3.4
+    ],
+    "grey_disabled_pill": [
+     3.69,
+     3.08
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     4.15,
+     3.4
+    ],
+    "grey_disabled_pill": [
+     3.74,
+     3.08
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 2.08,
+    "grey_disabled_pill": 1.86
+   }
+  },
+  "guest_icon_shrimp_v5_2x": {
+   "file": "guest_icons/guest_icon_shrimp_v5_2x.png",
+   "status": "NEW in v5",
+   "id": "shrimp",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_shrimp_2x.png",
+   "object_bbox_xywh": [
+    2,
+    7,
+    44,
+    34
+   ],
+   "outline_level": 0,
+   "outline": {
+    "t1": 0.62,
+    "t2": 0.22,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "658cdbba62af83905a49d1cec3d0318b",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     4.84,
+     4.16
+    ],
+    "grey_disabled_pill": [
+     4.36,
+     3.79
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     4.84,
+     4.15
+    ],
+    "grey_disabled_pill": [
+     4.34,
+     3.73
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 1.96,
+    "grey_disabled_pill": 1.76
+   }
+  },
+  "guest_icon_shrimp_v5_3x": {
+   "file": "guest_icons/guest_icon_shrimp_v5_3x.png",
+   "status": "NEW in v5",
+   "id": "shrimp",
+   "density": "3x",
+   "size": [
+    72,
+    72
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_shrimp_3x.png",
+   "object_bbox_xywh": [
+    2,
+    11,
+    67,
+    49
+   ],
+   "outline_level": 0,
+   "outline": {
+    "t1": 0.62,
+    "t2": 0.22,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "bc3fc02cceeeb9bc029683b2b969e5a8",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.78,
+     5.03
+    ],
+    "grey_disabled_pill": [
+     5.18,
+     4.57
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.75,
+     4.87
+    ],
+    "grey_disabled_pill": [
+     5.17,
+     4.44
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 1.95,
+    "grey_disabled_pill": 1.75
+   }
+  },
+  "guest_icon_chicken_v5_1x": {
+   "file": "guest_icons/guest_icon_chicken_v5_1x.png",
+   "status": "NEW in v5",
+   "id": "chicken",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_chicken_1x.png",
+   "object_bbox_xywh": [
+    1,
+    3,
+    22,
+    17
+   ],
+   "outline_level": 1,
+   "outline": {
+    "t1": 0.8,
+    "t2": 0.45,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "d44e33f586e706af627832965e511166",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     4.35,
+     3.87
+    ],
+    "grey_disabled_pill": [
+     3.93,
+     3.52
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     4.35,
+     3.41
+    ],
+    "grey_disabled_pill": [
+     3.93,
+     3.13
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 1.36,
+    "grey_disabled_pill": 1.22
+   }
+  },
+  "guest_icon_chicken_v5_2x": {
+   "file": "guest_icons/guest_icon_chicken_v5_2x.png",
+   "status": "NEW in v5",
+   "id": "chicken",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_chicken_2x.png",
+   "object_bbox_xywh": [
+    1,
+    7,
+    45,
+    33
+   ],
+   "outline_level": 1,
+   "outline": {
+    "t1": 0.8,
+    "t2": 0.45,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "ba40168cb29e61810e26a0e09a9629dd",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.0,
+     4.67
+    ],
+    "grey_disabled_pill": [
+     4.49,
+     4.19
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     4.99,
+     4.37
+    ],
+    "grey_disabled_pill": [
+     4.48,
+     4.01
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 1.35,
+    "grey_disabled_pill": 1.21
+   }
+  },
+  "guest_icon_chicken_v5_3x": {
+   "file": "guest_icons/guest_icon_chicken_v5_3x.png",
+   "status": "NEW in v5",
+   "id": "chicken",
+   "density": "3x",
+   "size": [
+    72,
+    72
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "engine_name": "guest_icon_chicken_3x.png",
+   "object_bbox_xywh": [
+    2,
+    11,
+    67,
+    50
+   ],
+   "outline_level": 1,
+   "outline": {
+    "t1": 0.8,
+    "t2": 0.45,
+    "line": [
+     144,
+     81,
+     69
+    ]
+   },
+   "md5": "37ffaf02f000e19eeb8c81f7c7ddc0d8",
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.74,
+     4.71
+    ],
+    "grey_disabled_pill": [
+     5.15,
+     4.24
+    ]
+   },
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.72,
+     4.44
+    ],
+    "grey_disabled_pill": [
+     5.14,
+     3.99
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 1.35,
+    "grey_disabled_pill": 1.21
+   }
   }
- },
- "changes_vs_v3": {
-  "millet": "new painting millet_v4_g6.jpg: one long tapered millet spray of big round golden grains lying diagonally (principal-axis slope 0.464 in the painting, descending to the right = the other floor iso axis; bone/carrot rise to the right), the same painting is guest_prop_millet_v3; icon shows it diagonally (1x bbox 22x13). Outline: ONE level for 1x/2x/3x = outer ring 90% / inner ring 10% toward (112,60,50) (a thin dark outline so the 13 px tall 1x keeps a golden body)",
-  "seed": "same painting and crop phases as v3; outline level 0 -> 1 (80%/45% toward (144,81,69)) = the lightest level whose median and p10 are >= 3 under BOTH the 8-direction edge metric and the Reviewer 4-direction ring metric on cream and grey at 1x/2x/3x",
-  "others": "heart, ball, fish, bone, carrot, acorn: the v3 files, byte-identical (md5 in items)"
  },
  "paint": {
   "new_paintings": {
-   "millet": "millet_v4_g6.jpg"
+   "shrimp": "shrimp_v1_g1.jpg",
+   "chicken": "chicken_v1_g3.jpg"
   },
   "unused_attempts": {
-   "millet_v4_g1": "two thin sprays with long stems and grass leaves: stems/leaves vanish at 48 px, stringy",
-   "millet_v4_g2": "one chunky spray, small grains (grains not visible at 48 px); used as reference",
-   "millet_v4_g3": "three tied sprays: gaps fill at small sizes, reads as a 3-finger husk",
-   "millet_v4_g4": "big-grain spray, slope 0.78 (too steep); used as reference",
-   "millet_v4_g5": "flatter but slope 0.70; used as reference"
-  }
- },
- "heart_vs_ball": {
-  "1x": {
-   "iou_mask_a128": 0.741,
-   "mean_rgb_distance": 108.5
-  },
-  "2x": {
-   "iou_mask_a128": 0.743,
-   "mean_rgb_distance": 123.8
-  },
-  "3x": {
-   "iou_mask_a128": 0.751,
-   "mean_rgb_distance": 128.3
+   "chicken_v1_g1": "boiled breast fillet: reads as a garlic clove / almond / seed",
+   "chicken_v1_g2": "drumstick reads well but lies steep (PCA slope -0.71); used as the reference for g3"
   }
  }
 }

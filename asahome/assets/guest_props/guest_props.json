@@ -1,7 +1,7 @@
 {
  "group": "guest_props",
- "version": "v3",
- "status": "APPROVED (round K addendum 3) - integrated: millet_v3 -> guest_prop_millet(.png/_shadow.png), bone_v2 + bone_v3_shadow -> guest_prop_bone(.png/_shadow.png); others unchanged v1",
+ "version": "v4",
+ "status": "APPROVED (round K addendum 4) - integrated under guest_prop_<file>(_shadow).png",
  "canvas": [
   48,
   48
@@ -10,26 +10,31 @@
   24,
   42
  ],
- "placement": "Engine: TreatProp (treat_prop.gd) is a Node2D child of RoomGuests placed at g.pos + (-34*face,-2) (room_round_f.gd) or (-24*face,-2) (room_r2.gd moments); its origin is the floor point. So the anchor here is the floor contact point itself. The 63 px convention (room items: anchor = tile top vertex, floor contact 63 px lower, e.g. tet vase 71+63=134) is for furniture placed on tiles; these are not room items, so it is not used. roomItemAnchorIf63 gives [24,-21] if Code Bot ever places them as 1x1 room items.",
- "shadow": "bone + millet: own oriented shadow files (analytic ellipse along the sprite principal axis, full length + 1.5 px, half-thickness = 90th pct of the perpendicular extent + 1 px, dropped 2.5 px, alpha 72*(1-d)^1.6, (70,44,40)); other 5 props keep their v1 floor ellipses (v1 files)",
+ "placement": "TreatProp is a Node2D child of RoomGuests; its origin is the floor point. @d18b5532: the shown treat = TreatProp.make(id, 22) at g.pos + (-(half + 14) * face, 10) (room_round_f._show_treat); the three sniff options = make(id, 20) at g.pos + (ox - half * 0.2, 22 + |ox| * 0.12), ox = (i - 1) * 34.",
+ "shadow": "shrimp + chicken: own shadow files that follow the silhouette: sprite mask (alpha >= 96) shifted DOWN 2 whole px, unioned with the mask, full alpha 80 inside, analytic Euclidean-distance falloff 80 * (1 - d / 1.6)^1.5 outside (no blur), colour (70,44,40), canvas border 0. Visible as a 2 px band below the object in every column (median 2, min 2). v1 shadows use alpha max 69-72; these use 80 so the band reads. millet v3 / bone v3: oriented ellipses (v3); other 5: v1 ellipses.",
  "scaleNote": "TreatProp draws the 48x48 sprite at SPRITE_SCALE 0.7 * size_px / 22 (0.7 for size 22, 0.636 for size 20) in world px; the art is painted / sized for that (~28 px longest side in world px). On screen x camera zoom x stretch (companion view: 2.0 screen px per world px -> 1.4 per prop px).",
- "engine_read": "asahome-int @6410e84d (2026-11-27 22:26 UTC+7; working tree has uncommitted Code Bot edits in room_round_f.gd / tests, not ui_bars.gd / treat_prop.gd). UiBars.pick_k / tex_for / draw_nine unchanged since f6f6851a. TreatProp: SPRITE_FILE seed -> sunflower_seeds, others = kind; 0.7 * size_px / 22 world px; companion view: 2.0 screen px per world px (IsoCamera.MAX_ART_SCALE, Asa displayScale 1.0) -> 1.4 screen px per prop px. Round K (4abb5d80 / 6410e84d): the cat menu is now fish / shrimp / chicken (AsaHomeLifeRoundH.kt); shrimp and chicken are code placeholders (hud_icon.gd, treat_prop.gd) with no painted art (not in this brief).",
+ "engine_read": "asahome-int @d18b5532 (2026-11-27 23:09 UTC+7; working tree clean except untracked r11 capture files). UiBars.pick_k / tex_for unchanged since f6f6851a; icons load guest_icon_<id>_<k>x.png (k = 1, 2, 3; UiBars.available) and fall back to HudIcon (shrimp / chicken = PAINTED_PLACEHOLDER code drawings) while no file exists. TreatProp @d18b5532: KINDS and SPRITE_FILE include shrimp -> shrimp, chicken -> chicken (seed -> sunflower_seeds); ART_PENDING = [shrimp, chicken] (test_r9 checks it; drop the kind when its file lands). Scale 0.7 * size_px / 22 world px; size 22 for the shown treat (room_round_f _show_treat), 20 for the three sniff options; companion view 2.0 screen px per world px -> 1.4 / 1.27 screen px per prop px. Cat menu = fish / shrimp / chicken (Kotlin AsaHomeLifeRoundH.MENU = TreatProp.SPECIES_MENU); Kotlin names: shrimp = \"tôm khô\" (dried shrimp), chicken = \"ức gà luộc\" (boiled chicken breast).",
  "engineKindMap": {
   "fish": "fish",
   "carrot": "carrot",
   "millet": "millet",
   "bone": "bone",
   "ball": "ball",
-  "sunflower_seeds": "seed",
-  "acorn": "acorn"
+  "seed": "sunflower_seeds",
+  "acorn": "acorn",
+  "shrimp": "shrimp",
+  "chicken": "chicken"
  },
  "seed_file_note": "TreatProp kind / icon id \"seed\" loads guest_prop_sunflower_seeds.png (+ _shadow): TreatProp.SPRITE_FILE",
  "prop_axis_slope_pca": {
-  "millet": 0.469,
+  "shrimp": -0.543,
+  "chicken": -0.539,
   "bone": -0.508,
+  "millet": 0.469,
   "carrot": -1.428,
   "fish": -0.206,
-  "millet_icon_3x": 0.458
+  "shrimp_icon_3x": -0.54,
+  "chicken_icon_3x": -0.546
  },
  "items": {
   "guest_prop_fish.png": {
@@ -51,7 +56,7 @@
    "longestSide": 40,
    "md5": "b3e5e8a35cdfea955117466a3e1dd11a",
    "shadowMd5": "233112ecf301faafab69a62b60d43707",
-   "status": "UNCHANGED (v1 file, referenced)"
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_fish)"
   },
   "guest_prop_carrot.png": {
    "kind": "carrot",
@@ -72,7 +77,7 @@
    "longestSide": 36,
    "md5": "8ec0392ba2a2397b6f00110939088cdb",
    "shadowMd5": "33e9e9385ff10a8155e420a201572994",
-   "status": "UNCHANGED (v1 file, referenced)"
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_carrot)"
   },
   "guest_prop_millet_v3.png": {
    "kind": "millet",
@@ -114,7 +119,7 @@
    },
    "md5": "967e50446e7c15e20867db982636bfb0",
    "shadowMd5": "234a885c4fc2a429dec5330aa20d842f",
-   "status": "NEW in v3",
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_millet)",
    "painting": "millet_v4_g6.jpg",
    "matchesIcon": "guest_icons/guest_icon_millet_v4_<k>x.png (same painting)",
    "integrationName": "copy as guest_prop_millet.png / guest_prop_millet_shadow.png"
@@ -153,7 +158,7 @@
     "drop": 2.5,
     "alpha_max": 72
    },
-   "status": "sprite UNCHANGED (v2 file, byte-identical); shadow NEW in v3 (oriented along the bone, covers both knobs)",
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_bone)",
    "integrationName": "copy as guest_prop_bone.png / guest_prop_bone_shadow.png"
   },
   "guest_prop_ball.png": {
@@ -175,7 +180,7 @@
    "longestSide": 32,
    "md5": "7b29222b9c89caacb7f7d8cfa06b99d1",
    "shadowMd5": "6892716e0a488dcfb89be57437763752",
-   "status": "UNCHANGED (v1 file, referenced)"
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_ball)"
   },
   "guest_prop_sunflower_seeds.png": {
    "kind": "sunflower_seeds",
@@ -196,7 +201,7 @@
    "longestSide": 32,
    "md5": "9072596407c3400ff10b9ab12d2731f7",
    "shadowMd5": "6892716e0a488dcfb89be57437763752",
-   "status": "UNCHANGED (v1 file, referenced) · engine kind seed -> file sunflower_seeds"
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_sunflower_seeds)"
   },
   "guest_prop_acorn.png": {
    "kind": "acorn",
@@ -217,7 +222,109 @@
    "longestSide": 32,
    "md5": "2397cfb1b4fd139b0115647df67e1552",
    "shadowMd5": "f9d4959b8795159b5c4e6898d3740bcc",
-   "status": "UNCHANGED (v1 file, referenced)"
+   "status": "UNCHANGED (referenced; integrated in the engine @d18b5532 under guest_prop_acorn)"
+  },
+  "guest_prop_shrimp_v4.png": {
+   "kind": "shrimp",
+   "engineKind": "shrimp",
+   "guest": "cat",
+   "file": "guest_props/guest_prop_shrimp_v4.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact point (TreatProp origin)",
+   "shadowLayer": "guest_props/guest_prop_shrimp_v4_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    4,
+    12,
+    40,
+    30
+   ],
+   "longestSide": 40,
+   "lowestRow": 41,
+   "pca_slope": -0.541,
+   "md5": "484c45917b3ba73edbd9cb1547ae96bc",
+   "shadowMd5": "6c627465e1f549edb77cfc65e1e9bc56",
+   "shadow": {
+    "method": "silhouette shifted down 2 px + analytic distance falloff",
+    "dy": 2,
+    "soft": 1.6,
+    "alpha_max": 80,
+    "threshold": 96
+   },
+   "shadowVisibility": {
+    "visible_px": 88,
+    "shadow_px": 701,
+    "below_band_px_per_column": {
+     "median": 2.0,
+     "min": 2,
+     "max": 3,
+     "columns": 40,
+     "columns_ge1": 40,
+     "columns_ge2": 40
+    }
+   },
+   "status": "NEW in v4",
+   "painting": "shrimp_v1_g1.jpg",
+   "matchesIcon": "guest_icons/guest_icon_shrimp_v5_<k>x.png (same painting)",
+   "integrationName": "copy as guest_prop_shrimp.png / guest_prop_shrimp_shadow.png, then drop \"shrimp\" from TreatProp.ART_PENDING"
+  },
+  "guest_prop_chicken_v4.png": {
+   "kind": "chicken",
+   "engineKind": "chicken",
+   "guest": "cat",
+   "file": "guest_props/guest_prop_chicken_v4.png",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    24,
+    42
+   ],
+   "anchorMeaning": "floor contact point (TreatProp origin)",
+   "shadowLayer": "guest_props/guest_prop_chicken_v4_shadow.png",
+   "shadowDrawOrder": "shadow first, then sprite, same canvas and anchor",
+   "objectBBox": [
+    5,
+    13,
+    38,
+    29
+   ],
+   "longestSide": 38,
+   "lowestRow": 41,
+   "pca_slope": -0.543,
+   "md5": "2736d34475c5dbcc58e2e767729f3b39",
+   "shadowMd5": "259a71dde8eb8044633923ee9957001f",
+   "shadow": {
+    "method": "silhouette shifted down 2 px + analytic distance falloff",
+    "dy": 2,
+    "soft": 1.6,
+    "alpha_max": 80,
+    "threshold": 96
+   },
+   "shadowVisibility": {
+    "visible_px": 85,
+    "shadow_px": 712,
+    "below_band_px_per_column": {
+     "median": 2.0,
+     "min": 2,
+     "max": 3,
+     "columns": 38,
+     "columns_ge1": 38,
+     "columns_ge2": 38
+    }
+   },
+   "status": "NEW in v4",
+   "painting": "chicken_v1_g3.jpg",
+   "matchesIcon": "guest_icons/guest_icon_chicken_v5_<k>x.png (same painting)",
+   "integrationName": "copy as guest_prop_chicken.png / guest_prop_chicken_shadow.png, then drop \"chicken\" from TreatProp.ART_PENDING"
   }
  }
 }

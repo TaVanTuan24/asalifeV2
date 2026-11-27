@@ -152,11 +152,13 @@ func _treat_kinds(t, main) -> void:
 			n.free()
 	t.check(bad.is_empty(), "add3: every species-menu kind round-trips through TreatProp.make() %s" % str(bad))
 	t.check(TreatProp.SPECIES_MENU["cat"] == ["fish", "shrimp", "chicken"], "add3: the cat menu is fish / shrimp / chicken (Kotlin MENU)")
-	for k in ["shrimp", "chicken"]:
+	for k in ["shrimp", "chicken"]:   # addendum 4: painted icon (v5) + prop with its shadow (v4)
 		var nk := TreatProp.make(k)
-		t.check(TreatProp.SPRITE_FILE.get(k, "") == k and not nk.uses_sprite(), "add3: %s has a sprite name and falls back to its code drawing (no art yet)" % k)
+		var spk: Array = TreatProp.sprite(k)
+		t.check(TreatProp.SPRITE_FILE.get(k, "") == k and nk.uses_sprite() and spk.size() == 2 and spk[1] != null, "add4: %s is a painted prop with its own shadow" % k)
 		nk.free()
-		t.check(HudIcon.PAINTED_PLACEHOLDER.has(k) and UiBars.available(UiBars.ICON_DIR, "guest_icon_" + k).is_empty(), "add3: the %s chip is a painted-style placeholder (no icon file yet)" % k)
+		t.check(not HudIcon.PAINTED_PLACEHOLDER.has(k) and UiBars.available(UiBars.ICON_DIR, "guest_icon_" + k) == [1, 2, 3], "add4: the %s chip uses the painted icon at 1x / 2x / 3x" % k)
+	t.check(TreatProp.ART_PENDING.is_empty(), "add4: no treat waits for art")
 	var ns := TreatProp.make("seed")
 	t.check(ns.uses_sprite() and TreatProp.SPRITE_FILE["seed"] == "sunflower_seeds", "add3: seed draws guest_prop_sunflower_seeds")
 	ns.free()
@@ -164,7 +166,7 @@ func _treat_kinds(t, main) -> void:
 		var sp: Array = TreatProp.sprite(k)
 		t.check(sp.size() == 2 and sp[0] != null and sp[1] != null, "add3: %s prop + its own shadow (guest_props v3)" % k)
 	var miss := []
-	for id in ["heart", "ball", "fish", "millet", "bone", "carrot", "seed", "acorn"]:
+	for id in ["heart", "ball", "fish", "millet", "bone", "carrot", "seed", "acorn", "shrimp", "chicken"]:
 		if UiBars.available(UiBars.ICON_DIR, "guest_icon_" + id) != [1, 2, 3]:
 			miss.append(id)
 	t.check(miss.is_empty(), "add3: guest icons v4 at 1x / 2x / 3x under the suffix-less names %s" % str(miss))

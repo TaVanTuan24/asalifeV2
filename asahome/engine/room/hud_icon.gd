@@ -7,7 +7,7 @@ const OUTLINE := Color(0.36, 0.24, 0.40)
 ## Round K addendum 3: the painted guest icons' outline (guest_icons v4: toward (112, 60, 50)).
 const PAINT_OUT := Color(112.0 / 255.0, 60.0 / 255.0, 50.0 / 255.0)
 ## Ids drawn as placeholders in the painted style (no approved icon file yet).
-const PAINTED_PLACEHOLDER := ["shrimp", "chicken"]
+const PAINTED_PLACEHOLDER := []   # round K addendum 4: shrimp + chicken icons painted (guest_icons v5)
 const CREAM := Color(1.0, 0.95, 0.88)
 const PINK := Color(0.98, 0.72, 0.78)
 const MINT := Color(0.70, 0.90, 0.80)

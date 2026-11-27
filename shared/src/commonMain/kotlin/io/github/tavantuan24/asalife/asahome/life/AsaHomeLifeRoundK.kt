@@ -114,12 +114,12 @@ object AsaHomeLifeRoundK {
     const val STREAK_LINE_EN = "Three good rounds in a row! %s is out of breath but beaming."
 
     // ---------------------------------------------------------------- 5. treats: plausible menus, behaviour riddles
-    val TREATS_MORE = listOf(AsaHomeLifeRoundH.Treat("shrimp", "tôm khô", "dried shrimp"), AsaHomeLifeRoundH.Treat("chicken", "ức gà luộc", "boiled chicken"))
+    val TREATS_MORE = listOf(AsaHomeLifeRoundH.Treat("shrimp", "tôm khô", "dried shrimp"), AsaHomeLifeRoundH.Treat("chicken", "đùi gà luộc", "boiled chicken drumstick"))
     /** What the guest does in the room when [treat] is today's favourite (%s = the guest word); then a softer second clue. */
     val BEHAVIOUR = mapOf(
         "fish" to ("Hôm nay %s cứ ngồi cạnh chậu nước, mắt dõi theo từng gợn sóng." to "Gợi ý nè: %s liếm mép mỗi khi Asa nhắc tới biển."),
         "shrimp" to ("Hôm nay %s cứ đánh hơi về phía hũ đồ khô trên kệ bếp." to "Gợi ý nè: %s thích món nhỏ, cong cong, màu hồng cam."),
-        "chicken" to ("Hôm nay %s quanh quẩn bên bếp, ngửi theo mùi nồi luộc." to "Gợi ý nè: %s mê món mềm, trắng, không nêm gì cả."),
+        "chicken" to ("Hôm nay %s quanh quẩn bên bếp, ngửi theo mùi nồi luộc." to "Gợi ý nè: %s mê món mềm, nhạt màu, không nêm gì cả."),
         "carrot" to ("Hôm nay %s cứ đào đào góc thảm như tìm thứ gì mọc dưới đất." to "Gợi ý nè: %s nhìn mãi chậu cây có lá xanh rủ xuống."),
         "millet" to ("Hôm nay %s mổ mổ những vụn nhỏ trên sàn, nghiêng đầu tìm thêm." to "Gợi ý nè: %s thích thứ nhỏ li ti, vàng vàng, rắc một nắm là đủ."),
         "bone" to ("Hôm nay %s gặm gặm chân ghế như muốn cắn thứ gì giòn giòn." to "Gợi ý nè: %s cứ nhìn về phía hộp bánh nướng."),
@@ -129,7 +129,7 @@ object AsaHomeLifeRoundK {
     val BEHAVIOUR_EN = mapOf(
         "fish" to "Today %s keeps sitting by the water bowl, watching every ripple.",
         "shrimp" to "Today %s keeps sniffing toward the dried-food jar on the kitchen shelf.",
-        "chicken" to "Today %s hangs around the stove, following the smell of the pot.",
+        "chicken" to "Today %s hangs around the stove, following the smell of boiled chicken drumsticks.",
         "carrot" to "Today %s keeps digging at the rug, as if something grows underneath.",
         "millet" to "Today %s pecks at tiny crumbs on the floor, head tilted for more.",
         "bone" to "Today %s gnaws at the chair leg, wanting something crunchy.",

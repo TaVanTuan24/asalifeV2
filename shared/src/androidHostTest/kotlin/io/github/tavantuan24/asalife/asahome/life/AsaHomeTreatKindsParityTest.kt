@@ -44,4 +44,14 @@ class AsaHomeTreatKindsParityTest {
         }
         assertEquals(AsaHomeLifeRoundH.MENU, engine)
     }
+
+    /** Addendum 4: the painted chicken is a peach drumstick with a bone knob, so the words say so. */
+    @Test
+    fun chickenWords_matchTheDrumstickArt() {
+        val c = checkNotNull(AsaHomeLifeRoundH.treat("chicken"))
+        assertEquals("đùi gà luộc", c.name)
+        assertEquals("boiled chicken drumstick", c.nameEn)
+        assertTrue(AsaHomeLifeRoundK.BEHAVIOUR.getValue("chicken").second.contains("mềm, nhạt màu"))
+        assertTrue(!AsaHomeLifeRoundK.BEHAVIOUR.getValue("chicken").second.contains("trắng"))
+    }
 }
