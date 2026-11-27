@@ -98,7 +98,7 @@ object AsaHomeLifeRoundL {
         "acorn" to "Today %s keeps digging a little hole, as if hiding a stash.",
     )
     val CLUE2 = mapOf(
-        "fish" to "Gợi ý nè: %s mê món từng bơi dưới nước.",
+        "fish" to "Gợi ý nè: %s mê món có vây và vảy bạc, thân dài thẳng.",   // round M: not the shrimp (no fins, no scales)
         "shrimp" to "Gợi ý nè: %s thích món nhỏ, cong cong, màu hồng cam.",
         "chicken" to "Gợi ý nè: %s mê món mềm, nhạt màu, không nêm gì cả.",
         "carrot" to "Gợi ý nè: %s thích món giòn, dài dài, có chùm lá trên đầu.",
@@ -110,7 +110,7 @@ object AsaHomeLifeRoundL {
         "acorn" to "Gợi ý nè: %s thích thứ tròn tròn có cái mũ nhỏ.",
     )
     val CLUE2_EN = mapOf(
-        "fish" to "A hint: %s loves something that used to swim.",
+        "fish" to "A hint: %s loves something with fins and silver scales, long and straight.",
         "shrimp" to "A hint: %s likes something small, curled and pinkish orange.",
         "chicken" to "A hint: %s loves something soft and pale, with no seasoning at all.",
         "carrot" to "A hint: %s likes something crunchy and long, with leaves on top.",

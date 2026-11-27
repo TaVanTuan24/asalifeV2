@@ -84,15 +84,14 @@ class AsaHomeReviewRoundLTest {
 
     @Test
     fun p1_onceADayPace_isAbout20to25Days() {
-        assertEquals(listOf(0, 12, 28, 46, 66), AsaHomeLifeRoundK.STAGE_AT)
-        val evening = daysToFinish(18, care = true)   // 2 slots + care = 3 a day
-        assertTrue(evening in 20..25, "an evening open with a care: $evening days")
+        // round M: every once-a-day player gets the day's 3 slots (yesterday's missed ones count on the next open)
+        assertEquals(listOf(0, 16, 36, 58, 80), AsaHomeLifeRoundK.STAGE_AT)
+        val evening = daysToFinish(18, care = true)
+        assertTrue(evening in 19..23, "an evening open with a care: $evening days")
         val late = daysToFinish(21, care = false)      // 3 slots a day
-        assertTrue(late in 20..25, "a late open, no care: $late days")
-        val max = daysToFinish(21, care = true)        // 4 a day, the fastest
-        assertTrue(max in 15..19, "the fastest pace still takes over two weeks: $max days")
-        val morning = daysToFinish(11, care = true)    // 1 slot + care = 2 a day: finishes inside a 31-day month
-        assertFalse(morning in 1..19, "a morning-only player is slower: $morning")
+        assertTrue(late in 24..28, "a late open, no care: $late days")
+        val morning = daysToFinish(8, care = true)     // round M P1 2: a morning player finishes too, inside 31 days
+        assertTrue(morning in 19..23, "a morning-only player finishes like the others: $morning")
     }
 
     /** Every story finished at cycle [cycle], each opened in [season] (done on consecutive days, [cur] oldest). */

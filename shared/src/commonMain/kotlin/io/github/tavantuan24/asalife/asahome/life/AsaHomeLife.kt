@@ -207,6 +207,8 @@ data class LifeState(
     val projectAway: String = "",                             // "date|slots" credited on open while the player was away
     val epilogueFrozen: Map<String, List<String>> = emptyMap(), // "story|cycle" -> [date, title, titleEn, text] fixed at unlock
     val arcsSeason: Map<String, String> = emptyMap(),          // arc id -> the season key it was last told in
+    // review round M
+    val projectSince: String = "",                            // first day Asa had a project (yesterday's slots count from here)
 )
 
 @Serializable
@@ -960,6 +962,8 @@ class AsaHomeLife(
                         // gets its own line instead of "Asa keeps ..." with nothing new
                         val had = s.keepsakes.containsKey(po.keepsake.id)
                         s = withKeepsake(s, po.keepsake.id)
+                        // round M P3 9: ...and its own sticker (something new on the shelf, not just a line)
+                        if (had) s = withKeepsake(s, AsaHomeLifeRoundM.sticker(key))
                         payLine = (if (had) AsaHomeLifeRoundL.PAYOFF_AGAIN[lvl].first else po.line).replace("%s", gw)
                     }
                 }
@@ -1035,10 +1039,11 @@ class AsaHomeLife(
                 // review round L: a slot counts only once its hour has come
                 if (h > hour()) return@locked LifeResult(accepted = false, reason = "not_yet")
                 if (AsaHomeLifeRoundK.slotKey(today().toString(), h) in s.projectSlots) return@locked LifeResult(accepted = false, reason = "slot_done")
+                val mo0 = activeProjectMonth(s)
                 val (sp, move) = projectStep(s, h)
                 s = sp
-                val pj = AsaHomeLifeRoundJ.projectFor(month())
-                val st = AsaHomeLifeRoundJ.stageOf(s.projectPoints[month()] ?: 0)
+                val pj = AsaHomeLifeRoundJ.projectFor(mo0)
+                val st = AsaHomeLifeRoundJ.stageOf(s.projectPoints[mo0] ?: 0)
                 special = LifeResult(kind = "project_work", project = move, big = move == "done",
                     line = when { move == "done" -> pj.closing; move?.startsWith("stage:") == true -> pj.stageLines.getOrNull(st - 1); else -> null })
             }
@@ -1128,10 +1133,12 @@ class AsaHomeLife(
      * a day ([workHour] = the WORK_HOURS slot she just worked), and the player's care adds a bonus
      * ([workHour] = null, RoundK.CARE_BONUS_PER_DAY a day).
      */
-    private fun projectStep(s0: LifeState, workHour: Int?): Pair<LifeState, String?> {
+    private fun projectStep(s0: LifeState, workHour: Int?, on: LocalDate = today()): Pair<LifeState, String?> {
         var s = s0
-        val mo = month()
-        val d = today().toString()
+        // review round M P1 2: the project ends when it is complete, not with the calendar month: an
+        // unfinished one carries on (points kept) into the next month(s)
+        val mo = activeProjectMonth(s)
+        val d = on.toString()
         if (s.projectDone.containsKey(mo)) return s to null
         val cut = today().minus(DatePeriod(days = 7)).toString()
         if (workHour != null) {
@@ -1145,34 +1152,53 @@ class AsaHomeLife(
         }
         val before = s.projectPoints[mo] ?: 0
         val after = before + 1
-        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= month().take(4) } + (mo to after))
+        val keepFrom = month(today().minus(DatePeriod(months = 13)))
+        s = s.copy(projectPoints = s.projectPoints.filterKeys { it >= keepFrom } + (mo to after),
+            projectSince = s.projectSince.ifEmpty { today().toString() })
         val st0 = AsaHomeLifeRoundJ.stageOf(before)
         val st1 = AsaHomeLifeRoundJ.stageOf(after)
         if (st1 == st0) return s to "point"
         if (st1 >= AsaHomeLifeRoundJ.STAGE_AT.size) {
-            s = s.copy(projectDone = s.projectDone + (mo to d))
+            s = s.copy(projectDone = s.projectDone + (mo to today().toString()))
             // round L P3 10: a project that comes round again gives its own variant keepsake
             val pj = AsaHomeLifeRoundJ.projectFor(mo)
-            val again = s.keepsakes.containsKey(pj.keepsake.id)
-            s = withKeepsake(s, (if (again) AsaHomeLifeRoundL.PROJECT_VARIANTS[pj.id] else null)?.id ?: pj.keepsake.id)
+            s = withKeepsake(s, AsaHomeLifeRoundM.projectKeepsake(pj, s.keepsakes.keys))
             return s to "done"
         }
         return s to "stage:$st1"
     }
 
-    /** Review round L: today's WORK_HOURS slots with hour <= now that Asa has not been credited for. */
+    /** Review round M P1 2: the month whose project Asa is on: the oldest unfinished one with points
+     *  (within [AsaHomeLifeRoundM.CARRY_MONTHS]), else this month's. */
+    private fun activeProjectMonth(s: LifeState, d: LocalDate = today()): String {
+        val cur = month(d)
+        val from = month(d.minus(DatePeriod(months = AsaHomeLifeRoundM.CARRY_MONTHS)))
+        // the day a carried project finishes it stays on show (its closing line, the keepsake); Asa rests
+        s.projectDone.entries.firstOrNull { (m, on) -> m < cur && on == d.toString() }?.let { return it.key }
+        return s.projectPoints.filter { (m, p) -> m < cur && m >= from && p > 0 && !s.projectDone.containsKey(m) }.keys.minOrNull() ?: cur
+    }
+
+    /** Review round L: today's WORK_HOURS slots that passed and Asa has not been credited for.
+     *  Review round M: the slot of the CURRENT hour is left to the engine (Asa works it live, on screen),
+     *  and yesterday's missed slots count too (Asa works every day; a morning player still finishes). */
     private fun creditPassedSlots(s0: LifeState): Pair<LifeState, List<String>> {
         var s = s0
         val d = today().toString()
         val now = hour()
         val moves = mutableListOf<String>()
-        for (h in AsaHomeLifeRoundJ.WORK_HOURS) {
-            if (h > now || AsaHomeLifeRoundK.slotKey(d, h) in s.projectSlots) continue
-            val (sp, move) = projectStep(s, h)
-            if (move == null) break   // the project is done (or the month's slot table is full)
+        val y = today().minus(DatePeriod(days = 1))
+        val days = buildList {
+            if (s.projectSince.isNotEmpty() && y.toString() >= s.projectSince) AsaHomeLifeRoundJ.WORK_HOURS.forEach { add(y to it) }
+            AsaHomeLifeRoundJ.WORK_HOURS.filter { it < now }.forEach { add(today() to it) }
+        }
+        for ((day, h) in days) {
+            if (AsaHomeLifeRoundK.slotKey(day.toString(), h) in s.projectSlots) continue
+            val (sp, move) = projectStep(s, h, day)
+            if (move == null) break   // the project is done
             s = sp
             moves += move
         }
+        if (s.projectSince.isEmpty()) s = s.copy(projectSince = d)
         if (moves.isNotEmpty()) {
             val prev = s.projectAway.takeIf { it.substringBefore('|') == d }?.substringAfter('|')?.toIntOrNull() ?: 0
             s = s.copy(projectAway = "$d|${prev + moves.size}")
@@ -1925,7 +1951,7 @@ class AsaHomeLife(
             }
             // review round J: Asa's monthly project
             run {
-                val mo = month(date)
+                val mo = activeProjectMonth(s, date)
                 val pj = AsaHomeLifeRoundJ.projectFor(mo)
                 val pts = s.projectPoints[mo] ?: 0
                 val stage = AsaHomeLifeRoundJ.stageOf(pts)
@@ -1937,8 +1963,8 @@ class AsaHomeLife(
                     put("next", AsaHomeLifeRoundJ.STAGE_AT.getOrNull(stage) ?: pts)
                     put("done", s.projectDone.containsKey(mo))
                     // round L P3 10: the keepsake this month's finish gave (the variant on a repeat)
-                    val vk = AsaHomeLifeRoundL.PROJECT_VARIANTS[pj.id]
-                    put("keepsake", if (vk != null && s.keepsakes[vk.id]?.startsWith(mo) == true) vk.id else pj.keepsake.id)
+                    val doneOn = s.projectDone[mo]
+                    put("keepsake", AsaHomeLifeRoundM.projectChain(pj).lastOrNull { doneOn != null && s.keepsakes[it.id] == doneOn }?.id ?: pj.keepsake.id)
                     put("line", if (s.projectDone.containsKey(mo)) pj.closing else pj.stageLines.getOrNull(stage - 1).orEmpty())
                     put("closing", pj.closing)
                     put("prop", pj.prop); put("pose", pj.pose); put("emote", pj.emote)
@@ -1952,6 +1978,10 @@ class AsaHomeLife(
                     // review round L: slots Kotlin credited on open today ("while you were away Asa knitted…")
                     val away = s.projectAway.takeIf { it.substringBefore('|') == date.toString() }?.substringAfter('|')?.toIntOrNull() ?: 0
                     put("awaySlots", away)
+                    // review round M P1 1: this hour's slot, not yet worked: the engine plays it live
+                    val nowH = hour()
+                    if (!s.projectDone.containsKey(mo) && nowH in AsaHomeLifeRoundJ.WORK_HOURS && nowH !in worked) put("liveSlot", nowH)
+                    put("carried", mo != month(date))
                     if (away > 0) { put("awayLine", AsaHomeLifeRoundL.awayLine(pj.id, away)); put("awayLineEn", AsaHomeLifeRoundL.awayLineEn(pj.id, away)) }
                 })
             }

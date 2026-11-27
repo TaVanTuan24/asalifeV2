@@ -18,7 +18,7 @@ object AsaHomeLifeRoundK {
     /** Points to reach stage 1..5. Review round L: Kotlin credits today's passed slots on open, so a
      *  once-a-day player (an evening visit: 2-3 slots + the care bonus, 3-4 points) finishes in about
      *  20-25 days (66 points; AsaHomeReviewRoundLTest pins the pace). */
-    val STAGE_AT = listOf(0, 12, 28, 46, 66)
+    val STAGE_AT = listOf(0, 16, 36, 58, 80)   // round M: 20 days at 4 a day (3 slots, yesterday's missed ones too, + care)
     fun stageOf(points: Int): Int = STAGE_AT.count { points >= it }
     fun slotKey(date: String, hour: Int) = "$date|$hour"
 

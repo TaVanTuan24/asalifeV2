@@ -121,7 +121,7 @@ class AsaHomeReviewRoundJTest {
         val start = LocalDate(2026, 12, 1)
         var done = false
         var moves = 0
-        for (d in 0 until 17) {   // round L: 66 points at 4 a day
+        for (d in 0 until 20) {   // round M: 80 points at 4 a day
             val day0 = LocalDate.fromEpochDays(start.toEpochDays() + d)
             for (h in AsaHomeLifeRoundJ.WORK_HOURS) {
                 fixture.epochMillis = at(day0, h)
@@ -136,7 +136,7 @@ class AsaHomeReviewRoundJTest {
             val p = l.snapshot("u")["project"]!!.jsonObject
             assertTrue(p["points"]!!.jsonPrimitive.int <= (d + 1) * AsaHomeLifeRoundJ.PROJECT_PER_DAY, "capped per day")
         }
-        assertTrue(done, "66 points at 4 a day (round L pace)")
+        assertTrue(done, "80 points at 4 a day (round M pace)")
         assertEquals(AsaHomeLifeRoundJ.STAGE_AT.size - 1, moves, "3 stage moves + done (stage 1 shows from the start)")
         val p = l.snapshot("u")["project"]!!.jsonObject
         assertTrue(p["done"]!!.jsonPrimitive.boolean)
