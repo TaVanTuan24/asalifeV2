@@ -19,9 +19,9 @@ const LAND_S := 1.5                 # default; round I GAME 1: each play draws 1
 const STROKE_DP := 3.0              # round I UX 4: every stroke >= 3 dp
 const MODE := {"puppy": "ball", "cat": "ribbon", "rabbit": "hop", "bird": "whistle", "hamster": "wheel", "squirrel": "pots"}
 const T_VI := {"ball": "Chạm khi bóng chạm đất", "ribbon": "Chạm khi ruy băng xuống thấp nhất", "hop": "Chạm khi cà rốt tới chỗ bé thỏ",
-	"whistle": "Huýt sáo theo nhịp (3 lần)", "wheel": "Quay bánh xe theo nhịp (3 lần)", "pots": "Hạt dẻ ở chậu nào?"}
+	"whistle": "Huýt sáo theo nhịp (%d lần)", "wheel": "Quay bánh xe theo nhịp (%d lần)", "pots": "Hạt dẻ ở chậu nào?"}
 const T_EN := {"ball": "Tap as the ball lands", "ribbon": "Tap as the ribbon swings lowest", "hop": "Tap as the carrot reaches the bunny",
-	"whistle": "Whistle on the beat (3 times)", "wheel": "Spin the wheel on the beat (3 times)", "pots": "Which pot hides the acorn?"}
+	"whistle": "Whistle on the beat (%d times)", "wheel": "Spin the wheel on the beat (%d times)", "pots": "Which pot hides the acorn?"}
 
 var kind := ""
 var mode := ""
@@ -70,8 +70,8 @@ static func title_line_count(l: Label, width: float) -> int:
 ##    up after the second note)
 ##  pots:                           round 2 "double" (one more pot), round 3 "moving" (the acorn
 ##    hops to another pot during the peek)
-const T_TWIST_VI := {"double": "Vòng 2: hai nhịp liền", "fake": "Vòng 3: coi chừng nhịp giả", "moving": "Vòng 3: nhịp đổi giữa chừng", "moving_pots": "Vòng 3: hạt dẻ chạy chỗ khác", "double_pots": "Vòng 2: thêm một chậu"}
-const T_TWIST_EN := {"double": "Round 2: a double beat", "fake": "Round 3: watch for the fake-out", "moving": "Round 3: the beat changes", "moving_pots": "Round 3: the acorn moves", "double_pots": "Round 2: one more pot"}
+const T_TWIST_VI := {"double": "Vòng 2: hai nhịp liền", "fake": "Vòng 3: coi chừng nhịp giả", "moving": "Vòng 3: nhịp đổi giữa chừng", "moving_pots": "Vòng 3: hạt dẻ chạy chỗ khác", "double_pots": "Vòng 2: thêm một chậu", "double_rhythm": "Vòng 2: thêm một nhịp"}
+const T_TWIST_EN := {"double": "Round 2: a double beat", "fake": "Round 3: watch for the fake-out", "moving": "Round 3: the beat changes", "moving_pots": "Round 3: the acorn moves", "double_pots": "Round 2: one more pot", "double_rhythm": "Round 2: one more beat"}
 var twist := ""
 var fake_s := 0.0          # "fake": the fake dip's time
 var shift_at := 0.0        # "moving" rhythm: the tempo shift's time
@@ -154,8 +154,15 @@ func fake_dip(at: float) -> float:
 func ribbon_angle(at: float) -> float:
 	return 0.9 * sin(TAU * (at - land_s) / (land_s * 2.0))
 
+## Review round N P1 2: the rhythm modes' round 2 adds a 4th note (not a quick double beat), so
+## its label says so; the title's count comes from need_taps().
 func twist_text() -> String:
-	return str((T_TWIST_EN if english else T_TWIST_VI).get(twist, ""))
+	var k := "double_rhythm" if twist == "double" and mode in ["whistle", "wheel"] else twist
+	return str((T_TWIST_EN if english else T_TWIST_VI).get(k, ""))
+
+func title_text() -> String:
+	var raw := str((T_EN if english else T_VI).get(mode, ""))
+	return raw % need_taps() if raw.contains("%d") else raw
 
 const TIME_BAR_Y := 0.88
 var tray_on := false   # review round J ART: the gauge tray 9-slice is there
@@ -185,7 +192,7 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.custom_minimum_size.x = ScreenLayout.touch(CARD_DP)
 	# round L UX P2 5: the title holds to 2 lines (a size or two smaller before a 3rd line)
-	var raw := str((T_EN if english else T_VI).get(mode, ""))
+	var raw := title_text()
 	for fs in [13, 12, 11]:
 		title.add_theme_font_size_override("font_size", ScreenLayout.type(fs))
 		title.text = UiKit.balanced(raw, title, ScreenLayout.touch(CARD_DP))

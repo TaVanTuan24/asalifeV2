@@ -16,6 +16,7 @@ func _boot(t):
 func run(t) -> void:
 	var main = await _boot(t)
 	await _work_keeps_pose(t, main)
+	await _bird_round2_count(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -74,3 +75,24 @@ func _work_keeps_pose(t, main) -> void:
 		await t.process_frame
 	t.check(not rj.working_now(), "N P1 1: ...and ends when the interaction really ends")
 	ctl.schedule_slot = ""
+
+# ---------------------------------------------------------------- P1 2: the bird's round-2 card says 4
+func _bird_round2_count(t, main) -> void:
+	for en in [false, true]:
+		for k in ["bird", "hamster"]:
+			for r in [1, 2, 3]:
+				var p := GuestPlay.make(k, 77, en, 0, r)
+				main.add_child(p)
+				var title: Label = p.find_child("Title", true, false)
+				var want := "%d" % p.need_taps()
+				t.check(title != null and title.text.contains(want) and not (r == 2 and title.text.contains("3")),
+					"N P1 2: %s round %d (%s) title counts need_taps()=%s ('%s')" % [k, r, "en" if en else "vi", want, title.text.replace("\n", " ") if title else ""])
+				if r == 2:
+					var tw: Label = p.find_child("Twist", true, false)
+					t.check(p.need_taps() == 4 and tw != null and tw.text == ("Round 2: one more beat" if en else "Vòng 2: thêm một nhịp"),
+						"N P1 2: %s round 2 twist names the extra note ('%s'), not a 'double beat'" % [k, tw.text if tw else ""])
+				p.queue_free()
+	var cat := GuestPlay.make("cat", 77, false, 0, 2)
+	t.check(cat.twist_text() == "Vòng 2: hai nhịp liền" and cat.need_taps() == 2, "N P1 2: the timing modes keep their real double beat (2 taps)")
+	cat.free()
+	await t.process_frame

@@ -230,6 +230,9 @@ func _ribbon_phase(t) -> void:
 func _bird_scale(t, main) -> void:
 	var g = main.room_guests
 	r10._stay(main, "bird")
+	# both sheets loaded (they load lazily; an unloaded one measures the code-drawn fallback box)
+	g.gs.request("bird", true)
+	g.gs.request("cat", true)
 	await t.process_frame
 	var bird_h: float = g.guest_rect_at(g.pos).size.y
 	g.kind = "cat"
