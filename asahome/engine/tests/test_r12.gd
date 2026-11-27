@@ -23,6 +23,7 @@ func run(t) -> void:
 	await _skills_line(t, main)
 	await _light_fade(t, main)
 	_clock_and_halos(t)
+	await _album_tiles(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -400,3 +401,39 @@ func _clock_and_halos(t) -> void:
 	var half := img.get_pixel(48, 32).a
 	var edge := img.get_pixel(63, 32).a
 	t.check(mid > 0.9 and half > 0.1 and half < 0.8 and edge < 0.05, "UX P2 3: garland halos fall off softly (%.2f / %.2f / %.2f)" % [mid, half, edge])
+
+# ---------------------------------------------------------------- UX P2 4: album tiles
+func _album_tiles(t, main) -> void:
+	var comp = main.room_companion
+	var cpd0: float = ScreenLayout.forced_cpd
+	var long_line := "Bé mèo cuộn tròn ngủ trên thảm cạnh chân Asa suốt cả buổi chiều mưa, đuôi quấn quanh mũi"
+	for c in [1.65, 1.83]:
+		ScreenLayout.forced_cpd = c
+		var tile: Control = comp._album_tile({"id": "moment_cat_1", "icon": "heart", "got": true, "date": "2026-11-30", "line": long_line, "title": "Khoảnh khắc 2"}, {})
+		main.add_child(tile)
+		await process_frame_of(main)
+		var ml := tile.find_child("MomentLine", true, false) as Label
+		var fits: bool = ml != null and ml.get_visible_line_count() == ml.get_line_count() and not ml.text.contains("…") and ml.text.contains("đuôi quấn quanh mũi")
+		t.check(fits, "UX P2 4 cpd %.2f: a long moment line wraps whole (%d lines, no cut, no ellipsis)" % [c, ml.get_line_count() if ml != null else -1])
+		var inside := ml != null and tile.get_global_rect().grow(0.5).encloses(ml.get_global_rect())
+		t.check(inside, "UX P2 4 cpd %.2f: ...inside its tile" % c)
+		tile.queue_free()
+	ScreenLayout.forced_cpd = cpd0
+	t.check(RoomCompanion.ALBUM_COLS == 3, "UX P2 4: 3 tiles per row")
+	comp.open_card("album")
+	await process_frame_of(main)
+	await process_frame_of(main)
+	var grid := comp.body.find_child("AlbumGrid", true, false) as GridContainer
+	var rows_ok := true
+	for g in comp.body.find_children("*", "GridContainer", true, false):
+		if (g as GridContainer).columns != 3 and String(g.name).begins_with("Album"):
+			rows_ok = false
+	var probe: Control = comp._album_tile({"id": "moment_cat_0", "icon": "heart", "got": true, "date": "2026-11-30", "line": long_line, "title": "Khoảnh khắc 1"}, {})
+	var gw := probe.get_combined_minimum_size().x * 3.0 + ScreenLayout.dp(10) * 2.0   # three tiles + two gaps
+	probe.free()
+	var bw: float = comp.body_scroll.size.x if comp.body_scroll != null else 0.0
+	t.check(grid != null and grid.columns == 3 and rows_ok and gw <= bw + 0.5, "UX P2 4: the album grid is 3 wide and fits the card (%.0f <= %.0f)" % [gw, bw])
+	comp.close()
+
+func process_frame_of(n: Node) -> Signal:
+	return n.get_tree().process_frame

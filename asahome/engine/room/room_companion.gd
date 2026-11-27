@@ -904,7 +904,7 @@ func _render_album(t: Dictionary) -> void:
 	body.add_child(c)
 	var grid := GridContainer.new()
 	grid.name = "AlbumGrid"
-	grid.columns = ALBUM_COLS   # round I UX 5: 2 per row, ~96 dp thumbnails
+	grid.columns = ALBUM_COLS   # round L UX P2 4: 3 per row, ~96 dp thumbnails
 	grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
 	grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
 	for a in slots:
@@ -964,8 +964,9 @@ func _treats() -> Array:
 				out.append(e)
 	return out
 
-const ALBUM_COLS := 2
+const ALBUM_COLS := 3      # round L UX P2 4: 3 tiles per row
 const THUMB_DP := 96.0
+const MOMENT_SHRINK_AT := 48
 ## Review round J U2: the species word for the album header when Kotlin has no name for it.
 const GUEST_WORD := {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim", "puppy": "Cún con", "hamster": "Bé hamster", "squirrel": "Bé sóc"}
 const GUEST_WORD_EN := {"cat": "Kitty", "rabbit": "Bunny", "bird": "Birdie", "puppy": "Puppy", "hamster": "Hamster", "squirrel": "Squirrel"}
@@ -1177,12 +1178,12 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	# review round K (game P3 10): an earned moment tile shows its moment line (Kotlin's momentList)
 	var mline := str(a.get("line", ""))
 	if done and mline != "":
-		var ml := _label(13)
+		var ml := _label(13 if mline.length() <= MOMENT_SHRINK_AT else 12)
 		ml.name = "MomentLine"
-		ml.text = "“%s”" % (mline if mline.length() <= 90 else mline.substr(0, 88).strip_edges() + "…")
+		# round L UX P2 4: the whole line, wrapped (no cap, no ellipsis); a long one shrinks a size
+		ml.text = "“%s”" % mline
 		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ml.max_lines_visible = 3
 		ml.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
 		ml.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 		col.add_child(ml)
