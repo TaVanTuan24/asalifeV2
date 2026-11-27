@@ -658,3 +658,69 @@ Built on `3359e4aa`. Commits: `03c96b6e` (Kotlin game + TECH), `507459ff` (engin
 | 5. Exit waits for the outbox; pinned defringe deps | DONE | `test_r7` (fake_transport_outbox), verify-clean |
 
 Tests: engine 2281 / 0 (+ bridge 0 failures; `r7` 92 / 0), Kotlin AsaHome 208 / 0 (10/10 repeats), Android AsaHome / Engine 66 / 0. PCK 14,403,756 bytes, sha256 `b729d03e8176bc705895123df12e4b47c34a30366b0ffaab6490033aad35b20e`, clean and deterministic (two clean exports match; `ASAHOME_COMPARE=1` matches the committed PCK at `05470b83`). Previews: `/workspace/asahome-int-preview/r7/`, `r7_life.json`. APK built locally only.
+
+## Review round H (2026-11-27): game 7.0 / UX 6.8 / tech 7.4 lists, Christmas ornament layers approved
+
+Built on `2dedc64e`, branch `feature/asahome`. Nothing is merged or deployed, no history is rewritten and the APK stays local. Each item is committed and pushed on its own.
+
+### Progress checklist
+
+- [x] Kotlin game: perfect only on tea / cook / teddy; ornament by a tap; the star pays 30-50 xu + keepsake + chapter 7; event wish on day 1 then every 3rd day; rainy spells; treats as a choice; escalating weekly goal; `guests_all` retired (`966c5205`)
+- [x] TECH 1 life-only resync timeout + backoff + reconnect (`66bedfc3`)
+- [x] TECH 2 + 5 exit backlog counts gated messages; one process-wide ordered queue (`db33ae0e`)
+- [x] ART 7 ornament layers + GAME 2 + TECH 4 (`76e78a20`)
+- [x] TECH 3 texture ledger + guest cap + low-priority items (`d53e3710`)
+- [x] GAME 1 skills (`da91a9b9`)
+- [x] GAME 4 + 5, UX 5 / 7 (`e5c29f5e`)
+- [x] GAME 4 + 6 recap, chain chip, album (`f60fa317`)
+- [x] UX 1 + 6 (`a302a8c7`), UX 2 + 3 (`10b0a47c`), UX 4 + 7 (`227d80d8`)
+- [x] r8 preview life (`525bc20c`)
+- [x] Overlap clean-up at 3 scales (story card, recap, shop sheet, bubble vs guest, least-cover placement), `capture_r8`, movie script
+- [ ] Tests: engine / Kotlin / Android
+- [ ] Clean PCK + sha
+- [ ] r8 previews (1.65, 1.83, native, mp4)
+
+### Game (7.0 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| G1 Skills: sit has no tier; read = pick a book, then turn the page on the beat; tea line 0.70-0.85 and pour ±20 % per seed with release-latency compensation; one stir hit per beat | DONE | Kotlin round H tests, `test_r8 _skills` |
+| G2 Christmas: no star on arrival; the star is earned when it is placed (LOCAL_SET flag) and pays 30-50 xu + keepsake + chapter 7; Asa bounces, then shies; an ornament is hung by tapping the tree | DONE | `test_r8 _xmas_tree`, `r8_xmas_hang_tap.png` |
+| G3 Event wish on day 1, then every 3rd day, never a duplicate of today's tasks; rain comes in short weather-driven spells (5 wishes, 22 lines) | DONE | Kotlin round H tests, `test_r8 _rain` |
+| G4 Tastes are active: the guest bar offers 2-3 treats, the right one gives a souvenir + a special line; album hints show this week's favourites; escalating weekly goal over seen visits; stale `guests_all` goal hidden | DONE | `test_r8 _guests`, `r8_cat_guest_bar.png`, album capture |
+| G5 2-3 moment variants per species (unlocked at 3 / 10 / 25 visits); one 3 s play per species; "Ngồi cạnh bé" adds bond and unlocks guest talk | DONE | `test_r8 _guests`, `r8_cat_play.png`, `r8_puppy_play.png` |
+| G6 Chapters of 3-5 sentences; every story has at least one choice that changes a later chapter (the teapot choice sets where it is found); end-of-week recap card; chain state on the HUD chip | DONE | Kotlin round H tests, `test_r8 _week`, `r8_week_recap.png`, `r8_home_chain_chip.png` |
+
+### UX (6.8 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| 1. Onboarding collisions: the tip sits next to its target with a dim scrim and a short arrow (full length only when nothing beside the ring is clear); bubbles wait while a tip is open; the badge keeps out of the bubble, toast, tier and panels and hides when nothing is clear; a REAL pairwise rect overlap check (`UiOverlap`) at cpd 1.65, 1.83 and native 2400x1080 | DONE | `test_r8 _ux_overlap`, `capture_r8` pairs = 0 at all 3 scales |
+| 2. Rain: 140 dp-scaled streaks (2 and 3 dp) in two depth layers, splashes on the grass, tint 0.22, a dim cool shaft, panes with a cloud gradient + rivulets, soft drawn clouds | DONE | `test_r8 _rain`, `r8_rain_room.png`, `r8_rain_close.png` |
+| 3. Tea gauge ≥ 180 dp with the cup filling it, a notched line instead of the ring, Asa walks to the tea table, the panel sits beside it | DONE | `test_r8 _tea`, `r8_tea_line.png` |
+| 4. Shop ≥ 40 % of the width, 12 dp chip padding, scroll-edge fade + arrow, 56 dp thumbs with a 4 dp inset, one-line ellipsis titles; the HUD under the sheet steps aside | DONE | `test_r8 _shop`, `r8_shop.png` |
+| 5. World props: no HudIcon glyphs in the world; a soft drawn treat prop | DONE | `e5c29f5e` |
+| 6. Tier result in its own slot, so a toast never replaces it; a real Christmas close-up; an even care grid (with Khen Asa); "Khác…" holds settings / diary / inventory / help (replay tips) | DONE | `r8_tier_slot_toast.png`, `r8_xmas_close.png`, `r8_care_menu_grid.png`, `r8_more_panel.png` |
+| 7. dp-scaled strokes on every screen-space drawing; camera nudge on guest moments; haptic + SFX on the tea line and stir beat | DONE | `test_r8 _dp_strokes`, `da91a9b9`, `e5c29f5e` |
+
+### Tech (7.4 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| T1 Life-only resync: request time recorded, 3 s timeout with backoff, restart on reconnect; the host always answers (`engine.error life_unavailable`); the fuzz drops scene.life answers and heals by timeout only | DONE | `66bedfc3`, Kotlin fuzz |
+| T2 Exit drain counts gated messages (atomic gate.waiting + outbox on the main thread) | DONE | `db33ae0e`, Robolectric test |
+| T3 Texture ledger (atlases, backdrop, guests, Asa); hard guest cap (the second species waits); ETC2 / ASTC tried with a visual diff | DONE (kept uncompressed) | `d53e3710`; ETC2 ~33 dB PSNR with up to 135/255 error and ASTC 23-42 dB (overlays 23 dB) are too lossy for the painted art |
+| T4 Export includes `*.png`; `ResourceLoader.exists` for every seasonal sprite; no `Image.load_from_file` fallback in exported builds | DONE | `76e78a20`, `test_r8` |
+| T5 One process-wide ordered queue; the outfit push goes through it with `sendRetrying` | DONE | `db33ae0e`, a test with two service instances |
+| Low: guest_sheets release never calls `load_threaded_get` on the main thread | DONE | `d53e3710` |
+| Low: scripts check Godot 4.7.2.stable + a sha256 pin | DONE | `scripts/asahome-godot-check.sh` |
+| Low: Android test count reported as AsaHome-only (no TTS tests in the count) | DONE | see Tests |
+| Low: no durable outbox after the 3 s cap | DOCUMENTED | Ops still unsent after the 3 s exit cap are dropped. On the next start the host re-sends the full scene and life, so nothing persistent is lost. A ui op in flight (such as a tap) can be lost. |
+| Low: the fuzz drives the real `home_life.gd` headless with wire traces | SKIPPED | It would need a Godot binary inside the Gradle host test. The Kotlin fuzz keeps its model of the engine, and `test_r8` / `test_r7` cover `home_life.gd` itself. |
+
+### Approved art
+
+| Item | State | Evidence |
+|---|---|---|
+| `xmas_ornament_01..07` (80x162, anchor 40,95) stacked over the bare tree (manifest `xmas_items_v2.json`); the region-clip path is gone; one layer is hung per day by a tap on the tree | DONE | `76e78a20`, `r8_xmas_overview.png`, `r8_xmas_close.png`, `r8_xmas_hang_tap.png` |
+| Rain window v2, tea cup, treat props, clouds | WAITING | not delivered yet; code-drawn versions are used |
