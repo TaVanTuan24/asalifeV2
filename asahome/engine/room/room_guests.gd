@@ -677,6 +677,17 @@ func pet() -> bool:
 func head_point() -> Vector2:
 	return get_global_transform_with_canvas() * (pos + Vector2(0, -24.0 * SCALE))
 
+## Round K wrap-up: the guest's visible BODY on screen. The strip rect (screen_rect) is padded, the
+## body is about a third of its width either side of the head, from just above the head to the feet.
+func body_rect() -> Rect2:
+	var r := screen_rect()
+	if not r.has_area():
+		return r
+	var hp := head_point()
+	var half := r.size.x * 0.32
+	var top := maxf(r.position.y, hp.y - r.size.y * 0.15)
+	return Rect2(Vector2(hp.x - half, top), Vector2(half * 2.0, r.end.y - top))
+
 ## Round G UX 6: the guest's drawn box on screen (sprite strip, else the code-drawn size).
 func screen_rect() -> Rect2:
 	if phase == "idle" or kind == "" or not visible:

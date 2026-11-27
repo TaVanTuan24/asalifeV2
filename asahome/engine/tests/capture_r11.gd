@@ -54,7 +54,7 @@ func _s(name: String) -> void:
 		var lf: Dictionary = (_hl.life as Dictionary).duplicate(true)
 		var sur = _main.room_surround
 		var gw = sur.garden.weather if sur.garden != null else ""
-		lf["_scene"] = {"weather": str(gw), "lighting": str(sur.lighting)}
+		lf["_scene"] = {"weather": str(gw), "lighting": str(_main.room_ambient.lighting) if _main.room_ambient != null else ""}
 		shot_life[file] = lf
 	if movie:
 		await _frames(60)
@@ -418,10 +418,18 @@ func _run() -> void:
 	await _s("album")
 	comp.close()
 	await _frames(6)
-	var f := FileAccess.open(out.path_join("r11_life.json"), FileAccess.WRITE)
+	# one r11_life.json for every run (1.65, 1.83, native): shot file names carry the tag, so the
+	# runs merge; each shot also records the cpd / tag / view it was taken at
+	var lp := out.path_join("r11_life.json")
+	var prev = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null
+	var all_shots: Dictionary = (prev.get("shots", {}) as Dictionary) if typeof(prev) == TYPE_DICTIONARY else {}
+	for k in shot_life:
+		(shot_life[k] as Dictionary)["_scene"].merge({"cpd": cpd, "tag": tag, "view": [vs.x, vs.y], "nostretch": nostretch}, true)
+		all_shots[k] = shot_life[k]
+	var f := FileAccess.open(lp, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"source": life_path.get_file(), "cpd": cpd, "tag": tag, "shots": shot_life}))
+		f.store_string(JSON.stringify({"source": life_path.get_file(), "note": "the life each shot actually ran on (hl.life at the shot); _scene = weather / lighting / cpd / tag / view", "shots": all_shots}))
 		f.close()
 	print("LIFE_SHOTS ", shot_life.size())
-	print("R10_CAPTURE overlaps=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d" % [overlaps, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size()])
+	print("R11_CAPTURE overlaps=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d" % [overlaps, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size()])
 	quit(0)

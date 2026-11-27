@@ -57,8 +57,8 @@ static func collect(main) -> Array:
 	var fr: Array = main.focus_rects()
 	for i in fr.size():
 		add.call("asa" if i == 0 else "prop", fr[i])
-	if main.room_guests != null and main.room_guests.has_method("screen_rect"):
-		add.call("guest", main.room_guests.screen_rect())
+	if main.room_guests != null and main.room_guests.has_method("body_rect"):
+		add.call("guest", main.room_guests.body_rect())   # round K: the visible body, not the padded strip
 	return out
 
 ## Faded to nothing (set_modal / set_sheet) counts as hidden.

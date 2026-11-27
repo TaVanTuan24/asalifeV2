@@ -844,6 +844,10 @@ func place_play() -> void:
 		for c in cands:
 			var r := Rect2(c, sz)
 			var ok := view.encloses(r) and not (asa_r.has_area() and r.intersects(asa_r))
+			# round K wrap-up: also clear of the prop Asa uses and of the guest's own body
+			for b in fr.slice(1) + [main.room_guests.body_rect()]:
+				if ok and (b as Rect2).has_area() and (b as Rect2).intersects(r):
+					ok = false
 			for o in occ:
 				if ok and (o as Rect2).has_area() and (o as Rect2).intersects(r):
 					ok = false
