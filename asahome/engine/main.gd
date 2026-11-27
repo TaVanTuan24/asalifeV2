@@ -150,6 +150,7 @@ func _ready() -> void:
 	room_shop.name = "RoomShop"
 	add_child(room_shop)
 	room_shop.buy_pressed.connect(request_buy_furniture)
+	room_shop.save_pressed.connect(set_saving_goal)
 	room_shop.place_pressed.connect(request_place_furniture)
 	room_shop.closed.connect(func(): pass)
 	room_fade = RoomFade.new()
@@ -276,6 +277,7 @@ func _ready() -> void:
 			room_companion.apply_life(l)
 		if room_hud != null:
 			room_hud.set_life(l)
+			room_hud.set_saving(l.get("saving", {}) if typeof(l.get("saving", {})) == TYPE_DICTIONARY else {})
 			if room_companion != null:
 				room_hud.set_mood(room_companion.mood_today())
 		room_r2.on_life(l))
@@ -640,6 +642,8 @@ func _on_visitor_landed() -> void:
 	if room_companion != null and room_companion.is_open():
 		return
 	ctl.say_pool("visitor_bird")
+	if room_r2 != null:
+		room_r2.queue_guest_moment("bird", 4.0)
 
 ## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
 ## visit ever is photographed for the album's guest row (on device only).
@@ -659,6 +663,8 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 	if ctl.emote != null:
 		ctl.emote.pop("heart")
 	guest_reactions += 1
+	if room_r2 != null:
+		room_r2.queue_guest_moment(kind)
 	if room_hud != null:
 		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
 	if ctl.speech == null or ctl.speech.is_showing():
@@ -728,6 +734,23 @@ func toast_blocked() -> bool:
 	return ctl != null and ctl.speech != null and ctl.speech.is_showing()
 
 ## Review r2: tap to pet the staying guest (hearts, a line, haptic; the guest task counts here).
+## Round E: pin (or unpin, same id again) the furniture item Asa is "saving for together".
+func set_saving_goal(fid: String, nm: String, price: int) -> void:
+	if home_life == null:
+		return
+	var cur: Dictionary = home_life.life.get("saving", {}) if typeof(home_life.life.get("saving", {})) == TYPE_DICTIONARY else {}
+	if str(cur.get("id", "")) == fid:
+		home_life.set_local("saving", "goal", "")
+		if room_shop != null:
+			room_shop.saving_id = ""
+		return
+	home_life.set_local("saving", "goal", "%s|%s|%d" % [fid, nm.replace("|", " "), price])
+	if room_shop != null:
+		room_shop.saving_id = fid
+	var ctl = asa_controller()
+	if ctl != null and ctl.speech != null and ctl.asa != null and not ctl.away:
+		ctl.speech.say("Mình cùng để dành cho %s nha!" % nm, ctl.asa)
+
 func pet_guest() -> bool:
 	if room_guests == null or not room_guests.pet():
 		return false

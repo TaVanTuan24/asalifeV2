@@ -24,7 +24,7 @@ signal tasks_pressed()    # review r2: "Việc nhỏ x/3 · ước y/1" chip ope
 
 const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
 	"moods": {"happy": "vui", "ok": "bình thường", "tired": "mệt", "sad": "buồn", "stressed": "căng thẳng"}, "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
-	"wish": "Điều ước", "diary": "Nhật ký", "gift": "Quà",
+	"wish": "Asa mong", "diary": "Nhật ký", "gift": "Quà",
 	"comfort": "Phòng ấm cúng %d điểm", "collection": "có %d trên %d món đồ", "got_it": "Đã hiểu",
 	"tasks": "Nhiệm vụ %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Tối đa", "project": "Dự án: %s",
 	"streak": "%d ngày bên nhau", "gift_today": "Quà hôm nay: +%d xu",
@@ -409,6 +409,11 @@ func tasks_chip_text() -> String:
 ## Review r3 UX: reward text colour with 4.5:1 or better on the cream cards.
 const REWARD_GOLD := Color(0.541, 0.380, 0.086)   # #8A6116
 const MUTED := Color(0.45, 0.40, 0.47)
+## Round E UX: text colours on the cream card at 4.5:1 or better (test_r5 checks them).
+const OK_GREEN := Color(0.184, 0.42, 0.27)      # wish done / lure met, 6.0:1
+const HEAD_PINK := Color(0.55, 0.28, 0.42)      # section headers, 6.1:1
+const HEAD_PLUM := Color(0.47, 0.34, 0.55)      # plum text, 5.6:1
+const WARN_RED := Color(0.62, 0.26, 0.3)        # blocked note, 5.9:1
 
 static func toast_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -826,8 +831,48 @@ func _layout_top() -> void:
 		else:
 			tasks_chip.position = Vector2(tx, y0 + (sz.y - tsz.y) * 0.5)
 		tasks_chip.size = tsz
+	# round E: the item Asa and you are saving for, under the status chip
+	if saving_chip != null:
+		saving_chip.visible = saving_text() != "" and not _edit_mode
+		if saving_chip.visible:
+			saving_label.text = saving_text()
+			saving_chip.reset_size()
+			saving_chip.position = Vector2(x0, below_y + 8.0)
+			saving_chip.size = saving_chip.get_combined_minimum_size()
+			below_y = saving_chip.position.y + saving_chip.size.y
 	if fps_label != null:
 		fps_label.position = Vector2(x0 + 4.0, below_y + 6.0)
+
+## Round E: "Cùng để dành" goal (life.saving {id, name, price}) and progress with the coins.
+var saving := {}
+var saving_chip: PanelContainer
+var saving_label: Label
+
+func set_saving(sv: Dictionary) -> void:
+	saving = sv if typeof(sv) == TYPE_DICTIONARY else {}
+	if saving_chip == null and root != null:
+		saving_label = _chip_label("Saving", 17)
+		saving_chip = _chips[saving_label]
+		saving_chip.name = "SavingChip"
+		saving_chip.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.95, 0.97, 0.94), 18, 6))
+	if _layout != null:
+		_layout_top()
+
+func saving_text() -> String:
+	if saving.is_empty():
+		return ""
+	var price := int(saving.get("price", 0))
+	var have := mini(maxi(_coins, 0), price) if price > 0 else maxi(_coins, 0)
+	var nm := str(saving.get("name", ""))
+	if price > 0 and _coins >= price:
+		return ("♡ Đủ xu cho %s rồi!" if not english_ui() else "♡ Enough for %s!") % nm
+	return ("♡ Cùng để dành: %s %d/%d" if not english_ui() else "♡ Saving for %s %d/%d") % [nm, have, price]
+
+func english_ui() -> bool:
+	return _texts.get("wish", "") == "Wishes"
+
+func saving_rect() -> Rect2:
+	return saving_chip.get_global_rect() if saving_chip != null and saving_chip.visible else Rect2()
 
 func status_rect() -> Rect2:
 	return Rect2(status_bar.position, status_bar.size) if status_bar != null and status_bar.visible else Rect2()

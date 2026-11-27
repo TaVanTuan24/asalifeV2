@@ -262,6 +262,21 @@ const POOLS := {
 		["visitor_bird_5", "Bạn chim đậu trên cành ngó vào phòng mình đó.", "The bird is perched on a branch peeking into our room."],
 		["visitor_bird_6", "Lông bạn chim óng ánh dưới nắng đẹp ghê.", "The bird's feathers shimmer so nicely in the sun."],
 	],
+	"moment_cat": [
+		["moment_cat_1", "Để mình vuốt bé mèo một chút nha, nhẹ nhẹ thôi.", "Let me pet the kitty a little, gently."],
+		["moment_cat_2", "Bé mèo kêu rừ rừ rồi kìa, thích ghê.", "The kitty is purring, it likes it."],
+		["moment_cat_3", "Lông bé mèo mềm như mây luôn đó.", "The kitty's fur is soft as a cloud."],
+	],
+	"moment_rabbit": [
+		["moment_rabbit_1", "Mình chia cho bé thỏ nửa củ cà rốt nè.", "I'll share half a carrot with the bunny."],
+		["moment_rabbit_2", "Bé thỏ gặm cà rốt nghe rộp rộp, dễ thương quá.", "The bunny is crunching the carrot, so cute."],
+		["moment_rabbit_3", "Ăn từ từ thôi bé ơi, còn nhiều mà.", "Slowly, little one, there's plenty."],
+	],
+	"moment_bird": [
+		["moment_bird_1", "Suỵt, mình ngắm bạn chim một lát nha.", "Shh, let's watch the bird for a while."],
+		["moment_bird_2", "Bạn chim nghiêng đầu nhìn mình kìa.", "The bird is tilting its head at me."],
+		["moment_bird_3", "Mình đứng yên thôi, để bạn chim khỏi sợ.", "I'll stay still so the bird isn't scared."],
+	],
 	"streak": [
 		["streak_1", "Mấy hôm nay ngày nào cũng gặp bạn, vui ghê.", "We've met every day lately, I love it."],
 		["streak_2", "Gặp bạn đều đặn thế này, mình thấy yên tâm lắm.", "Seeing you this often makes me feel so safe."],

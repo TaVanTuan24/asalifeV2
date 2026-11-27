@@ -25,7 +25,7 @@ const MICRO_KINDS := ["tea", "cook", "read", "teddy", "sit"]
 const HUG_S := 1.8                 # review r4: hold this long to fill the heart meter
 const TALK_POOLS := ["hobby", "now", "weather"]   # review r4: sit offers 3 topics from existing pools
 const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "done_label": "✓ Đã xong", "close": "Đóng", "reward": "+%d xu",
-	"wish_row": "Mong muốn nhỏ: %s", "wish_free": "để Asa vui",
+	"perfect": "Hoàn hảo! Asa vui lắm", "wish_row": "Asa mong %s", "wish_free": "để Asa vui",
 	"cancel": "Thôi", "pour_p": "Đã rót %d%%", "stir_p": "Khuấy %d/%d lần", "pick_p": "Chạm vào một cuốn",
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
 	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
@@ -43,7 +43,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
 const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "done_label": "✓ Done", "close": "Close", "reward": "+%d coins",
-	"wish_row": "Small wish: %s", "wish_free": "just for Asa",
+	"perfect": "Perfect! Asa is so happy", "wish_row": "Asa wishes for %s", "wish_free": "just for Asa",
 	"cancel": "Not now", "pour_p": "Poured %d%%", "stir_p": "Stirred %d/%d", "pick_p": "Tap a book",
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
 	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
@@ -255,8 +255,9 @@ func _build_checklist() -> void:
 	if not w.is_empty():
 		list_box.add_child(HSeparator.new())
 		var done := bool(w.get("done", false))
+		var wr := int(w.get("reward", 0))
 		list_box.add_child(_row("Wish", ("✓ " if done else "♡ ") + t["wish_row"] % str(w.get("nameEn" if english else "name", "")),
-			t["wish_free"], done, str(w.get("action", "none"))))
+			t["reward"] % wr if wr > 0 else t["wish_free"], done, str(w.get("action", "none"))))
 	var close := _button(t["close"], 150.0)
 	close.name = "Close"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -273,7 +274,7 @@ func _row(nm: String, text: String, right: String, done: bool, action: String) -
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if done:
-		l.add_theme_color_override("font_color", Color(0.29, 0.48, 0.35))
+		l.add_theme_color_override("font_color", RoomHud.OK_GREEN)
 	r.add_child(l)
 	var rl := _label(16, right)
 	rl.add_theme_color_override("font_color", RoomHud.REWARD_GOLD if not done else Color(0.29, 0.48, 0.35))
@@ -283,7 +284,7 @@ func _row(nm: String, text: String, right: String, done: bool, action: String) -
 		# review r3 UX: a finished row is a quiet label, not a greyed button
 		var dl := _label(16, t["done_label"])
 		dl.name = "DoneLabel"
-		dl.add_theme_color_override("font_color", Color(0.29, 0.48, 0.35))
+		dl.add_theme_color_override("font_color", RoomHud.OK_GREEN)
 		dl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dl.custom_minimum_size.x = ScreenLayout.w(130.0)
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -378,6 +379,8 @@ func on_result(r: Dictionary) -> void:
 	var gift: Dictionary = r.get("gift", {})
 	if not gift.is_empty() and bool(gift.get("opened", false)):
 		_on_gift_opened(gift)
+	if not (r.get("story", []) as Array).is_empty():
+		show_story(r.get("story", []))
 	on_souvenir(r)
 	if is_checklist_open():
 		_build_checklist()
@@ -725,6 +728,7 @@ func finish_micro() -> void:
 		micro_kind = ""
 		micro_waiting = false
 		awaiting_care = k
+		last_quality = q
 		sent_quality.append([k, q, choice])
 		if main != null and main.home_life != null:
 			main.home_life.care(k, micro_proposed, q, choice)
@@ -747,9 +751,29 @@ func on_care_answer(kind: String, r: Dictionary) -> bool:
 			ctl.say_pool("care_wait")
 	return true
 
+var last_quality := ""
+var perfect_shows := 0              # tests
+
+## Round E: a perfect moment (full cup, every stir on the beat, a book picked...) gets a visible
+## pose and emote: Asa's happy one-shot, a big heart emote and a ring of hearts.
+func show_perfect() -> void:
+	perfect_shows += 1
+	var ctl = _ctl()
+	if ctl != null:
+		if ctl.asa != null:
+			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+		if ctl.emote != null:
+			ctl.emote.pop("heart")
+	_sparkle_asa(14)
+	if main != null and main.room_hud != null:
+		main.room_hud.toast(_t().get("perfect", "Hoàn hảo! Asa vui lắm"), 2.4)
+
 func _finish_outcome(kind: String, r: Dictionary) -> void:
 	var moment := str(r.get("moment", "normal"))
 	outcomes.append([kind, moment])
+	if last_quality == "perfect":
+		last_quality = ""
+		show_perfect()
 	var ctl = _ctl()
 	var t := _t()
 	haptic()
@@ -918,6 +942,25 @@ func propose(kind := "") -> bool:
 	_place_proposal()
 	return true
 
+## Round E: after "Buồn" or "Căng thẳng" Asa offers tea (or sitting together) at once, through
+## the proposal card (it skips the cooldown like any proposal). Shown after her mood line.
+var comfort_offers := 0
+func offer_comfort() -> String:
+	var ctl = _ctl()
+	var kind := ""
+	for k in ["tea", "sit"]:
+		if ctl == null or ctl.care_block(k) == "":
+			kind = k
+			break
+	if kind == "":
+		return ""
+	comfort_offers += 1
+	if is_inside_tree() and not (main != null and main.get("headless_now") == true):
+		get_tree().create_timer(2.2).timeout.connect(func(): propose(kind))
+	else:
+		propose(kind)
+	return kind
+
 func accept_proposal() -> void:
 	var k := proposal_kind
 	proposal.visible = false
@@ -999,6 +1042,179 @@ func open_gift() -> bool:
 	main.home_life.open_guest_gift(str(g.get("kind", "")), int(g.get("milestone", 0)))
 	return true
 
+## Round E: a guest milestone's 3-line mini-story, told by Asa one line at a time.
+var stories_told: Array = []
+func show_story(lines: Array) -> void:
+	stories_told.append(lines)
+	var ctl = _ctl()
+	if ctl == null or ctl.speech == null or ctl.asa == null:
+		return
+	for i in lines.size():
+		var line := str(lines[i])
+		if i == 0:
+			ctl.speech.say(line, ctl.asa)
+		elif is_inside_tree():
+			get_tree().create_timer(2.8 * i).timeout.connect(func():
+				if ctl != null and is_instance_valid(ctl) and ctl.speech != null:
+					ctl.speech.say(line, ctl.asa))
+
+# ---------------------------------------------------------------- round E: saving note
+
+## A little paper note pinned on the left wall: what Asa and you are saving for.
+var saving_note: Node2D
+func sync_saving_note(sv: Dictionary) -> void:
+	if main == null or main.room == null:
+		return
+	if sv.is_empty():
+		if saving_note != null and is_instance_valid(saving_note):
+			saving_note.queue_free()
+		saving_note = null
+		return
+	if saving_note == null or not is_instance_valid(saving_note):
+		saving_note = Node2D.new()
+		saving_note.name = "SavingNote"
+		saving_note.z_index = AsaRoom.Z_ENTITIES - 1
+		saving_note.z_as_relative = true
+		saving_note.draw.connect(_draw_saving_note)
+		main.room.add_child(saving_note)
+	saving_note.set_meta("name", str(sv.get("name", "")))
+	saving_note.position = Iso.grid_to_local(Vector2(0.0, 1.4)) + Vector2(0, -118)
+	saving_note.queue_redraw()
+
+func _draw_saving_note() -> void:
+	var n := saving_note
+	var f := ThemeDB.fallback_font
+	var nm := str(n.get_meta("name", ""))
+	var w := clampf(f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0, 44.0, 96.0)
+	n.draw_set_transform(Vector2.ZERO, 0.46, Vector2(1, 1))   # along the left wall
+	n.draw_rect(Rect2(Vector2(-w * 0.5, -18), Vector2(w, 34)), Color(1, 0.96, 0.78))
+	n.draw_rect(Rect2(Vector2(-w * 0.5, -18), Vector2(w, 34)), Color(0.85, 0.7, 0.5), false, 1.0)
+	n.draw_circle(Vector2(0, -18), 2.5, Color(0.93, 0.42, 0.56))
+	n.draw_string(f, Vector2(-w * 0.5 + 5, -4), "♡ để dành", HORIZONTAL_ALIGNMENT_LEFT, w - 8, 9, Color(0.55, 0.28, 0.42))
+	n.draw_string(f, Vector2(-w * 0.5 + 5, 10), nm, HORIZONTAL_ALIGNMENT_LEFT, w - 8, 11, Color(0.3, 0.2, 0.36))
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# ---------------------------------------------------------------- round E: Asa and a guest
+
+## One small moment per guest visit: Asa pets the cat, shares a carrot with the rabbit, watches the
+## bird. Queued a few seconds after the guest settles; plays only when Asa is free.
+const MOMENT_DELAY_S := 5.0
+var guest_moments: Array = []      # tests: kinds played
+var _moment_kind := ""
+var _moment_wait := -1.0
+var _moment_walking := false
+var carrot: Node2D
+
+func queue_guest_moment(kind: String, delay := MOMENT_DELAY_S) -> void:
+	if not kind in ["cat", "rabbit", "bird"]:
+		return
+	_moment_kind = kind
+	_moment_wait = delay
+
+func _tick_moment(delta: float) -> void:
+	if _moment_wait < 0.0 or _moment_walking:
+		return
+	_moment_wait -= delta
+	if _moment_wait > 0.0:
+		return
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or ctl.away or ctl.edit_mode or is_busy() or ctl.asa.mode != AsaCharacter.Mode.IDLE:
+		_moment_wait = 3.0   # try again soon
+		return
+	var k := _moment_kind
+	if k == "bird":
+		_moment_wait = -1.0
+		play_guest_moment("bird")
+		return
+	var g = main.room_guests if main != null else null
+	if g == null or g.kind != k or g.phase != "stay" or g.spot_tile.x < 0:
+		_moment_wait = -1.0
+		return
+	var next := _beside(g.spot_tile, ctl.asa.tile)
+	if next.x < 0 or Vector2(next - ctl.asa.tile).length() < 0.5:
+		_moment_wait = -1.0
+		play_guest_moment(k)
+		return
+	_moment_walking = true
+	ctl.asa.arrived.connect(_on_moment_arrived.bind(k), CONNECT_ONE_SHOT)
+	ctl.asa.walk_to(next)
+	# never wait forever on a walk that got interrupted
+	if is_inside_tree():
+		get_tree().create_timer(8.0).timeout.connect(func(): _moment_walking = false)
+
+func _on_moment_arrived(_tile: Vector2i, k: String) -> void:
+	_moment_walking = false
+	_moment_wait = -1.0
+	play_guest_moment(k)
+
+## A walkable tile next to [t] (closest to Asa), or (-1, -1).
+func _beside(t: Vector2i, from: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := 1e9
+	var ctl = _ctl()
+	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var n: Vector2i = t + d
+		if n == from:
+			return n
+		if ctl != null and ctl.asa != null and ctl.asa.pathfinder != null and ctl.asa.pathfinder.has_method("walkable") and not ctl.asa.pathfinder.walkable(n):
+			continue
+		if main.room != null and (n.x < 0 or n.y < 0 or n.x >= main.room.size.x or n.y >= main.room.size.y):
+			continue
+		var dd := Vector2(n - from).length()
+		if dd < bd:
+			bd = dd
+			best = n
+	return best
+
+func play_guest_moment(kind: String) -> void:
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null:
+		return
+	guest_moments.append(kind)
+	var g = main.room_guests if main != null else null
+	if kind in ["cat", "rabbit"] and g != null and g.spot_tile.x >= 0:
+		var d: Vector2 = Vector2(g.spot_tile) - Vector2(ctl.asa.tile)
+		if d.length() > 0.1:
+			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
+	match kind:
+		"cat":
+			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+			if g != null:
+				g.pet()
+				if main.room_juice != null:
+					main.room_juice.hearts(g.head_point(), 6)
+		"rabbit":
+			ctl.asa.play_oneshot("react") or ctl.asa.play_oneshot("wave")
+			_show_carrot()
+			if g != null:
+				g.pet()
+		"bird":
+			if ctl.emote != null:
+				ctl.emote.pop("note")
+	if main != null and main.home_sfx != null:
+		main.home_sfx.play("pop")
+	ctl.say_pool("moment_" + kind)
+
+## A code-drawn carrot between Asa and the bunny for a few seconds.
+func _show_carrot() -> void:
+	var g = main.room_guests if main != null else null
+	if g == null:
+		return
+	if carrot != null and is_instance_valid(carrot):
+		carrot.queue_free()
+	carrot = Node2D.new()
+	carrot.name = "Carrot"
+	carrot.position = g.pos + Vector2(-26 * g._face, -6)
+	carrot.draw.connect(func():
+		carrot.draw_colored_polygon(PackedVector2Array([Vector2(-5, -4), Vector2(5, -4), Vector2(0, 14)]), Color(0.96, 0.55, 0.2))
+		carrot.draw_line(Vector2(-3, 1), Vector2(1, 1), Color(0.8, 0.4, 0.15), 1.0)
+		carrot.draw_colored_polygon(PackedVector2Array([Vector2(-1, -4), Vector2(-5, -12), Vector2(1, -6)]), Color(0.36, 0.7, 0.34))
+		carrot.draw_colored_polygon(PackedVector2Array([Vector2(1, -4), Vector2(5, -12), Vector2(-1, -6)]), Color(0.3, 0.62, 0.3)))
+	g.add_child(carrot)
+	if is_inside_tree():
+		var c := carrot
+		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(c): c.queue_free())
+
 func _on_gift_opened(g: Dictionary) -> void:
 	gift_opened.append(g)
 	var t := _t()
@@ -1039,6 +1255,7 @@ func _draw_gift() -> void:
 ## On every life snapshot: queue the away message and the return card once per session.
 func on_life(l: Dictionary) -> void:
 	sync_gift()
+	sync_saving_note(l.get("saving", {}) if typeof(l.get("saving", {})) == TYPE_DICTIONARY else {})
 	# round E: the guaranteed live meeting: a guest Kotlin says is napping here is already in the room
 	var nap: Dictionary = l.get("napping", {}) if typeof(l.get("napping", {})) == TYPE_DICTIONARY else {}
 	if not nap.is_empty() and main != null and main.room_guests != null:
@@ -1174,5 +1391,6 @@ func _process(delta: float) -> void:
 	tick_micro(delta)
 	tick_proposals(delta)
 	_tick_once(delta)
+	_tick_moment(delta)
 	if gift_node != null and is_instance_valid(gift_node):
 		gift_node.queue_redraw()

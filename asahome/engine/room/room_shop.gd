@@ -3,6 +3,8 @@
 class_name RoomShop
 extends CanvasLayer
 
+signal save_pressed(furniture_id: String, name: String, price: int)   # round E: "Cùng để dành"
+var saving_id := ""
 signal buy_pressed(furniture_id: String)
 signal place_pressed(furniture_id: String)
 signal closed()
@@ -532,6 +534,19 @@ func _item_row(it: Dictionary) -> Control:
 			buy.modulate = Color(1, 1, 1, 0.7)
 		var fid := str(it.get("furnitureId", ""))
 		buy.pressed.connect(func(): buy_pressed.emit(fid))
+		# round E: not enough coins yet: pin it and save for it together (tap again to unpin)
+		if not afford or fid == saving_id:
+			var sv := _chip("♡ Để dành" if fid != saving_id else "♥ Đang dành", fid == saving_id)
+			sv.name = "Save_" + fid
+			sv.tooltip_text = "Cùng để dành"
+			sv.custom_minimum_size = Vector2(0, 48)
+			sv.add_theme_font_size_override("font_size", ScreenLayout.font(16))
+			var nm := str(it.get("name", fid))
+			var pr := int(it.get("price", 0))
+			sv.pressed.connect(func():
+				save_pressed.emit(fid, nm, pr)
+				call_deferred("_rebuild"))
+			h.add_child(sv)
 		h.add_child(buy)
 	return row
 

@@ -12,7 +12,7 @@ const RARITY_VI := {"small": "Quà nhỏ xinh", "medium": "Quà dễ thương", 
 const RARITY_EN := {"small": "A little gift", "medium": "A sweet gift", "large": "A big gift!", "jackpot": "A special gift!!"}
 const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho bạn một hộp quà.", "gift_open": "Mở quà",
 	"gift_opening": "Đang mở…", "gift_done": "Hôm nay bạn đã mở quà rồi: +%d xu.\nMai ghé nhà nhé, lại có quà mới.", "close": "Đóng",
-	"wish_title": "Điều ước của Asa", "wish_hint": "Bày đồ hợp ý hoặc làm cùng Asa để điều ước thành sự thật. Không có hạn chót.",
+	"wish_title": "Asa mong…", "wish_hint": "Mỗi ngày Asa mong một điều nhỏ. Làm cùng Asa là thành sự thật, không có hạn chót.",
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
 	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Chào Asa một câu để mở trang đầu tiên.", "diary_cta": "Ghé chào Asa",
@@ -25,7 +25,7 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"walk_title": "Asa đi dạo về", "walk_body": "Asa mang về %s cho bạn.", "walk_away": "Asa đi dạo · khoảng %d phút nữa về", "today_pick": "Hôm nay"}
 const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box for you.", "gift_open": "Open",
 	"gift_opening": "Opening…", "gift_done": "You opened today's gift: +%d coins.\nCome back tomorrow for a new one.", "close": "Close",
-	"wish_title": "Asa's wishes", "wish_hint": "Place something she'd like or spend time with her. No deadline.",
+	"wish_title": "Asa wishes…", "wish_hint": "Each day Asa wishes for one small thing. Do it together, no deadline.",
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
 	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "Say hi to Asa to start the first page.", "diary_cta": "Say hi to Asa",
@@ -701,9 +701,24 @@ func _fly_coins_from_asa(amount: int) -> void:
 		to = main.room_hud.jar_chip.get_global_rect().get_center()
 	main.room_juice.coins(from, to, clampi(amount / 3, 4, 12))
 
-func _render_wish(t: Dictionary) -> void:
-	title_label.text = t["wish_title"]
+## Round E: ONE wish list. With the life layer the card shows today's "Asa mong…" wish from
+## Kotlin (life.wish); the C1 presence wishes only remain for an old host without it.
+func wish_rows() -> Array:
+	var rows: Array = []
+	var lw: Dictionary = life.get("wish", {}) if typeof(life.get("wish", {})) == TYPE_DICTIONARY else {}
+	if not lw.is_empty():
+		rows.append({"id": str(lw.get("id", "")), "text": "Asa mong " + str(lw.get("name", "")), "textEn": "Asa wishes for " + str(lw.get("nameEn", "")),
+			"reward": int(lw.get("reward", 0)), "done": bool(lw.get("done", false))})
+		return rows
 	for w in presence.get("wishes", []):
+		if typeof(w) == TYPE_DICTIONARY:
+			rows.append(w)
+	return rows
+
+func _render_wish(t: Dictionary) -> void:
+	var lw0: Dictionary = life.get("wish", {}) if typeof(life.get("wish", {})) == TYPE_DICTIONARY else {}
+	title_label.text = str(lw0.get("title", t["wish_title"])) if not english else t["wish_title"]
+	for w in wish_rows():
 		if typeof(w) != TYPE_DICTIONARY:
 			continue
 		var r := HBoxContainer.new()
@@ -718,7 +733,7 @@ func _render_wish(t: Dictionary) -> void:
 		r.add_child(l)
 		var right := _label(18)
 		right.text = t["wish_done"] if bool(w.get("done", false)) else t["reward"] % int(w.get("reward", 0))
-		right.add_theme_color_override("font_color", Color(0.36, 0.6, 0.45) if bool(w.get("done", false)) else RoomHud.REWARD_GOLD)
+		right.add_theme_color_override("font_color", RoomHud.OK_GREEN if bool(w.get("done", false)) else RoomHud.REWARD_GOLD)
 		r.add_child(right)
 		body.add_child(r)
 	var hint := _label(16)
@@ -815,7 +830,7 @@ func _section(text: String) -> void:
 	h.name = "SectionTitle"
 	h.text = text
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	h.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	body.add_child(h)
 	body.move_child(h, 0)
 
@@ -870,7 +885,7 @@ func _render_album(t: Dictionary) -> void:
 	var c := _label(18)
 	c.text = t["album_count"] % [have, slots.size()]
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	c.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	c.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	body.add_child(c)
 	var grid := GridContainer.new()
 	grid.name = "AlbumGrid"
@@ -1152,6 +1167,9 @@ func set_mood(m: String) -> void:
 	apply_mood()
 	_queue.push_front(["mood_" + m, [], "heart" if m in ["happy", "ok"] else ""])
 	_line_t = 0.0
+	# round E: a low mood gets tea or sitting together offered right away
+	if m in ["sad", "stressed"] and main != null and main.room_r2 != null:
+		main.room_r2.offer_comfort()
 	if mode == "diary":
 		_render()
 
@@ -1166,7 +1184,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 	var q := _label(18)
 	q.text = t["mood_q"]
 	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	q.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	q.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	box.add_child(q)
 	var row := HBoxContainer.new()
 	row.name = "MoodRow"
@@ -1319,7 +1337,7 @@ func _render_diary(t: Dictionary) -> void:
 	var head := _label(20)
 	head.name = "DayHead"
 	head.text = date_heading(str(day.get("date", "")), str(presence.get("date", "")))
-	head.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	head.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	body.add_child(head)
 	var page := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
@@ -1393,7 +1411,7 @@ func _render_settings(t: Dictionary) -> void:
 	body.add_child(inv)
 	var note := _wrap(15, t["set_blocked"] if blocked else t["set_note"], TEXT_W)
 	note.name = "InvitesNote"
-	note.add_theme_color_override("font_color", Color(0.72, 0.36, 0.4) if blocked else MUTED)
+	note.add_theme_color_override("font_color", RoomHud.WARN_RED if blocked else MUTED)
 	body.add_child(note)
 	if blocked:
 		# review r3: one tap to the phone's notification settings for AsaLife
@@ -1502,7 +1520,7 @@ func _render_return_today() -> void:
 	box.name = "ReturnToday"
 	var h := _label(18)
 	h.text = t["return_title"]
-	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	h.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	box.add_child(h)
 	for it in c.get("items", []):
 		box.add_child(_wrap(17, "♡ " + return_item_text(it), TEXT_W))
@@ -1518,7 +1536,7 @@ func _render_pages() -> void:
 	box.name = "SecretPages"
 	var h := _label(18)
 	h.text = t["pages_title"]
-	h.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
+	h.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	box.add_child(h)
 	for pg in pages.slice(0, 3):
 		var l := _wrap(16, "✦ %s: %s" % [str(pg.get("title", "")), str(pg.get("text", ""))], TEXT_W)
@@ -1699,6 +1717,8 @@ func guest_row_text(lu: Dictionary) -> String:
 	var t := _t()
 	var k := str(lu.get("kind", ""))
 	var nm := str((t["lure_kind"] as Dictionary).get(k, k))
+	if str(lu.get("name", "")) != "":
+		nm = "%s (%s)" % [str(lu.get("name", "")), nm]
 	var v := int(lu.get("visits", 0))
 	var nx := int(lu.get("next", 0))
 	if nx > 0:
@@ -1735,9 +1755,62 @@ func guest_row(lu: Dictionary, met: bool) -> VBoxContainer:
 	v.add_child(pb)
 	var hint := _wrap(15, ("✓ %s: " % t["lure_met"] if met else "") + str(lu.get("textEn" if english else "text", "")), 540)
 	hint.name = "Hint"
-	hint.add_theme_color_override("font_color", MUTED if not met else Color(0.29, 0.48, 0.35))
+	hint.add_theme_color_override("font_color", MUTED if not met else RoomHud.OK_GREEN)
 	v.add_child(hint)
+	# round E: name the guest (saved in Kotlin, LOCAL_SET guest_names) once it has visited
+	if int(lu.get("visits", 0)) > 0:
+		var row := HBoxContainer.new()
+		row.name = "NameRow"
+		row.add_theme_constant_override("separation", 8)
+		var le := LineEdit.new()
+		le.name = "GuestName"
+		le.max_length = 16
+		le.text = str(lu.get("name", ""))
+		le.placeholder_text = "Đặt tên cho bé…" if not english else "Name this guest…"
+		le.custom_minimum_size = Vector2(ScreenLayout.w(260), ScreenLayout.touch(48))
+		le.add_theme_font_size_override("font_size", ScreenLayout.type(17))
+		le.text_submitted.connect(func(txt): set_guest_name(k, txt))
+		le.focus_exited.connect(func(): set_guest_name(k, le.text))
+		row.add_child(le)
+		v.add_child(row)
+	# round E: the mini-story of every milestone reached (3 lines each)
+	for st in lu.get("stories", []):
+		if typeof(st) != TYPE_DICTIONARY:
+			continue
+		var sh := _label(15)
+		sh.name = "StoryHead_%d" % int(st.get("milestone", 0))
+		sh.text = ("Chuyện lần ghé thứ %d" if not english else "Visit %d story") % int(st.get("milestone", 0))
+		sh.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+		v.add_child(sh)
+		var sl := _wrap(15, "\n".join(st.get("lines", [])), 540)
+		sl.name = "Story_%d" % int(st.get("milestone", 0))
+		v.add_child(sl)
 	return v
+
+## Round E: a guest's name (letters, digits and spaces, 16 max; Kotlin cleans it again).
+var names_set: Array = []          # tests
+func set_guest_name(kind: String, raw: String) -> void:
+	var clean := ""
+	for ch in raw.strip_edges():
+		if ch == " " or ch.to_upper() != ch.to_lower() or ch.is_valid_int():
+			clean += ch
+	clean = clean.strip_edges().substr(0, 16)
+	var cur := ""
+	for lu in life.get("lures", []):
+		if typeof(lu) == TYPE_DICTIONARY and str(lu.get("kind", "")) == kind:
+			cur = str(lu.get("name", ""))
+	if clean == cur:
+		return
+	names_set.append([kind, clean])
+	if _home_life() != null:
+		_home_life().set_local("guest_names", kind, clean)
+
+## Round E: the guest's name when the player gave one, else its kind word.
+func guest_name(kind: String, fallback: String) -> String:
+	for lu in life.get("lures", []):
+		if typeof(lu) == TYPE_DICTIONARY and str(lu.get("kind", "")) == kind and str(lu.get("name", "")) != "":
+			return str(lu.get("name", ""))
+	return fallback
 
 ## Review r3: "Truyện đã đọc": every finished story can be opened again from Sưu tập.
 func finished_stories() -> Array:
