@@ -154,7 +154,7 @@ class AsaHomeLifeTest {
         assertTrue(snap["flags"]!!.jsonObject["camera_hint"]!!.jsonPrimitive.boolean)
         assertEquals("p1.png", snap["photos"]!!.jsonArray.single().jsonObject["id"]!!.jsonPrimitive.content)
         assertTrue(snap["shelf"]!!.jsonArray.any { it.jsonPrimitive.content == "cat_bell" }, "new keepsakes go on the shelf")
-        assertEquals(16, snap["keepsakes"]!!.jsonArray.size)
+        assertEquals(AsaHomeLifeContent.KEEPSAKES.size, snap["keepsakes"]!!.jsonArray.size)
         assertEquals(15, snap["goals"]!!.jsonArray.size)
         assertTrue(snap["memory"]!!.jsonArray.isNotEmpty())
     }

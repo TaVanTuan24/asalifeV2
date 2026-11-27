@@ -204,7 +204,12 @@ class AsaHomeHostSession(
             "WALK_CHECK" -> listOfNotNull(dailyRewards?.snapshot(userId())?.let { presenceMessage(it) })
             // Wave 2 life (Kotlin-owned): care menu, weekly story, engine-local data, keepsake shelf, memory book.
             "CARE" -> withLife(payload.str("op")) { life, uid ->
-                life.care(uid, payload.str("kind").orEmpty(), payload["raining"]?.toString() == "true", proposed = payload["proposed"]?.toString() == "true")
+                life.care(
+                    uid, payload.str("kind").orEmpty(), payload["raining"]?.toString() == "true",
+                    proposed = payload["proposed"]?.toString() == "true",
+                    // Review r3: the micro-moment's result (perfect | ok) and the picked book.
+                    quality = payload.str("quality").orEmpty(), choice = payload.str("choice").orEmpty(),
+                )
             }
             "STORY_READ" -> withLife(payload.str("op")) { life, uid -> life.readChapter(uid) }
             // Review r2: guests (pet = the guest task), milestone gifts, the offline-visit message.
@@ -286,9 +291,8 @@ class AsaHomeHostSession(
         val rewards = dailyRewards ?: return emptyList()
         val life = rewards.life ?: return emptyList()
         val uid = userId()
-        val cached = if (!op.isNullOrBlank()) life.replay(uid, op) else null
-        val r = cached ?: block(life, uid)
-        if (cached == null && !op.isNullOrBlank()) life.remember(uid, op, r)
+        // Review r3: action + op id in one locked save (a resend gets the cached answer).
+        val r = life.applyOnce(uid, op) { block(life, uid) }
         val out = mutableListOf(
             HostMessage(
                 "life.update",
@@ -318,7 +322,9 @@ class AsaHomeHostSession(
             scene?.placements?.filter { room == null || it.roomId == room }?.map { it.furnitureId }
         }.getOrNull() ?: emptyList()
         val lures = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.luresMet(ids)
-        runCatching { life.arrive(uid, lures, scheduleSlot()) }.onFailure { if (it is CancellationException) throw it }
+        // Review r3: what the room can do filters today's tasks and the return card.
+        val caps = io.github.tavantuan24.asalife.asahome.life.AsaHomeLifeExtras.capabilities(ids)
+        runCatching { life.arrive(uid, lures, scheduleSlot(), caps) }.onFailure { if (it is CancellationException) throw it }
     }
 
     // ------------------------------------------------------------------ outgoing builders

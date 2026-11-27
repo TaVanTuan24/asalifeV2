@@ -152,7 +152,7 @@ class AsaHomeDailyRewards(
         return AsaHomePresence(
             date = date,
             gift = AsaHomeGift(giftAmount, claimedToday = giftDone, justClaimed = justGift, rarity = AsaHomeCompanion.giftRarity(giftAmount)),
-            tasks = life?.tasksFor(userId, localToday)?.map { t ->
+            tasks = life?.tasksToday(userId, localToday)?.map { t ->
                 task(t.id, t.name, t.nameEn, t.reward, has(Keys.task(userId, date, t.id)), t.id in justTasks)
             } ?: listOf(
                 task(TASK_VISIT, "Ghé nhà", "Visit home", AsaHomePrices.TASK_VISIT, visitDone, TASK_VISIT in justTasks),

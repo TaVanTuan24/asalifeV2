@@ -86,8 +86,9 @@ class AsaHomeReviewR2Test {
         repeat(5) { readAll(e); fixture.epochMillis += day }
         assertEquals(2, storyPays, "the second story, finished in a new ISO week, pays again")
         val q2 = e.life.snapshot(e.userId)["quest"]!!.jsonObject
-        assertEquals(first, q2["story"]!!.jsonPrimitive.content, "all finished: the oldest starts a new cycle")
-        assertEquals(1, q2["cycle"]!!.jsonPrimitive.int)
+        // review r3: eight stories now, so the third one starts (the cycle test lives in AsaHomeReviewR3Test)
+        assertEquals(AsaHomeLifeContent.STORIES[2].id, q2["story"]!!.jsonPrimitive.content, "the next unfinished story starts")
+        assertEquals(0, q2["cycle"]!!.jsonPrimitive.int)
     }
 
     @Test
@@ -159,10 +160,10 @@ class AsaHomeReviewR2Test {
         assertEquals(1, gifts.size, "the 3rd visit leaves a sparkle gift")
         val before = e.balance()
         val o = e.life.openGift(e.userId, "cat", 3)
-        assertEquals(5L, o.coins)
-        assertEquals(before + 5L, e.balance())
+        assertEquals(10L, o.coins, "review r3: 10 / 15 / 25 xu")
+        assertEquals(before + 10L, e.balance())
         assertFalse(e.life.openGift(e.userId, "cat", 3).accepted, "a gift opens once")
-        assertEquals(before + 5L, e.balance())
+        assertEquals(before + 10L, e.balance())
         assertTrue(AsaHomeLifeExtras.luresMet(listOf("rug_round", "sofa_pink")).contains("cat"))
         assertFalse(AsaHomeLifeExtras.luresMet(listOf("rug_doormat", "sofa_pink")).contains("cat"))
         assertTrue(AsaHomeLifeExtras.luresMet(listOf("plant_a", "plant_b", "plant_c")).contains("rabbit"))

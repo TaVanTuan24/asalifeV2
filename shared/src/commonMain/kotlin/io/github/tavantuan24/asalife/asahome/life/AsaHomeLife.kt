@@ -4,6 +4,10 @@ import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlin.random.Random
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
@@ -121,6 +125,9 @@ data class LifeState(
     val seasonLines: Map<String, String> = emptyMap(),
     val proposalsDay: Map<String, Int> = emptyMap(),
     val wishDone: Map<String, String> = emptyMap(),
+    // review r3
+    val taskSet: Map<String, List<String>> = emptyMap(),     // date -> today's task ids (room-filtered, stable)
+    val lineBag: Map<String, List<Int>> = emptyMap(),        // pool key -> special lines already said
 )
 
 @Serializable
@@ -175,18 +182,37 @@ class AsaHomeLife(
 
     // ------------------------------------------------------------------ persistence
 
-    /** True when the file could not be read at all (I/O error): this session never writes over it. */
+    /**
+     * True while the file could not be read at all (I/O error): nothing is written over it.
+     * Review r3: no longer for the whole session. The read is retried (bounded) at most every
+     * [READ_RETRY_MS] at the start of the next action; a good read reloads the file and unblocks.
+     * The engine sees it as `storage: "blocked"` in the snapshot.
+     */
     var writesBlocked = false
         private set
+    private var lastReadTryMs = 0L
+    /** Review r3: inside [applyOnce] the action's saves only update memory; one write at the end. */
+    private var batch = 0
 
     private fun decode(text: String?): LifeFile? =
         text?.let { runCatching { json.decodeFromString(LifeFile.serializer(), it) }.getOrNull() }
 
+    /** Up to [READ_TRIES] attempts: a transient I/O error does not block anything. */
+    private fun readWithRetry(): Result<String?> {
+        var last: Result<String?> = Result.failure(IllegalStateException("not read"))
+        repeat(READ_TRIES) {
+            last = runCatching { store.read() }
+            if (last.isSuccess) return last
+        }
+        return last
+    }
+
     private fun load(): LifeFile {
         file?.let { return it }
-        val read = runCatching { store.read() }
+        lastReadTryMs = nowMs()
+        val read = readWithRetry()
         if (read.isFailure) {
-            log("life: read failed, writes blocked this session (${read.exceptionOrNull()?.message})")
+            log("life: read failed $READ_TRIES times, writes paused until a read works (${read.exceptionOrNull()?.message})")
             writesBlocked = true
             val empty = decode(runCatching { store.readBackup() }.getOrNull()) ?: LifeFile()
             file = empty
@@ -199,10 +225,43 @@ class AsaHomeLife(
             log("life: life.json unreadable, moved aside")
             runCatching { store.quarantine() }
             parsed = decode(runCatching { store.readBackup() }.getOrNull())
+        } else if (text == null) {
+            // Review r3: the main file is missing (e.g. a crash between renames): use the backup.
+            parsed = decode(runCatching { store.readBackup() }.getOrNull())
+            if (parsed != null) log("life: life.json missing, restored from the backup")
         }
         val out = parsed ?: LifeFile()
         file = out
         return out
+    }
+
+    /** Review r3: while blocked, retry the read (bounded, rate limited); a good read reloads and unblocks. */
+    private fun refreshIfBlocked() {
+        if (!writesBlocked || nowMs() - lastReadTryMs < READ_RETRY_MS) return
+        lastReadTryMs = nowMs()
+        val read = readWithRetry()
+        if (read.isFailure) return
+        val text = read.getOrNull()
+        val parsed = decode(text) ?: if (text == null) decode(runCatching { store.readBackup() }.getOrNull()) else null
+        if (parsed == null && text != null) return   // garbage: stay blocked, never overwrite it
+        file = parsed ?: LifeFile()
+        writesBlocked = false
+        log("life: storage readable again, writes resumed")
+    }
+
+    private class LockOwner(val life: AsaHomeLife) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<LockOwner>
+    }
+
+    /** The life lock, re-entrant for the same coroutine (so [applyOnce] can wrap a public action). */
+    private suspend fun <T> locked(block: suspend () -> T): T {
+        if (coroutineContext[LockOwner]?.life === this) return block()
+        return lock.withLock {
+            withContext(LockOwner(this)) {
+                refreshIfBlocked()
+                block()
+            }
+        }
     }
 
     private fun state(userId: String): LifeState = migrate(load().users[userId] ?: LifeState())
@@ -220,9 +279,10 @@ class AsaHomeLife(
     }
 
     private fun save(userId: String, s: LifeState) {
-        val next = load().copy(users = load().users + (userId to prune(s.copy(lastSeenMs = nowMs()))))
+        val base = load()
+        val next = base.copy(users = base.users + (userId to prune(s.copy(lastSeenMs = nowMs()))))
         file = next
-        if (writesBlocked) return
+        if (batch > 0 || writesBlocked) return
         store.write(json.encodeToString(LifeFile.serializer(), next))
     }
 
@@ -242,19 +302,21 @@ class AsaHomeLife(
             awayDay = s.awayDay,
             away = s.away.filter { it.date >= keep },
             ops = s.ops.takeLast(MAX_OPS),
-            gifts = s.gifts.filter { !it.opened || it.milestone >= 0 }.takeLast(40),
+            // Review r3: unopened gifts stay; only the last few opened ones are kept (dedupe history).
+            gifts = s.gifts.filter { !it.opened } + s.gifts.filter { it.opened }.takeLast(12),
+            taskSet = s.taskSet.filterKeys { it >= keep },
         )
     }
 
-    suspend fun carePoints(userId: String): Int = lock.withLock { state(userId).carePoints }
+    suspend fun carePoints(userId: String): Int = locked { state(userId).carePoints }
 
-    suspend fun flag(userId: String, key: String): Boolean = lock.withLock { state(userId).flags[key] == true }
+    suspend fun flag(userId: String, key: String): Boolean = locked { state(userId).flags[key] == true }
 
     /** Wave 3: read-only summary for the home-screen widget and visit invites. Never writes. */
-    suspend fun glance(userId: String): LifeGlance = lock.withLock {
+    suspend fun glance(userId: String): LifeGlance = locked {
         val s = state(userId)
         val date = today()
-        val tasks = tasksFor(userId, date)
+        val tasks = todaysTasks(userId, s, date)
         LifeGlance(
             tasksDone = tasks.count { taskDone(userId, s, date, it.id) },
             tasksTotal = tasks.size,
@@ -264,7 +326,7 @@ class AsaHomeLife(
         )
     }
 
-    suspend fun didToday(userId: String, event: String): Boolean = lock.withLock {
+    suspend fun didToday(userId: String, event: String): Boolean = locked {
         event in (state(userId).events[today().toString()] ?: emptyList())
     }
 
@@ -277,10 +339,36 @@ class AsaHomeLife(
 
     // ------------------------------------------------------------------ daily tasks
 
-    fun tasksFor(userId: String, date: LocalDate): List<AsaHomeLifeContent.Task> {
-        val rest = AsaHomeLifeContent.TASKS.filter { it.id != AsaHomeLifeContent.TASK_VISIT }.toMutableList()
+    /**
+     * Today's tasks: "visit" + 2 more, seeded per user+date. Review r3: with [caps] (what the room
+     * can do) and [hour], tasks the room cannot support are filtered out BEFORE the seeded shuffle
+     * (no "cook" without a stove, no "guest" without a lure or at the wrong time); [keep] (tasks
+     * already done today) stay in the set.
+     */
+    fun tasksFor(
+        userId: String,
+        date: LocalDate,
+        caps: Set<String>? = null,
+        hour: Int = 12,
+        keep: List<String> = emptyList(),
+    ): List<AsaHomeLifeContent.Task> {
+        val visit = AsaHomeLifeContent.TASKS.first { it.id == AsaHomeLifeContent.TASK_VISIT }
+        val kept = keep.mapNotNull { id -> AsaHomeLifeContent.TASKS.firstOrNull { it.id == id && it.id != visit.id } }
+        val rest = AsaHomeLifeContent.TASKS
+            .filter { it.id != visit.id && it !in kept }
+            .filter { caps == null || AsaHomeLifeExtras.taskPossible(it.id, caps, hour) }
+            .toMutableList()
         rest.shuffle(Random(seedOf("$userId|$date")))
-        return listOf(AsaHomeLifeContent.TASKS.first { it.id == AsaHomeLifeContent.TASK_VISIT }) + rest.take(TASKS_PER_DAY - 1)
+        return listOf(visit) + (kept + rest).take(TASKS_PER_DAY - 1)
+    }
+
+    /** Review r3: today's (room-filtered) task set, for the presence/widget summaries. */
+    suspend fun tasksToday(userId: String, date: LocalDate): List<AsaHomeLifeContent.Task> = locked { todaysTasks(userId, state(userId), date) }
+
+    /** The set fixed for [date] at the first arrive of the day (room-filtered), else the plain seeded set. */
+    private fun todaysTasks(userId: String, s: LifeState, date: LocalDate): List<AsaHomeLifeContent.Task> {
+        val ids = s.taskSet[date.toString()] ?: return tasksFor(userId, date)
+        return ids.mapNotNull { id -> AsaHomeLifeContent.TASKS.firstOrNull { it.id == id } }
     }
 
     private suspend fun taskDone(userId: String, s: LifeState, date: LocalDate, id: String): Boolean =
@@ -295,7 +383,7 @@ class AsaHomeLife(
         if (event !in todays) s = s.copy(events = s.events + (d to (todays + event)))
         var coins = 0L
         val just = mutableSetOf<String>()
-        for (task in tasksFor(userId, date)) {
+        for (task in todaysTasks(userId, s, date)) {
             if (task.event != event || taskDone(userId, s, date, task.id)) continue
             if (grant(userId, taskKey(userId, d, task.id), task.reward, "task_${task.id}")) coins += task.reward
             just += task.id
@@ -318,7 +406,7 @@ class AsaHomeLife(
         return all[seedOf("wish|$userId|$date").mod(all.size)]
     }
 
-    suspend fun event(userId: String, event: String): LifeResult = lock.withLock {
+    suspend fun event(userId: String, event: String): LifeResult = locked {
         val (s1, r) = onEvent(userId, state(userId), event)
         val (s2, k, g) = awards(userId, s1)
         save(userId, s2)
@@ -334,17 +422,31 @@ class AsaHomeLife(
         return if (left > 0L) (left + 999L) / 1000L else 0L
     }
 
-    /** One care moment. Cooldown only hides the reward: no penalty, no lost points, ever. */
-    suspend fun care(userId: String, id: String, raining: Boolean = false, proposed: Boolean = false): LifeResult = lock.withLock {
-        AsaHomeLifeContent.CARE.firstOrNull { it.id == id } ?: return@withLock LifeResult(accepted = false, reason = "unknown_care")
+    /**
+     * One care moment. Cooldown only hides the reward: no penalty, no lost points, ever.
+     * Review r3: [quality] ("perfect" | "ok" | "") and [choice] (the read book) come from the
+     * micro-moment, which now plays BEFORE the request. A perfect moment adds ~10 points to the
+     * special/secret odds; the book picks the line and page pool; special lines come from a
+     * no-repeat bag; a proposal is used up only when it actually skipped a cooldown.
+     */
+    suspend fun care(
+        userId: String,
+        id: String,
+        raining: Boolean = false,
+        proposed: Boolean = false,
+        quality: String = "",
+        choice: String = "",
+    ): LifeResult = locked {
+        AsaHomeLifeContent.CARE.firstOrNull { it.id == id } ?: return@locked LifeResult(accepted = false, reason = "unknown_care")
         var s = state(userId)
         val d = today().toString()
-        // Review r2: Asa's own proposal (1-2 a day) skips the cooldown; otherwise a waiting care suggests a free one.
+        val book = choice.takeIf { id == "read" && it in AsaHomeLifeExtras.BOOKS }.orEmpty()
         val usedProposals = s.proposalsDay[d] ?: 0
-        val viaProposal = proposed && usedProposals < AsaHomeLifeExtras.PROPOSALS_PER_DAY
-        if (cooldownLeftS(s, id) > 0L && !viaProposal) {
+        val waiting = cooldownLeftS(s, id) > 0L
+        val viaProposal = proposed && waiting && usedProposals < AsaHomeLifeExtras.PROPOSALS_PER_DAY
+        if (waiting && !viaProposal) {
             val free = AsaHomeLifeContent.CARE.firstOrNull { it.id != id && cooldownLeftS(s, it.id) == 0L }?.id
-            return@withLock LifeResult(accepted = false, reason = "cooldown", care = id, suggest = free)
+            return@locked LifeResult(accepted = false, reason = "cooldown", care = id, suggest = free)
         }
         if (viaProposal) s = s.copy(proposalsDay = s.proposalsDay + (d to usedProposals + 1))
         val bondToday = s.careBondDay[d] ?: 0
@@ -359,33 +461,50 @@ class AsaHomeLife(
         val (s1, r) = onEvent(userId, s, "care_$id")
         s = s1
         var wishNow = r.wish
+        val night = hour() >= 19 || hour() < 5
         if (id == "sit" && hour() >= 17) {
             val (s1b, rb) = onEvent(userId, s, "care_sit_evening")
             s = s1b
             wishNow = wishNow ?: rb.wish
         }
         if (raining) s = withKeepsake(s, "rain_drop")
-        if (id == "sit" && (hour() >= 19 || hour() < 5)) s = withKeepsake(s, "night_star")
-        // Review r2 outcomes: 70% normal, 25% special (rare line + extra keepsake progress), 5% secret diary page.
+        if (id == "sit" && night) s = withKeepsake(s, "night_star")
+        // Outcomes: 70% normal, 25% special (a rare line), 5% secret diary page; perfect adds ~10.
+        val perfect = quality == "perfect"
+        val secretPct = AsaHomeLifeExtras.SECRET_PCT + if (perfect) AsaHomeLifeExtras.PERFECT_SECRET_BONUS else 0
+        val specialPct = AsaHomeLifeExtras.SPECIAL_PCT + if (perfect) AsaHomeLifeExtras.PERFECT_SPECIAL_BONUS else 0
         val n = s.careCount[id] ?: 0
         val roll = roll("care|$userId|$id|$n|$d")
         var moment = "normal"
         var page: String? = null
         var line: String? = null
-        val locked = AsaHomeLifeExtras.SECRET_PAGES.filter { it.id !in s.pages }
-        if (roll < AsaHomeLifeExtras.SECRET_PCT && locked.isNotEmpty()) {
+        val lockedPages = AsaHomeLifeExtras.SECRET_PAGES.filter { it.id !in s.pages }.map { it.id }
+        if (roll < secretPct && lockedPages.isNotEmpty()) {
             moment = "secret"
-            page = (locked.firstOrNull { it.id == "p_${id}_secret" } ?: locked.first()).id
+            page = AsaHomeLifeExtras.secretOrder(id, book, night).firstOrNull { it in lockedPages } ?: lockedPages.first()
             s = s.copy(pages = s.pages + (page to d))
-        } else if (roll < AsaHomeLifeExtras.SECRET_PCT + AsaHomeLifeExtras.SPECIAL_PCT) {
+        } else if (roll < secretPct + specialPct) {
+            // A special moment is a rare line only: it no longer adds to careCount (keepsakes stay honest).
             moment = "special"
-            line = AsaHomeLifeExtras.SPECIAL_LINES[id]
-            s = s.copy(careCount = s.careCount + (id to n + 1))   // a special moment counts double toward its keepsake
+            val (l, bagged) = drawLine(userId, s, id, book)
+            line = l
+            s = bagged
         }
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
         r.copy(care = id, justKeepsakes = k + (s2.keepsakes.keys - before - k), justGoals = g, moment = moment, page = page, line = line, wish = wishNow)
+    }
+
+    /** Review r3: next line from the care's pool without repeats until every line was said once. */
+    private fun drawLine(userId: String, s: LifeState, care: String, book: String): Pair<String?, LifeState> {
+        val pool = AsaHomeLifeExtras.specialPool(care, book)
+        if (pool.isEmpty()) return null to s
+        val key = if (book.isNotEmpty()) "$care:$book" else care
+        val used = (s.lineBag[key] ?: emptyList()).filter { it in pool.indices }.let { if (it.size >= pool.size) emptyList() else it }
+        val order = pool.indices.shuffled(Random(seedOf("bag|$userId|$key|${used.isEmpty()}|${s.careCount[care] ?: 0}")))
+        val pick = order.first { it !in used }
+        return pool[pick] to s.copy(lineBag = s.lineBag + (key to used + pick))
     }
 
     // ------------------------------------------------------------------ weekly story
@@ -422,7 +541,7 @@ class AsaHomeLife(
 
     /** Care moments + tasks done today (visit excluded): each one opens one more chapter, up to the day's limit. */
     private fun questAllowance(s: LifeState, d: String): Int =
-        (s.events[d] ?: emptyList()).count { it != "visit" && it != "story" }
+        (s.events[d] ?: emptyList()).count { it !in NOT_ALLOWANCE && !it.startsWith("pet_") }
 
     fun canReadChapter(s: LifeState): Boolean {
         val date = today()
@@ -437,9 +556,9 @@ class AsaHomeLife(
      * (ledger key `asahome:weekly_story:<user>:<YYYY-Www>`, unchanged), gives its display keepsake and
      * starts the next unfinished story.
      */
-    suspend fun readChapter(userId: String): LifeResult = lock.withLock {
+    suspend fun readChapter(userId: String): LifeResult = locked {
         var s = state(userId)
-        if (!canReadChapter(s)) return@withLock LifeResult(accepted = false, reason = "locked")
+        if (!canReadChapter(s)) return@locked LifeResult(accepted = false, reason = "locked")
         val d = today().toString()
         val week = isoWeek(today())
         val id = currentStoryId(s)
@@ -472,7 +591,7 @@ class AsaHomeLife(
      * `LOCAL_SET` from the engine: mood (date -> mood, "" clears), guests (kind -> first date),
      * flags (HUD one-time hints), photos (id -> date, kind). Engine caches stay as an offline copy.
      */
-    suspend fun localSet(userId: String, section: String, key: String, value: String): LifeResult = lock.withLock {
+    suspend fun localSet(userId: String, section: String, key: String, value: String): LifeResult = locked {
         var s = state(userId)
         var event: String? = null
         when (section) {
@@ -502,7 +621,7 @@ class AsaHomeLife(
                     event = "photo"
                 }
             }
-            else -> return@withLock LifeResult(accepted = false, reason = "unknown_section")
+            else -> return@locked LifeResult(accepted = false, reason = "unknown_section")
         }
         val before = state(userId).keepsakes.keys
         var r = LifeResult(gift = s.gifts.lastOrNull()?.takeIf { g -> state(userId).gifts.none { it.kind == g.kind && it.milestone == g.milestone } })
@@ -535,8 +654,8 @@ class AsaHomeLife(
     }
 
     /** Tap to pet a guest: the only thing that counts the "guest" task (and the "pet the kitty" wish). */
-    suspend fun pet(userId: String, kind: String): LifeResult = lock.withLock {
-        if (kind !in setOf("cat", "rabbit", "bird")) return@withLock LifeResult(accepted = false, reason = "unknown_guest")
+    suspend fun pet(userId: String, kind: String): LifeResult = locked {
+        if (kind !in setOf("cat", "rabbit", "bird")) return@locked LifeResult(accepted = false, reason = "unknown_guest")
         var s = state(userId)
         s = s.copy(petCount = s.petCount + (kind to (s.petCount[kind] ?: 0) + 1))
         val (s1, r) = onEvent(userId, s, "guest")
@@ -548,10 +667,10 @@ class AsaHomeLife(
     }
 
     /** The sparkle gift on the rug: 5-10 coins once per guest milestone (ledger key per kind + milestone). */
-    suspend fun openGift(userId: String, kind: String, milestone: Int): LifeResult = lock.withLock {
+    suspend fun openGift(userId: String, kind: String, milestone: Int): LifeResult = locked {
         var s = state(userId)
-        val g = s.gifts.firstOrNull { it.kind == kind && it.milestone == milestone } ?: return@withLock LifeResult(accepted = false, reason = "no_gift")
-        if (g.opened) return@withLock LifeResult(accepted = false, reason = "opened")
+        val g = s.gifts.firstOrNull { it.kind == kind && it.milestone == milestone } ?: return@locked LifeResult(accepted = false, reason = "no_gift")
+        if (g.opened) return@locked LifeResult(accepted = false, reason = "opened")
         var coins = 0L
         if (grant(userId, guestGiftKey(userId, kind, milestone), g.coins, "guest_gift_$kind")) coins = g.coins
         val opened = g.copy(opened = true)
@@ -565,11 +684,16 @@ class AsaHomeLife(
      * deterministic from (user, date, clock, lures). Runs in Kotlin only; the engine is not needed.
      * [lures] = guest kinds whose furniture is in the room; [slot] = the app schedule slot name.
      */
-    suspend fun arrive(userId: String, lures: Set<String>, slot: String = ""): LifeResult = lock.withLock {
+    suspend fun arrive(userId: String, lures: Set<String>, slot: String = "", caps: Set<String>? = null): LifeResult = locked {
         var s = state(userId)
         val now = nowMs()
         val date = today()
         val d = date.toString()
+        // Review r3: the first arrive of the day fixes today's tasks for what this room can do.
+        if (caps != null && !s.taskSet.containsKey(d)) {
+            val done = s.tasksDone[d] ?: emptyList()
+            s = s.copy(taskSet = s.taskSet + (d to tasksFor(userId, date, caps, hour(), done).map { it.id }))
+        }
         val last = s.lastSeenMs
         val awayKinds = mutableListOf<String>()
         if (last > 0L && now - last >= AsaHomeLifeExtras.AWAY_MIN_MS) {
@@ -597,9 +721,13 @@ class AsaHomeLife(
                 if (b !in buckets) buckets += b
                 t += 60L * 60 * 1000
             }
+            // Review r3: only what the room supports; a clear and a rainy line per bucket ("clear/rain"
+            // when they differ), the engine shows the one that matches its weather.
             val ids = buckets.takeLast(3).map { b ->
-                val opts = AsaHomeLifeExtras.DID.getValue(b)
-                opts[seedOf("did|$userId|$d|$b").mod(opts.size)].id
+                val seed = seedOf("did|$userId|$d|$b")
+                val clear = AsaHomeLifeExtras.didPool(b, caps, raining = false).let { it[seed.mod(it.size)].id }
+                val rain = AsaHomeLifeExtras.didPool(b, caps, raining = true).let { it[seed.mod(it.size)].id }
+                if (clear == rain) clear else "$clear/$rain"
             }.toMutableList()
             if (slot.uppercase().let { "WORK" in it || "OFFICE" in it } && ids.size < 3) ids += AsaHomeLifeExtras.DID_WORK.id
             if (ids.isNotEmpty()) s = s.copy(returnCards = s.returnCards + (d to ids))
@@ -611,7 +739,7 @@ class AsaHomeLife(
     }
 
     /** The engine showed the "Lúc bạn vắng…" message. */
-    suspend fun awaySeen(userId: String): LifeResult = lock.withLock {
+    suspend fun awaySeen(userId: String): LifeResult = locked {
         val s = state(userId)
         save(userId, s.copy(away = s.away.map { it.copy(shown = true) }))
         LifeResult()
@@ -620,19 +748,52 @@ class AsaHomeLife(
     // ------------------------------------------------------------------ operation ids (review r2)
 
     /** A result already produced for [op] (engine resend after a reconnect), or null. */
-    suspend fun replay(userId: String, op: String): LifeResult? = lock.withLock {
-        if (op.isBlank()) return@withLock null
+    suspend fun replay(userId: String, op: String): LifeResult? = locked {
+        if (op.isBlank()) return@locked null
         state(userId).ops.lastOrNull { it.id == op }?.let { resultFromJson(it.result) }
     }
 
-    suspend fun remember(userId: String, op: String, r: LifeResult) = lock.withLock {
-        if (op.isBlank()) return@withLock
+    /**
+     * Review r3: the action and its op id are applied in ONE locked save. A resend of [op] gets
+     * the cached answer; otherwise [action] runs with its saves held in memory, the op is
+     * recorded, and the file is written once. If that write fails nothing is kept (memory is
+     * rolled back, the op is not recorded) and the engine gets `reason = "io"` so a resend
+     * applies cleanly. Wallet grants are idempotent by ledger key, so a retry never pays twice.
+     */
+    suspend fun applyOnce(userId: String, op: String?, action: suspend () -> LifeResult): LifeResult = locked {
+        if (op.isNullOrBlank()) return@locked action()
+        state(userId).ops.lastOrNull { it.id == op }?.let { cached -> resultFromJson(cached.result)?.let { return@locked it } }
+        val before = file
+        batch++
+        val r = try {
+            action()
+        } catch (e: Throwable) {
+            file = before
+            throw e
+        } finally {
+            batch--
+        }
         val s = state(userId)
-        if (s.ops.any { it.id == op }) return@withLock
+        try {
+            save(userId, s.copy(ops = (s.ops + LifeOp(op, resultJson(r).toString())).takeLast(MAX_OPS)))
+            r
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            log("life: save failed, action rolled back (${e.message})")
+            file = before
+            LifeResult(accepted = false, reason = "io")
+        }
+    }
+
+    @Deprecated("Review r3: use applyOnce (one save for the action and its op)")
+    suspend fun remember(userId: String, op: String, r: LifeResult) = locked {
+        if (op.isBlank()) return@locked
+        val s = state(userId)
+        if (s.ops.any { it.id == op }) return@locked
         save(userId, s.copy(ops = (s.ops + LifeOp(op, resultJson(r).toString())).takeLast(MAX_OPS)))
     }
 
-    suspend fun setShelf(userId: String, ids: List<String>): LifeResult = lock.withLock {
+    suspend fun setShelf(userId: String, ids: List<String>): LifeResult = locked {
         val s = state(userId)
         val keep = ids.distinct().filter { it in s.keepsakes }.take(AsaHomeLifeContent.SHELF_SLOTS)
         save(userId, s.copy(shelf = keep))
@@ -640,11 +801,12 @@ class AsaHomeLife(
     }
 
     /** Opening a month's memory book page (the first one ever gives the "memory book" keepsake). */
-    suspend fun openMemory(userId: String, month: String): LifeResult = lock.withLock {
+    suspend fun openMemory(userId: String, month: String): LifeResult = locked {
         var s = state(userId)
-        val m = s.months[month] ?: return@withLock LifeResult(accepted = false, reason = "empty")
+        val m = s.months[month] ?: return@locked LifeResult(accepted = false, reason = "empty")
         s = s.copy(months = s.months + (month to m.copy(opened = true)))
-        s = withKeepsake(s, "memory_book")
+        // Review r3: the keepsake is for looking back, so only a month that is over counts.
+        if (month < month(today())) s = withKeepsake(s, "memory_book")
         val before = state(userId).keepsakes.keys
         val (s2, k, g) = awards(userId, s)
         save(userId, s2)
@@ -713,7 +875,7 @@ class AsaHomeLife(
 
     // ------------------------------------------------------------------ snapshot for the engine
 
-    suspend fun snapshot(userId: String): JsonObject = lock.withLock {
+    suspend fun snapshot(userId: String): JsonObject = locked {
         val s = state(userId)
         val date = today()
         val week = isoWeek(date)
@@ -722,6 +884,7 @@ class AsaHomeLife(
         val story = AsaHomeLifeContent.STORIES.first { it.id == sid }
         val wish = wishFor(userId, date)
         buildJsonObject {
+            put("storage", if (writesBlocked) "blocked" else "ok")   // review r3: the engine shows a note
             put("date", date.toString())
             put("mood", JsonObject(s.mood.mapValues { JsonPrimitive(it.value) }))
             put("guests", JsonObject(s.guests.mapValues { JsonPrimitive(it.value) }))
@@ -741,7 +904,7 @@ class AsaHomeLife(
             put("carePoints", s.carePoints)
             put("careBondLeftToday", (AsaHomeLifeContent.CARE_BOND_PER_DAY - (s.careBondDay[date.toString()] ?: 0)).coerceAtLeast(0))
             put("tasks", buildJsonArray {
-                tasksFor(userId, date).forEach { t ->
+                todaysTasks(userId, s, date).forEach { t ->
                     add(buildJsonObject {
                         put("id", t.id); put("name", t.name); put("nameEn", t.nameEn); put("reward", t.reward)
                         put("done", taskDone(userId, s, date, t.id)); put("action", AsaHomeLifeExtras.actionFor(t.id))
@@ -753,6 +916,21 @@ class AsaHomeLife(
                 put("read", st.read); put("total", AsaHomeLifeContent.QUEST_CHAPTERS); put("reward", AsaHomeLifeContent.QUEST_REWARD)
                 put("rewarded", st.rewarded); put("canRead", canReadChapter(s)); put("keepsake", story.keepsake)
                 put("readToday", s.storyDay[date.toString()] ?: 0); put("perDay", chaptersPerDay(date)); put("cycle", st.cycle)
+                // Review r3: no 60 xu promise when this ISO week already paid; the story finished
+                // today stays readable until tomorrow; every finished story can be read again.
+                put("weekPaid", granted(questKey(userId, week)))
+                s.stories.entries.firstOrNull { it.value.doneDate == date.toString() && it.key != story.id }?.let { put("finishedToday", it.key) }
+                put("finished", buildJsonArray {
+                    AsaHomeLifeContent.STORIES.filter { f -> (s.stories[f.id]?.let { it.rewarded || it.doneDate.isNotEmpty() || it.cycle > 0 }) == true }.forEach { f ->
+                        add(buildJsonObject {
+                            put("id", f.id); put("name", f.name); put("nameEn", f.nameEn); put("keepsake", f.keepsake)
+                            s.stories[f.id]?.doneDate?.takeIf { it.isNotEmpty() }?.let { put("date", it) }
+                            put("chapters", buildJsonArray {
+                                f.chapters.forEach { ch -> add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", ch.text); put("textEn", ch.textEn) }) }
+                            })
+                        })
+                    }
+                })
                 put("chapters", buildJsonArray {
                     story.chapters.take(st.read).forEach { ch ->
                         add(buildJsonObject { put("title", ch.title); put("titleEn", ch.titleEn); put("text", ch.text); put("textEn", ch.textEn) })
@@ -792,7 +970,16 @@ class AsaHomeLife(
                     add(buildJsonObject {
                         put("date", d)
                         put("items", buildJsonArray {
-                            ids.forEach { id -> didOf(id)?.let { add(buildJsonObject { put("id", it.id); put("text", it.text); put("textEn", it.textEn) }) } }
+                            ids.forEach { pair ->
+                                val clear = didOf(pair.substringBefore('/'))
+                                val rain = if ('/' in pair) didOf(pair.substringAfter('/')) else null
+                                clear?.let {
+                                    add(buildJsonObject {
+                                        put("id", it.id); put("text", it.text); put("textEn", it.textEn)
+                                        rain?.let { r -> put("rain", buildJsonObject { put("id", r.id); put("text", r.text); put("textEn", r.textEn) }) }
+                                    })
+                                }
+                            }
                         })
                     })
                 }
@@ -825,6 +1012,11 @@ class AsaHomeLife(
         const val TASKS_PER_DAY = 3
         const val MAX_PHOTOS = 300
         const val MAX_OPS = 64
+        /** Review r3: derived events that must not open a second chapter (pet_* too). */
+        val NOT_ALLOWANCE = setOf("visit", "story", "care_sit_evening", "photo_window")
+        /** Review r3: bounded read retries, and how often a blocked store is tried again. */
+        const val READ_TRIES = 3
+        const val READ_RETRY_MS = 10_000L
         fun guestGiftKey(userId: String, kind: String, milestone: Int) = "asahome:guest_gift:$userId:$kind:$milestone"
 
         fun didOf(id: String): AsaHomeLifeExtras.Did? =

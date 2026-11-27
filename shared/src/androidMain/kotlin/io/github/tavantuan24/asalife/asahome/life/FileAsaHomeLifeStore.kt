@@ -10,6 +10,7 @@ import java.io.FileOutputStream
  *
  * Review r2: every good write is also kept as `life.json.bak`; an unreadable file is renamed to
  * `life.json.corrupt-<ms>` (never overwritten) and [AsaHomeLife] falls back to the backup.
+ * Review r3: a missing main file also falls back to the backup; only the main file is fsynced.
  */
 class FileAsaHomeLifeStore(private val file: File, private val now: () -> Long = { System.currentTimeMillis() }) : AsaHomeLifeStore {
     private val bak get() = File(file.parentFile, file.name + ".bak")
@@ -31,16 +32,26 @@ class FileAsaHomeLifeStore(private val file: File, private val now: () -> Long =
     @Synchronized
     override fun write(text: String) {
         file.parentFile?.mkdirs()
-        atomic(file, text)
-        runCatching { atomic(bak, text) }
+        atomic(file, text, sync = true)
+        // Review r3: one fsync per save. The backup is replaced atomically too but not synced: it
+        // only has to survive a corrupt main file, and the main file was just synced.
+        runCatching { atomic(bak, text, sync = false) }
     }
 
-    private fun atomic(target: File, text: String) {
+    /** Review r3: number of fsyncs so far (tests check one per save). */
+    @Volatile
+    var syncs = 0
+        private set
+
+    private fun atomic(target: File, text: String, sync: Boolean) {
         val tmp = File(target.parentFile, target.name + ".tmp")
         FileOutputStream(tmp).use { out ->
             out.write(text.toByteArray(Charsets.UTF_8))
             out.flush()
-            out.fd.sync()
+            if (sync) {
+                out.fd.sync()
+                syncs++
+            }
         }
         if (!tmp.renameTo(target)) {
             // Some filesystems refuse rename over an existing file: replace, then rename again.
