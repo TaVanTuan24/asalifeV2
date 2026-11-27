@@ -38,6 +38,9 @@ static var resident := {}    # path -> bytes
 ## species (the bird while a cat visits) waits until the first is released, then loads.
 const GUEST_CAP_BYTES := 6 * 1024 * 1024
 static var cap_bytes := GUEST_CAP_BYTES
+## Round H: every threaded request still in flight (any instance), so the exit can drain them
+## (Godot must not quit with unfetched threaded loads).
+static var in_flight := {}   # path -> true
 var deferred := {}           # kind -> true: asked while over the cap, loads when room frees
 var deferrals := 0
 
@@ -60,6 +63,16 @@ func _others_bytes(k: String) -> int:
 	for p in resident:
 		if not mine.has(p):
 			n += int(resident[p])
+	return n
+
+## Exit / test teardown: fetch every threaded load still in flight (blocking is fine here).
+static func drain_all() -> int:
+	var n := 0
+	for p in in_flight.keys():
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(p)
+			n += 1
+		in_flight.erase(p)
 	return n
 
 static func shared_bytes() -> int:
@@ -167,6 +180,7 @@ func request(k: String, sync := false) -> void:
 		else:
 			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
+				in_flight[p] = true
 			else:
 				_set_tex(st, _tex(p))
 
@@ -181,9 +195,12 @@ func poll() -> int:
 			continue
 		var w: Array = pending[p]
 		pending.erase(p)
+		if st != ResourceLoader.THREAD_LOAD_LOADED:
+			in_flight.erase(p)
 		var strip: Dictionary = sheets.get(w[0], {}).get(w[1], {}).get(w[2], {})
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var res = ResourceLoader.load_threaded_get(p)
+			in_flight.erase(p)
 			if w.size() > 3 and int(w[3]) != int(generation.get(w[0], 0)):
 				stale_dropped += 1
 				continue
@@ -198,6 +215,7 @@ func finish(k: String) -> void:
 		var p := str(e[2].get("path", ""))
 		if pending.has(p):
 			var res = ResourceLoader.load_threaded_get(p)
+			in_flight.erase(p)
 			pending.erase(p)
 			if res is Texture2D:
 				_set_tex(e[2], res)

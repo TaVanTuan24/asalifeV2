@@ -133,10 +133,13 @@ func run(t) -> void:
 	t.check(r2.micro_active() and r2.micro_kind == "tea", "care: tea starts the hold-to-pour moment")
 	var h0 := r2.haptics
 	r2.hold(true)
-	for i in 12:
-		r2.tick_micro(0.1)
+	# round H: this cup's line and pour speed vary; pour until the line
+	for i in 80:
+		if r2.micro_progress >= r2.tea_line - 0.01:
+			break
+		r2.tick_micro(0.025)
 	# round F: pour up to the line on the cup, then let go
-	t.check(r2.micro_active() and absf(r2.micro_progress - RoomR2.TEA_LINE) <= RoomR2.TEA_TOL, "care: holding fills the cup up to the line (%.2f)" % r2.micro_progress)
+	t.check(r2.micro_active() and absf(r2.micro_progress - r2.tea_line) <= RoomR2.TEA_TOL, "care: holding fills the cup up to the line (%.2f)" % r2.micro_progress)
 	r2.hold(false)
 	for i in 3:
 		r2.tick_micro(0.1)
@@ -169,7 +172,7 @@ func run(t) -> void:
 	r2.start_care("read", {"accepted": true, "care": "read", "moment": "secret", "page": "p_rain"})
 	t.check(r2.micro_box.find_child("Book_2", true, false) != null, "care: read offers three books")
 	r2.pick_book(1)
-	for i in 15:
+	for i in 40:   # round H: then the page turn (or its 3.6 s)
 		r2.tick_micro(0.1)
 	t.check(not r2.micro_active() and r2.micro_choice == 1 and r2.outcomes[-1] == ["read", "secret"], "care: picking a book leads to the secret page outcome")
 	r2.start_care("sit", {"accepted": true, "care": "sit", "moment": "normal"})

@@ -15,6 +15,7 @@ func run(t) -> void:
 	await _life_timeout(t, main)
 	await _xmas_tree(t, main)
 	await _ledger(t, main)
+	await _skills(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -179,3 +180,64 @@ func _ledger(t, main) -> void:
 			break
 		OS.delay_msec(5)
 	t.check(a.pending.is_empty() and GuestSheets.shared_bytes() == 0, "T3: the stale load is drained by poll and dropped")
+
+# ---------------------------------------------------------------- G1 skill integrity
+func _skills(t, main) -> void:
+	var r2 = main.room_r2
+	r2.begin_micro("sit")
+	r2.micro_choice = 1
+	t.check(r2.micro_quality() == "ok", "G1: sit has no tier")
+	r2.cancel_micro()
+	# read: pick first (no glow), then the page turn on the beat
+	r2.begin_micro("read")
+	t.check(r2.micro_box.find_child("Book_0", true, false) != null and r2.read_page_t < 0.0, "G1: read starts with the book pick")
+	r2.pick_book(2)
+	t.check(r2.read_page_t == 0.0 and r2.gauge != null and r2.micro_quality() == "great", "G1: a picked book alone is rất tốt; the page waits")
+	r2._beat_t = RoomR2.BEAT_S * 2.0 + RoomR2.TOUCH_LATENCY_S
+	t.check(r2.page_turn() and r2.micro_quality() == "perfect", "G1: the page turned on the beat is hoàn hảo")
+	t.check(not r2.page_turn(), "G1: one turn only")
+	r2.cancel_micro()
+	r2.begin_micro("read")
+	r2.pick_book(0)
+	r2._beat_t = RoomR2.BEAT_S * 0.5
+	t.check(not r2.page_turn() and r2.micro_quality() == "great", "G1: off the beat is rất tốt")
+	r2.cancel_micro()
+	# tea: line 0.70..0.85 and speed +-20 % per cup
+	var lines := {}
+	var speeds := {}
+	var in_range := true
+	for i in 12:
+		r2.begin_micro("tea")
+		lines[r2.tea_line] = true
+		speeds[snappedf(r2.pour_s, 0.01)] = true
+		if r2.tea_line < 0.70 or r2.tea_line > 0.85 or r2.pour_s < RoomR2.POUR_S * 0.8 - 0.001 or r2.pour_s > RoomR2.POUR_S * 1.2 + 0.001:
+			in_range = false
+		r2.cancel_micro()
+	t.check(in_range and lines.size() >= 4 and speeds.size() >= 4, "G1: tea line and pour speed vary per cup (%d lines, %d speeds)" % [lines.size(), speeds.size()])
+	r2.begin_micro("tea")
+	r2.beat_feedbacks.clear()
+	r2.hold(true)
+	var guard := 0
+	while r2.micro_progress < r2.tea_line and guard < 400:
+		r2.tick_micro(0.01)
+		guard += 1
+	t.check("line" in r2.beat_feedbacks, "UX7: a tick + buzz as the tea reaches the line")
+	var at: float = r2.micro_progress
+	r2.hold(false)
+	t.check(absf((at - r2.micro_progress) - RoomR2.TOUCH_LATENCY_S / r2.pour_s) < 0.001, "G1: the release is read TOUCH_LATENCY_S early")
+	t.check(r2.micro_quality() in ["perfect", "great"], "G1: letting go at the line is still at the line")
+	r2.finish_micro()
+	r2.on_care_answer("tea", {"accepted": true, "moment": "normal"})
+	# stir: one hit per beat
+	r2.begin_micro("cook")
+	r2.beat_feedbacks.clear()
+	r2._beat_t = RoomR2.TOUCH_LATENCY_S
+	var a: bool = r2.stir_tap()
+	var b: bool = r2.stir_tap()
+	r2._beat_t = RoomR2.TOUCH_LATENCY_S + 0.05
+	var c: bool = r2.stir_tap()
+	t.check(a and not b and not c and r2.micro_hits == 1 and r2.stir_misses == 0, "G1: at most one hit per beat (stir_tap)")
+	r2._beat_t = RoomR2.BEAT_S + RoomR2.TOUCH_LATENCY_S
+	t.check(r2.stir_tap() and r2.micro_hits == 2, "G1: the next beat counts")
+	t.check(r2.beat_feedbacks.count("hit") == 2 and main.feedbacks.has("hit"), "UX7: SFX + haptic on each stir beat")
+	r2.cancel_micro()

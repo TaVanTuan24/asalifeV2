@@ -91,6 +91,8 @@ func _exit_tree() -> void:
 	# Break the FakeTransport/plugin <-> BridgeClient signal cycle so headless tests exit clean.
 	if client != null:
 		client.detach()
+	GuestSheets.drain_all()   # round H: guest strip loads left in flight by a release
+	TextureLedger.asa_bytes_fn = Callable()   # a static lambda bound to a freed main corrupts exit
 
 func _ready() -> void:
 	# round F UX: press state (squash + spring) on every button built anywhere at runtime

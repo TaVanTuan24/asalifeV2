@@ -167,7 +167,7 @@ func _game(t, main) -> void:
 
 	# ------------------------------------------------ GAME 1: skill in the micro-moments
 	r2.begin_micro("tea")
-	r2.micro_progress = RoomR2.TEA_LINE
+	r2.micro_progress = r2.tea_line
 	t.check(r2.tea_result() == "line" and r2.micro_quality() == "perfect", "tea: stopping at the line is perfect")
 	r2.micro_progress = 1.0
 	t.check(r2.tea_result() == "over" and r2.micro_quality() != "perfect", "tea: a full cup is over the line, not perfect")
@@ -183,6 +183,9 @@ func _game(t, main) -> void:
 	t.check(RoomR2.BEAT_WINDOW >= 0.10 and RoomR2.BEAT_WINDOW <= 0.12, "stir: the beat window is +-0.10..0.12 s (round G)")
 	r2._beat_t = RoomR2.TOUCH_LATENCY_S
 	r2.stir_tap()
+	r2.stir_tap()
+	t.check(r2.micro_hits == 1, "stir: one hit per beat (round H: a second tap on the same beat does nothing)")
+	r2._beat_t = RoomR2.BEAT_S + RoomR2.TOUCH_LATENCY_S
 	r2.stir_tap()
 	t.check(r2.micro_hits == 2, "stir: taps on the beat count")
 	r2._beat_t = RoomR2.BEAT_S * 0.5
@@ -437,6 +440,7 @@ func _tech(t) -> void:
 			t.check(nodes > 0 and txt.count(" unique_id=") == nodes, "pck: every node in %s has a fixed unique_id (else export draws random ids)" % sc)
 	# ------------------------------------------------ TECH 4: lazy guest sheets in the shared budget
 	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	GuestSheets.resident = {}   # round H: the guest cap would make a second species wait
 	var b0 := GuestSheets.shared_bytes()
 	t.check(gs.known("hamster") and not gs.has_kind("hamster"), "sheets: listed up front, not loaded")
 	gs.request("hamster")

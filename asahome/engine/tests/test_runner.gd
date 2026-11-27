@@ -32,4 +32,5 @@ func _run() -> void:
 		var suite = load("res://tests/test_%s.gd" % s).new()
 		await suite.run(self)
 	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
+	GuestSheets.drain_all()   # round H: never quit with unfetched threaded loads
 	quit(1 if failures > 0 else 0)

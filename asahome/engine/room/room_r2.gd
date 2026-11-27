@@ -23,7 +23,16 @@ const TOUCH_LATENCY_S := 0.04
 const STIR_TURN_S := 8.0
 const TEA_PERFECT := 0.03          # within 0.03 of the line = hoàn hảo, within TEA_TOL = rất tốt
 const HUG_BEAT_WINDOW := 0.15      # release within this of the heartbeat = hoàn hảo
-const READ_GLOW_S := 0.9           # the glowing book moves on every 0.9 s; tapping it = hoàn hảo
+const READ_GLOW_S := 0.9           # (round G; round H: the book is picked first, then a page turn)
+## Round H GAME 1: read = pick a book, then turn the page on the beat (a page pulse every BEAT_S);
+## the page turn within BEAT_WINDOW = hoàn hảo, else rất tốt; no turn in READ_PAGE_MAX_S = rất tốt.
+const READ_PAGE_MAX_S := 3.6
+## Round H GAME 1: per-moment tea: pour speed within ±20 % and the line between 0.70 and 0.85
+## (seeded by the day and the cup count); a release is read TOUCH_LATENCY_S early (the finger
+## lifted before the event arrived), so the cup stops where the player let go.
+const TEA_LINE_MIN := 0.70
+const TEA_LINE_MAX := 0.85
+const POUR_VARY := 0.2
 const TIERS := ["good", "great", "perfect"]
 const TEA_LINE := 0.78             # round F GAME: stop pouring at the line on the cup
 const TEA_TOL := 0.07
@@ -44,7 +53,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"notes": ["Mẩu giấy của Asa: Hôm nay nhớ uống đủ nước nha.", "Mẩu giấy của Asa: Asa để dành cho bạn một chỗ ngồi êm.", "Mẩu giấy của Asa: Bạn làm tốt lắm rồi, nghỉ chút nha.", "Mẩu giấy của Asa: Cây ngoài cửa sổ vừa ra lá mới.", "Mẩu giấy của Asa: Tối nay mình đọc truyện cùng nhau nha."],
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
 	"pour": "Giữ để rót, thả tay ở vạch",
-	"tier_good": "Tốt!", "tier_great": "Rất tốt!", "tier_perfect": "Hoàn hảo!", "hug_g": "Thả tay theo nhịp tim", "read_g": "Chạm cuốn đang sáng", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
+	"tier_good": "Tốt!", "tier_great": "Rất tốt!", "tier_perfect": "Hoàn hảo!", "hug_g": "Thả tay theo nhịp tim", "read_g": "Chọn một cuốn sách", "page_g": "Lật trang đúng nhịp", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
 	"hug": "Giữ để ôm gấu thật chặt", "hug_p": "Ôm chặt %d%%", "talk": "Mình nói chuyện gì nhỉ?", "talk_p": "Chạm vào một chuyện",
 	"topics": ["Sở thích của Asa", "Bây giờ thế nào", "Thời tiết hôm nay"],
@@ -65,7 +74,7 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"notes": ["Asa's note: Remember to drink some water today.", "Asa's note: I saved you a comfy seat.", "Asa's note: You're doing great, take a little rest.", "Asa's note: The tree by the window has a new leaf.", "Asa's note: Let's read a story together tonight."],
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
 	"pour": "Hold to pour, let go at the line",
-	"tier_good": "Good!", "tier_great": "Great!", "tier_perfect": "Perfect!", "hug_g": "Let go on the heartbeat", "read_g": "Tap the glowing book", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
+	"tier_good": "Good!", "tier_great": "Great!", "tier_perfect": "Perfect!", "hug_g": "Let go on the heartbeat", "read_g": "Pick a book", "page_g": "Turn the page on the beat", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
 	"hug": "Hold to give the teddy a big hug", "hug_p": "Hug %d%%", "talk": "What shall we talk about?", "talk_p": "Tap a topic",
 	"topics": ["Asa's hobbies", "How it's going", "Today's weather"],
@@ -435,6 +444,12 @@ func start_care(kind: String, r: Dictionary) -> void:
 	hug_on_beat = false
 	hug_released = false
 	read_on_glow = false
+	read_page_t = -1.0
+	read_turned = false
+	stir_last_beat = -99
+	tea_line_buzzed = false
+	if kind == "tea":
+		_seed_tea()
 	reveal_t = -1.0
 	_beat_t = 0.0
 	_build_micro()
@@ -442,6 +457,15 @@ func start_care(kind: String, r: Dictionary) -> void:
 	if kind == "tea":
 		face_tea_table()
 	_place_micro()
+
+## Round H GAME 1: this cup's line and pour speed, from the day and the cup count.
+func _seed_tea() -> void:
+	tea_cups += 1
+	var hx := ("%s|tea|%d" % [HomeClock.date_string(), tea_cups]).sha256_text()
+	var a := float(hx.substr(0, 4).hex_to_int()) / 65535.0
+	var b := float(hx.substr(4, 4).hex_to_int()) / 65535.0
+	tea_line = snappedf(lerpf(TEA_LINE_MIN, TEA_LINE_MAX, a), 0.01)
+	pour_s = POUR_S * lerpf(1.0 - POUR_VARY, 1.0 + POUR_VARY, b)
 
 ## Round G UX 9: Asa turns to the tea table (nearest table / kitchen / coffee piece) while she pours.
 const TEA_TABLE_PREFIX := ["table_", "coffee_", "kitchen_", "side_table_", "desk_"]
@@ -505,17 +529,17 @@ func cancel_micro() -> void:
 func micro_quality() -> String:
 	match micro_kind:
 		"sit":
-			return "perfect" if micro_choice >= 0 else "ok"
+			return "ok"   # round H GAME 1: a talk has no skill, so no tier
 		"read":
 			if micro_choice < 0:
 				return "ok"
-			return "perfect" if read_on_glow else "great"
+			return "perfect" if read_turned and read_on_glow else "great"
 		"cook":
 			if micro_hits >= STIR_HITS:
 				return "perfect" if stir_misses == 0 else ("great" if stir_misses <= 2 else "good")
 			return "good" if micro_hits >= 2 else "ok"
 		"tea":
-			var dl := absf(micro_progress - TEA_LINE)
+			var dl := absf(micro_progress - tea_line)
 			if dl <= TEA_PERFECT:
 				return "perfect"
 			if tea_result() == "line":
@@ -543,9 +567,9 @@ func heart_beat_off() -> float:
 
 ## Round F GAME: where the pour stopped: "line" (at the line), "under", or "over" (spilled).
 func tea_result() -> String:
-	if micro_progress > TEA_LINE + TEA_TOL:
+	if micro_progress > tea_line + TEA_TOL:
 		return "over"
-	if micro_progress >= TEA_LINE - TEA_TOL:
+	if micro_progress >= tea_line - TEA_TOL:
 		return "line"
 	return "under"
 
@@ -683,12 +707,16 @@ func _on_gauge_input(ev: InputEvent) -> void:
 			hold(false)
 	elif micro_kind == "cook" and down:
 		stir_tap()
+	elif micro_kind == "read" and down:
+		page_turn()
 
 ## Tea: hold to pour (POUR_S of holding fills the cup). Teddy (round G): hold to fill the heart,
 ## then let go on the heartbeat.
 func hold(on: bool) -> void:
 	micro_holding = on
 	if not on and micro_kind == "tea" and micro_progress >= TEA_MIN_POUR:
+		# round H GAME 1: the finger lifted ~TOUCH_LATENCY_S before the release reached us
+		micro_progress = maxf(TEA_MIN_POUR, micro_progress - TOUCH_LATENCY_S / pour_s)
 		tea_stopped = true
 	if not on and micro_kind == "teddy" and micro_progress >= 0.5:
 		hug_on_beat = micro_progress >= 0.999 and heart_beat_off() <= HUG_BEAT_WINDOW
@@ -696,20 +724,32 @@ func hold(on: bool) -> void:
 
 var hug_on_beat := false
 var hug_released := false
-var read_on_glow := false
+var read_on_glow := false           # round H: "the page turned on the beat"
+var read_page_t := -1.0             # round H: seconds since the book was picked (-1 = picking)
+var read_turned := false
+var tea_line := TEA_LINE            # round H: this cup's line
+var pour_s := POUR_S                # round H: this cup's pour time (full cup)
+var tea_cups := 0
+var tea_line_buzzed := false
+var stir_last_beat := -99           # round H: the beat that already took a hit
 
 var tea_stopped := false
 var stir_misses := 0
 
 ## Cook: a tap within BEAT_WINDOW of the beat (after the touch latency) counts; a miss drops one.
 func stir_tap() -> bool:
-	var phase := fmod(_beat_t - TOUCH_LATENCY_S + BEAT_S * 4.0, BEAT_S)
+	var tt := _beat_t - TOUCH_LATENCY_S
+	var phase := fmod(tt + BEAT_S * 4.0, BEAT_S)
 	var near := minf(phase, BEAT_S - phase) <= BEAT_WINDOW
 	if near:
+		# round H GAME 1: at most one hit per beat (a second tap on the same beat does nothing)
+		var beat := int(round(tt / BEAT_S))
+		if beat == stir_last_beat:
+			return false
+		stir_last_beat = beat
 		micro_hits += 1
 		_beat_flash = 0.25
-		if main != null and main.home_sfx != null:
-			main.home_sfx.play("pop")
+		_beat_feedback("hit")
 	else:
 		stir_misses += 1
 		micro_hits = maxi(0, micro_hits - 1)
@@ -717,12 +757,87 @@ func stir_tap() -> bool:
 		gauge.queue_redraw()
 	return near
 
-## Read: one of three books.
+## Read: one of three books (round H: no glow; the skill is the page turn that follows).
 func pick_book(i: int) -> void:
-	read_on_glow = i == glow_book()
+	if micro_choice >= 0:
+		return
 	micro_choice = i
-	micro_progress = 1.0
+	micro_progress = 0.5
+	read_page_t = 0.0
+	_beat_t = 0.0
 	last_book = i   # round F GAME: Kotlin keeps it (prefs "read_book"); later lines refer to it
+	if micro_box != null:
+		_build_page_turn()
+
+## Round H GAME 1: the open book; its page pulses on the beat; tap it (the gauge) to turn.
+func _build_page_turn() -> void:
+	var books := micro_box.find_child("Books", true, false)
+	if books != null:
+		books.visible = false
+	var title := micro_box.find_child("MicroTitle", true, false) as Label
+	if title != null:
+		title.text = str(_t().get("page_g", "Lật trang theo nhịp"))
+	gauge = Control.new()
+	gauge.name = "Gauge"
+	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(180), ScreenLayout.touch(130))
+	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
+	gauge.draw.connect(_draw_page)
+	gauge.gui_input.connect(_on_gauge_input)
+	micro_box.add_child(gauge)
+	var foot := micro_box.get_node_or_null("MicroFooter")
+	if foot != null:
+		micro_box.move_child(foot, -1)
+
+## The page turn: on the beat (after the touch latency) = hoàn hảo.
+func page_turn() -> bool:
+	if micro_kind != "read" or read_page_t < 0.0 or read_turned:
+		return false
+	var phase := fmod(_beat_t - TOUCH_LATENCY_S + BEAT_S * 4.0, BEAT_S)
+	read_on_glow = minf(phase, BEAT_S - phase) <= BEAT_WINDOW
+	read_turned = true
+	micro_progress = 1.0
+	_beat_flash = 0.3
+	_beat_feedback("hit" if read_on_glow else "tap")
+	if gauge != null:
+		gauge.queue_redraw()
+	return read_on_glow
+
+func _draw_page() -> void:
+	if gauge == null:
+		return
+	var z := ScreenLayout.dp(1.0)
+	var sz := gauge.size
+	var c := sz * 0.5
+	var w := minf(sz.x * 0.42, sz.y * 0.62)
+	var h := w * 1.2
+	var cover := Color(0.86, 0.5, 0.58) if last_book != 1 else Color(0.5, 0.72, 0.56)
+	if last_book == 2:
+		cover = Color(0.55, 0.62, 0.9)
+	gauge.draw_rect(Rect2(c - Vector2(w + 4 * z, h * 0.5 + 4 * z), Vector2(w * 2 + 8 * z, h + 8 * z)), cover)
+	var paper := Color(1.0, 0.97, 0.9)
+	gauge.draw_rect(Rect2(c - Vector2(w, h * 0.5), Vector2(w, h)), paper)
+	# the right page pulses on the beat (grows a hair, warms) until it is turned
+	var ph := fmod(_beat_t, BEAT_S) / BEAT_S
+	var pulse := 0.0 if read_turned else maxf(0.0, 1.0 - ph * 3.0)
+	var turn := 1.0 if read_turned else 0.0
+	var rp := Rect2(c + Vector2(0, -h * 0.5 - pulse * 3 * z), Vector2(w * (1.0 - 0.9 * turn) + pulse * 3 * z, h + pulse * 6 * z))
+	gauge.draw_rect(rp, paper.lerp(Color(1.0, 0.86, 0.6), pulse * 0.6))
+	for i in 5:
+		var y := c.y - h * 0.32 + i * h * 0.15
+		gauge.draw_line(Vector2(c.x - w * 0.85, y), Vector2(c.x - w * 0.15, y), Color(0.55, 0.5, 0.5, 0.5), maxf(1.0, 1.5 * z))
+	gauge.draw_line(Vector2(c.x, c.y - h * 0.5), Vector2(c.x, c.y + h * 0.5), Color(0.5, 0.36, 0.36), maxf(1.0, 2.0 * z))
+	if _beat_flash > 0.0:
+		gauge.draw_arc(c, w * 1.15, 0, TAU, 40, Color(1, 0.85, 0.4, _beat_flash * 2.0), maxf(1.0, 3.0 * z))
+
+## Round H UX 7: SFX + a short buzz on a skill beat (main owns the sounds).
+var beat_feedbacks: Array = []   # tests
+func _beat_feedback(kind: String) -> void:
+	beat_feedbacks.append(kind)
+	if main != null and main.has_method("_feedback"):
+		main._feedback(kind)
+	elif main != null and main.home_sfx != null:
+		main.home_sfx.play("pop")
 
 var last_book := -1
 
@@ -860,7 +975,7 @@ func _draw_cup(c: Vector2, r: float) -> void:
 				pts.append(Vector2(sx + sin(micro_t * 3.0 + i + k) * 3.0, top - 6.0 - i * 4.0))
 			gauge.draw_polyline(pts, Color(1, 1, 1, 0.7), 2.0, true)
 	# target line: thick dark under-stroke + bright pink, ticks at both ends
-	var ly := top + h * (1.0 - TEA_LINE)
+	var ly := top + h * (1.0 - tea_line)
 	var x0 := c.x - w * 0.62
 	var x1 := c.x + w * 0.62
 	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18), 6.0, true)
@@ -869,7 +984,7 @@ func _draw_cup(c: Vector2, r: float) -> void:
 		var d := -1.0 if ex == x0 else 1.0
 		gauge.draw_colored_polygon(PackedVector2Array([Vector2(ex, ly - 6), Vector2(ex + 8 * d, ly), Vector2(ex, ly + 6)]), Color(1.0, 0.3, 0.55))
 	tea_line_px = 3.5
-	if micro_progress > TEA_LINE + TEA_TOL:
+	if micro_progress > tea_line + TEA_TOL:
 		gauge.draw_circle(Vector2(c.x + w * 0.5, top + h + 2.0), 4.0, Color(0.76, 0.5, 0.28, 0.85))
 	cup_drawn = body.size()
 
@@ -892,9 +1007,12 @@ func tick_micro(delta: float) -> void:
 		if reveal_t >= REVEAL_S:
 			reveal_t = -1.0
 	if micro_kind == "tea" and micro_holding:
-		micro_progress = minf(1.12, micro_progress + delta / POUR_S)
+		micro_progress = minf(1.12, micro_progress + delta / pour_s)
 		if micro_progress >= 1.12:
 			tea_stopped = true   # kept pouring: it spills over
+		if not tea_line_buzzed and micro_progress >= tea_line - TEA_PERFECT:
+			tea_line_buzzed = true   # round H UX 7: a tick + buzz as the tea reaches the line
+			_beat_feedback("line")
 	elif micro_kind == "teddy" and micro_holding and hugging_now():
 		hug_camera(true)
 		var was := micro_progress
@@ -905,12 +1023,8 @@ func tick_micro(delta: float) -> void:
 		hug_camera(true)
 	elif micro_kind == "cook":
 		micro_progress = float(micro_hits) / float(STIR_HITS)
-	if micro_kind == "read" and micro_box != null and micro_choice < 0:
-		var gb := glow_book()
-		for bi in 3:
-			var bn := micro_box.find_child("Book_%d" % bi, true, false) as Control
-			if bn != null:
-				bn.modulate = Color(1.15, 1.1, 0.85) if bi == gb else Color(0.92, 0.92, 0.92)
+	if micro_kind == "read" and read_page_t >= 0.0:
+		read_page_t += delta
 	if gauge != null:
 		gauge.queue_redraw()
 	if micro_progress_label != null and is_instance_valid(micro_progress_label):
@@ -918,9 +1032,14 @@ func tick_micro(delta: float) -> void:
 	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind in ["read", "sit"] else MICRO_MIN_S)
 	if micro_kind == "tea":
 		complete = tea_stopped
+	elif micro_kind == "read":
+		# round H: done once the page is turned (a beat later), or after READ_PAGE_MAX_S
+		complete = read_page_t >= 0.0 and ((read_turned and _beat_flash <= 0.0) or read_page_t >= READ_PAGE_MAX_S)
 	elif micro_kind == "teddy":
 		complete = hug_released   # round G: the hug ends when you let go (on the heartbeat is best)
 	var max_s := STIR_TURN_S if micro_kind == "cook" else MICRO_MAX_S
+	if micro_kind == "read" and read_page_t >= 0.0:
+		max_s = maxf(max_s, micro_t - read_page_t + READ_PAGE_MAX_S + 0.1)
 	if micro_kind == "teddy" and micro_progress >= 1.0:
 		max_s = MICRO_MAX_S + 2.0   # 2 s more to find the beat
 	if complete or micro_t >= max_s:
