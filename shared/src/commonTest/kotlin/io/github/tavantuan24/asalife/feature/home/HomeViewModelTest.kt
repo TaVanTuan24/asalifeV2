@@ -184,6 +184,36 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun live2dTap_reactsWithoutABubble_whileTheSpriteTapStillTalks() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repository = object : ProfileRepository {
+                override suspend fun initialize(): UserProfile = profile
+                override fun observeHome(): Flow<HomeSnapshot?> = MutableStateFlow(snapshot(50L))
+            }
+            val viewModel = homeModel(repository)
+            viewModel.onResume()
+            runCurrent()
+            viewModel.onTapAsaLive2d()
+            val tapped = viewModel.character.value
+            assertEquals(AsaReactionPhase.TAP_HAPPY, tapped.animation.phase)
+            assertNull(tapped.bubbleLine)
+            viewModel.onPause()
+            viewModel.viewModelScope.cancel()
+
+            val sprite = homeModel(repository)
+            sprite.onResume()
+            runCurrent()
+            sprite.onTapAsa()
+            assertEquals(DialogueLineId.TAP_1, sprite.character.value.bubbleLine)
+            sprite.onPause()
+            sprite.viewModelScope.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun roomEmission_preservesCurrentBubbleAndDoesNotPlayHistoricalReactions() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {

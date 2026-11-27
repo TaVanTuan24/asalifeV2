@@ -3,6 +3,12 @@ package io.github.tavantuan24.asalife
 import android.provider.Settings
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
+import kotlin.test.assertTrue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -100,6 +106,31 @@ class ScheduleNavigationTest {
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_add").assertIsDisplayed()
+    }
+
+    @Test
+    fun narrowWeekGrid_headerAndBodyStayAligned() {
+        waitForTag("open_settings")
+        composeRule.wp4OpenSchedule()
+        waitForTag("schedule_grid")
+        assertDaysAligned("at rest")
+        val before = composeRule.onNodeWithTag("schedule_grid_day_MONDAY").getUnclippedBoundsInRoot().left
+        // 360dp leaves under 48dp per day, so the days scroll sideways; header and body move together.
+        composeRule.onNodeWithTag("schedule_grid_days").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        val after = composeRule.onNodeWithTag("schedule_grid_day_MONDAY").getUnclippedBoundsInRoot().left
+        assertTrue(after < before - 1.dp, "days did not scroll: $before -> $after")
+        assertDaysAligned("scrolled")
+        composeRule.onNodeWithTag("schedule_grid_header_SUNDAY").assertIsDisplayed()
+    }
+
+    private fun assertDaysAligned(label: String) {
+        ScheduleWeekday.entries.forEach { day ->
+            val head = composeRule.onNodeWithTag("schedule_grid_header_" + day.name).getUnclippedBoundsInRoot()
+            val body = composeRule.onNodeWithTag("schedule_grid_day_" + day.name).getUnclippedBoundsInRoot()
+            assertTrue((head.left - body.left).value in -1f..1f && (head.right - body.right).value in -1f..1f, "$day misaligned $label: $head / $body")
+            assertTrue(body.right - body.left >= 47.dp, "$day narrower than a target $label: $body")
+        }
     }
 
     private fun waitForTag(tag: String) {

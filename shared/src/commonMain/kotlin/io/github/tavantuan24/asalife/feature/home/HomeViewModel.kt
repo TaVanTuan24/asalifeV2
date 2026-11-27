@@ -69,6 +69,11 @@ class HomeViewModel(
         characterController.onTap()
     }
 
+    fun onTapAsaLive2d() {
+        sounds.play(SoundEffect.TAP)
+        characterController.onTap(withLine = false)
+    }
+
     fun markLive2dFailed() {
         _live2dFailed.value = true
     }
