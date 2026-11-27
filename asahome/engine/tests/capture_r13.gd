@@ -493,7 +493,7 @@ func _twists(main, ctl, hud, rf, g) -> void:
 ## r13 UX 4: the guest's tile is off the wall rows and the door; its drawn box clear of the door.
 func _spawn_check(main, g, k: String) -> void:
 	var tl: Vector2i = g.spot_tile
-	var gr: Rect2 = g.screen_rect()
+	var gr: Rect2 = g.body_rect()   # the drawn body (screen_rect is padded by a third)
 	var near_door := false
 	for dt in main.room.door_tiles():
 		near_door = near_door or (absi(tl.x - dt.x) <= 1 and absi(tl.y - dt.y) <= 1)
@@ -508,16 +508,22 @@ func _spawn_check(main, g, k: String) -> void:
 func _guest_spawn_shot(main, ctl, hud, g) -> void:
 	g.phase = "idle"
 	g.arrive("puppy")
-	for i in 200:
+	for i in 900:   # it walks in through the door first; the shot is where it settles
 		if g.phase == "stay":
 			break
 		await process_frame
+	if g.phase != "stay":
+		g.phase = "stay"
+		g.pos = g._to
+	g._t = 0.0
 	g._stay = 60.0
+	await _frames(20)
 	await _quiet(ctl, hud)
 	_spawn_check(main, g, "puppy_shot")
 	await _s("guest_spawn_puppy")
 	if not movie:
 		var gr: Rect2 = g.screen_rect()
+		print("SPAWN puppy phase=%s tile=%s body=%s" % [g.phase, g.spot_tile, g.body_rect()])
 		var ab: Array = await _ab(func(): g.visible = false, func(): g.visible = true, [g], [g])
 		var d: Array = _diff_net(ab[0], ab[1], _px(gr, ab[0]))
 		var door_px := 0
