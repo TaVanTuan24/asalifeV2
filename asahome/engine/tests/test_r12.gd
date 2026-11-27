@@ -16,6 +16,7 @@ func run(t) -> void:
 	await _away_line(t, main)
 	await _play_visible(t, main)
 	await _tea_card(t, main)
+	await _status_strip(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -219,3 +220,31 @@ func _orphan_adopted(t, main) -> void:
 		if GuestSheets.orphans.is_empty():
 			break
 		OS.delay_msec(2)
+
+# ---------------------------------------------------------------- game P2 3: the project line only while working
+func _status_strip(t, main) -> void:
+	var rj = main.room_round_j
+	var hud = main.room_hud
+	r11._life_with(main, {"project": r11._proj(2)})
+	await t.process_frame
+	rj._work_status_t = 0.0
+	main._refresh_status()
+	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: not working -> no project line (%s)" % hud.status_label.text)
+	var ctl = main.asa_controller()
+	ctl.away = false
+	t.check(rj.maybe_work(true), "P2 3: she starts working")
+	t.check(hud.status_label.text.begins_with("Đan khăn len"), "P2 3: the strip refreshes the moment work starts (%s)" % hud.status_label.text)
+	# the whole line fits its fixed width at 1.83 (no ellipsis eating the count)
+	var keep := ScreenLayout.forced_cpd
+	for cpd in [1.65, 1.83]:
+		ScreenLayout.forced_cpd = cpd
+		hud._layout_top()
+		var f: Font = hud.status_label.get_theme_font("font")
+		var fs: int = hud.status_label.get_theme_font_size("font_size")
+		var tw := f.get_string_size(hud.status_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		t.check(tw <= hud.status_label.size.x + 0.5, "P2 3 cpd %.2f: '%s' fits (%.0f <= %.0f), the count is not cut" % [cpd, hud.status_label.text, tw, hud.status_label.size.x])
+	ScreenLayout.forced_cpd = keep
+	hud._layout_top()
+	rj._process(91.0)
+	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: ...and leaves the moment the work ends (%s)" % hud.status_label.text)
+

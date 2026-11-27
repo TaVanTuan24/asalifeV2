@@ -106,7 +106,10 @@ func _process(delta: float) -> void:
 	_tick_lixi()
 	_tick_reveal(delta)
 	_tick_tet_line()
+	var was_working := _work_status_t > 0.0
 	_work_status_t = maxf(0.0, _work_status_t - delta)
+	if was_working and _work_status_t <= 0.0 and main.has_method("_refresh_status"):
+		main._refresh_status()   # round L game P2 3: the project line leaves the strip with the work
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
@@ -408,7 +411,14 @@ func project_status() -> String:
 	var s := str(project.get("statusEn" if english else "status", ""))
 	if s == "":
 		return ""
-	return "%s · %d/%d" % [s, int(project.get("stage", 1)), int(project.get("stages", 5))]
+	# round L game P2 3: the pill is about Asa already: "Asa đang đan khăn len · 2/5" lost its count
+	# to the ellipsis at 1.83; it reads "Đan khăn len 2/5" (the whole line fits the fixed width)
+	for pre in ["Asa đang ", "Asa is ", "Asa "]:
+		if s.begins_with(pre):
+			s = s.substr(pre.length())
+			break
+	s = s.left(1).to_upper() + s.substr(1)
+	return "%s %d/%d" % [s, int(project.get("stage", 1)), int(project.get("stages", 5))]
 
 func _say_away() -> void:
 	var ctl = _ctl()
@@ -518,6 +528,8 @@ func maybe_work(force := false) -> bool:
 		if main.home_life != null:
 			main.home_life.set_local("project", "work", str(h))
 	_work_status_t = 90.0
+	if main.has_method("_refresh_status"):
+		main._refresh_status()   # round L game P2 3: the strip shows the project line at once
 	var prop := str(project.get("prop", ""))
 	var pid: String = main.room_round_f._placement_for(prop) if main.room_round_f != null else ""
 	match str(project.get("pose", "")):

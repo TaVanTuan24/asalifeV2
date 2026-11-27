@@ -1214,8 +1214,11 @@ func _refresh_status() -> void:
 		return
 	var status := RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en"))
 	# review round K: while a project runs, resting / at home (or just worked on it) shows the project
-	if room_round_j != null and (anim in ["sit", "idle"] or room_round_j.working_now()) and room_round_j.project_status() != "":
-		status = room_round_j.project_status()
+	# round L game P2 3: only while she is actually working on it (not every sit / idle)
+	if room_round_j != null and room_round_j.working_now() and room_round_j.project_status() != "":
+		room_hud.set_status(room_round_j.project_status())
+		room_hud.set_time_left(-1, false)   # no countdown on the project line (it would push the count out)
+		return
 	room_hud.set_status(status)
 	room_hud.set_time_left(ctl.block_minutes_left(), str(ctl.schedule_slot) == "WORK" and anim == "work")
 

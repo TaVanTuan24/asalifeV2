@@ -90,12 +90,12 @@ func _project_prop_status(t, main) -> void:
 		await t.process_frame
 		t.check(is_instance_valid(p), "K2: %s has a code-drawn prop" % id)
 		p.queue_free()
-	t.check(rj.project_status() == "Asa đang đan khăn len · 3/5", "K2: the status line shows the project (%s)" % rj.project_status())
+	t.check(rj.project_status() == "Đan khăn len 3/5", "K2 (round L P2 3): the status line shows the project, compact (%s)" % rj.project_status())
 	main._refresh_status()
 	var ctl = main.asa_controller()
 	var anim: String = ctl.asa.sheet_state()
-	if anim in ["sit", "idle"]:
-		t.check(main.room_hud.status_label.text.contains("đan khăn"), "K2: the status strip shows the project instead of resting (%s)" % main.room_hud.status_label.text)
+	if anim in ["sit", "idle"] and not rj.working_now():
+		t.check(not main.room_hud.status_label.text.contains("ăn len"), "round L P2 3: resting without working shows no project line (%s)" % main.room_hud.status_label.text)
 	_life_with(main, {"project": _proj(5).merged({"done": true}, true)})
 	await t.process_frame
 	t.check(rj.project_status() == "", "K2: a finished project leaves the strip")
