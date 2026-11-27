@@ -69,6 +69,9 @@ const CAPTION_FONT := 14
 const TYPE_CHIP := 18
 const TYPE_CARD := 18
 const TYPE_CARD_TITLE := 21
+## Review round N UX P2 6: the smallest text on a card (project, play, tea, guest bar) is at least
+## 0.9x the HUD chip type (18 -> 17)
+const TYPE_CARD_MIN := 17
 const DOCK_COLLAPSE_S := 8.0
 const FLAGS_PATH := "user://asahome_vc22.cfg"
 ## Round M tech P1: the one-time hints / tips file, injectable (the test runner points each suite at

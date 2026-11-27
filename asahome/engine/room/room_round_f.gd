@@ -378,7 +378,7 @@ func _sync_fed(kind: String) -> void:
 		lab.name = "Fed"
 		lab.text = FED_EN if english else FED_VI
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lab.add_theme_font_size_override("font_size", ScreenLayout.type(14))
+		lab.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD_MIN))
 		lab.add_theme_color_override("font_color", UiKit.PLUM)
 		guest_bar.add_child(lab)
 		guest_bar.move_child(lab, 0)
@@ -669,7 +669,7 @@ func _bar_button(text: String, icon: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(ScreenLayout.touch(96), ScreenLayout.touch(48))
-	b.add_theme_font_size_override("font_size", ScreenLayout.type(15))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD_MIN))
 	b.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	b.clip_text = false
 	UiKit.style_secondary(b, int(ScreenLayout.touch(48) * 0.5))   # a pill

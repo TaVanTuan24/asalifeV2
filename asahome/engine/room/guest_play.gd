@@ -50,7 +50,7 @@ const ROUNDS := 3
 var round_i := 1
 var streak := 0
 ## Review round K UX 2: the card is wide enough that the instruction takes 2 balanced lines
-const CARD_DP := 210.0
+const CARD_DP := 250.0   # review round N UX P2 6: wider for the card type (>= 0.9x the chip)
 var title_lines := 0   # tests
 
 ## Lines [l] shows at [width]: its explicit breaks, each wrapped by the font when autowrap is on.
@@ -193,7 +193,7 @@ func _build() -> void:
 	title.custom_minimum_size.x = ScreenLayout.touch(CARD_DP)
 	# round L UX P2 5: the title holds to 2 lines (a size or two smaller before a 3rd line)
 	var raw := title_text()
-	for fs in [13, 12, 11]:
+	for fs in [RoomHud.TYPE_CARD_MIN]:
 		title.add_theme_font_size_override("font_size", ScreenLayout.type(fs))
 		title.text = UiKit.balanced(raw, title, ScreenLayout.touch(CARD_DP))
 		title_lines = title_line_count(title, ScreenLayout.touch(CARD_DP))
@@ -205,7 +205,7 @@ func _build() -> void:
 		var tw := Label.new()
 		tw.name = "Twist"
 		tw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tw.add_theme_font_size_override("font_size", ScreenLayout.type(11))
+		tw.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD_MIN))
 		tw.add_theme_color_override("font_color", Color(0.78, 0.34, 0.5))
 		tw.text = twist_text()
 		box.add_child(tw)

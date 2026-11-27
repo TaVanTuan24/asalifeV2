@@ -568,7 +568,7 @@ func show_project_chip(secs := 4.0) -> bool:
 		box.name = "Box"
 		box.add_theme_constant_override("separation", int(ScreenLayout.dp(2)))
 		project_chip.add_child(box)
-		var l: Label = main.room_r2._label(13, "")
+		var l: Label = main.room_r2._label(RoomHud.TYPE_CARD_MIN, "")
 		l.name = "Title"
 		l.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 		box.add_child(l)
@@ -576,7 +576,7 @@ func show_project_chip(secs := 4.0) -> bool:
 		dots.name = "Dots"
 		dots.custom_minimum_size = Vector2(ScreenLayout.dp(150), ScreenLayout.dp(14))
 		box.add_child(dots)
-		var s: Label = main.room_r2._label(13, "")
+		var s: Label = main.room_r2._label(RoomHud.TYPE_CARD_MIN, "")
 		s.name = "Stage"
 		box.add_child(s)
 	var stage := int(project.get("stage", 1))

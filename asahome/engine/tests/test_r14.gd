@@ -30,6 +30,7 @@ func run(t) -> void:
 	await _ux_no_flat_guest(t, main)
 	await _ux_gauge_off_door(t, main)
 	await _ux_text_matches_state(t, main)
+	await _ux_card_type(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -497,3 +498,51 @@ func _ux_text_matches_state(t, main) -> void:
 	g.kind = ""
 	g.visible = false
 	ctl.speech.clear()
+
+# ---------------------------------------------------------------- UX P2 6: one card type token
+func _min_fs(n: Node) -> int:
+	var m := 999
+	for c in n.find_children("*", "Control", true, false):
+		if (c is Label or c is Button) and str(c.get("text")) != "":
+			m = mini(m, (c as Control).get_theme_font_size("font_size"))
+	return m
+
+func _ux_card_type(t, main) -> void:
+	var rf = main.room_round_f
+	var rj: RoomRoundJ = main.room_round_j
+	var chip := ScreenLayout.type(RoomHud.TYPE_CHIP)
+	var floor_px := int(ceil(chip * 0.9))
+	_life_with(main, {"project": r11._proj(3, [])})
+	await t.process_frame
+	rj.show_project_chip(3.0)
+	var got := {"project": _min_fs(rj.project_chip)}
+	r10._stay(main, "cat")
+	await t.process_frame
+	rf._play_stay = ""
+	rf._guest_done.erase("play")
+	if rf.play_with_guest():
+		await t.process_frame
+		got["play"] = _min_fs(rf.play)
+		rf.play._finish()
+	rf._guest_done["sit"] = true
+	rf._tick_guest_bar()
+	await t.process_frame
+	if rf.guest_bar != null:
+		got["guest_bar"] = _min_fs(rf.guest_bar)
+	var r2 = main.room_r2
+	if true:
+		r2.begin_micro("tea")
+		await t.process_frame
+		got["tea"] = _min_fs(r2.micro)
+		if true:
+			r2.cancel_micro()
+	var bad := []
+	for k in got:
+		if int(got[k]) < floor_px:
+			bad.append([k, got[k]])
+	t.check(got.size() >= 3 and bad.is_empty(), "N UX P2 6: project / play / tea / guest bar text >= 0.9x the chip type (%d px): %s, short %s" % [floor_px, got, bad])
+	var wc = rf.watch_cue
+	t.check(wc == null or wc.get_theme_stylebox("normal") is StyleBoxFlat or wc.has_theme_stylebox_override("normal"), "N UX P2 6: the watch label sits on a pill")
+	rj._chip_t = 0.0
+	main.room_guests.phase = "idle"
+	main.room_guests.kind = ""
