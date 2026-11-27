@@ -207,6 +207,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
 
 /** Descendant text of an on-screen control: no overflow, ellipsis, or content larger than its box. */
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4LabelFits(tag: String) {
+    // Judge what a user can bring on screen, as wp4Complete does.
+    runCatching { onNodeWithTag(tag).performScrollTo() }
+    waitForIdle()
     val node = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
     val visible = onNodeWithTag(tag).getBoundsInRoot()
     val root = generateSequence(node) { it.parent }.last().id
@@ -223,7 +226,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
         visible.left.value * density, visible.top.value * density,
         visible.right.value * density, visible.bottom.value * density,
     )
-    val found = wp4WalkText(node, tag, box, bars)
+    // An outlined field's floating label sits on its top outline by design, half above it at most.
+    val field = onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText) != null
+    val found = wp4WalkText(node, tag, box, bars, field = field)
     if (tag in wp4IconOnly) {
         assertEquals(0, found, tag + " is icon-only and should not expose a text layout")
     } else {
@@ -423,6 +428,8 @@ private fun wp4WalkText(
     tag: String,
     box: androidx.compose.ui.geometry.Rect,
     bars: List<Pair<String, androidx.compose.ui.geometry.Rect>>,
+    scrolled: Boolean = false,
+    field: Boolean = false,
 ): Int {
     var found = 0
     val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
@@ -433,15 +440,21 @@ private fun wp4WalkText(
         found += results.size
         val text = wp4Rect(node)
         val slack = 1f
-        assertTrue(
-            text.left >= box.left - slack && text.top >= box.top - slack &&
-                text.right <= box.right + slack && text.bottom <= box.bottom + slack,
-            tag + " text " + text + " is outside the visible control " + box,
-        )
-        bars.forEach { (bar, rect) ->
-            val covered = text.left + slack < rect.right && rect.left + slack < text.right &&
-                text.top + slack < rect.bottom && rect.top + slack < text.bottom
-            assertTrue(!covered, tag + " text " + text + " is under the pinned " + bar + " " + rect)
+        val label = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+            ?: node.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        // Text inside a scroller of the control is reached by scrolling it; only its own layout is judged.
+        if (!scrolled) {
+            val topSlack = if (field) maxOf(slack, text.height / 2f) else slack
+            assertTrue(
+                text.left >= box.left - slack && text.top >= box.top - topSlack &&
+                    text.right <= box.right + slack && text.bottom <= box.bottom + slack,
+                tag + " text '" + label + "' " + text + " is outside the visible control " + box,
+            )
+            bars.forEach { (bar, rect) ->
+                val covered = text.left + slack < rect.right && rect.left + slack < text.right &&
+                    text.top + slack < rect.bottom && rect.top + slack < text.bottom
+                assertTrue(!covered, tag + " text '" + label + "' " + text + " is under the pinned " + bar + " " + rect)
+            }
         }
         results.forEach { layout ->
             // Paragraph width is the max constraint, not the glyphs, so a short label in a wide box is not overflow.
@@ -455,7 +468,9 @@ private fun wp4WalkText(
             }
         }
     }
-    node.children.forEach { child -> found += wp4WalkText(child, tag, box, bars) }
+    val scroller = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
+        node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+    node.children.forEach { child -> found += wp4WalkText(child, tag, box, bars, scrolled || scroller, field) }
     return found
 }
 

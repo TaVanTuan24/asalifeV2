@@ -365,6 +365,21 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
 
+## Layout assertions (FIX2-9, 2026-11-27)
+
+**Open (P2, found by the stronger text check, not fixed here):** the chat at 360 dp with 200% text and an open keyboard (240 px), with a two-line draft and a send failure.
+- The cramped layout keeps Close, Retry and Send above the keyboard. The scrolling body between them is then about 25 dp tall, shorter than one line of text.
+- The notice "Chưa gửi được. Tin nhắn vẫn còn, bạn thử lại nhé." is reachable by scrolling but never visible whole.
+- With the keyboard closed the body is tall again (not yet covered by a test).
+- `Wp6ChatUiTest.compactAndExpanded_actionsStayAboveIme_at200Percent` checks the full text at 411 dp, and only that the notice can be reached at 360 dp.
+- A fix belongs to the chat sheet layout, for example by moving the notice next to Retry when cramped.
+
+**Open (P3):** in the schedule editor at 360 dp with 200% text, the Material time dial is taller than the editor's scrolling body (about 396 dp vs 369 dp).
+- If the user switches to "Đồng hồ", it scrolls through and is never visible whole.
+- 200% opens the picker in numeric mode, where the hour and minute fields fit. The dial is checked whole wherever it fits (411 dp).
+
+**Host limit:** the default Robolectric graphics lays text out with its real height but only a few pixels wide. The new containment check therefore catches vertical faults (text pushed below or above its control, under a pinned bar) and only wide horizontal ones. Native graphics would measure real widths, but in the Room-backed Wp4 tests it fails with "sqliteJni.dll already loaded in another classloader".
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
