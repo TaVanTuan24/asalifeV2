@@ -85,6 +85,21 @@ preserve_zone() {
   copy_tree androidApp/build/test-results/roborazzi "$dest/roborazzi-results"
 }
 
+# Every zone must test the same commit and tracked files: a branch switch or edit mid-run
+# would otherwise mix archives from different trees under one PASS.
+tree_state() {
+  if git rev-parse --git-dir > /dev/null 2>&1; then
+    printf '%s %s' "$(git rev-parse HEAD)" "$(git status --porcelain --untracked-files=no | git hash-object --stdin)"
+  fi
+}
+START_TREE="$(tree_state)"
+check_tree() {
+  if [[ "$(tree_state)" != "$START_TREE" ]]; then
+    echo "VERIFY: INVALID - HEAD or tracked files changed during verify (started at ${START_TREE%% *})" >&2
+    exit 1
+  fi
+}
+
 on_exit() {
   local code=$?
   preserve_build_evidence || true
@@ -122,6 +137,7 @@ echo "LIVE2D CORE: PRESENT"
 echo "Running build, server tests, Android lint, and debug assemble"
 ./gradlew --no-daemon build :server:test :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:checkApkContents :androidApp:checkApkContentsRelease
 preserve_build_evidence
+check_tree
 if [[ ! -f androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk ]]; then
   echo "Debug APK was not produced" >&2
   exit 1
@@ -306,10 +322,10 @@ app_n, app_f, app_e, app_s, app_names, _app_classes, app_pairs = tally(app_cases
 problems = []
 if shared_n == 0 or app_n == 0:
     problems.append("a module reported zero tests")
-if shared_n < 564:
-    problems.append(f"shared tests {shared_n} < 564")
-if app_n < 547:
-    problems.append(f"androidApp tests {app_n} < 547")
+if shared_n < 586:
+    problems.append(f"shared tests {shared_n} < 586")
+if app_n < 607:
+    problems.append(f"androidApp tests {app_n} < 607")
 missing_common = sorted(COMMON_CLASSES - shared_classes)
 if missing_common:
     problems.append("shared results omitted common tests: " + ", ".join(missing_common))
@@ -350,6 +366,7 @@ for TZ in UTC Asia/Saigon America/Los_Angeles; do
     exit "$code"
   fi
   preserve_zone "${TZ}"
+  check_tree
   parse_zone "${TZ}"
 done
 
