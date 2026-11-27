@@ -300,7 +300,9 @@ class AsaHomeHostSession(
             "INVITES_SET" -> {
                 val on = payload["on"]?.toString()?.trim('"') == "true"
                 val out = withLife(payload.str("op")) { life, uid -> life.localSet(uid, "flags", "invites", if (on) "true" else "false") }
-                onInvites(on)
+                // Round E: the worker follows only a choice Kotlin really saved (not a blocked store
+                // or a refused op), so the app and the room never disagree.
+                if (lastLifeAccepted) onInvites(on) else invitesSkipped++
                 out
             }
             null -> emptyList()
@@ -332,6 +334,12 @@ class AsaHomeHostSession(
         }
     }
 
+    /** Round E: whether the last life action was accepted (INVITES_SET gates onInvites on it). */
+    var lastLifeAccepted = false
+        private set
+    var invitesSkipped = 0
+        private set
+
     /**
      * Review r2: [op] makes a resend after a reconnect idempotent: the cached result comes back
      * (no second grant, no second cooldown), with `op` echoed so the engine can drop its pending copy.
@@ -340,11 +348,13 @@ class AsaHomeHostSession(
         op: String? = null,
         block: suspend (io.github.tavantuan24.asalife.asahome.life.AsaHomeLife, String) -> io.github.tavantuan24.asalife.asahome.life.LifeResult,
     ): List<HostMessage> {
+        lastLifeAccepted = false
         val rewards = dailyRewards ?: return emptyList()
         val life = rewards.life ?: return emptyList()
         val uid = userId()
         // Review r3: action + op id in one locked save (a resend gets the cached answer).
         val r = life.applyOnce(uid, op) { block(life, uid) }
+        lastLifeAccepted = r.accepted
         val out = mutableListOf(
             HostMessage(
                 "life.update",

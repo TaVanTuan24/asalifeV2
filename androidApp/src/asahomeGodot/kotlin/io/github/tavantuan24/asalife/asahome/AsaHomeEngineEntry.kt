@@ -33,6 +33,21 @@ internal object AsaHomeEngineEntry {
     private val pendingFurniture = AtomicReference<String?>(null)
     /** Review r3: invites opt-in as last seen, so a re-allowed permission can schedule them again. */
     private val invitesOn = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val notifyFlip = io.github.tavantuan24.asalife.asahome.w3.NotifyFlip()
+    @Volatile
+    private var widgetDebouncer: io.github.tavantuan24.asalife.asahome.w3.RefreshDebouncer? = null
+
+    private fun widgetRefresh(context: android.content.Context): io.github.tavantuan24.asalife.asahome.w3.RefreshDebouncer =
+        widgetDebouncer ?: synchronized(this) {
+            widgetDebouncer ?: run {
+                val app = context.applicationContext
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                io.github.tavantuan24.asalife.asahome.w3.RefreshDebouncer(
+                    schedule = { delay, block -> main.postDelayed(block, delay) },
+                    fire = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(app) },
+                ).also { widgetDebouncer = it }
+            }
+        }
 
     fun install(app: android.app.Application) {
         val asaApp = app as? AsaLifeApplication ?: return
@@ -124,11 +139,13 @@ internal object AsaHomeEngineEntry {
                     invitesOn.set(on)
                     io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.setEnabled(appContext, on)
                 },
-                onLifeChanged = { io.github.tavantuan24.asalife.asahome.w3.AsaHomeWidgetProvider.refresh(appContext) },
+                // Round E: widget redraws coalesce over ~2 s.
+                onLifeChanged = { widgetRefresh(appContext).request() },
                 notifyAllowed = {
                     // Review r3: re-allowed in system settings while invites are on: schedule again.
+                    // Round E: only when the permission really flips from denied to allowed.
                     val ok = io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.canNotify(appContext)
-                    if (ok) io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.resync(appContext, invitesOn.get())
+                    if (notifyFlip.update(ok)) io.github.tavantuan24.asalife.asahome.w3.AsaHomeInviteWorker.resync(appContext, invitesOn.get())
                     ok
                 },
                 log = { Log.i(TAG, it) },

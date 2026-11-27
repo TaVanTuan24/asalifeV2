@@ -30,3 +30,51 @@ internal object EnginePermissions {
         }
     }
 }
+
+/**
+ * Round E: messages behind a permission prompt. While a prompt is open every later engine message
+ * waits behind the held one (order kept). After the answer the held message goes on (granted or
+ * not, the host decides); a second gated message in the queue gets its own prompt.
+ */
+internal class PermissionGate(
+    private val needed: (String) -> String?,
+    private val granted: (String) -> Boolean,
+    private val ask: (String) -> Boolean,
+    private val send: (String) -> Unit,
+) {
+    private class Held(val json: String, var asked: Boolean)
+    private val held = ArrayDeque<Held>()
+    var asking: String? = null
+        private set
+    var prompts = 0
+        private set
+
+    val waiting: Int get() = held.size
+
+    fun deliver(json: String) {
+        held.addLast(Held(json, false))
+        if (asking == null) drain()
+    }
+
+    /** The prompt was answered (either way). */
+    fun onResult() {
+        asking = null
+        held.firstOrNull()?.asked = true
+        drain()
+    }
+
+    private fun drain() {
+        while (asking == null && held.isNotEmpty()) {
+            val h = held.first()
+            val p = if (h.asked) null else needed(h.json)
+            if (p != null && !granted(p)) {
+                asking = p
+                prompts++
+                if (runCatching { ask(p) }.getOrDefault(false)) return
+                asking = null       // could not ask: let it through, the host decides
+            }
+            held.removeFirst()
+            send(h.json)
+        }
+    }
+}
