@@ -220,7 +220,8 @@ func run(t) -> void:
 	var info := RoomGuests.parse_strip("guest_puppy_walk_E_8f_144.webp")
 	t.check(info.get("kind") == "puppy" and info.get("anim") == "walk" and info.get("dir") == "E" and int(info.get("frames")) == 8, "sheets: strip names parse")
 	t.check(RoomGuests.parse_strip("guest_dragon_walk_E_8f_144.webp").is_empty() and RoomGuests.parse_strip("guest_cat_walk_E_8f_96.webp").is_empty(), "sheets: unknown kinds / cell sizes are ignored")
-	t.check(g.sheets.is_empty() and not FileAccess.file_exists(RoomGuests.SHEETS_PATH), "sheets: no art files this round; code-drawn fallback")
+	# round E: the approved P8 strips (cat, rabbit, bird) ship; puppy / hamster / squirrel stay code-drawn (hidden)
+	t.check(g.sheets.has("cat") and g.sheets.has("rabbit") and g.sheets.has("bird") and not g.sheets.has("puppy"), "sheets: approved cat, rabbit and bird strips load; the rest falls back")
 	var scratch := "user://r4_sheets/guest_sheets.json"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://r4_sheets"))
 	var img := Image.create(144 * 2, 144, false, Image.FORMAT_RGBA8)

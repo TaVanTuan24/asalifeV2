@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Round E UX: defringe the painted furniture atlases (edge cleanup only, no redraw).
+
+Every pixel with alpha < 255 takes the RGB of the nearest fully opaque pixel; alpha is unchanged.
+Bilinear filtering then no longer pulls dark or white fringe colour from transparent texels into
+the edges. Applied at export time to the git-ignored copy under asahome/engine/assets, so the source
+art in asahome/assets stays byte-identical.
+
+  python3 scripts/asahome-defringe.py IN.webp [OUT.webp] [--crop x,y,w,h --before B.png --after A.png]
+"""
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+
+def defringe(im: Image.Image) -> Image.Image:
+    a = np.array(im.convert("RGBA"))
+    alpha = a[..., 3]
+    opaque = alpha == 255
+    if not opaque.any() or opaque.all():
+        return Image.fromarray(a, "RGBA")
+    # nearest opaque pixel for every pixel (Euclidean)
+    _, (iy, ix) = ndimage.distance_transform_edt(~opaque, return_indices=True)
+    out = a.copy()
+    soft = ~opaque
+    out[soft, :3] = a[iy[soft], ix[soft], :3]
+    return Image.fromarray(out, "RGBA")
+
+
+def main(argv):
+    args = [x for x in argv if not x.startswith("--")]
+    opts = {}
+    i = 0
+    while i < len(argv):
+        if argv[i].startswith("--"):
+            opts[argv[i][2:]] = argv[i + 1]
+            i += 2
+        else:
+            i += 1
+    src = args[0]
+    dst = args[1] if len(args) > 1 else src
+    im = Image.open(src)
+    out = defringe(im)
+    out.save(dst, "WEBP", lossless=True, quality=100, method=6, exact=True)
+    if "crop" in opts:
+        x, y, w, h = [int(v) for v in opts["crop"].split(",")]
+        def show(img, path):
+            c = img.convert("RGBA").crop((x, y, x + w, y + h))
+            # composite on a mid-grey and upscale 4x nearest, then a bilinear 2x like the room zoom
+            bg = Image.new("RGBA", c.size, (128, 128, 128, 255))
+            bg.alpha_composite(c.resize(c.size, Image.NEAREST))
+            big = c.resize((w * 4, h * 4), Image.BILINEAR)
+            bg2 = Image.new("RGBA", big.size, (60, 60, 70, 255))
+            bg2.alpha_composite(big)
+            bg2.save(path)
+        show(im, opts["before"])
+        show(out, opts["after"])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -102,6 +102,6 @@ func run(t) -> void:
 		if "visitor" in s:
 			sent += 1
 	t.check(sent == 0, "nothing about the visitor goes to Kotlin")
-	t.check(AsaLines.pool("visitor_bird").size() == 2, "two visitor lines")
+	t.check(AsaLines.pool("visitor_bird").size() >= 6, "round E: at least six visitor lines")
 	main.queue_free()
 	await t.process_frame

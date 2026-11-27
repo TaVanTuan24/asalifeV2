@@ -1,0 +1,231 @@
+{
+ "spec": "asahome-guest-sheets/1",
+ "cell": 144,
+ "footAnchor": [
+  72,
+  128
+ ],
+ "displayScale": 1.0,
+ "mirrorWN": true,
+ "source": "asa-iso guest_sheets_p8_v4.json (approved by the user, t285u)",
+ "strips": [
+  "guest_cat_walk_E_8f_144.webp",
+  "guest_cat_walk_S_8f_144.webp",
+  "guest_cat_idle_E_8f_144.webp",
+  "guest_cat_idle_S_8f_144.webp",
+  "guest_cat_sleep_E_6f_144.webp",
+  "guest_cat_sleep_S_6f_144.webp",
+  "guest_cat_pet_E_8f_144.webp",
+  "guest_cat_pet_S_8f_144.webp",
+  "guest_rabbit_walk_E_8f_144.webp",
+  "guest_rabbit_walk_S_8f_144.webp",
+  "guest_rabbit_idle_E_8f_144.webp",
+  "guest_rabbit_idle_S_8f_144.webp",
+  "guest_rabbit_sleep_E_6f_144.webp",
+  "guest_rabbit_sleep_S_6f_144.webp",
+  "guest_rabbit_pet_E_8f_144.webp",
+  "guest_rabbit_pet_S_8f_144.webp",
+  "guest_bird_walk_E_8f_144.webp",
+  "guest_bird_walk_S_8f_144.webp",
+  "guest_bird_idle_E_8f_144.webp",
+  "guest_bird_idle_S_8f_144.webp",
+  "guest_bird_sleep_E_6f_144.webp",
+  "guest_bird_sleep_S_6f_144.webp",
+  "guest_bird_pet_E_8f_144.webp",
+  "guest_bird_pet_S_8f_144.webp"
+ ],
+ "meta": {
+  "guest_cat_walk_E_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_walk_S_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_idle_E_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_idle_S_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_sleep_E_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_sleep_S_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_pet_E_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_cat_pet_S_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_walk_E_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_walk_S_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_idle_E_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_idle_S_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_sleep_E_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_sleep_S_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_pet_E_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_rabbit_pet_S_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_walk_E_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_walk_S_8f_144.webp": {
+   "fps": 10,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_idle_E_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_idle_S_8f_144.webp": {
+   "fps": 4,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_sleep_E_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_sleep_S_6f_144.webp": {
+   "fps": 3,
+   "loop": true,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_pet_E_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  },
+  "guest_bird_pet_S_8f_144.webp": {
+   "fps": 8,
+   "loop": false,
+   "footAnchor": [
+    72,
+    128
+   ]
+  }
+ }
+}

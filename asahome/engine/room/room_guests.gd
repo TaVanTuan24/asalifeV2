@@ -94,6 +94,9 @@ var nap_on := ""             # review r4: rug | seat | bed | floor (where the ca
 var nap_lift := 0.0          # review r4: px up when napping on a seat or bed
 var sheets := {}             # review r4: kind -> anim -> dir -> {tex, frames}
 var sheets_path := SHEETS_PATH
+var facing := "S"            # round E: AsaFacing letter of the guest (W / N = mirrored E / S strips)
+var napping_live := false    # round E: Kotlin's guaranteed live meeting (sleeps where it is)
+var _pet_anim := 0.0         # round E: time into the one-shot pet strip
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
@@ -164,55 +167,22 @@ static func needs_met(needs: Array, ids: Array) -> bool:
 			return false
 	return true
 
-## Guest sheets: a JSON {"cell": 144, "strips": ["guest_cat_walk_E_8f_144.webp", ...]} next to the
-## strips. Names are parsed (guest_<kind>_<anim>_<E|S>_<n>f_144); anything missing stays code-drawn.
+## Round E: the approved P8 strips (cat, rabbit, bird) through GuestSheets; anything missing stays
+## code-drawn. [sheets] keeps the kind -> anim -> dir map for callers and tests.
+var gs: GuestSheets
 func load_sheets() -> void:
-	sheets = {}
-	if not ResourceLoader.exists(sheets_path) and not FileAccess.file_exists(sheets_path):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(sheets_path))
-	if typeof(d) != TYPE_DICTIONARY:
-		return
-	var dir := sheets_path.get_base_dir()
-	for name in d.get("strips", []):
-		var info := parse_strip(str(name))
-		if info.is_empty():
-			continue
-		var path := dir.path_join(str(name))
-		var tex: Texture2D = null
-		if ResourceLoader.exists(path):
-			var res = load(path)
-			if res is Texture2D:
-				tex = res
-		elif not path.begins_with("res://") and FileAccess.file_exists(path):
-			var im := Image.load_from_file(ProjectSettings.globalize_path(path))
-			if im != null and not im.is_empty():
-				tex = ImageTexture.create_from_image(im)
-		if tex == null:
-			continue
-		var k: String = info["kind"]
-		if not sheets.has(k):
-			sheets[k] = {}
-		if not (sheets[k] as Dictionary).has(info["anim"]):
-			sheets[k][info["anim"]] = {}
-		sheets[k][info["anim"]][info["dir"]] = {"tex": tex, "frames": int(info["frames"])}
+	gs = GuestSheets.new().load_from(sheets_path)
+	sheets = gs.sheets
 
 static func parse_strip(name: String) -> Dictionary:
-	var re := RegEx.new()
-	re.compile("^guest_([a-z]+)_([a-z]+)_([ES])_(\\d+)f_" + str(SHEET_CELL) + "(\\.[a-z0-9]+)?$")
-	var m := re.search(name)
-	if m == null:
-		return {}
-	if not m.get_string(1) in SHEET_KINDS or not m.get_string(2) in SHEET_ANIMS:
-		return {}
-	return {"kind": m.get_string(1), "anim": m.get_string(2), "dir": m.get_string(3), "frames": int(m.get_string(4))}
+	return GuestSheets.parse_strip(name)
 
 func sheet_anim() -> String:
 	if walking():
 		return "walk"
 	if _pet_t > 0.0:
 		return "pet"
-	if phase == "stay" and kind == "cat":
+	if phase == "stay" and (kind == "cat" or napping_live):
 		return "sleep"
 	return "idle"
 
@@ -367,7 +337,7 @@ func inside_tile(k: String) -> Vector2i:
 	if ctl != null and ctl.asa != null:
 		asa_t = ctl.asa.tile
 	var free := func(t: Vector2i) -> bool:
-		return t.x >= 0 and t.y >= 0 and t.x < room.size.x and t.y < room.size.y and not blocked.has(t) and t != asa_t
+		return t.x >= 0 and t.y >= 0 and t.x < room.size.x and t.y < room.size.y and not blocked.has(t) and t != asa_t and not occluded(t)
 	nap_on = ""
 	nap_lift = 0.0
 	if k == "cat":
@@ -413,7 +383,45 @@ func inside_tile(k: String) -> Vector2i:
 		for x in range(room.size.x):
 			if free.call(Vector2i(x, y)):
 				return Vector2i(x, y)
+	# round E: a packed room with no uncovered tile: any free tile rather than the garden
+	for y in range(room.size.y - 1, -1, -1):
+		for x in range(room.size.x):
+			var t3 := Vector2i(x, y)
+			if not blocked.has(t3) and t3 != asa_t:
+				return t3
 	return Vector2i(-1, -1)
+
+## Round E UX: a tile where furniture standing in front would cover the guest is not "clear floor".
+## Front = a deeper tile sum; covered = the furniture's drawn box hides over 12% of the guest's box.
+func occluded(t: Vector2i, lift := 0.0) -> bool:
+	if room == null:
+		return false
+	var at := Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5)) + Vector2(0, -lift)
+	var g := guest_rect_at(at)
+	var area := maxf(1.0, g.get_area())
+	for n in room.placement_nodes():
+		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable():
+			continue
+		var r: Rect2i = n.tile_rect
+		if r.has_point(t):
+			continue
+		if r.end.x - 1 + r.end.y - 1 <= t.x + t.y:
+			continue
+		if furniture_rect(n).intersection(g).get_area() > area * 0.12:
+			return true
+	return false
+
+## Drawn box of a furniture node in room-local coordinates (sprite region, else its iso box).
+static func furniture_rect(n) -> Rect2:
+	if n.uses_sprite():
+		var reg: Rect2 = n.frame["region"]
+		return Rect2(n.position - n.frame["anchor"], reg.size)
+	var r := Rect2(n.tile_rect)
+	var top := Iso.grid_to_local(r.position)
+	var left := Iso.grid_to_local(Vector2(r.position.x, r.end.y))
+	var right := Iso.grid_to_local(Vector2(r.end.x, r.position.y))
+	var bottom := Iso.grid_to_local(r.end)
+	return Rect2(Vector2(left.x, top.y - n.box_height), Vector2(right.x - left.x, bottom.y - top.y + n.box_height))
 
 func _entry_point(to: Vector2) -> Vector2:
 	if INSIDE and room != null and room.has_method("door_tiles"):
@@ -462,6 +470,25 @@ func arrive(k: String) -> void:
 		# review r4: reduced motion shows the guest at its spot, no walking
 		pos = _to
 		_t = WALK_TIME
+
+## Round E: Kotlin's guaranteed live meeting. The guest that visited while you were away is still
+## napping in the room when it opens (no walk in); it stays until [until_ms] (capped), then leaves.
+var nap_shown := ""
+func arrive_napping(k: String, until_ms: int, now_ms: int) -> bool:
+	if room == null or phase != "idle" or nap_shown == k or not has_look(k):
+		return false
+	nap_shown = k
+	arrive(k)
+	napping_live = true
+	pos = _to
+	_t = 0.0
+	phase = "stay"
+	_stay = clampf(float(until_ms - now_ms) / 1000.0, 60.0, 300.0) if until_ms > 0 else 120.0
+	var first := mark_seen(k)
+	if on_arrived.is_valid():
+		on_arrived.call(k, first)
+	queue_redraw()
+	return true
 
 func rug_stay_factor() -> float:
 	if room == null or spot_tile.x < 0:
@@ -523,6 +550,7 @@ func step(delta: float) -> void:
 		"stay":
 			_t += delta
 			_pet_t = maxf(0.0, _pet_t - delta)
+			_pet_anim += delta
 			_hop = maxf(0.0, _hop - delta)
 			if kind == "rabbit" and not reduced_motion and _hop <= 0.0 and rng.randf() < delta * 0.5:
 				_hop = 0.4
@@ -539,6 +567,7 @@ func step(delta: float) -> void:
 			if u >= 1.0:
 				phase = "idle"
 				kind = ""
+				napping_live = false
 				visible = false
 				var gap: Vector2 = EAGER_GAP if eager else GAP
 				_wait = rng.randf_range(gap.x, gap.y) * rabbit_boost()
@@ -564,6 +593,11 @@ func pet() -> bool:
 		return false
 	pets += 1
 	_pet_t = 0.35
+	_pet_anim = 0.0
+	if gs != null and gs.has_anim(kind, "pet"):
+		var ps: Dictionary = gs.strip_for(kind, "pet", facing)
+		if not ps.is_empty():
+			_pet_t = GuestSheets.duration(ps["strip"])
 	_stay += 6.0
 	queue_redraw()
 	return true
@@ -638,29 +672,47 @@ func _draw() -> void:
 		_draw_rabbit()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-## Review r4: a frame from the guest's sheet (144 px cells, E strips mirrored for the west, S for
-## facing the camera while it stays). False when no strip is loaded for this kind / anim.
+## Round E: a frame from the guest's strip. Walking faces the way it moves (grid direction ->
+## AsaFacing, W / N mirrored), staying faces the camera (S, or W after a hop to the left). The walk
+## plays whole loops over WALK_TIME, the pet strip is a one-shot. False when no strip is loaded.
 func _draw_sheet() -> bool:
-	if not sheets.has(kind):
+	if gs == null or not gs.has_kind(kind):
 		return false
-	var anims: Dictionary = sheets[kind]
 	var a := sheet_anim()
-	if not anims.has(a):
-		a = "idle" if anims.has("idle") else ("walk" if anims.has("walk") else "")
+	if not gs.has_anim(kind, a):
+		a = "idle" if gs.has_anim(kind, "idle") else ("walk" if gs.has_anim(kind, "walk") else "")
 	if a == "":
 		return false
-	var dirs: Dictionary = anims[a]
-	var d := "E" if walking() or not dirs.has("S") else "S"
-	if not dirs.has(d):
-		d = dirs.keys()[0]
-	var st: Dictionary = dirs[d]
-	var frames := maxi(1, int(st["frames"]))
-	var f := 0 if reduced_motion else int(_anim * 8.0) % frames
-	var cell := float(SHEET_CELL)
-	var flip := -1.0 if (d == "E" and _face < 0.0) else 1.0
-	draw_set_transform(pos + Vector2(0, -nap_lift), 0.0, Vector2(flip, 1.0))
-	draw_texture_rect_region(st["tex"], Rect2(Vector2(-cell * 0.5, -cell + 12.0), Vector2(cell, cell)), Rect2(Vector2(f * cell, 0), Vector2(cell, cell)))
+	facing = guest_facing()
+	var sel: Dictionary = gs.strip_for(kind, a, facing)
+	if sel.is_empty():
+		return false
+	var st: Dictionary = sel["strip"]
+	var f := 0
+	if not reduced_motion:
+		if a == "walk":
+			f = GuestSheets.frame_at(st, _t, GuestSheets.walk_fps(int(st["frames"]), float(st["fps"]), WALK_TIME))
+		elif a == "pet":
+			f = GuestSheets.frame_at(st, _pet_anim)
+		else:
+			f = GuestSheets.frame_at(st, _anim)
+	gs.draw(self, st, f, pos + Vector2(0, -nap_lift), bool(sel["flip"]))
 	return true
+
+## Round E: facing letter. Walking: the dominant grid axis of the move; staying: toward the camera.
+func guest_facing() -> String:
+	if walking():
+		return AsaFacing.from_vector(Iso.local_to_grid(_to) - Iso.local_to_grid(_from), "S")
+	return "S" if _face >= 0.0 else "W"
+
+## Round E: the guest's drawn box (room-local) for "never behind furniture" checks.
+func guest_rect_at(at: Vector2) -> Rect2:
+	if gs != null and gs.has_kind(kind if kind != "" else "cat"):
+		var k := kind if kind != "" else "cat"
+		var sel: Dictionary = gs.strip_for(k, "idle" if gs.has_anim(k, "idle") else "walk", "S")
+		if not sel.is_empty():
+			return gs.local_rect(sel["strip"], at)
+	return Rect2(at + Vector2(-20, -30) * SCALE, Vector2(40, 32) * SCALE)
 
 func _oval(c: Vector2, r: Vector2, col: Color, rot := 0.0) -> void:
 	var pts := PackedVector2Array()

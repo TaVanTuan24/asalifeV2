@@ -230,17 +230,23 @@ const POOLS := {
 		["c_cat_in_3", "Suỵt, bé mèo đang ngủ đó.", "Shh, the kitty is napping."],
 		["c_cat_in_4", "Bạn chụp ảnh bé mèo đi, nhanh lên.", "Take a photo of the kitty, quick."],
 		["c_cat_in_5", "Bé mèo thích nhà mình ghê.", "The kitty really likes our home."],
+		["c_cat_in_6", "Bé mèo ghé rồi kìa, nhẹ nhàng thôi nha.", "The kitty is here, let's be gentle."],
 	],
 	"guest_rabbit_in": [
 		["c_rabbit_in_1", "Bé thỏ nhảy vào nhà rồi kìa.", "The bunny hopped inside."],
 		["c_rabbit_in_2", "Bé thỏ đang ngửi chậu cây của mình.", "The bunny is sniffing my plant."],
 		["c_rabbit_in_3", "Tai bé thỏ dài ghê.", "The bunny's ears are so long."],
 		["c_rabbit_in_4", "Đừng làm bé thỏ giật mình nha.", "Let's not startle the bunny."],
+		["c_rabbit_in_5", "Bé thỏ ghé chơi nè, chắc thích cây nhà mình.", "The bunny dropped by, it must like our plants."],
+		["c_rabbit_in_6", "Ơ, có bé thỏ nhảy vào kìa!", "Oh, a bunny just hopped in!"],
 	],
 	"guest_bye": [
 		["c_guest_bye_1", "Tạm biệt nha, mai lại ghé nhé.", "Bye bye, come again tomorrow."],
 		["c_guest_bye_2", "Khách nhỏ về rồi, mình hơi tiếc.", "Our little guest left, I miss it already."],
 		["c_guest_bye_3", "Lần sau nhớ ghé chơi lâu hơn nha.", "Stay longer next time."],
+		["c_guest_bye_4", "Bé về rồi, mai lại ghé nha.", "It's going home, come again tomorrow."],
+		["c_guest_bye_5", "Tạm biệt nha, nhà mình luôn chờ bé.", "Bye bye, our home is always waiting for you."],
+		["c_guest_bye_6", "Bé đi rồi, mình vẫy tay theo nè.", "It's gone, I'm still waving."],
 	],
 	# review r2: text only (no voice take yet)
 	"guest_pet": [
@@ -248,6 +254,8 @@ const POOLS := {
 		["c_guest_pet_2", "Nhẹ tay thôi nha, bé đang vui kìa.", "Gently now, it looks so happy."],
 		["c_guest_pet_3", "Bé dụi vào tay bạn rồi kìa.", "It's nuzzling your hand."],
 		["c_guest_pet_4", "Hình như bé muốn ở lại lâu hơn.", "I think it wants to stay longer."],
+		["c_guest_pet_5", "Bé thích được vuốt lắm đó.", "It loves being petted."],
+		["c_guest_pet_6", "Nhẹ tay thôi, bé đang lim dim kìa.", "Gently, it's getting sleepy."],
 	],
 	"story": [
 		["c_story_1", "Chương mới nè, mình đọc cùng nhau nha.", "A new chapter, let's read it together."],

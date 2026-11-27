@@ -37,6 +37,9 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _stay := 20.0
 var rng := RandomNumberGenerator.new()
+var gs: GuestSheets           # round E: the approved bird strips (code-drawn bird when missing)
+var facing := "S"
+var sheets_path := GuestSheets.PATH
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
@@ -44,6 +47,7 @@ func _ready() -> void:
 	rng.randomize()
 	_wait = rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
 	visible = false
+	gs = GuestSheets.new().load_from(sheets_path)
 
 func allowed() -> bool:
 	if room == null:
@@ -156,6 +160,8 @@ func _draw() -> void:
 		draw_set_transform(pos + Vector2(0, 2), 0.0, Vector2(1.0, 0.35))
 		draw_circle(Vector2.ZERO, 9.0 * SCALE, Color(0, 0, 0, 0.18))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _draw_sheet(p):
+		return
 	var tilt := 0.35 if _peck > 0.0 else 0.0
 	draw_set_transform(p, tilt * f, Vector2(f, 1.0) * SCALE)
 	# tail
@@ -174,3 +180,28 @@ func _draw() -> void:
 	var flap := sin(_anim * 22.0) * 7.0 if flying() else 0.0
 	draw_colored_polygon(PackedVector2Array([Vector2(-5, -11), Vector2(4, -10), Vector2(-3, -4 - flap)]), WING)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Round E: the bird from its strip. Flying and hopping use the walk strip, perching the idle one;
+## facing from the screen direction of travel (W / N = mirrored E / S, GuestSheets.MIRROR_WN).
+func bird_facing() -> String:
+	if flying():
+		var d := _to - _from
+		if d.x < 0.0:
+			return "S" if d.y > 0.0 else "W"
+		return "E" if d.y > 0.0 else "N"
+	return "S" if _face < 0.0 else "E"
+
+func _draw_sheet(p: Vector2) -> bool:
+	if gs == null or not gs.has_kind("bird"):
+		return false
+	var a := "walk" if (flying() or _hop > 0.0) else "idle"
+	if not gs.has_anim("bird", a):
+		a = "idle"
+	facing = bird_facing()
+	var sel: Dictionary = gs.strip_for("bird", a, facing)
+	if sel.is_empty():
+		return false
+	var st: Dictionary = sel["strip"]
+	var fr := 0 if reduced_motion else GuestSheets.frame_at(st, _anim)
+	gs.draw(self, st, fr, p, bool(sel["flip"]))
+	return true

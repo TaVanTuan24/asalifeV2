@@ -464,6 +464,28 @@ func _build_micro() -> void:
 	title.name = "MicroTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	micro_box.add_child(title)
+	if micro_kind == "sit" and not current_talk().is_empty():
+		# round E: a two-step exchange from Kotlin (life.talks): Asa asks, you pick a reply, she answers
+		var tk := current_talk()
+		title.text = str(tk.get("ask", ""))
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size.x = ScreenLayout.touch(300)
+		_add_micro_footer(false)
+		var rrow := VBoxContainer.new()
+		rrow.name = "Replies"
+		rrow.add_theme_constant_override("separation", 8)
+		var reps: Array = tk.get("replies", [])
+		for i in reps.size():
+			var rb := _button(str((reps[i] as Dictionary).get("text", "")), 300.0)
+			rb.name = "Reply_%d" % i
+			rb.pressed.connect(pick_reply.bind(i))
+			rrow.add_child(rb)
+		micro_box.add_child(rrow)
+		micro_box.move_child(micro_box.get_node("MicroFooter"), -1)
+		var ctl0 = _ctl()
+		if ctl0 != null and ctl0.speech != null and ctl0.asa != null:
+			ctl0.speech.say(str(tk.get("ask", "")), ctl0.asa)
+		return
 	if micro_kind == "sit":
 		# review r4: three talk topics, Asa answers from her existing line pools
 		_add_micro_footer(false)
@@ -582,6 +604,34 @@ func pick_topic(i: int) -> void:
 	if ctl != null:
 		ctl.say_pool(pool)
 
+## Round E: today's sit exchanges from Kotlin; each sit this session takes the next one.
+var sits_done := 0
+var talk_choice := ""
+var talk_answers: Array = []        # tests: answers Asa gave
+
+func current_talk() -> Dictionary:
+	var talks_l: Array = _life().get("talks", [])
+	if talks_l.is_empty():
+		return {}
+	var t = talks_l[sits_done % talks_l.size()]
+	return t if typeof(t) == TYPE_DICTIONARY else {}
+
+func pick_reply(i: int) -> void:
+	if micro_choice >= 0:
+		return
+	var tk := current_talk()
+	var reps: Array = tk.get("replies", [])
+	if i < 0 or i >= reps.size():
+		return
+	micro_choice = i
+	micro_progress = 1.0
+	talk_choice = "%s:%d" % [str(tk.get("id", "")), i]
+	var ans := str((reps[i] as Dictionary).get("answer", ""))
+	talk_answers.append(ans)
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and ctl.asa != null and ans != "":
+		ctl.speech.say(ans, ctl.asa)
+
 func topic_pool(i: int) -> String:
 	match TALK_POOLS[clampi(i, 0, 2)]:
 		"hobby":
@@ -666,6 +716,10 @@ func finish_micro() -> void:
 		var choice := ""
 		if k == "read" and micro_choice >= 0:
 			choice = ["fairy", "plant", "poem"][clampi(micro_choice, 0, 2)]
+		elif k == "sit" and talk_choice != "":
+			choice = talk_choice
+			talk_choice = ""
+			sits_done += 1
 		elif k == "sit" and micro_choice >= 0:
 			choice = TALK_POOLS[clampi(micro_choice, 0, 2)]
 		micro_kind = ""
@@ -985,6 +1039,12 @@ func _draw_gift() -> void:
 ## On every life snapshot: queue the away message and the return card once per session.
 func on_life(l: Dictionary) -> void:
 	sync_gift()
+	# round E: the guaranteed live meeting: a guest Kotlin says is napping here is already in the room
+	var nap: Dictionary = l.get("napping", {}) if typeof(l.get("napping", {})) == TYPE_DICTIONARY else {}
+	if not nap.is_empty() and main != null and main.room_guests != null:
+		var until := int(nap.get("untilMs", 0))
+		if until <= 0 or until > HomeClock.epoch_ms():
+			main.room_guests.arrive_napping(str(nap.get("kind", "")), until, HomeClock.epoch_ms())
 	# review r3: guests come sooner while the guest task or the pet wish is still open today
 	if main != null and main.room_guests != null and main.room_guests.has_method("set_eager"):
 		main.room_guests.set_eager(guest_wanted(l))

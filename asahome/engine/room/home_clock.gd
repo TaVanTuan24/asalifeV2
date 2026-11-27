@@ -23,6 +23,12 @@ static func reset() -> void:
 static func from_host() -> bool:
 	return _host_ms >= 0.0
 
+## Round E: epoch milliseconds (UTC), the host clock when there is one.
+static func epoch_ms() -> int:
+	if _host_ms >= 0.0:
+		return int(_host_ms + float(Time.get_ticks_msec() - _host_ticks))
+	return int(Time.get_unix_time_from_system() * 1000.0)
+
 ## Local (user zone) unix seconds.
 static func local_unix() -> float:
 	if _host_ms >= 0.0:

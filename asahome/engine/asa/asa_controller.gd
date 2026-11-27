@@ -1144,6 +1144,15 @@ func maybe_greet() -> void:
 		if main != null and main.home_sfx != null:
 			main.home_sfx.play("speech")
 		return
+	# round E memory: Kotlin's arrival callback (yesterday's mood, the last thing bought, the last
+	# guest, the last story, days away) is the greeting, once a day
+	var cb := callback_line()
+	if cb != "":
+		callback_said = cb
+		speech.say(cb, asa)
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("speech")
+		return
 	if bond_level >= 5:
 		say_pool("greet_close")
 		return
@@ -1161,6 +1170,22 @@ func maybe_greet() -> void:
 	speech.say(_greet_line(), asa)
 	if main != null and main.home_sfx != null:
 		main.home_sfx.play("speech")
+
+var callback_said := ""
+
+## Round E: today's callback text from life.callback ("" when none, English, or already said today).
+func callback_line() -> String:
+	if locale.begins_with("en") or main == null or main.get("home_life") == null or main.home_life == null:
+		return ""
+	var c = main.home_life.life.get("callback", {})
+	if typeof(c) != TYPE_DICTIONARY:
+		return ""
+	var t := str(c.get("text", ""))
+	if t == "" or (main.room_hud != null and main.room_hud.flag("cb_" + HomeClock.date_string())):
+		return ""
+	if main.room_hud != null and main.room_hud.has_method("set_flag"):
+		main.room_hud.set_flag("cb_" + HomeClock.date_string(), true)
+	return t
 
 func context_pool() -> String:
 	var raining: bool = main != null and main.room_life != null and main.room_life.raining()

@@ -136,7 +136,7 @@ func run(t) -> void:
 	main.handle_message({"v": 1, "id": "e2", "type": "edit.mode", "payload": {"enabled": false}})
 	await t.process_frame
 	await t.process_frame
-	t.check(ctl.last_line_id == "new_bed_1", "comment after leaving edit mode: %s" % ctl.last_line_id)
+	t.check(ctl.last_line_id.begins_with("new_bed_"), "comment after leaving edit mode: %s" % ctl.last_line_id)
 	# reduced motion: sound + line, no drop
 	main.room_juice.reduced_motion = true
 	main.room_juice.particles.clear()
