@@ -39,6 +39,18 @@ var lights_r: Texture2D
 var lights_l: Texture2D
 var ornament_layers: Array = []      # round H: 7 Texture2D, xmas_ornament_01..07
 
+## Round I TECH 3: the season is over: drop the cached art and forget it in the ledger.
+static func release_cache() -> void:
+	if _cache == null:
+		return
+	for t in [_cache.tree_bare, _cache.tree_decorated, _cache.ornaments, _cache.star, _cache.lights_r, _cache.lights_l]:
+		if t != null:
+			TextureLedger.forget(t.resource_path)
+	for t in _cache.ornament_layers:
+		if t != null:
+			TextureLedger.forget((t as Texture2D).resource_path)
+	_cache = null
+
 static func get_art() -> RoomXmasArt:
 	if _cache == null:
 		_cache = RoomXmasArt.new()
@@ -66,6 +78,7 @@ static func _tex_at(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		var r = load(path)
 		if r is Texture2D:
+			TextureLedger.note("seasonal", path, r)   # round I TECH 3
 			return r
 	# Round H TECH 4: exported builds load imported resources only (the export checks every png is
 	# imported); the raw-file fallback is for an editor / unimported dev tree.

@@ -159,6 +159,9 @@ func relayout() -> void:
 			_layout_art()
 	if not sprite_mode:
 		_clear_art()
+		if decor != "xmas" and art != null:   # round I TECH 3: season over: release + forget
+			art = null
+			RoomXmasArt.release_cache()
 	tet_mode = false
 	if decor == "tet" and room != null and use_art:
 		if tet_art == null:
@@ -167,6 +170,9 @@ func relayout() -> void:
 			_layout_tet()
 	if not tet_mode:
 		_clear_tet()
+		if decor != "tet" and tet_art != null:
+			tet_art = null
+			RoomTetArt.release_cache()
 	if garland != null and garland.has_method("set_suppressed"):
 		garland.set_suppressed(sprite_mode)
 	if decor == "xmas" and room != null and not sprite_mode:

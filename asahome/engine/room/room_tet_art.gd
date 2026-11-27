@@ -24,6 +24,18 @@ var ok := false
 var tex := {}          # "round_R" ... "cyl_L" -> Texture2D
 var vase: Texture2D
 
+## Round I TECH 3: drop the cached Tết art and forget it in the ledger.
+static func release_cache() -> void:
+	if _cache == null:
+		return
+	for k in _cache.tex:
+		var t: Texture2D = _cache.tex[k]
+		if t != null:
+			TextureLedger.forget(t.resource_path)
+	if _cache.vase != null:
+		TextureLedger.forget(_cache.vase.resource_path)
+	_cache = null
+
 static func get_art() -> RoomTetArt:
 	if _cache == null:
 		_cache = RoomTetArt.new()

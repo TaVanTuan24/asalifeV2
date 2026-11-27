@@ -13,6 +13,7 @@ class_name RoomGarden
 extends Node2D
 
 const ATLAS_PATH := "res://assets/surround/surround_atlas.webp"
+var _ledger_noted := false
 const Z := -400
 const MARGIN_TILES := 2.6
 const SLAB := 20.0
@@ -122,7 +123,9 @@ func _load_atlas() -> Texture2D:
 	# Must use the imported resource — Image.load(res://*.webp) breaks inside the exported PCK.
 	if ResourceLoader.exists(ATLAS_PATH):
 		var t: Texture2D = load(ATLAS_PATH)
-		TextureLedger.note("backdrop", ATLAS_PATH, t)   # round H TECH 3 (shared by sky + garden: one entry)
+		if not _ledger_noted:
+			_ledger_noted = true
+			TextureLedger.note("backdrop", ATLAS_PATH, t)   # round H TECH 3 (shared by sky + garden: one entry, 2 refs)
 		return t
 	return null
 
@@ -511,6 +514,9 @@ func _clear_sorted_props() -> void:
 	prop_nodes.clear()
 
 func _exit_tree() -> void:
+	if _ledger_noted:   # round I TECH 3
+		_ledger_noted = false
+		TextureLedger.forget(ATLAS_PATH)
 	_clear_sorted_props()
 
 ## Depth rect just outside the room when the foot is outside, so furniture whose

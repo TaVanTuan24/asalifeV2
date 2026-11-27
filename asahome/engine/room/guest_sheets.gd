@@ -40,7 +40,9 @@ const GUEST_CAP_BYTES := 6 * 1024 * 1024
 static var cap_bytes := GUEST_CAP_BYTES
 ## Round H: every threaded request still in flight (any instance), so the exit can drain them
 ## (Godot must not quit with unfetched threaded loads).
-static var in_flight := {}   # path -> true
+## Round I TECH 1: each entry also carries its kind and the bytes it will take, so the cap counts
+## loads still in flight (two species both loading threaded can no longer pass the cap together).
+static var in_flight := {}   # path -> {"kind": k, "bytes": n}
 var deferred := {}           # kind -> true: asked while over the cap, loads when room frees
 var deferrals := 0
 
@@ -63,6 +65,15 @@ func _others_bytes(k: String) -> int:
 	for p in resident:
 		if not mine.has(p):
 			n += int(resident[p])
+	return n
+
+## Round I TECH 1: bytes of threaded loads in flight for kinds other than [k] (every instance).
+static func in_flight_bytes(except_kind := "") -> int:
+	var n := 0
+	for p in in_flight:
+		var e = in_flight[p]
+		if e is Dictionary and str(e.get("kind", "")) != except_kind:
+			n += int(e.get("bytes", 0))
 	return n
 
 ## Exit / test teardown: fetch every threaded load still in flight (blocking is fine here).
@@ -160,7 +171,8 @@ func _strips(k: String) -> Array:
 ## Round F: start loading kind [k] (threaded). [sync] loads at once (tests, capture).
 func request(k: String, sync := false) -> void:
 	requests += 1
-	if lazy and not sync and _others_bytes(k) > 0 and _others_bytes(k) + estimate_bytes(k) > cap_bytes:
+	var others := _others_bytes(k) + in_flight_bytes(k)   # round I TECH 1: in-flight loads count
+	if lazy and not sync and others > 0 and others + estimate_bytes(k) > cap_bytes:
 		if not deferred.has(k):
 			deferrals += 1
 		deferred[k] = true   # code-drawn until the other species leaves (poll retries)
@@ -180,7 +192,7 @@ func request(k: String, sync := false) -> void:
 		else:
 			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
-				in_flight[p] = true
+				in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
 			else:
 				_set_tex(st, _tex(p))
 

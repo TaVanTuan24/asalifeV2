@@ -173,6 +173,9 @@ var life_resync_at := -1.0          # seconds (life clock) when the in-flight re
 var life_resync_wait := LIFE_RESYNC_TIMEOUT_S
 var life_resync_retries := 0
 var life_resync_errors := 0
+## Round I TECH 4: the wait after an engine.error was already doubled by on_life_error; the timer
+## that ends it must not double it a second time (one doubling per attempt).
+var _wait_from_error := false
 var _life_clock := 0.0
 var life_behind := false            # a gap is known and not yet healed by a full life
 func apply_full(l: Dictionary, rev) -> void:
@@ -185,6 +188,7 @@ func _life_healed() -> void:
 	life_resync_inflight = false
 	life_resync_at = -1.0
 	life_resync_wait = LIFE_RESYNC_TIMEOUT_S
+	_wait_from_error = false
 	life_behind = false
 
 func _ask_life_resync() -> void:
@@ -205,7 +209,10 @@ func tick_life_resync(delta: float) -> void:
 	if _life_clock - life_resync_at >= life_resync_wait:
 		life_resync_inflight = false
 		life_resync_retries += 1
-		life_resync_wait = minf(life_resync_wait * 2.0, LIFE_RESYNC_MAX_S)
+		if _wait_from_error:
+			_wait_from_error = false   # round I TECH 4: already doubled by on_life_error
+		else:
+			life_resync_wait = minf(life_resync_wait * 2.0, LIFE_RESYNC_MAX_S)
 		_ask_life_resync()
 
 ## host.reconnected: a resync in flight went to the old host. main sends a full resync now (its
@@ -216,13 +223,14 @@ func on_host_reconnected() -> void:
 		life_resync_at = _life_clock
 		life_resync_wait = LIFE_RESYNC_TIMEOUT_S
 
-## engine.error life_unavailable: the host has no life to send; stop waiting, retry on the backoff.
+## engine.error life_unavailable / life_io / life_too_big: the host has no life to send; stop waiting, retry on the backoff.
 func on_life_error() -> void:
 	life_resync_errors += 1
 	# the answer came (an error): the timer restarts with a doubled wait, then it asks again
 	life_resync_inflight = true
 	life_resync_at = _life_clock
 	life_resync_wait = minf(life_resync_wait * 2.0, LIFE_RESYNC_MAX_S)
+	_wait_from_error = true
 
 ## The life a life.update leads to ({} when it does not fit our revision).
 func _life_from(p: Dictionary) -> Dictionary:

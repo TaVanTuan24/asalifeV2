@@ -17,6 +17,9 @@ func run(t) -> void:
 	await _tea(t, main)
 	await _play(t, main)
 	await _album(t, main)
+	await _ledger(t, main)
+	await _life_backoff(t, main)
+	_guest_cap_in_flight(t)
 	main.queue_free()
 	await t.process_frame
 
@@ -301,3 +304,76 @@ func _album(t, main) -> void:
 	t.check(main.room_hud.dock.modulate.a < 0.02, "UX5: the dock hides under the shop")
 	shop.close()
 	await t.process_frame
+
+# ---------------------------------------------------------------- TECH 1: in-flight bytes count
+func _guest_cap_in_flight(t) -> void:
+	GuestSheets.drain_all()
+	GuestSheets.resident = {}
+	var a := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var b := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var k1 := "cat" if a.known("cat") else "rabbit"
+	var k2 := "bird"
+	a.request(k1)   # threaded: nothing resident yet, only in flight
+	var fly := GuestSheets.in_flight_bytes(k2)
+	t.check(not a.pending.is_empty() and fly > 0 and GuestSheets.shared_bytes() == 0, "T1: %s is loading threaded (%d B in flight)" % [k1, fly])
+	b.request(k2)   # threaded too: must wait, the in-flight bytes count toward the cap
+	t.check(b.deferred.has(k2) and b.pending.is_empty(), "T1: the second species waits while the first is still in flight")
+	a.finish(k1)
+	t.check(GuestSheets.in_flight_bytes() == 0 and GuestSheets.shared_bytes() > 0, "T1: a fetch moves the bytes from in flight to resident")
+	a.release(k1)
+	b.poll()
+	t.check(not b.deferred.has(k2), "T1: it starts once the first leaves")
+	b.finish(k2)
+	t.check(GuestSheets.shared_bytes() > 0 and GuestSheets.shared_bytes() <= GuestSheets.GUEST_CAP_BYTES, "T1: never both over the cap (%d B)" % GuestSheets.shared_bytes())
+	b.release(k2)
+	GuestSheets.drain_all()
+	t.check(GuestSheets.shared_bytes() == 0 and GuestSheets.in_flight_bytes() == 0, "T1: all released, nothing in flight")
+
+# ---------------------------------------------------------------- TECH 3: ledger forget + seasonal
+func _ledger(t, main) -> void:
+	var r := TextureLedger.report()
+	t.check(r.has("seasonal") and int(r["total"]) == int(r["atlas"]) + int(r["backdrop"]) + int(r["seasonal"]) + int(r["guests"]) + int(r["asa"]), "T3: the ledger has a seasonal category in the total %s" % [r])
+	# forget(): a shared path needs every holder to forget it
+	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	var tex := ImageTexture.create_from_image(img)
+	TextureLedger.note("atlas", "res://__t3_probe", tex)
+	TextureLedger.note("atlas", "res://__t3_probe", tex)
+	TextureLedger.forget("res://__t3_probe")
+	t.check(TextureLedger.entries.has("res://__t3_probe"), "T3: a second holder keeps the entry")
+	TextureLedger.forget("res://__t3_probe")
+	t.check(not TextureLedger.entries.has("res://__t3_probe"), "T3: forget() on the last release drops it")
+	# seasonal: the Christmas art is counted while the season shows and forgotten after it
+	var df: RoomDecorF = main.room_decor_f
+	df.apply_life({"event": {"decor": "xmas"}, "keepsakes": [], "xmas": {"ornaments": 3}})
+	await t.process_frame
+	var on := TextureLedger.bytes("seasonal")
+	t.check(df.art != null and on > 0, "T3: Christmas art counts as seasonal (%d B)" % on)
+	df.apply_life({"event": {"decor": ""}, "keepsakes": [], "xmas": {}})
+	await t.process_frame
+	t.check(df.art == null and TextureLedger.bytes("seasonal") == 0, "T3: the season ends: art released and forgotten (%d B)" % TextureLedger.bytes("seasonal"))
+	# budget: over it -> a debug warning (once) and over_budget()
+	var keep := TextureLedger.budget_bytes
+	TextureLedger.budget_bytes = 1
+	t.check(TextureLedger.over_budget() and TextureLedger.check_budget(), "T3: over the total budget is reported")
+	TextureLedger.budget_bytes = keep
+	t.check(not TextureLedger.over_budget(), "T3: the real budget holds (%d of %d B)" % [int(TextureLedger.report()["total"]), keep])
+
+# ---------------------------------------------------------------- TECH 4: one doubling per attempt
+func _life_backoff(t, main) -> void:
+	var hl = main.home_life
+	hl._life_healed()
+	hl._ask_life_resync()
+	var s0: int = hl.life_resyncs_sent
+	for code in ["life_io", "life_too_big"]:
+		hl._life_healed()
+		hl._ask_life_resync()
+		var w0: float = hl.life_resync_wait
+		r7._push("engine.error", {"code": code, "detail": "x"})
+		await t.process_frame
+		t.check(is_equal_approx(hl.life_resync_wait, w0 * 2.0) and hl.life_resync_inflight, "T4: engine.error %s waits %.0f s" % [code, hl.life_resync_wait])
+		hl.tick_life_resync(w0 * 2.0 + 0.1)
+		t.check(is_equal_approx(hl.life_resync_wait, w0 * 2.0), "T4: the timer after an error does not double again (%.0f s)" % hl.life_resync_wait)
+		hl.tick_life_resync(w0 * 2.0 + 0.1)
+		t.check(is_equal_approx(hl.life_resync_wait, w0 * 4.0), "T4: a plain timeout doubles once (%.0f s)" % hl.life_resync_wait)
+	t.check(hl.life_resyncs_sent > s0, "T4: it keeps asking")
+	hl._life_healed()

@@ -6,19 +6,56 @@
 class_name TextureLedger
 extends RefCounted
 
-static var entries := {}    # path -> {"kind", "bytes"}
+static var entries := {}    # path -> {"kind", "bytes", "refs"}
+## Round I TECH 3: a total budget for the resident textures (atlases, backdrop, seasonal, guests, Asa).
+## Over it, debug builds warn once (and the tests read [over_budget]); nothing is evicted silently.
+const BUDGET_BYTES := 96 * 1024 * 1024
+static var budget_bytes := BUDGET_BYTES
+static var budget_warnings := 0
+static var forgets := 0
+const KINDS := ["atlas", "backdrop", "seasonal", "guests", "asa"]
 static var asa_bytes_fn: Callable   # main: the controller's AsaSpriteSet strips (loaded_bytes w/o guests)
 
 static func bytes_of(t: Texture2D) -> int:
 	return t.get_width() * t.get_height() * 4 if t != null else 0
 
+## A holder keeps [t] (a second holder of the same path only adds a ref).
 static func note(kind: String, path: String, t: Texture2D) -> void:
 	if t == null or path == "":
 		return
-	entries[path] = {"kind": kind, "bytes": bytes_of(t)}
+	var refs := int(entries[path].get("refs", 1)) + 1 if entries.has(path) else 1
+	entries[path] = {"kind": kind, "bytes": bytes_of(t), "refs": refs}
+	check_budget()
 
+## A holder drops [path]; the entry goes when its last holder forgets it.
 static func forget(path: String) -> void:
-	entries.erase(path)
+	if not entries.has(path):
+		return
+	forgets += 1
+	var refs := int(entries[path].get("refs", 1)) - 1
+	if refs <= 0:
+		entries.erase(path)
+	else:
+		entries[path]["refs"] = refs
+
+static func forget_kind(kind: String) -> int:
+	var n := 0
+	for p in entries.keys():
+		if str(entries[p]["kind"]) == kind:
+			entries.erase(p)
+			n += 1
+	forgets += n
+	return n
+
+static func over_budget() -> bool:
+	return int(report()["total"]) > budget_bytes
+
+static func check_budget() -> bool:
+	var over := over_budget()
+	if over and budget_warnings == 0 and OS.is_debug_build():
+		budget_warnings += 1
+		push_warning("AsaHome: resident textures %d B over the %d B budget %s" % [int(report()["total"]), budget_bytes, str(report())])
+	return over
 
 static func bytes(kind: String) -> int:
 	if kind == "guests":
@@ -34,7 +71,7 @@ static func bytes(kind: String) -> int:
 static func report() -> Dictionary:
 	var r := {}
 	var total := 0
-	for k in ["atlas", "backdrop", "guests", "asa"]:
+	for k in KINDS:
 		r[k] = bytes(k)
 		total += int(r[k])
 	r["total"] = total

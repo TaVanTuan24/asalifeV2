@@ -6,6 +6,7 @@ class_name RoomSky
 extends CanvasLayer
 
 const ATLAS_PATH := "res://assets/surround/surround_atlas.webp"
+var _ledger_noted := false
 const CLOUD_A := Rect2(0, 540, 340, 160)
 const CLOUD_B := Rect2(340, 540, 320, 150)
 const MOON := Rect2(660, 540, 80, 80)
@@ -66,7 +67,9 @@ func _load_atlas() -> Texture2D:
 	# Must use the imported resource — Image.load(res://*.webp) breaks inside the exported PCK.
 	if ResourceLoader.exists(ATLAS_PATH):
 		var t: Texture2D = load(ATLAS_PATH)
-		TextureLedger.note("backdrop", ATLAS_PATH, t)   # round H TECH 3 (shared by sky + garden: one entry)
+		if not _ledger_noted:
+			_ledger_noted = true
+			TextureLedger.note("backdrop", ATLAS_PATH, t)   # round H TECH 3 (shared by sky + garden: one entry, 2 refs)
 		return t
 	return null
 
@@ -233,3 +236,9 @@ static func soft_cloud(ci: CanvasItem, r: Rect2, col: Color, seed_i := 0) -> voi
 	# a soft darker belly
 	var belly := Color(col.r * 0.85, col.g * 0.86, col.b * 0.9, col.a * 0.18)
 	ci.draw_circle(r.position + r.size * Vector2(0.5, 0.72), base_r * 1.1, belly)
+
+## Round I TECH 3: forget the backdrop atlas when this layer goes.
+func _exit_tree() -> void:
+	if _ledger_noted:
+		_ledger_noted = false
+		TextureLedger.forget(ATLAS_PATH)

@@ -46,6 +46,17 @@ func load_manifest(path: String = DEFAULT_PATH) -> bool:
 
 ## Atlas texture by key, decoded on first use: the entry only pays for the atlases its room
 ## shows (the starter room touches 3 of 8). Null if the file is missing or unreadable.
+## Round I TECH 3: a dropped catalog forgets its atlases in the ledger.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:   # inline: no method calls on a RefCounted being freed
+		for key in atlases.keys():
+			TextureLedger.forget(str(atlas_files.get(key, "")))
+
+func release_atlases() -> void:
+	for key in atlases.keys():
+		TextureLedger.forget(str(atlas_files.get(key, "")))
+	atlases.clear()
+
 func atlas(key: String) -> Texture2D:
 	if atlases.has(key):
 		return atlases[key]
