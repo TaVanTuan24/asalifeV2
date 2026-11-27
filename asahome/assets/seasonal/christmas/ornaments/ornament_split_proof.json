@@ -1,0 +1,137 @@
+{
+ "proof": {
+  "components_8conn": 7,
+  "component_px": [
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42
+  ],
+  "max_layers_per_pixel": 1,
+  "pairwise_overlap_px": 0,
+  "union_equals_layer_alpha_mask": true,
+  "sum_of_7_layers_equals_ornaments_layer_bytes": true,
+  "sequential_composite_01_to_07_over_bare_equals_decorated_bytes": true,
+  "reverse_order_also_equals": true,
+  "every_ornament_px_over_opaque_bare": true,
+  "each_component_has_cap_rows_connected": [
+   10,
+   10,
+   10,
+   10,
+   10,
+   10,
+   10
+  ]
+ },
+ "ornaments": [
+  {
+   "file": "ornaments/xmas_ornament_01.png",
+   "bbox": [
+    37,
+    35,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    40,
+    35
+   ],
+   "md5": "1b62acaeda6c9308c8aa28b3b02c161a"
+  },
+  {
+   "file": "ornaments/xmas_ornament_02.png",
+   "bbox": [
+    28,
+    50,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    31,
+    50
+   ],
+   "md5": "e98446848b795ed1735c7fa3c413c5e3"
+  },
+  {
+   "file": "ornaments/xmas_ornament_03.png",
+   "bbox": [
+    47,
+    54,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    50,
+    54
+   ],
+   "md5": "7d983e2c398319f52fa2fbf8b11a8633"
+  },
+  {
+   "file": "ornaments/xmas_ornament_04.png",
+   "bbox": [
+    20,
+    71,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    23,
+    71
+   ],
+   "md5": "e3c53452a6cf32abeb75c84ec6aae46d"
+  },
+  {
+   "file": "ornaments/xmas_ornament_05.png",
+   "bbox": [
+    41,
+    72,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    44,
+    72
+   ],
+   "md5": "fb570850f0660b76d25f1d7659a8621a"
+  },
+  {
+   "file": "ornaments/xmas_ornament_06.png",
+   "bbox": [
+    55,
+    90,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    58,
+    90
+   ],
+   "md5": "b10941017343674d9878d99a584aab36"
+  },
+  {
+   "file": "ornaments/xmas_ornament_07.png",
+   "bbox": [
+    30,
+    92,
+    7,
+    10
+   ],
+   "px": 42,
+   "hookTop": [
+    33,
+    92
+   ],
+   "md5": "84aac35017aa15b37f91f1af92e23f17"
+  }
+ ]
+}

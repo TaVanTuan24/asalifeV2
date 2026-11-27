@@ -28,6 +28,9 @@ var variants := {}                # keepsake id -> 0 / 1 (the story's choice)
 var xmas := {}                    # life.xmas: ornaments, starReady, starPlaced, starFlag
 var star_placed_now := false      # tapped this session (before Kotlin's answer)
 var on_place_star: Callable       # main: LOCAL_SET flags <starFlag> = true
+var on_hang: Callable             # round H: main: LOCAL_SET xmas hang (today's ornament, a tap on the tree)
+var hang_pending := -1            # round H: the ornament count we showed before Kotlin confirmed it
+var hangs := 0                    # tests
 ## Round G art: the approved Christmas sprites replace the code-drawn tree and lights (kept as
 ## the fallback when the art is missing). The tree is an Entities node (depth-sorted), the light
 ## strings sit on WallItems; RoomGarland is suppressed while they show.
@@ -64,6 +67,8 @@ func apply_life(l: Dictionary) -> void:
 	xmas = l.get("xmas", {}) if typeof(l.get("xmas", {})) == TYPE_DICTIONARY else {}
 	if bool(xmas.get("starPlaced", false)):
 		star_placed_now = false
+	if hang_pending >= 0 and (int(xmas.get("ornaments", 0)) >= hang_pending or bool(xmas.get("hungToday", false))):
+		hang_pending = -1
 	relayout()
 	queue_redraw()
 
@@ -362,7 +367,8 @@ func _sync_art() -> void:
 		tree_node.position = Iso.tile_top(tree_cell)
 		room.add_entity(tree_node, Rect2(Vector2(tree_cell), Vector2(1, 1)), 0)
 		tree_node.reduced_motion = reduced_motion
-		tree_node.ornaments_shown = clampi(int(xmas.get("ornaments", 0)), 0, RoomXmasArt.ORNAMENT_BOXES.size())
+		tree_node.ornaments_shown = shown_ornaments()
+		tree_node.can_hang = can_hang()
 		tree_node.star_on = star_up()
 		tree_node.star_waiting = can_place_star()
 		tree_node.queue_redraw()
@@ -407,8 +413,9 @@ func _process(delta: float) -> void:
 		_relayout_t = 0.0
 		relayout()
 		queue_redraw()
-	if sprite_mode and tree_node != null and is_instance_valid(tree_node) and tree_node.star_waiting != can_place_star():
+	if sprite_mode and tree_node != null and is_instance_valid(tree_node) and (tree_node.star_waiting != can_place_star() or tree_node.can_hang != can_hang()):
 		tree_node.star_waiting = can_place_star()
+		tree_node.can_hang = can_hang()
 		tree_node.queue_redraw()
 	if decor == "" or reduced_motion:
 		return
@@ -515,15 +522,54 @@ func place_star() -> bool:
 	queue_redraw()
 	return true
 
+## Round H GAME 2: ornaments on the tree (Kotlin's count, or the one just hung before it confirms).
+func shown_ornaments() -> int:
+	return clampi(maxi(int(xmas.get("ornaments", 0)), hang_pending), 0, RoomXmasArt.ORNAMENT_BOXES.size())
+
+## Today's ornament can still go on (Kotlin's life.xmas.canHang, nothing waiting).
+func can_hang() -> bool:
+	return decor == "xmas" and bool(xmas.get("canHang", false)) and hang_pending < 0 and tree_at != Vector2.INF
+
+## The tap on the tree: today's ornament goes on at once, Kotlin keeps the day (LOCAL_SET xmas hang).
+func hang_today() -> bool:
+	if not can_hang():
+		return false
+	hang_pending = int(xmas.get("ornaments", 0)) + 1
+	hangs += 1
+	if tree_node != null and is_instance_valid(tree_node):
+		tree_node.hang_one()
+	if on_hang.is_valid():
+		on_hang.call()
+	queue_redraw()
+	return true
+
+## Kotlin said no (hung_today, full, not_season): show its count again.
+func hang_rejected() -> void:
+	hang_pending = -1
+	relayout()
+	queue_redraw()
+
+## Screen-space tap box of the tree (for the tap and the overlap check).
+func tree_screen_rect() -> Rect2:
+	if tree_at == Vector2.INF:
+		return Rect2()
+	var r := RoomXmasArt.TreeNode.tap_rect() if sprite_mode else Rect2(Vector2(-22, -78), Vector2(44, 84))
+	var x := get_global_transform_with_canvas()
+	var a: Vector2 = x * (tree_at + r.position)
+	var b: Vector2 = x * (tree_at + r.end)
+	return Rect2(a, b - a).abs()
+
 func _unhandled_input(ev: InputEvent) -> void:
-	if not can_place_star():
-		return
 	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
 	if not pressed:
 		return
 	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * (ev.position as Vector2)
-	if local.distance_to(waiting_star_point()) <= maxf(26.0, ScreenLayout.dp(24.0)):
+	if can_place_star() and local.distance_to(waiting_star_point()) <= maxf(26.0, ScreenLayout.dp(24.0)):
 		place_star()
+		get_viewport().set_input_as_handled()
+		return
+	if can_hang() and tree_screen_rect().grow(ScreenLayout.dp(8.0)).has_point(ev.position as Vector2):
+		hang_today()
 		get_viewport().set_input_as_handled()
 
 ## Wall shelf slots (room-local) on the left back wall for the finished-story keepsakes.
@@ -668,7 +714,7 @@ func ornament_points() -> Array:
 	var out: Array = []
 	if tree_at == Vector2.INF:
 		return out
-	var n := clampi(int(xmas.get("ornaments", 0)), 0, 7)
+	var n := shown_ornaments()
 	if sprite_mode:
 		for i in n:
 			out.append(tree_at - RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT) + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center())

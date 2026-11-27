@@ -121,6 +121,17 @@ func _shy(t, main) -> void:
 func _xmas_art(t, main) -> void:
 	var art := RoomXmasArt.get_art()
 	t.check(art.ok, "xmas art: all six sprites load")
+	# Round H TECH 4: every seasonal sprite is an imported resource (no raw-file fallback in exports)
+	var missing: Array = []
+	for grp in ["christmas", "tet", "christmas/ornaments"]:
+		var dir := "res://assets/seasonal/%s/" % grp
+		for fn in DirAccess.get_files_at(dir):
+			if fn.ends_with(".png") and not ResourceLoader.exists(dir + fn):
+				missing.append(grp + "/" + fn)
+	var n_png := 0
+	for grp in ["christmas", "tet", "christmas/ornaments"]:
+		n_png += Array(DirAccess.get_files_at("res://assets/seasonal/%s/" % grp)).filter(func(x): return x.ends_with(".png")).size()
+	t.check(missing.is_empty() and n_png >= 18, "T4: every seasonal png (%d) is imported (ResourceLoader.exists) %s" % [n_png, missing])
 	var spec = JSON.parse_string(FileAccess.get_file_as_string("res://assets/seasonal/christmas/xmas_items.json"))
 	var items: Dictionary = spec.get("items", {}) if typeof(spec) == TYPE_DICTIONARY else {}
 	var tb: Dictionary = items.get("xmas_tree_bare.png", {})

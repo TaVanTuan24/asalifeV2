@@ -22,8 +22,12 @@ if [ -f "$ASSETS/manifest.json" ]; then
   # Round G: seasonal sprites (christmas: tree / ornaments / star / wall lights; tet: lanterns,
   # mai vase), approved in round G; each group has its *_items.json spec
   for grp in christmas tet; do
-    if [ -d "$ASSETS/seasonal/$grp" ]; then mkdir -p "$PROJECT/assets/seasonal/$grp" && cp "$ASSETS"/seasonal/$grp/*.png "$ASSETS"/seasonal/$grp/*_items.json "$PROJECT/assets/seasonal/$grp/"; fi
+    if [ -d "$ASSETS/seasonal/$grp" ]; then mkdir -p "$PROJECT/assets/seasonal/$grp" && cp "$ASSETS"/seasonal/$grp/*.png "$ASSETS"/seasonal/$grp/*_items*.json "$PROJECT/assets/seasonal/$grp/"; fi
   done
+  # Round H ART: the 7 per-ornament layers (xmas_items_v2.json, approved in round H), hung one per tap
+  if [ -d "$ASSETS/seasonal/christmas/ornaments" ]; then
+    mkdir -p "$PROJECT/assets/seasonal/christmas/ornaments" && cp "$ASSETS"/seasonal/christmas/ornaments/xmas_ornament_0*.png "$PROJECT/assets/seasonal/christmas/ornaments/"
+  fi
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)
   if [ -f "$ASSETS/guests/guest_sheets.json" ]; then mkdir -p "$PROJECT/assets/guests" && cp "$ASSETS"/guests/guest_sheets.json "$ASSETS"/guests/*.webp "$PROJECT/assets/guests/"; fi
   # Round E UX: defringe the painted furniture atlases a-e in the copy (edge RGB only; source untouched)
@@ -71,9 +75,9 @@ while IFS= read -r f; do
   if [ ! -f "$imp" ]; then echo "not imported (no .import): $rel"; missing=$((missing+1)); continue; fi
   dest=$(sed -n 's/^path[^=]*="res:\/\/\(.*\)"$/\1/p' "$imp" | head -1)
   if [ -n "$dest" ] && [ ! -f "$PROJECT/$dest" ]; then echo "not imported: $rel -> $dest"; missing=$((missing+1)); fi
-done < <(find "$PROJECT" \( -name '*.webp' -o -name '*.ogg' \) -not -path '*/.godot/*')
+done < <(find "$PROJECT" \( -name '*.webp' -o -name '*.ogg' -o -name '*.png' \) -not -path '*/.godot/*' -not -path '*/android/*')
 if [ "$missing" -ne 0 ]; then echo "import check failed: $missing missing"; exit 1; fi
-echo "import check: every webp and ogg imported"
+echo "import check: every webp, ogg and png imported"
 "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
 "$GODOT" --headless --path "$PROJECT" --script res://tests/test_runner.gd
 "$GODOT" --headless --path "$PROJECT" --export-pack "Android" "$OUT"

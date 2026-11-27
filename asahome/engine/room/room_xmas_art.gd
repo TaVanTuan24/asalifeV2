@@ -17,9 +17,9 @@ const HOOK_PX := 162.0
 const STAR_BOX := Rect2(31, 4, 19, 18)
 ## +2 px floor contact: floor sprites sit 2 px higher than P(pos) - anchor.
 const FLOOR_LIFT := 2.0
-## The 7 ornaments on the layer (connected components of its alpha), top to bottom: the daily
-## chain reveals them in this order by drawing only that ornament's box of the shared layer
-## (separate xmas_ornament_01..07 layers are coming; until then each is clipped by region).
+## The 7 ornaments, top to bottom (their boxes on the 80x162 canvas). Round H ART: each is its own
+## approved layer (ornaments/xmas_ornament_01..07.png, xmas_items_v2.json; same canvas and anchor
+## as the bare tree; 01..07 stacked on bare == decorated byte for byte), hung one per tap a day.
 const ORNAMENT_BOXES := [Rect2(37, 35, 7, 10), Rect2(28, 50, 7, 10), Rect2(47, 54, 7, 10), Rect2(20, 71, 7, 10),
 	Rect2(41, 72, 7, 10), Rect2(55, 90, 7, 10), Rect2(30, 92, 7, 10)]
 ## Bulb centres on the R string (the L string is its mirror: x -> 134 - x).
@@ -37,6 +37,7 @@ var ornaments: Texture2D
 var star: Texture2D
 var lights_r: Texture2D
 var lights_l: Texture2D
+var ornament_layers: Array = []      # round H: 7 Texture2D, xmas_ornament_01..07
 
 static func get_art() -> RoomXmasArt:
 	if _cache == null:
@@ -51,7 +52,12 @@ func _load() -> void:
 	star = _tex("xmas_star_topper_layer.png")
 	lights_r = _tex("xmas_lights_wall_R.png")
 	lights_l = _tex("xmas_lights_wall_L.png")
-	ok = tree_bare != null and ornaments != null and star != null and lights_r != null and lights_l != null
+	ornament_layers = []
+	for i in ORNAMENT_BOXES.size():
+		var t := _tex("ornaments/xmas_ornament_%02d.png" % (i + 1))
+		if t != null:
+			ornament_layers.append(t)
+	ok = tree_bare != null and star != null and lights_r != null and lights_l != null and ornament_layers.size() == ORNAMENT_BOXES.size()
 
 static func _tex(file: String) -> Texture2D:
 	return _tex_at(DIR + file)
@@ -61,7 +67,9 @@ static func _tex_at(path: String) -> Texture2D:
 		var r = load(path)
 		if r is Texture2D:
 			return r
-	if FileAccess.file_exists(path):
+	# Round H TECH 4: exported builds load imported resources only (the export checks every png is
+	# imported); the raw-file fallback is for an editor / unimported dev tree.
+	if not OS.has_feature("template") and FileAccess.file_exists(path):
 		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 		if img != null and not img.is_empty():
 			return ImageTexture.create_from_image(img)
@@ -79,25 +87,48 @@ class TreeNode extends Node2D:
 	var ornaments_shown := 0
 	var star_on := false
 	var star_waiting := false
+	var can_hang := false               # round H: today's ornament can be hung (a tap on the tree)
 	var reduced_motion := false
 	var _t := 0.0
+	var _hang_t := 0.0
+	const HANG_S := 0.35
 
 	func _process(delta: float) -> void:
-		if star_waiting and not reduced_motion:
+		if _hang_t > 0.0:
+			_hang_t = maxf(0.0, _hang_t - delta)
+			queue_redraw()
+		if (star_waiting or can_hang) and not reduced_motion:
 			_t += delta
 			queue_redraw()
+
+	## Round H GAME 2: ornament N goes on (the tap was sent; Kotlin confirms through life.xmas).
+	func hang_one() -> void:
+		ornaments_shown = mini(ornaments_shown + 1, art.ornament_layers.size() if art != null else 7)
+		can_hang = false
+		_hang_t = HANG_S
+		queue_redraw()
+
+	## Node-local tap box of the tree (the canvas without the transparent margins).
+	static func tap_rect() -> Rect2:
+		var o := -RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT)
+		return Rect2(o + Vector2(10, 20), Vector2(60, 140))
 
 	func _draw() -> void:
 		if art == null or not art.ok:
 			return
 		var o := -RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT)
-		if ornaments_shown >= RoomXmasArt.ORNAMENT_BOXES.size() and art.tree_decorated != null:
-			draw_texture(art.tree_decorated, o)
-		else:
-			draw_texture(art.tree_bare, o)
-			for i in clampi(ornaments_shown, 0, RoomXmasArt.ORNAMENT_BOXES.size()):
-				var b: Rect2 = RoomXmasArt.ORNAMENT_BOXES[i]
-				draw_texture_rect_region(art.ornaments, Rect2(o + b.position, b.size), b)
+		draw_texture(art.tree_bare, o)
+		# round H ART: ornament N is its own layer over the bare tree (no region clip)
+		for i in clampi(ornaments_shown, 0, art.ornament_layers.size()):
+			var lift := 0.0
+			if i == ornaments_shown - 1 and _hang_t > 0.0 and not reduced_motion:
+				lift = -6.0 * _hang_t / HANG_S   # the newest one drops into place
+			draw_texture(art.ornament_layers[i], o + Vector2(0, lift))
+		if can_hang and not reduced_motion and ornaments_shown < art.ornament_layers.size():
+			# today's ornament waits: a soft pulse where it will hang
+			var b: Rect2 = RoomXmasArt.ORNAMENT_BOXES[ornaments_shown]
+			var a := 0.25 + 0.2 * sin(_t * 3.0)
+			draw_circle(o + b.get_center(), 7.0, Color(1.0, 0.92, 0.6, a))
 		if star_on:
 			draw_texture(art.star, o)
 		elif star_waiting:

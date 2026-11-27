@@ -201,6 +201,11 @@ func _ready() -> void:
 		var c = asa_controller()
 		if c != null and not c.away:
 			c.say_pool("xmas_star")
+	# round H GAME 2: hanging today's ornament is a tap on the tree (Kotlin keeps the day)
+	room_decor_f.on_hang = func():
+		if home_life != null:
+			home_life.set_local("xmas", "hang", "1")
+		_feedback("tap")
 	room_visitor = RoomVisitor.new()
 	room_visitor.name = "RoomVisitor"
 	room_visitor.room = room
@@ -319,16 +324,8 @@ func _ready() -> void:
 		if room_round_f != null:
 			room_round_f.on_life(l)
 		if room_decor_f != null:
-			var orn0 := int(room_decor_f.xmas.get("ornaments", 0))
 			room_decor_f.apply_life(l)
-			# round G: a new ornament today -> Asa says she hung one
-			var orn1 := int(room_decor_f.xmas.get("ornaments", 0))
-			var xo_flag := "xo_" + HomeClock.date_string()
-			if orn1 >= maxi(orn0, 1) and bool(room_decor_f.xmas.get("active", false)) and room_hud != null and not room_hud.flag(xo_flag):
-				var c2 = asa_controller()
-				if c2 != null and not c2.away and c2.speech != null and not c2.speech.is_showing():
-					room_hud.set_flag(xo_flag, true)
-					c2.say_pool("xmas_ornament")
+			# round H GAME 2: ornaments come from taps on the tree now (the line comes with the result)
 			# round G GAME 5: the 3-chapter Christmas mini story, one chapter told the day it opens
 			_tell_xmas_chapter(room_decor_f.xmas)
 		if room_r2 != null and room_r2.has_method("on_life_g"):
@@ -803,6 +800,7 @@ func _on_guest_left(_kind: String) -> void:
 ## tasks get one short toast and a matching line; coins show through presence as before.
 func _on_life_result(r: Dictionary) -> void:
 	var ctl = asa_controller()
+	_on_round_h_result(r, ctl)
 	var ks: Array = r.get("justKeepsakes", [])
 	var goals: Array = r.get("justGoals", [])
 	if not ks.is_empty() and room_hud != null:
@@ -815,6 +813,66 @@ func _on_life_result(r: Dictionary) -> void:
 		ctl.say_pool("task_done")
 	if room_companion != null and room_companion.is_open():
 		room_companion._render()
+
+## Round H GAME 2: the Christmas tree answers. A hung ornament: Asa's line (or that day's chapter);
+## the star: +xu, bounce then shy, and the chapter-7 text. A refused hang shows Kotlin's count again.
+var star_results := 0   # tests
+func _on_round_h_result(r: Dictionary, ctl) -> void:
+	var kind := str(r.get("kind", ""))
+	if not bool(r.get("accepted", true)) and str(r.get("reason", "")) in ["hung_today", "full", "not_season"]:
+		if room_decor_f != null and room_decor_f.hang_pending >= 0:
+			room_decor_f.hang_rejected()
+		return
+	if kind == "xmas_hang":
+		var story: Array = r.get("story", [])
+		var n := int(r.get("chapter", 0))
+		var key := "xc_%s_%d" % [HomeClock.date_string().substr(0, 4), n]
+		if ctl != null and not ctl.away and ctl.speech != null:
+			if story.size() >= 2 and room_hud != null and not room_hud.flag(key):
+				room_hud.set_flag(key, true)
+				xmas_chapters_told.append(n)
+				ctl.speech.say("%s: %s" % [str(story[0]), str(story[1])], ctl.asa)
+			elif str(r.get("line", "")) != "":
+				ctl.speech.say(str(r["line"]), ctl.asa)
+			ctl.asa.play_happy()
+	elif kind == "xmas_star":
+		star_results += 1
+		var coins := int(r.get("coins", 0))
+		if coins > 0 and room_hud != null:
+			room_hud.toast(("+%d xu ✦" if not room_hud._english else "+%d coins ✦") % coins, 2.6)
+		if ctl != null and not ctl.away:
+			_bounce_then_shy(ctl)
+			var story: Array = r.get("story", [])
+			var key := "xc_%s_%d" % [HomeClock.date_string().substr(0, 4), int(r.get("chapter", 7))]
+			if story.size() >= 2 and ctl.speech != null and room_hud != null and not room_hud.flag(key):
+				room_hud.set_flag(key, true)
+				xmas_chapters_told.append(int(r.get("chapter", 7)))
+				ctl.speech.say("%s: %s" % [str(story[0]), str(story[1])], ctl.asa)
+
+## Round H UX 7: SFX + a short buzz for a skill beat (tap: a soft click; hit: a pop; perfect: sparkle).
+var feedbacks: Array = []   # tests
+func _feedback(kind: String) -> void:
+	feedbacks.append(kind)
+	if home_sfx == null:
+		return
+	match kind:
+		"hit":
+			home_sfx.play("pop", 18)
+		"perfect":
+			home_sfx.play("sparkle", 26)
+		"line":
+			home_sfx.play("toggle", 12)
+		_:
+			home_sfx.play("click", 10)
+
+var bounce_shy_seq: Array = []   # tests: the one-shots played, in order
+func _bounce_then_shy(ctl) -> void:
+	bounce_shy_seq = [ctl.asa.play_happy()]
+	var tw := create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_callback(func():
+		if ctl != null and is_instance_valid(ctl.asa):
+			bounce_shy_seq.append(ctl.asa.play_shy()))
 
 ## Wave 2 care menu (called by AsaController after a tap; the dock heart forces it open).
 func open_care_menu(force := false) -> bool:

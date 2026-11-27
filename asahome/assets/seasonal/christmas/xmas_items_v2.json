@@ -1,0 +1,481 @@
+{
+ "group": "christmas",
+ "status": "APPROVED",
+ "projection": "manifest.json projection (tile 128x64, wallHeightPx 176)",
+ "items": {
+  "xmas_tree_bare.png": {
+   "kind": "tree",
+   "variant": "bare",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "md5": "516756fbc91b2eed0eacabc6d2cd842a"
+  },
+  "xmas_tree_ornaments_layer.png": {
+   "kind": "layer",
+   "variant": "ornaments (7)",
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "ornaments": 7,
+   "note": "own layer, same canvas and anchor as the bare tree; every ornament pixel lies on fully opaque tree pixels",
+   "md5": "da69678076fd09e507ff6f49d66a4681"
+  },
+  "xmas_tree_decorated.png": {
+   "kind": "tree",
+   "variant": "decorated = bare + ornaments layer (PIL alpha_composite)",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "md5": "329c2fe219b10b5c008a7ca39c6a5086"
+  },
+  "xmas_star_topper_layer.png": {
+   "kind": "layer",
+   "variant": "star, tree topper (chosen over a wall star)",
+   "drawAbove": "xmas_tree_bare.png or xmas_tree_decorated.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "floorContact": [
+    40,
+    161
+   ],
+   "floorContactNote": "saucer bottom centre, 66 px below the tile top vertex (same as plant_potted 124-58, lamp_round_floor 190-124, kitchen_fridge 200-134)",
+   "starBox": [
+    31,
+    4,
+    19,
+    18
+   ],
+   "treeTip": [
+    40,
+    11
+   ],
+   "note": "same canvas and anchor as the tree; the 10 empty top rows of the tree canvas exist to hold it",
+   "md5": "7bb74e4adc5f40c70831af32ebb293f8"
+  },
+  "xmas_lights_wall_R.png": {
+   "kind": "wall_lights",
+   "layer": "WALL",
+   "wallSide": "R",
+   "rotation": 0,
+   "wallFace": "right iso wall face: y==0 wall, screen NE (manifest wallSprites frame R, rotation 0)",
+   "footprint": [
+    2,
+    1
+   ],
+   "size": [
+    134,
+    76
+   ],
+   "anchor": [
+    3,
+    165
+   ],
+   "anchorMeaning": "wall attach point = floor-level top vertex of the origin tile (like painting_sakura / window_curtain_pink); sprite drawn at P(pos) - anchor",
+   "hookHeightPx": 162,
+   "lowestPixelAboveFloorPx": 148,
+   "hooks": [
+    [
+     3.0,
+     3.0
+    ],
+    [
+     35.0,
+     19.0
+    ],
+    [
+     67.0,
+     35.0
+    ],
+    [
+     99.0,
+     51.0
+    ],
+    [
+     131.0,
+     67.0
+    ]
+   ],
+   "slope": "+1/2 (down-right, 64 px x / 32 px y per tile)",
+   "bulbs": 12,
+   "sagPx": 7,
+   "tileable": "2 tiles per sprite; end hooks sit exactly on tile boundaries, so pos 0,2,4... chain seamlessly; R and L meet at the back corner at the same height",
+   "md5": "c6020f0d2276e383ae1e063bf5cb70c1"
+  },
+  "xmas_lights_wall_L.png": {
+   "kind": "wall_lights",
+   "layer": "WALL",
+   "wallSide": "L",
+   "rotation": 1,
+   "wallFace": "left iso wall face: x==0 wall, screen NW (manifest wallSprites frame L, rotation 1)",
+   "footprint": [
+    2,
+    1
+   ],
+   "size": [
+    134,
+    76
+   ],
+   "anchor": [
+    131,
+    165
+   ],
+   "anchorMeaning": "wall attach point = floor-level top vertex of the origin tile (like painting_sakura / window_curtain_pink); sprite drawn at P(pos) - anchor",
+   "hookHeightPx": 162,
+   "lowestPixelAboveFloorPx": 148,
+   "hooks": [
+    [
+     131.0,
+     3.0
+    ],
+    [
+     99.0,
+     19.0
+    ],
+    [
+     67.0,
+     35.0
+    ],
+    [
+     35.0,
+     51.0
+    ],
+    [
+     3.0,
+     67.0
+    ]
+   ],
+   "slope": "-1/2 (down-left, 64 px x / 32 px y per tile)",
+   "bulbs": 12,
+   "sagPx": 7,
+   "tileable": "2 tiles per sprite; end hooks sit exactly on tile boundaries, so pos 0,2,4... chain seamlessly; R and L meet at the back corner at the same height",
+   "md5": "9959da4bc15c0c2184543f3d1ee7364a"
+  },
+  "ornaments/xmas_ornament_01.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 1,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    37,
+    35,
+    7,
+    10
+   ],
+   "hookTop": [
+    40,
+    35
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "1b62acaeda6c9308c8aa28b3b02c161a"
+  },
+  "ornaments/xmas_ornament_02.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 2,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    28,
+    50,
+    7,
+    10
+   ],
+   "hookTop": [
+    31,
+    50
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "e98446848b795ed1735c7fa3c413c5e3"
+  },
+  "ornaments/xmas_ornament_03.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 3,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    47,
+    54,
+    7,
+    10
+   ],
+   "hookTop": [
+    50,
+    54
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "7d983e2c398319f52fa2fbf8b11a8633"
+  },
+  "ornaments/xmas_ornament_04.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 4,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    20,
+    71,
+    7,
+    10
+   ],
+   "hookTop": [
+    23,
+    71
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "e3c53452a6cf32abeb75c84ec6aae46d"
+  },
+  "ornaments/xmas_ornament_05.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 5,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    41,
+    72,
+    7,
+    10
+   ],
+   "hookTop": [
+    44,
+    72
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "fb570850f0660b76d25f1d7659a8621a"
+  },
+  "ornaments/xmas_ornament_06.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 6,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    55,
+    90,
+    7,
+    10
+   ],
+   "hookTop": [
+    58,
+    90
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "b10941017343674d9878d99a584aab36"
+  },
+  "ornaments/xmas_ornament_07.png": {
+   "kind": "layer",
+   "variant": "single ornament",
+   "hangingOrder": 7,
+   "drawAbove": "xmas_tree_bare.png",
+   "layer": "FLOOR",
+   "footprint": [
+    1,
+    1
+   ],
+   "size": [
+    80,
+    162
+   ],
+   "anchor": [
+    40,
+    95
+   ],
+   "anchorMeaning": "manifest convention: sprite drawn at P(pos) - anchor, P = top vertex of the origin tile; same frame for all rotations (round, symmetric)",
+   "bboxInCanvas": [
+    30,
+    92,
+    7,
+    10
+   ],
+   "hookTop": [
+    33,
+    92
+   ],
+   "px": 42,
+   "source": "xmas_tree_ornaments_layer.png",
+   "md5": "84aac35017aa15b37f91f1af92e23f17"
+  }
+ },
+ "version": 2,
+ "supersedes": "xmas_items.json (kept unchanged, md5 7ea91d3c...)",
+ "changes": "added 7 per-ornament layers in ornaments/ cut from xmas_tree_ornaments_layer.png by 8-connected component, pixels copied unchanged (no redraw)",
+ "ornamentSplitProof": {
+  "components_8conn": 7,
+  "component_px": [
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42
+  ],
+  "max_layers_per_pixel": 1,
+  "pairwise_overlap_px": 0,
+  "union_equals_layer_alpha_mask": true,
+  "sum_of_7_layers_equals_ornaments_layer_bytes": true,
+  "sequential_composite_01_to_07_over_bare_equals_decorated_bytes": true,
+  "reverse_order_also_equals": true,
+  "every_ornament_px_over_opaque_bare": true,
+  "each_component_has_cap_rows_connected": [
+   10,
+   10,
+   10,
+   10,
+   10,
+   10,
+   10
+  ]
+ },
+ "ornamentOrder": "hanging order = top row of each ornament (cap) top to bottom, ties by x; 06 (top y90, right) hangs 2 px above 07 (top y92, left)",
+ "floorContactConventionNote": "new convention is 63 px below the tile top vertex; this tree contact stays as delivered (not redrawn), recorded only",
+ "approval": "round H (2026-11-27): the 7 ornament layers and this manifest approved; the source copy in asa-iso still reads PREVIEW_ONLY_PENDING_APPROVAL"
+}
