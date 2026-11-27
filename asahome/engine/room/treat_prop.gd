@@ -18,7 +18,27 @@ const SPRITE_ANCHOR := Vector2(24, 42)
 const SPRITE_SCALE := 0.7
 static var _sprites := {}    # kind -> [tex, shadow] (or [] when missing)
 
+## Review round J TECH: soft-evict (props). Idle = no TreatProp node in the tree.
+static var live := 0
+static func sprites_idle() -> bool:
+	return live <= 0 and not _sprites.is_empty()
+
+static func release_sprites() -> void:
+	for k in _sprites:
+		for t in _sprites[k]:
+			if t != null:
+				TextureLedger.forget((t as Texture2D).resource_path)
+	_sprites = {}
+
+func _enter_tree() -> void:
+	live += 1
+
+func _exit_tree() -> void:
+	live -= 1
+
 static func sprite(k: String) -> Array:
+	if _sprites.is_empty():
+		TextureLedger.register_evictor("TreatProp", "props", TreatProp.sprites_idle, TreatProp.release_sprites)
 	if not _sprites.has(k):
 		var f := str(SPRITE_FILE.get(k, ""))
 		var t := RoomXmasArt._tex_at(SPRITE_DIR + "guest_prop_%s.png" % f, "props") if f != "" else null

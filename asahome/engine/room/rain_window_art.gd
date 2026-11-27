@@ -15,9 +15,14 @@ var ok := false
 var frames := {}     # "<key>|<f>" -> {tex, anchor}
 var glass := {}      # "<key>|<f>" -> {texs: [3], offset: Vector2 (from the anchor)}
 
+## Review round J TECH: idle = only the cache itself holds the art (no node keeps it).
+static func cache_idle() -> bool:
+	return _cache != null and _cache.get_reference_count() <= 2
+
 static func get_art() -> RainWindowArt:
 	if _cache == null:
 		_cache = RainWindowArt.new()
+		TextureLedger.register_evictor("RainWindowArt", "seasonal", RainWindowArt.cache_idle, RainWindowArt.release_cache)
 		_cache._load()
 	return _cache
 

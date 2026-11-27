@@ -23,9 +23,23 @@ var anchor := Vector2(39, 126)
 var centre := Vector2(39, 95)   # the inner's middle (what the gauge centres)
 var body_w := 65.0
 
+## Review round J TECH: soft-evict (props): drop the cached cup and forget it in the ledger.
+static func release_cache() -> void:
+	if _cache == null:
+		return
+	for t in [_cache.inner, _cache.shell] + _cache.steam:
+		if t != null:
+			TextureLedger.forget((t as Texture2D).resource_path)
+	_cache = null
+
+## Review round J TECH: idle = only the cache itself holds the art (no node keeps it).
+static func cache_idle() -> bool:
+	return _cache != null and _cache.get_reference_count() <= 2
+
 static func get_art() -> TeaCupArt:
 	if _cache == null:
 		_cache = TeaCupArt.new()
+		TextureLedger.register_evictor("TeaCupArt", "props", TeaCupArt.cache_idle, TeaCupArt.release_cache)
 		_cache._load()
 	return _cache
 

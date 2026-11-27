@@ -349,4 +349,42 @@ class AsaHomeReviewRoundJTest {
         out.forEach { assertTrue(AsaHomeLifeWire.wireChars(it) <= AsaHomeHostSession.MAX_WIRE_CHARS, "${it.type} under the cap") }
         assertEquals(0, s.lifeTooBigUpdates)
     }
+
+    // ---------------------------------------------------------------- TECH soak: a long life stays bounded
+    @Test
+    fun soak_yearOfVisitsCaresAndPlay_lifeStateStaysBounded() = runBlocking<Unit> {
+        val store = InMemoryAsaHomeLifeStore()
+        val l = life(store)
+        val kinds = AsaHomeLifeRoundG.SIX_KINDS
+        val json = Json { ignoreUnknownKeys = true }
+        fun state() = json.decodeFromString(LifeFile.serializer(), store.text!!).users["u"]!!
+        val marks = mutableMapOf<Int, Pair<Int, Int>>()   // day -> (state chars, seen + fed list sizes)
+        val start = LocalDate(2026, 11, 30)
+        for (dIdx in 0 until 400) {
+            val date = LocalDate.fromEpochDays(start.toEpochDays() + dIdx)
+            fixture.epochMillis = at(date, 9)
+            for (v in 0 until 4) {
+                val k = kinds[(dIdx + v) % kinds.size]
+                fixture.epochMillis = at(date, 9 + v * 3)
+                l.localSet("u", "guests", k, "$date|$k-$dIdx-$v")
+                l.localSet("u", "guestPlay", k, "great")
+                l.localSet("u", "treat", k, "fish")
+                l.pet("u", k)
+            }
+            l.care("u", listOf("tea", "read", "sit", "teddy")[dIdx % 4], raining = dIdx % 3 == 0, quality = "perfect")
+            l.readChapter("u")
+            if (dIdx == 99 || dIdx == 199 || dIdx == 399) {
+                val s = state()
+                marks[dIdx] = store.text!!.length to (s.seenVisits.size + s.fed.size)
+            }
+        }
+        val (c100, l100) = marks.getValue(99)
+        val (c200, l200) = marks.getValue(199)
+        val (c400, l400) = marks.getValue(399)
+        assertTrue(l400 <= l200 && l200 <= l100 + 8, "the per-visit lists are windowed ($l100 -> $l200 -> $l400)")
+        assertTrue(c400 <= 96 * 1024, "a year of play stays under 96 KB of state ($c400 chars)")
+        assertTrue(c400 - c200 <= (c200 - c100) * 2 + 4096, "no list grows faster over time ($c100 -> $c200 -> $c400)")
+        val snap = l.snapshot("u")
+        assertTrue(snap.toString().length <= AsaHomeHostSession.MAX_WIRE_CHARS, "the year-old life still fits one life.update")
+    }
 }

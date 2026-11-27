@@ -25,6 +25,12 @@ func run(t) -> void:
 	_deferred_and_drain(t)
 	await _rain_mirror(t, main)
 	_texloader(t)
+	await _u4_rain(t, main)
+	await _u5_xmas_toasts(t, main)
+	await _item5(t, main)
+	await _minors(t, main)
+	_soft_evict(t)
+	await _soak(t, main)
 	if main.home_sfx != null:
 		main.home_sfx.set_enabled(false)
 	main.queue_free()
@@ -490,3 +496,203 @@ func _texloader(t) -> void:
 		t.check(TexLoader.threaded(), "T1: ASAHOME_TEXLOADER_FORCE_THREAD=1 forces worker-thread loads")
 	else:
 		t.check(TexLoader.threaded() == not (DisplayServer.get_name() == "headless"), "T1: headless loads on the main thread unless forced")
+
+# ---------------------------------------------------------------- review round J U4 / U5 / item 5 / minors / TECH
+func _u4_rain(t, main) -> void:
+	var garden = main.room_surround.garden
+	var amb = main.room_ambient
+	garden.reduced_motion = false
+	garden.set_weather("rain")
+	main.room_surround._sync_rain()
+	var near_len := 0.0
+	var far_len := 0.0
+	for d in garden._rain:
+		if d["near"]:
+			near_len = maxf(near_len, float(d["len"]))
+		else:
+			far_len = maxf(far_len, float(d["len"]))
+	t.check(near_len >= 38.0 and far_len >= 20.0, "U4: longer rain streaks (near %.0f, far %.0f dp)" % [near_len, far_len])
+	t.check(garden._rain.all(func(d): return float(d["a"]) >= 0.45), "U4: higher-alpha streaks")
+	var w0: int = garden.rain_washes
+	garden.cv.queue_redraw()
+	await t.process_frame
+	await t.process_frame
+	t.check(garden.rain_washes > w0, "U4: the grey wash is drawn on the garden layer (behind the room)")
+	t.check(amb.raining and amb.lamps_lit() and amb.overlay.color.r > amb.overlay.color.b, "U4: the interior stays warm with the lamps on")
+	var sh := FileAccess.get_file_as_string("res://../../scripts/asahome-export-engine.sh")
+	if sh != "":
+		t.check(sh.contains("rain_window") and sh.contains("asahome-defringe.py"), "U4: the export defringes the window_v2 rain frames")
+	garden.set_weather("clear")
+	main.room_surround._sync_rain()
+
+func _u5_xmas_toasts(t, main) -> void:
+	var art := RoomXmasArt.get_art()
+	if art.ok:
+		var tn := RoomXmasArt.TreeNode.new()
+		tn.art = art
+		tn.ornaments_shown = 2
+		tn.can_hang = true
+		main.add_child(tn)
+		await t.process_frame
+		var src := FileAccess.get_file_as_string("res://room/room_xmas_art.gd")
+		t.check(not src.contains("draw_circle(o + b.get_center(), 7.0"), "U5: no ghost slot circle where the ornament will hang")
+		tn.hang_one()
+		for i in 3:
+			tn.queue_redraw()
+			await t.process_frame
+		t.check(tn.pops > 0, "U5: the hung ornament pops (scale) with a sparkle (%d)" % tn.pops)
+		tn.queue_free()
+		await t.process_frame
+	art = null
+	var cam = main.camera
+	var hud = main.room_hud
+	main.overlay.season_t = 0.0
+	main.overlay.season_moment(1.0)   # the ornament / star moment frames the tree
+	for i in 20:
+		await t.process_frame
+	t.check(hud.chips_zoom_hidden and (hud.status_bar == null or hud.status_bar.modulate.a < 0.5), "U5: while the tree is the subject the top chips fade so the star stays visible (%s %s)" % [hud.chips_zoom_hidden, main.overlay.scene_busy()])
+	main.overlay.season_t = 0.0
+	await t.create_timer(0.6).timeout
+	t.check(not hud.chips_zoom_hidden and (hud.status_bar == null or hud.status_bar.modulate.a > 0.9), "U5: ... and come back after it (%s %s a=%.2f)" % [hud.chips_zoom_hidden, main.overlay.scene_busy(), hud.status_bar.modulate.a if hud.status_bar != null else -1.0])
+	var z0: float = cam.target_zoom
+	var comp0: bool = cam.companion
+	cam.companion = false
+	cam.target_zoom = cam.fit_zoom * 1.6
+	hud._tick_zoom_chips(0.016)
+	var busy: String = main.overlay.scene_busy()
+	t.check(busy != "close_up" or hud.chips_zoom_hidden, "U5: a pinch close-up hides them too (%s)" % busy)
+	cam.companion = comp0
+	cam.target_zoom = z0
+	for i in 20:
+		await t.process_frame
+	var blk = hud.toast_blocker
+	hud.toast_blocker = Callable()
+	hud._toast_queue.clear()
+	hud.toast("")
+	hud.toast("Một")
+	hud.toast("Hai")
+	await t.process_frame
+	t.check(hud.toast_next != null and hud.toast_next.visible and hud.toast_next.text == "Hai", "U5: toasts stack (the next one peeks under the current) (%s %s q=%s blk=%s)" % [hud.toast_next.visible if hud.toast_next != null else null, hud.toast_label.visible, hud.pending_toasts(), hud._toast_blocked()])
+	t.check(hud.toast_next.position.y >= hud.toast_label.position.y + hud.toast_label.size.y, "U5: ... below it")
+	t.check(hud.toast_next.get_theme_stylebox("normal") is StyleBoxFlat and (hud.toast_next.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == RoomHud.toast_style().bg_color, "U5: one toast style (the HUD pill)")
+	var shop = main.room_shop
+	if shop != null and shop.get("toast_label") != null:
+		var ssb = shop.toast_label.get_theme_stylebox("normal")
+		t.check(ssb is StyleBoxFlat and (ssb as StyleBoxFlat).bg_color == RoomHud.toast_style().bg_color, "U5: the shop toast uses the same pill")
+	hud.toast("")
+	hud._toast_queue.clear()
+	await t.process_frame
+	hud.toast_blocker = blk
+
+func _item5(t, main) -> void:
+	var hud = main.room_hud
+	hud.set_more_open(true)
+	var count := func() -> int: return hud.more_row.get_children().filter(func(c): return c.visible).size()
+	var was: bool = hud.wants(hud.btn_wish)
+	hud._want(hud.btn_wish, false)
+	var n0: int = count.call()
+	hud._want(hud.btn_wish, true)
+	var n1: int = count.call()
+	t.check(n0 == n1 and n0 >= 6, "item 5: the Thêm panel keeps its item count (%d / %d)" % [n0, n1])
+	hud._want(hud.btn_wish, false)
+	t.check(hud.btn_wish.disabled and hud.btn_wish.modulate.a < 0.5, "item 5: a feature not open yet stays in its slot, dimmed")
+	hud._want(hud.btn_wish, was)
+	hud.set_more_open(false)
+	# the bird's note badge keeps clear of the speech bubble
+	var ctl = main.asa_controller()
+	ctl.speech.say("Suỵt, mình ngắm bạn chim một lát nha.", ctl.asa)
+	ctl.emote.pop("note")
+	for i in 4:
+		await t.process_frame
+	var br: Rect2 = ctl.emote.badge_rect()
+	var bub: Rect2 = ctl.speech.panel.get_global_rect()
+	t.check(not br.has_area() or not br.intersects(bub.grow(4.0)), "item 5: the bird's note badge does not touch the bubble (%s vs %s)" % [br, bub])
+	ctl.emote.clear()
+	# the tier label keeps a gap from the bubble
+	hud.show_tier_slot("Bạn thân · bậc 3", 3.0)
+	for i in 3:
+		await t.process_frame
+	t.check(hud.tier_clear(), "item 5: the tier label clears the bubble by a gap (%s)" % hud.tier_rect())
+	hud.tier_label.visible = false
+	ctl.speech.clear()
+	# the story card shrinks before it covers Asa / the guest
+	var rf = main.room_round_f
+	rf._build_story_card("Asa nên làm gì tiếp nè?", ["Đi dạo vườn sau mưa", "Ngồi đọc sách bên cửa sổ", "Pha một ấm trà"])
+	await t.process_frame
+	var fr: Array = main.focus_rects()
+	var covers: bool = not fr.is_empty() and rf.story_rect_now.intersects(fr[0])
+	t.check(not covers or rf.story_scale < 1.0, "item 5: the story card does not cover Asa (scale %.2f)" % rf.story_scale)
+	t.check(rf.story_card.scale.x == rf.story_scale, "item 5: ... the card is drawn at the chosen scale")
+	rf.story_card.visible = false
+
+func _minors(t, main) -> void:
+	var sky = main.room_surround.sky
+	var vs: Vector2 = sky._view()
+	var a0 = sky.avoid
+	var block := Rect2(RoomSky.MOON_SPOTS[0] * vs - Vector2(30, 30), Vector2(60, 60))
+	sky.avoid = func() -> Array: return [block]
+	var p: Vector2 = sky.moon_point(vs)
+	t.check(sky.moon_spot != 0 and not Rect2(p - Vector2(44, 44), Vector2(88, 88)).intersects(block), "minor: the moon moves off a HUD button (Sắp xếp) (spot %d)" % sky.moon_spot)
+	sky.avoid = a0
+	var amb = main.room_ambient
+	var src := FileAccess.get_file_as_string("res://room/room_ambient.gd")
+	t.check(src.contains("(1.7 if night else 0.8)"), "minor: the night lamp pool falls off over a wider area")
+	var shop = main.room_shop
+	if shop != null and shop.has_method("_chip"):
+		var c: Button = shop._chip("Tất cả", true)
+		t.check((c.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == UiKit.CHIP_ON, "minor: the shop's selected chip uses the one chip colour")
+		c.free()
+	var b := Button.new()
+	RoomCompanion._style_selected_tab(b)
+	t.check((b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == UiKit.CHIP_ON, "minor: the album's selected tab uses the same colour")
+	b.free()
+	var lines: Dictionary = AsaLinesG.POOLS
+	if not lines.is_empty():
+		var cat2 := str(lines["moment_cat_v2"])
+		var ham1 := str(lines["moment_hamster_v1"])
+		t.check(cat2.contains("banh") and not cat2.contains("ruy băng"), "minor: the cat's ball moment talks about the ball")
+		t.check(not ham1.contains("bánh xe"), "minor: the hamster's moment has no wheel it does not show")
+
+func _soft_evict(t) -> void:
+	var b0 := TextureLedger.budget_bytes
+	var art := RoomTetArt.get_art()   # held: in use, never evicted
+	RainWindowArt.get_art()           # nobody holds it: idle
+	var e0 := TextureLedger.soft_evicts
+	TextureLedger.budget_bytes = 1
+	TextureLedger.check_budget()
+	TextureLedger.budget_bytes = b0
+	t.check(TextureLedger.soft_evicts > e0, "TECH: over the budget the idle caches are released (%d)" % (TextureLedger.soft_evicts - e0))
+	t.check(RainWindowArt._cache == null, "TECH: ... the idle seasonal cache went")
+	t.check(RoomTetArt._cache != null and RoomTetArt._cache == art, "TECH: ... a cache in use is never evicted")
+	var ev: Array = TextureLedger.EVICT_ORDER
+	t.check(ev[0] == "seasonal" and ev[1] == "props", "TECH: seasonal goes first, then props")
+	art = null
+
+## Review round J TECH: a long session (guest visits, rain on / off, seasons, the recap) keeps the
+## ledger, the orphan count and the life size flat.
+func _soak(t, main) -> void:
+	var hl = main.home_life
+	var marks: Array = []
+	var kinds := ["cat", "rabbit", "puppy"]
+	for i in 30:
+		_stay(main, kinds[i % 3])
+		await t.process_frame
+		main.room_guests.leave()
+		main.room_guests.phase = "idle"
+		main.room_guests.kind = ""
+		main.room_surround.garden.set_weather("rain" if i % 2 == 0 else "clear")
+		main.room_surround._sync_rain()
+		var decor: String = ["xmas", "tet", ""][i % 3]
+		_life_with(main, {"event": {"decor": decor}})
+		main.room_decor_f.relayout()
+		await t.process_frame
+		if i == 9 or i == 29:
+			marks.append([TextureLedger.entries.size(), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), JSON.stringify(hl.life).length()])
+	main.room_surround.garden.set_weather("clear")
+	main.room_surround._sync_rain()
+	_life_with(main, {"event": {"decor": ""}})
+	main.room_decor_f.relayout()
+	await t.process_frame
+	t.check(marks[1][0] <= marks[0][0] + 2, "soak: the texture ledger stays flat (%d -> %d entries)" % [marks[0][0], marks[1][0]])
+	t.check(marks[1][1] <= marks[0][1] + 2, "soak: no orphan nodes pile up (%d -> %d)" % [marks[0][1], marks[1][1]])
+	t.check(marks[1][2] <= 64 * 1024 and marks[1][2] <= marks[0][2] + 512, "soak: the life stays under its size bound (%d -> %d chars)" % [marks[0][2], marks[1][2]])

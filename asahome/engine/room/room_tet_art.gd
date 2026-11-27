@@ -36,9 +36,14 @@ static func release_cache() -> void:
 		TextureLedger.forget(_cache.vase.resource_path)
 	_cache = null
 
+## Review round J TECH: idle = only the cache itself holds the art (no node keeps it).
+static func cache_idle() -> bool:
+	return _cache != null and _cache.get_reference_count() <= 2
+
 static func get_art() -> RoomTetArt:
 	if _cache == null:
 		_cache = RoomTetArt.new()
+		TextureLedger.register_evictor("RoomTetArt", "seasonal", RoomTetArt.cache_idle, RoomTetArt.release_cache)
 		_cache._load()
 	return _cache
 

@@ -50,7 +50,42 @@ static func forget_kind(kind: String) -> int:
 static func over_budget() -> bool:
 	return int(report()["total"]) > budget_bytes
 
+## Review round J TECH: soft-evict. Over the budget, the idle caches go first (seasonal art, then
+## props): a cache nobody holds (no node keeps its art) is released and forgets its entries; a
+## cache in use is never touched. Each cache registers [idle] + [release] once (static Callables).
+const EVICT_ORDER := ["seasonal", "props"]
+static var evictors := {}       # name -> {"kind", "idle": Callable, "release": Callable}
+static var soft_evicts := 0
+static var _evicting := false
+
+static func register_evictor(name: String, kind: String, idle: Callable, release: Callable) -> void:
+	if not evictors.has(name):
+		evictors[name] = {"kind": kind, "idle": idle, "release": release}
+
+## Releases idle caches (seasonal first, then props) until the total fits; returns how many went.
+static func soft_evict() -> int:
+	if _evicting:
+		return 0
+	_evicting = true
+	var n := 0
+	for kind in EVICT_ORDER:
+		for nm in evictors.keys():
+			if not over_budget():
+				break
+			var e: Dictionary = evictors[nm]
+			if str(e["kind"]) != kind or bytes(kind) <= 0:
+				continue
+			var idle: Callable = e["idle"]
+			if idle.is_valid() and bool(idle.call()):
+				(e["release"] as Callable).call()
+				n += 1
+	soft_evicts += n
+	_evicting = false
+	return n
+
 static func check_budget() -> bool:
+	if over_budget():
+		soft_evict()
 	var over := over_budget()
 	if over and budget_warnings == 0 and OS.is_debug_build():
 		budget_warnings += 1
