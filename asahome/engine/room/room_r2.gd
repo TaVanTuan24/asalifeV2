@@ -177,12 +177,11 @@ var micro_styled := ""   # tests: "tea" while the painted card is on
 func _style_micro(kind: String) -> void:
 	if micro == null:
 		return
-	var sb: StyleBox = UiBars.box("ui_tea_panel_9s", 18.0, 12.0) if kind == "tea" else null
-	if sb != null:
-		micro.add_theme_stylebox_override("panel", sb)
+	# the variant is chosen from the real on-screen size when the card draws (UiBars.draw_nine)
+	if kind == "tea" and UiBars.paint_panel(micro, "ui_tea_panel_9s", 18.0, 12.0):
 		micro_styled = "tea"
-	elif micro_flat != null:
-		micro.add_theme_stylebox_override("panel", micro_flat)
+	elif micro_styled != "":
+		UiBars.unpaint_panel(micro, micro_flat)
 		micro_styled = ""
 
 func _panel(nm: String) -> PanelContainer:
@@ -921,7 +920,7 @@ func _draw_gauge() -> void:
 	var z := ScreenLayout.dp(1.0)
 	var r := minf(c.x, c.y) - 3.0 * z
 	# review round J ART: the tea saucer (UiBars) instead of the pink disc
-	var plate: Texture2D = UiBars.tex("ui_tea_plate") if micro_kind == "tea" else null
+	var plate: Texture2D = UiBars.plate(gauge.size.x, gauge) if micro_kind == "tea" else null
 	if plate != null:
 		gauge.draw_texture_rect(plate, Rect2(Vector2.ZERO, gauge.size), false)
 		saucers_drawn += 1

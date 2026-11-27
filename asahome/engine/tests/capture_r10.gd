@@ -338,10 +338,14 @@ func _run() -> void:
 			break
 		await process_frame
 	await _frames(10)
+	if not r2.micro.visible:
+		r2.start_care("tea", {"accepted": true})   # the capture host may not roll the care
+		await _frames(10)
 	r2.micro_progress = r2.tea_line - 0.05
 	r2._place_micro()
 	await _frames(3)
-	print("TEA styled=%s saucers=%d variant=%s" % [r2.micro_styled, r2.saucers_drawn, UiBars.variant()])
+	print("TEA styled=%s saucers=%d card=%dx spc=%.2f dp=%.2f visible=%s" % [r2.micro_styled, r2.saucers_drawn, int(r2.micro.get_meta("painted_k", 0)), UiBars.screen_per_canvas(r2.micro), ScreenLayout.dp(1.0), str(r2.micro.visible)])
+	print("PICKS %s" % [UiBars.picks.slice(maxi(0, UiBars.picks.size() - 12))])
 	await _s("tea_card")
 	r2.cancel_micro()
 	ctl.asa.stop()

@@ -1,0 +1,379 @@
+{
+ "group": "guest_icons",
+ "status": "PREVIEW_ONLY",
+ "scale": 1.0,
+ "folder": "guest_icons/",
+ "engine_read": "asahome-int @8e77b053 (2026-11-27 20:07 UTC+7), clean tree. room_round_f.gd _build_guest_bar/_bar_button/_fill_guest_bar: GuestBar = VBoxContainer (NO panel), sep dp(8); row \"Treats\" (HBox, 2-3 chips from treat_options(kind) = Kotlin life.treats[kind].options = AsaHomeLifeRoundH.MENU) and row \"Acts\" (Sit \"Ngồi cạnh bé\" icon heart, Play \"Chơi cùng bé\" icon ball). Each chip: Button min touch(96)x touch(48), font type(15), UiKit.style_secondary pill (CREAM bg, PLUM border 2, radius touch(48)/2), icon = HudIcon.make(id, dp(24)) child at (dp(10), (h-dp(24))/2 floored), content_margin_left += dp(24)+dp(10). HudIcon draws code polygons (plum outline) per kind; ids heart, ball, fish, carrot, millet, bone, seed, acorn. Disabled chips: GREY stylebox, icon not dimmed. Bar sits bottom-left, inset dp(24) (fixed_bar_pos).",
+ "density_rule": "same as ui_bars: canvas_per_dp < 1.5 -> *_1x.png (24x24, drawn 1:1 at dp(24)=24); canvas_per_dp >= 1.5 -> *_2x.png (48x48) drawn into the dp(24) rect (44 px at cpd 1.83, 40 at 1.65: a small linear downscale)",
+ "slot": "replace HudIcon.make(id, isz) by a TextureRect (texture = icon for the density, expand_mode EXPAND_IGNORE_SIZE, stretch KEEP_ASPECT_CENTERED, size isz x isz, mouse_filter IGNORE) at the same position; draw order: child of the Button, drawn after the stylebox (over the pill), before nothing else (label text is the Button own draw, to its right, no overlap)",
+ "anchor": "top-left of the square canvas = the icon rect origin (dp(10), floor((h-dp(24))/2)); object bbox centred in the canvas by integer offset (see items.bbox)",
+ "mapping": {
+  "sit": "heart",
+  "play": "ball",
+  "treat_ids": {
+   "fish": "cá khô",
+   "millet": "hạt kê",
+   "bone": "bánh xương",
+   "carrot": "cà rốt",
+   "seed": "hạt hướng dương",
+   "acorn": "hạt dẻ"
+  },
+  "menu_per_species": {
+   "cat": [
+    "fish",
+    "millet",
+    "bone"
+   ],
+   "rabbit": [
+    "carrot",
+    "seed",
+    "millet"
+   ],
+   "bird": [
+    "millet",
+    "seed",
+    "acorn"
+   ],
+   "puppy": [
+    "bone",
+    "carrot",
+    "fish"
+   ],
+   "hamster": [
+    "seed",
+    "carrot",
+    "acorn"
+   ],
+   "squirrel": [
+    "acorn",
+    "seed",
+    "carrot"
+   ]
+  },
+  "note": "The 3 treat slots are not fixed: each species shows its own 3 of the 6 treat ids, so all 6 treat icons are delivered (cat: fish/millet/bone)."
+ },
+ "items": {
+  "guest_icon_heart_1x": {
+   "file": "guest_icons/guest_icon_heart_1x.png",
+   "id": "heart",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    2,
+    22,
+    20
+   ],
+   "md5": "822877ca03c53f8ee87f278c9f27c27e"
+  },
+  "guest_icon_heart_2x": {
+   "file": "guest_icons/guest_icon_heart_2x.png",
+   "id": "heart",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    2,
+    4,
+    44,
+    40
+   ],
+   "md5": "eb93e650745e085617b3c61c6062ba4f"
+  },
+  "guest_icon_ball_1x": {
+   "file": "guest_icons/guest_icon_ball_1x.png",
+   "id": "ball",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    1,
+    22,
+    22
+   ],
+   "md5": "01af0563d40a371b8477c6a8cc9ac433"
+  },
+  "guest_icon_ball_2x": {
+   "file": "guest_icons/guest_icon_ball_2x.png",
+   "id": "ball",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    2,
+    2,
+    44,
+    44
+   ],
+   "md5": "387b8566f0bf48b0a6e4b45cca5d8866"
+  },
+  "guest_icon_fish_1x": {
+   "file": "guest_icons/guest_icon_fish_1x.png",
+   "id": "fish",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    7,
+    22,
+    10
+   ],
+   "md5": "dccb695299fe9a895e01d051a572e5eb"
+  },
+  "guest_icon_fish_2x": {
+   "file": "guest_icons/guest_icon_fish_2x.png",
+   "id": "fish",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    2,
+    14,
+    44,
+    20
+   ],
+   "md5": "92e735a630da9b15ef1743a09dffc333"
+  },
+  "guest_icon_millet_1x": {
+   "file": "guest_icons/guest_icon_millet_1x.png",
+   "id": "millet",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    1,
+    21,
+    22
+   ],
+   "md5": "ed3cbc0afdaaf72e11d85e983b9259d1"
+  },
+  "guest_icon_millet_2x": {
+   "file": "guest_icons/guest_icon_millet_2x.png",
+   "id": "millet",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    3,
+    2,
+    42,
+    44
+   ],
+   "md5": "e9b562c91a1c219cb57d9a90932bb7f1"
+  },
+  "guest_icon_bone_1x": {
+   "file": "guest_icons/guest_icon_bone_1x.png",
+   "id": "bone",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    5,
+    22,
+    13
+   ],
+   "md5": "64233a9c88ca7e0050cb5168aae9defc"
+  },
+  "guest_icon_bone_2x": {
+   "file": "guest_icons/guest_icon_bone_2x.png",
+   "id": "bone",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    2,
+    11,
+    44,
+    25
+   ],
+   "md5": "5a8e8b47d74bad3d50082f1836ab4adc"
+  },
+  "guest_icon_carrot_1x": {
+   "file": "guest_icons/guest_icon_carrot_1x.png",
+   "id": "carrot",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    3,
+    1,
+    17,
+    22
+   ],
+   "md5": "82fc27f776704ee39a68782532440e07"
+  },
+  "guest_icon_carrot_2x": {
+   "file": "guest_icons/guest_icon_carrot_2x.png",
+   "id": "carrot",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    7,
+    2,
+    34,
+    44
+   ],
+   "md5": "368243a951e3b13279e5ac7bd4fd28c5"
+  },
+  "guest_icon_seed_1x": {
+   "file": "guest_icons/guest_icon_seed_1x.png",
+   "id": "seed",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    1,
+    4,
+    22,
+    15
+   ],
+   "md5": "4167849f4da5b444c78c3ad9e7c8c0f2"
+  },
+  "guest_icon_seed_2x": {
+   "file": "guest_icons/guest_icon_seed_2x.png",
+   "id": "seed",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    2,
+    9,
+    44,
+    30
+   ],
+   "md5": "50f615465ba710857822d057bd32d88e"
+  },
+  "guest_icon_acorn_1x": {
+   "file": "guest_icons/guest_icon_acorn_1x.png",
+   "id": "acorn",
+   "density": "1x",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    3,
+    1,
+    18,
+    22
+   ],
+   "md5": "1d267e20a1e78b51a9b437b8460f1ce1"
+  },
+  "guest_icon_acorn_2x": {
+   "file": "guest_icons/guest_icon_acorn_2x.png",
+   "id": "acorn",
+   "density": "2x",
+   "size": [
+    48,
+    48
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "object_bbox_xywh": [
+    6,
+    2,
+    35,
+    44
+   ],
+   "md5": "244d1b8fb1e14be247d21375bb30eddb"
+  }
+ },
+ "paint": "heart: new GenerateImage (ref item_latte); ball + 6 treats: the same GenerateImage paintings as guest_props (work_props/src/*_g1.jpg, ref item_latte), re-keyed and box-downscaled for the icon size (not a resample of the 48 px floor sprites). Key/downscale/hard fills/outline rings as work_ribbon build.py key()+down(), plus the Reviewer diagonal notch rule (a<128, >=5/8 a>=128) in the fill loop.",
+ "not_art": "chip pill, label text, disabled grey, press squash stay code (UiKit)"
+}

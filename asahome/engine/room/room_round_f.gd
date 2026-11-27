@@ -264,6 +264,7 @@ func _tick_guest_bar() -> void:
 		(b as Button).disabled = _guest_done.has("treat")
 	(guest_bar.get_node("Acts/Sit") as Button).disabled = _guest_done.has("sit")
 	(guest_bar.get_node("Acts/Play") as Button).disabled = _guest_done.has("play")
+	_fade_used_chips()
 	guest_bar.reset_size()
 	var sz := guest_bar.get_combined_minimum_size()
 	# review round J U3: ONE fixed spot, bottom-left (inset from the edge, above the dock), clear of
@@ -516,6 +517,12 @@ func _build_guest_bar() -> void:
 
 ## Round I UX 2: labelled pill chips. No ellipsis overrun (it drops the text from the minimum
 ## size, so the chips showed only their icons): the chip is as wide as icon + label.
+const CHIP_OFF_A := 0.45
+## Review round J ART: a used (disabled) guest chip fades, icon and label, to modulate a 0.45.
+func _fade_used_chips() -> void:
+	for b in guest_bar.get_node("Treats").get_children() + guest_bar.get_node("Acts").get_children():
+		(b as Control).modulate = Color(1, 1, 1, CHIP_OFF_A) if (b as Button).disabled else Color.WHITE
+
 func _bar_button(text: String, icon: String) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -526,7 +533,21 @@ func _bar_button(text: String, icon: String) -> Button:
 	UiKit.style_secondary(b, int(ScreenLayout.touch(48) * 0.5))   # a pill
 	UiKit.add_press(b)
 	var isz := ScreenLayout.dp(24)
-	var ic := HudIcon.make(icon, isz)
+	# review round J ART: the hand-drawn guest bar icon (UiBars picks the variant from the real
+	# on-screen size once the chip is in the tree); the code-drawn HudIcon stays as the fallback
+	var ic: Control
+	if not UiBars.available(UiBars.ICON_DIR, "guest_icon_" + icon).is_empty():
+		var tr := TextureRect.new()
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size = Vector2(isz, isz)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.set_meta("icon_id", icon)
+		tr.texture = UiBars.icon(icon, isz, null)
+		tr.ready.connect(func(): tr.texture = UiBars.icon(icon, isz, tr))
+		ic = tr
+	else:
+		ic = HudIcon.make(icon, isz)
 	ic.name = "Icon"
 	b.add_child(ic)
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -679,7 +700,8 @@ func _start_world_play(g) -> void:
 	if g.has_method("guest_rect_at"):
 		var gr: Rect2 = g.guest_rect_at(g.pos)
 		if gr.has_area():
-			play_prop.ribbon_target = Vector2(gr.get_center().x + gr.size.x * 0.22 * side, gr.position.y + gr.size.y * 0.30)
+			# the pompom at the guest's head (the drawn box has transparent margins; the head point is exact)
+			play_prop.ribbon_target = g.pos + Vector2(4.0 * side, -24.0 * RoomGuests.SCALE - float(g.get("nap_lift") if g.get("nap_lift") != null else 0.0))
 	g.add_child(play_prop)
 	g.play_prop = play_prop
 	g.playing = true

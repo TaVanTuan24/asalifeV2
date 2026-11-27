@@ -1,52 +1,132 @@
-## Review round J ART (approved): the hand-drawn UI bars (assets/ui_bars, ui_bars.json): the tea
-## panel 9-slice, the tea saucer (replaces the pink disc), the guest panel 9-slice and the guest
-## gauge tray 9-slice, each in 1x and 2x. 2x when the effective scale (cpd * scale, i.e.
-## ScreenLayout.dp(1)) is above 1.5, else 1x (this rule wins over the json / README wording).
-## Only the tea panel and the guest play panel use them; the shared RoomR2._panel() is unchanged.
+## Review round J ART (approved): hand-drawn UI pieces with density variants: the ui_bars set (tea
+## panel 9-slice, tea saucer, guest panel 9-slice, guest gauge tray 9-slice) and the guest bar
+## icons (heart, ball, fish, millet, bone, carrot, seed, acorn). Files are <base>_1x / _2x and an
+## optional _3x (drops in later, no code change).
+## The variant comes from the REAL on-screen size: the project stretches canvas_items, so a canvas
+## px is stretch_scale screen px, and a dp is cpd canvas px. For a piece drawn at D canvas px from a
+## 1x unit of U px, the screen needs D * screen_per_canvas px; the smallest variant whose texture
+## has at least that many px wins, else the largest (no variant is upscaled when one fits).
+## 9-slices are drawn through a scale transform so their borders keep their dp size whatever
+## variant is chosen. Only the tea panel and the guest play panel use these; RoomR2._panel() is
+## unchanged for the other panels.
 class_name UiBars
 extends RefCounted
 
 const DIR := "res://assets/ui_bars/"
-## texture margins (l, t, r, b) at 1x; 2x doubles them
+const ICON_DIR := "res://assets/guest_icons/"
+const ICON_PX := 24          # 1x guest icon
+const PLATE_PX := 180        # 1x tea saucer
+## 9-slice texture margins at 1x (l = t = r = b); variant k multiplies them
 const NINE := {"ui_tea_panel_9s": 28, "ui_guest_panel_9s": 18, "ui_guest_gauge_9s": 12}
-static var _tex := {}   # "name|1x" -> Texture2D or null
+const KS := [1, 2, 3]
+static var _tex := {}        # path -> Texture2D (or null)
+static var picks: Array = [] # tests / previews: [base, need px per 1x px, chosen k]
 
-static func eff_scale() -> float:
-	return ScreenLayout.dp(1.0)
+## Screen px per canvas px of [ci] (the stretch scale times any canvas / node scale).
+static func screen_per_canvas(ci: CanvasItem) -> float:
+	if ci == null or not ci.is_inside_tree():
+		return 1.0
+	var vp := ci.get_viewport()
+	var s := vp.get_final_transform().get_scale().x if vp != null else 1.0
+	return absf(ci.get_global_transform_with_canvas().get_scale().x) * s
 
-static func variant(scale := -1.0) -> String:
-	var s := eff_scale() if scale < 0.0 else scale
-	return "2x" if s > 1.5 else "1x"
+static func _path(dir: String, base: String, k: int) -> String:
+	return dir + "%s_%dx.png" % [base, k]
 
-static func tex(name: String, scale := -1.0) -> Texture2D:
-	var key := "%s|%s" % [name, variant(scale)]
-	if not _tex.has(key):
-		_tex[key] = RoomXmasArt._tex_at(DIR + "%s_%s.png" % [name, variant(scale)], "props")
-	return _tex[key]
+static func available(dir: String, base: String) -> Array:
+	var out: Array = []
+	for k in KS:
+		if ResourceLoader.exists(_path(dir, base, k)):
+			out.append(k)
+	return out
 
-## A StyleBoxTexture for 9-slice [name] with explicit content margins (canvas px).
-static func box(name: String, content_lr: float, content_tb: float, scale := -1.0) -> StyleBoxTexture:
-	var t := tex(name, scale)
+## The smallest variant with >= [need] texture px per 1x px, else the largest there is (0: none).
+static func pick_k(dir: String, base: String, need: float) -> int:
+	var ks := available(dir, base)
+	if ks.is_empty():
+		return 0
+	for k in ks:
+		if float(k) >= need - 0.01:
+			picks.append([base, need, k])
+			return k
+	picks.append([base, need, ks.back()])
+	return ks.back()
+
+static func tex_k(dir: String, base: String, k: int) -> Texture2D:
+	var p := _path(dir, base, k)
+	if not _tex.has(p):
+		_tex[p] = RoomXmasArt._tex_at(p, "props") if k > 0 else null
+	return _tex[p]
+
+## The texture for a piece of [base] drawn [canvas_px] wide from a [unit_px] 1x texture on [ci].
+static func tex_for(dir: String, base: String, canvas_px: float, unit_px: float, ci: CanvasItem) -> Texture2D:
+	var need := canvas_px * screen_per_canvas(ci) / maxf(1.0, unit_px)
+	return tex_k(dir, base, pick_k(dir, base, need))
+
+static func icon(id: String, canvas_px: float, ci: CanvasItem) -> Texture2D:
+	return tex_for(ICON_DIR, "guest_icon_" + id, canvas_px, ICON_PX, ci)
+
+static func plate(canvas_px: float, ci: CanvasItem) -> Texture2D:
+	return tex_for(DIR, "ui_tea_plate", canvas_px, PLATE_PX, ci)
+
+static func _nine_box(name: String, k: int) -> StyleBoxTexture:
+	var t := tex_k(DIR, name, k)
 	if t == null:
 		return null
 	var sb := StyleBoxTexture.new()
 	sb.texture = t
-	var m: float = float(NINE.get(name, 12)) * (2.0 if variant(scale) == "2x" else 1.0)
+	var m := float(int(NINE.get(name, 12)) * k)
 	sb.texture_margin_left = m
 	sb.texture_margin_top = m
 	sb.texture_margin_right = m
 	sb.texture_margin_bottom = m
 	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.content_margin_left = content_lr
-	sb.content_margin_right = content_lr
-	sb.content_margin_top = content_tb
-	sb.content_margin_bottom = content_tb
 	return sb
 
+## Draws 9-slice [name] into [rect] of [ci] with dp-sized borders (1x border m -> m dp), from the
+## variant that is not upscaled on screen. Returns the variant used (0 = art missing).
+static func draw_nine(ci: CanvasItem, name: String, rect: Rect2) -> int:
+	var dp := ScreenLayout.dp(1.0)
+	var k := pick_k(DIR, name, dp * screen_per_canvas(ci))
+	var sb := _nine_box(name, k)
+	if sb == null:
+		return 0
+	var s := dp / float(k)   # canvas px per texture px
+	ci.draw_set_transform(rect.position, 0.0, Vector2(s, s))
+	ci.draw_style_box(sb, Rect2(Vector2.ZERO, rect.size / s))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return k
+
+## [panel] gets 9-slice [name] as its background (drawn under its children) and explicit content
+## margins (canvas px). Returns false when the art is missing (the caller keeps its own style).
+static func paint_panel(panel: Control, name: String, content_lr: float, content_tb: float) -> bool:
+	if available(DIR, name).is_empty():
+		return false
+	var e := StyleBoxEmpty.new()
+	e.content_margin_left = content_lr
+	e.content_margin_right = content_lr
+	e.content_margin_top = content_tb
+	e.content_margin_bottom = content_tb
+	panel.add_theme_stylebox_override("panel", e)
+	panel.set_meta("painted", name)
+	if not panel.has_meta("painted_cb"):
+		panel.set_meta("painted_cb", true)
+		panel.draw.connect(func():
+			var n := str(panel.get_meta("painted", ""))
+			if n != "":
+				panel.set_meta("painted_k", draw_nine(panel, n, Rect2(Vector2.ZERO, panel.size))))
+	panel.queue_redraw()
+	return true
+
+static func unpaint_panel(panel: Control, restore: StyleBox) -> void:
+	panel.set_meta("painted", "")
+	if restore != null:
+		panel.add_theme_stylebox_override("panel", restore)
+	panel.queue_redraw()
+
 static func release() -> void:
-	for k in _tex:
-		var t = _tex[k]
-		if t != null:
-			TextureLedger.forget((t as Texture2D).resource_path)
+	for p in _tex:
+		if _tex[p] != null:
+			TextureLedger.forget(str(p))
 	_tex = {}

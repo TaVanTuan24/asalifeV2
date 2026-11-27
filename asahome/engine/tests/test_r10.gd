@@ -259,8 +259,8 @@ func _world_play(t, main) -> void:
 	t.check(not pr.intersects(gr.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, gr])
 	t.check(pr.get_center().distance_to(gr.get_center()) < gr.size.length() * 0.5 + vs.x * 0.25, "play: ... and close to it (%s vs %s)" % [pr, gr])
 	var sb = rf.play.get_theme_stylebox("panel")
-	t.check(sb is StyleBoxTexture and is_equal_approx((sb as StyleBoxTexture).content_margin_left, ScreenLayout.dp(8)) and is_equal_approx((sb as StyleBoxTexture).content_margin_top, ScreenLayout.dp(8)), "ART: the guest play panel is the hand-drawn 9-slice (content margin dp 8)")
-	t.check(rf.play.tray is StyleBoxTexture and GuestPlay.TIME_BAR_Y < 0.9, "ART: the gauge sits on the painted tray, the time bar at 0.88 h")
+	t.check(str(rf.play.get_meta("painted", "")) == "ui_guest_panel_9s" and is_equal_approx(sb.content_margin_left, ScreenLayout.dp(8)) and is_equal_approx(sb.content_margin_top, ScreenLayout.dp(8)), "ART: the guest play panel is the hand-drawn 9-slice (content margin dp 8)")
+	t.check(rf.play.tray_on and GuestPlay.TIME_BAR_Y < 0.9, "ART: the gauge sits on the painted tray, the time bar at 0.88 h")
 	# the ribbon swings: the cat paws up at its low point
 	await t.process_frame
 	t.check(not GuestPlayProp.ribbon_art().is_empty() and rf.play_prop.ribbon_sprites_drawn > 0, "ART: the approved ribbon v2 + wand are the cat's world prop (scale %.1f)" % GuestPlayProp.RIBBON_SCALE)
@@ -559,18 +559,48 @@ func _rain_glass_only(t, main) -> void:
 	main.room_surround._sync_rain()
 
 func _ui_bars(t, main) -> void:
-	t.check(UiBars.variant(1.4) == "1x" and UiBars.variant(1.5) == "1x" and UiBars.variant(1.51) == "2x" and UiBars.variant(1.83) == "2x", "ART: 2x only when cpd * scale is above 1.5")
-	for v in [1.0, 2.0]:
-		var tx := UiBars.tex("ui_guest_gauge_9s", v)
+	# the chooser: smallest variant with >= the on-screen px, else the largest (3x optional)
+	var ks := UiBars.available(UiBars.DIR, "ui_tea_panel_9s")
+	t.check(ks.has(1) and ks.has(2), "ART: ui_bars 1x and 2x are there (%s)" % [ks])
+	var top: int = ks.back()
+	t.check(UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 0.9) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.0) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.2) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.0) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.75) == top, "ART: the smallest variant that covers the on-screen size, else the largest")
+	t.check(UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 1.5) == 2 and UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 2.75) == UiBars.available(UiBars.ICON_DIR, "guest_icon_heart").back(), "ART: the guest icons use the same chooser")
+	var src := FileAccess.get_file_as_string("res://room/ui_bars.gd")
+	t.check(src.contains("const KS := [1, 2, 3]") and not src.contains("> 1.5"), "ART: a 3x drops in without code changes; no fixed cpd threshold")
+	for k in [1, 2]:
+		var tx := UiBars.tex_k(UiBars.DIR, "ui_guest_gauge_9s", k)
 		if tx == null:
 			continue
 		var img := tx.get_image()
-		var m: int = 12 if v < 1.5 else 24
-		var x := img.get_width() - (2 if v < 1.5 else 2)
+		var m: int = 12 * k
+		var x := img.get_width() - 2
 		var lo := 1.0
 		for y in range(m, img.get_height() - m):
 			lo = minf(lo, img.get_pixel(x, y).a)
-		t.check(lo >= 0.97, "ART: the tray's right edge strip has no see-through pixel to stretch into a streak at %s (min alpha %.2f)" % [UiBars.variant(v), lo])
+		t.check(lo >= 0.97, "ART: the tray's right edge strip has no see-through pixel to stretch into a streak at %dx (min alpha %.2f)" % [k, lo])
+	# the guest bar: hand-drawn icons, chosen for the real size; a used chip fades to 0.45
+	var rf = main.room_round_f
+	rf._fill_guest_bar("cat")
+	await t.process_frame
+	var spc := UiBars.screen_per_canvas(rf.guest_bar)
+	var icons_ok := 0
+	var chips := 0
+	for b in rf.guest_bar.get_node("Treats").get_children() + rf.guest_bar.get_node("Acts").get_children():
+		var ic = b.get_node_or_null("Icon")
+		chips += 1
+		if ic is TextureRect and (ic as TextureRect).texture != null:
+			var need: float = ic.size.y * spc
+			var have: float = (ic as TextureRect).texture.get_height()
+			var top_px: float = 24.0 * float(UiBars.available(UiBars.ICON_DIR, "guest_icon_" + str(ic.get_meta("icon_id"))).back())
+			if have >= need - 0.5 or have == top_px:
+				icons_ok += 1
+	t.check(chips >= 3 and icons_ok == chips, "ART: every guest chip shows a hand-drawn icon, not upscaled when a variant fits (%d / %d, need %.0f px)" % [icons_ok, chips, ScreenLayout.dp(24) * spc])
+	var sit: Button = rf.guest_bar.get_node("Acts/Sit")
+	sit.disabled = true
+	rf._fade_used_chips()
+	t.check(is_equal_approx(sit.modulate.a, 0.45) and (rf.guest_bar.get_node("Acts/Play") as Control).modulate.a == 1.0, "ART: a used guest chip fades to modulate a 0.45")
+	sit.disabled = false
+	rf._fade_used_chips()
 	var r2 = main.room_r2
 	var ctl = main.asa_controller()
 	ctl.asa.stop()
@@ -579,7 +609,10 @@ func _ui_bars(t, main) -> void:
 	r2.gauge.queue_redraw()
 	await t.process_frame
 	var ms = r2.micro.get_theme_stylebox("panel")
-	t.check(r2.micro_styled == "tea" and ms is StyleBoxTexture and (ms as StyleBoxTexture).content_margin_left == 18.0 and (ms as StyleBoxTexture).content_margin_top == 12.0, "ART: the tea panel is the hand-drawn card (content 18 / 12)")
+	t.check(r2.micro_styled == "tea" and str(r2.micro.get_meta("painted", "")) == "ui_tea_panel_9s" and ms.content_margin_left == 18.0 and ms.content_margin_top == 12.0, "ART: the tea panel is the hand-drawn card (content 18 / 12)")
+	var pk := int(r2.micro.get_meta("painted_k", 0))
+	var need_k := ScreenLayout.dp(1.0) * UiBars.screen_per_canvas(r2.micro)
+	t.check(pk > 0 and (float(pk) >= need_k - 0.01 or pk == top), "ART: the tea card variant is not upscaled on screen (%dx for %.2f)" % [pk, need_k])
 	t.check(r2.saucers_drawn > 0, "ART: the tea saucer replaces the pink disc")
 	r2.cancel_micro()
 	r2._style_micro("cook")
