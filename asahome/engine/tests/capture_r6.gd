@@ -134,6 +134,8 @@ func _run() -> void:
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	# round G evidence: a stand-in host that acks ops (no "Mất kết nối" toast in the captures)
+	main.client.attach(load("res://tests/capture_host.gd").new())
 	main.handle_message({"v": 1, "id": "h1", "type": "host.hello", "payload": {"protocol": 1, "locale": "vi", "reducedMotion": false, "appDebug": false, "authoritative": "kotlin", "coins": 180, "soundEnabled": false}})
 	main.room_hud._finish_tips()
 	var life := _real_life()

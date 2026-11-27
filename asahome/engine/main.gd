@@ -329,6 +329,8 @@ func _ready() -> void:
 				if c2 != null and not c2.away and c2.speech != null and not c2.speech.is_showing():
 					room_hud.set_flag(xo_flag, true)
 					c2.say_pool("xmas_ornament")
+			# round G GAME 5: the 3-chapter Christmas mini story, one chapter told the day it opens
+			_tell_xmas_chapter(room_decor_f.xmas)
 		if room_r2 != null and room_r2.has_method("on_life_g"):
 			room_r2.on_life_g(l))
 	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
@@ -866,6 +868,25 @@ func modal_rects() -> Array:
 	return out
 
 ## Round F UX: world overlays for HUD placement (bubble, emote badge, saving sign).
+var xmas_chapters_told: Array = []   # tests
+func _tell_xmas_chapter(x: Dictionary) -> void:
+	if room_hud == null or not bool(x.get("active", false)):
+		return
+	var ctl = asa_controller()
+	if ctl == null or ctl.away or ctl.speech == null or ctl.speech.is_showing():
+		return
+	var yr := HomeClock.date_string().substr(0, 4)
+	for c in x.get("chapters", []):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		var key := "xc_%s_%d" % [yr, int(c.get("at", 0))]
+		if room_hud.flag(key):
+			continue
+		room_hud.set_flag(key, true)
+		xmas_chapters_told.append(int(c.get("at", 0)))
+		ctl.speech.say("%s: %s" % [str(c.get("title", "")), str(c.get("text", ""))], ctl.asa)
+		return
+
 ## Round G UX 12: in-room pins the speech bubble keeps off: the saving sign, the guest's action bar
 ## and the waiting Christmas star.
 func pin_rects() -> Array:

@@ -203,6 +203,14 @@ func _xmas_art(t, main) -> void:
 	var sent: Array = tr.received.slice(n0).filter(func(m): return "xmas_star_2026" in m)
 	t.check(sent.size() == 1, "xmas art: the star is kept (LOCAL_SET flags)")
 	t.check(df.star_point().distance_to(df.tree_at + Vector2(0.5, -84)) < 1.0, "xmas art: the star sits on the tree tip")
+	# the mini story: one chapter told the day it opens, once
+	for at in [1, 4]:
+		main.room_hud.set_flag("xc_%s_%d" % [HomeClock.date_string().substr(0, 4), at], false)
+	var ctl = main.asa_controller()
+	ctl.speech.clear()
+	var told0: int = main.xmas_chapters_told.size()
+	main._tell_xmas_chapter({"active": true, "chapters": [{"at": 1, "title": "Cây thông nhỏ", "text": "a"}, {"at": 4, "title": "Ngôi sao", "text": "b"}]})
+	t.check(main.xmas_chapters_told.size() == told0 + 1 and main.xmas_chapters_told.back() == 1, "xmas story: the first unread chapter is told")
 	# fallback: no art -> the code-drawn tree and lights, the garland back
 	df.use_art = false
 	df.relayout()
