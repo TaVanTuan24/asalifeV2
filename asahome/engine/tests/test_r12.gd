@@ -25,6 +25,7 @@ func run(t) -> void:
 	_clock_and_halos(t)
 	await _album_tiles(t, main)
 	await _gauges_beside(t, main)
+	await _top_chips(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -496,3 +497,27 @@ func _gauges_beside(t, main) -> void:
 	g.leave()
 	for i in 200:
 		g.step(0.05)
+
+# ---------------------------------------------------------------- UX P2 6 / P3 5: the top-left chips
+func _top_chips(t, main) -> void:
+	var hud = main.room_hud
+	var cpd0: float = ScreenLayout.forced_cpd
+	hud.tasks_total = 3
+	hud.tasks_done = 1
+	hud._render_tasks_chip()
+	for c in [1.65, 1.83]:
+		ScreenLayout.forced_cpd = c
+		hud.set_status_override("Đan khăn len thật dài cho bé mèo nhà bên 12/15")   # (room_r2 clears it next frame)
+		hud._layout_top()
+		var txt: String = hud.status_label.text
+		var f: Font = hud.status_label.get_theme_font("font")
+		var fs: int = hud.status_label.get_theme_font_size("font_size")
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		t.check(txt.ends_with(" 12/15") and tw <= hud.status_label.size.x + 0.5, "UX P2 6 cpd %.2f: a long project line keeps its count whole ('%s', %.0f <= %.0f)" % [c, txt, tw, hud.status_label.size.x])
+		var sh: float = hud.status_bar.size.y
+		var th: float = hud.tasks_chip.size.y
+		t.check(hud.tasks_chip.visible and absf(sh - th) < 0.5, "UX P2 6 cpd %.2f: both top chips one height (%.0f / %.0f)" % [c, sh, th])
+		t.check(th >= ScreenLayout.dp(40.0) - 0.5, "UX P3 5 cpd %.2f: the tappable chip is at least 40 dp tall (%.0f >= %.0f)" % [c, th, ScreenLayout.dp(40.0)])
+		t.check(absf(hud.status_bar.position.y - hud.tasks_chip.position.y) < 0.5 or hud.tasks_chip.position.y > hud.status_bar.position.y + sh, "UX P2 6 cpd %.2f: the chips share a top line (or the second wraps below)" % c)
+	hud.set_status_override("")
+	ScreenLayout.forced_cpd = cpd0

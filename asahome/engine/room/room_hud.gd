@@ -406,7 +406,7 @@ func _build_tasks_chip() -> void:
 	for st in ["normal", "hover", "pressed"]:
 		var sb := _panel_box(CHIP_BG if st != "pressed" else CHIP_BG.darkened(0.08), 22, 8)
 		tasks_chip.add_theme_stylebox_override(st, sb)
-	tasks_chip.custom_minimum_size.y = ScreenLayout.touch(48)
+	tasks_chip.custom_minimum_size.y = ScreenLayout.dp(TOP_CHIP_DP)
 	var ic := HudIcon.make("star", 26)
 	ic.name = "Icon"
 	tasks_chip.add_child(ic)
@@ -1098,6 +1098,12 @@ func apply_layout(l: ScreenLayout) -> void:
 	_place_toast()
 	_place_style_panel()
 
+## Round L UX P2 6 / P3 5: the top chips share one height: the touch size (48 dp, the HUD audit's
+## hit minimum, so above the 40 dp asked for the tappable chip).
+const TOP_CHIP_DP := 48.0
+func top_chip_h(content_h: float) -> float:
+	return ceilf(maxf(maxf(content_h, CHIP_H + 8.0), maxf(touch_min, ScreenLayout.dp(TOP_CHIP_DP))))
+
 ## Wave 1 top strip: one status chip (jar, bond, Asa status) at the top left. Streak, comfort,
 ## tasks and project moved to the journal, so nothing else floats over the room.
 func _layout_top() -> void:
@@ -1116,6 +1122,8 @@ func _layout_top() -> void:
 	status_label.clip_text = true
 	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_label.custom_minimum_size.x = status_text_w(x_max - x0)
+	if status_full != "" or status_label.text == "":
+		status_label.text = fit_status_text(status_full, status_label.custom_minimum_size.x)
 	_sync_separators()
 	status_bar.visible = _shown(coins_label) or _shown(status_label) or _shown(affection_label)
 	status_bar.reset_size()
@@ -1125,12 +1133,18 @@ func _layout_top() -> void:
 		_sync_separators()
 		status_bar.reset_size()
 		sz = status_bar.get_combined_minimum_size()
-	sz.y = maxf(sz.y, CHIP_H + 8.0)
+	# round L UX P2 6 / P3 5: both top chips one height, at least 40 dp (the tappable one a touch target)
+	var tasks_h := 0.0
+	if tasks_chip != null and tasks_chip.visible:
+		tasks_chip.custom_minimum_size = Vector2.ZERO
+		tasks_chip.reset_size()
+		tasks_h = tasks_chip.get_combined_minimum_size().y
+	sz.y = top_chip_h(maxf(sz.y, tasks_h))
 	status_bar.position = Vector2(x0, y0)
 	status_bar.size = sz
 	var below_y := y0 + sz.y
 	if tasks_chip != null and tasks_chip.visible:
-		tasks_chip.custom_minimum_size = Vector2(0, maxf(touch_min, CHIP_H + 8.0))
+		tasks_chip.custom_minimum_size = Vector2(0, sz.y if status_bar.visible else top_chip_h(tasks_h))
 		tasks_chip.reset_size()
 		var tsz := tasks_chip.get_combined_minimum_size()
 		var tx := x0 + sz.x + 10.0 if status_bar.visible else x0
@@ -1532,6 +1546,28 @@ func set_status_override(text: String) -> void:
 	status_override = text
 	_render_status()
 
+var status_full := ""   # the status line before it is fitted to its chip
+
+## Round L UX P2 6: [full] fitted to [w] px. A trailing count ("2/5") is never cut: the words before
+## it shorten with "…" instead. Other lines keep the label's own ellipsis.
+func fit_status_text(full: String, w: float) -> String:
+	var font: Font = status_label.get_theme_font("font")
+	var fs := status_label.get_theme_font_size("font_size")
+	if font == null or full == "" or font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+		return full
+	var re := RegEx.create_from_string("^(.*?)\\s+(\\d+/\\d+)$")
+	var m := re.search(full)
+	if m == null:
+		return full
+	var head := m.get_string(1)
+	var tail := " " + m.get_string(2)
+	while head.length() > 1:
+		head = head.substr(0, head.length() - 1).strip_edges()
+		var cand := head + "…" + tail
+		if font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+			return cand
+	return m.get_string(2)
+
 func _render_status() -> void:
 	if status_label == null:
 		return
@@ -1544,8 +1580,9 @@ func _render_status() -> void:
 	# review r3: the mood stays private to the mood strip; the status pill is about Asa only
 	if reconnecting:
 		t = _texts["reconnecting"]
-	if t == status_label.text:
+	if t == status_full:
 		return
+	status_full = t
 	status_label.text = t
 	_set_shown(status_label, t != "" and not _edit_mode)
 	if _layout != null:
