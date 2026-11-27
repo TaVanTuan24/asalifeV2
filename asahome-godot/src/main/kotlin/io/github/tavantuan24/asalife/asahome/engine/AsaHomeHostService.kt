@@ -34,7 +34,6 @@ class AsaHomeHostService : Service() {
     @Volatile
     private var engine: Messenger? = null
     private lateinit var handler: AsaHomeHostHandler
-    private val ordered = Mutex()
     private val fromEngine = BridgeIpc.Reassembler()
 
     private val incoming = Messenger(
@@ -83,8 +82,16 @@ class AsaHomeHostService : Service() {
         }
     }
 
-    /** Unsolicited host → engine message (e.g. SET_OUTFIT when the schedule block changes). */
-    fun pushToEngine(envelope: BridgeEnvelope): Boolean = send(envelope)
+    /**
+     * Unsolicited host → engine message (e.g. SET_OUTFIT when the schedule block changes).
+     * Round H TECH 5: it goes through the same process-wide [ordered] queue as the replies, with
+     * [sendRetrying], so a push can never overtake (or interleave with) a reply being sent.
+     * [onResult] runs on the main thread with whether it was SENT.
+     */
+    fun pushToEngine(envelope: BridgeEnvelope, onResult: (Boolean) -> Unit = {}): Job = scope.launch {
+        val sent = ordered.withLock { sendRetrying(envelope) }
+        onResult(sent)
+    }
 
     /** Round F TECH 1: a transient failure (live binder) is resent after 50 / 200 / 800 ms, in order. */
     private suspend fun sendRetrying(envelope: BridgeEnvelope): Boolean {
@@ -108,14 +115,6 @@ class AsaHomeHostService : Service() {
     /** Round G TECH 1 (tests): this service's live launchOnHost jobs. */
     val hostJobs: Int get() = serviceScope.coroutineContext[Job]?.children?.count { it.isActive } ?: 0
 
-    private fun send(envelope: BridgeEnvelope): Boolean {
-        val outcome = HostSend.send(engine, envelope) { Log.w(TAG, it) }
-        // Review r3: only a dead engine process clears the registration; a transient binder error
-        // (e.g. a full transaction buffer) keeps it so the next message still goes through.
-        if (outcome == HostSend.Outcome.DEAD) engine = null
-        return outcome == HostSend.Outcome.SENT
-    }
-
     override fun onDestroy() {
         // Round F TECH 2: the app scope is never cancelled: queued engine messages (ops sent just
         // before EXIT) still finish there. Round G TECH 1: this service's own work (launchOnHost) is.
@@ -130,6 +129,12 @@ class AsaHomeHostService : Service() {
         /** Set by the app (main process) to supply the real handler (AsaHomeHostSession on Room). */
         @Volatile
         var handlerFactory: ((AsaHomeHostService) -> AsaHomeHostHandler)? = null
+
+        /**
+         * Round H TECH 5: one queue per process. A second service instance (the engine rebinding
+         * while the old one is still finishing a reply) waits here instead of racing it.
+         */
+        val ordered = Mutex()
 
         /** Round F TECH 2: process-wide scope for engine messages (outlives one service instance). */
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

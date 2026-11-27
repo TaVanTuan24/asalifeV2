@@ -71,8 +71,10 @@ class AsaHomeHostServiceTest {
         pump { second.got.isNotEmpty() }
         assertEquals(1, second.got.size)
         assertEquals(5, first.got.size)
-        assertTrue(service.pushToEngine(BridgeEnvelope("p1", "asa.command")))
-        pump { second.got.size >= 2 }
+        var pushed: Boolean? = null
+        service.pushToEngine(BridgeEnvelope("p1", "asa.command")) { pushed = it }
+        pump { second.got.size >= 2 && pushed != null }
+        assertEquals(true, pushed)
         assertEquals(2, second.got.size)
 
         // Garbage never reaches the handler.
@@ -81,6 +83,44 @@ class AsaHomeHostServiceTest {
         pump { false }
         assertEquals(before, threads.size)
         controller.destroy()
+    }
+
+    /**
+     * Round H TECH 5: two service instances (an engine rebind while the old instance is still busy)
+     * share one ordered queue: a push from the second waits behind the first's reply in progress.
+     */
+    @Test
+    fun twoServiceInstances_shareOneOrderedQueue_pushWaitsBehindReply() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val entered = java.util.concurrent.CountDownLatch(1)
+        AsaHomeHostService.handlerFactory = {
+            AsaHomeHostHandler { env ->
+                if (env.id == "slow") { entered.countDown(); release.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+                listOf(BridgeEnvelope("r-${env.id}", "echo", replyTo = env.id))
+            }
+        }
+        val a = Robolectric.buildService(AsaHomeHostService::class.java).create()
+        val b = Robolectric.buildService(AsaHomeHostService::class.java).create()
+        val engine = Engine()
+        val hostA = Messenger(a.get().onBind(null))
+        val hostB = Messenger(b.get().onBind(null))
+        hostA.send(Message.obtain(null, BridgeIpc.MSG_REGISTER).apply { replyTo = engine.messenger })
+        hostB.send(Message.obtain(null, BridgeIpc.MSG_REGISTER).apply { replyTo = engine.messenger })
+        hostA.send(BridgeIpc.envelope(BridgeEnvelope("slow", "engine.ping").encode()))
+        pump { entered.count == 0L }
+        assertEquals(0L, entered.count, "the first instance is inside its handler (holding the queue)")
+        var pushed: Boolean? = null
+        b.get().pushToEngine(BridgeEnvelope("push1", "asa.command")) { pushed = it }
+        val until = System.currentTimeMillis() + 600
+        pump { System.currentTimeMillis() > until }   // well inside the handler's 5 s hold
+        assertTrue(engine.got.isEmpty() && pushed == null, "the second instance push waits for the queue: got=${engine.got} pushed=$pushed")
+        release.countDown()
+        pump { engine.got.size >= 2 && pushed != null }
+        val ids = engine.got.map { (BridgeEnvelope.decode(it) as DecodeResult.Ok).envelope.id }
+        assertEquals(listOf("r-slow", "push1"), ids, "reply first, then the push: one process-wide order")
+        assertEquals(true, pushed)
+        a.destroy()
+        b.destroy()
     }
 
     @Test

@@ -57,6 +57,7 @@ class AsaHomeEngineActivity : GodotActivity() {
         log = { Log.w(AsaHomeHostService.TAG, it) },
         // Review r4: a refused (poison) message was dropped: the engine asks for a full resync.
         onPoison = { postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(1), "reason" to JsonPrimitive("poison")))) },
+        onQueueChanged = { refreshQueued() },
     )
 
     private fun connection(gen: Int): ServiceConnection = object : ServiceConnection {
@@ -149,13 +150,26 @@ class AsaHomeEngineActivity : GodotActivity() {
     }
 
     override fun getHostPlugins(engine: Godot): Set<GodotPlugin> {
-        // Round G TECH: outboxSize = posts not yet handed to the link + the link's queue (read from the
-        // render thread; a plain size read, the exit only polls it).
-        val created = AsaHomeBridgePlugin(engine, { json -> posted.incrementAndGet(); main.post { try { deliver(json) } finally { posted.decrementAndGet() } } }) {
-            posted.get() + link.outbox.size
-        }
+        val created = AsaHomeBridgePlugin(engine, ::fromEngine, ::exitBacklog)
         plugin = created
         return setOf(created)
+    }
+
+    /** Render thread: an engine message; it is handed to the gate / link on the main thread. */
+    internal fun fromEngine(json: String) {
+        posted.incrementAndGet()
+        main.post { try { deliver(json) } finally { posted.decrementAndGet() } }
+    }
+
+    /**
+     * Round H TECH 2: what the engine's exit still waits for, read from the render thread without
+     * touching main-thread state: posts not yet handed over + [queued], an atomic copy of
+     * gate.waiting + link.outbox.size kept up to date on the main thread.
+     */
+    internal fun exitBacklog(): Int = posted.get() + queued.get()
+
+    private fun refreshQueued() {
+        queued.set(gate.waiting + link.outbox.size)
     }
 
     /** Review r4 + round E: messages wait (in order) behind a runtime permission prompt. */
@@ -167,10 +181,12 @@ class AsaHomeEngineActivity : GodotActivity() {
     )
 
     private val posted = java.util.concurrent.atomic.AtomicInteger(0)
+    private val queued = java.util.concurrent.atomic.AtomicInteger(0)
 
     private fun deliver(json: String) {
         if (tracing) traceType("engine", json)
         gate.deliver(json)
+        refreshQueued()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -178,6 +194,7 @@ class AsaHomeEngineActivity : GodotActivity() {
         if (requestCode != EnginePermissions.REQUEST) return
         // Granted or not, the host decides (invites stay off without permission; save says why).
         gate.onResult()
+        refreshQueued()
     }
 
     /**

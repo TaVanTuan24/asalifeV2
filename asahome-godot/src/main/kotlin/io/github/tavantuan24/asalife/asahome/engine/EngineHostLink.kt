@@ -23,6 +23,8 @@ internal class EngineHostLink(
     private val log: (String) -> Unit = {},
     /** Review r4: a message the host could not take (not a dead host) was dropped: ask for a resync. */
     private val onPoison: () -> Unit = {},
+    /** Round H TECH 2: the outbox size may have changed (called on the main thread). */
+    private val onQueueChanged: () -> Unit = {},
 ) {
     var host: Messenger? = null
         private set
@@ -76,6 +78,10 @@ internal class EngineHostLink(
 
     /** Sends [json] now if possible, after anything already queued, so order is always kept. */
     fun deliver(json: String) {
+        try { deliverNow(json) } finally { onQueueChanged() }
+    }
+
+    private fun deliverNow(json: String) {
         if (destroyed) return
         if (host == null || outbox.isNotEmpty()) {
             enqueue(json)
@@ -130,7 +136,9 @@ internal class EngineHostLink(
      * is gone (keep the head, rebind); any other RemoteException (TransactionTooLarge included)
      * drops that one message, counts it, asks for a resync and goes on with the rest.
      */
-    fun flush(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
+    fun flush(): Boolean = try { flushNow() } finally { onQueueChanged() }
+
+    private fun flushNow(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
         try {
             transmit(target, json)
             transientAttempt = 0
@@ -191,6 +199,7 @@ internal class EngineHostLink(
         destroyed = true
         host = null
         outbox.clear()
+        onQueueChanged()
     }
 
     private fun enqueue(json: String) {

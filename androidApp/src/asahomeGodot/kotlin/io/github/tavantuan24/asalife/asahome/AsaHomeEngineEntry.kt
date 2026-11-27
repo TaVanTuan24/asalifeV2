@@ -79,7 +79,7 @@ internal object AsaHomeEngineEntry {
                     if (lastPushed == null) {
                         lastPushed = snap
                     } else if (snap != lastPushed) {
-                        val sent = service.pushToEngine(
+                        service.pushToEngine(
                             BridgeEnvelope(
                                 id = UUID.randomUUID().toString(),
                                 type = "asa.command",
@@ -96,8 +96,7 @@ internal object AsaHomeEngineEntry {
                                     AsaHomeAmbient.minutesFromMillis(untilChange)?.let { put("scheduleMinutesLeft", it) }
                                 },
                             ),
-                        )
-                        if (sent) lastPushed = snap
+                        ) { sent -> if (sent) lastPushed = snap }
                     }
                 },
             )
