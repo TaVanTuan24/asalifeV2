@@ -676,6 +676,10 @@ func _start_world_play(g) -> void:
 		side = 1.0 if ctl.asa.position.x >= g.pos.x else -1.0
 	play_prop = GuestPlayProp.make(play, g.pos, side)
 	play_prop.reduced_motion = play.reduced_motion
+	if g.has_method("guest_rect_at"):
+		var gr: Rect2 = g.guest_rect_at(g.pos)
+		if gr.has_area():
+			play_prop.ribbon_target = Vector2(gr.get_center().x + gr.size.x * 0.22 * side, gr.position.y + gr.size.y * 0.30)
 	g.add_child(play_prop)
 	g.play_prop = play_prop
 	g.playing = true

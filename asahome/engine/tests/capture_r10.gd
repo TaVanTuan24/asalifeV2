@@ -201,6 +201,10 @@ func _run() -> void:
 		var row = rj.lixi_card.find_child("Envelope1", true, false)
 		if row is Button:
 			(row as Button).pressed.emit()
+		await _frames(10)
+		# the capture has no Kotlin: its answer to LOCAL_SET tet lixi (AsaHomeLifeRoundJ shapes)
+		var ch: Dictionary = (hl.life.get("tet", {}) as Dictionary).get("chapter", {})
+		hl.result.emit({"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": [str(ch.get("title", "")), str(ch.get("text", ""))]})
 		await _frames(30)
 	for i in 60:
 		if rj.chapter_up():

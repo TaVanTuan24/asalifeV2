@@ -145,7 +145,12 @@ func _swing_a(t: float) -> float:
 	return 0.9 * sin(TAU * (t - _land()) / (_land() * 2.0))
 
 ## Room-local pivot of the ribbon (the wand's tip).
+## [ribbon_target] (room-local, set by RoomRoundF from the guest's drawn box): where the pompom
+## hangs at the low point (the cat's face, a little toward Asa); the pivot is 68 px above it.
+var ribbon_target := Vector2.INF
 func ribbon_pivot() -> Vector2:
+	if ribbon_target != Vector2.INF:
+		return ribbon_target - Vector2(0, 68.0 * RIBBON_SCALE)
 	return guest_pos + Vector2(26.0 * side, -PIVOT_UP)
 
 func _draw() -> void:

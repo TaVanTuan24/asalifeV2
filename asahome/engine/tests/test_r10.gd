@@ -262,7 +262,9 @@ func _world_play(t, main) -> void:
 	# the ribbon swings: the cat paws up at its low point
 	await t.process_frame
 	t.check(not GuestPlayProp.ribbon_art().is_empty() and rf.play_prop.ribbon_sprites_drawn > 0, "ART: the approved ribbon v2 + wand are the cat's world prop (scale %.1f)" % GuestPlayProp.RIBBON_SCALE)
-	t.check(rf.play_prop.ribbon_pivot().y < g.pos.y - 80.0, "ART: the wand's tip hangs the ribbon over the cat")
+	var grr: Rect2 = g.guest_rect_at(g.pos)
+	var pom: Vector2 = rf.play_prop.ribbon_pivot() + Vector2(0, 68.0)
+	t.check(grr.grow(4.0).has_point(pom), "ART: at the low point the pompom hangs at the cat's face (%s in %s)" % [pom, grr])
 	rf.play.tick(rf.play.land_s)
 	t.check(rf.play_prop.paw() > 0.9 and rf.play_prop.offset().y < -4.0, "play: the cat paws at the ribbon (%.2f)" % rf.play_prop.paw())
 	var pets0: int = g.pets

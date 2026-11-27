@@ -30,17 +30,24 @@ def defringe(im: Image.Image) -> Image.Image:
 
 
 def soften_alpha(im: Image.Image) -> Image.Image:
-    """Review round J: a hard 0/255 alpha mask (the rain-on-glass overlays) shows stair steps once
-    the room zooms it ~2x with bilinear filtering. Edge pixels only (a mask pixel next to a
-    transparent one, or the reverse) take the 3x3 mean alpha: a one-pixel ramp along the edge.
-    Interior and far-outside pixels are unchanged; RGB is defringed so the ramp has no dark rim."""
-    a = np.array(defringe(im).convert("RGBA"))
-    alpha = a[..., 3].astype(np.float32)
-    mean = ndimage.uniform_filter(alpha, size=3, mode="constant", cval=0.0)
-    inside = alpha >= 128
-    edge = ndimage.binary_dilation(inside) & ~ndimage.binary_erosion(inside, border_value=1)
+    """Review round J: a hard 0/255 alpha mask (the rain-on-glass overlays) leaves a stair of the
+    frame's cream rebate pixels along each diagonal pane edge, and the stairs show once the room
+    zooms it ~2x. The mask grows by one pixel (at 75 %) over that rebate stair, then the edge takes
+    the 3x3 mean: a smooth ramp. Pixels two or more inside the pane stay 255; RGB is extended from
+    the nearest mask pixel (no dark rim). Deterministic, the source art is untouched."""
+    a = np.array(im.convert("RGBA"))
+    inside = a[..., 3] >= 128
+    if not inside.any() or inside.all():
+        return Image.fromarray(a, "RGBA")
+    _, (iy, ix) = ndimage.distance_transform_edt(~inside, return_indices=True)
     out = a.copy()
-    out[edge, 3] = np.clip(np.round(mean[edge]), 0, 255).astype(np.uint8)
+    out[..., :3] = a[iy, ix, :3]
+    alpha = np.where(inside, 255.0, 0.0)
+    ring = ndimage.binary_dilation(inside) & ~inside
+    alpha[ring] = 255.0 * 0.75
+    alpha = ndimage.uniform_filter(alpha, size=3, mode="constant", cval=0.0)
+    alpha = np.where(ndimage.binary_erosion(inside, border_value=1), 255.0, alpha)
+    out[..., 3] = np.clip(np.round(alpha), 0, 255).astype(np.uint8)
     return Image.fromarray(out, "RGBA")
 
 
