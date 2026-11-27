@@ -675,10 +675,10 @@ Built on `2dedc64e`, branch `feature/asahome`. Nothing is merged or deployed, no
 - [x] GAME 4 + 6 recap, chain chip, album (`f60fa317`)
 - [x] UX 1 + 6 (`a302a8c7`), UX 2 + 3 (`10b0a47c`), UX 4 + 7 (`227d80d8`)
 - [x] r8 preview life (`525bc20c`)
-- [x] Overlap clean-up at 3 scales (story card, recap, shop sheet, bubble vs guest, least-cover placement), `capture_r8`, movie script
-- [ ] Tests: engine / Kotlin / Android
-- [ ] Clean PCK + sha
-- [ ] r8 previews (1.65, 1.83, native, mp4)
+- [x] Overlap clean-up at 3 scales (story card, recap, shop sheet, bubble vs guest, least-cover placement), `capture_r8`, movie script (`ba77d127`)
+- [x] Tests: engine 2504 / 0 (r8 221 / 0, bridge 0 failures), Kotlin AsaHome 218 / 0, Android AsaHome-only 53 / 0 (68 with the 15 TTS engine tests)
+- [x] Clean PCK (`73d30224`): 14,481,088 bytes, sha256 `38b33d5cac730d2ef01e097f67a8064291a3a061d0572335af320c509c1d56c2`; two clean exports match, and `ASAHOME_COMPARE=1` matches the committed PCK
+- [x] r8 previews in `/workspace/asahome-int-preview/r8/`: `r8_*.png` (cpd 1.65), `r8_cpd183_*.png`, `r8_native_*.png` (26 each, overlaps = 0, pairs = 0), `r8_moments_2400x1080_native.mp4` (2400x1080, 2803 frames, 93.4 s), `r8_life.json`. The APK is built locally only.
 
 ### Game (7.0 review)
 
