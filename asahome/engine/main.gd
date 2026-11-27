@@ -90,11 +90,16 @@ func entry_mark(what: String) -> void:
 func is_app_debug() -> bool:
 	return app_debug or OS.is_debug_build()
 
+var asa_strips_drained_on_exit := 0   # tests (round K TECH 7)
 func _exit_tree() -> void:
 	# Break the FakeTransport/plugin <-> BridgeClient signal cycle so headless tests exit clean.
 	if client != null:
 		client.detach()
 	GuestSheets.drain_all()   # round H: guest strip loads left in flight by a release
+	# round K TECH 7: Asa's own strip loads still in flight are drained too
+	var c0 = asa_controller() if has_method("asa_controller") else null
+	if c0 != null and c0.asa != null and c0.asa.sprites != null:
+		asa_strips_drained_on_exit = c0.asa.sprites.drain_pending()
 	TextureLedger.asa_bytes_fn = Callable()   # a static lambda bound to a freed main corrupts exit
 
 func _ready() -> void:
@@ -1370,6 +1375,7 @@ func _tick_fps_cap(delta: float) -> void:
 		Engine.max_fps = fps_cap
 
 func _process(delta: float) -> void:
+	GuestSheets.poll_orphans()   # round K TECH 8: a left guest's loads finish in the background
 	overlay.main = self
 	overlay.tick(delta)
 	# round I UX 5: the dock (and its tab, Khác…, Sắp xếp) hides under every modal sheet

@@ -10,6 +10,16 @@ LOG=${ASAHOME_TEST_LOG:-$(mktemp /tmp/asahome-engine-tests.XXXX.log)}
 # Review round J T5: runner args are user args; accept --suite=x without the leading "--".
 args=("$@")
 if [ ${#args[@]} -gt 0 ] && [[ " ${args[*]} " != *" -- "* ]]; then args=(-- "${args[@]}"); fi
+# Round K TECH 9: a fresh checkout has no .godot/ import cache (no imported textures, no
+# global class cache), so every script using a class_name fails to parse. Import first; if the
+# import itself fails, stop with a clear message instead of hundreds of parse errors.
+if [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ] || [ ! -d "$PROJECT/.godot/imported" ] || [ "${ASAHOME_FORCE_IMPORT:-}" = "1" ]; then
+  echo "engine tests: no import cache in $PROJECT/.godot (fresh checkout?): running --import first"
+  if ! "$G" --headless --path "$PROJECT" --import > "$LOG.import" 2>&1 || [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ]; then
+    echo "engine tests: the --import pass failed; see $LOG.import (run: \$GODOT --headless --path $PROJECT --import)"
+    exit 2
+  fi
+fi
 # Review round J T1: ASAHOME_ENGINE_DISPLAY=xvfb runs a real renderer (opengl3) under xvfb-run.
 if [ "${ASAHOME_ENGINE_DISPLAY:-}" = "xvfb" ]; then
   xvfb-run -a -s "-screen 0 1280x720x24" "$G" --rendering-driver opengl3 --path "$PROJECT" --script res://tests/test_runner.gd "${args[@]}" > "$LOG" 2>&1

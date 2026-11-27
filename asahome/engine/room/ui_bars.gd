@@ -83,10 +83,17 @@ static func icon(id: String, canvas_px: float, ci: CanvasItem) -> Texture2D:
 static func plate(canvas_px: float, ci: CanvasItem) -> Texture2D:
 	return tex_for(DIR, "ui_tea_plate", canvas_px, PLATE_PX, ci)
 
+## Round K TECH 6: one StyleBoxTexture per (name, k), built once (draw_nine runs every redraw).
+static var _boxes := {}   # "name@k" -> StyleBoxTexture
+static var boxes_built := 0   # tests
 static func _nine_box(name: String, k: int) -> StyleBoxTexture:
+	var key := "%s@%d" % [name, k]
+	if _boxes.has(key):
+		return _boxes[key]
 	var t := tex_k(DIR, name, k)
 	if t == null:
 		return null
+	boxes_built += 1
 	var sb := StyleBoxTexture.new()
 	sb.texture = t
 	var m := float(int(NINE.get(name, 12)) * k)
@@ -96,6 +103,7 @@ static func _nine_box(name: String, k: int) -> StyleBoxTexture:
 	sb.texture_margin_bottom = m
 	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	_boxes[key] = sb
 	return sb
 
 ## Draws 9-slice [name] into [rect] of [ci] with dp-sized borders (1x border m -> m dp), from the
@@ -140,6 +148,7 @@ static func unpaint_panel(panel: Control, restore: StyleBox) -> void:
 	panel.queue_redraw()
 
 static func release() -> void:
+	_boxes = {}
 	for p in _tex:
 		if _tex[p] != null:
 			TextureLedger.forget(str(p))

@@ -81,6 +81,7 @@ static func in_flight_bytes(except_kind := "") -> int:
 ## Exit / test teardown: fetch every threaded load still in flight (blocking is fine here).
 static func drain_all() -> int:
 	var n := 0
+	orphans.clear()
 	for p in in_flight.keys():
 		if TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			TexLoader.fetch(p)
@@ -88,17 +89,40 @@ static func drain_all() -> int:
 		in_flight.erase(p)
 	return n
 
-## Review round J T5: this sheet set's threaded loads still in flight are fetched and dropped
-## (a guest node leaving the tree must not leave bytes counted in [in_flight]).
+## Review round J T5 + round K TECH 8: a guest leaving mid-load does NOT block the main thread:
+## its threaded loads still in flight become [orphans], left to finish in the background; each is
+## collected (non-blocking, once its status is no longer in progress) and discarded by
+## [poll_orphans] (main calls it every frame). Their bytes stay in [in_flight] until then (they are
+## really being loaded). Returns how many loads were handed over.
+static var orphans := {}            # path -> true
+static var orphans_discarded := 0   # tests
 func drain() -> int:
 	var n := 0
 	for p in pending.keys():
 		if TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			TexLoader.fetch(p)
-		in_flight.erase(p)
+			orphans[p] = true
+		else:
+			in_flight.erase(p)
 		n += 1
 	pending.clear()
 	deferred.clear()
+	return n
+
+## Round K TECH 8: collects finished orphan loads and throws them away; never waits.
+static func poll_orphans() -> int:
+	if orphans.is_empty():
+		return 0
+	var n := 0
+	for p in orphans.keys():
+		var st := TexLoader.status(p)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			TexLoader.fetch(p)   # done: returns at once; the texture is dropped right here
+		orphans.erase(p)
+		in_flight.erase(p)
+		orphans_discarded += 1
+		n += 1
 	return n
 
 static func shared_bytes() -> int:

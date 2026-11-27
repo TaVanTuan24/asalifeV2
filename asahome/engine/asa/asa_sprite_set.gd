@@ -205,6 +205,17 @@ func poll() -> int:
 func pending_count() -> int:
 	return _pending.size()
 
+## Round K TECH 7: exit: every threaded strip load still in flight is fetched (blocking is fine at
+## exit) and dropped, so no worker load outlives the engine. Returns how many were drained.
+func drain_pending() -> int:
+	var n := 0
+	for path in _pending.keys():
+		if TexLoader.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			TexLoader.fetch(path)
+		_pending.erase(path)
+		n += 1
+	return n
+
 func ensure(c: Dictionary) -> Dictionary:
 	if c.is_empty():
 		return c
