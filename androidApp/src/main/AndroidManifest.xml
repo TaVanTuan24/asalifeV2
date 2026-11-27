@@ -51,6 +51,21 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <service
+            android:name=".wallpaper.AsaWallpaperService"
+            android:directBootAware="true"
+            android:enabled="${asaLiveWallpaperEnabled}"
+            android:exported="true"
+            android:label="@string/asa_wallpaper_title"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:process=":wallpaper">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/wallpaper_asa" />
+        </service>
+        <service
             android:name=".overlay.FloatingAsaService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

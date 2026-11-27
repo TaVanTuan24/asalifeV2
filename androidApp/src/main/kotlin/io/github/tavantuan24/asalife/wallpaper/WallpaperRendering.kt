@@ -1,0 +1,352 @@
+package io.github.tavantuan24.asalife.wallpaper
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.RectF
+import android.opengl.EGL14
+import android.opengl.EGLSurface
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.os.Trace
+import android.util.Log
+import android.view.Surface
+import io.github.tavantuan24.asalife.R
+import io.github.tavantuan24.asalife.live2d.AsaLive2DModel
+import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
+import io.github.tavantuan24.asalife.live2d.Live2DCore
+import io.github.tavantuan24.asalife.live2d.Live2DEglContext
+import io.github.tavantuan24.asalife.live2d.Live2DEglException
+import io.github.tavantuan24.asalife.platform.Live2DModelRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Each engine supplies its own surface. Cubism's process-wide GL resources share one context. */
+internal class WallpaperRendering(
+    private val context: Context,
+    private val models: WallpaperModelStore,
+) {
+    private val thread = HandlerThread("AsaWallpaperGL").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val egl = Live2DEglContext()
+    private val targets = LinkedHashSet<WallpaperTarget>()
+    private val stillBitmap by lazy { BitmapFactory.decodeResource(context.resources, R.drawable.widget_asa_idle) }
+    private val stillPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var interactive = false
+    private var modelId = WallpaperModelStore.BASE_MODEL
+    private var renderer: AsaLive2DRenderer? = null
+    private var loadedId: String? = null
+    private var attemptedId: String? = null
+    private var viewportWidth = 0
+    private var viewportHeight = 0
+    private var motionPaused = true
+    private var nextFrameAt = 0L
+    private var frameQueued = false
+    private var recoveringContext = false
+    @Volatile private var closed = false
+
+    private val frame = Runnable {
+        frameQueued = false
+        nextFrameAt = SystemClock.uptimeMillis() + FRAME_INTERVAL_MS
+        Trace.beginSection("AsaWallpaper.drawFrame")
+        try {
+            renderFrame()
+        } finally {
+            Trace.endSection()
+        }
+        scheduleFrame()
+    }
+
+    fun setInteractive(interactive: Boolean) = update { this.interactive = interactive }
+
+    fun reloadModel() = update { modelId = models.readId() }
+
+    fun setVisible(target: WallpaperTarget, visible: Boolean) = update { target.visible = visible }
+
+    fun resize(target: WallpaperTarget, surface: Surface, width: Int, height: Int) = update {
+        if (target.surface !== surface) {
+            closeWindow(target)
+            target.useStill = false
+        }
+        target.surface = surface
+        target.width = width
+        target.height = height
+        target.stillDrawn = false
+        targets.add(target)
+    }
+
+    fun redraw(target: WallpaperTarget) {
+        runAndWait {
+            // WindowManager finishes the draw transaction as soon as this callback returns.
+            if (interactive && target.hasSurface()) {
+                if (target.useStill) drawStill(target) else presentRedraw(target)
+            }
+            scheduleFrame()
+        }
+    }
+
+    fun detach(target: WallpaperTarget) {
+        // SurfaceHolder owns this Surface. Finish any swap before the callback returns.
+        runAndWait {
+            closeWindow(target)
+            targets.remove(target)
+            target.surface = null
+            target.useStill = false
+            target.stillDrawn = false
+            if (targets.isEmpty()) {
+                releaseGraphics()
+                recoveringContext = false
+            }
+            scheduleFrame()
+        }
+    }
+
+    fun close() {
+        runAndWait {
+            handler.removeCallbacks(frame)
+            releaseGraphics()
+            targets.clear()
+        }
+        closed = true
+        thread.quit()
+    }
+
+    private fun update(change: () -> Unit) {
+        if (closed) return
+        handler.post {
+            change()
+            scheduleFrame()
+        }
+    }
+
+    private fun runAndWait(action: () -> Unit) {
+        if (closed) return
+        val finished = CountDownLatch(1)
+        if (!handler.post {
+                try {
+                    action()
+                } finally {
+                    finished.countDown()
+                }
+            }) return
+        var interrupted = false
+        while (thread.isAlive) {
+            try {
+                if (finished.await(100, TimeUnit.MILLISECONDS)) break
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
+    }
+
+    private fun scheduleFrame() {
+        val hasFrame = interactive && targets.any { it.canDraw() }
+        if (!hasFrame) {
+            handler.removeCallbacks(frame)
+            frameQueued = false
+            motionPaused = true
+            return
+        }
+        if (frameQueued) return
+        frameQueued = handler.postAtTime(frame, maxOf(SystemClock.uptimeMillis(), nextFrameAt))
+    }
+
+    private fun renderFrame() {
+        if (!interactive) return
+        var advanceMotion = true
+        for (target in targets) {
+            if (!target.canDraw()) continue
+            if (target.useStill) {
+                drawStill(target)
+                continue
+            }
+            try {
+                if (drawLive(target, advanceMotion)) {
+                    advanceMotion = false
+                    recoveringContext = false
+                } else {
+                    drawStill(target)
+                }
+            } catch (error: Live2DEglException) {
+                Log.w(TAG, "Unable to render the wallpaper surface", error)
+                if (error.code == EGL14.EGL_CONTEXT_LOST && !recoveringContext) {
+                    recoveringContext = true
+                    releaseGraphics()
+                    return
+                }
+                if (!egl.hasContext()) releaseGraphics()
+                drawStill(target)
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Unable to access the wallpaper surface", error)
+                drawStill(target)
+            }
+        }
+    }
+
+    private fun drawLive(target: WallpaperTarget, advanceMotion: Boolean): Boolean {
+        val window = makeWindowCurrent(target)
+
+        if (attemptedId != modelId) {
+            releaseModel()
+            attemptedId = modelId
+            if (!loadModel(modelId) && modelId != WallpaperModelStore.BASE_MODEL) {
+                loadModel(WallpaperModelStore.BASE_MODEL)
+            }
+        }
+        var current = renderer ?: return false
+        if (!drawModel(current, target, advanceMotion)) {
+            val wasBase = loadedId == WallpaperModelStore.BASE_MODEL
+            releaseModel()
+            if (wasBase || !loadModel(WallpaperModelStore.BASE_MODEL)) return false
+            current = checkNotNull(renderer)
+            if (!drawModel(current, target, advanceMotion)) {
+                releaseModel()
+                return false
+            }
+        }
+        egl.swap(window)
+        return true
+    }
+
+    private fun makeWindowCurrent(target: WallpaperTarget): EGLSurface {
+        if (!egl.hasContext()) egl.start()
+        val window = target.window ?: egl.createWindow(checkNotNull(target.surface))
+            .also { target.window = it }
+        egl.makeCurrent(window)
+        return window
+    }
+
+    private fun presentRedraw(target: WallpaperTarget) {
+        try {
+            val window = makeWindowCurrent(target)
+            val current = renderer
+            // Keep asset loading off the system callback. The next visible frame draws Asa.
+            if (current == null || !drawModel(current, target, advanceMotion = false)) {
+                AsaLive2DModel.clearWallpaperBackground()
+            }
+            egl.swap(window)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to redraw the wallpaper surface", error)
+            if (!egl.hasContext() || error is Live2DEglException && error.code == EGL14.EGL_CONTEXT_LOST) {
+                releaseGraphics()
+            }
+        }
+    }
+
+    private fun drawModel(model: AsaLive2DRenderer, target: WallpaperTarget, advanceMotion: Boolean): Boolean {
+        if (viewportWidth != target.width || viewportHeight != target.height) {
+            model.onSurfaceChanged(target.width, target.height)
+            viewportWidth = target.width
+            viewportHeight = target.height
+        }
+        if (motionPaused) {
+            model.resetFrameClock()
+            motionPaused = false
+        }
+        model.drawFrame(advanceMotion)
+        return !model.isFailed()
+    }
+
+    private fun loadModel(id: String): Boolean {
+        if (!Live2DCore.tryStart(context.assets)) return false
+        val model = AsaLive2DRenderer(
+            context = context,
+            assets = context.assets,
+            modelJsonPath = Live2DModelRegistry.modelJsonFor(id),
+            wallpaper = true,
+            onFailed = {},
+        )
+        renderer = model
+        loadedId = id
+        model.onSurfaceCreated()
+        if (!model.isFailed()) return true
+        releaseModel()
+        return false
+    }
+
+    private fun drawStill(target: WallpaperTarget) {
+        closeWindow(target)
+        // Canvas owns this buffer queue for the rest of this surface's lifetime.
+        target.useStill = true
+        target.stillDrawn = true
+        val surface = target.surface ?: return
+        try {
+            val canvas = surface.lockCanvas(null)
+            try {
+                canvas.drawColor(AsaLive2DModel.WALLPAPER_BACKGROUND_COLOR)
+                stillBitmap?.let { bitmap ->
+                    val scale = minOf(canvas.width * 0.70f / bitmap.width, canvas.height * 0.58f / bitmap.height)
+                    val halfWidth = bitmap.width * scale / 2f
+                    val halfHeight = bitmap.height * scale / 2f
+                    val x = canvas.width * 0.5f
+                    val y = canvas.height * 0.68f
+                    canvas.drawBitmap(bitmap, null, RectF(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight), stillPaint)
+                }
+            } finally {
+                surface.unlockCanvasAndPost(canvas)
+            }
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to draw the still wallpaper", error)
+        }
+    }
+
+    private fun closeWindow(target: WallpaperTarget) {
+        target.window?.let(egl::destroySurface)
+        target.window = null
+    }
+
+    private fun releaseGraphics() {
+        if (renderer != null && egl.hasContext()) {
+            var scratch: EGLSurface? = null
+            try {
+                scratch = egl.createPbuffer()
+                egl.makeCurrent(scratch)
+            } catch (error: Live2DEglException) {
+                Log.w(TAG, "Wallpaper EGL context was already lost", error)
+            } finally {
+                releaseModel()
+                scratch?.let(egl::destroySurface)
+            }
+        }
+        targets.forEach(::closeWindow)
+        egl.release()
+        attemptedId = null
+        motionPaused = true
+    }
+
+    private fun releaseModel() {
+        val model = renderer ?: return
+        renderer = null
+        loadedId = null
+        viewportWidth = 0
+        viewportHeight = 0
+        model.beginShutdown()
+        try {
+            model.release()
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to release the wallpaper model", error)
+        }
+    }
+
+    private companion object {
+        const val TAG = "AsaWallpaper"
+        const val FRAME_INTERVAL_MS = 34L
+    }
+}
+
+/** Engine state is read and changed only on the render thread. */
+internal class WallpaperTarget {
+    var surface: Surface? = null
+    var window: EGLSurface? = null
+    var width = 0
+    var height = 0
+    var visible = false
+    var useStill = false
+    var stillDrawn = false
+
+    fun hasSurface(): Boolean = width > 0 && height > 0 && surface?.isValid == true
+
+    fun canDraw(): Boolean = visible && !stillDrawn && hasSurface()
+}

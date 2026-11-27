@@ -66,6 +66,7 @@ class AsaLive2DRenderer(
     context: Context,
     private val assets: AssetManager,
     private val modelJsonPath: String,
+    private val wallpaper: Boolean = false,
     onFailed: (Throwable) -> Unit,
 ) : Live2DRenderer {
     private val clock = Live2DFrameClock { System.nanoTime() }
@@ -126,7 +127,7 @@ class AsaLive2DRenderer(
             // Own the process-wide GL singletons before this context compiles
             // shaders. A stage that is already shutting down must not delete them.
             glSession = Live2DGlSessions.open()
-            val current = model ?: AsaLive2DModel(assets, modelJsonPath, textureSampleSize).also { model = it }
+            val current = model ?: AsaLive2DModel(assets, modelJsonPath, textureSampleSize, wallpaper).also { model = it }
             current.onSurfaceCreated()
         }
     }
@@ -135,11 +136,17 @@ class AsaLive2DRenderer(
         guard { model?.onSurfaceChanged(width, height) }
     }
 
-    override fun onDrawFrame() {
+    override fun onDrawFrame() = drawFrame(advanceMotion = true)
+
+    internal fun resetFrameClock() {
+        clock.deltaSeconds(advance = false)
+    }
+
+    internal fun drawFrame(advanceMotion: Boolean) {
         val current = model ?: return
         guard {
-            current.setDeltaSeconds(clock.deltaSeconds(advance = true))
-            current.onDrawFrame()
+            if (advanceMotion) current.setDeltaSeconds(clock.deltaSeconds(advance = true))
+            current.onDrawFrame(advanceMotion)
         }
     }
 
