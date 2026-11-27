@@ -171,4 +171,42 @@ class AsaHomeReviewRoundMTest {
         val fresh = AsaHomeLifeRoundM.arcOrder(1, 0, setOf(arcs[0].id, arcs[1].id))
         assertTrue(fresh.take(arcs.size - 2).none { it.id == arcs[0].id || it.id == arcs[1].id }, "never-told arcs come first")
     }
+
+    /**
+     * Review round M wrap-up (r13 previews): one player per habit (evening, morning, midday, late)
+     * opens once a day from 5 March 2027 until the month's project is done; the done snapshot and a
+     * mid-way one go to ASAHOME_DUMP_LIFE_R13 for tests/capture_r13.gd ("project finishing for
+     * various players").
+     */
+    @Test
+    fun r13_everyHabit_finishesTheProject_dumpForPreviews() = runBlocking<Unit> {
+        val out = kotlinx.serialization.json.buildJsonObject {
+            for ((name, h) in listOf("evening" to 19, "morning" to 9, "midday" to 13, "late" to 23)) {
+                val l = life()
+                paid.clear()
+                val d0 = LocalDate(2027, 3, 5)
+                var days = 0
+                var mid: kotlinx.serialization.json.JsonObject? = null
+                var done: kotlinx.serialization.json.JsonObject? = null
+                for (i in 0 until 40) {
+                    fixture.epochMillis = at(d0.plus(DatePeriod(days = i)), h, 5)
+                    l.arrive("u", emptySet()); l.care("u", "tea")
+                    val live = project(l)["liveSlot"]?.jsonPrimitive?.content?.toIntOrNull()
+                    if (live != null) l.localSet("u", "project", "work", live.toString())
+                    days = i + 1
+                    val p = project(l)
+                    if (mid == null && p["points"]!!.jsonPrimitive.int >= 36) mid = p
+                    if (p["done"]!!.jsonPrimitive.content == "true") { done = p; break }
+                }
+                assertTrue(done != null && days <= 28, "$name player ($h:05) finishes within the month: $days days")
+                put(name, kotlinx.serialization.json.buildJsonObject {
+                    put("hour", kotlinx.serialization.json.JsonPrimitive(h))
+                    put("days", kotlinx.serialization.json.JsonPrimitive(days))
+                    put("mid", mid ?: kotlinx.serialization.json.JsonObject(emptyMap()))
+                    put("done", done!!)
+                })
+            }
+        }
+        System.getenv("ASAHOME_DUMP_LIFE_R13")?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path).writeText(out.toString()) }
+    }
 }
