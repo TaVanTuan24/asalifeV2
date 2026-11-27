@@ -287,7 +287,7 @@ func _world_play(t, main) -> void:
 	t.check(rf.play_prop.paw() > 0.9 and rf.play_prop.offset().y < -4.0, "play: the cat paws at the ribbon (%.2f)" % rf.play_prop.paw())
 	var pets0: int = g.pets
 	t.check(rf.play.tap(), "play: the tap on the beat is good")
-	t.check(g.pets == pets0 + 1, "play: the guest reacts (pet strip) on a good tap")
+	t.check(g.pets == pets0, "play (round L P3 12): no pet on the tap itself, it waits for Kotlin's accept")
 	for i in 10:
 		rf.play.tick(0.1)
 	t.check(not rf.play_up() and not g.playing and rf.play_prop == null, "play: over -> the prop goes, the guest settles")
@@ -359,7 +359,7 @@ func _treats6(fed_cat := false) -> Array:
 		var e := {"kind": k, "name": "" if k == "puppy" else k.capitalize(), "visits": 11 if k == "cat" else 0, "playGreats": 0, "momentAt": [3, 10, 25],
 			"momentList": [{"step": 1, "at": 3, "got": k == "cat", "date": "2026-11-20", "line": "a"}, {"step": 2, "at": 10, "got": k == "cat", "line": "b"}, {"step": 3, "at": 25, "got": false, "line": "c"}],
 			"souvenirs": [], "options": [{"id": "fish", "name": "cá khô", "nameEn": "dried fish"}, {"id": "carrot", "name": "cà rốt", "nameEn": "carrot"}],
-			"sniff": 1, "fedToday": fed_cat and k == "cat", "playLevel": 0}
+			"sniff": 1, "clue": "Hôm nay bé cứ đào đào sàn nhà.", "clue2": "Gợi ý nè: bé thích món giòn, dài dài.", "fedToday": fed_cat and k == "cat", "playLevel": 0}
 		if k == "puppy":
 			e.erase("name")
 		out.append(e)
@@ -396,7 +396,11 @@ func _bar_album(t, main) -> void:
 	for b in rf.guest_bar.get_node("Treats").get_children():
 		names.append((b as Button).text)
 	t.check(names.size() == 2 and names[0] == "Cá khô" and names[1] == "Cà rốt", "U3: chip labels in sentence case (%s)" % [names])
-	# G4: the guest sniffs toward the favourite's floor prop
+	# G4: the guest sniffs toward the favourite's floor prop (round L P2 5: only with the second hint)
+	t.check(rf.sniff_target == -1, "round L P2 5: the first clue does not lean toward the answer")
+	var cl0: Array = rf.clues_said.duplicate()
+	rf.give_clue2(str(g.kind))
+	t.check(rf.clue2_said >= 1 and (rf.clues_said.size() == cl0.size() + 1) and (cl0.is_empty() or str(rf.clues_said.back()[1]) != str(cl0.back()[1])), "round L P2 5: the second hint is its own text")
 	t.check(rf.option_props.size() == 2 and rf.sniff_target == 1 and g.leans > 0, "G4: the offered treats lie on the floor and the guest sniffs toward one (%d)" % rf.sniff_target)
 	var lp: Vector2 = g.lean_to
 	t.check(lp.is_equal_approx((rf.option_props[1] as Node2D).position), "G4: toward the favourite's prop")

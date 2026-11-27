@@ -19,7 +19,8 @@ const KINDS := ["home", "bag", "box", "brush", "book", "gift", "star", "jar", "h
 	"leaf", "flower", "pebble", "feather", "photo", "cone", "clover", "album", "lock",
 	"gear", "chevron_down", "chevron_up", "camera", "tea", "pot", "teddy", "cushion",   # review r3
 	"fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "ornament", "tree", "moon", "lantern",   # round G
-	"shrimp", "chicken"]   # round K: the cat's plausible treats
+	"shrimp", "chicken",   # round K: the cat's plausible treats
+	"lettuce", "berry"]    # round L P3 9: the rabbit's greens / fruit, the bird's berries
 
 var kind := "home"
 var glow := 0.0        # 0..1, pulsing halo when something is waiting (gift box)
@@ -205,6 +206,19 @@ func _draw() -> void:
 				draw_line(Vector2(20, 21) + d * 7.2, Vector2(20, 21) + d * 13.8, PAINT_OUT.lightened(0.15), 1.0, true)
 			_poly_p([Vector2(29, 14), Vector2(35, 9), Vector2(34, 16)], sh.darkened(0.1), 1.6)
 			draw_circle(Vector2(29.5, 18.5), 1.5, PAINT_OUT)
+		"lettuce":   # round L P3 9: placeholder in the painted icons' style until painted
+			var lg := Color(0.58, 0.82, 0.44)
+			for c in [Vector2(13, 22), Vector2(27, 22), Vector2(20, 17)]:
+				draw_circle(c, 8.4, PAINT_OUT)
+				draw_circle(c, 7.0, lg)
+				lg = lg.lightened(0.12)
+			draw_line(Vector2(20, 30), Vector2(20, 14), Color(0.9, 0.97, 0.8), 1.6, true)
+		"berry":
+			for c in [Vector2(14, 24), Vector2(26, 24), Vector2(20, 15)]:
+				draw_circle(c, 7.4, PAINT_OUT)
+				draw_circle(c, 6.0, Color(0.84, 0.24, 0.42))
+				draw_circle(c + Vector2(-2, -2), 1.6, Color(1, 0.82, 0.88))
+			_poly_p([Vector2(16, 9), Vector2(20, 6), Vector2(24, 9), Vector2(20, 10)], Color(0.38, 0.64, 0.34), 1.4)
 		"chicken":
 			var ck := Color(0.98, 0.86, 0.66)
 			_poly_p([Vector2(8, 26), Vector2(11, 15), Vector2(22, 10), Vector2(32, 15), Vector2(30, 27), Vector2(17, 31)], ck, 2.0)

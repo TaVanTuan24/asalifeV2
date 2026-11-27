@@ -59,5 +59,98 @@ object AsaHomeLifeRoundL {
             ArcChapter("Ba quả trứng", "Three eggs", "Asa kiễng chân nhìn: một cái tổ tròn với ba quả trứng xanh nhạt. Asa dặn cả nhà đi nhẹ chân.", "On tiptoe Asa sees a round nest with three pale blue eggs. She asks everyone to walk softly."),
         )),
     )
+
+    // ---------------------------------------------------------------- P2 5 riddles / P3 9 menus
+    /** P3 9: plausible treats for a rabbit (greens, fruit) and a small bird (berries, not acorns). */
+    val TREATS_MORE = listOf(
+        AsaHomeLifeRoundH.Treat("lettuce", "rau xà lách", "lettuce"),
+        AsaHomeLifeRoundH.Treat("berry", "quả mọng", "berries"),
+    )
+    /**
+     * P2 5: three DIFFERENT texts per favourite, none naming it and none pointing at furniture the
+     * room may not have (only the guest itself, the floor and the offered treats on it):
+     * [CLUE] = the first clue (what the guest does, said as it sniffs), [CLUE2] = the second, softer
+     * one (about the food; said after a wrong treat or a while without one, when the guest finally
+     * leans toward its favourite). The album's hint is [HINT] (no clue at all, only "watch it").
+     */
+    val CLUE = mapOf(
+        "fish" to "Hôm nay %s cứ liếm chân rồi khịt khịt, như ngửi thấy mùi biển.",
+        "shrimp" to "Hôm nay %s cứ vờn đuôi mình, như đang bắt thứ gì cong cong nhỏ xíu.",
+        "chicken" to "Hôm nay %s cứ ngẩng mũi lên khịt khịt, như ngửi thấy mùi nồi luộc.",
+        "carrot" to "Hôm nay %s cứ đào đào sàn nhà, như tìm thứ gì mọc dưới đất.",
+        "lettuce" to "Hôm nay %s cứ nhai nhai khoảng không, như đang gặm thứ gì xanh mát.",
+        "berry" to "Hôm nay %s cứ mổ nhẹ vào không khí, như đang hái thứ gì trên bụi cây.",
+        "millet" to "Hôm nay %s mổ mổ những vụn nhỏ trên sàn, nghiêng đầu tìm thêm.",
+        "bone" to "Hôm nay %s cứ gặm gặm không khí, như muốn cắn thứ gì giòn giòn.",
+        "seed" to "Hôm nay %s cứ ngước mặt lên, quay theo vệt nắng trên sàn.",
+        "acorn" to "Hôm nay %s cứ đào một cái hố nhỏ, như đang giấu đồ dự trữ.",
+    )
+    val CLUE_EN = mapOf(
+        "fish" to "Today %s keeps licking a paw and sniffing, as if the sea were near.",
+        "shrimp" to "Today %s keeps chasing its tail, as if catching something small and curled.",
+        "chicken" to "Today %s keeps lifting its nose and sniffing, as if something simmers in a pot.",
+        "carrot" to "Today %s keeps digging at the floor, as if something grows underneath.",
+        "lettuce" to "Today %s keeps munching at nothing, as if nibbling something green and cool.",
+        "berry" to "Today %s keeps pecking at the air, as if picking from a bush.",
+        "millet" to "Today %s pecks at tiny crumbs on the floor, head tilted for more.",
+        "bone" to "Today %s keeps gnawing at the air, wanting something crunchy.",
+        "seed" to "Today %s keeps lifting its face, turning with the patch of sun on the floor.",
+        "acorn" to "Today %s keeps digging a little hole, as if hiding a stash.",
+    )
+    val CLUE2 = mapOf(
+        "fish" to "Gợi ý nè: %s mê món từng bơi dưới nước.",
+        "shrimp" to "Gợi ý nè: %s thích món nhỏ, cong cong, màu hồng cam.",
+        "chicken" to "Gợi ý nè: %s mê món mềm, nhạt màu, không nêm gì cả.",
+        "carrot" to "Gợi ý nè: %s thích món giòn, dài dài, có chùm lá trên đầu.",
+        "lettuce" to "Gợi ý nè: %s thích món lá, giòn và mát, nhiều nước.",
+        "berry" to "Gợi ý nè: %s thích quả bé tròn, ngọt, mọng nước.",
+        "millet" to "Gợi ý nè: %s thích thứ nhỏ li ti, vàng vàng, rắc một nắm là đủ.",
+        "bone" to "Gợi ý nè: %s mê món cứng, gặm lâu thật lâu.",
+        "seed" to "Gợi ý nè: %s thích bóc vỏ, càng nhiều vỏ càng vui.",
+        "acorn" to "Gợi ý nè: %s thích thứ tròn tròn có cái mũ nhỏ.",
+    )
+    val CLUE2_EN = mapOf(
+        "fish" to "A hint: %s loves something that used to swim.",
+        "shrimp" to "A hint: %s likes something small, curled and pinkish orange.",
+        "chicken" to "A hint: %s loves something soft and pale, with no seasoning at all.",
+        "carrot" to "A hint: %s likes something crunchy and long, with leaves on top.",
+        "lettuce" to "A hint: %s likes leaves, crisp and cool and juicy.",
+        "berry" to "A hint: %s likes small round fruit, sweet and juicy.",
+        "millet" to "A hint: %s likes tiny golden grains, a handful is plenty.",
+        "bone" to "A hint: %s loves something hard to chew on for a long time.",
+        "seed" to "A hint: %s loves cracking shells, the more the merrier.",
+        "acorn" to "A hint: %s likes something round with a little cap.",
+    )
+    const val HINT = "Tuần này %s có món khoái mới. Lần ghé tới, để ý xem %s làm gì nhé."
+    const val HINT_EN = "This week %s has a new favourite. Next visit, watch what %s does."
+
+    // ---------------------------------------------------------------- P2 6 / P2 7 / P3 10 / P3 11
+    /** P2 6: the level payoff's line when its keepsake is already on the shelf (from another guest). */
+    val PAYOFF_AGAIN = listOf(
+        "%s chơi vui quá! Quả bóng len thì Asa có rồi, nên Asa ghi lại ngày hôm nay vào sổ nè." to "%s had so much fun! Asa already has the yarn ball, so she writes today down in her notebook.",
+        "%s cũng nhớ trò mới rồi! Chuông thì treo sẵn, Asa lắc nhẹ một cái để mừng." to "%s remembers the new trick too! The bell is already up, so Asa rings it once to cheer.",
+        "%s với Asa cũng là bạn thân rồi, Asa vẽ thêm một ngôi sao lên huy hiệu." to "%s and Asa are best friends too, Asa draws one more star on the badge.",
+    )
+    /** P3 10: the second time a project comes round its finish gives its own variant keepsake. */
+    val PROJECT_VARIANTS = mapOf(
+        "window_garden" to AsaHomeLifeContent.Keepsake("proj_window_garden_2", "Chậu hoa thứ hai, màu vàng nắng", "Second flower pot, sunny yellow", "Làm vườn nhỏ cùng Asa lần nữa", "Asa's window garden, again"),
+        "scarf" to AsaHomeLifeContent.Keepsake("proj_scarf_2", "Khăn len thứ hai, màu bạc hà", "Second scarf, mint green", "Đan thêm một chiếc khăn cùng Asa", "Another of Asa's scarves"),
+        "song" to AsaHomeLifeContent.Keepsake("proj_song_2", "Bản nhạc thứ hai, có lời", "Second song, with words", "Viết thêm một bài hát cùng Asa", "Another of Asa's songs"),
+        "cranes" to AsaHomeLifeContent.Keepsake("proj_cranes_2", "Dây hạc giấy thứ hai, bảy màu", "Second crane string, rainbow", "Gấp thêm một dây hạc cùng Asa", "Asa's cranes, again"),
+    )
+    val KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = PROJECT_VARIANTS.values.toList()
+    /** P2 7: the next tea reward's name (the album shows "x/5 → ..."). */
+    fun teaRewardName(at: Int, english: Boolean): String = AsaHomeLifeRoundJ.SKILL_KEEPSAKES.getOrNull(if (at == AsaHomeLifeRoundJ.TEA_CARD_AT) 0 else 1)
+        ?.let { if (english) it.nameEn else it.name }.orEmpty()
+    /** P3 11: one English name per Vietnamese stamp name (same variant index). */
+    val STAMP_NAMES_EN = mapOf(
+        "kinds" to listOf("Busy house stamp", "Friends from afar stamp"),
+        "visits" to listOf("Open door stamp", "Regular guest stamp"),
+        "fav" to listOf("Favourite treat stamp", "Clever hands stamp"),
+        "tea_perfect" to listOf("Perfect tea stamp", "Jasmine scent stamp"),
+        "read_days" to listOf("Reading nook stamp", "Little page stamp"),
+        "decorate" to listOf("Pretty room stamp", "Arranged with care stamp"),
+        "photo_guests" to listOf("Little moment stamp", "First photo stamp"),
+    )
     fun arc(id: String): Arc? = ARCS.firstOrNull { it.id == id }
 }

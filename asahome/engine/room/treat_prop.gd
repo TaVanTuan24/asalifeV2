@@ -5,10 +5,10 @@
 class_name TreatProp
 extends Node2D
 
-const KINDS := ["fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "shrimp", "chicken"]
+const KINDS := ["fish", "carrot", "millet", "bone", "seed", "acorn", "ball", "shrimp", "chicken", "lettuce", "berry"]
 ## Round K addendum 3: the species menus (mirror of Kotlin AsaHomeLifeRoundH.MENU; every kind must
 ## round-trip through make(), test_r11 + AsaHomeTreatKindsParityTest keep the two in step).
-const SPECIES_MENU := {"cat": ["fish", "shrimp", "chicken"], "rabbit": ["carrot", "seed", "millet"], "bird": ["millet", "seed", "acorn"], "puppy": ["bone", "carrot", "fish"], "hamster": ["seed", "carrot", "acorn"], "squirrel": ["acorn", "seed", "carrot"]}
+const SPECIES_MENU := {"cat": ["fish", "shrimp", "chicken"], "rabbit": ["carrot", "lettuce", "berry"], "bird": ["millet", "seed", "berry"], "puppy": ["bone", "carrot", "fish"], "hamster": ["seed", "carrot", "acorn"], "squirrel": ["acorn", "seed", "carrot"]}
 var kind := "fish"
 var size_px := 22.0
 var shadow := true
@@ -16,11 +16,11 @@ var shadow := true
 ## Round I art (approved): painted floor props (48x48, anchor [24,42] = the floor point), each
 ## with its own soft shadow layer drawn first. Drawn at ~0.7 so they sit beside the guest's feet.
 const SPRITE_DIR := "res://assets/guest_props/"
-const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn", "shrimp": "shrimp", "chicken": "chicken"}
+const SPRITE_FILE := {"fish": "fish", "carrot": "carrot", "millet": "millet", "bone": "bone", "ball": "ball", "seed": "sunflower_seeds", "acorn": "acorn", "shrimp": "shrimp", "chicken": "chicken", "lettuce": "lettuce", "berry": "berry"}   # round L: lettuce / berry are code-drawn until painted
 ## A kind with no painted file falls back to its code-drawn _draw branch (shrimp / chicken did until
 ## guest_props v4, addendum 4). The art drops in under these names unchanged
 ## (then drop the kind from ART_PENDING; test_r9 checks both lists).
-const ART_PENDING := []   # round K addendum 4: shrimp + chicken painted (guest_props v4)
+const ART_PENDING := ["lettuce", "berry"]   # round L P3 9: code-drawn until painted (shrimp + chicken painted in round K add. 4)
 const SPRITE_ANCHOR := Vector2(24, 42)
 const SPRITE_SCALE := 0.7
 static var _sprites := {}    # kind -> [tex, shadow] (or [] when missing)
@@ -146,6 +146,16 @@ func _draw() -> void:
 			_soft(Vector2(0, -s * 0.12), Vector2(s * 0.22, s * 0.26), Color(0.74, 0.5, 0.28))
 			_soft(Vector2(0, -s * 0.36), Vector2(s * 0.26, s * 0.12), Color(0.5, 0.36, 0.24))
 			draw_line(Vector2(0, -s * 0.46), Vector2(s * 0.05, -s * 0.58), Color(0.42, 0.3, 0.2), maxf(1.0, s * 0.06))
+		"lettuce":   # round L P3 9 (code placeholder until painted)
+			for i in 3:
+				var a := -0.5 + i * 0.5
+				_soft(Vector2(s * a * 0.4, -s * (0.22 + (1 - absf(a)) * 0.08)), Vector2(s * 0.2, s * 0.17), Color(0.56, 0.8, 0.42).lightened(0.1 * i))
+			draw_line(Vector2(0, -s * 0.06), Vector2(0, -s * 0.34), Color(0.86, 0.95, 0.74), maxf(1.0, s * 0.04))
+		"berry":   # round L P3 9 (code placeholder until painted)
+			for c in [Vector2(-0.16, -0.16), Vector2(0.14, -0.18), Vector2(-0.01, -0.34)]:
+				_soft(Vector2(s * c.x, s * c.y), Vector2(s * 0.13, s * 0.13), Color(0.82, 0.22, 0.4))
+				_ellipse(Vector2(s * (c.x - 0.04), s * (c.y - 0.04)), Vector2(s * 0.03, s * 0.03), Color(1, 0.8, 0.85))
+			_soft(Vector2(0, -s * 0.46), Vector2(s * 0.1, s * 0.05), Color(0.36, 0.62, 0.32))
 		"ball":
 			_soft(Vector2(0, -s * 0.24), Vector2(s * 0.3, s * 0.3), Color(0.98, 0.5, 0.56))
 			draw_arc(Vector2(0, -s * 0.24), s * 0.3, -0.6, 0.6, 10, Color(1, 0.95, 0.7), maxf(1.0, s * 0.07))

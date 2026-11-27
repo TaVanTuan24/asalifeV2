@@ -153,4 +153,97 @@ class AsaHomeReviewRoundLTest {
         l.arrive("u", setOf("cat"))
         assertEquals(before, shown(), "title (elapsed time) and text stay as they were at unlock")
     }
+
+    // ---------------------------------------------------------------- P2 5 riddles + P3 9 menus
+    @Test
+    fun p2_5_clue_clue2_hint_areDistinct_neverNameTheAnswer_neverPointAtFurniture() {
+        val furniture = listOf("kệ", "bếp", "ghế", "chậu", "thảm", "hộp", "cửa sổ", "bàn", "sofa", "giường",
+            "shelf", "stove", "chair", "pot plant", "rug", "box", "window", "table", "bed", "jar", "bowl")
+        val weeks = (1..12).map { "2026-W${it.toString().padStart(2, '0')}" }
+        for ((kind, menu) in AsaHomeLifeRoundH.MENU) for (w in weeks) {
+            val fav = AsaHomeLifeRoundH.favorite(kind, w)!!
+            val t = AsaHomeLifeRoundH.treat(fav)!!
+            val texts = listOf(AsaHomeLifeRoundH.riddle(kind, w), AsaHomeLifeRoundH.clue2(kind, w), AsaHomeLifeRoundH.hint(kind, w))
+            val textsEn = listOf(AsaHomeLifeRoundH.riddleEn(kind, w), AsaHomeLifeRoundH.clue2En(kind, w), AsaHomeLifeRoundH.hintEn(kind, w))
+            assertTrue(texts.all { it.isNotEmpty() } && textsEn.all { it.isNotEmpty() }, "$kind/$fav: all three texts")
+            assertEquals(3, texts.toSet().size, "$kind/$fav: clue, clue2 and hint are distinct")
+            assertEquals(3, textsEn.toSet().size, "$kind/$fav: ... in English too")
+            for (x in texts) assertFalse(x.lowercase().contains(t.name.lowercase()), "$kind/$fav: '$x' names the answer")
+            for (x in textsEn) {
+                val words = t.nameEn.lowercase().split(" ").filter { it.length > 3 }
+                assertTrue(words.none { x.lowercase().contains(it) }, "$kind/$fav: '$x' names the answer (${t.nameEn})")
+            }
+            for (x in texts + textsEn) assertTrue(furniture.none { x.lowercase().contains(it) }, "$kind/$fav: '$x' points at furniture the room may not have")
+            assertTrue(fav in menu)
+        }
+        // the old chicken line gave the answer away in English
+        assertFalse(AsaHomeLifeRoundL.CLUE_EN.getValue("chicken").contains("chicken"))
+    }
+
+    @Test
+    fun p3_9_rabbitAndBird_menusAreSpeciesPlausible() {
+        assertEquals(listOf("carrot", "lettuce", "berry"), AsaHomeLifeRoundH.MENU["rabbit"])
+        assertEquals(listOf("millet", "seed", "berry"), AsaHomeLifeRoundH.MENU["bird"])
+        assertTrue(AsaHomeLifeRoundH.MENU.values.flatten().all { AsaHomeLifeRoundH.treat(it) != null }, "every menu item has a name")
+        assertTrue(AsaHomeLifeRoundH.MENU.keys.all { it in AsaHomeLifeRoundH.GUEST_WORD })
+    }
+
+    private fun findKey(e: kotlinx.serialization.json.JsonElement, k: String): kotlinx.serialization.json.JsonObject? = when (e) {
+        is kotlinx.serialization.json.JsonObject -> (e[k] as? kotlinx.serialization.json.JsonObject) ?: e.values.firstNotNullOfOrNull { findKey(it, k) }
+        is kotlinx.serialization.json.JsonArray -> e.firstNotNullOfOrNull { findKey(it, k) }
+        else -> null
+    }
+
+    // ---------------------------------------------------------------- P2 6: a payoff that grants nothing new says so
+    @Test
+    fun p2_6_secondSpecies_levelPayoff_hasItsOwnLine() = runBlocking<Unit> {
+        val l = life()
+        fixture.epochMillis = at(LocalDate(2026, 12, 2), 9)
+        l.localSet("u", "guests", "cat", "")
+        val r1 = l.localSet("u", "guestPlay", "cat", "great|1|1")
+        assertTrue(r1.line!!.contains("giữ lại quả bóng len"), r1.line.toString())
+        l.localSet("u", "guests", "rabbit", "")
+        val r2 = l.localSet("u", "guestPlay", "rabbit", "great|1|1")
+        assertTrue(r2.line!!.contains("Asa có rồi") && !r2.line!!.contains("giữ lại quả bóng len"), "no claim of a new keepsake: ${r2.line}")
+        assertEquals(AsaHomeLifeRoundK.LEVEL_PAYOFFS.size, AsaHomeLifeRoundL.PAYOFF_AGAIN.size)
+    }
+
+    // ---------------------------------------------------------------- P2 7: cook progress + the next tea reward
+    @Test
+    fun p2_7_cookStreak_isProgressTowardTheNextDish_noAliveReset_teaNextNamed() = runBlocking<Unit> {
+        val l = life()
+        for (d in listOf(0, 2, 7, 20)) { fixture.epochMillis = at(LocalDate(2026, 12, 1 + d), 12); l.care("u", "cook", quality = "perfect") }
+        fixture.epochMillis = at(LocalDate(2026, 12, 30), 12)   // 9 days after the last cook
+        val sk = findKey(l.snapshot("u"), "skills")!!
+        assertEquals(4, sk["cookRun"]!!.jsonPrimitive.int)
+        assertEquals(1, sk["cookStreak"]!!.jsonPrimitive.int, "4 % 3 = 1 toward the next dish, not reset by the gap")
+        assertEquals(AsaHomeLifeRoundJ.COOK_STREAK_STEP, sk["cookStep"]!!.jsonPrimitive.int)
+        assertEquals(AsaHomeLifeRoundJ.SKILL_KEEPSAKES[0].name, sk["teaNextName"]!!.jsonPrimitive.content)
+    }
+
+    // ---------------------------------------------------------------- P3 10: a repeated project's own reward
+    @Test
+    fun p3_10_aRepeatedProject_givesItsVariantKeepsake() = runBlocking<Unit> {
+        val mo = "2026-12"
+        val pj = AsaHomeLifeRoundJ.projectFor(mo)
+        val variant = AsaHomeLifeRoundL.PROJECT_VARIANTS[pj.id]!!
+        val l = seeded(LifeState(keepsakes = mapOf(pj.keepsake.id to "2025-12-20"), projectPoints = mapOf(mo to AsaHomeLifeRoundJ.STAGE_AT.last() - 1)))
+        fixture.epochMillis = at(LocalDate(2026, 12, 15), 10)
+        l.care("u", "tea", quality = "good")
+        val p = l.snapshot("u")["project"]!!.jsonObject
+        assertEquals(true, p["done"]!!.jsonPrimitive.content.toBoolean(), "the project finished")
+        assertEquals(variant.id, p["keepsake"]!!.jsonPrimitive.content, "the repeat gives ${variant.id}, not the one already on the shelf")
+        assertTrue(AsaHomeLifeContent.KEEPSAKES.any { it.id == variant.id })
+    }
+
+    // ---------------------------------------------------------------- P3 11: one EN stamp name per VI name
+    @Test
+    fun p3_11_stampNames_mapOneToOne() {
+        val metrics = listOf("kinds", "visits", "fav", "tea_perfect", "read_days", "decorate", "photo_guests")
+        val pairs = metrics.flatMap { m -> (1..52).map { w -> "2026-W${w.toString().padStart(2, '0')}" }.map { w -> AsaHomeLifeRoundJ.stampName(m, w) to AsaHomeLifeRoundJ.stampNameEn(m, w) } }.toSet()
+        val byEn = pairs.groupBy({ it.second }, { it.first }).mapValues { it.value.toSet() }
+        val byVi = pairs.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+        assertTrue(byEn.values.all { it.size == 1 }, "each English name has one Vietnamese name: $byEn")
+        assertTrue(byVi.values.all { it.size == 1 }, "and the other way round: $byVi")
+    }
 }

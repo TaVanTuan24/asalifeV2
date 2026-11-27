@@ -956,8 +956,11 @@ class AsaHomeLife(
                 if (tier == "great" && payKey !in s.playPayoffs) {
                     AsaHomeLifeRoundK.LEVEL_PAYOFFS.getOrNull(lvl)?.let { po ->
                         s = s.copy(playPayoffs = s.playPayoffs + payKey)
+                        // round L P2 6: the yarn ball / bell / badge is one shelf item: a second species
+                        // gets its own line instead of "Asa keeps ..." with nothing new
+                        val had = s.keepsakes.containsKey(po.keepsake.id)
                         s = withKeepsake(s, po.keepsake.id)
-                        payLine = po.line.replace("%s", gw)
+                        payLine = (if (had) AsaHomeLifeRoundL.PAYOFF_AGAIN[lvl].first else po.line).replace("%s", gw)
                     }
                 }
                 // the streak: every round of a visit good or great (rewards only, once a day per species)
@@ -1148,7 +1151,10 @@ class AsaHomeLife(
         if (st1 == st0) return s to "point"
         if (st1 >= AsaHomeLifeRoundJ.STAGE_AT.size) {
             s = s.copy(projectDone = s.projectDone + (mo to d))
-            s = withKeepsake(s, AsaHomeLifeRoundJ.projectFor(mo).keepsake.id)
+            // round L P3 10: a project that comes round again gives its own variant keepsake
+            val pj = AsaHomeLifeRoundJ.projectFor(mo)
+            val again = s.keepsakes.containsKey(pj.keepsake.id)
+            s = withKeepsake(s, (if (again) AsaHomeLifeRoundL.PROJECT_VARIANTS[pj.id] else null)?.id ?: pj.keepsake.id)
             return s to "done"
         }
         return s to "stage:$st1"
@@ -1929,7 +1935,10 @@ class AsaHomeLife(
                     put("stageName", pj.stages[(stage - 1).coerceIn(0, pj.stages.size - 1)]); put("stageNameEn", pj.stagesEn[(stage - 1).coerceIn(0, pj.stages.size - 1)])
                     put("stageNames", buildJsonArray { pj.stages.forEach { add(JsonPrimitive(it)) } })
                     put("next", AsaHomeLifeRoundJ.STAGE_AT.getOrNull(stage) ?: pts)
-                    put("done", s.projectDone.containsKey(mo)); put("keepsake", pj.keepsake.id)
+                    put("done", s.projectDone.containsKey(mo))
+                    // round L P3 10: the keepsake this month's finish gave (the variant on a repeat)
+                    val vk = AsaHomeLifeRoundL.PROJECT_VARIANTS[pj.id]
+                    put("keepsake", if (vk != null && s.keepsakes[vk.id]?.startsWith(mo) == true) vk.id else pj.keepsake.id)
                     put("line", if (s.projectDone.containsKey(mo)) pj.closing else pj.stageLines.getOrNull(stage - 1).orEmpty())
                     put("closing", pj.closing)
                     put("prop", pj.prop); put("pose", pj.pose); put("emote", pj.emote)
@@ -1952,14 +1961,16 @@ class AsaHomeLife(
                 put("teaNext", listOf(AsaHomeLifeRoundJ.TEA_CARD_AT, AsaHomeLifeRoundJ.TEA_SET_AT).firstOrNull { it > (s.perfectCount["tea"] ?: 0) } ?: 0)
                 put("cookPerfect", s.perfectCount["cook"] ?: 0)
                 val run = s.cookStreak.substringAfter('|', "0").toIntOrNull() ?: 0
-                val alive = s.cookStreak.substringBefore('|', "").let { it == date.toString() || it == date.minus(DatePeriod(days = 1)).toString() }
-                put("cookStreak", if (alive) run else 0); put("cookStep", AsaHomeLifeRoundJ.COOK_STREAK_STEP)
+                // round L P2 7: the progress toward the next dish (a gap no longer resets the run, so no "alive" reset)
+                put("cookStreak", run % AsaHomeLifeRoundJ.COOK_STREAK_STEP); put("cookRun", run); put("cookStep", AsaHomeLifeRoundJ.COOK_STREAK_STEP)
+                val tn = listOf(AsaHomeLifeRoundJ.TEA_CARD_AT, AsaHomeLifeRoundJ.TEA_SET_AT).firstOrNull { it > (s.perfectCount["tea"] ?: 0) } ?: 0
+                if (tn > 0) { put("teaNextName", AsaHomeLifeRoundL.teaRewardName(tn, false)); put("teaNextNameEn", AsaHomeLifeRoundL.teaRewardName(tn, true)) }
                 put("dishes", buildJsonArray { s.dishes.forEach { id -> AsaHomeLifeRoundJ.DISHES.firstOrNull { it.id == id }?.let { add(JsonPrimitive(it.name)) } } })
             })
             // review round J G2: the stamp album page (names, not week numbers)
             put("stamps", buildJsonArray {
                 s.weekDone.keys.sorted().forEach { w ->
-                    add(buildJsonObject { put("week", w); put("name", AsaHomeLifeRoundJ.stampName(s.weekGoal[w] ?: "kinds", w)); put("nameEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[w] ?: "kinds")); s.weekDone[w]?.takeIf { it.isNotEmpty() }?.let { put("piece", it) } })
+                    add(buildJsonObject { put("week", w); put("name", AsaHomeLifeRoundJ.stampName(s.weekGoal[w] ?: "kinds", w)); put("nameEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[w] ?: "kinds", w)); s.weekDone[w]?.takeIf { it.isNotEmpty() }?.let { put("piece", it) } })
                 }
             })
             // review round J G4: the rain-only visitor (code-drawn frog until art)
@@ -1981,7 +1992,7 @@ class AsaHomeLife(
                 put("pickOpen", date.dayOfWeek.isoDayNumber == 1 && !s.weekPick.containsKey(wk) && !s.weekDone.containsKey(wk))
                 put("done", s.weekDone.containsKey(wk))
                 // review round K: one stamp name everywhere (the goal's named stamp, not "Tem tuần N")
-                put("stamp", AsaHomeLifeRoundJ.stampName(s.weekGoal[wk] ?: goal.metric, wk)); put("stampEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[wk] ?: goal.metric))
+                put("stamp", AsaHomeLifeRoundJ.stampName(s.weekGoal[wk] ?: goal.metric, wk)); put("stampEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[wk] ?: goal.metric, wk))
                 val got = s.weekDone.values.count { it.isNotEmpty() }
                 val idx = (got - if (s.weekDone[wk]?.isNotEmpty() == true) 1 else 0).coerceAtLeast(0)
                 val set = AsaHomeLifeRoundJ.setFor(idx)
@@ -1998,7 +2009,9 @@ class AsaHomeLife(
                 AsaHomeLifeExtras.VISIBLE_GUESTS.forEach { g ->
                     AsaHomeLifeRoundH.MENU[g.kind]?.let { m ->
                         add(buildJsonObject {
-                            put("kind", g.kind); put("hint", AsaHomeLifeRoundH.hint(g.kind, date.toString()))
+                            put("kind", g.kind); put("hint", AsaHomeLifeRoundH.hint(g.kind, date.toString())); put("hintEn", AsaHomeLifeRoundH.hintEn(g.kind, date.toString()))
+                            // round L P2 5: the second clue, said later (a wrong treat / a wait) with the lean
+                            put("clue2", AsaHomeLifeRoundH.clue2(g.kind, date.toString())); put("clue2En", AsaHomeLifeRoundH.clue2En(g.kind, date.toString()))
                             // review round I: the in-room riddle (Asa says it as the guest sniffs the treats)
                             put("clue", AsaHomeLifeRoundH.riddle(g.kind, date.toString())); put("clueEn", AsaHomeLifeRoundH.riddleEn(g.kind, date.toString()))
                             // review round J G4: the clue is observed: the guest sniffs toward this option's floor prop
@@ -2048,7 +2061,7 @@ class AsaHomeLife(
                         val nwk = if (rw == week) isoWeek(date.plus(DatePeriod(days = 7))) else week
                         AsaHomeLifeRoundI.systemGoal(nwk).let { g -> put("nextGoal", g.name); put("nextGoalEn", g.nameEn) }
                         put("story", story.name); put("storyEn", story.nameEn)
-                        if (s.weekDone.containsKey(rw)) { put("stamp", AsaHomeLifeRoundJ.stampName(s.weekGoal[rw] ?: "kinds", rw)); put("stampEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[rw] ?: "kinds")) }
+                        if (s.weekDone.containsKey(rw)) { put("stamp", AsaHomeLifeRoundJ.stampName(s.weekGoal[rw] ?: "kinds", rw)); put("stampEn", AsaHomeLifeRoundJ.stampNameEn(s.weekGoal[rw] ?: "kinds", rw)) }
                     })
                 }
             }

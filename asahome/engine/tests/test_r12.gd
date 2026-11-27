@@ -18,6 +18,9 @@ func run(t) -> void:
 	await _tea_card(t, main)
 	await _status_strip(t, main)
 	await _project_prop(t, main)
+	await _riddle_second_hint(t, main)
+	await _play_twists(t, main)
+	await _skills_line(t, main)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -269,3 +272,97 @@ func _project_prop(t, main) -> void:
 	var px: float = 23.0 * ProjectProp.READ_SCALE * (pp.get_global_transform_with_canvas().get_scale().x as float)
 	t.check(pp.stage == 1 and px >= 30.0, "P2 4: stage 1 reads (about %.0f screen px wide, a soft base, needles + first row)" % px)
 	t.check(pp.art() == null and ProjectProp.ART_DIR.begins_with("res://") and ProjectProp.ART_K >= 1.0, "P2 4: the painted-art hook (project_<id>_<stage>.png at 1/ART_K) stays")
+
+# ---------------------------------------------------------------- game P2 5: the second hint by itself after a wait
+func _riddle_second_hint(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	main.home_life.life["treats"] = r10._treats6()
+	g.set_process(false)
+	r10._stay(main, "cat")
+	rf._guest_done.erase("treat")
+	var n0: int = rf.clue2_said
+	var l0: int = g.leans
+	rf.give_clue("cat")
+	t.check(rf.sniff_target == -1 and g.leans == l0, "P2 5: the first clue: a sniff, no lean toward the answer")
+	t.check(rf.clue2_wait > 0.0, "P2 5: the second hint is armed (%.1f s)" % rf.clue2_wait)
+	rf._tick_clue2(rf.CLUE2_WAIT_S * 0.5)
+	t.check(rf.clue2_said == n0, "P2 5: ...not before the wait")
+	rf._tick_clue2(rf.CLUE2_WAIT_S)
+	t.check(rf.clue2_said == n0 + 1 and rf.sniff_target == 1 and g.leans > l0, "P2 5: after the wait: clue2 is said and the guest leans toward its favourite")
+	var a: String = str(rf.clues_said[rf.clues_said.size() - 2][1])
+	var b: String = str(rf.clues_said.back()[1])
+	t.check(a != b, "P2 5: clue and clue2 are different texts")
+	# a treat given before the wait: no second hint
+	rf.give_clue("cat")
+	rf.give_treat("fish")
+	rf._tick_clue2(rf.CLUE2_WAIT_S + 1.0)
+	t.check(rf.clue2_said == n0 + 1, "P2 5: no second hint once a treat was given")
+	g.set_process(true)
+	g.leave()
+	for i in 200:
+		g.step(0.05)
+
+# ---------------------------------------------------------------- game P2 6 + P3 12: round twists, the pet after Kotlin
+func _play_twists(t, main) -> void:
+	var seen := {}
+	for k in ["puppy", "bird", "squirrel"]:
+		var tw := []
+		for r in [1, 2, 3]:
+			var p := GuestPlay.make(k, 77, false, 0, r)
+			tw.append(p.twist)
+			if r > 1:
+				var lb := p.find_child("Twist", true, false) as Label
+				t.check(lb != null and lb.text != "", "P2 6 %s round %d: the twist is named on the card (%s)" % [k, r, lb.text if lb != null else "-"])
+			if p.twist == "fake":
+				t.check(not p.tap_good(p.fake_s) and p.tap_good(p.land_s), "P2 6 %s: a tap on the fake-out misses, the real moment hits" % k)
+			if p.twist == "double":
+				t.check(p.need_taps() == (2 if p.mode in ["ball", "ribbon", "hop"] else 4), "P2 6 %s: the double beat needs one more tap (%d)" % [k, p.need_taps()])
+			if p.twist == "moving":
+				var on2 := p.shift_at + p.beat2_s
+				t.check(p.tap_good(on2) and p.beat2_s < p.beat_s, "P2 6 %s: after the shift the faster beat counts" % k)
+			if p.twist == "moving_pots":
+				t.check(p.acorn_from >= 0 and p.acorn_from != p.acorn_pot, "P2 6 %s: the acorn moves during the peek (%d -> %d)" % [k, p.acorn_from, p.acorn_pot])
+			if p.twist == "double_pots":
+				t.check(p.pots == 4, "P2 6 %s: one more pot" % k)
+			p.free()
+		t.check(tw[0] == "" and tw[1] != "" and tw[2] != "" and tw[1] != tw[2], "P2 6 %s: rounds 2 and 3 have different twists (%s)" % [k, tw])
+		seen[k] = tw
+	# P3 12: a good beat tap does not pet; the pet comes with Kotlin's accept
+	var rf = main.room_round_f
+	var g = main.room_guests
+	g.set_process(false)
+	r10._stay(main, "puppy")
+	rf._stay_key = "r12|twist"
+	rf._play_stay = ""
+	rf._guest_done.erase("play")
+	if rf.play_with_guest() and rf.play_up():
+		rf.play.hold = false
+		var p0: int = g.pets
+		rf.play.tick(rf.play.land_s)
+		rf.play.tap()
+		t.check(g.pets == p0, "P3 12: no pet on the beat tap (%d -> %d)" % [p0, g.pets])
+		for i in 12:
+			rf.play.tick(0.1)
+		main.home_life.result.emit({"accepted": true, "kind": "guest_play", "line": ""})
+		t.check(g.pets > p0, "P3 12: ...the pet comes once Kotlin accepts")
+	else:
+		t.check(false, "P3 12: the play starts")
+	g.set_process(true)
+	g.leave()
+	for i in 200:
+		g.step(0.05)
+
+# ---------------------------------------------------------------- game P2 7: the album shows the next rewards
+func _skills_line(t, main) -> void:
+	var comp = main.room_companion
+	main.home_life.life["skills"] = {"teaPerfect": 3, "teaNext": 5, "teaNextName": "Thẻ công thức trà sen", "cookStreak": 2, "cookRun": 5, "cookStep": 3, "dishes": ["Canh"]}
+	if comp.body == null:
+		t.check(false, "P2 7: the companion page body exists")
+		return
+	comp._render_stamps({})
+	t.check(comp.skills_text.contains("3/5 → Thẻ công thức trà sen"), "P2 7: the next tea reward is named (%s)" % comp.skills_text.c_escape())
+	t.check(comp.skills_text.contains("2/3 → món mới"), "P2 7: cooking shows x/3 → món mới")
+	for c in comp.body.get_children():
+		if c.name in ["Skills", "StampsTitle", "StampGrid"] or str(c.name).begins_with("Stamp"):
+			c.queue_free()

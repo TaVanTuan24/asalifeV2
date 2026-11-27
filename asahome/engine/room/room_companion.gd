@@ -1111,11 +1111,22 @@ func _render_stamps(t: Dictionary) -> void:
 		l.name = "Skills"
 		var tea := int(sk.get("teaPerfect", 0))
 		var dishes: Array = sk.get("dishes", []) if sk.get("dishes") is Array else []
-		l.text = ("Perfect teas: %d · dishes learned: %d" if english else "Trà hoàn hảo: %d ấm · món đã học: %d") % [tea, dishes.size()]
+		# round L game P2 7: progress toward the next reward, not only the totals
+		var nxt := int(sk.get("teaNext", 0))
+		var nn := str(sk.get("teaNextNameEn" if english else "teaNextName", ""))
+		var tea_s := ("Perfect teas: %d" if english else "Trà hoàn hảo: %d") % tea
+		if nxt > 0 and nn != "":
+			tea_s = ("Perfect teas: %d/%d → %s" if english else "Trà hoàn hảo: %d/%d → %s") % [tea, nxt, nn]
+		var step := int(sk.get("cookStep", 3))
+		var cook_s := ("Perfect cooking: %d/%d → a new dish" if english else "Nấu ngon: %d/%d → món mới") % [int(sk.get("cookStreak", 0)), step]
+		l.text = "%s\n%s · %s" % [tea_s, cook_s, ("dishes learned: %d" if english else "món đã học: %d") % dishes.size()]
+		skills_text = l.text
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_color_override("font_color", MUTED)
 		body.add_child(l)
 
+var skills_text := ""   # tests (round L P2 7)
 func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	var done := bool(a.get("got", str(a.get("date", "")) != ""))
 	var tile := PanelContainer.new()

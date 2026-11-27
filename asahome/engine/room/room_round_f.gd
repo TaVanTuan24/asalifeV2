@@ -214,6 +214,7 @@ func _process(_delta: float) -> void:
 	_park_story_card()   # round I UX: the card keeps ONE slot while open (no re-placing)
 	_tick_guest_bar()
 	_tick_play_hold(_delta)
+	_tick_clue2(_delta)
 	if play_up():
 		place_play()
 
@@ -438,10 +439,17 @@ func bar_tail_shown() -> bool:
 var _clue_pending := false
 var clues_said: Array = []          # tests: [kind, riddle]
 var sniffs := 0
+## Round L game P2 5: the first clue is only the guest's behaviour (a sniff, NO lean toward the
+## answer); after CLUE2_WAIT_S without a treat Asa says Kotlin's clue2 and only then the guest
+## leans toward its favourite on the floor.
+const CLUE2_WAIT_S := 12.0
+var clue2_wait := -1.0
+var clue2_said := 0                  # tests
 func give_clue(kind: String) -> bool:
 	var e := treat_entry(kind)
 	var clue := str(e.get("clueEn" if english else "clue", ""))
-	_sniff()
+	_sniff(false)
+	clue2_wait = CLUE2_WAIT_S if str(e.get("clue2En" if english else "clue2", "")) != "" else -1.0
 	if clue == "":
 		return false
 	var ctl = _ctl()
@@ -451,9 +459,36 @@ func give_clue(kind: String) -> bool:
 	ctl.speech.say(clue, ctl.asa)
 	return true
 
+## The second hint: its own text (never the first clue again), then the lean.
+func give_clue2(kind: String) -> bool:
+	clue2_wait = -1.0
+	if not _guest_staying() or _guest_done.has("treat"):
+		return false
+	var e := treat_entry(kind)
+	var c2 := str(e.get("clue2En" if english else "clue2", ""))
+	if c2 == "":
+		return false
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and not ctl.away:
+		ctl.speech.say(c2, ctl.asa)
+	clues_said.append([kind, c2])
+	clue2_said += 1
+	_sniff(true)
+	return true
+
+func _tick_clue2(delta: float) -> void:
+	if clue2_wait < 0.0:
+		return
+	if not _guest_staying() or _guest_done.has("treat"):
+		clue2_wait = -1.0
+		return
+	clue2_wait -= delta
+	if clue2_wait <= 0.0:
+		give_clue2(str(main.room_guests.kind))
+
 var option_props: Array = []        # review round J G4: the offered treats on the floor
 var sniff_target := -1               # tests: the option the guest leaned toward
-func _sniff() -> void:
+func _sniff(lean := false) -> void:
 	var g = main.room_guests
 	if g == null or g.kind == "":
 		return
@@ -475,7 +510,7 @@ func _sniff() -> void:
 		option_props.append(pn)
 		if is_inside_tree():
 			UiKit.free_later(pn, 6.0)
-	sniff_target = int(treat_entry(str(g.kind)).get("sniff", -1))
+	sniff_target = int(treat_entry(str(g.kind)).get("sniff", -1)) if lean else -1
 	if sniff_target >= 0 and sniff_target < option_props.size() and g.has_method("lean_toward"):
 		g.lean_toward((option_props[sniff_target] as Node2D).position, 1.4)
 	if main.room_juice != null and guest_bar != null:
@@ -719,15 +754,14 @@ func play_with_guest() -> bool:
 	g._stay += 15.0
 	if play != null and is_instance_valid(play):
 		play.queue_free()
-	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english, play_level(str(g.kind)))
+	play = GuestPlay.make(str(g.kind), int(g.visits.get(g.kind, 0)) + HomeClock.date_string().hash(), english, play_level(str(g.kind)), play_round)
 	play.reduced_motion = main.reduced_motion if main.get("reduced_motion") != null else false
 	play.round_i = play_round
 	play.streak = play_streak
 	play.on_beat_tap = func():
 		if main.has_method("_feedback"):
 			main._feedback("hit")
-		if main.room_guests != null:
-			main.room_guests.pet()   # review round J G3: the guest reacts (pet strip) on a good tap
+		# round L game P3 12: no pet here any more: the guest reacts once Kotlin accepts the play
 	play.finished.connect(_on_play_done)
 	add_child(play)
 	# review round J U1: the play runs IN the room next to the guest (no close-up): a world prop

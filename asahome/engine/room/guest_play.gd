@@ -52,7 +52,21 @@ var streak := 0
 ## Review round K UX 2: the card is wide enough that the instruction takes 2 balanced lines
 const CARD_DP := 210.0
 
-static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0) -> GuestPlay:
+## Round L game P2 6: rounds 2 and 3 of a visit each get their own twist, per mode:
+##  timing (ball / ribbon / hop): round 2 "double" (a second beat), round 3 "fake" (a fake-out
+##    dip before the real moment: a tap there misses)
+##  rhythm (whistle / wheel):      round 2 "double" (4 notes), round 3 "moving" (the tempo speeds
+##    up after the second note)
+##  pots:                           round 2 "double" (one more pot), round 3 "moving" (the acorn
+##    hops to another pot during the peek)
+const T_TWIST_VI := {"double": "Vòng 2: hai nhịp liền", "fake": "Vòng 3: coi chừng nhịp giả", "moving": "Vòng 3: nhịp đổi giữa chừng", "moving_pots": "Vòng 3: hạt dẻ chạy chỗ khác", "double_pots": "Vòng 2: thêm một chậu"}
+const T_TWIST_EN := {"double": "Round 2: a double beat", "fake": "Round 3: watch for the fake-out", "moving": "Round 3: the beat changes", "moving_pots": "Round 3: the acorn moves", "double_pots": "Round 2: one more pot"}
+var twist := ""
+var fake_s := 0.0          # "fake": the fake dip's time
+var shift_at := 0.0        # "moving" rhythm: the tempo shift's time
+var beat2_s := 0.0         # ... the faster beat after it
+var acorn_from := -1       # "moving" pots: where the acorn peeks first
+static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0, p_round := 1) -> GuestPlay:
 	var g := GuestPlay.new()
 	g.kind = p_kind
 	g.mode = str(MODE.get(p_kind, "ball"))
@@ -66,9 +80,39 @@ static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0) 
 	g.beat_s = snappedf(rng.randf_range(0.5, 0.7), 0.01)
 	if g.level >= 1 and g.mode in ["ball", "ribbon", "hop"]:
 		g.land2_s = snappedf(g.land_s + rng.randf_range(0.8, 1.0), 0.01)
+	g.round_i = clampi(p_round, 1, ROUNDS)
+	g._apply_twist(rng)
 	g.name = "GuestPlay"
 	g._build()
 	return g
+
+func _apply_twist(rng: RandomNumberGenerator) -> void:
+	var timing := mode in ["ball", "ribbon", "hop"]
+	if round_i == 2:
+		if mode == "pots":
+			twist = "double_pots"
+			pots = mini(4, pots + 1)
+		else:
+			twist = "double"
+			if timing:
+				# a second beat (closer than the level-1 one when that is already there)
+				land2_s = snappedf(land_s + (0.55 if land2_s > 0.0 else rng.randf_range(0.8, 1.0)), 0.01)
+	elif round_i == 3:
+		if timing:
+			twist = "fake"
+			land_s = maxf(land_s, 1.3)
+			fake_s = snappedf(land_s - 0.55, 0.01)
+		elif mode == "pots":
+			twist = "moving_pots"
+			acorn_from = acorn_pot
+			acorn_pot = (acorn_pot + 1 + rng.randi_range(0, pots - 2)) % pots
+		else:
+			twist = "moving"
+			shift_at = beat_s * 2.0
+			beat2_s = snappedf(beat_s * 0.75, 0.01)
+
+func twist_text() -> String:
+	return str((T_TWIST_EN if english else T_TWIST_VI).get(twist, ""))
 
 const TIME_BAR_Y := 0.88
 var tray_on := false   # review round J ART: the gauge tray 9-slice is there
@@ -101,6 +145,14 @@ func _build() -> void:
 	title.text = UiKit.balanced(str((T_EN if english else T_VI).get(mode, "")), title, ScreenLayout.touch(CARD_DP))
 	title.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
 	box.add_child(title)
+	if twist != "":
+		var tw := Label.new()
+		tw.name = "Twist"
+		tw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tw.add_theme_font_size_override("font_size", ScreenLayout.type(11))
+		tw.add_theme_color_override("font_color", Color(0.78, 0.34, 0.5))
+		tw.text = twist_text()
+		box.add_child(tw)
 	gauge = Control.new()
 	gauge.name = "Gauge"
 	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(CARD_DP), ScreenLayout.touch(72))
@@ -164,13 +216,18 @@ func window_s() -> float:
 
 func need_taps() -> int:
 	if mode in ["whistle", "wheel"]:
-		return 3
+		return 4 if twist == "double" else 3
 	return 2 if land2_s > 0.0 else 1
 
 func tap_good(at: float) -> bool:
 	if mode in ["whistle", "wheel"]:
+		if twist == "moving" and at > shift_at:
+			var p2 := fmod(at - shift_at, beat2_s)
+			return minf(p2, beat2_s - p2) <= window_s()
 		var ph := fmod(at, beat_s)
 		return minf(ph, beat_s - ph) <= window_s() and at > 0.2
+	if twist == "fake" and absf(at - fake_s) < absf(at - land_s):
+		return false   # fell for the fake-out
 	var near := absf(at - land_s)
 	if land2_s > 0.0:
 		near = minf(near, absf(at - land2_s))
@@ -188,7 +245,7 @@ func result_tier() -> String:
 		return "great" if picked == acorn_pot else ("good" if picked >= 0 else "ok")
 	var good := taps.filter(func(x): return tap_good(float(x))).size()
 	if mode in ["whistle", "wheel"]:
-		return "great" if good >= 3 else ("good" if good >= 1 else "ok")
+		return "great" if good >= need_taps() else ("good" if good >= 1 else "ok")
 	if good >= need_taps():
 		return "great"
 	if good >= 1:
@@ -215,6 +272,8 @@ func _draw_gauge() -> void:
 	var tb := clampf(t / PLAY_S, 0.0, 1.0)
 	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * TIME_BAR_Y), Vector2(sz.x * 0.84 * (1.0 - tb), 4.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
 	_draw_rounds(sz, z)
+	if twist == "fake" and absf(t - fake_s) < 0.25:
+		_fake_ring(Vector2(sz.x * 0.36, ground), z)   # round L P2 6: the fake-out flashes a decoy ring
 	match mode:
 		"ball":
 			# arcs in from the left and lands at land_s on the target
@@ -256,7 +315,7 @@ func _draw_gauge() -> void:
 		"pots":
 			for i in pots:
 				var px := sz.x * (1.0 + i) / (pots + 1.0)
-				var peek := t < 0.8 and i == acorn_pot
+				var peek := (t < 0.8 and i == acorn_pot) if acorn_from < 0 else ((t < 0.45 and i == acorn_from) or (t >= 0.45 and t < 0.9 and i == acorn_pot))
 				gauge.draw_rect(Rect2(Vector2(px - 18 * z, ground - 26 * z), Vector2(36 * z, 26 * z)), Color(0.78, 0.5, 0.36))
 				gauge.draw_rect(Rect2(Vector2(px - 21 * z, ground - 30 * z), Vector2(42 * z, 7 * z)), Color(0.66, 0.4, 0.3))
 				if peek or (picked >= 0 and i == acorn_pot):
@@ -277,6 +336,11 @@ func _draw_rounds(sz: Vector2, z: float) -> void:
 			gauge.draw_arc(c, r, 0.0, TAU, 16, Color(0.93, 0.42, 0.56), 1.5 * z, true)
 		else:
 			gauge.draw_circle(c, r * 0.5, Color(0.8, 0.72, 0.75))
+
+var fake_drawn := 0   # tests
+func _fake_ring(p: Vector2, z: float) -> void:
+	fake_drawn += 1
+	gauge.draw_arc(p, 12 * z, 0, TAU, 24, Color(0.6, 0.55, 0.6, 0.55), maxf(1.0, STROKE_DP * z * 0.7), true)
 
 func _beat_dot(p: Vector2, z: float, at: float) -> void:
 	var near := clampf(1.0 - absf(t - at) / 0.6, 0.0, 1.0)

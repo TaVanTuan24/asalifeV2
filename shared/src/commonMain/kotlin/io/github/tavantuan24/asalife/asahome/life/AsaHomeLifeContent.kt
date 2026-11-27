@@ -178,7 +178,7 @@ object AsaHomeLifeContent {
         Keepsake("quest_scarf", "Khăn len xanh", "Blue scarf", "Đọc hết truyện \"Chiếc khăn len dang dở\"", "Finish \"The unfinished scarf\""),
         Keepsake("quest_cakeplate", "Đĩa sứ hoa", "Flowered plate", "Đọc hết truyện \"Chiếc bánh sinh nhật\"", "Finish \"The birthday cake\""),
         Keepsake("quest_starmap", "Bản đồ sao", "Star map", "Đọc hết truyện \"Đêm đếm sao\"", "Finish \"The night of counting stars\""),
-    ) + AsaHomeLifeRoundF.GUEST_KEEPSAKES + AsaHomeLifeRoundF.EVENT_KEEPSAKES + AsaHomeLifeRoundG.GUEST_KEEPSAKES + AsaHomeLifeRoundJ.KEEPSAKES   // round F, G, J
+    ) + AsaHomeLifeRoundF.GUEST_KEEPSAKES + AsaHomeLifeRoundF.EVENT_KEEPSAKES + AsaHomeLifeRoundG.GUEST_KEEPSAKES + AsaHomeLifeRoundJ.KEEPSAKES + AsaHomeLifeRoundL.KEEPSAKES   // round F, G, J, L
     const val SHELF_SLOTS = 6
 
     data class Goal(val id: String, val name: String, val nameEn: String)

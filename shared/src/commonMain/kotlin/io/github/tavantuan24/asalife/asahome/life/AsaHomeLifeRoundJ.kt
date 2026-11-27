@@ -238,6 +238,9 @@ object AsaHomeLifeRoundJ {
     )
     fun stampName(metric: String, isoWeek: String): String =
         STAMP_NAMES[metric]?.let { it[AsaHomeLifeRoundG.weekCode(isoWeek).mod(it.size)] } ?: "Tem tuần"
+    /** Round L P3 11: the same variant index as [stampName], so each English name has one Vietnamese one. */
+    fun stampNameEn(metric: String, isoWeek: String): String =
+        AsaHomeLifeRoundL.STAMP_NAMES_EN[metric]?.let { it[AsaHomeLifeRoundG.weekCode(isoWeek).mod(it.size)] } ?: (STAMP_NAMES_EN[metric] ?: "Week stamp")
     fun stampNameEn(metric: String): String = STAMP_NAMES_EN[metric] ?: "Week stamp"
 
     // ---------------------------------------------------------------- G3: skill counters

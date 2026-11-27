@@ -121,7 +121,9 @@ func _play_rounds(t, main) -> void:
 		rf.play.tap()
 		if round == 0 and pets0 >= 0:
 			pets0 = g.pets   # the good tap's own reaction (round J G3) is not the result
-		for i in 12:
+		for i in 40:   # round L P2 6: rounds 2 / 3 have twists (a second beat runs longer)
+			if not rf.play_up() or rf.play.done:
+				break
 			rf.play.tick(0.1)
 		var ls: Array = r10._sent_local("guestPlay")
 		sent.append(str(ls.back().get("value", "")) if not ls.is_empty() else "")
@@ -158,7 +160,7 @@ func _treat_kinds(t, main) -> void:
 		t.check(TreatProp.SPRITE_FILE.get(k, "") == k and nk.uses_sprite() and spk.size() == 2 and spk[1] != null, "add4: %s is a painted prop with its own shadow" % k)
 		nk.free()
 		t.check(not HudIcon.PAINTED_PLACEHOLDER.has(k) and UiBars.available(UiBars.ICON_DIR, "guest_icon_" + k) == [1, 2, 3], "add4: the %s chip uses the painted icon at 1x / 2x / 3x" % k)
-	t.check(TreatProp.ART_PENDING.is_empty(), "add4: no treat waits for art")
+	t.check(TreatProp.ART_PENDING == ["lettuce", "berry"], "add4 (round L P3 9): only the new rabbit / bird treats wait for art (%s)" % [TreatProp.ART_PENDING])
 	var ns := TreatProp.make("seed")
 	t.check(ns.uses_sprite() and TreatProp.SPRITE_FILE["seed"] == "sunflower_seeds", "add3: seed draws guest_prop_sunflower_seeds")
 	ns.free()

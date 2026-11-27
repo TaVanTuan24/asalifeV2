@@ -109,7 +109,8 @@ class AsaHomeReviewRoundHTest {
         for ((k, m) in AsaHomeLifeRoundH.MENU) {
             assertTrue(m.size in 2..3, "$k offers 2-3 treats")
             assertTrue(AsaHomeLifeRoundH.favorite(k, wk) in m)
-            assertTrue(AsaHomeLifeRoundH.hint(k, wk).contains(AsaHomeLifeRoundH.riddle(k, wk)), "round I: the hint is a riddle")
+            // round L P2 5: the album hint is its own text (no clue in it), the riddle is said in the room
+            assertTrue(AsaHomeLifeRoundH.hint(k, wk).isNotEmpty() && AsaHomeLifeRoundH.hint(k, wk) != AsaHomeLifeRoundH.riddle(k, wk), "round L: hint and clue are distinct")
         }
         // the favourite changes over the weeks
         assertTrue((1..8).map { AsaHomeLifeRoundH.favorite("cat", "2026-W$it") }.toSet().size >= 2)
