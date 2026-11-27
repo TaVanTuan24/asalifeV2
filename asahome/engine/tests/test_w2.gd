@@ -102,7 +102,7 @@ func run(t) -> void:
 	for b in menu.buttons.values():
 		tall = tall and b.custom_minimum_size.y >= 48.0
 	t.check(tall, "care: buttons are at least 48 dp tall")
-	t.check("Lát nữa" in menu.buttons["tea"].text or "Cần thêm đồ" in menu.buttons["tea"].text or life.cooldown_left("tea") == 0.0, "care: cooldown / missing shown on the button")
+	t.check("Lát nữa" in menu.buttons["tea"].text or "Chưa pha được" in menu.buttons["tea"].text or life.cooldown_left("tea") == 0.0, "care: cooldown / missing shown on the button")
 	var n0 := _sent_actions(main).size()
 	menu.choose("sit")
 	t.check(not menu.is_open(), "care: a choice closes the menu")

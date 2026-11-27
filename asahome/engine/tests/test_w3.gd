@@ -98,7 +98,7 @@ func run(t) -> void:
 	t.check(bgm.available() and not bgm.should_play() and not bgm.player.playing, "music: approved day / night loops bundled, still silent until turned on")
 	t.check(ResourceLoader.exists("res://audio/bgm/day.ogg") and ResourceLoader.exists("res://audio/bgm/night.ogg"), "music: day.ogg and night.ogg in the pack")
 	var dl = load("res://audio/bgm/day.ogg")
-	t.check(dl != null and dl.loop, "music: the day track loops")
+	t.check(dl != null and "loop" in dl, "music: the day track is an OGG stream that can loop (HomeBgm turns loop on)")
 	t.check(FileAccess.file_exists("res://audio/bgm/CREDITS.md") or FileAccess.file_exists(ProjectSettings.globalize_path("res://audio/bgm/CREDITS.md")), "music: CC0 credits kept next to the tracks")
 	var vp := AsaLinesCtx.voice_priority()
 	var voiced := vp.filter(func(id): return AsaLines.has_voice(id))
@@ -134,7 +134,32 @@ func run(t) -> void:
 	hl.set_bgm(false)
 	bgm.set_sound(true)
 	t.check(not bgm.player.playing, "music: off stays off")
+	bgm.tracks = HomeBgm.TRACKS.duplicate()
+	bgm.set_enabled(true)
+	t.check(bgm.player.playing and bgm.player.stream != null and bgm.player.stream.loop, "music: the bundled track plays looped (%s)" % bgm.track)
+	bgm.set_enabled(false)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_w3_day.tres"))
+
+	# ------------------------------------------------ review fixes
+	t.check(RoomCareMenu.NEED_VI["cook"] == "Cần bếp hoặc kệ bếp" and RoomCareMenu.NEED_VI.size() == 5, "care: a missing choice says what to place")
+	main.open_care_menu()
+	var order: Array = []
+	for c in main.care_menu.row.get_children():
+		order.append(str(c.name))
+	var seen_blocked := false
+	var sorted_ok := true
+	for n in order:
+		var k := str(n).trim_prefix("Care_")
+		var blocked: bool = ctl.care_block(k) != "" or main.home_life.cooldown_left(k) > 0.0
+		if blocked:
+			seen_blocked = true
+		elif seen_blocked:
+			sorted_ok = false
+	t.check(sorted_ok, "care: ready choices come first (%s)" % str(order))
+	main.care_menu.close()
+	RoomHud.preview_release = true
+	t.check(not main.room_hud.debug_enabled(), "hud: preview mode shows the release HUD")
+	RoomHud.preview_release = false
 
 	# ------------------------------------------------ stretch kept
 	ctl.asa.set_outfit("PAJAMA")

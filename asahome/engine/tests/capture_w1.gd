@@ -23,6 +23,7 @@ func _run() -> void:
 		if a.begins_with("--out="):
 			out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
+	RoomHud.preview_release = true   # previews show the release HUD (no debug buttons, no FPS)
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

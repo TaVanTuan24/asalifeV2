@@ -1156,6 +1156,7 @@ func _render_home_settings() -> void:
 	var inv_on: bool = hl.flag("invites")
 	var inv := _button(("Lời mời ghé nhà: Bật" if inv_on else "Lời mời ghé nhà: Tắt") if not english else ("Visit invites: On" if inv_on else "Visit invites: Off"), 0)
 	inv.name = "InvitesToggle"
+	inv.custom_minimum_size.x = 250
 	inv.add_theme_font_size_override("font_size", 18)
 	inv.pressed.connect(func():
 		hl.set_invites(not inv_on)
@@ -1165,6 +1166,7 @@ func _render_home_settings() -> void:
 		var bgm_on: bool = hl.flag("bgm")
 		var bg := _button(("Nhạc nền: Bật" if bgm_on else "Nhạc nền: Tắt") if not english else ("Music: On" if bgm_on else "Music: Off"), 0)
 		bg.name = "BgmToggle"
+		bg.custom_minimum_size.x = 250
 		bg.add_theme_font_size_override("font_size", 18)
 		bg.pressed.connect(func():
 			hl.set_bgm(not bgm_on)
@@ -1314,7 +1316,7 @@ func _render_collect() -> void:
 	var got := ks.filter(func(k): return k.has("date"))
 	# shelf (6 slots)
 	var sh := _label(19)
-	sh.text = w["shelf"] + ("  " + w["placeholder"] if ART_PLACEHOLDER else "")
+	sh.text = w["shelf"]   # review fix: the placeholder state is internal, never shown to the user
 	box.add_child(sh)
 	var shelf: Array = life.get("shelf", [])
 	var srow := HBoxContainer.new()

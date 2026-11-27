@@ -643,7 +643,11 @@ func blocks(viewport_pos: Vector2) -> bool:
 		return true
 	return false
 
+static var preview_release := false   # capture scripts: show the HUD as a release build would
+
 func debug_enabled() -> bool:
+	if preview_release:
+		return false
 	return app_debug or OS.is_debug_build()
 
 func set_app_debug(on: bool) -> void:

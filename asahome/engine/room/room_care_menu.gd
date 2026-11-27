@@ -8,6 +8,9 @@ extends CanvasLayer
 const AUTO_CLOSE_S := 7.0
 const T_VI := {"later": "Lát nữa", "missing": "Cần thêm đồ", "close": "Đóng", "mins": "%d phút", "hours": "%d giờ %d phút"}
 const T_EN := {"later": "Later", "missing": "Needs furniture", "close": "Close", "mins": "%d min", "hours": "%dh %dm"}
+## Review fix: say what is missing, so the user knows what to place (the generic text stays as fallback).
+const NEED_VI := {"tea": "Chưa pha được lúc này", "cook": "Cần bếp hoặc kệ bếp", "teddy": "Cần gấu bông", "read": "Cần kệ sách", "sit": "Cần ghế hoặc sofa"}
+const NEED_EN := {"tea": "Not right now", "cook": "Needs a stove or counter", "teddy": "Needs a teddy", "read": "Needs a bookshelf", "sit": "Needs a chair or sofa"}
 const ICONS := {"tea": "tea", "cook": "heart", "teddy": "heart", "read": "book", "sit": "heart"}
 
 var main
@@ -95,7 +98,19 @@ func _build() -> void:
 	var life := _life()
 	var ctl = _ctl()
 	var touch: float = main.room_hud.touch_min if main != null and main.room_hud != null else 48.0
-	for r in (life.care_rows() if life != null else []):
+	# Review fix: ready choices first, then "later", then the ones that need furniture.
+	var rows: Array = (life.care_rows() if life != null else []).duplicate()
+	var rank := func(r) -> int:
+		var k := str(r.get("id", ""))
+		if ctl != null and ctl.care_block(k) == "missing":
+			return 2
+		return 1 if life.cooldown_left(k) > 0.0 else 0
+	var ordered: Array = []
+	for want in [0, 1, 2]:
+		for r in rows:
+			if rank.call(r) == want:
+				ordered.append(r)
+	for r in ordered:
 		var kind := str(r.get("id", ""))
 		var b := Button.new()
 		b.name = "Care_" + kind
@@ -103,7 +118,7 @@ func _build() -> void:
 		var left := life.cooldown_left(kind) if life != null else 0.0
 		var block: String = ctl.care_block(kind) if ctl != null else "busy"
 		if block == "missing":
-			label += "\n" + t["missing"]
+			label += "\n" + str((NEED_EN if english else NEED_VI).get(kind, t["missing"]))
 		elif left > 0.0:
 			label += "\n" + t["later"] + " · " + _fmt_left(left)
 		b.text = label

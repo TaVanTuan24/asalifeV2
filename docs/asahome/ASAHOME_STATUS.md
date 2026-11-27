@@ -322,3 +322,23 @@ Verification wave 3: engine 1755/0, bridge 0 failures, Kotlin AsaHome 22 classes
 | R3-03b | Invite copy: the cat line only shows when a cat is really there (`copyFor(catVisiting)`); the background worker has no live guest state, so it never uses it | DONE | `AsaHomeWave3Test.invites_*` |
 
 Verification: engine 1759/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0. PCK 11,980,956 B sha256 `282ab706…1026`.
+
+### Review loop (t283u, 2026-11-27)
+
+Three review passes (game design and fun, visual / UX and art, technical quality and performance), each over the code, this doc and the `w1_* / w2_* / w3_*` previews. Passes were run one after another by the same executor with separate lenses (no separate reviewer agents were available).
+
+| Round | Game design | Visual / UX | Technical | Average |
+|---|---|---|---|---|
+| 1 | 7.5 | 7.0 | 8.0 | 7.5 |
+| 2 (after fixes) | 8.0 | 8.0 | 8.5 | 8.2 |
+
+Round 1 fixes (no user decision needed):
+- Care menu: ready choices first, then "Lát nữa", then the ones that need furniture; a blocked choice now says what is missing ("Cần bếp hoặc kệ bếp", "Cần gấu bông", "Cần kệ sách", "Cần ghế hoặc sofa").
+- Collection book no longer shows "(hình tạm)" to the user (the placeholder flag stays internal).
+- Diary toggles "Lời mời ghé nhà" / "Nhạc nền" share one width.
+- Previews render the release HUD (`RoomHud.preview_release`), so no debug buttons or FPS text in screenshots.
+- Music loop no longer depends on the git-ignored `.import` file (HomeBgm turns loop on at runtime; test checks the bundled track plays looped).
+
+Still open (need the user or new art): keepsake icons (16), in-room keepsake shelf, story display items (mint teapot, music box), widget image, bigger guest sprites; floating-Asa invite design; guests visiting while the room is closed (would need a Kotlin-side guest schedule).
+
+Verification: engine 1763/0, bridge 0 failures, Kotlin AsaHome 22 classes 138/0. PCK 11,981,724 B sha256 `0daaa796…0308`.
