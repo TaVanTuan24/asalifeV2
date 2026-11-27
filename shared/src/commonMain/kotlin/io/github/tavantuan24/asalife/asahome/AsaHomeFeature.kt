@@ -200,6 +200,8 @@ class AsaHomeFeature(
                     granted = { key -> rewards.isGranted(key) },
                     bondLevel = { uid, care -> rewards.bondLevelWith(uid, care) },
                     bondPoints = { uid, care -> rewards.bondPointsWith(uid, care) },
+                    // review round I G5: the weekly set piece goes into the inventory (once per week)
+                    grantFurniture = { uid, grantId, fid -> furniture.grantFree(uid, grantId, mapOf(fid to 1L)) },
                 )
             }
             return AsaHomeFeature(

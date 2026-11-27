@@ -172,9 +172,14 @@ data class LifeState(
     val guestPlays: Map<String, Int> = emptyMap(),            // kind -> 3 s plays
     val playGreatDay: Map<String, String> = emptyMap(),       // review round I: kind -> last date a great play counted
     val playGreats: Map<String, Int> = emptyMap(),
-    val playDay: Map<String, Int> = emptyMap(),               // review round I T5: "date|kind" -> plays that day            // review round I: kind -> great plays counted (moment unlocks)
+    val playDay: Map<String, Int> = emptyMap(),               // review round I T5: "date|kind" -> plays that day
     val weekCare: Map<String, Int> = emptyMap(),              // ISO week -> care moments (recap)
     val weekChapters: Map<String, Int> = emptyMap(),          // ISO week -> chapters read (recap)
+    // review round I G5: the weekly goal across systems
+    val weekPick: Map<String, String> = emptyMap(),           // ISO week -> goal id the player picked
+    val weekCounts: Map<String, Int> = emptyMap(),            // "week|metric" -> count (tea_perfect, decorate)
+    val weekMarks: List<String> = emptyList(),                // "week|read|date", "week|photo|kind"
+    val weekDone: Map<String, String> = emptyMap(),           // ISO week -> set piece granted ("" = stamp only)
 )
 
 @Serializable
@@ -227,6 +232,8 @@ class AsaHomeLife(
     /** Review r2: total bond points for (userId, care points), for season levels after level 7. Same lock rule. */
     private val bondPoints: suspend (userId: String, carePoints: Int) -> Int = { _, c -> c },
     private val log: (String) -> Unit = {},
+    /** Review round I G5: a free furniture grant (idempotent by grant id); must not call back into this class. */
+    private val grantFurniture: suspend (userId: String, grantId: String, furnitureId: String) -> Boolean = { _, _, _ -> false },
 ) {
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -551,6 +558,9 @@ class AsaHomeLife(
         )
         s = bumpMonth(s) { it.copy(care = it.care + 1) }
         isoWeek(today()).let { wk -> s = s.copy(weekCare = s.weekCare.filterKeys { it >= isoWeek(today().minus(DatePeriod(days = 21))) } + (wk to (s.weekCare[wk] ?: 0) + 1)) }
+        // review round I G5: the system goals count perfect teas and the days Asa read with you
+        if (id == "tea" && quality == "perfect") s = weekCount(s, "tea_perfect")
+        if (id == "read") s = weekMark(s, "read|$d")
         val (s1, r) = onEvent(userId, s, "care_$id")
         s = s1
         var wishNow = r.wish
@@ -722,6 +732,15 @@ class AsaHomeLife(
                 AsaHomeLifeExtras.guest(key)?.keepsake?.takeIf { it.isNotEmpty() }?.let { s = withKeepsake(s, it) }
             }
             "flags" -> s = s.copy(flags = s.flags + (key to (value == "true" || value == "1")))
+            // Review round I G5: the Monday pick, one of this week's two goals, once a week
+            "weekly" -> {
+                if (key != "pick") return@locked LifeResult(accepted = false, reason = "unknown_key")
+                val wk = isoWeek(today())
+                if (s.weekPick.containsKey(wk) || s.weekDone.containsKey(wk)) return@locked LifeResult(accepted = false, reason = "picked")
+                val level = s.weeklyGift.count { it.value && it.key < wk }
+                if (AsaHomeLifeRoundI.options(wk, level).none { it.id == value }) return@locked LifeResult(accepted = false, reason = "unknown_goal")
+                s = s.copy(weekPick = s.weekPick.filterKeys { it >= isoWeek(today().minus(DatePeriod(days = 28))) } + (wk to value))
+            }
             // Review round F: a story's one choice (key = storyId, value = option index), set once
             "storyChoice" -> {
                 // Review round G: "<storyId>#2" is the second choice (chapter 5) of three stories.
@@ -735,6 +754,9 @@ class AsaHomeLife(
                 if (!value.endsWith("|import")) {
                     s = bumpMonth(s) { it.copy(photos = it.photos + 1) }
                     event = "photo"
+                    // review round I G5: a photo on a day a friend is here counts that friend
+                    val d0 = today().toString()
+                    s.seenVisits.filter { it.substringBefore('|') == d0 }.map { it.substringAfter('|') }.distinct().forEach { k -> s = weekMark(s, "photo|$k") }
                 }
             }
             // Review r4: the engine keeps the newest photos on disk; the index follows the files
@@ -854,6 +876,28 @@ class AsaHomeLife(
         special?.let { sp -> out.copy(kind = sp.kind, line = sp.line ?: out.line, story = sp.story.ifEmpty { out.story }, chapter = sp.chapter ?: out.chapter, coins = out.coins + sp.coins, talk = sp.talk ?: out.talk) } ?: out
     }
 
+    /** Review round I G5: per-week counters and marks for the system goals (kept 3 weeks). */
+    private fun weekCount(s: LifeState, metric: String): LifeState {
+        val wk = isoWeek(today())
+        val cut = isoWeek(today().minus(DatePeriod(days = 21)))
+        return s.copy(weekCounts = s.weekCounts.filterKeys { it.substringBefore('|') >= cut } + ("$wk|$metric" to (s.weekCounts["$wk|$metric"] ?: 0) + 1))
+    }
+
+    private fun weekMark(s: LifeState, mark: String): LifeState {
+        val wk = isoWeek(today())
+        val cut = isoWeek(today().minus(DatePeriod(days = 21)))
+        val m = "$wk|$mark"
+        return if (m in s.weekMarks) s else s.copy(weekMarks = s.weekMarks.filter { it.substringBefore('|') >= cut } + m)
+    }
+
+    /** Review round I G5: a furniture place or move the host accepted (the decorate goal). */
+    suspend fun noteDecorate(userId: String): LifeResult = locked {
+        val s1 = weekCount(state(userId), "decorate")
+        val (s2, k, g) = awards(userId, s1)
+        save(userId, s2)
+        LifeResult(justKeepsakes = k, justGoals = g)
+    }
+
     /** Review round I T5: the treat / sit / play act on a guest the player saw here today. */
     private fun presentToday(s: LifeState, kind: String): Boolean = "${today()}|$kind" in s.seenVisits
 
@@ -866,13 +910,18 @@ class AsaHomeLife(
     /** Review round H: this week's seen visits and the goal level (weeks completed before this one). */
     private fun weeklyState(s: LifeState, wk: String): Triple<AsaHomeLifeRoundH.WeeklyGoal, Int, List<String>> {
         val level = s.weeklyGift.count { it.value && it.key < wk }
-        val goal = AsaHomeLifeRoundH.weeklyGoal(level)
+        // review round I G5: the picked goal (guest or system); the guest goal until a pick
+        val goal = AsaHomeLifeRoundI.options(wk, level).firstOrNull { it.id == s.weekPick[wk] } ?: AsaHomeLifeRoundH.weeklyGoal(level)
         val visits = s.seenVisits.filter { v -> runCatching { isoWeek(LocalDate.parse(v.substringBefore('|'))) }.getOrNull() == wk }
         val kinds = visits.map { it.substringAfter('|') }.distinct().sorted()
         val have = when (goal.metric) {
             "kinds" -> kinds.size
             "visits" -> visits.size
             "fav" -> s.favWeek[wk] ?: 0
+            "tea_perfect" -> s.weekCounts["$wk|tea_perfect"] ?: 0
+            "decorate" -> s.weekCounts["$wk|decorate"] ?: 0
+            "read_days" -> s.weekMarks.count { it.startsWith("$wk|read|") }
+            "photo_guests" -> s.weekMarks.count { it.startsWith("$wk|photo|") }
             else -> 0
         }
         return Triple(goal, have, kinds)
@@ -1254,6 +1303,13 @@ class AsaHomeLife(
         val wk = isoWeek(today)
         // Review round H: the goal escalates week by week and counts only visits the player saw.
         val (goal, have, _) = weeklyState(s, wk)
+        // Review round I G5: a completed goal (any day) gives the week's stamp and the next set piece.
+        if (have >= goal.need && !s.weekDone.containsKey(wk)) {
+            val n = s.weekDone.values.count { it.isNotEmpty() }
+            val piece = AsaHomeLifeRoundI.SET_PIECES.getOrNull(n).orEmpty()
+            val ok = piece.isNotEmpty() && runCatching { grantFurniture(userId, AsaHomeLifeRoundI.grantId(wk), piece) }.getOrDefault(false)
+            s = s.copy(weekDone = s.weekDone + (wk to if (ok) piece else ""))
+        }
         val weekend = today.dayOfWeek.isoDayNumber >= 6
         if (have >= goal.need && weekend && s.weeklyGift[wk] != true) {
             val m = AsaHomeLifeRoundG.weeklyGiftMilestone(wk)
@@ -1526,6 +1582,19 @@ class AsaHomeLife(
                 put("need", goal.need); put("have", have.coerceAtMost(goal.need)); put("level", level)
                 put("kinds", buildJsonArray { kinds.forEach { add(JsonPrimitive(it)) } })
                 put("gift", s.weeklyGift[wk] == true); put("coins", AsaHomeLifeRoundH.weeklyCoins(level))
+                // review round I G5: the two goals, the pick (Monday card), the reward
+                put("options", buildJsonArray { AsaHomeLifeRoundI.options(wk, level).forEach { o -> add(buildJsonObject { put("id", o.id); put("name", o.name); put("nameEn", o.nameEn); put("metric", o.metric); put("need", o.need) }) } })
+                put("picked", s.weekPick[wk].orEmpty())
+                put("pickOpen", date.dayOfWeek.isoDayNumber == 1 && !s.weekPick.containsKey(wk) && !s.weekDone.containsKey(wk))
+                put("done", s.weekDone.containsKey(wk))
+                put("stamp", AsaHomeLifeRoundI.stamp(wk)); put("stampEn", AsaHomeLifeRoundI.stampEn(wk))
+                val got = s.weekDone.values.count { it.isNotEmpty() }
+                val next = AsaHomeLifeRoundI.SET_PIECES.getOrNull(got - if (s.weekDone[wk]?.isNotEmpty() == true) 1 else 0)
+                put("set", buildJsonObject {
+                    put("id", AsaHomeLifeRoundI.SET_ID); put("name", AsaHomeLifeRoundI.SET_NAME); put("nameEn", AsaHomeLifeRoundI.SET_NAME_EN)
+                    put("got", got); put("of", AsaHomeLifeRoundI.SET_PIECES.size)
+                    put("piece", next.orEmpty())   // this week's piece (or the one just granted)
+                })
             })
             // review round H: the guest bar's treats (2-3) and this week's favourite hint for the album
             put("treats", buildJsonArray {
@@ -1563,6 +1632,11 @@ class AsaHomeLife(
                         put("keepsakes", buildJsonArray { ks.forEach { k -> AsaHomeLifeContent.KEEPSAKES.firstOrNull { it.id == k }?.let { add(JsonPrimitive(it.name)) } } })
                         put("line", AsaHomeLifeRoundH.recapLine(kinds.size, care, chapters))
                         put("flag", "recap_$rw")
+                        // review round I G4: next week's goal (the system one: the guest one escalates), the story, the stamp
+                        val nwk = if (rw == week) isoWeek(date.plus(DatePeriod(days = 7))) else week
+                        AsaHomeLifeRoundI.systemGoal(nwk).let { g -> put("nextGoal", g.name); put("nextGoalEn", g.nameEn) }
+                        put("story", story.name); put("storyEn", story.nameEn)
+                        if (s.weekDone.containsKey(rw)) { put("stamp", AsaHomeLifeRoundI.stamp(rw)); put("stampEn", AsaHomeLifeRoundI.stampEn(rw)) }
                     })
                 }
             }

@@ -119,4 +119,50 @@ class AsaHomeReviewRoundITest {
         fixture.epochMillis = monday + 33 * hour
         assertEquals("not_here", l.localSet("u", "guestPlay", "cat", "good").reason)
     }
+
+    // ---------------------------------------------------------------- G5 + G4
+    @Test
+    fun g5_weeklyGoalAcrossSystems_mondayPick_setPieceReward_recapSaysWhatIsNext() = runBlocking<Unit> {
+        val granted = mutableListOf<Pair<String, String>>()
+        val l = AsaHomeLife(InMemoryAsaHomeLifeStore(), fixture.time, grant = { _, key, amount, _ -> if (key in paid) false else { paid[key] = amount; true } }, granted = { it in paid },
+            grantFurniture = { _, gid, fid -> if (granted.any { it.first == gid }) false else { granted += gid to fid; true } })
+        // the system goals walk week by week across systems
+        assertEquals(listOf("tea_perfect", "read_days", "decorate", "photo_guests").toSet(), (0..3).map { AsaHomeLifeRoundI.systemGoal("2026-W${49 + it}").metric }.toSet())
+        fixture.epochMillis = monday + 9 * hour   // Monday 2026-11-30, W49
+        val w0 = l.snapshot("u")["weekly"]!!.jsonObject
+        val opts = w0["options"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertEquals(2, opts.size)
+        assertTrue(w0["pickOpen"]!!.jsonPrimitive.boolean, "Monday: pick 1 of 2")
+        val sys = AsaHomeLifeRoundI.systemGoal("2026-W49")
+        assertEquals("read_days", sys.metric)
+        assertEquals("unknown_goal", l.localSet("u", "weekly", "pick", "wk_nope").reason)
+        assertTrue(l.localSet("u", "weekly", "pick", sys.id).accepted)
+        assertEquals("picked", l.localSet("u", "weekly", "pick", opts[0]).reason, "once a week")
+        val w1 = l.snapshot("u")["weekly"]!!.jsonObject
+        assertEquals(sys.id, w1["id"]!!.jsonPrimitive.content)
+        assertFalse(w1["pickOpen"]!!.jsonPrimitive.boolean)
+        l.care("u", "read")
+        assertEquals(1, l.snapshot("u")["weekly"]!!.jsonObject["have"]!!.jsonPrimitive.int)
+        l.care("u", "read", proposed = true)   // same day: still one day
+        assertEquals(1, l.snapshot("u")["weekly"]!!.jsonObject["have"]!!.jsonPrimitive.int)
+        fixture.epochMillis = monday + 33 * hour   // Tuesday
+        l.care("u", "read")
+        val w2 = l.snapshot("u")["weekly"]!!.jsonObject
+        assertTrue(w2["done"]!!.jsonPrimitive.boolean, "read on 2 different days: done")
+        assertEquals(listOf("asahome_weekly_set_2026-W49" to "armchair_peach"), granted, "the first set piece is real furniture")
+        assertEquals(1, w2["set"]!!.jsonObject["got"]!!.jsonPrimitive.int)
+        // Saturday: the recap says next week's goal, the story being read and the week's stamp
+        fixture.epochMillis = monday + (5 * 24 + 10) * hour
+        val rc = l.snapshot("u")["recap"]!!.jsonObject
+        assertEquals(AsaHomeLifeRoundI.systemGoal("2026-W50").name, rc["nextGoal"]!!.jsonPrimitive.content)
+        assertTrue(rc["story"]!!.jsonPrimitive.content.isNotEmpty())
+        assertEquals(AsaHomeLifeRoundI.stamp("2026-W49"), rc["stamp"]!!.jsonPrimitive.content)
+        // next week (decorate): place / move 3 items -> the second piece
+        fixture.epochMillis = monday + (7 * 24 + 9) * hour
+        val sys2 = AsaHomeLifeRoundI.systemGoal("2026-W50")
+        assertEquals("decorate", sys2.metric)
+        assertTrue(l.localSet("u", "weekly", "pick", sys2.id).accepted)
+        repeat(3) { l.noteDecorate("u") }
+        assertEquals("asahome_weekly_set_2026-W50" to "bookshelf_open", granted.last())
+    }
 }

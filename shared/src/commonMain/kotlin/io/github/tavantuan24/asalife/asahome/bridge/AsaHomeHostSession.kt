@@ -595,6 +595,8 @@ class AsaHomeHostSession(
         if (result.accepted && (result.upserts.isNotEmpty() || result.removals.isNotEmpty())) {
             out += HostMessage("scene.patch", patchPayload(result))
             if (trayActive && type != "request.move") out += editMode(enabled = true, pendingFurnitureId = null)
+            // review round I G5: placing or moving counts toward the decorate goal
+            if (type != "request.remove") dailyRewards?.life?.let { l -> runCatching { l.noteDecorate(uid) } }
             if (type == "request.place") {
                 val cat = result.upserts.firstOrNull()?.furnitureId?.let { catalog.furniture(it)?.category?.name }
                 dailyRewards?.onPlace(uid, cat)?.let { if (it.hasNews()) out += presenceMessage(it) }
