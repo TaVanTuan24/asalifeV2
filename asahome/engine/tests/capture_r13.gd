@@ -710,8 +710,9 @@ func _run() -> void:
 	# r13 UX 2: the held toast comes out once the cards are gone
 	if ctl.speech != null:
 		ctl.speech.clear()
-	for i in 90:
-		if hud.toast_label.visible:
+	# (a guest arrival toast queued in between may show first: wait for ours behind it)
+	for i in 420:
+		if hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết":
 			break
 		await process_frame
 	_chk("toast_after_card", hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết" and not main.card_up(), "toast '%s' visible=%s card_up=%s" % [hud.toast_label.text, hud.toast_label.visible, main.card_up()])
