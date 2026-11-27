@@ -26,6 +26,11 @@ func _ready() -> void:
 	player.volume_db = -60.0
 	add_child(player)
 
+func _exit_tree() -> void:
+	if player != null:
+		player.stop()
+		player.stream = null
+
 func available() -> bool:
 	for k in tracks:
 		if ResourceLoader.exists(str(tracks[k])):

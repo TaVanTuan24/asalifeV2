@@ -23,6 +23,11 @@ func _ready() -> void:
 	_player.volume_db = VOLUME_DB
 	add_child(_player)
 
+func _exit_tree() -> void:
+	if _player != null:
+		_player.stop()
+		_player.stream = null
+
 ## Which bed fits now ("" = silence). Rain wins; birds in the morning; crickets at night.
 func pick() -> String:
 	if sfx == null or not sfx.enabled or paused:

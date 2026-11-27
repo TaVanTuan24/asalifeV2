@@ -32,6 +32,15 @@ func _ready() -> void:
 	_voice.name = "Voice"
 	add_child(_voice)
 
+## Review r3 (exit leaks): stop and drop the players' streams so no AudioStreamWAV playback
+## outlives the tree when the engine process exits mid-sound.
+func _exit_tree() -> void:
+	for pl in [_player, _voice]:
+		if pl != null:
+			pl.stop()
+			pl.stream = null
+	_streams.clear()
+
 func set_enabled(on: bool) -> void:
 	enabled = on
 	if not on and _player != null and _player.playing:
