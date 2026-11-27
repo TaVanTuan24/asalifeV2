@@ -26,8 +26,15 @@ sealed interface QuestsUiState {
         val maxToday: Long = dailyMaximum,
         /** Last 7 days, oldest first. Empty hides the look-back card. */
         val week: List<DayProgress> = emptyList(),
+        /** The latest personal-goal write. The editor closes only on its own confirmed success. */
+        val goalSave: GoalSave? = null,
     ) : QuestsUiState
 }
+
+/** One personal-goal write. [request] tells a newer save from an older one that finishes late. */
+data class GoalSave(val request: Int, val text: String, val status: GoalSaveStatus)
+
+enum class GoalSaveStatus { SAVING, FAILED, SAVED }
 
 object QuestMessages {
     const val ACTION_ERROR = "Chưa lưu được. Thử lại nhé."
