@@ -58,7 +58,20 @@ func occluders() -> Array:
 		var need := COVER_KEEP if _target.get(n, 1.0) < 1.0 else COVER_MIN
 		if cut.get_area() >= area * need:
 			out.append(n)
+	# review round N P2 6: tall decor that is not furniture (the Tết mai vase) fades too when it
+	# stands in front of Asa (its base lower on screen than her feet) and covers her
+	for d in get_tree().get_nodes_in_group(DECOR_GROUP) if is_inside_tree() else []:
+		if not (d is Node2D) or not (d as Node2D).is_visible_in_tree() or not d.has_method("occluder_rect"):
+			continue
+		if (d as Node2D).global_position.y <= asa.global_position.y:
+			continue
+		var cut2: Rect2 = (d.occluder_rect() as Rect2).intersection(body)
+		var need2 := COVER_KEEP if _target.get(d, 1.0) < 1.0 else COVER_MIN
+		if cut2.get_area() >= area * need2:
+			out.append(d)
 	return out
+
+const DECOR_GROUP := "asa_occluder"
 
 func _process(delta: float) -> void:
 	if main == null or main.room == null:

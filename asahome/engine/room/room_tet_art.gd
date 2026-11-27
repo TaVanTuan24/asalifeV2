@@ -99,6 +99,17 @@ class VaseNode extends Node2D:
 	var waiting := false     # review round J: stands by (soft, with a glow) until the player places it
 	var _t := 0.0
 
+	func _ready() -> void:
+		add_to_group("asa_occluder")
+
+	## Review round N P2 6: the vase's screen box (RoomOcclusion fades it when it covers Asa).
+	func occluder_rect() -> Rect2:
+		if art == null or not art.ok or art.vase == null:
+			return Rect2()
+		var s: Vector2 = Vector2(art.vase.get_size()) * global_scale
+		var top: Vector2 = global_position + (-RoomTetArt.VASE_ANCHOR - Vector2(0, RoomTetArt.FLOOR_LIFT)) * global_scale
+		return Rect2(top, s)
+
 	func _process(delta: float) -> void:
 		if waiting:
 			_t += delta

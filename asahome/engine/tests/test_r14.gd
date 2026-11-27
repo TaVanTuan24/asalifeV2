@@ -22,6 +22,7 @@ func run(t) -> void:
 	await _side_after(t, main)
 	await _watch_cue_pill(t, main)
 	await _forced_with_guest(t, main)
+	await _decor_fades_over_asa(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -259,3 +260,35 @@ func _forced_with_guest(t, main) -> void:
 	rj._work_status_t = 0.0
 	_clear_guest(main)
 	g.set_process(true)
+
+# ---------------------------------------------------------------- P2 6: tall decor in front of Asa fades
+class FakeDecor extends Node2D:
+	var r := Rect2()
+	func _ready() -> void:
+		add_to_group("asa_occluder")
+	func occluder_rect() -> Rect2:
+		return r
+
+func _decor_fades_over_asa(t, main) -> void:
+	var ctl = main.asa_controller()
+	var occ: RoomOcclusion = main.room_occlusion
+	var asa: AsaCharacter = ctl.asa
+	var d := FakeDecor.new()
+	asa.get_parent().add_child(d)
+	d.global_position = asa.global_position + Vector2(0, 20)
+	d.r = RoomOcclusion.asa_body_rect(asa).grow(-6)
+	t.check(occ.occluders().has(d), "N P2 6: a tall decor piece (the mai vase) in front of Asa is faded while it covers her")
+	d.global_position = asa.global_position + Vector2(0, -20)
+	t.check(not occ.occluders().has(d), "N P2 6: ...not when it stands behind her")
+	d.global_position = asa.global_position + Vector2(0, 20)
+	for i in 30:
+		occ._process(0.05)
+	t.check(d.modulate.a <= RoomOcclusion.FADE_ALPHA + 0.05 and occ.silhouette != null and occ.silhouette.visible, "N P2 6: ...eased down (alpha %.2f) with Asa's silhouette on top" % d.modulate.a)
+	d.queue_free()
+	await t.process_frame
+	for i in 3:
+		occ._process(0.1)
+	# the real vase answers occluder_rect()
+	var v := RoomTetArt.VaseNode.new()
+	t.check(v.has_method("occluder_rect"), "N P2 6: the Tết mai vase reports its box to RoomOcclusion")
+	v.free()
