@@ -425,7 +425,7 @@ func _ux_overlap(t) -> void:
 			t.check(not pr.intersects(hud.tip_target), "UX1: tip %s does not cover its target%s" % [hud.tip_key, tag])
 			t.check(RoomHud._rect_gap(pr, ring) <= ScreenLayout.dp(120.0), "UX1: tip %s sits next to its target (%.0f px)%s" % [hud.tip_key, RoomHud._rect_gap(pr, ring), tag])
 			var a := hud.tip_arrow()
-			t.check(a.size() < 2 or a[0].distance_to(a[1]) <= ScreenLayout.dp(RoomHud.TIP_ARROW_MAX_DP) + 0.5, "UX1: short arrow%s" % tag)
+			t.check(a.size() < 2 or hud.tip_far or a[0].distance_to(a[1]) <= ScreenLayout.dp(RoomHud.TIP_ARROW_MAX_DP) + 0.5, "UX1: short arrow (unless the tip had to sit away from its ring)%s" % tag)
 			t.check(hud.tip_scrim_rects(rootw.get_visible_rect().size).size() == 4, "UX1: dim scrim around the ring%s" % tag)
 			await _ov(t, main, "tip " + hud.tip_key + tag)
 			hud._on_tip_got()

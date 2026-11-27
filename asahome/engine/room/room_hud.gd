@@ -764,6 +764,9 @@ func place_panel(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
 		for f in focus_rects.call():
 			if f is Rect2 and (f as Rect2).has_area() and r.intersects((f as Rect2).grow(4.0)):
 				hit = true
+	for o in occ:   # round H UX 1: covering a HUD piece (Sắp xếp, the tab) counts as a hit too
+		if (o as Rect2).has_area() and r.intersects(o as Rect2):
+			hit = true
 	if not hit:
 		return p
 	sheet_fallbacks += 1
@@ -792,8 +795,64 @@ func place_panel(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
 		if clear:
 			return cc.floor()
 	sheet_overlaps += 1
-	return (tries[0] as Vector2).floor()
+	return least_cover(want, sz, occ, view, 12.0, 4.0)
 var sheet_overlaps := 0   # tests: sheets that could not clear everything
+
+## Round H UX 1: place_panel, then (when it still covers something) the spot on a coarse grid that
+## covers the least of the HUD, Asa, the prop, the guest, the toast and the tier.
+func place_best(want: Vector2, sz: Vector2, view: Vector2) -> Vector2:
+	var p := place_panel(want, sz, view)
+	var occ := occupied_rects()
+	for tr in [tier_rect(), toast_rect()]:
+		if (tr as Rect2).has_area():
+			occ.append(tr)
+	var cost := func(at: Vector2) -> float:
+		var r := Rect2(at, sz)
+		var c := 0.0
+		for o in occ:
+			c += r.intersection((o as Rect2).grow(4.0)).get_area()
+		return c
+	if float(cost.call(p)) <= 0.0:
+		return p
+	return least_cover(p, sz, occ, view, 12.0, 4.0)
+
+## Round H UX 1: the spot for a panel of [sz] that covers the least of [occ] (each grown by
+## [pad]); ties go to the spot nearest [want]. Candidates: a coarse screen grid plus every
+## position flush against an obstacle's edge, so a tight gap (between the chips and the tab) is found.
+static func least_cover(want: Vector2, sz: Vector2, occ: Array, view: Vector2, margin := 12.0, pad := 4.0) -> Vector2:
+	var lo := Vector2(margin, margin)
+	var hi := (view - sz - Vector2(margin, margin)).max(lo)
+	var xs: Array = [want.x, lo.x, hi.x]
+	var ys: Array = [want.y, lo.y, hi.y]
+	for i in 11:
+		xs.append(lo.x + (hi.x - lo.x) * i / 10.0)
+	for i in 7:
+		ys.append(lo.y + (hi.y - lo.y) * i / 6.0)
+	var grown: Array = []
+	for o in occ:
+		if (o as Rect2).has_area():
+			var g: Rect2 = (o as Rect2).grow(pad)
+			grown.append(g)
+			xs.append(g.position.x - sz.x)
+			xs.append(g.end.x)
+			ys.append(g.position.y - sz.y)
+			ys.append(g.end.y)
+	var best := want.clamp(lo, hi)
+	var best_c := INF
+	var best_d := INF
+	for x in xs:
+		for y in ys:
+			var at := Vector2(clampf(float(x), lo.x, hi.x), clampf(float(y), lo.y, hi.y))
+			var r := Rect2(at, sz)
+			var c := 0.0
+			for g in grown:
+				c += r.intersection(g as Rect2).get_area()
+			var d := at.distance_squared_to(want)
+			if c < best_c - 0.5 or (absf(c - best_c) <= 0.5 and d < best_d):
+				best_c = c
+				best_d = d
+				best = at
+	return best.floor()
 
 ## Review r3 UX: the nearest spot for a panel of [sz] (wanted at [want]) that clears every rect in
 ## [occupied] by [pad] and stays on screen; [want] when nothing fits.
@@ -1011,6 +1070,17 @@ func set_modal(on: bool) -> void:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else (Control.MOUSE_FILTER_STOP if c == tasks_chip else Control.MOUSE_FILTER_IGNORE)
 	if not on and _layout != null:
 		_layout_top()
+
+## Round H UX 1/4: a full sheet (the shop) covers the dock: the dock, its tab, Khác… and Sắp xếp
+## fade out under it (input is already taken by the sheet), so nothing peeks through its edges.
+var sheet_open := false
+func set_sheet(on: bool) -> void:
+	sheet_open = on
+	for c in [dock, btn_collapse, more_panel, arrange_button]:
+		if c != null and is_instance_valid(c):
+			(c as CanvasItem).modulate.a = 0.0 if on else 1.0
+	if on:
+		set_more_open(false)
 
 func top_chips_hidden() -> bool:
 	return modal_open
@@ -1922,7 +1992,13 @@ func _place_tip(force := false) -> void:
 		if d < best_d:
 			best_d = d
 			best = p
+	tip_far = best_d >= 1e5
+	if tip_far:   # round H UX 1: nothing clear beside the ring: the spot that covers least
+		best = least_cover(wants[0], sz, occ, view, 12.0, 0.0)
 	tip_panel.position = best.floor()
+
+## True when the tip could not sit beside its ring: the arrow then runs all the way to the ring.
+var tip_far := false
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
 	var dx := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x))
@@ -1944,7 +2020,7 @@ func tip_arrow() -> PackedVector2Array:
 	if to.distance_to(from) < 8.0:
 		return PackedVector2Array()
 	var cap := ScreenLayout.dp(TIP_ARROW_MAX_DP)
-	if to.distance_to(from) > cap:
+	if to.distance_to(from) > cap and not tip_far:
 		to = from + (to - from).normalized() * cap
 	return PackedVector2Array([from, to])
 

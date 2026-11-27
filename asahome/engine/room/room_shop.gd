@@ -8,6 +8,7 @@ var saving_id := ""
 signal buy_pressed(furniture_id: String)
 signal place_pressed(furniture_id: String)
 signal closed()
+signal opened()   # round H: the HUD under the sheet steps aside
 
 const VI := {
 	"title": "Cửa hàng", "inv_title": "Kho đồ", "close": "Đóng", "buy": "Mua", "place": "Đặt",
@@ -279,6 +280,7 @@ func open() -> void:
 	_open = true
 	visible = true
 	_rebuild()
+	opened.emit()
 
 func open_inventory() -> void:
 	_mode = "inventory"
@@ -286,6 +288,7 @@ func open_inventory() -> void:
 	_open = true
 	visible = true
 	_rebuild()
+	opened.emit()
 
 func toggle_inventory() -> void:
 	if _open and _mode == "inventory":

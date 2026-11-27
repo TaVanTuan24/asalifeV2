@@ -207,9 +207,16 @@ func _guest_staying() -> bool:
 	var g = main.room_guests if main != null else null
 	return g != null and g.phase == "stay" and g.kind != ""
 
+var _story_place_t := 0.0
 func _process(_delta: float) -> void:
 	if name_prompt_up():
 		place_name_prompt()
+	_park_story_card()
+	if story_card_up():
+		_story_place_t -= _delta
+		if _story_place_t <= 0.0:   # round H UX 1: Asa / the guest move: keep the card off them
+			_story_place_t = 0.25
+			place_story_card()
 	_tick_guest_bar()
 	if play_up():
 		place_play()
@@ -581,6 +588,34 @@ func _placement_for(prop: String) -> String:
 					return str(n.placement_id)
 	return ""
 
+## Round H UX 1: the story choice steps aside while another panel is open (care menu, Khác…, the
+## shop, a tip, the recap, a care moment) and comes back when it closes; it never sits under them.
+var story_parked := false
+func _story_blocked() -> bool:
+	if main == null:
+		return false
+	var hud = main.room_hud
+	if hud != null and ((hud.tip_panel != null and hud.tip_panel.visible) or hud.more_open or hud.sheet_open):
+		return true
+	if main.care_menu != null and main.care_menu.is_open():
+		return true
+	if main.room_round_h != null and main.room_round_h.recap_up():
+		return true
+	if main.room_r2 != null and main.room_r2.micro != null and main.room_r2.micro.visible:
+		return true
+	return main.room_companion != null and main.room_companion.is_open()
+
+func _park_story_card() -> void:
+	if story_card == null or not is_instance_valid(story_card):
+		return
+	if story_card.visible and _story_blocked():
+		story_card.visible = false
+		story_parked = true
+	elif story_parked and not _story_blocked():
+		story_parked = false
+		story_card.visible = true
+		place_story_card()
+
 func story_card_up() -> bool:
 	return story_card != null and story_card.visible
 
@@ -611,6 +646,7 @@ func maybe_story_choice(q: Dictionary) -> bool:
 func _build_story_card(ask: String, options: Array) -> void:
 	if story_card != null:
 		story_card.queue_free()
+	story_parked = false
 	story_card = PanelContainer.new()
 	story_card.name = "StoryChoice"
 	var sb := StyleBoxFlat.new()
@@ -669,9 +705,14 @@ func place_story_card() -> void:
 	var m := ScreenLayout.dp(12)
 	var obstacles: Array = []
 	if main != null and main.room_hud != null:
-		for r in main.room_hud.occupied_rects(false):
+		for r in main.room_hud.occupied_rects(true):   # round H: the guest, bubbles, badge too
 			if (r as Rect2).has_area():
 				obstacles.append(r)
+		for r in [main.room_hud.toast_rect(), main.room_hud.tier_rect()]:
+			if (r as Rect2).has_area():
+				obstacles.append(r)
+		if main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible:
+			obstacles.append(main.room_hud.tip_panel.get_global_rect())
 	var asa_rects: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
 	for r in asa_rects:
 		obstacles.append((r as Rect2).grow(m))
@@ -699,6 +740,8 @@ func place_story_card() -> void:
 			best = at
 		if cost <= 0.0:
 			break
+	if best_cost > 0.0:   # round H: the spot on screen that covers least (tight gaps included)
+		best = RoomHud.least_cover(centre, sz, obstacles, vs, m, 0.0)
 	story_card.position = best.floor()
 	story_dodged_asa = not asa_rects.is_empty() and not Rect2(story_card.position, sz).intersects(asa_rects[0])
 

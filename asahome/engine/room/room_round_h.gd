@@ -6,10 +6,10 @@ class_name RoomRoundH
 extends CanvasLayer
 
 const T_VI := {"recap_title": "Tuần của mình", "recap_guests": "%d bạn nhỏ ghé chơi", "recap_care": "%d lần chăm sóc",
-	"recap_chapters": "%d chương truyện", "recap_fav": "%d lần đúng món khoái khẩu", "recap_ks": "Kỷ niệm mới: %s", "recap_ok": "Cảm ơn bạn",
+	"recap_chapters": "%d chương truyện", "recap_fav": "%d lần đúng món khoái khẩu", "recap_ks": "Kỷ niệm mới: %s", "recap_ok": "Cảm ơn bạn", "recap_more": "và %d món nữa",
 	"weekly": "Mục tiêu tuần: %s (%d/%d, +%d xu)", "fav_title": "Tuần này các bạn nhỏ thích"}
 const T_EN := {"recap_title": "Our week", "recap_guests": "%d little friends visited", "recap_care": "%d care moments",
-	"recap_chapters": "%d story chapters", "recap_fav": "%d favourite treats", "recap_ks": "New keepsakes: %s", "recap_ok": "Thank you",
+	"recap_chapters": "%d story chapters", "recap_fav": "%d favourite treats", "recap_ks": "New keepsakes: %s", "recap_ok": "Thank you", "recap_more": "and %d more",
 	"weekly": "Weekly goal: %s (%d/%d, +%d coins)", "fav_title": "This week the little friends love"}
 
 var main
@@ -43,16 +43,43 @@ func recap_due() -> bool:
 func recap_up() -> bool:
 	return recap_card != null and is_instance_valid(recap_card) and recap_card.visible
 
+## Round H UX 1: the recap steps aside while a tip, a care moment, a panel or a guest play is up.
+var recap_parked := false
+var _place_t := 0.0
+func _blocked() -> bool:
+	var hud = main.room_hud
+	if hud != null and ((hud.tip_panel != null and hud.tip_panel.visible) or hud.more_open or hud.sheet_open):
+		return true
+	if main.care_menu != null and main.care_menu.is_open():
+		return true
+	if main.room_r2 != null and main.room_r2.micro != null and main.room_r2.micro.visible:
+		return true
+	if main.room_round_f != null and (main.room_round_f.play_up() or main.room_round_f.story_card_up()):
+		return true
+	return main.room_companion != null and main.room_companion.is_open()
+
 func _process(delta: float) -> void:
+	if recap_card != null and is_instance_valid(recap_card):
+		if recap_card.visible and _blocked():
+			recap_card.visible = false
+			recap_parked = true
+		elif recap_parked and not _blocked():
+			recap_parked = false
+			recap_card.visible = true
 	if recap_up():
-		_place()
+		_place_t -= delta
+		if _place_t <= 0.0:
+			_place_t = 0.25
+			_place()
+		return
+	if recap_parked:
 		return
 	if not recap_due():
 		return
 	_wait -= delta
 	if _wait > 0.0:
 		return
-	if main.bubbles_hidden() or (main.room_r2 != null and main.room_r2.is_busy()) or (main.room_hud != null and main.room_hud.tip_panel != null and main.room_hud.tip_panel.visible):
+	if main.bubbles_hidden() or _blocked() or (main.room_r2 != null and main.room_r2.is_busy()) or (main.room_hud != null and not main.room_hud.tips_done()):
 		_wait = 2.0
 		return
 	show_recap()
@@ -78,15 +105,18 @@ func show_recap() -> bool:
 		rows.append(t["recap_fav"] % int(recap.get("fav", 0)))
 	var ks: Array = recap.get("keepsakes", [])
 	if not ks.is_empty():
-		rows.append(t["recap_ks"] % ", ".join(ks.map(func(x): return str(x))))
+		var names: Array = ks.slice(0, 3).map(func(x): return str(x))
+		if ks.size() > 3:
+			names.append(t["recap_more"] % (ks.size() - 3))
+		rows.append(t["recap_ks"] % ", ".join(names))
 	for r in rows:
 		var l: Label = main.room_r2._label(16, "• " + str(r))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = ScreenLayout.touch(300)
+		l.custom_minimum_size.x = _card_w()
 		box.add_child(l)
 	var line: Label = main.room_r2._label(16, str(recap.get("line", "")))
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.custom_minimum_size.x = ScreenLayout.touch(300)
+	line.custom_minimum_size.x = _card_w()
 	line.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 	box.add_child(line)
 	var ok: Button = main.room_r2._button(t["recap_ok"], 200.0)
@@ -103,12 +133,24 @@ func show_recap() -> bool:
 		ctl.asa.play_happy()
 	return true
 
+## Round H UX 1: wide enough that the card stays short on a landscape phone.
+func _card_w() -> float:
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size if main != null and main.is_inside_tree() else Vector2(1280, 720)
+	return clampf(vs.x * 0.36, ScreenLayout.touch(300), ScreenLayout.touch(520))
+
 func _place() -> void:
 	if recap_card == null:
 		return
 	main.room_r2._place_center(recap_card)
+	if main.room_hud != null:   # clear of the chips, the dock, Asa and the guest
+		recap_card.reset_size()
+		var sz := recap_card.get_combined_minimum_size()
+		recap_card.size = sz
+		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		recap_card.position = main.room_hud.place_best(recap_card.position, sz, vs)
 
 func close_recap() -> void:
+	recap_parked = false
 	if not recap_up():
 		return
 	recap_card.visible = false

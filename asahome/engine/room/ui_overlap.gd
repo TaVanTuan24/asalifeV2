@@ -14,10 +14,10 @@ static func collect(main) -> Array:
 	var out: Array = []
 	var hud = main.room_hud
 	var add := func(n: String, r: Rect2, node = null) -> void:
-		if r.has_area():
+		if r.has_area() and (node == null or _shown(node)):
 			out.append([n, r, node])
 	var ctl_add := func(n: String, c) -> void:
-		if c != null and is_instance_valid(c) and (c as Control).is_visible_in_tree():
+		if c != null and is_instance_valid(c) and (c as Control).is_visible_in_tree() and _shown(c):
 			out.append([n, (c as Control).get_global_rect(), c])
 	if hud != null:
 		if hud.status_bar != null and hud.status_bar.visible:
@@ -60,6 +60,15 @@ static func collect(main) -> Array:
 	if main.room_guests != null and main.room_guests.has_method("screen_rect"):
 		add.call("guest", main.room_guests.screen_rect())
 	return out
+
+## Faded to nothing (set_modal / set_sheet) counts as hidden.
+static func _shown(c) -> bool:
+	var n: Node = c
+	while n != null and n is CanvasItem:
+		if (n as CanvasItem).modulate.a < 0.02 or (n as CanvasItem).self_modulate.a < 0.02:
+			return false
+		n = n.get_parent()
+	return true
 
 static func _related(a, b) -> bool:
 	if a == null or b == null or not (a is Node) or not (b is Node):

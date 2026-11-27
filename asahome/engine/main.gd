@@ -165,7 +165,8 @@ func _ready() -> void:
 	room_shop.buy_pressed.connect(request_buy_furniture)
 	room_shop.save_pressed.connect(set_saving_goal)
 	room_shop.place_pressed.connect(request_place_furniture)
-	room_shop.closed.connect(func(): pass)
+	room_shop.closed.connect(func(): room_hud.set_sheet(false))
+	room_shop.opened.connect(func(): room_hud.set_sheet(true))
 	room_fade = RoomFade.new()
 	room_fade.name = "RoomFade"
 	add_child(room_fade)
@@ -283,7 +284,7 @@ func _ready() -> void:
 		asa_ctl.speech.blocker = quiet_mode
 		asa_ctl.speech.top_limit = speech_top
 		asa_ctl.speech.zoomed_out = func() -> bool: return camera != null and not camera.companion and camera.zoom.x <= camera.fit_zoom * 1.15
-		asa_ctl.speech.avoid = func() -> Array: return room_hud.occupied_rects(false) + modal_rects() + pin_rects() if room_hud != null else []
+		asa_ctl.speech.avoid = speech_avoid
 		asa_ctl.speech.subject = func() -> Rect2:
 			var f := focus_rects()
 			return f[0] if not f.is_empty() else Rect2()
@@ -1488,3 +1489,14 @@ func _refresh_presence() -> void:
 	if _pending_hud_toast != "":
 		room_hud.toast(_pending_hud_toast)
 		_pending_hud_toast = ""
+
+## Round H UX: Asa's bubble stays off the HUD, open panels, pins AND the visiting guest's body.
+func speech_avoid() -> Array:
+	if room_hud == null:
+		return []
+	var out: Array = room_hud.occupied_rects(false) + modal_rects() + pin_rects()
+	if room_guests != null and room_guests.has_method("screen_rect"):
+		var g: Rect2 = room_guests.screen_rect()
+		if g.has_area():
+			out.append(g)
+	return out
