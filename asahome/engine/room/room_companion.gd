@@ -168,6 +168,9 @@ func _ready() -> void:
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.add_theme_constant_override("separation", 10)
+	# review round M UX 7: the body fills the card's width, so centred headers / grids are centred
+	# in the card (it shrank to its widest row and sat left of the card's middle)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# review r2: wider dialogs can get tall on phones; the body scrolls instead of leaving the screen
 	body_scroll = ScrollContainer.new()
 	body_scroll.name = "BodyScroll"

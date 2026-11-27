@@ -385,7 +385,12 @@ func inside_tile(k: String) -> Vector2i:
 	# the corner) or on the door tile; edge tiles are only a fallback
 	var doors: Array = room.door_tiles() if room.has_method("door_tiles") else []
 	var inner := func(t: Vector2i) -> bool:
-		return free.call(t) and t.x >= 1 and t.y >= 1 and not doors.has(t)   # x / y = 0 are the wall rows
+		if not free.call(t) or t.x < 1 or t.y < 1:   # x / y = 0 are the wall rows
+			return false
+		for d in doors:   # ...and not on / beside the door (the guest stood in front of it)
+			if absi(t.x - d.x) <= 1 and absi(t.y - d.y) <= 1:
+				return false
+		return true
 	nap_on = ""
 	nap_lift = 0.0
 	if k == "cat":

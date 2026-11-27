@@ -162,6 +162,8 @@ func ribbon_pivot() -> Vector2:
 var beat2_room := 0   # tests
 var tempo_room := 0   # tests
 func _room_cues(t: float) -> void:
+	if not play.marks:
+		return
 	var over := guest_pos + Vector2(-22.0 * side, -58.0)
 	if play.land2_s > 0.0 and play.mode in ["ball", "ribbon", "hop"] and t < play.land2_s + 0.3:
 		beat2_room += 1

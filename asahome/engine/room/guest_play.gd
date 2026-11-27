@@ -138,7 +138,12 @@ func tempo_changed(at: float) -> bool:
 ## Review round M P1 5: the fake-out moves the REAL ball / carrot / ribbon: a 0..1 dip around
 ## fake_s (0 elsewhere), so the player sees it dip and come back up.
 const FAKE_DIP_S := 0.22
+## Captures only (capture_r13 pixel diffs): false draws the round without its twist marks, so a
+## frame with them can be compared to one without (the twist is proven visible on the capture).
+var marks := true
 func fake_dip(at: float) -> float:
+	if not marks:
+		return 0.0
 	if twist != "fake" or reduced_motion:
 		return 0.0 if twist != "fake" else (1.0 if absf(at - fake_s) < FAKE_DIP_S * 0.5 else 0.0)
 	var d := absf(at - fake_s)
@@ -374,9 +379,10 @@ func _draw_gauge() -> void:
 					gauge.draw_line(c, c + Vector2(cos(ang), sin(ang)) * r, Color(0.6, 0.5, 0.45), sw)
 			else:
 				# round M UX 8 / P1 5: one music note per beat to whistle (4 on the double round)
-				var n := need_taps()
+				var n := need_taps() if marks else mini(need_taps(), 3)
 				notes_drawn = n
-				var step := r * (0.9 if n <= 3 else 0.7)
+				# wrap-up: spread across the card (they overlapped each other and the ring at 0.9 r)
+				var step := maxf(r * (0.9 if n <= 3 else 0.7), sz.x * (0.17 if n <= 3 else 0.14))
 				for i in n:
 					_note(c + Vector2((i - (n - 1) * 0.5) * step, 2 * z), z, i < taps.size(), sw)
 		"pots":
@@ -430,6 +436,8 @@ func _note(c: Vector2, z: float, on: bool, sw: float) -> void:
 
 ## Round M P1 5: "faster" chevrons beside the pulse once the tempo changed.
 func _fast_mark(p: Vector2, z: float) -> void:
+	if not marks:
+		return
 	for i in 2:
 		var o := p + Vector2(i * 6 * z, 0)
 		gauge.draw_polyline(PackedVector2Array([o + Vector2(-3 * z, -4 * z), o + Vector2(1 * z, 0), o + Vector2(-3 * z, 4 * z)]), PULSE_FAST, maxf(1.0, 2.0 * z), true)
@@ -437,6 +445,8 @@ func _fast_mark(p: Vector2, z: float) -> void:
 ## Round M P1 5: the second beat's marker on the target: a "2" ring that fills as the second
 ## moment comes (and stays empty before the first).
 func _beat2_mark(p: Vector2, z: float) -> void:
+	if not marks:
+		return
 	beat2_drawn += 1
 	var near := clampf(1.0 - absf(t - land2_s) / 0.6, 0.0, 1.0) if t > land_s else 0.0
 	var q := p + Vector2(22 * z, -16 * z)

@@ -555,10 +555,44 @@ func show_project_chip(secs := 4.0) -> bool:
 	if main.room_hud != null and main.room_hud.tasks_chip != null:
 		var cr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
 		y = cr.end.y + ScreenLayout.dp(6)
-	project_chip.position = Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
+	var at := Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
+	# review round M wrap-up: the chip comes with Asa's away line; it never covers her bubble (the
+	# r13 evening open showed it over the line's first row)
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and ctl.speech.is_showing() and main.room_hud != null:
+		var br: Rect2 = ctl.speech.bubble_rect()
+		if br.has_area() and Rect2(at, project_chip.size).intersects(br.grow(ScreenLayout.dp(6))):
+			at = main.room_hud.place_best(at, project_chip.size, vs, [br.grow(ScreenLayout.dp(6))])
+	project_chip.position = at.floor()
 	_chip_t = secs
 	project_chip.visible = true
 	return true
+
+func _interactive(pid: String) -> bool:
+	var node = main.room.placement_node(pid) if main.room != null else null
+	if node == null or not (node is FurnitureNode):
+		return false
+	return AsaWork.can_work(main.room, node) or not AsaSpots.world_spots(node.placement, node.def, node.meta).is_empty()
+
+## The nearest usable seat (a chair first) within 2 tiles of [pid]'s furniture, else "".
+func _seat_near(pid: String) -> String:
+	var node = main.room.placement_node(pid) if main.room != null else null
+	if node == null:
+		return ""
+	var r: Rect2i = node.tile_rect
+	var best := ""
+	var best_d := INF
+	for n in main.room.placement_nodes():
+		if not (n is FurnitureNode) or n == node or n.layer != "FLOOR" or not _interactive(str(n.placement_id)):
+			continue
+		var t: Rect2i = n.tile_rect
+		var dx := maxi(0, maxi(r.position.x - t.end.x + 1, t.position.x - r.end.x + 1))
+		var dy := maxi(0, maxi(r.position.y - t.end.y + 1, t.position.y - r.end.y + 1))
+		var d := float(dx + dy) - (0.5 if str(n.furniture_id).begins_with("chair") else 0.0)
+		if dx + dy <= 2 and d < best_d:
+			best_d = d
+			best = str(n.placement_id)
+	return best
 
 func _free_to_work() -> bool:
 	if main.room_r2 != null and main.room_r2.is_busy():
@@ -607,10 +641,13 @@ func maybe_work(force := false) -> bool:
 			if pid == "" or not ctl.go_water(pid, false, false):
 				ctl.asa.play_oneshot("react")
 		_:
-			if pid != "":
-				_work_pid = pid
+			# review round M wrap-up: a prop on furniture Asa cannot use itself (the desk: its laptop is
+			# worked from the chair) sends her to the seat beside it, so she visibly works at the prop
+			var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
+			if target != "":
+				_work_pid = target
 				_work_status_t = WORK_LINE_MAX_S
-				ctl.handle_command({"command": "INTERACT", "placementId": pid})
+				ctl.handle_command({"command": "INTERACT", "placementId": target})
 			else:
 				ctl.asa.play_oneshot("react")
 	if main.has_method("_refresh_status"):

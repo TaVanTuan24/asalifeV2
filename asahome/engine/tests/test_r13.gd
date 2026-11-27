@@ -39,6 +39,8 @@ func run(t) -> void:
 	await _ux_more_panel(t, main)
 	await _ux_lixi_off_asa(t, main)
 	await _ux_tray_soft(t, main)
+	await _work_at_desk(t, main)
+	await _chip_off_bubble(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -402,7 +404,10 @@ func _ux_guest_spawn(t, main) -> void:
 	var bad := []
 	for k in ["puppy", "squirrel", "hamster", "rabbit"]:
 		var tl: Vector2i = g.inside_tile(k)
-		if tl.x < 1 or tl.y < 1 or main.room.door_tiles().has(tl):
+		var near_door := false
+		for d in main.room.door_tiles():
+			near_door = near_door or (absi(tl.x - d.x) <= 1 and absi(tl.y - d.y) <= 1)
+		if tl.x < 1 or tl.y < 1 or near_door:
 			bad.append([k, tl])
 	t.check(bad.is_empty(), "M UX 4: guests never spawn on the wall rows / corner or the door tile (%s in %s)" % [bad, sz])
 	var doors: Array = main.room.door_screen_rects()
@@ -467,6 +472,8 @@ func _ux_album(t, main) -> void:
 	await t.process_frame
 	var grid := comp.body.find_child("AlbumGrid", true, false) as GridContainer
 	t.check(grid != null and grid.get_parent() is CenterContainer, "M UX 7: the top album grid sits in a CenterContainer")
+	await t.process_frame
+	t.check(comp.body.size.x >= comp.body_scroll.size.x - ScreenLayout.dp(24), "M UX 7: the album body fills the card's width (%.0f of %.0f), so centred means the card's middle" % [comp.body.size.x, comp.body_scroll.size.x])
 	if grid != null:
 		await t.process_frame
 		var gr := grid.get_global_rect()
@@ -542,3 +549,46 @@ func _ux_tray_soft(t, main) -> void:
 	await t.process_frame
 	t.check(tray.gradient_steps >= 20 and tray.rim_strokes == 0, "M UX 12: the tray and fruit are gradient-painted with no outline rims (%d layers, %d rims)" % [tray.gradient_steps, tray.rim_strokes])
 	tray.queue_free()
+
+
+# ---------------------------------------------------------------- wrap-up: a desk project is worked from the chair
+func _work_at_desk(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	_clear_guest(main)
+	var p: Dictionary = r11._proj(3, [])
+	p["id"] = "song"
+	p["prop"] = "table"
+	p["pose"] = "sit"
+	_life_with(main, {"project": p})
+	await t.process_frame
+	var desk: String = main.room_round_f._placement_for("table")
+	if desk == "" or rj._interactive(desk):
+		t.check(true, "M wrap-up: (the table here is usable itself: %s)" % desk)
+		return
+	t.check(rj.maybe_work(true), "M wrap-up: a desk project session starts")
+	t.check(rj._work_pid != "" and rj._work_pid != desk and str(main.room.placement_node(rj._work_pid).furniture_id).begins_with("chair"),
+		"M wrap-up: Asa goes to the chair by the desk (%s), not a dead INTERACT on the desk (%s)" % [rj._work_pid, desk])
+	t.check(rj.working_now(), "M wrap-up: ...and the status line stays while she works there")
+	ctl.asa.stop()
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+
+
+# ---------------------------------------------------------------- wrap-up: the project chip never covers the away line
+func _chip_off_bubble(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	ctl.speech.clear()
+	_life_with(main, {"project": r11._proj(3, [])})
+	await t.process_frame
+	rj.away_said = "Lúc bạn vắng, Asa đã viết thêm 3 đoạn cho bài hát."
+	rj._say_away()
+	await t.process_frame
+	await t.process_frame
+	rj.show_project_chip(4.0)
+	var br: Rect2 = ctl.speech.bubble_rect()
+	var cr: Rect2 = rj.project_chip.get_global_rect()
+	t.check(ctl.speech.is_showing() and not cr.intersects(br), "M wrap-up: the project chip keeps off Asa's away-line bubble (%s vs %s)" % [cr, br])
+	ctl.speech.clear()
+	rj.project_chip.visible = false
