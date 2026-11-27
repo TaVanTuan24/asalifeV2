@@ -213,5 +213,23 @@ func _draw_clouds(vs: Vector2) -> void:
 			col.a = 0.22
 		if raining:
 			col = cloud_color()
-		if atlas != null:
+			soft_cloud(_fx, Rect2(p, sz), col, int(s[4]))   # round H UX 2: soft painted rain clouds
+			soft_clouds += 1
+		elif atlas != null:
 			_fx.draw_texture_rect_region(atlas, Rect2(p, sz), region, col)
+
+## Round H UX 2: a soft cloud: overlapping lobes, each a stack of faint discs (feathered edge,
+## a slightly darker belly). No hard outline, no texture.
+var soft_clouds := 0
+static func soft_cloud(ci: CanvasItem, r: Rect2, col: Color, seed_i := 0) -> void:
+	var lobes := [Vector2(0.18, 0.62), Vector2(0.36, 0.40), Vector2(0.56, 0.34), Vector2(0.76, 0.50), Vector2(0.50, 0.66), Vector2(0.86, 0.68)]
+	var base_r := r.size.y * 0.42
+	for i in lobes.size():
+		var c: Vector2 = r.position + r.size * (lobes[i] as Vector2)
+		var rr := base_r * (0.75 + 0.25 * fposmod(sin(float(i * 7 + seed_i)) * 43758.5, 1.0))
+		for k in 5:
+			var f := 1.0 - k * 0.16
+			ci.draw_circle(c, rr * (1.18 - k * 0.09), Color(col.r, col.g, col.b, col.a * 0.16 * f))
+	# a soft darker belly
+	var belly := Color(col.r * 0.85, col.g * 0.86, col.b * 0.9, col.a * 0.18)
+	ci.draw_circle(r.position + r.size * Vector2(0.5, 0.72), base_r * 1.1, belly)

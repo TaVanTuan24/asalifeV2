@@ -476,6 +476,7 @@ var tea_count := 0
 var _tea_cool := 15.0
 var _tea_goal := Vector2i(-1, -1)
 var _tea_prop := ""
+var tea_arrivals := 0   # tests: round H UX 3 Asa reached the tea table
 var _tea_wait := 0.0
 
 func can_tea() -> bool:
@@ -522,8 +523,8 @@ func sip_tea(node = null) -> bool:
 	return true
 
 ## Walk next to the nearest reachable tea prop ([placement_id] forces one) and sip there.
-func go_have_tea(placement_id := "") -> bool:
-	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not can_tea():
+func go_have_tea(placement_id := "", force := false) -> bool:
+	if asa == null or (not force and (asa.mode != AsaCharacter.Mode.IDLE or not can_tea())) or (force and asa.mode == AsaCharacter.Mode.POSE):
 		return false
 	var props := tea_props()
 	if placement_id != "":
@@ -567,7 +568,10 @@ func _tick_tea(delta: float) -> void:
 	var goal := _tea_goal
 	_tea_goal = Vector2i(-1, -1)
 	if asa.mode == AsaCharacter.Mode.IDLE and asa.tile == goal:
-		sip_tea(room.placement_node(_tea_prop) if room != null else null)
+		var tn = room.placement_node(_tea_prop) if room != null else null
+		if not sip_tea(tn):
+			_face_node(tn)   # round H UX 3: at the table for the pour, facing it
+		tea_arrivals += 1
 
 # ---------------------------------------------------------------- P6 stretch / water / teddy (approved t278u)
 
@@ -1344,7 +1348,7 @@ func do_care(kind: String) -> bool:
 	var ok := false
 	match kind:
 		"tea":
-			ok = go_have_tea() or sip_tea()
+			ok = go_have_tea("", true) or sip_tea()   # round H UX 3: she walks to the tea table
 			if emote != null:
 				emote.pop("tea")
 		"cook":

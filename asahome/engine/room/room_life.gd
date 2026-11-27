@@ -163,7 +163,12 @@ func _sync_clocks() -> void:
 			n.queue_redraw()
 
 func shafts_enabled() -> bool:
-	return lighting in ["DAY", "DAWN", "DUSK"] and not raining()
+	return lighting in ["DAY", "DAWN", "DUSK"]
+
+## Round H UX 2: a rainy day keeps a dim, cool window shaft (a third of the sunny one).
+const RAIN_SHAFT := 0.32
+func shaft_strength() -> float:
+	return RAIN_SHAFT if raining() else 1.0
 
 ## In-game rain of the garden (the island weather; there is no real weather source on device).
 func raining() -> bool:
@@ -268,23 +273,28 @@ func _draw_glass(n: Node2D, furn: FurnitureNode) -> void:
 				if Geometry2D.is_point_in_polygon(q, pts):
 					n.draw_circle(q, 4.0, Color(1, 1, 1, 0.45))
 		if rain:
-			# round G UX 11: a heavy grey cloud bank across the top of the pane
-			var drift2 := 0.0 if reduced_motion else fmod(_t * 1.5, w + 20.0)
-			for ci in 4:
-				var q2 := Vector2(left - 10.0 + fmod(drift2 + ci * w * 0.33, w + 20.0), top + h * (0.12 + 0.06 * (ci % 2)))
-				if Geometry2D.is_point_in_polygon(q2, pts):
-					n.draw_circle(q2, 5.5, Color(0.56, 0.6, 0.66, 0.7))
+			# round H UX 2: a soft grey cloud band across the top of the pane (a vertical gradient,
+			# no circles) and thin rivulets sliding down (no dots)
+			var band := h * 0.38
+			var cg := Color(0.56, 0.60, 0.67, 0.62)
+			var cg0 := Color(cg.r, cg.g, cg.b, 0.0)
+			var bp := PackedVector2Array()
+			var bc := PackedColorArray()
+			for v in pts:
+				bp.append(v)
+				var kk := clampf((v.y - top) / maxf(1.0, band), 0.0, 1.0)
+				bc.append(cg.lerp(cg0, kk))
+			n.draw_polygon(bp, bc)
 			rain_clouds_drawn += 1
-			# drops on the glass and short streaks sliding down
-			for i in 7:
+			var sw := maxf(0.6, ScreenLayout.dp(1.0) / maxf(0.3, n.get_global_transform_with_canvas().get_scale().x))
+			for i in 5:
 				var fx := fmod(i * 0.377 + 0.11, 1.0)
-				var fy := fmod(i * 0.613 + (0.0 if reduced_motion else _t * (0.18 + 0.05 * (i % 3))), 1.0)
-				var d := Vector2(left + w * fx, top + h * fy)
-				if not Geometry2D.is_point_in_polygon(d, pts):
+				var fy := fmod(i * 0.613 + (0.0 if reduced_motion else _t * (0.12 + 0.04 * (i % 3))), 1.0)
+				var d := Vector2(left + w * fx, top + h * (0.2 + 0.8 * fy))
+				var tail := Vector2(-0.6, -minf(h * 0.22, d.y - top))
+				if not Geometry2D.is_point_in_polygon(d, pts) or not Geometry2D.is_point_in_polygon(d + tail, pts):
 					continue
-				var tail := Vector2(0, -minf(5.0, d.y - top))
-				n.draw_line(d + tail, d, Color(0.92, 0.96, 1.0, 0.55), 0.8)
-				n.draw_circle(d, 1.1, Color(0.95, 0.98, 1.0, 0.8))
+				n.draw_polyline_colors(PackedVector2Array([d + tail, d]), PackedColorArray([Color(0.92, 0.96, 1.0, 0.0), Color(0.94, 0.97, 1.0, 0.5)]), sw, true)
 		# glint
 		var g0 := Vector2(left + w * 0.18, top + h * 0.15)
 		var g1 := Vector2(left + w * 0.42, top + h * 0.05)
@@ -332,11 +342,13 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 	var bs := beam_shape()
 	var dir := Iso.grid_to_local(Vector2(bs.x, bs.y) if left else Vector2(bs.y, bs.x))
 	var side := Iso.grid_to_local(Vector2(0, 0.55) if left else Vector2(0.55, 0))
-	var pulse := 1.0 if reduced_motion else 1.0 + 0.10 * sin(_t * 0.7)
+	var pulse := (1.0 if reduced_motion or raining() else 1.0 + 0.10 * sin(_t * 0.7)) * shaft_strength()
 	var origin := n.to_local(furn.to_global(Vector2(0, -96)))
 	var tip := n.to_local(furn.to_global(dir))   # G5: the beam lands on the floor, length / slant follow the hour
 	var mid := origin + dir * 0.72
 	var base := _shaft_color()
+	if raining():
+		base = base.lerp(Color(0.78, 0.86, 1.0), 0.65)   # grey-blue daylight, no sun
 	# Soft volumetric beam (narrow at the glass, wide on the floor). Round G UX 12: every band
 	# fades to nothing at its long edges and at the far end (no hard polygon edges).
 	var beam := base
@@ -353,8 +365,8 @@ func _draw_shaft(n: Node2D, furn: FurnitureNode) -> void:
 	spot.a = 0.18 * pulse
 	var along := (tip - mid) * 0.5
 	_soft_quad(n, tip - side * 1.6 - along, tip + side * 1.6 - along, tip + side * 1.6 + along, tip - side * 1.6 + along, spot, 0.3)
-	# Dust motes drifting in the beam (G2); still with reduced motion.
-	for i in 9:
+	# Dust motes drifting in the beam (G2); still with reduced motion. None on a rainy day.
+	for i in (0 if raining() else 9):
 		var k := fmod(i * 0.137 + (0.0 if reduced_motion else _t * 0.04), 1.0)
 		var w := sin(i * 2.3 + (0.0 if reduced_motion else _t * 0.6)) * (0.4 + k * 1.3)
 		var mp := origin.lerp(tip, k) + side * w + Vector2(0, -6.0 - 10.0 * sin(i * 1.1))

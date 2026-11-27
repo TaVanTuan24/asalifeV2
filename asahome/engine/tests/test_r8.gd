@@ -18,6 +18,8 @@ func run(t) -> void:
 	await _skills(t, main)
 	await _guests(t, main)
 	await _week(t, main)
+	await _rain(t, main)
+	await _tea(t, main)
 	main.queue_free()
 	await t.process_frame
 	await _ux_overlap(t)
@@ -478,3 +480,67 @@ func _ux_overlap(t) -> void:
 	ScreenLayout.forced_cpd = 0.0
 	rootw.content_scale_mode = mode0
 	rootw.size = size0
+
+# ---------------------------------------------------------------- UX 2: rain
+func _rain(t, main) -> void:
+	var garden = main.room_surround.garden
+	var amb = main.room_ambient
+	garden.reduced_motion = false
+	garden.set_weather("rain")
+	main.room_surround._sync_rain()
+	var L: Array = garden.rain_layers()
+	t.check(L[0] + L[1] >= 120 and L[0] > 0 and L[1] > 0, "UX2: >= 120 streaks in 2 depth layers (%d near + %d far)" % [L[0], L[1]])
+	t.check(L[2] >= 2.0 and L[2] <= 3.0 and L[3] >= 2.0 and L[3] <= 3.0, "UX2: streaks 2-3 dp wide")
+	var s0: int = garden.splashes_made
+	for i in 60:
+		garden.step_rain(0.05)
+	t.check(garden.splashes_made > s0, "UX2: drops splash on the grass (%d)" % (garden.splashes_made - s0))
+	t.check(garden._splashes.all(func(s): return garden._outside_room(s["p"])), "UX2: never a splash inside the room")
+	amb.cozy = false
+	amb.lighting = "DAY"
+	amb._apply_tint()
+	t.check(absf(amb.overlay.color.a - 0.22) < 0.03, "UX2: rain tint about 0.22 (%.2f)" % amb.overlay.color.a)
+	t.check(main.room_life.shafts_enabled() and main.room_life.shaft_strength() < 0.4, "UX2: a dimmer window shaft")
+	var sky = main.room_surround.sky
+	var c0: int = sky.soft_clouds
+	if sky.get("_fx") != null:
+		sky._fx.queue_redraw()
+	await t.process_frame
+	await t.process_frame
+	t.check(sky.soft_clouds > c0, "UX2: soft drawn rain clouds")
+	garden.set_weather("clear")
+	main.room_surround._sync_rain()
+
+# ---------------------------------------------------------------- UX 3: tea gauge, table, panel
+func _tea(t, main) -> void:
+	var r2 = main.room_r2
+	var ctl = main.asa_controller()
+	main.room_hud.tip_panel.visible = false
+	if main.room_guests.phase != "idle":
+		main.room_guests.leave()
+		for i in 200:
+			main.room_guests.step(0.05)
+	ctl.asa.stop()
+	await t.process_frame
+	var a0: int = ctl.tea_arrivals
+	t.check(r2.begin_micro("tea"), "UX3: the tea moment starts")
+	var props: Array = ctl.tea_props().map(func(n): return str(n.furniture_id))
+	var m0: int = ctl.asa.mode
+	t.check(ctl.do_care("tea"), "UX3: Asa heads for the tea table (props %s, mode %d)" % [props, m0])
+	var g: Control = r2.gauge
+	await t.process_frame
+	t.check(g.size.x >= ScreenLayout.dp(180.0) - 0.5 and g.size.y >= ScreenLayout.dp(180.0) - 0.5, "UX3: tea gauge >= 180 dp (%s)" % g.size)
+	g.queue_redraw()
+	await t.process_frame
+	t.check(r2.cup_frac >= 0.7 and r2.tea_notch and absf(r2.tea_line_px - ScreenLayout.dp(2.5)) < 0.01, "UX3: the cup fills the gauge (%.2f), a notched line, dp strokes" % r2.cup_frac)
+	for i in 600:
+		if ctl.tea_arrivals > a0:
+			break
+		await t.process_frame
+	t.check(ctl.tea_arrivals > a0, "UX3: Asa walked to the tea table")
+	r2._place_micro()
+	var tr: Rect2 = r2.tea_table_rect()
+	t.check(tr.has_area() and not r2.micro.get_global_rect().intersects(tr), "UX3: the tea panel sits beside the table, not over it")
+	t.check(r2.micro.get_global_rect().position.distance_to(tr.get_center()) < 1200.0, "UX3: ... and near it")
+	await _ov(t, main, "tea moment")
+	r2.cancel_micro()

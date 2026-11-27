@@ -666,7 +666,8 @@ func _build_micro() -> void:
 		return
 	gauge = Control.new()
 	gauge.name = "Gauge"
-	gauge.custom_minimum_size = Vector2(ScreenLayout.touch(124), ScreenLayout.touch(124))
+	var gs := maxf(ScreenLayout.touch(124), ScreenLayout.dp(GAUGE_TEA_DP)) if micro_kind == "tea" else ScreenLayout.touch(124)
+	gauge.custom_minimum_size = Vector2(gs, gs)   # round H UX 3: the tea gauge is >= 180 dp
 	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	gauge.mouse_filter = Control.MOUSE_FILTER_STOP
 	gauge.draw.connect(_draw_gauge)
@@ -895,9 +896,11 @@ func topic_pool(i: int) -> String:
 
 func _draw_gauge() -> void:
 	var c := gauge.size * 0.5
-	var r := minf(c.x, c.y) - 6.0
+	var z := ScreenLayout.dp(1.0)
+	var r := minf(c.x, c.y) - 3.0 * z
 	gauge.draw_circle(c, r, Color(1, 0.93, 0.95))
-	gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 3.0, true)
+	if micro_kind != "tea":
+		gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 2.0 * z, true)
 	if micro_kind == "teddy":
 		# review r4: a heart meter that fills while you hold
 		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.93, 0.42, 0.56), 8.0, true)
@@ -925,8 +928,7 @@ func _draw_gauge() -> void:
 				gauge.draw_line(c + Vector2.from_angle(a) * r * (0.7 + 0.4 * u), c + Vector2.from_angle(a) * r * (0.9 + 0.5 * u), Color(1, 0.9, 0.55, 1.0 - u), 3.0, true)
 		return
 	if micro_kind == "tea":
-		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.72, 0.46, 0.26), 8.0, true)
-		_draw_cup(c, r)
+		_draw_cup(c, r)   # round H UX 3: no progress ring: the cup itself fills
 	else:
 		var beat := 1.0 - fmod(_beat_t, BEAT_S) / BEAT_S
 		gauge.draw_circle(c, r * (0.35 + 0.35 * beat), Color(0.98, 0.72, 0.8, 0.5 + 0.3 * beat))
@@ -939,55 +941,62 @@ func _draw_gauge() -> void:
 ## Round G UX 9: a nicer code-drawn tea cup (rounded porcelain, saucer, steam) and a thick,
 ## high-contrast target line with end ticks. A sprite from Asa Asset replaces it when it lands.
 const CUP_OUTLINE := Color(0.36, 0.24, 0.40)
+const GAUGE_TEA_DP := 180.0
 func _draw_cup(c: Vector2, r: float) -> void:
-	var w := r * 0.72
-	var h := r * 0.56
-	var top := c.y - h * 0.35
-	# porcelain body: a soft trapezoid with a rounded bottom
-	var body := PackedVector2Array([Vector2(c.x - w * 0.5, top), Vector2(c.x + w * 0.5, top), Vector2(c.x + w * 0.38, top + h * 0.82),
-		Vector2(c.x + w * 0.22, top + h), Vector2(c.x - w * 0.22, top + h), Vector2(c.x - w * 0.38, top + h * 0.82)])
+	# round H UX 3: the cup fills most of the gauge; every stroke is in dp
+	var z := ScreenLayout.dp(1.0)
+	var w := r * 1.50
+	var h := r * 1.18
+	var top := c.y - h * 0.52
+	var body := PackedVector2Array([Vector2(c.x - w * 0.5, top), Vector2(c.x + w * 0.5, top), Vector2(c.x + w * 0.40, top + h * 0.80),
+		Vector2(c.x + w * 0.24, top + h), Vector2(c.x - w * 0.24, top + h), Vector2(c.x - w * 0.40, top + h * 0.80)])
+	cup_frac = w / (2.0 * r)   # the cup spans this share of the gauge
 	# saucer
-	gauge.draw_set_transform(Vector2(c.x, top + h + 4.0), 0.0, Vector2(1.0, 0.28))
-	gauge.draw_circle(Vector2.ZERO, w * 0.72, Color(0.98, 0.95, 0.97))
-	gauge.draw_arc(Vector2.ZERO, w * 0.72, 0, TAU, 32, CUP_OUTLINE, 2.0, true)
+	gauge.draw_set_transform(Vector2(c.x, top + h + 2.0 * z), 0.0, Vector2(1.0, 0.24))
+	gauge.draw_circle(Vector2.ZERO, w * 0.66, Color(0.98, 0.95, 0.97))
+	gauge.draw_arc(Vector2.ZERO, w * 0.66, 0, TAU, 32, CUP_OUTLINE, 1.5 * z / 0.24 * 0.24, true)
 	gauge.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	gauge.draw_colored_polygon(body, Color(1, 1, 1))
-	# tea fill, clipped to the body by scanlines
+	# tea fill, clipped to the body
 	var fill := minf(micro_progress, 1.0)
 	var fy := top + h * (1.0 - fill)
 	var tea := PackedVector2Array()
 	for p in body:
 		tea.append(Vector2(p.x, maxf(p.y, fy)))
 	gauge.draw_colored_polygon(tea, Color(0.76, 0.5, 0.28))
-	gauge.draw_line(Vector2(c.x - w * 0.42, maxf(fy, top) + 1.0), Vector2(c.x + w * 0.42, maxf(fy, top) + 1.0), Color(0.88, 0.66, 0.42), 2.0, true)
+	gauge.draw_line(Vector2(c.x - w * 0.44, maxf(fy, top) + 0.5 * z), Vector2(c.x + w * 0.44, maxf(fy, top) + 0.5 * z), Color(0.88, 0.66, 0.42), 1.5 * z, true)
 	var outline := body.duplicate()
 	outline.append(body[0])
-	gauge.draw_polyline(outline, CUP_OUTLINE, 2.4, true)
+	gauge.draw_polyline(outline, CUP_OUTLINE, 2.0 * z, true)
 	# pink band + handle
-	gauge.draw_line(Vector2(c.x - w * 0.47, top + h * 0.16), Vector2(c.x + w * 0.47, top + h * 0.16), Color(0.98, 0.72, 0.78), 3.0, true)
-	gauge.draw_arc(Vector2(c.x + w * 0.5, top + h * 0.42), h * 0.24, -PI / 2.0, PI / 2.0, 12, CUP_OUTLINE, 3.0, true)
+	gauge.draw_line(Vector2(c.x - w * 0.48, top + h * 0.14), Vector2(c.x + w * 0.48, top + h * 0.14), Color(0.98, 0.72, 0.78), 2.5 * z, true)
+	gauge.draw_arc(Vector2(c.x + w * 0.47, top + h * 0.40), h * 0.20, -PI / 2.0, PI / 2.0, 12, CUP_OUTLINE, 2.5 * z, true)
 	# steam
 	if micro_progress > 0.2:
 		for k in 2:
 			var sx := c.x - w * 0.12 + k * w * 0.24
 			var pts := PackedVector2Array()
 			for i in 6:
-				pts.append(Vector2(sx + sin(micro_t * 3.0 + i + k) * 3.0, top - 6.0 - i * 4.0))
-			gauge.draw_polyline(pts, Color(1, 1, 1, 0.7), 2.0, true)
-	# target line: thick dark under-stroke + bright pink, ticks at both ends
+				pts.append(Vector2(sx + sin(micro_t * 3.0 + i + k) * 2.0 * z, top - 4.0 * z - i * 3.0 * z))
+			gauge.draw_polyline(pts, Color(1, 1, 1, 0.7), 1.5 * z, true)
+	# target line: thick dark under-stroke + bright pink, a notch at each side of the cup
 	var ly := top + h * (1.0 - tea_line)
-	var x0 := c.x - w * 0.62
-	var x1 := c.x + w * 0.62
-	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18), 6.0, true)
-	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(1.0, 0.3, 0.55), 3.5, true)
+	var x0 := c.x - w * 0.56
+	var x1 := c.x + w * 0.56
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(0.2, 0.1, 0.18), 4.0 * z, true)
+	gauge.draw_line(Vector2(x0, ly), Vector2(x1, ly), Color(1.0, 0.3, 0.55), 2.5 * z, true)
 	for ex in [x0, x1]:
 		var d := -1.0 if ex == x0 else 1.0
-		gauge.draw_colored_polygon(PackedVector2Array([Vector2(ex, ly - 6), Vector2(ex + 8 * d, ly), Vector2(ex, ly + 6)]), Color(1.0, 0.3, 0.55))
-	tea_line_px = 3.5
+		gauge.draw_colored_polygon(PackedVector2Array([Vector2(ex + 5.0 * z * d, ly - 5.0 * z), Vector2(ex, ly), Vector2(ex + 5.0 * z * d, ly + 5.0 * z)]), Color(1.0, 0.3, 0.55))
+	tea_line_px = 2.5 * z
+	tea_notch = true
 	if micro_progress > tea_line + TEA_TOL:
-		gauge.draw_circle(Vector2(c.x + w * 0.5, top + h + 2.0), 4.0, Color(0.76, 0.5, 0.28, 0.85))
+		gauge.draw_circle(Vector2(c.x + w * 0.5, top + h + 1.0 * z), 3.0 * z, Color(0.76, 0.5, 0.28, 0.85))
 	cup_drawn = body.size()
 
+var _tea_place_t := 0.0
+var cup_frac := 0.0              # tests: the cup's box / the gauge's box
+var tea_notch := false
 var tea_line_px := 0.0           # tests: the target line's width
 var cup_drawn := 0
 
@@ -999,6 +1008,11 @@ func tick_micro(delta: float) -> void:
 		_hug_wait += delta
 		_place_micro()
 		return
+	if micro_kind == "tea":
+		_tea_place_t -= delta
+		if _tea_place_t <= 0.0:
+			_tea_place_t = 0.25
+			_place_micro()
 	micro_t += delta
 	_beat_t += delta
 	_beat_flash = maxf(0.0, _beat_flash - delta)
@@ -1279,10 +1293,41 @@ func _place_micro() -> void:
 		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	# round H UX 3: the tea panel sits beside the tea table, never over it
+	var tr := tea_table_rect() if micro_kind == "tea" else Rect2()
+	if tr.has_area():
+		var g := ScreenLayout.dp(24.0)
+		pos = Vector2(tr.end.x + g, tr.get_center().y - sz.y * 0.5)
+		if pos.x + sz.x > vs.x - 16.0:
+			pos = Vector2(tr.position.x - g - sz.x, pos.y)
+		pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
+		pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
 	# review r3 UX: never over the status chip, tasks chip, dock / chevron or Sắp xếp
 	if main != null and main.room_hud != null:
 		pos = main.room_hud.place_panel(pos, sz, vs)
+		if tr.has_area() and Rect2(pos, sz).intersects(tr.grow(ScreenLayout.dp(8.0))):
+			var occ: Array = main.room_hud.occupied_rects()
+			occ.append(tr.grow(ScreenLayout.dp(12.0)))
+			pos = RoomHud.place_clear(pos, sz, occ, vs)
 	micro.position = pos.floor()
+
+## Round H UX 3: the tea table Asa walks to (the controller's pick), else the nearest one.
+func tea_table_node():
+	var ctl = _ctl()
+	if ctl != null and str(ctl.get("_tea_prop")) != "" and main != null and main.room != null:
+		var n = main.room.placement_node(str(ctl._tea_prop))
+		if n != null and is_instance_valid(n):
+			return n
+	if main == null or main.room == null or tea_faced == "":
+		return null
+	for n in main.room.placement_nodes():
+		if n is FurnitureNode and str(n.furniture_id) == tea_faced:
+			return n
+	return null
+
+func tea_table_rect() -> Rect2:
+	var n = tea_table_node()
+	return RoomGuests.furniture_rect(n) if n != null else Rect2()
 
 # ---------------------------------------------------------------- proposals
 

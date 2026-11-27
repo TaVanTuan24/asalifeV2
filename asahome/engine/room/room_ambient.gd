@@ -125,12 +125,12 @@ func _apply_tint() -> void:
 	if raining:
 		var a2 := c.a
 		c = c.lerp(RAIN_TINT, 0.7) if a2 > 0.0 else RAIN_TINT
-		c.a = maxf(a2, 0.0) + RAIN_TINT.a * 0.8
+		c.a = clampf(RAIN_TINT.a + maxf(a2, 0.0) * 0.5, 0.0, 0.5)   # round H UX 2: ~0.22 on a day
 	overlay.color = c
 	_apply_vignette()
 
 ## Round G UX 11: rain cools and slightly dims the room's light.
-const RAIN_TINT := Color(0.52, 0.60, 0.74, 0.12)
+const RAIN_TINT := Color(0.50, 0.58, 0.72, 0.22)
 var raining := false
 func set_rain(on: bool) -> void:
 	if raining == on:

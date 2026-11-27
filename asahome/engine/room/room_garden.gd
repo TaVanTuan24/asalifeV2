@@ -85,6 +85,10 @@ var _t := 0.0
 var _leaves: Array = []
 var _flies: Array = []
 var _rain: Array = []
+var _splashes: Array = []    # round H UX 2: [{p, t}] little rings where a drop lands on the grass
+const RAIN_N := 140
+const SPLASH_S := 0.35
+var splashes_made := 0       # tests
 var _seed := 0
 var weather := ""  # "rain" / "clear" / "" = date-hash sometimes
 var prop_nodes: Array = []  # fence + standing props, depth-sorted with furniture
@@ -204,13 +208,19 @@ func _init_motion() -> void:
 			"r": rng.randf_range(8, 22),
 		})
 	_rain.clear()
+	_splashes.clear()
 	var b := _island_bounds()
-	for i in 36:
+	# round H UX 2: 140 streaks in two depth layers (far: thin, slow, faint; near: 3 dp, fast)
+	for i in RAIN_N:
+		var near := i % 7 < 3
 		_rain.append({
 			"p": Vector2(b.position.x + rng.randf() * b.size.x, b.position.y + rng.randf() * b.size.y),
-			"len": rng.randf_range(10, 18),
-			"sp": rng.randf_range(220, 340),
-			"ph": rng.randf(),
+			"len": rng.randf_range(24, 34) if near else rng.randf_range(12, 18),   # dp
+			"w": 3.0 if near else 2.0,                                                    # dp
+			"a": 0.52 if near else 0.30,
+			"sp": rng.randf_range(420, 520) if near else rng.randf_range(260, 330),
+			"ground": b.position.y + b.size.y * rng.randf_range(0.35, 1.0),
+			"near": near,
 		})
 
 func _step_motion(delta: float) -> void:
@@ -222,12 +232,28 @@ func _step_motion(delta: float) -> void:
 			leaf["p"].y = b.position.y - 10.0
 			leaf["p"].x = b.position.x + fposmod(leaf["p"].x - b.position.x, maxf(40.0, b.size.x))
 	if is_raining():
-		for drop in _rain:
-			drop["p"].y += drop["sp"] * delta
-			drop["p"].x += 40.0 * delta
-			if drop["p"].y > b.position.y + b.size.y + 8.0:
-				drop["p"].y = b.position.y - 8.0
-				drop["p"].x = b.position.x + fposmod(drop["p"].x - b.position.x, maxf(40.0, b.size.x))
+		step_rain(delta)
+
+## Round H UX 2: drops fall to their own ground line; a drop that lands on the grass (on the
+## island, outside the room) leaves a short splash ring.
+func step_rain(delta: float) -> void:
+	var b := _island_bounds()
+	var island := _island_pts()
+	for drop in _rain:
+		drop["p"].y += drop["sp"] * delta
+		drop["p"].x += (60.0 if drop["near"] else 36.0) * delta
+		if drop["p"].y > drop["ground"]:
+			var land: Vector2 = drop["p"]
+			if drop["near"] and _outside_room(land) and Geometry2D.is_point_in_polygon(land, island):
+				_splashes.append({"p": land, "t": 0.0})
+				splashes_made += 1
+			drop["p"].y = b.position.y - 8.0 - fposmod(land.x * 0.37, 60.0)
+			drop["p"].x = b.position.x + fposmod(drop["p"].x - b.position.x, maxf(40.0, b.size.x))
+	for s in _splashes:
+		s["t"] += delta
+	_splashes = _splashes.filter(func(s): return s["t"] < SPLASH_S)
+	while _splashes.size() > 40:
+		_splashes.pop_front()
 
 func _center() -> Vector2:
 	return Iso.grid_to_local(Vector2(size) * 0.5)
@@ -722,15 +748,36 @@ func _outside_room(p: Vector2) -> bool:
 func _draw_rain() -> void:
 	if not is_raining():
 		return
-	var col := Color(0.72, 0.82, 0.95, 0.42)
-	for drop in _rain:
-		var a: Vector2 = drop["p"]
-		if not _outside_room(a):
-			continue
-		var b: Vector2 = a + Vector2(4.0, drop["len"])
-		if not _outside_room(b):
-			continue
-		cv.draw_line(a, b, col, 1.2, true)
+	var k: float = maxf(0.3, cv.get_global_transform_with_canvas().get_scale().x) if cv.is_inside_tree() else 1.0
+	var dpw := ScreenLayout.dp(1.0) / k          # one dp in world units at this zoom
+	var slant := Vector2(0.16, 1.0)
+	for layer in [false, true]:                   # far layer first, near on top
+		for drop in _rain:
+			if drop["near"] != layer:
+				continue
+			var a: Vector2 = drop["p"]
+			var b: Vector2 = a + slant * float(drop["len"]) * dpw
+			if not _outside_room(a) or not _outside_room(b):
+				continue
+			var col := Color(0.78, 0.86, 0.97, float(drop["a"]))
+			cv.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.0), col]), float(drop["w"]) * dpw, true)
+	for s in _splashes:
+		var q: float = float(s["t"]) / SPLASH_S
+		var r := (3.0 + 9.0 * q) * dpw
+		cv.draw_arc(s["p"], r, PI * 1.05, TAU - PI * 0.05, 10, Color(0.85, 0.92, 1.0, 0.55 * (1.0 - q)), 1.5 * dpw, true)
+		cv.draw_circle(s["p"] + Vector2(-r * 0.6, -r * 0.5), 1.2 * dpw, Color(0.9, 0.95, 1.0, 0.6 * (1.0 - q)))
+		cv.draw_circle(s["p"] + Vector2(r * 0.6, -r * 0.5), 1.2 * dpw, Color(0.9, 0.95, 1.0, 0.6 * (1.0 - q)))
+
+## Tests / previews: the streaks drawn now, as [near count, far count, near width dp, far width dp].
+func rain_layers() -> Array:
+	var n := 0
+	var fa := 0
+	for d in _rain:
+		if d["near"]:
+			n += 1
+		else:
+			fa += 1
+	return [n, fa, 3.0, 2.0]
 
 func _draw_motion() -> void:
 	if lighting == "NIGHT":

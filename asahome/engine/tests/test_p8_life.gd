@@ -56,7 +56,7 @@ func run(t) -> void:
 	t.check(night[0] != day[0] and night[0].v < day[0].v, "G5: the sky in the glass follows the time of day")
 	garden.set_weather("rain")
 	t.check(life.raining() and life.sky_colors() == RoomLife.SKY_RAIN, "G5: rain greys the sky in the glass")
-	t.check(not life.shafts_enabled(), "G5: no sunbeam while it rains")
+	t.check(life.shafts_enabled() and life.shaft_strength() < 0.4, "G5 / round H UX 2: a dim window shaft while it rains")
 	garden.set_weather("clear")
 	t.check(not life.raining() and life.shafts_enabled(), "G5: sunbeam back when it clears")
 	var b8: Vector2 = life.beam_shape(8)
