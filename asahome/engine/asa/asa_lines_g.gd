@@ -10,8 +10,8 @@ const POOLS := {
 		["h_mcat1_2", "Nghe tiếng rừ rừ đều đều, Asa cũng buồn ngủ theo.", "That steady purring makes Asa sleepy too."],
 	],
 	"moment_cat_v2": [
-		["h_mcat2_1", "Bé mèo vồ dải ruy băng hụt rồi, lại làm như không có gì.", "The kitty missed the ribbon and acts like nothing happened."],
-		["h_mcat2_2", "Lần này bắt trúng! Bé mèo vểnh đuôi đi một vòng khoe.", "Got it this time! The kitty parades its tail up."],
+		["h_mcat2_1", "Bé mèo vồ trái banh hụt rồi, lại làm như không có gì.", "The kitty missed the ball and acts like nothing happened."],
+		["h_mcat2_2", "Lần này bắt trúng banh! Bé mèo vểnh đuôi đi một vòng khoe.", "Got the ball this time! The kitty parades its tail up."],
 	],
 	"moment_rabbit_v1": [
 		["h_mrab1_1", "Bé thỏ nhảy vòng quanh Asa ba vòng liền, vui quá trời.", "The bunny hops around Asa three times, so happy."],
@@ -26,7 +26,7 @@ const POOLS := {
 		["h_mbrd1_2", "Asa huýt sáo một câu, bạn chim hót đáp lại liền.", "Asa whistles a line and the bird answers right away."],
 	],
 	"moment_bird_v2": [
-		["h_mbrd2_1", "Bạn chim mang theo một cọng lá nhỏ, như là quà vậy.", "The bird brought a little leaf, like a present."],
+		["h_mbrd2_1", "Bạn chim ríu rít một tràng, như kể chuyện cho Asa nghe.", "The bird chirps away, like it is telling Asa a story."],
 		["h_mbrd2_2", "Hôm nay bạn chim hót bài mới, Asa chưa nghe bao giờ.", "Today the bird sings a new song Asa has never heard."],
 	],
 	"moment_puppy_v1": [
@@ -38,7 +38,7 @@ const POOLS := {
 		["h_mpup2_2", "Tìm thấy rồi! Cún con sủa một tiếng mừng rỡ.", "Found it! The puppy gives one happy bark."],
 	],
 	"moment_hamster_v1": [
-		["h_mham1_1", "Bé hamster chạy bánh xe vù vù, như đang đua vậy.", "The hamster spins its wheel like it's in a race."],
+		["h_mham1_1", "Bé hamster chạy vòng vòng quanh Asa, như đang đua vậy.", "The hamster runs circles around Asa like it's in a race."],
 		["h_mham1_2", "Chạy xong bé ngồi rửa mặt, chăm chút ghê.", "After the run it washes its face, so neat."],
 	],
 	"moment_hamster_v2": [

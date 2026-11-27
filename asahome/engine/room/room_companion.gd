@@ -864,9 +864,9 @@ func _render_tabs(t: Dictionary) -> void:
 static func _style_selected_tab(b: Button) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.93, 0.48, 0.62)
+		sb.bg_color = UiKit.CHIP_ON
 		sb.set_corner_radius_all(18)
-		sb.border_color = Color(0.62, 0.26, 0.42)
+		sb.border_color = UiKit.CHIP_ON_BORDER
 		sb.set_border_width_all(3)
 		b.add_theme_stylebox_override(st, sb)
 	for c in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:

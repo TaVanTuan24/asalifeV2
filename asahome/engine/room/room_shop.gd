@@ -206,9 +206,10 @@ func _ready() -> void:
 	toast_label = Label.new()
 	toast_label.name = "Toast"
 	toast_label.add_theme_font_size_override("font_size", ScreenLayout.font(22))
-	toast_label.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
-	toast_label.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
-	toast_label.add_theme_constant_override("outline_size", 6)
+	# review round J U5: one toast style everywhere (the HUD pill)
+	toast_label.add_theme_color_override("font_color", Color.WHITE)
+	toast_label.add_theme_stylebox_override("normal", RoomHud.toast_style())
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.visible = false
 	col.add_child(toast_label)
@@ -651,13 +652,13 @@ func _chip(text: String, selected: bool) -> Button:
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
-			sb.bg_color = Color(0.55, 0.42, 0.62, 0.95) if st != "pressed" else Color(0.45, 0.32, 0.52)
+			sb.bg_color = UiKit.CHIP_ON if st != "pressed" else UiKit.CHIP_ON_PRESSED
 			b.add_theme_color_override("font_color", Color(1, 1, 1))
 		else:
 			sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
 			b.add_theme_color_override("font_color", Color(0.3, 0.2, 0.36))
 		sb.set_corner_radius_all(16)
-		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
+		sb.border_color = UiKit.CHIP_ON_BORDER if selected else Color(0.55, 0.42, 0.62, 0.7)
 		sb.set_border_width_all(int(maxf(1.0, ScreenLayout.dp(1.5))))
 		sb.content_margin_left = ScreenLayout.dp(CHIP_PAD_DP)    # round H UX 4: 12 dp chip padding
 		sb.content_margin_right = ScreenLayout.dp(CHIP_PAD_DP)

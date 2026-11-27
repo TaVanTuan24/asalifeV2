@@ -176,9 +176,29 @@ func _draw_stars(vs: Vector2) -> void:
 		_fx.draw_circle(p, s["r"] * 1.6, Color(1.0, 0.96, 0.88, a * 0.35))
 		_fx.draw_circle(p, s["r"], Color(1.0, 0.98, 0.94, a))
 
+## Review round J minor: f() -> [Rect2] HUD boxes (the Sắp xếp toggle, chips) the moon keeps off.
+var avoid: Callable
+const MOON_SPOTS := [Vector2(0.82, 0.16), Vector2(0.70, 0.13), Vector2(0.62, 0.20), Vector2(0.82, 0.30), Vector2(0.20, 0.16)]
+var moon_spot := 0   # tests
+func moon_point(vs: Vector2) -> Vector2:
+	var occ: Array = avoid.call() if avoid.is_valid() else []
+	for i in MOON_SPOTS.size():
+		var p: Vector2 = MOON_SPOTS[i] * vs
+		var disc := Rect2(p - Vector2(44, 44), Vector2(88, 88))
+		var bad := false
+		for o in occ:
+			if o is Rect2 and (o as Rect2).has_area() and disc.intersects((o as Rect2).grow(8.0)):
+				bad = true
+				break
+		if not bad:
+			moon_spot = i
+			return p
+	moon_spot = 0
+	return MOON_SPOTS[0] * vs
+
 func _draw_moon(vs: Vector2) -> void:
-	# Upper-right, above the typical room peak so it sits in the empty sky.
-	var p := Vector2(vs.x * 0.82, vs.y * 0.16)
+	# Upper-right, above the typical room peak so it sits in the empty sky (clear of the HUD).
+	var p := moon_point(vs)
 	var fade := 1.0 if lighting == "NIGHT" else 0.35
 	_fx.draw_circle(p, 40.0, Color(1.0, 0.92, 0.75, 0.16 * fade))
 	_fx.draw_circle(p, 26.0, Color(1.0, 0.94, 0.80, 0.22 * fade))

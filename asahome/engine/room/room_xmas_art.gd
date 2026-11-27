@@ -51,9 +51,14 @@ static func release_cache() -> void:
 			TextureLedger.forget((t as Texture2D).resource_path)
 	_cache = null
 
+## Review round J TECH: idle = only the cache itself holds the art (no node keeps it).
+static func cache_idle() -> bool:
+	return _cache != null and _cache.get_reference_count() <= 2
+
 static func get_art() -> RoomXmasArt:
 	if _cache == null:
 		_cache = RoomXmasArt.new()
+		TextureLedger.register_evictor("RoomXmasArt", "seasonal", RoomXmasArt.cache_idle, RoomXmasArt.release_cache)
 		_cache._load()
 	return _cache
 
@@ -135,13 +140,23 @@ class TreeNode extends Node2D:
 		for i in clampi(ornaments_shown, 0, art.ornament_layers.size()):
 			var lift := 0.0
 			if i == ornaments_shown - 1 and _hang_t > 0.0 and not reduced_motion:
-				lift = -6.0 * _hang_t / HANG_S   # the newest one drops into place
+				# review round J U5: the newest one drops in with a pop (scale about its box) + sparkle
+				var u := 1.0 - _hang_t / HANG_S
+				lift = -6.0 * _hang_t / HANG_S
+				var bc: Vector2 = o + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center()
+				var sc := 1.0 + 0.35 * sin(PI * u)
+				draw_set_transform(bc * (1.0 - sc) + Vector2(0, lift), 0.0, Vector2(sc, sc))
+				draw_texture(art.ornament_layers[i], o)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				pops += 1
+				_sparkle(bc, 6.0 + 10.0 * u, 1.0 - u)
+				continue
 			draw_texture(art.ornament_layers[i], o + Vector2(0, lift))
 		if can_hang and not reduced_motion and ornaments_shown < art.ornament_layers.size():
-			# today's ornament waits: a soft pulse where it will hang
+			# review round J U5: no ghost slot circle; a small twinkle on the tree says "tap me"
 			var b: Rect2 = RoomXmasArt.ORNAMENT_BOXES[ornaments_shown]
-			var a := 0.25 + 0.2 * sin(_t * 3.0)
-			draw_circle(o + b.get_center(), 7.0, Color(1.0, 0.92, 0.6, a))
+			var a := 0.35 + 0.35 * sin(_t * 3.0)
+			_sparkle(o + b.get_center() + Vector2(8, -6), 4.0 + 1.5 * sin(_t * 3.0), a)
 		if star_on:
 			draw_texture(art.star, o)
 		elif star_waiting:
@@ -151,6 +166,17 @@ class TreeNode extends Node2D:
 			var at := waiting_star_point() + Vector2(0, bob)
 			draw_circle(at, 15.0, Color(1.0, 0.95, 0.7, 0.4))
 			draw_texture_rect_region(art.star, Rect2(at - sb.size * 0.5, sb.size), sb)
+
+	var pops := 0   # tests
+	func _sparkle(c: Vector2, r: float, a: float) -> void:
+		if a <= 0.01:
+			return
+		var col := Color(1.0, 0.95, 0.7, clampf(a, 0.0, 1.0))
+		draw_line(c - Vector2(r, 0), c + Vector2(r, 0), col, 1.5, true)
+		draw_line(c - Vector2(0, r), c + Vector2(0, r), col, 1.5, true)
+		var d := r * 0.45
+		draw_line(c - Vector2(d, d), c + Vector2(d, d), Color(col, col.a * 0.6), 1.0, true)
+		draw_line(c - Vector2(d, -d), c + Vector2(d, -d), Color(col, col.a * 0.6), 1.0, true)
 
 	## Node-local centre of the star once it is on the tree / while it waits beside it.
 	static func top_star_point() -> Vector2:

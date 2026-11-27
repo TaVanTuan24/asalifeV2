@@ -113,15 +113,17 @@ func base_pos() -> Vector2:
 	var bub := Rect2()
 	if speech != null and speech.is_showing():
 		bub = speech.panel.get_global_rect()
-		cands.append(["bubble_right", Vector2(bub.end.x + 26.0 * z, bub.position.y + 34.0 * z)])
-		cands.append(["bubble_left", Vector2(bub.position.x - 26.0 * z, bub.position.y + 34.0 * z)])
-		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 8.0 * z)])
+		cands.append(["bubble_right", Vector2(bub.end.x + 32.0 * z, bub.position.y + 34.0 * z)])
+		cands.append(["bubble_left", Vector2(bub.position.x - 32.0 * z, bub.position.y + 34.0 * z)])
+		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 14.0 * z)])
 	cands.append(["right", head + Vector2(26.0 * z, -18.0 * z)])
 	cands.append(["left", head + Vector2(-26.0 * z, -18.0 * z)])
 	cands.append(["above", head + Vector2(0.0, -58.0 * z)])
 	var occ: Array = avoid.call() if avoid.is_valid() else []
 	if bub.has_area():
-		occ.append(bub)
+		# review round J item 5: keep a clear gap from the bubble (and its tail) - the bird
+		# moment's note badge used to kiss the bubble edge
+		occ.append(bub.grow(6.0 * z))
 	var view := Vector2(1e6, 1e6)
 	if canvas != null and canvas.is_inside_tree():
 		view = canvas.get_viewport_rect().size

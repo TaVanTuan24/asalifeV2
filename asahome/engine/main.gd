@@ -155,6 +155,9 @@ func _ready() -> void:
 	room_hud.settings_pressed.connect(func(): _open_companion("settings"))
 	room_hud.tasks_pressed.connect(func(): if room_r2 != null: room_r2.open_checklist())
 	room_hud.toast_blocker = toast_blocked
+	room_hud.zoom_close = func() -> bool:
+		# the tree / star is the subject of a season moment (or a pinch close-up): chips step aside
+		return overlay != null and overlay.scene_busy() in ["close_up", "season"] and not guest_cam_on
 	room_hud.focus_rects = focus_rects
 	room_hud.world_rects = world_rects
 	room_hud.diary_pressed.connect(func():
@@ -189,6 +192,9 @@ func _ready() -> void:
 	room_life.setup(room)
 	room_surround = RoomSurround.new()
 	room_surround.setup(self)
+	if room_surround.sky != null:
+		room_surround.sky.avoid = func() -> Array:
+			return room_hud.occupied_rects(false) if room_hud != null else []
 	room_life.garden = room_surround.garden
 	soundscape = RoomSoundscape.new()
 	soundscape.name = "RoomSoundscape"

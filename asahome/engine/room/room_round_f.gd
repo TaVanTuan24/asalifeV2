@@ -1000,6 +1000,37 @@ func place_story_card() -> void:
 	var asa_rects: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
 	for r in asa_rects:
 		obstacles.append((r as Rect2).grow(m))
+	# review round J item 5: at large text scales (1.65) the full card cannot clear Asa and the
+	# guest anywhere; it then shrinks (0.86, 0.74) before it accepts covering anyone
+	var base_sz := sz
+	var best := Vector2.ZERO
+	var best_cost := INF
+	var used_scale := 1.0
+	for s in STORY_SCALES:
+		sz = base_sz * s
+		var r := _story_try(vs, sz, m, obstacles, asa_rects)
+		if r[1] < best_cost - 0.5:
+			best_cost = r[1]
+			best = r[0]
+			used_scale = s
+		if best_cost <= 0.0:
+			break
+	sz = base_sz * used_scale
+	if best_cost > 0.0:   # round H: the spot on screen that covers least (tight gaps included)
+		best = RoomHud.least_cover(((vs - sz) * 0.5).max(Vector2(m, m)), sz, obstacles, vs, m, 0.0)
+	story_card.scale = Vector2(used_scale, used_scale)
+	story_scale = used_scale
+	story_card.position = best.floor()
+	_story_slot_view = vs
+	story_places += 1
+	story_dodged_asa = not asa_rects.is_empty() and not Rect2(story_card.position, sz).intersects(asa_rects[0])
+	story_rect_now = Rect2(story_card.position, sz)
+
+const STORY_SCALES := [1.0, 0.86, 0.74]
+var story_scale := 1.0
+var story_rect_now := Rect2()   # tests: the placed (scaled) card box
+
+func _story_try(vs: Vector2, sz: Vector2, m: float, obstacles: Array, asa_rects: Array) -> Array:
 	var centre := ((vs - sz) * 0.5).max(Vector2(m, m))
 	var cands: Array = [centre]
 	if not asa_rects.is_empty():
@@ -1011,6 +1042,8 @@ func place_story_card() -> void:
 	cands.append(Vector2(m, centre.y))
 	cands.append(Vector2(vs.x - sz.x - m, centre.y))
 	cands.append(Vector2(centre.x, m * 6.0))
+	cands.append(Vector2(m, m * 6.0))
+	cands.append(Vector2(vs.x - sz.x - m, m * 6.0))
 	var best := centre
 	var best_cost := INF
 	for c in cands:
@@ -1024,12 +1057,7 @@ func place_story_card() -> void:
 			best = at
 		if cost <= 0.0:
 			break
-	if best_cost > 0.0:   # round H: the spot on screen that covers least (tight gaps included)
-		best = RoomHud.least_cover(centre, sz, obstacles, vs, m, 0.0)
-	story_card.position = best.floor()
-	_story_slot_view = vs
-	story_places += 1
-	story_dodged_asa = not asa_rects.is_empty() and not Rect2(story_card.position, sz).intersects(asa_rects[0])
+	return [best, best_cost]
 
 func pick_story_option(i: int) -> void:
 	var key := _card_key if _card_key != "" else _story

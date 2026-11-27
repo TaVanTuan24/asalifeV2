@@ -1825,14 +1825,15 @@ func play_guest_moment(kind: String) -> void:
 		main.guest_close_up(true)
 		if is_inside_tree():
 			get_tree().create_timer(2.8).timeout.connect(func(): if main != null: main.guest_close_up(false))
-	if v > 0:
-		_play_variant(kind, v, ctl)
-		return
 	var g = main.room_guests if main != null else null
+	# review round J minor: Asa faces the guest in every variant too (the line talks about it)
 	if kind in ["cat", "rabbit", "puppy", "hamster", "squirrel"] and g != null and g.spot_tile.x >= 0:
 		var d: Vector2 = Vector2(g.spot_tile) - Vector2(ctl.asa.tile)
 		if d.length() > 0.1:
 			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
+	if v > 0:
+		_play_variant(kind, v, ctl)
+		return
 	match kind:
 		"cat":
 			ctl.asa.play_happy()

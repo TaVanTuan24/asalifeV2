@@ -14,6 +14,10 @@ const PINK_PRESSED := Color(0.96, 0.76, 0.84)
 const PINK_BORDER := Color(0.9, 0.62, 0.72)
 const PINK_FOCUS := Color(0.86, 0.4, 0.58)
 const GREY := Color(0.93, 0.92, 0.93)
+## Review round J minor: ONE colour for a selected chip / tab (shop filters, album tabs, styles)
+const CHIP_ON := Color(0.93, 0.48, 0.62)
+const CHIP_ON_PRESSED := Color(0.84, 0.38, 0.54)
+const CHIP_ON_BORDER := Color(0.62, 0.26, 0.42)
 const GREY_INK := Color(0.3, 0.2, 0.36, 0.45)
 const MIN_SP := 12.0
 const HIT_DP := 48.0

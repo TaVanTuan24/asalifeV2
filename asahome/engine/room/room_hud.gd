@@ -137,6 +137,7 @@ var dock_expanded := true
 ## Review r3: at most 5 items in the dock (Về, Chăm sóc, Cửa hàng, Kho đồ, Thêm); Trang trí,
 ## Điều ước, Nhật ký, Quà and Cài đặt sit behind Thêm in [more_panel]. A chevron collapses it.
 const DOCK_MAX := 5
+var STABLE_MORE: Array = []   # round J: the Thêm buttons that keep their slot (set in _ready)
 var more_panel: PanelContainer
 var more_row: GridContainer
 var more_open := false
@@ -240,6 +241,7 @@ func _ready() -> void:
 	more_row.add_theme_constant_override("v_separation", 6)
 	more_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	more_panel.add_child(more_row)
+	STABLE_MORE = [btn_diary, btn_style, btn_wish, btn_gift]
 	for b in [btn_more_items, btn_diary, btn_style, btn_wish, btn_gift, btn_settings, btn_help]:
 		more_row.add_child(b)
 		b.pressed.connect(func(): set_more_open(false))
@@ -307,6 +309,16 @@ func _ready() -> void:
 	toast_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	toast_label.add_theme_stylebox_override("normal", toast_style())
 	toast_label.visible = false
+	# review round J U5: the next queued toast peeks under the current one (same pill, stacked)
+	toast_next = _label(17)
+	toast_next.name = "HudToastNext"
+	toast_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_next.add_theme_constant_override("outline_size", 0)
+	toast_next.add_theme_color_override("font_color", Color(1, 1, 1))
+	toast_next.add_theme_stylebox_override("normal", toast_style())
+	toast_next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	toast_next.modulate.a = 0.82
+	toast_next.visible = false
 	root.add_child(toast_label)
 	fps_label = _label(MIN_FONT)
 	fps_label.name = "Fps"
@@ -538,6 +550,12 @@ func _apply_dock_visibility() -> void:
 		if not dock_expanded and b.get_parent() == row:
 			on = on and (b == btn_back or b == btn_care)
 		if b.get_parent() == more_row:
+			# review round J item 5: the Thêm panel keeps a stable item count; a feature that is
+			# not open yet stays in its slot, dimmed and disabled, instead of reflowing the grid
+			if b in STABLE_MORE:
+				b.disabled = not on
+				b.modulate.a = 1.0 if on else 0.38
+				on = true
 			on = on and more_open and not _edit_mode
 		if b == btn_more_items:
 			on = on and not dock_expanded   # the dock's Kho đồ shows when expanded
@@ -551,7 +569,7 @@ func _apply_dock_visibility() -> void:
 	chev.kind = "chevron_down" if dock_expanded else "chevron_up"
 	chev.queue_redraw()
 	btn_collapse.tooltip_text = _texts["less"] if dock_expanded else _texts["more"]
-	more_panel.visible = more_open and not _edit_mode and more_row.get_children().any(func(c): return bool(_want_vis.get(c, false)))
+	more_panel.visible = more_open and not _edit_mode and more_row.get_children().any(func(c): return bool(_want_vis.get(c, false)) or c in STABLE_MORE)
 	more_badge.visible = not more_open and (wishes_open > 0 or gift_waiting or recap_waiting)
 	more_badge.text = "•"
 
@@ -569,7 +587,19 @@ func _place_more_panel() -> void:
 	if btn_collapse != null and btn_collapse.visible and more_panel.get_global_rect().intersects(btn_collapse.get_global_rect()):
 		more_panel.position.y = btn_collapse.position.y - sz.y - 8.0
 
+## Review round J U5: while the camera is zoomed in close or a season moment frames the
+## Christmas tree (ornament / star), the top chips fade out so they never hide the tree top / star; they come back at the normal zoom.
+var chips_zoom_hidden := false
+var zoom_close: Callable   # main: the camera is zoomed in close (not the guest close-up)
+func _tick_zoom_chips(delta: float) -> void:
+	var hide: bool = zoom_close.is_valid() and bool(zoom_close.call())
+	chips_zoom_hidden = hide
+	for c in [status_bar, tasks_chip]:
+		if c != null and is_instance_valid(c):
+			c.modulate.a = move_toward(c.modulate.a, 0.0 if hide else 1.0, delta * 4.0)
+
 func _process(delta: float) -> void:
+	_tick_zoom_chips(delta)
 	_tick_toast(delta)
 	_tick_tier(delta)
 	_tick_coins(delta)
@@ -1657,11 +1687,32 @@ func _place_tier() -> void:
 	var sz := tier_label.get_combined_minimum_size()
 	var view := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
 	var top := (status_rect().end.y if status_bar != null and status_bar.visible else 12.0) + ScreenLayout.dp(10.0)
-	var occ: Array = occupied_rects(true)
+	var occ: Array = _tier_occ()
+	tier_label.size = sz
+	var g := ScreenLayout.dp(10.0)   # review round J item 5: a real gap (it touched the bubble at 1.65)
+	tier_label.position = place_clear(Vector2((view.x - sz.x) * 0.5, top), sz, occ, view, g, 8.0).floor()
+	tier_places += 1
+
+var tier_places := 0   # tests
+var _tier_recheck := 0.0
+func _tier_occ() -> Array:
+	var occ: Array = []
+	for r in occupied_rects(true):
+		if r is Rect2 and (r as Rect2).has_area():
+			occ.append((r as Rect2).grow(ScreenLayout.dp(4.0)))
 	if tip_panel != null and tip_panel.visible:
 		occ.append(tip_panel.get_global_rect())
-	tier_label.size = sz
-	tier_label.position = place_clear(Vector2((view.x - sz.x) * 0.5, top), sz, occ, view, 8.0, 8.0).floor()
+	return occ
+
+## The label's box is clear of every bubble / panel by the gap (a bubble that opens later moves it).
+func tier_clear() -> bool:
+	var r := tier_rect()
+	if not r.has_area():
+		return true
+	for o in _tier_occ():
+		if r.intersects(o as Rect2):
+			return false
+	return true
 
 func _tick_tier(delta: float) -> void:
 	if tier_label == null or not tier_label.visible:
@@ -1669,6 +1720,12 @@ func _tick_tier(delta: float) -> void:
 	_tier_t -= delta
 	if _tier_t <= 0.0:
 		tier_label.visible = false
+		return
+	_tier_recheck -= delta
+	if _tier_recheck <= 0.0:
+		_tier_recheck = 0.2
+		if not tier_clear():
+			_place_tier()
 
 func toast(text: String, seconds := 2.4) -> void:
 	if text == "":
@@ -1699,6 +1756,27 @@ func _toast_blocked() -> bool:
 func pending_toasts() -> Array:
 	return _toast_queue.map(func(q): return q[0])
 
+var toast_next: Label
+var toast_stacks := 0   # tests
+func _sync_toast_next() -> void:
+	if toast_next == null:
+		return
+	if toast_next.get_parent() == null and toast_label.get_parent() != null:
+		toast_label.get_parent().add_child(toast_next)
+	var show := toast_label.visible and not _toast_queue.is_empty() and not _toast_blocked()
+	if show:
+		var t := str(_toast_queue[0][0])
+		if toast_next.text != t or not toast_next.visible:
+			toast_stacks += 1
+		toast_next.text = t
+		var w := minf(toast_label.size.x * 0.92, toast_label.size.x)
+		toast_next.custom_minimum_size = Vector2(w, 0)
+		toast_next.size = Vector2(w, 0)
+		toast_next.reset_size()
+		toast_next.size.x = w
+		toast_next.position = Vector2(toast_label.position.x + (toast_label.size.x - w) * 0.5, toast_label.position.y + toast_label.size.y + 6.0).floor()
+	toast_next.visible = show
+
 func _tick_toast(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
@@ -1718,6 +1796,7 @@ func _tick_toast(delta: float) -> void:
 			_toast_wait = 0.0
 			var q: Array = _toast_queue.pop_front()
 			_show_toast(str(q[0]), float(q[1]))
+	_sync_toast_next()
 
 # ---------------------------------------------------------------- rooms / styles
 
@@ -1811,13 +1890,13 @@ func _chip(text: String, selected: bool) -> Button:
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
-			sb.bg_color = Color(0.55, 0.42, 0.62, 0.95) if st != "pressed" else Color(0.45, 0.32, 0.52)
+			sb.bg_color = UiKit.CHIP_ON if st != "pressed" else UiKit.CHIP_ON_PRESSED
 			b.add_theme_color_override("font_color", Color(1, 1, 1))
 		else:
 			sb.bg_color = Color(1, 1, 1, 0.92) if st != "pressed" else Color(0.9, 0.86, 0.92)
 			b.add_theme_color_override("font_color", INK)
 		sb.set_corner_radius_all(18)
-		sb.border_color = Color(0.55, 0.42, 0.62, 0.7)
+		sb.border_color = UiKit.CHIP_ON_BORDER if selected else Color(0.55, 0.42, 0.62, 0.7)
 		sb.set_border_width_all(2)
 		sb.content_margin_left = 14
 		sb.content_margin_right = 14
