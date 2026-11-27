@@ -16,7 +16,7 @@ const LOCAL_COOLDOWN_S := 60.0     # offline previews only (no host): a short lo
 const OP_ACTIONS := ["CARE", "STORY_READ", "GUEST_PET", "GUEST_GIFT_OPEN", "LIFE_EVENT", "SHELF_SET", "MEMORY_OPEN", "INVITES_SET"]
 ## Review r4: LOCAL_SET carries an op id for the photo index (set_local photos); other sections are
 ## plain overwrites and stay op-less.
-const OP_LOCAL_SECTIONS := ["photos"]
+const OP_LOCAL_SECTIONS := ["photos", "storyChoice"]   # round F: the story choice is acked too
 const OP_TIMEOUT_S := 4.0
 ## Review r3: the wait doubles per try (4 s, 8 s, 16 s = 28 s in all), in step with the engine
 ## process's rebind backoff (0.5 s doubling, capped at 30 s), so a slow rebind is not given up on.

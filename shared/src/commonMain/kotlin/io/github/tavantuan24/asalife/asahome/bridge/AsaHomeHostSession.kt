@@ -610,7 +610,7 @@ class AsaHomeHostSession(
 
     companion object {
         /** Wave 2: engine moments accepted by `LIFE_EVENT` (care, story, photo, guests have their own actions). */
-        val LIFE_EVENTS = setOf("water", "notice")   // round F: "notice" = a guest trace tapped or Asa's note read
+        val LIFE_EVENTS = setOf("water", "notice", "treat")   // round F: "notice" = a guest trace tapped or Asa's note read
         const val PROTOCOL_VERSION = 1
         private val FACINGS = setOf("N", "E", "S", "W")
 

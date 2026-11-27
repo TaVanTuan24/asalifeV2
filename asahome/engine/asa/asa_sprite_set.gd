@@ -116,13 +116,15 @@ var strip_load_ms_max := 0.0
 ## pinned (never dropped by the LRU).
 const BYTE_BUDGET := 24 * 1024 * 1024
 var byte_budget := BYTE_BUDGET
+var count_guests := true
 var _pinned := {}         # strip path -> true
 
 static func tex_bytes(t: Texture2D) -> int:
 	return t.get_width() * t.get_height() * 4 if t != null else 0
 
 func loaded_bytes() -> int:
-	var n := 0
+	# Round F TECH 4: resident guest strips count in the same 24 MB budget.
+	var n := GuestSheets.shared_bytes() if count_guests else 0
 	for p in _loaded:
 		n += tex_bytes((_loaded[p] as Dictionary).get("texture"))
 	return n
@@ -132,7 +134,7 @@ func pin_outfit(o: String) -> void:
 	_pinned.clear()
 	var k := outfit_key(o)
 	if not outfits.has(k):
-		k = "DEFAULT"
+		k = outfit_key("default")   # round F: the key outfit_key builds (was the dead "DEFAULT")
 	for key in outfits.get(k, {}):
 		var st := str(key).get_slice("_", 0)
 		if st in ["idle", "walk"]:

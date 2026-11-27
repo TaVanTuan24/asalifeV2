@@ -32,12 +32,14 @@ const TALK_POOLS := ["hobby", "now", "weather"]   # review r4: sit offers 3 topi
 const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "done_label": "✓ Đã xong", "close": "Đóng", "reward": "+%d xu",
 	"perfect": "Hoàn hảo! Asa vui lắm", "wish_row": "Asa mong %s", "wish_free": "để Asa vui",
 	"cancel": "Thôi", "pour_p": "Đã rót %d%%", "stir_p": "Khuấy %d/%d lần", "pick_p": "Chạm vào một cuốn",
+	"notice_trace": "Có dấu vết khách nhỏ đó, chạm vào xem nha", "no_guest_now": "Bé khách chưa ghé, lát nữa Asa gọi bạn nha",
+	"notes": ["Mẩu giấy của Asa: Hôm nay nhớ uống đủ nước nha.", "Mẩu giấy của Asa: Asa để dành cho bạn một chỗ ngồi êm.", "Mẩu giấy của Asa: Bạn làm tốt lắm rồi, nghỉ chút nha.", "Mẩu giấy của Asa: Cây ngoài cửa sổ vừa ra lá mới.", "Mẩu giấy của Asa: Tối nay mình đọc truyện cùng nhau nha."],
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
 	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
 	"hug": "Giữ để ôm gấu thật chặt", "hug_p": "Ôm chặt %d%%", "talk": "Mình nói chuyện gì nhỉ?", "talk_p": "Chạm vào một chuyện",
 	"topics": ["Sở thích của Asa", "Bây giờ thế nào", "Thời tiết hôm nay"],
-	"guest_trace": {"cat": "Dấu chân bé mèo còn trên sàn nè.", "rabbit": "Bé thỏ để lại mấy dấu chân nhỏ xíu.", "bird": "Bạn chim để quên một chiếc lông nè.", "gift": "Có một món quà nhỏ ai để lại nè."},
+	"guest_trace": {"cat": "Dấu chân bé mèo còn trên sàn nè.", "rabbit": "Bé thỏ để lại mấy dấu chân nhỏ xíu.", "bird": "Bạn chim để quên một chiếc lông nè.", "puppy": "Cún con để lại dấu chân lấm tấm nè.", "hamster": "Bé hamster rơi mấy vỏ hạt hướng dương nè.", "gift": "Có một món quà nhỏ ai để lại nè."},
 	"trace_hint": "Nhìn trên sàn kìa.",
 	"souvenir": "Khách đặc biệt! %s mang tặng: %s",
 	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
@@ -45,17 +47,19 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
 	"gift": "%s để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
 	"op_failed": "Mất kết nối với ứng dụng, thử lại sau nha",
-	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim"},
+	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim", "puppy": "cún con", "hamster": "bé hamster"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
 const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "done_label": "✓ Done", "close": "Close", "reward": "+%d coins",
 	"perfect": "Perfect! Asa is so happy", "wish_row": "Asa wishes for %s", "wish_free": "just for Asa",
 	"cancel": "Not now", "pour_p": "Poured %d%%", "stir_p": "Stirred %d/%d", "pick_p": "Tap a book",
+	"notice_trace": "A little guest left a trace, tap it", "no_guest_now": "No guest yet, Asa will call you later",
+	"notes": ["Asa's note: Remember to drink some water today.", "Asa's note: I saved you a comfy seat.", "Asa's note: You're doing great, take a little rest.", "Asa's note: The tree by the window has a new leaf.", "Asa's note: Let's read a story together tonight."],
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
 	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
 	"hug": "Hold to give the teddy a big hug", "hug_p": "Hug %d%%", "talk": "What shall we talk about?", "talk_p": "Tap a topic",
 	"topics": ["Asa's hobbies", "How it's going", "Today's weather"],
-	"guest_trace": {"cat": "The kitty's paw prints are still on the floor.", "rabbit": "The bunny left tiny footprints.", "bird": "The bird left a feather behind.", "gift": "Someone left a little gift."},
+	"guest_trace": {"cat": "The kitty's paw prints are still on the floor.", "rabbit": "The bunny left tiny footprints.", "bird": "The bird left a feather behind.", "puppy": "The puppy left muddy little paw prints.", "hamster": "The hamster dropped some sunflower shells.", "gift": "Someone left a little gift."},
 	"trace_hint": "Look at the floor.",
 	"souvenir": "A special guest! %s brought: %s",
 	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
@@ -63,7 +67,7 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
 	"gift": "%s left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
 	"op_failed": "Lost the connection to the app, try again later",
-	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird"},
+	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird", "puppy": "the puppy", "hamster": "the hamster"},
 	"care_verb": {"tea": "make tea", "cook": "cook something", "teddy": "hug the teddy", "read": "read", "sit": "sit together"}}
 
 var main
@@ -321,14 +325,8 @@ func route(action: String) -> void:
 			if g != null and g.phase == "stay":
 				main.pet_guest()
 			elif g != null and g.has_method("can_summon") and g.can_summon():
-				# review r3: the lure is met, so "Làm ngay" brings a guest in a few seconds
-				g.summon()
-				var k := "cat"
-				for e in g.eligible():
-					if g.time_ok(str(e)):
-						k = str(e)
-						break
-				main.room_hud.toast(t["summon"] % _cap(str((t["guests"] as Dictionary).get(k, k))), 3.0)
+				# round F: "Làm ngay" never summons a guest any more (the pet task only shows with one)
+				main.room_hud.toast(t["no_guest_now"], 3.0)
 			else:
 				var hint := ""
 				for lu in _life().get("lures", []):
@@ -337,6 +335,31 @@ func route(action: String) -> void:
 				main.room_hud.toast(t["no_guest"] % hint, 3.2)
 		"story":
 			main._open_companion("story")
+		"notice":
+			notice()
+
+## Round F: the "notice" task (replaces "Ghé nhà"): point at a guest's trace when one is there
+## (tapping it completes the task), otherwise Asa leaves a little note that completes it.
+var notes_read := 0
+func notice() -> String:
+	var t := _t()
+	if main.room_traces != null and main.room_traces.first_away_point() != null:
+		if main.room_hud != null:
+			main.room_hud.point_at(func(): return main.room_traces.first_away_point())
+			main.room_hud.toast(t["notice_trace"], 3.0)
+		return "trace"
+	var notes: Array = t["notes"]
+	var line := str(notes[(HomeClock.date_string().hash() & 0x7fffffff) % notes.size()])
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and not ctl.away:
+		ctl.speech.say(line, ctl.asa)
+	elif main.room_hud != null:
+		main.room_hud.toast(line, 3.0)
+	notes_read += 1
+	if main.home_life != null:
+		main.home_life.event("notice")
+	_sparkle_asa(3)
+	return "note"
 
 static func _cap(x: String) -> String:
 	return x.substr(0, 1).to_upper() + x.substr(1) if x != "" else x
@@ -883,6 +906,7 @@ func on_care_answer(kind: String, r: Dictionary) -> bool:
 
 var last_quality := ""
 var perfect_shows := 0              # tests
+var pref_lines := 0                 # round F tests: remembered-preference lines said
 
 ## Round E: a perfect moment (full cup, every stir on the beat, a book picked...) gets a visible
 ## pose and emote: Asa's happy one-shot, a big heart emote and a ring of hearts.
@@ -928,7 +952,13 @@ func _finish_outcome(kind: String, r: Dictionary) -> void:
 		_:
 			# review r4: a normal outcome always gets a short line (no repeats until the pool is
 			# used up, AsaLines.deal) and a few hearts
-			if ctl != null:
+			# round F memory: the tea care remembers how you like your tea (Kotlin's r.talk)
+			var pref := str(r.get("talk", "")) if kind == "tea" else ""
+			if ctl != null and pref != "" and ctl.speech != null:
+				ctl.speech.say(pref, ctl.asa)
+				normal_lines.append("pref_tea")
+				pref_lines += 1
+			elif ctl != null:
 				var id: String = ctl.say_pool("care_" + kind)
 				if id != "":
 					normal_lines.append(id)
@@ -1523,6 +1553,8 @@ func tap_trace(guest: String) -> bool:
 		main.room_hud.toast(line, 3.0)
 	if main.room_traces != null:
 		main.room_traces.clear_away_trace(guest)
+	if main.home_life != null:
+		main.home_life.event("notice")   # round F: noticing a trace completes today's first task
 	_sparkle_asa(4)
 	haptic()
 	return true

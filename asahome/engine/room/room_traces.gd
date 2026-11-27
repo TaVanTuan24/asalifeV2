@@ -209,6 +209,20 @@ func away_trace_at(vp: Vector2) -> String:
 				return str(node.get_meta("guest", "cat"))
 	return ""
 
+## Round F: the first away trace's screen point (the "notice" task points at it), or null.
+func first_away_point():
+	for key in traces:
+		if not (str(key).ends_with(":away") or ":away_" in str(key)):
+			continue
+		var node: Node2D = traces[key]["node"]
+		if not is_instance_valid(node) or not node.is_visible_in_tree():
+			continue
+		var pts: Array = node.get_meta("pts", [])
+		if pts.is_empty():
+			continue
+		return node.get_global_transform_with_canvas() * (pts[0] as Vector2)
+	return null
+
 ## Review r4: tapping a trace clears it (the guest's line is said by RoomR2.tap_trace).
 func clear_away_trace(guest: String) -> void:
 	for key in traces.keys():

@@ -40,6 +40,7 @@ var rng := RandomNumberGenerator.new()
 var gs: GuestSheets           # round E: the approved bird strips (code-drawn bird when missing)
 var facing := "S"
 var sheets_path := GuestSheets.PATH
+var lazy_sheets := true
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
@@ -47,7 +48,7 @@ func _ready() -> void:
 	rng.randomize()
 	_wait = rng.randf_range(FIRST_DELAY.x, FIRST_DELAY.y)
 	visible = false
-	gs = GuestSheets.new().load_from(sheets_path)
+	gs = GuestSheets.new().load_from(sheets_path, lazy_sheets)   # round F: lazy, bird only
 
 func allowed() -> bool:
 	if room == null:
@@ -81,6 +82,8 @@ func arrive() -> void:
 	phase = "in"
 	_t = 0.0
 	_stay = rng.randf_range(STAY.x, STAY.y)
+	if gs != null:
+		gs.request("bird")
 	visits += 1
 	visible = true
 	if reduced_motion:
@@ -98,6 +101,8 @@ func leave() -> void:
 		_t = FLY_TIME
 
 func _process(delta: float) -> void:
+	if gs != null and not gs.pending.is_empty() and gs.poll() > 0:
+		queue_redraw()
 	step(delta)
 
 func step(delta: float) -> void:
@@ -142,6 +147,8 @@ func step(delta: float) -> void:
 			if u >= 1.0:
 				phase = "idle"
 				visible = false
+				if gs != null:
+					gs.release("bird")   # round F: out of the shared budget until the next visit
 				_wait = rng.randf_range(GAP.x, GAP.y)
 	queue_redraw()
 

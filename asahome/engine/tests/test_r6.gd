@@ -140,5 +140,201 @@ func run(t) -> void:
 		await t.process_frame
 	ScreenLayout.forced_cpd = 0.0
 	main = await _boot(t)
+	await _game(t, main)
 	main.queue_free()
 	await t.process_frame
+	_tech(t)
+
+func _sent(kind: String) -> Array:
+	var out: Array = []
+	for m in tr.received:
+		var d = JSON.parse_string(m)
+		if typeof(d) == TYPE_DICTIONARY and str(d.get("type", "")) == "event.ui" and str(d["payload"].get("action", "")) == kind:
+			out.append(d["payload"])
+	return out
+
+func _game(t, main) -> void:
+	var ctl: AsaController = main.asa_controller()
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	ctl._greeted = true
+	var hud: RoomHud = main.room_hud
+	var r2: RoomR2 = main.room_r2
+	var g: RoomGuests = main.room_guests
+	var rf: RoomRoundF = main.room_round_f
+	var sp: AsaSpeech = ctl.speech
+	await t.process_frame
+
+	# ------------------------------------------------ GAME 1: skill in the micro-moments
+	r2.begin_micro("tea")
+	r2.micro_progress = RoomR2.TEA_LINE
+	t.check(r2.tea_result() == "line" and r2.micro_quality() == "perfect", "tea: stopping at the line is perfect")
+	r2.micro_progress = 1.0
+	t.check(r2.tea_result() == "over" and r2.micro_quality() != "perfect", "tea: a full cup is over the line, not perfect")
+	r2.micro_progress = 0.4
+	t.check(r2.tea_result() == "under", "tea: under the line")
+	r2.micro_progress = 1.12
+	r2.tea_stopped = true
+	var over0 := r2.tea_overfills
+	r2.finish_micro()
+	t.check(r2.tea_overfills == over0 + 1 and ctl.last_line_id.begins_with("f_over"), "tea: overfilling gets a funny line (%s)" % ctl.last_line_id)
+	await t.process_frame
+	r2.begin_micro("cook")
+	t.check(RoomR2.BEAT_WINDOW * 2.0 <= 0.101, "stir: the beat window is ~0.1 s")
+	r2._beat_t = 0.0
+	r2.stir_tap()
+	r2.stir_tap()
+	t.check(r2.micro_hits == 2, "stir: taps on the beat count")
+	r2._beat_t = RoomR2.BEAT_S * 0.5
+	t.check(not r2.stir_tap() and r2.micro_hits == 0, "stir: a miss resets the count")
+	r2.cancel_micro()
+	r2.begin_micro("read")
+	r2.pick_book(1)
+	t.check(r2.last_book == 1, "read: the book is remembered (Kotlin keeps prefs read_book)")
+	r2.cancel_micro()
+	r2.begin_micro("tea")
+	await t.process_frame
+	r2.tick_micro(0.016)
+	sp.say("Một câu thật dài để thử xem cái thước rót trà có bị che không nha bạn", ctl.asa)
+	await t.process_frame
+	if r2.gauge != null and r2.gauge.is_visible_in_tree():
+		t.check(not r2.gauge.get_global_rect().intersects(sp.bubble_rect()), "gauge: beside Asa / the prop, outside the bubble")
+	r2.cancel_micro()
+	var ps := r2.perfect_shows
+	r2.show_perfect()
+	t.check(r2.perfect_shows == ps + 1, "perfect: a visible extra pose / emote")
+	var z0: float = main.camera.target_zoom
+	r2.hug_camera(true)
+	var want: float = minf(z0 * RoomR2.HUG_ZOOM, main.camera.max_zoom())
+	t.check(absf(main.camera.target_zoom - want) < 0.01 and (want > z0 + 0.01 or z0 >= main.camera.max_zoom() - 0.01), "hug: the camera moves closer (teddy close-up) %.2f -> %.2f" % [z0, main.camera.target_zoom])
+	r2.hug_camera(false)
+	t.check(absf(main.camera.target_zoom - z0) < 0.01, "hug: the camera eases back")
+	var hr := r2.hug_reveals
+	r2.hug_complete()
+	t.check(r2.hug_reveals == hr + 1 and r2.reveal_t >= 0.0, "hug: a reveal when the ring completes")
+
+	# ------------------------------------------------ UX 5-6: sign icon, pill, coins, pointer, settle
+	r2.place_saving_sign()
+	var sr := r2.saving_sign_rect()
+	var band_hit := false
+	for b in r2.hud_band():
+		if sr.has_area() and (b as Rect2).intersects(sr):
+			band_hit = true
+	t.check(not band_hit, "saving sign: an icon kept out of the HUD band")
+	t.check(hud.status_text_w(2000.0) <= ScreenLayout.w(230) + 0.5 and hud.status_text_w(300.0) >= 80.0, "status pill: a fixed width (truncated)")
+	hud.set_coins(100)
+	hud.coin_shown = 100.0
+	hud.set_coins(160)
+	t.check(hud.coin_shown < 160.0, "coins: tick up, not a jump")
+	for i in 60:
+		hud._tick_coins(0.05)
+	t.check(int(round(hud.coin_shown)) == 160 and hud.coin_ticks > 0, "coins: reach the new value")
+	hud.point_at(func(): return Vector2(-80, 300))
+	t.check(hud.pointer != null and hud.pointer.visible and hud.pointer_offscreen, "toast: an edge arrow when the guest is off view")
+
+	# ------------------------------------------------ GAME 3: less checklist
+	g._wait = 999.0
+	r2.route("pet")
+	t.check(g._wait == 999.0 and g.phase == "idle", "Làm ngay: no summon() any more")
+	var n0 := _sent("LIFE_EVENT").size()
+	var how: String = r2.notice()
+	t.check(how == "note" and r2.notes_read >= 1 and _sent("LIFE_EVENT").size() == n0 + 1, "notice: Asa's note completes the task")
+	t.check(str(_sent("LIFE_EVENT").back().get("event", "")) == "notice", "notice: LIFE_EVENT notice")
+	main.care_menu.close()
+	ctl._on_asa_tapped()
+	await t.process_frame
+	t.check(not main.care_menu.is_open(), "tap: a reaction and a line, no care menu")
+	ctl.long_press_asa()
+	await t.process_frame
+	t.check(main.care_menu.is_open(), "long-press: opens the care menu")
+	main.care_menu.close()
+	ctl._on_asa_tapped()   # the long-press release is swallowed
+	await t.process_frame
+
+	# ------------------------------------------------ GAME 2: greeting order (callback > event > season)
+	main.home_life.life["callback"] = {"id": "cbp_tea_hot", "text": "Asa nhớ bạn thích trà nóng, nên ấm trà đang ủ sẵn trên bàn rồi nè."}
+	main.home_life.life["event"] = {"id": "xmas", "decor": "xmas", "lines": ["Giáng sinh tới rồi!"], "linesEn": ["Christmas!"]}
+	ctl._greeted = false
+	sp.clear()
+	ctl.maybe_greet()
+	t.check(ctl.greet_kind == "callback", "greeting: the callback outranks the event / season line (%s)" % ctl.greet_kind)
+	main.home_life.life.erase("callback")
+	ctl.callback_said = ""
+	ctl._greeted = false
+	ctl.maybe_greet()
+	t.check(ctl.greet_kind == "event", "greeting: the event line when no callback (%s)" % ctl.greet_kind)
+
+	# ------------------------------------------------ GAME 5: guests (naming, treat / sit, tastes)
+	await t.process_frame
+	t.check(rf.offer_name("puppy"), "naming: offered at the first visit")
+	await t.process_frame
+	rf.place_name_prompt()
+	t.check(rf.name_prompt_up() and sp.is_showing() and rf.name_prompt.get_global_rect().position.y >= sp.bubble_rect().end.y - 1.0, "naming: Asa asks in her bubble, the field sits under it")
+	var le: LineEdit = rf.name_prompt.find_child("NameField", true, false)
+	t.check(le != null and le.get_theme_stylebox("normal") is StyleBoxFlat and le.custom_minimum_size.y >= ScreenLayout.dp(48) - 0.5, "naming: a themed field >= 48 dp")
+	_audit(t, main, "naming prompt")
+	rf.submit_name("Mochi")
+	t.check(not rf.name_prompt_up() and rf.named.size() == 1 and main.room_companion.names_set.back()[0] == "puppy", "naming: saved via guest_names")
+	t.check(not rf.offer_name("puppy"), "naming: once per kind")
+	g.arrive("cat")
+	g.phase = "stay"
+	g._t = 0.0
+	g._stay = 60.0
+	main.home_life.life["guestTastes"] = [{"kind": "cat", "id": "cat_pink", "text": "Tuần này bé mèo mê đệm hồng", "line": "Bé mèo thích cái đệm hồng ghê, nằm mãi không chịu dậy.", "met": true}]
+	t.check(rf.taste_line("cat").begins_with("Bé mèo thích"), "taste: Asa remarks on this week's preference when met")
+	main.home_life.life["guestTastes"][0]["met"] = false
+	t.check(rf.taste_line("cat") == "", "taste: nothing when the room lacks it")
+	rf._tick_guest_bar()
+	t.check(rf.guest_bar_up(), "guest: treat / sit buttons while it stays")
+	_audit(t, main, "guest bar")
+	t.check(rf.give_treat() and not rf.give_treat(), "guest: a treat, once per stay")
+	t.check(rf.sit_with_guest() and rf.sits_with == 1, "guest: Asa sits with it")
+	t.check(str(_sent("LIFE_EVENT").back().get("event", "")) == "treat", "guest: LIFE_EVENT treat")
+	g.leave()
+	for i in 200:
+		g.step(0.05)
+	t.check(g.phase == "idle", "guest: leaves")
+
+	# ------------------------------------------------ GAME 4: stories (beats, the one choice, keepsakes)
+	var q := {"story": "musicbox", "read": 3, "total": 7, "beats": [{"chapter": 3, "prop": "bookshelf", "pose": "read"}, {"chapter": 6, "prop": "bed", "pose": "sit"}],
+		"choice": {"at": 3, "ask": "Asa nên lên dây cót hộp nhạc không?", "options": ["Lên dây cót", "Để nguyên vậy"]}}
+	main.home_life.life["quest"] = q
+	rf.on_life(main.home_life.life)
+	t.check(rf.story_card_up() and main.choice_up() and main.bubbles_hidden(), "story: the choice card after its chapter (bubbles hide)")
+	_audit(t, main, "story choice")
+	rf.pick_story_option(1)
+	t.check(not rf.story_card_up() and rf.choices_sent.back() == ["musicbox", 1], "story: the pick is sent once (LOCAL_SET storyChoice)")
+	var ls: Array = tr.received.filter(func(m): return "storyChoice" in m)
+	t.check(not ls.is_empty(), "story: LOCAL_SET storyChoice reaches Kotlin")
+	rf.on_result({"accepted": true, "chapter": 3})
+	t.check(rf.beats_run.size() == 1 and rf.beats_run[0][2] == "bookshelf", "story: an in-room beat at its chapter")
+	rf.on_result({"accepted": true, "chapter": 4})
+	t.check(rf.beats_run.size() == 1, "story: no beat on other chapters")
+	var df: RoomDecorF = main.room_decor_f
+	df.apply_life({"event": {"decor": "xmas"}, "keepsakes": [{"id": "quest_teapot"}, {"id": "quest_starmap"}, {"id": "cat_bell"}]})
+	t.check(df.shelf_slots().size() == 2, "story: finished keepsakes on the wall shelf")
+	t.check(df.decor == "xmas" and df.decor_points().size() == 5, "event: Christmas decor in the room")
+	df.apply_life({"keepsakes": []})
+	t.check(df.decor == "" and df.shelf_slots().is_empty(), "event: the decor goes when the window ends")
+
+	# ------------------------------------------------ puppy + hamster shipped (v8), squirrel not
+	t.check(g.gs.known("puppy") and g.gs.known("hamster") and not g.gs.known("squirrel"), "guests: puppy + hamster sheets ship, no squirrel")
+	t.check(g.has_look("puppy") and g.has_look("hamster"), "guests: puppy + hamster lure rules on")
+
+func _tech(t) -> void:
+	# ------------------------------------------------ TECH 4: lazy guest sheets in the shared budget
+	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var b0 := GuestSheets.shared_bytes()
+	t.check(gs.known("hamster") and not gs.has_kind("hamster"), "sheets: listed up front, not loaded")
+	gs.request("hamster")
+	gs.finish("hamster")
+	gs.poll()
+	t.check(gs.has_kind("hamster") and GuestSheets.shared_bytes() > b0, "sheets: a kind loads (threaded) when it arrives")
+	var asa := AsaSpriteSet.new()
+	var with_guest: int = asa.loaded_bytes()
+	gs.release("hamster")
+	t.check(not gs.has_kind("hamster") and GuestSheets.shared_bytes() == b0, "sheets: released when it leaves")
+	t.check(with_guest > asa.loaded_bytes(), "sheets: guest bytes count in Asa's 24 MB budget")
+	t.check(gs.strip_for("hamster", "idle", "S").is_empty(), "sheets: unloaded kind draws code-drawn")
+	var src := FileAccess.get_file_as_string("res://asa/asa_sprite_set.gd")
+	t.check(not ('k = "DEFAULT"' in src), "sprite set: the fallback uses outfit_key('default')")

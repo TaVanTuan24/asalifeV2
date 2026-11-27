@@ -5,6 +5,7 @@
 ## the cat comes indoors in the rain (only the bunny and bird stay away); with reduced motion the
 ## guests still come but are shown still; the bunny keeps to DAWN / DAY lighting. New species
 ## (puppy, hamster, squirrel) are ready from data and stay hidden until a guest sheet exists.
+## Round F (t286u): the puppy (p8 v6) and the hamster (p8 v8) ship; the squirrel still waits.
 ## Guest sheets (review r4, no art in this round): res://assets/guests/guest_sheets.json lists
 ## strips named guest_<kind>_<anim>_<E|S>_<n>f_144 (anim walk / idle / sleep / pet, 144 px cells);
 ## a missing sheet falls back to the code-drawn cat and rabbit.
@@ -22,8 +23,8 @@ const GUEST_DEFS := {
 		"hours": ["DAWN", "DAY", "DUSK", "NIGHT"], "rainOk": true, "sprite": true},
 	"rabbit": {"needs": [{"prefixes": ["plant_"], "min": 3}], "hours": DAYLIGHT, "rainOk": false, "sprite": true},
 	"bird": {"hours": ["DAY", "DUSK"], "rainOk": false, "sprite": true},
-	"puppy": {"needs": [{"prefixes": ["rug_doormat"], "min": 1}, {"prefixes": ["bench_"], "min": 1}], "hours": ["DAWN", "DAY", "DUSK"], "rainOk": true, "sprite": false},
-	"hamster": {"needs": [{"prefixes": ["bookshelf_"], "min": 1}, {"prefixes": ["books_"], "min": 1}], "hours": ["DUSK", "NIGHT"], "rainOk": true, "sprite": false},
+	"puppy": {"needs": [{"prefixes": ["rug_doormat"], "min": 1}, {"prefixes": ["bench_"], "min": 1}], "hours": ["DAWN", "DAY", "DUSK"], "rainOk": true, "sprite": true},
+	"hamster": {"needs": [{"prefixes": ["bookshelf_"], "min": 1}, {"prefixes": ["books_"], "min": 1}], "hours": ["DUSK", "NIGHT"], "rainOk": true, "sprite": true},
 	"squirrel": {"needs": [{"prefixes": ["window_"], "min": 1}, {"prefixes": ["plant_"], "min": 2}], "hours": DAYLIGHT, "rainOk": false, "sprite": false},
 }
 const RAIN_PCT := 32
@@ -170,8 +171,10 @@ static func needs_met(needs: Array, ids: Array) -> bool:
 ## Round E: the approved P8 strips (cat, rabbit, bird) through GuestSheets; anything missing stays
 ## code-drawn. [sheets] keeps the kind -> anim -> dir map for callers and tests.
 var gs: GuestSheets
+## Round F TECH 4: per-kind lazy loading (threaded), released when the guest leaves.
+var lazy_sheets := true
 func load_sheets() -> void:
-	gs = GuestSheets.new().load_from(sheets_path)
+	gs = GuestSheets.new().load_from(sheets_path, lazy_sheets)
 	sheets = gs.sheets
 
 static func parse_strip(name: String) -> Dictionary:
@@ -448,6 +451,8 @@ func arrive(k: String) -> void:
 	if room == null:
 		return
 	kind = k
+	if gs != null:
+		gs.request(k)   # round F: this guest's strips load now (code-drawn until they land)
 	_nap_seed = fnv1a("%s|%d" % [HomeClock.date_string(), int(visits.get(k, 0))])
 	_to = spot(k)
 	_from = _entry_point(_to)
@@ -512,6 +517,8 @@ func leave() -> void:
 		_t = WALK_TIME   # review r4: gone at once, no walk out
 
 func _process(delta: float) -> void:
+	if gs != null and not gs.pending.is_empty() and gs.poll() > 0:
+		queue_redraw()
 	step(delta)
 
 ## Round F juice: on arrival the guest squashes and settles (SETTLE_S), particles come from main.
@@ -583,6 +590,8 @@ func step(delta: float) -> void:
 			pos = _from.lerp(_to, u)
 			if u >= 1.0:
 				phase = "idle"
+				if gs != null and kind != "":
+					gs.release(kind)   # round F: back out of the shared texture budget
 				kind = ""
 				napping_live = false
 				visible = false

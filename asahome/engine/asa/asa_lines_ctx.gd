@@ -343,7 +343,7 @@ static func context_pool(hour: int, weekday: int, outfit: String, raining: bool,
 static func pick(pool_name: String, rng: RandomNumberGenerator = null) -> Array:
 	var rows: Array = POOLS.get(pool_name, [])
 	if rows.is_empty():
-		return []
+		return AsaLinesF.pick(pool_name, rng)   # round F pools
 	return rows[AsaLines.deal("ctx:" + pool_name, rows.size(), rng)]
 
 static func say(pool_name: String, english := false, rng: RandomNumberGenerator = null) -> Dictionary:

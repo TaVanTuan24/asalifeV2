@@ -21,6 +21,21 @@ var mirror_wn := MIRROR_WN
 var cell := CELL
 var display_scale := 1.0
 var loaded_path := ""
+## Round F TECH 4: with [lazy] the manifest is read up front but a kind's textures load only when
+## that guest arrives (ResourceLoader.load_threaded_request), and are released when it leaves.
+var lazy := false
+var pending := {}            # path -> [kind, anim, dir]
+var requests := 0
+var releases := 0
+## Bytes of guest strips resident across every lazy GuestSheets (counted in the shared 24 MB
+## budget with Asa's strips, see AsaSpriteSet.loaded_bytes). Eager sheets (tools, tests) do not count.
+static var resident := {}    # path -> bytes
+
+static func shared_bytes() -> int:
+	var n := 0
+	for p in resident:
+		n += int(resident[p])
+	return n
 
 static func parse_strip(name: String) -> Dictionary:
 	var re := RegEx.new()
@@ -37,8 +52,9 @@ static func parse_strip(name: String) -> Dictionary:
 ## - the asa-iso one (v4 .. v6+): "guests": {kind: {"<anim>_<DIR>": {file, frames, fps, loop,
 ##   footAnchor}}}. A direction may have fewer frames than another (each strip keeps its own).
 ## Frames come from each strip itself (texture width / cell) when it disagrees with the name.
-func load_from(path: String = PATH) -> GuestSheets:
+func load_from(path: String = PATH, lazy_load := false) -> GuestSheets:
 	sheets = {}
+	lazy = lazy_load
 	loaded_path = path
 	if not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
 		return self
@@ -54,11 +70,16 @@ func load_from(path: String = PATH) -> GuestSheets:
 	var dir := path.get_base_dir()
 	for e in manifest_entries(d):
 		var p := dir.path_join(str(e["file"]))
-		var tex := _tex(p)
-		if tex == null:
-			continue
+		var tex: Texture2D = null
+		if lazy:
+			if not ResourceLoader.exists(p) and not FileAccess.file_exists(p):
+				continue
+		else:
+			tex = _tex(p)
+			if tex == null:
+				continue
 		var frames := int(e.get("frames", 0))
-		var by_width := int(tex.get_width() / maxi(1, cell))
+		var by_width := int(tex.get_width() / maxi(1, cell)) if tex != null else 0
 		if by_width >= 1 and (frames <= 0 or frames != by_width):
 			frames = by_width
 		var a: Array = e.get("footAnchor", anchor0) if e.get("footAnchor") != null else anchor0
@@ -73,9 +94,95 @@ func load_from(path: String = PATH) -> GuestSheets:
 			"fps": float(e["fps"]) if e.get("fps") != null else float(DEFAULT_FPS.get(an, 8.0)),
 			"loop": bool(e["loop"]) if e.get("loop") != null else an != "pet",
 			"anchor": Vector2(float(a[0]), float(a[1])),
-			"file": str(e["file"]),
+			"file": str(e["file"]), "path": p,
 		}
 	return self
+
+## Per instance (two lazy sheets may hold the same file) so a release only drops its own share.
+func _rkey(st: Dictionary) -> String:
+	return "%d|%s" % [get_instance_id(), str(st.get("path", ""))]
+
+static func _bytes(t: Texture2D) -> int:
+	return 0 if t == null else t.get_width() * t.get_height() * 4
+
+## Every strip of kind [k] as [anim, dir, strip].
+func _strips(k: String) -> Array:
+	var out: Array = []
+	for an in sheets.get(k, {}):
+		for d in sheets[k][an]:
+			out.append([an, d, sheets[k][an][d]])
+	return out
+
+## Round F: start loading kind [k] (threaded). [sync] loads at once (tests, capture).
+func request(k: String, sync := false) -> void:
+	requests += 1
+	for e in _strips(k):
+		var st: Dictionary = e[2]
+		if st.get("tex") != null:
+			continue
+		var p := str(st["path"])
+		if sync or not ResourceLoader.exists(p):
+			_set_tex(st, _tex(p))
+			pending.erase(p)
+		elif not pending.has(p):
+			if ResourceLoader.load_threaded_request(p, "Texture2D") == OK:
+				pending[p] = [k, e[0], e[1]]
+			else:
+				_set_tex(st, _tex(p))
+
+## Round F: picks up finished threaded loads (call every frame).
+func poll() -> int:
+	var done := 0
+	for p in pending.keys():
+		var st := ResourceLoader.load_threaded_get_status(p)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		var w: Array = pending[p]
+		pending.erase(p)
+		var strip: Dictionary = sheets.get(w[0], {}).get(w[1], {}).get(w[2], {})
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var res = ResourceLoader.load_threaded_get(p)
+			if res is Texture2D and not strip.is_empty():
+				_set_tex(strip, res)
+				done += 1
+	return done
+
+## Round F: blocks until kind [k]'s pending loads finish (tests).
+func finish(k: String) -> void:
+	for e in _strips(k):
+		var p := str(e[2].get("path", ""))
+		if pending.has(p):
+			var res = ResourceLoader.load_threaded_get(p)
+			pending.erase(p)
+			if res is Texture2D:
+				_set_tex(e[2], res)
+
+## Round F: drops kind [k]'s textures (lazy mode only; eager sheets stay).
+func release(k: String) -> void:
+	if not lazy:
+		return
+	releases += 1
+	for e in _strips(k):
+		var st: Dictionary = e[2]
+		st["tex"] = null
+		resident.erase(_rkey(st))
+
+func _set_tex(st: Dictionary, tex: Texture2D) -> void:
+	if tex == null:
+		return
+	st["tex"] = tex
+	var by_width := int(tex.get_width() / maxi(1, cell))
+	if by_width >= 1:
+		st["frames"] = by_width
+	if lazy:
+		resident[_rkey(st)] = _bytes(tex)
+
+func loaded_kind(k: String) -> bool:
+	return has_kind(k)
+
+## Kinds listed in the manifest (loaded or not).
+func known(k: String) -> bool:
+	return sheets.has(k)
 
 ## Flat list of {file, kind, anim, dir, frames, [fps], [loop], [footAnchor]} from a manifest.
 static func manifest_entries(d: Dictionary) -> Array:
@@ -123,11 +230,22 @@ static func _tex(p: String) -> Texture2D:
 			return ImageTexture.create_from_image(im)
 	return null
 
+## A kind with at least one strip loaded (lazy sheets fall back to code-drawn until then).
 func has_kind(k: String) -> bool:
-	return sheets.has(k)
+	if not sheets.has(k):
+		return false
+	for e in _strips(k):
+		if e[2].get("tex") != null:
+			return true
+	return false
 
 func has_anim(k: String, anim: String) -> bool:
-	return sheets.has(k) and (sheets[k] as Dictionary).has(anim)
+	if not (sheets.has(k) and (sheets[k] as Dictionary).has(anim)):
+		return false
+	for d in sheets[k][anim]:
+		if sheets[k][anim][d].get("tex") != null:
+			return true
+	return false
 
 ## Which strip and whether to mirror it for facing [f] (E, S, W, N).
 func strip_for(k: String, anim: String, f: String) -> Dictionary:
@@ -144,8 +262,14 @@ func strip_for(k: String, anim: String, f: String) -> Dictionary:
 	elif f == "N":
 		base = "S"
 		flip = mirror_wn
-	if not dirs.has(base):
-		base = "E" if dirs.has("E") else str(dirs.keys()[0])
+	if not dirs.has(base) or dirs[base].get("tex") == null:
+		base = ""
+		for d in ["E", "S", "W", "N"]:
+			if dirs.has(d) and dirs[d].get("tex") != null:
+				base = d
+				break
+		if base == "":
+			return {}
 	return {"strip": dirs[base], "flip": flip, "dir": base}
 
 ## Review round E: the walk plays a whole number of loops over [walk_time] (it ends on frame 0 at
@@ -170,6 +294,8 @@ static func duration(strip: Dictionary) -> float:
 
 ## Draws frame [f] of [strip] on [ci] with its foot anchor at [at] (local), mirrored when [flip].
 func draw(ci: CanvasItem, strip: Dictionary, f: int, at: Vector2, flip: bool, scale := 1.0, modulate := Color.WHITE) -> void:
+	if strip.get("tex") == null:
+		return
 	var c := float(cell)
 	var anchor: Vector2 = strip.get("anchor", Vector2(c * 0.5, c - 16.0))
 	var s := scale * display_scale

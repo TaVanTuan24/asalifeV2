@@ -61,6 +61,8 @@ var soundscape: RoomSoundscape = null # G8 ambient rain / birds / crickets (proc
 var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers Asa
 var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
 var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
+var room_round_f: RoomRoundF = null      # round F: naming prompt, guest treat / sit, story beats + choice
+var room_decor_f: RoomDecorF = null      # round F: seasonal decor, finished-story keepsakes
 var room_r2: RoomR2 = null              # review r2: checklist, care moments, proposals, gifts, away visits
 var _shop_seen := {}                   # review r2: shop.result operationIds already handled (resends)
 var coins := -1                      # read-only display value from the host (ADR-016)
@@ -186,6 +188,10 @@ func _ready() -> void:
 	room_garland.ambient = room_ambient
 	room.add_child(room_garland)
 	room_garland.set_effects([])
+	room_decor_f = RoomDecorF.new()
+	room_decor_f.name = "RoomDecorF"
+	room_decor_f.room = room
+	room.add_child(room_decor_f)
 	room_visitor = RoomVisitor.new()
 	room_visitor.name = "RoomVisitor"
 	room_visitor.room = room
@@ -284,6 +290,11 @@ func _ready() -> void:
 	room_r2.name = "RoomR2"
 	room_r2.setup(self)
 	add_child(room_r2)
+	room_round_f = RoomRoundF.new()
+	room_round_f.name = "RoomRoundF"
+	room_round_f.setup(self)
+	add_child(room_round_f)
+	home_life.result.connect(room_round_f.on_result)
 	home_life.result.connect(care_menu.on_result)
 	home_life.result.connect(_on_life_result)
 	home_life.result.connect(room_r2.on_result)
@@ -295,7 +306,11 @@ func _ready() -> void:
 			room_hud.set_saving(l.get("saving", {}) if typeof(l.get("saving", {})) == TYPE_DICTIONARY else {})
 			if room_companion != null:
 				room_hud.set_mood(room_companion.mood_today())
-		room_r2.on_life(l))
+		room_r2.on_life(l)
+		if room_round_f != null:
+			room_round_f.on_life(l)
+		if room_decor_f != null:
+			room_decor_f.apply_life(l))
 	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
 	home_life.op_failed.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["op_failed"], 3.0))
 	home_life.storage_warning.connect(func(): if room_hud != null and room_companion != null: room_hud.toast(room_companion._t()["set_storage"], 4.0))
@@ -474,6 +489,8 @@ func handle_message(env: Dictionary) -> void:
 			camera.reduced_motion = reduced_motion
 			if room_hud != null:
 				room_hud.reduced_motion = reduced_motion
+			if room_decor_f != null:
+				room_decor_f.reduced_motion = reduced_motion
 			entry_cover.reduced_motion = reduced_motion
 			if room_ambient != null:
 				room_ambient.reduced_motion = reduced_motion
@@ -500,6 +517,8 @@ func handle_message(env: Dictionary) -> void:
 			room_shop.set_locale(loc)
 			if room_r2 != null:
 				room_r2.set_locale(loc)
+			if room_round_f != null:
+				room_round_f.english = loc.begins_with("en")
 			if care_menu != null:
 				care_menu.english = loc.begins_with("en")
 			if room_companion != null:
@@ -721,11 +740,19 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
 		# round F UX: the toast points at the guest (marker over it, or an edge arrow when off view)
 		room_hud.point_at(func(): return room_guests.head_point() if room_guests != null and room_guests.kind != "" else null)
+	if first and room_round_f != null and room_round_f.offer_name(kind):
+		return   # round F: name it at the first visit (Asa asks in her bubble, the field sits under it)
 	if ctl.speech == null or ctl.speech.is_showing():
 		return
 	if room_companion != null and room_companion.is_open():
 		return
-	ctl.say_pool("guest_%s_in" % kind if AsaLinesCtx.POOLS.has("guest_%s_in" % kind) else "visitor_" + kind)
+	# round F: this week's taste, when the room has it, is what Asa remarks on
+	var taste := room_round_f.taste_line(kind) if room_round_f != null else ""
+	if taste != "":
+		ctl.speech.say(taste, ctl.asa)
+	else:
+		ctl.say_pool("guest_%s_in" % kind if AsaLinesCtx.POOLS.has("guest_%s_in" % kind) or AsaLinesF.POOLS.has("guest_%s_in" % kind) else "visitor_" + kind)
+
 
 func _on_guest_left(_kind: String) -> void:
 	var ctl = asa_controller()
@@ -784,6 +811,8 @@ func choice_up() -> bool:
 		return true
 	if care_menu != null and care_menu.is_open():
 		return true
+	if room_round_f != null and room_round_f.story_card_up():
+		return true   # round F: the story choice card (its question shows once, in the card)
 	return false
 
 func bubbles_hidden() -> bool:
@@ -794,6 +823,10 @@ func modal_rects() -> Array:
 	var out: Array = []
 	if room_r2 != null:
 		for p in [room_r2.micro, room_r2.proposal]:
+			if p != null and is_instance_valid(p) and p.is_visible_in_tree():
+				out.append(p.get_global_rect())
+	if room_round_f != null:
+		for p in [room_round_f.story_card, room_round_f.guest_bar]:
 			if p != null and is_instance_valid(p) and p.is_visible_in_tree():
 				out.append(p.get_global_rect())
 	return out

@@ -59,7 +59,7 @@ func run(t) -> void:
 	# ------------------------------------------------ guest sheets (approved P8 v4: cat, rabbit, bird)
 	var gs := GuestSheets.new().load_from()
 	t.check(gs.has_kind("cat") and gs.has_kind("rabbit") and gs.has_kind("bird"), "sheets: cat, rabbit and bird load from the shipped manifest")
-	t.check(not gs.has_kind("puppy") and not gs.has_kind("hamster") and not gs.has_kind("squirrel"), "sheets: puppy / hamster / squirrel are not shipped (code-drawn fallback)")
+	t.check(gs.has_kind("puppy") and gs.has_kind("hamster") and not gs.has_kind("squirrel"), "sheets: puppy + hamster ship (round F), the squirrel is not shipped (code-drawn fallback)")
 	var idle: Dictionary = gs.strip_for("cat", "idle", "S")["strip"]
 	var sleep: Dictionary = gs.strip_for("cat", "sleep", "S")["strip"]
 	var pet: Dictionary = gs.strip_for("cat", "pet", "E")["strip"]
@@ -115,8 +115,11 @@ func run(t) -> void:
 	var g: RoomGuests = main.room_guests
 
 	# guests: sheets in the room, per-clip timing in the draw path
-	t.check(g.gs != null and g.gs.has_kind("cat"), "room: RoomGuests draws the approved sheets")
-	t.check(main.room_visitor.gs != null and main.room_visitor.gs.has_kind("bird"), "room: the bird uses its sheets")
+	# round F TECH 4: sheets are listed up front and load per kind when that guest arrives
+	t.check(g.gs != null and g.gs.known("cat"), "room: RoomGuests draws the approved sheets")
+	t.check(main.room_visitor.gs != null and main.room_visitor.gs.known("bird"), "room: the bird uses its sheets")
+	g.gs.request("cat", true)
+	main.room_visitor.gs.request("bird", true)
 
 	# ------------------------------------------------ pools
 	# daily pools (said on an ordinary day); one-off event pools (device toggles, wishes) are exempt
