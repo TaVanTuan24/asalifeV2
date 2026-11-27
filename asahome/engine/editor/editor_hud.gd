@@ -73,12 +73,13 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# review r3: the same rounded plum pill as the room toasts, at the toast size
 	status.name = "StatusPill"
-	status.add_theme_font_size_override("font_size", ScreenLayout.font(18))
+	status.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 	status.add_theme_color_override("font_color", Color.WHITE)
 	status.add_theme_stylebox_override("normal", RoomHud.toast_style())
 	status.visible = false
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(status)
+	# review r3 UX: the tip pill sits top centre over the sky, not down on the garden fence
+	root.add_child(status)
 
 	bar = HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 12)
@@ -112,26 +113,31 @@ func _ready() -> void:
 var _layout: ScreenLayout = null
 var _editing := false
 
+## Review r3 UX: edit-mode buttons are thumb-sized (72 dp design, never under 48 dp).
+static func edit_h() -> float:
+	return ScreenLayout.touch(72.0)
+
 func apply_layout(l: ScreenLayout) -> void:
 	_layout = l
 	var shown := bar.visible or grid.visible
 	landscape = l.landscape
 	var right_x := l.right_column_x()
 	if landscape:
+		var eh := edit_h()
 		for b in [btn_toggle, btn_add]:
 			b.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			b.size = Vector2(ScreenLayout.RIGHT_W, 72)
+			b.size = Vector2(ScreenLayout.RIGHT_W, eh)
 		btn_toggle.position = Vector2(right_x, l.top_y())
-		btn_add.position = Vector2(right_x, l.top_y() + 82)
+		btn_add.position = Vector2(right_x, l.top_y() + eh + 10.0)
 		bottom.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		bottom.position = Vector2(right_x, l.top_y() + 164)
-		bottom.size = Vector2(ScreenLayout.RIGHT_W, l.bottom_y() - (l.top_y() + 164))
+		bottom.position = Vector2(right_x, l.top_y() + 2.0 * (eh + 10.0))
+		bottom.size = Vector2(ScreenLayout.RIGHT_W, l.bottom_y() - bottom.position.y)
 		bottom.alignment = BoxContainer.ALIGNMENT_END
 		tray_scroll.custom_minimum_size = Vector2(ScreenLayout.RIGHT_W, 104)
 		_move_actions(grid)
 		for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
-			b.custom_minimum_size = Vector2((ScreenLayout.RIGHT_W - 10) / 2.0, 80)
-			b.add_theme_font_size_override("font_size", ScreenLayout.font(24))
+			b.custom_minimum_size = Vector2((ScreenLayout.RIGHT_W - 10) / 2.0, edit_h())
+			b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 	else:
 		for b in [btn_toggle, btn_add]:
 			b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -146,11 +152,28 @@ func apply_layout(l: ScreenLayout) -> void:
 		tray_scroll.custom_minimum_size = Vector2(0, 112)
 		_move_actions(bar)
 		for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm]:
-			b.custom_minimum_size = Vector2(150, BTN_H)
-			b.add_theme_font_size_override("font_size", ScreenLayout.font(28))
+			b.custom_minimum_size = Vector2(150, maxf(BTN_H, edit_h()))
+			b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 	grid.visible = landscape and shown
 	bar.visible = shown and not landscape
 	size_toggle()
+	_place_status()
+
+const STATUS_MAX_W := 640.0
+func _place_status() -> void:
+	if status == null or _layout == null:
+		return
+	var font := status.get_theme_font("font")
+	var fs := status.get_theme_font_size("font_size")
+	var tw := font.get_string_size(status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else status.text.length() * 10.0
+	var w := minf(ceilf(tw) + 48.0, ScreenLayout.w(STATUS_MAX_W))
+	status.custom_minimum_size = Vector2(w, 0)
+	status.size = Vector2(w, 0)
+	status.reset_size()
+	var l := _layout
+	var right := l.right_column_x() - 12.0 if landscape else l.view.x - 16.0
+	var x := clampf((l.view.x - status.size.x) * 0.5, 16.0, maxf(16.0, right - status.size.x))
+	status.position = Vector2(x, l.top_y() + 4.0).floor()
 
 ## Review r2: outside edit mode "Sắp xếp" is a dock-size chip (it grows back while editing).
 const CHIP_W := 150.0
@@ -159,11 +182,11 @@ func size_toggle() -> void:
 	if l == null:
 		return
 	var full_w: float = ScreenLayout.RIGHT_W if landscape else 212.0
-	var full_h: float = 72.0 if landscape else 80.0
+	var full_h: float = edit_h()
 	var w := full_w if _editing else minf(full_w, ScreenLayout.w(CHIP_W))
 	var h := full_h if _editing else ScreenLayout.touch(52)
 	btn_toggle.size = Vector2(w, h)
-	btn_toggle.add_theme_font_size_override("font_size", ScreenLayout.font(28 if _editing else 19))
+	btn_toggle.add_theme_font_size_override("font_size", ScreenLayout.type(19))   # review r3 UX: type scale
 	if landscape:
 		btn_toggle.position = Vector2(l.right_column_x() + (full_w - w), l.top_y())
 	else:
@@ -185,7 +208,7 @@ func _button(key: String, sig: Signal) -> Button:
 	b.name = "Btn_" + key
 	b.text = strings.t(key)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(28))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 	b.pressed.connect(func(): sig.emit())
 	_style(b, Color(0.97, 0.9, 0.96))
 	return b
@@ -213,7 +236,7 @@ func blocks(viewport_pos: Vector2) -> bool:
 	for b in [btn_rotate, btn_remove, btn_cancel, btn_confirm, btn_toggle, btn_add]:
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
-	if landscape and bottom.get_global_rect().has_point(viewport_pos) and (tray_scroll.visible or grid.visible or status.text != ""):
+	if landscape and bottom.get_global_rect().has_point(viewport_pos) and (tray_scroll.visible or grid.visible):
 		return true  # the whole right column belongs to the editor in landscape
 	return tray_scroll.is_visible_in_tree() and tray_scroll.get_global_rect().has_point(viewport_pos)
 
@@ -239,6 +262,7 @@ func refresh(s: FurnitureEditorSession, names: Callable) -> void:
 		btn_confirm.text = strings.t("confirm")
 	status.text = status_text(s)
 	status.visible = status.text != ""
+	_place_status()
 	tray_scroll.visible = s.enabled and s.has_inventory and not g
 	if tray_scroll.visible:
 		_fill_tray(s, names)
@@ -285,7 +309,7 @@ func _fill_tray(s: FurnitureEditorSession, names: Callable) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(170, 100)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(22))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 		_style(b, Color(1, 0.95, 0.9))
 		b.text = "%s ×%d" % [names.call(fid), int(s.inventory[fid])]
 		b.disabled = int(s.inventory[fid]) <= 0

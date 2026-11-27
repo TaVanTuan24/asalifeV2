@@ -234,7 +234,7 @@ func run(t) -> void:
 	t.check(pm.btn_shutter.get_node_or_null("CameraGlyph") is HudIcon, "photo: camera glyph on the shutter")
 	await pm.shoot()
 	t.check(pm.toast.visible and not pm.hint.visible, "photo: the hint steps aside while a toast shows")
-	t.check(pm.toast.text == "Đã chụp, ảnh lưu trong app" and RoomPhotoMode.T_VI["save"] == "Lưu ảnh vào máy", "photo: one wording (ảnh)")
+	t.check(pm.toast.text == "Đã chụp, ảnh lưu trong app" and RoomPhotoMode.T_VI["save"] == "Lưu" and pm.btn_save.get_parent().get_parent().get_parent() == pm.shot_card, "photo: Lưu / Chia sẻ side by side in the shot card")
 	pm.exit()
 	var shown := false
 	for i in 40:
@@ -249,7 +249,7 @@ func run(t) -> void:
 	t.check(not speech.is_showing(), "edit mode: no speech")
 	var eh = main.editor.hud
 	var sb = eh.status.get_theme_stylebox("normal")
-	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.is_equal_approx(RoomHud.toast_style().bg_color) and eh.status.get_theme_font_size("font_size") == ScreenLayout.font(18), "editor status: the plum toast pill at font(18)")
+	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.is_equal_approx(RoomHud.toast_style().bg_color) and eh.status.get_theme_font_size("font_size") == ScreenLayout.type(16), "editor status: the plum toast pill at body size")
 	t.check(not hud.more_panel.visible, "edit mode closes the Thêm panel")
 	_push("edit.mode", {"enabled": false})
 	await t.process_frame
@@ -293,7 +293,7 @@ func run(t) -> void:
 	if ob != null:
 		ob.pressed.emit()
 	t.check(_count(main, "OPEN_NOTIFICATION_SETTINGS") == 1, "settings: the button asks Android to open them")
-	t.check(comp.body.find_child("StorageNote", true, false) != null, "settings: a calm note while the save file can't be read")
+	t.check(comp.body.find_child("StorageNote", true, false) == null and main.home_life.storage_warned, "storage warning: a one-time toast, not a settings line")
 	comp.close()
 
 	# ------------------------------------------------ UX: return card

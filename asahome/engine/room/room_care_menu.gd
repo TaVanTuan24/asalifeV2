@@ -7,9 +7,9 @@ extends CanvasLayer
 
 const AUTO_CLOSE_S := 7.0
 ## Review r2: rounded, friendly times ("khoảng 1 tiếng nữa") and a 3+2 grid beside Asa.
-const T_VI := {"later": "Lát nữa", "missing": "Cần thêm đồ", "close": "Đóng", "mins": "khoảng %d phút nữa", "hour": "khoảng 1 tiếng nữa",
+const T_VI := {"title": "Chăm sóc Asa", "later": "Lát nữa", "missing": "Cần thêm đồ", "close": "Đóng", "mins": "khoảng %d phút nữa", "hour": "khoảng 1 tiếng nữa",
 	"hours": "khoảng %d tiếng nữa", "soon": "sắp xong rồi"}
-const T_EN := {"later": "Later", "missing": "Needs furniture", "close": "Close", "mins": "about %d min", "hour": "about an hour",
+const T_EN := {"title": "Care for Asa", "later": "Later", "missing": "Needs furniture", "close": "Close", "mins": "about %d min", "hour": "about an hour",
 	"hours": "about %d hours", "soon": "almost ready"}
 const COLUMNS := 3
 const DIM_ALPHA := 0.8
@@ -18,11 +18,14 @@ const NEED_VI := {"tea": "Chưa pha được lúc này", "cook": "Cần bếp ho
 const NEED_EN := {"tea": "Not right now", "cook": "Needs a stove or counter", "teddy": "Needs a teddy", "read": "Needs a bookshelf", "sit": "Needs a chair or sofa"}
 ## Review r3: code-drawn HudIcon per choice (no emoji); a lock replaces it when furniture is missing.
 const ICONS := {"tea": "tea", "cook": "pot", "teddy": "teddy", "read": "book", "sit": "cushion"}
-const ICON_PX := 30.0
+static func icon_px() -> float:
+	return ScreenLayout.dp(24.0)   # review r3 UX: 24 dp icons
 
 var main
 var english := false
 var panel: PanelContainer
+var title_label: Label
+var btn_x: Button
 var row: VBoxContainer             # review r3: rows of up to 3 equal-width buttons, centred (no empty cell)
 var tail: Control
 var buttons := {}                  # kind -> Button
@@ -48,10 +51,34 @@ func _ready() -> void:
 	sb.content_margin_top = 10
 	sb.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", sb)
+	# review r3 UX: a titled sheet above the dock (title, close control, rows of choices)
+	var col := VBoxContainer.new()
+	col.name = "CareCol"
+	col.add_theme_constant_override("separation", 8)
+	panel.add_child(col)
+	var head := HBoxContainer.new()
+	head.name = "CareHead"
+	col.add_child(head)
+	title_label = Label.new()
+	title_label.name = "CareTitle"
+	title_label.add_theme_font_size_override("font_size", ScreenLayout.type(19))
+	title_label.add_theme_color_override("font_color", RoomHud.INK)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(title_label)
+	btn_x = Button.new()
+	btn_x.name = "CareClose"
+	btn_x.flat = true
+	btn_x.focus_mode = Control.FOCUS_NONE
+	btn_x.text = "✕"
+	btn_x.add_theme_font_size_override("font_size", ScreenLayout.type(19))
+	btn_x.add_theme_color_override("font_color", RoomHud.INK)
+	btn_x.pressed.connect(close)
+	head.add_child(btn_x)
 	row = VBoxContainer.new()
 	row.name = "CareGrid"
 	row.add_theme_constant_override("separation", 8)
-	panel.add_child(row)
+	col.add_child(row)
 	panel.visible = false
 	add_child(panel)
 	tail = Control.new()
@@ -110,6 +137,9 @@ func _build() -> void:
 	buttons.clear()
 	order.clear()
 	var t: Dictionary = T_EN if english else T_VI
+	title_label.text = t["title"]
+	var tm: float = main.room_hud.touch_min if main != null and main.room_hud != null else 48.0
+	btn_x.custom_minimum_size = Vector2(tm, tm)
 	var life := _life()
 	var ctl = _ctl()
 	var touch: float = main.room_hud.touch_min if main != null and main.room_hud != null else 48.0
@@ -138,13 +168,13 @@ func _build() -> void:
 			label = label + "\n" + _fmt_left(left)
 		b.text = label
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var ic := HudIcon.make("lock" if block == "missing" else str(ICONS.get(kind, "heart")), ICON_PX)
+		var ic := HudIcon.make("lock" if block == "missing" else str(ICONS.get(kind, "heart")), icon_px())
 		ic.name = "Icon"
 		ic.dim = block != "" or left > 0.0
 		b.add_child(ic)
 		b.resized.connect(func(): ic.position = Vector2(10, (b.size.y - ic.size.y) * 0.5))
 		b.custom_minimum_size = Vector2(maxf(ScreenLayout.w(128.0), touch * 2.0), maxf(touch, ScreenLayout.touch(56)))
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 		var ink := RoomHud.INK if block == "" and left <= 0.0 else Color(RoomHud.INK, DIM_ALPHA)
 		for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(fc, ink)
@@ -155,7 +185,7 @@ func _build() -> void:
 			s2.border_color = Color(0.9, 0.65, 0.74)
 			s2.set_border_width_all(1)
 			s2.set_corner_radius_all(18)
-			s2.content_margin_left = 16 + ICON_PX
+			s2.content_margin_left = 16 + icon_px()
 			s2.content_margin_right = 10
 			b.add_theme_stylebox_override(st, s2)
 		b.pressed.connect(choose.bind(kind))
@@ -275,25 +305,24 @@ func _place() -> void:
 	var sz := panel.get_combined_minimum_size()
 	sz.x = minf(sz.x, vs.x - 32.0)
 	panel.size = sz
-	var head: Vector2 = main.room_companion.mood_anchor() if main.room_companion != null else Vector2(-1, -1)
+	var hud = main.room_hud if main != null else null
+	# review r3 UX: anchored above the dock, right-aligned, tail down to Chăm sóc (thumb reach)
 	var pos := Vector2((vs.x - sz.x) * 0.5, vs.y - sz.y - 140.0)
-	var beside := false
-	if head.x >= 0.0:
-		pos = Vector2(head.x - sz.x * 0.5, head.y - sz.y - 22.0)
-		# Review r2: beside Asa (right, else left) so she stays visible; above her as a fallback
-		var gap := ScreenLayout.dp(40.0)
-		if head.x + gap + sz.x <= vs.x - 16.0:
-			pos = Vector2(head.x + gap, head.y - sz.y * 0.35)
-			beside = true
-		elif head.x - gap - sz.x >= 16.0:
-			pos = Vector2(head.x - gap - sz.x, head.y - sz.y * 0.35)
-			beside = true
+	var care_c := Vector2(-1, -1)
+	if hud != null and hud.dock != null and hud.dock.is_visible_in_tree():
+		var d: Rect2 = hud.dock_rect()
+		pos = Vector2(d.end.x - sz.x, d.position.y - sz.y - 18.0)
+		if hud.btn_care != null and hud.btn_care.is_visible_in_tree():
+			var cr: Rect2 = hud.btn_care.get_global_rect()
+			care_c = Vector2(cr.get_center().x, cr.position.y)
 	var top := 16.0
-	if main.room_hud != null:
-		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
+	if hud != null:
+		top = maxf(top, hud.status_rect().end.y + 8.0)
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	if hud != null:
+		pos = RoomHud.place_clear(pos, sz, hud.occupied_rects(), vs)
 	panel.position = pos.floor()
-	tail.visible = not beside and head.x >= 0.0 and head.y > pos.y + sz.y
-	tail.position = Vector2(clampf(head.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 2.0)
+	tail.visible = care_c.x >= 0.0 and care_c.y > pos.y + sz.y
+	tail.position = Vector2(clampf(care_c.x, pos.x + 24.0, pos.x + sz.x - 24.0) - 12.0, pos.y + sz.y - 2.0)
 	tail.queue_redraw()

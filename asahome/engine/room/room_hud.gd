@@ -183,7 +183,12 @@ func _ready() -> void:
 	btn_collapse = Button.new()
 	btn_collapse.name = "Btn_collapse"
 	btn_collapse.focus_mode = Control.FOCUS_NONE
-	btn_collapse.flat = true
+	# review r3 UX: an edge tab on top of the dock (touch_min square), not a grid cell
+	for st in ["normal", "hover", "pressed"]:
+		var tsb := _panel_box(Color(1, 0.97, 0.95, 0.95) if st != "pressed" else Color(1, 0.88, 0.92), 14, 4)
+		tsb.corner_radius_bottom_left = 0
+		tsb.corner_radius_bottom_right = 0
+		btn_collapse.add_theme_stylebox_override(st, tsb)
 	btn_collapse.custom_minimum_size = Vector2(48, 48)
 	var chev := HudIcon.make("chevron_down", 28)
 	chev.name = "Icon"
@@ -202,7 +207,7 @@ func _ready() -> void:
 	for b in [btn_style, btn_wish, btn_diary, btn_gift]:
 		_want_vis[b] = false
 		b.visible = false
-	row.add_child(btn_collapse)
+	root.add_child(btn_collapse)
 	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_more]:
 		row.add_child(b)
 	more_panel = PanelContainer.new()
@@ -363,7 +368,7 @@ func _build_tasks_chip() -> void:
 	tasks_chip = Button.new()
 	tasks_chip.name = "TasksChip"
 	tasks_chip.focus_mode = Control.FOCUS_NONE
-	tasks_chip.add_theme_font_size_override("font_size", ScreenLayout.font(MIN_FONT))
+	tasks_chip.add_theme_font_size_override("font_size", ScreenLayout.type(MIN_FONT))
 	tasks_chip.add_theme_color_override("font_color", INK)
 	tasks_chip.add_theme_color_override("font_hover_color", INK)
 	tasks_chip.add_theme_color_override("font_pressed_color", INK)
@@ -401,6 +406,10 @@ func tasks_chip_text() -> String:
 	return tasks_chip.text.strip_edges() if tasks_chip != null else ""
 
 ## Review r2: a rounded pill (top centre, under the status chip).
+## Review r3 UX: reward text colour with 4.5:1 or better on the cream cards.
+const REWARD_GOLD := Color(0.541, 0.380, 0.086)   # #8A6116
+const MUTED := Color(0.45, 0.40, 0.47)
+
 static func toast_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.33, 0.22, 0.38, 0.9)
@@ -522,6 +531,8 @@ func _place_more_panel() -> void:
 	var right := dock.position.x + dock.size.x
 	var vx: float = _layout.view.x if _layout != null else 1280.0
 	more_panel.position = Vector2(clampf(right - sz.x, 8.0, maxf(8.0, vx - sz.x - 8.0)), dock.position.y - sz.y - 10.0).floor()
+	if btn_collapse != null and btn_collapse.visible and more_panel.get_global_rect().intersects(btn_collapse.get_global_rect()):
+		more_panel.position.y = btn_collapse.position.y - sz.y - 8.0
 
 func _process(delta: float) -> void:
 	_tick_toast(delta)
@@ -564,7 +575,7 @@ func _dock_button(key: String, icon_kind: String, sig: Signal) -> Button:
 	b.name = "Btn_" + key
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = DOCK_BTN
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(MIN_FONT))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(MIN_FONT))
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.clip_text = false
@@ -594,7 +605,7 @@ func _badge(b: Button) -> Label:
 	var l := Label.new()
 	l.name = "Badge"
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", ScreenLayout.font(14))
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(14))
 	l.add_theme_color_override("font_color", Color(1, 1, 1))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sb := StyleBoxFlat.new()
@@ -614,7 +625,7 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 	b.name = "Btn_" + key
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, 48)
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 	b.pressed.connect(func():
 		_click()
 		sig.emit())
@@ -631,7 +642,7 @@ func _button(key: String, sig: Signal, w: float) -> Button:
 func _label(fsize: int) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", ScreenLayout.font(fsize))
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(fsize))
 	l.add_theme_color_override("font_color", INK)
 	l.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.95))
 	l.add_theme_constant_override("outline_size", 6)
@@ -661,6 +672,75 @@ func _fit_dock(l: ScreenLayout, right: float) -> void:
 	dock.size = dsz
 	dock.position = Vector2(maxf(l.left_column_x(), right - dsz.x), l.bottom_y() - dsz.y)
 
+func _place_collapse_tab() -> void:
+	btn_collapse.size = btn_collapse.custom_minimum_size
+	btn_collapse.visible = dock.visible
+	btn_collapse.position = Vector2(dock.position.x + 14.0, dock.position.y - btn_collapse.size.y + 2.0).floor()
+
+## Review r3 UX: every HUD piece that other panels (care menu, micro-moments, bubbles) must not
+## cover: status chip, tasks chip, dock + its chevron tab, the Thêm panel and Sắp xếp.
+var arrange_button: Control = null   # main sets the editor's Sắp xếp toggle
+func occupied_rects() -> Array:
+	var out: Array = []
+	if status_bar != null and status_bar.visible:
+		out.append(status_rect())
+	if tasks_chip != null and tasks_chip.visible:
+		out.append(tasks_chip.get_global_rect())
+	if dock != null and dock.is_visible_in_tree():
+		out.append(dock_rect())
+	if btn_collapse != null and btn_collapse.is_visible_in_tree():
+		out.append(btn_collapse.get_global_rect())
+	if more_panel != null and more_panel.is_visible_in_tree():
+		out.append(more_panel.get_global_rect())
+	if arrange_button != null and is_instance_valid(arrange_button) and arrange_button.is_visible_in_tree():
+		out.append(arrange_button.get_global_rect())
+	return out
+
+## Review r3 UX: the nearest spot for a panel of [sz] (wanted at [want]) that clears every rect in
+## [occupied] by [pad] and stays on screen; [want] when nothing fits.
+static func place_clear(want: Vector2, sz: Vector2, occupied: Array, view: Vector2, pad := 10.0, margin := 12.0) -> Vector2:
+	var lo := Vector2(margin, margin)
+	var hi := (view - sz - Vector2(margin, margin)).max(lo)
+	var clamp_v := func(v: Vector2) -> Vector2: return v.clamp(lo, hi)
+	var hits := func(v: Vector2) -> bool:
+		var r := Rect2(v, sz)
+		for o in occupied:
+			if (o as Rect2).has_area() and r.intersects((o as Rect2).grow(pad)):
+				return true
+		return false
+	var start: Vector2 = clamp_v.call(want)
+	if not hits.call(start):
+		return start
+	var cands: Array = []
+	for o in occupied:
+		var g: Rect2 = (o as Rect2).grow(pad)
+		cands.append(Vector2(start.x, g.position.y - sz.y))
+		cands.append(Vector2(start.x, g.end.y))
+		cands.append(Vector2(g.position.x - sz.x, start.y))
+		cands.append(Vector2(g.end.x, start.y))
+	var best := start
+	var best_d := INF
+	for c in cands:
+		var v: Vector2 = clamp_v.call(c)
+		if hits.call(v):
+			continue
+		var d := v.distance_squared_to(want)
+		if d < best_d:
+			best_d = d
+			best = v
+	if best_d == INF:
+		for c in cands:
+			for o in occupied:
+				var g: Rect2 = (o as Rect2).grow(pad)
+				for c2 in [Vector2(c.x, g.position.y - sz.y), Vector2(c.x, g.end.y), Vector2(g.position.x - sz.x, c.y), Vector2(g.end.x, c.y)]:
+					var v: Vector2 = clamp_v.call(c2)
+					if not hits.call(v):
+						var d := v.distance_squared_to(want)
+						if d < best_d:
+							best_d = d
+							best = v
+	return best
+
 func dock_rect() -> Rect2:
 	return Rect2(dock.position, dock.size) if dock != null else Rect2()
 
@@ -672,11 +752,11 @@ func apply_layout(l: ScreenLayout) -> void:
 	bsz = Vector2(maxf(bsz.x, touch_min), maxf(bsz.y, touch_min))
 	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
 		b.custom_minimum_size = bsz
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(CAPTION_FONT if short else MIN_FONT))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(CAPTION_FONT if short else MIN_FONT))
 	# review r3: room between dock buttons (10 dp) and a touch-sized chevron
 	row.add_theme_constant_override("h_separation", int(round(ScreenLayout.dp(10.0))))
 	more_row.add_theme_constant_override("h_separation", int(round(ScreenLayout.dp(10.0))))
-	btn_collapse.custom_minimum_size = Vector2(touch_min * 0.8, bsz.y)
+	btn_collapse.custom_minimum_size = Vector2(touch_min, touch_min)
 	dock.visible = not _edit_mode
 	_apply_dock_visibility()
 	var right := l.view.x - l.safe_rb.x - ScreenLayout.PAD
@@ -690,6 +770,7 @@ func apply_layout(l: ScreenLayout) -> void:
 	if shown <= 3:
 		row.columns = maxi(1, shown)
 	_fit_dock(l, right)
+	_place_collapse_tab()
 	room_bar.reset_size()
 	room_bar.position = Vector2(maxf(l.left_column_x(), right - room_bar.get_combined_minimum_size().x), dock.position.y - 64.0)
 	_layout_top()
@@ -834,6 +915,8 @@ func blocks(viewport_pos: Vector2) -> bool:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(viewport_pos):
 			return true
 	if dock != null and dock.is_visible_in_tree() and dock.get_global_rect().has_point(viewport_pos):
+		return true
+	if btn_collapse != null and btn_collapse.is_visible_in_tree() and btn_collapse.get_global_rect().has_point(viewport_pos):
 		return true
 	if more_panel != null and more_panel.is_visible_in_tree() and more_panel.get_global_rect().has_point(viewport_pos):
 		return true
@@ -1207,7 +1290,7 @@ func _chip(text: String, selected: bool) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 52)
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		if selected:
@@ -1256,7 +1339,7 @@ func _make_tip_panel() -> void:
 	tip_got.focus_mode = Control.FOCUS_NONE
 	tip_got.text = "Đã hiểu"
 	tip_got.custom_minimum_size = Vector2(140, 48)
-	tip_got.add_theme_font_size_override("font_size", ScreenLayout.font(22))
+	tip_got.add_theme_font_size_override("font_size", ScreenLayout.type(22))
 	tip_got.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed"]:
 		var tsb := StyleBoxFlat.new()

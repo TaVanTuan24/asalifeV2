@@ -135,11 +135,11 @@ func run(t) -> void:
 	hud.btn_diary.pressed.emit()
 	await t.process_frame
 	t.check(comp.mode == "diary" and comp.diary_days().size() == 2, "diary has two written days")
-	var head: Label = comp.body.get_child(0)  # review r3: the tabs sit above the scroll now
+	var head: Label = comp.body.get_node("DayHead")  # review r3: mood check-in first, then the day
 	t.check(head.text == "Hôm nay", "newest page is today")
 	t.check(comp.btn_next.disabled and not comp.btn_prev.disabled, "page arrows: older available, newer not")
 	comp._turn(1)
-	head = comp.body.get_child(0)
+	head = comp.body.get_node("DayHead")
 	t.check(head.text == "Hôm qua", "older page is yesterday")
 	t.check(comp.date_heading("2026-11-16", "2026-11-18") == "Thứ Hai, 16/11", "weekday heading: %s" % comp.date_heading("2026-11-16", "2026-11-18"))
 	comp.close()
@@ -148,7 +148,7 @@ func run(t) -> void:
 	comp.presence = empty
 	comp.open_card("diary")
 	var empty_l: Label = comp.body.find_child("DiaryEmpty", true, false)
-	t.check(empty_l != null and empty_l.text.begins_with("Sổ tay còn trống"), "empty diary is gentle")
+	t.check(empty_l != null and empty_l.text == "Chào Asa một câu để mở trang đầu tiên.", "empty diary is gentle, one line")
 	t.check(comp.btn_action.visible and comp.btn_action.text == "Ghé chào Asa", "review r2: empty diary has one clear CTA")
 	t.check(not comp.btn_prev.visible and not comp.btn_next.visible, "review r2: no paging arrows when there is nothing to page")
 	comp.close()

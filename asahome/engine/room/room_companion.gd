@@ -15,7 +15,7 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"wish_title": "Điều ước của Asa", "wish_hint": "Bày đồ hợp ý hoặc làm cùng Asa để điều ước thành sự thật. Không có hạn chót.",
 	"wish_done": "Đã thành sự thật", "reward": "+%d xu",
 	"bond": "Thân thiết: %s", "bond_next": "Còn %d điểm tới %s", "bond_unlock": "Mốc kế mở: %s", "bond_max": "Hai bạn đã thân nhất rồi.",
-	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Sổ tay còn trống trơn. Ghé chào Asa một câu, trang đầu tiên sẽ có ngay hôm nay.", "diary_cta": "Ghé chào Asa",
+	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Chào Asa một câu để mở trang đầu tiên.", "diary_cta": "Ghé chào Asa",
 	"settings_title": "Cài đặt nhà Asa", "set_invites": "Lời mời ghé nhà", "set_bgm": "Nhạc nền trong phòng", "set_note": "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ.", "set_blocked": "Máy đang chặn thông báo của AsaLife. Bật lại để nhận lời mời.", "set_open": "Mở cài đặt", "set_storage": "Asa chưa đọc được sổ lưu trên máy. Asa sẽ tự thử lại, đồ của bạn vẫn còn nguyên.",
 	"return_title": "Hôm nay Asa đã…", "return_ok": "Ghé chơi thôi", "pages_title": "Trang bí mật", "season": "Mùa thân thiết %d", "season_next": "Còn %d điểm tới mùa %d",
 	"lures_title": "Cách mời khách", "lure_met": "Đã đủ", "lure_visits": "%d lần ghé", "lure_next": "quà ở lần %d", "lure_kind": {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim"}, "today": "Hôm nay", "yesterday": "Hôm qua",
@@ -28,7 +28,7 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"wish_title": "Asa's wishes", "wish_hint": "Place something she'd like or spend time with her. No deadline.",
 	"wish_done": "Came true", "reward": "+%d coins",
 	"bond": "Friendship: %s", "bond_next": "%d points to %s", "bond_unlock": "Next unlock: %s", "bond_max": "You two are as close as can be.",
-	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "The notebook is empty. Say hi to Asa and today's first page appears.", "diary_cta": "Say hi to Asa",
+	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "Say hi to Asa to start the first page.", "diary_cta": "Say hi to Asa",
 	"settings_title": "Asa's home settings", "set_invites": "Visit invites", "set_bgm": "Room music", "set_note": "At most 2 a day, never between 22:00 and 08:00.", "set_blocked": "Your phone blocks AsaLife notifications. Turn them on to get invites.", "set_open": "Open settings", "set_storage": "Asa couldn't read her saved notebook. She will try again; your things are safe.",
 	"return_title": "Today Asa…", "return_ok": "Let's visit", "pages_title": "Secret pages", "season": "Friendship season %d", "season_next": "%d points to season %d",
 	"lures_title": "How to invite guests", "lure_met": "Ready", "lure_visits": "%d visits", "lure_next": "gift at visit %d", "lure_kind": {"cat": "Kitty", "rabbit": "Bunny", "bird": "Little bird"}, "today": "Today", "yesterday": "Yesterday",
@@ -606,7 +606,7 @@ func _max_body_h() -> float:
 	var vs: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
 	if main != null and main.layout != null:
 		vs = main.layout.view
-	var chrome := 36.0 + 12.0 * 2.0 + float(ScreenLayout.font(28)) * 1.4 + ScreenLayout.touch(56) + 32.0
+	var chrome := 36.0 + 12.0 * 2.0 + float(ScreenLayout.type(28)) * 1.4 + ScreenLayout.touch(56) + 32.0
 	if tabs_bar != null and tabs_bar.visible:
 		chrome += ScreenLayout.touch(48) + 12.0
 	return maxf(160.0, vs.y - chrome)
@@ -632,10 +632,10 @@ func _render_gift(t: Dictionary) -> void:
 		reveal_label.text = "%s\n%s" % [_rarity(str(last_reveal.get("rarity", "medium"))), t["reward"] % int(last_reveal.get("amount", 0))]
 	elif claimed:
 		gift_art.set_open(true)
-		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 		reveal_label.text = t["gift_done"] % int(gift.get("amount", 0))
 	else:
-		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+		reveal_label.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 		reveal_label.text = t["gift_ready"]
 		btn_action.visible = true
 		btn_action.disabled = _opening
@@ -716,7 +716,7 @@ func _render_wish(t: Dictionary) -> void:
 		r.add_child(l)
 		var right := _label(18)
 		right.text = t["wish_done"] if bool(w.get("done", false)) else t["reward"] % int(w.get("reward", 0))
-		right.add_theme_color_override("font_color", Color(0.36, 0.6, 0.45) if bool(w.get("done", false)) else Color(0.7, 0.5, 0.15))
+		right.add_theme_color_override("font_color", Color(0.36, 0.6, 0.45) if bool(w.get("done", false)) else RoomHud.REWARD_GOLD)
 		r.add_child(right)
 		body.add_child(r)
 	var hint := _label(16)
@@ -826,7 +826,7 @@ func _render_tabs(t: Dictionary) -> void:
 		var b := _button(str(t.get("tab_" + m, _w2().get("tab_" + m, m))), 104)
 		b.name = "Tab_" + m
 		b.custom_minimum_size.y = ScreenLayout.touch(48)
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(19))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 		# Wave 1 fix: the open tab used to be `disabled` (greyed, looked switched off). It is now a
 		# filled, bordered "selected" chip and stays enabled (tapping it again does nothing).
 		b.toggle_mode = true
@@ -885,7 +885,7 @@ func _render_album(t: Dictionary) -> void:
 		pc.name = "PhotoCount"
 		pc.text = t["photos_count"] % main.photo_mode.photos().size()
 		pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pc.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		pc.add_theme_color_override("font_color", MUTED)
 		body.add_child(pc)
 		btn_action.visible = true
 		btn_action.disabled = false
@@ -923,7 +923,7 @@ func _render_guests(t: Dictionary) -> void:
 	hint.text = t["guests_hint"]
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+	hint.add_theme_color_override("font_color", MUTED)
 	body.add_child(hint)
 
 func _album_tile(a: Dictionary, t: Dictionary) -> Control:
@@ -1071,7 +1071,7 @@ func _render_walk(t: Dictionary) -> void:
 	var r := _label(26)
 	r.text = t["reward"] % int(w.get("reward", 0))
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	r.add_theme_color_override("font_color", Color(0.72, 0.5, 0.12))
+	r.add_theme_color_override("font_color", RoomHud.REWARD_GOLD)
 	body.add_child(r)
 	last_walk_card = {"souvenir": str(sv.get("id", "")), "reward": int(w.get("reward", 0))}
 
@@ -1180,7 +1180,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = t["mood_" + m]
 		b.custom_minimum_size = Vector2(0, ScreenLayout.touch(48))
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(17))
 		b.add_theme_color_override("font_color", RoomHud.INK if m != "later" else Color(RoomHud.INK, 0.6))
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
@@ -1200,7 +1200,7 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 	var h := _label(14)
 	h.text = t["mood_hint"]
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+	h.add_theme_color_override("font_color", MUTED)
 	box.add_child(h)
 	return box
 
@@ -1287,29 +1287,35 @@ func _render_diary(t: Dictionary) -> void:
 	btn_next.visible = days.size() > 1
 	btn_prev.disabled = diary_page >= days.size() - 1
 	btn_next.disabled = diary_page <= 0
+	# review r3 UX: the daily mood check-in comes first, right under the tabs
+	var mood_shown := false
+	if diary_page == 0 and mood_today() == "":
+		_render_mood(t)
+		mood_shown = true
 	if days.is_empty():
-		# review r2: a friendly empty page with one clear thing to do
-		var ic := HudIcon.make("book", 72)
-		ic.name = "EmptyIcon"
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		body.add_child(ic)
-		var e := _label(20)
-		e.name = "DiaryEmpty"
-		e.text = t["diary_empty"]
-		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		e.custom_minimum_size = Vector2(tw(), 0)
-		body.add_child(e)
+		var has_today := not (return_card_today().get("items", []) as Array).is_empty() or not (life.get("pages", []) as Array).is_empty()
+		if not has_today and not mood_shown:
+			# a friendly empty page with one clear thing to do (only when nothing else is here)
+			var ic := HudIcon.make("book", 56)
+			ic.name = "EmptyIcon"
+			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			body.add_child(ic)
+		if not has_today:
+			var e := _label(16)
+			e.name = "DiaryEmpty"
+			e.text = t["diary_empty"]
+			e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			e.add_theme_color_override("font_color", MUTED)
+			body.add_child(e)
 		btn_action.visible = true
 		btn_action.disabled = false
 		btn_action.text = t["diary_cta"]
 		_render_return_today()
 		_render_pages()
-		if mood_today() == "":
-			_render_mood(t)
 		return
 	var day: Dictionary = days[diary_page]
 	var head := _label(20)
+	head.name = "DayHead"
 	head.text = date_heading(str(day.get("date", "")), str(presence.get("date", "")))
 	head.add_theme_color_override("font_color", Color(0.62, 0.38, 0.5))
 	body.add_child(head)
@@ -1338,8 +1344,6 @@ func _render_diary(t: Dictionary) -> void:
 		_render_journal_stats()
 		_render_return_today()
 		_render_pages()
-		if mood_today() == "":   # review r2: the check-in shows once a day, until answered
-			_render_mood(t)
 
 ## Wave 1: the stats that used to float over the room as HUD pills (streak, comfort, tasks,
 ## project) sit at the top of the journal's newest page instead.
@@ -1395,11 +1399,6 @@ func _render_settings(t: Dictionary) -> void:
 		ob.name = "OpenNotifySettings"
 		ob.pressed.connect(func(): hl.open_notification_settings())
 		body.add_child(ob)
-	if hl.storage_blocked():
-		var sn := _wrap(15, t["set_storage"], TEXT_W)
-		sn.name = "StorageNote"
-		sn.add_theme_color_override("font_color", Color(0.72, 0.36, 0.4))
-		body.add_child(sn)
 	if main.home_bgm != null and main.home_bgm.available():
 		var bg := make_switch("BgmToggle", t["set_bgm"], hl.flag("bgm"))
 		bg.toggled.connect(func(on: bool):
@@ -1415,7 +1414,7 @@ func make_switch(nm: String, text: String, on: bool) -> CheckButton:
 	c.focus_mode = Control.FOCUS_NONE
 	c.button_pressed = on
 	c.custom_minimum_size = Vector2(tw(), ScreenLayout.touch(56))
-	c.add_theme_font_size_override("font_size", ScreenLayout.font(20))
+	c.add_theme_font_size_override("font_size", ScreenLayout.type(20))
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
 		c.add_theme_color_override(k, RoomHud.INK)
 	c.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.5))
@@ -1542,7 +1541,7 @@ func date_heading(date: String, today: String) -> String:
 # ---------------------------------------------------------------- widgets
 
 const TEXT_W := 470.0
-const MUTED := Color(0.55, 0.5, 0.56, 0.75)   # review r2: locked "???" and hints
+const MUTED := Color(0.45, 0.40, 0.47)   # review r3 UX: 4.5:1 or better on the cream card   # review r2: locked "???" and hints
 
 ## Review r2: dialog text column, widened on dense phones (ScreenLayout.w).
 func tw() -> float:
@@ -1551,7 +1550,7 @@ func tw() -> float:
 func _label(fsize: int) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", ScreenLayout.font(fsize))
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(fsize))
 	l.add_theme_color_override("font_color", RoomHud.INK)
 	return l
 
@@ -1560,7 +1559,7 @@ func _button(text: String, w: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
 	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(56))
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(22))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(22))
 	b.add_theme_color_override("font_color", RoomHud.INK)
 	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.4))
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -1620,7 +1619,7 @@ func _render_story() -> void:
 	elif not bool(q.get("canRead", false)) and int(q.get("readToday", 0)) >= int(q.get("perDay", 2)):
 		var full := _wrap(15, w["story_day_full"] % int(q.get("perDay", 2)))
 		full.name = "StoryLocked"
-		full.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		full.add_theme_color_override("font_color", MUTED)
 		body.add_child(full)
 	elif bool(q.get("canRead", false)):
 		var b := _button(w["story_read"], 260)
@@ -1635,7 +1634,7 @@ func _render_story() -> void:
 	else:
 		var hint := _wrap(15, w["story_locked"] % int(q.get("perDay", 2)))
 		hint.name = "StoryLocked"
-		hint.add_theme_color_override("font_color", Color(0.55, 0.5, 0.5))
+		hint.add_theme_color_override("font_color", MUTED)
 		body.add_child(hint)
 	var tasks: Array = life.get("tasks", (presence.get("tasks", []) as Array))
 	if not tasks.is_empty():
@@ -1672,7 +1671,7 @@ func _render_reread_list(box: VBoxContainer) -> void:
 	for f in done:
 		var b := _button("  %s  " % str(f.get("nameEn" if english else "name", "")), 150)
 		b.name = "Reread_" + str(f.get("id", ""))
-		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(17))
 		var id := str(f.get("id", ""))
 		b.pressed.connect(func(): open_reread(id))
 		flow.add_child(b)

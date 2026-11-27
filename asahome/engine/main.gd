@@ -281,6 +281,7 @@ func _ready() -> void:
 		room_r2.on_life(l))
 	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
 	home_life.op_failed.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["op_failed"], 3.0))
+	home_life.storage_warning.connect(func(): if room_hud != null and room_companion != null: room_hud.toast(room_companion._t()["set_storage"], 4.0))
 	home_life.host_error.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["host_error"], 3.0))
 	if room_hud != null:
 		room_hud.on_flag_changed = func(k: String, v: bool): home_life.set_local("flags", k, "true" if v else "false")
@@ -451,6 +452,8 @@ func apply_screen_layout() -> void:
 		room_ambient.apply_layout(layout)
 	if editor != null:
 		editor.hud.apply_layout(layout)
+		if room_hud != null and editor.hud != null:
+			room_hud.arrange_button = editor.hud.btn_toggle
 	if layout_size_override != Vector2.ZERO:
 		camera.view_override = layout_size_override
 	camera.inset_lt = layout.camera_inset_lt()

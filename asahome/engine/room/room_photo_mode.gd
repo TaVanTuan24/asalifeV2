@@ -10,10 +10,10 @@ const PHOTO_DIR := "user://photos/"
 const KEEP := 30
 const ZOOM_IN := 1.55            # relative to the fit zoom
 const T_VI := {"hint": "Kéo để di chuyển, chụm hai ngón để thu phóng", "saved": "Đã chụp, ảnh lưu trong app", "close": "Xong",
-	"save": "Lưu ảnh vào máy", "share": "Chia sẻ ảnh", "gallery_ok": "Đã lưu ảnh vào máy", "gallery_fail": "Chưa lưu được ảnh, thử lại sau nha",
+	"save": "Lưu", "share": "Chia sẻ", "gallery_ok": "Đã lưu ảnh vào máy", "gallery_fail": "Chưa lưu được ảnh, thử lại sau nha",
 	"permission": "Cần cho phép lưu ảnh trong Cài đặt của máy", "share_fail": "Chưa chia sẻ được ảnh, thử lại sau nha"}
 const T_EN := {"hint": "Drag to move, pinch to zoom", "saved": "Photo taken, kept in the app", "close": "Done",
-	"save": "Save photo to phone", "share": "Share photo", "gallery_ok": "Photo saved to your phone", "gallery_fail": "Couldn't save the photo, try again later",
+	"save": "Save", "share": "Share", "gallery_ok": "Photo saved to your phone", "gallery_fail": "Couldn't save the photo, try again later",
 	"permission": "Allow saving photos in the phone's Settings", "share_fail": "Couldn't share the photo, try again later"}
 
 var main
@@ -90,6 +90,7 @@ func _ready() -> void:
 	btn_save.pressed.connect(func(): request_export("PHOTO_SAVE"))
 	btn_share = _small_button("Share")
 	btn_share.pressed.connect(func(): request_export("PHOTO_SHARE"))
+	_build_shot_card()
 	hint = Label.new()
 	hint.name = "Hint"
 	hint.add_theme_font_size_override("font_size", ScreenLayout.font(18))
@@ -128,6 +129,53 @@ func _small_button(n: String) -> Button:
 	b.visible = false
 	root.add_child(b)
 	return b
+
+## Review r3 UX: after a shot, a small card next to the shutter: the thumbnail with Lưu and
+## Chia sẻ side by side (the buttons used to sit in the two bottom corners).
+var shot_card: PanelContainer
+var shot_thumb: TextureRect
+const THUMB_W := 200.0
+func _build_shot_card() -> void:
+	shot_card = PanelContainer.new()
+	shot_card.name = "ShotCard"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.98, 0.97, 0.97)
+	sb.set_corner_radius_all(18)
+	sb.border_color = Color(0.9, 0.65, 0.74)
+	sb.set_border_width_all(2)
+	for side in ["left", "right", "top", "bottom"]:
+		sb.set("content_margin_" + side, 10)
+	shot_card.add_theme_stylebox_override("panel", sb)
+	shot_card.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	shot_card.add_child(col)
+	shot_thumb = TextureRect.new()
+	shot_thumb.name = "Thumb"
+	shot_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shot_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shot_thumb.custom_minimum_size = Vector2(ScreenLayout.w(THUMB_W), ScreenLayout.w(THUMB_W) * 0.45)
+	col.add_child(shot_thumb)
+	var row := HBoxContainer.new()
+	row.name = "ShotButtons"
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	for b in [btn_save, btn_share]:
+		root.remove_child(b)
+		b.custom_minimum_size = Vector2(ScreenLayout.w(96), ScreenLayout.touch(48))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	root.add_child(shot_card)
+
+func _show_shot_card(img: Image) -> void:
+	if img != null and not img.is_empty():
+		var t := img.duplicate() as Image
+		var w := int(ScreenLayout.w(THUMB_W))
+		t.resize(w, maxi(1, int(float(w) * float(img.get_height()) / maxf(1.0, float(img.get_width())))), Image.INTERPOLATE_BILINEAR)
+		shot_thumb.texture = ImageTexture.create_from_image(t)
+		shot_thumb.custom_minimum_size = Vector2(t.get_width(), t.get_height())
+	shot_card.visible = true
+	_place()
 
 ## Wave 3: ask Kotlin to save the last photo to the gallery or to share it.
 func request_export(action: String) -> void:
@@ -174,10 +222,12 @@ func _place() -> void:
 	toast.position = Vector2((vs.x - toast.size.x) * 0.5, hint.position.y + hint.size.y + 12.0)
 	btn_save.text = t["save"]
 	btn_share.text = t["share"]
-	btn_save.reset_size()
-	btn_share.reset_size()
-	btn_save.position = Vector2(24.0, vs.y - btn_save.size.y - 44.0)
-	btn_share.position = Vector2(vs.x - btn_share.size.x - 24.0, vs.y - btn_share.size.y - 44.0)
+	if shot_card != null:
+		shot_card.reset_size()
+		var cs := shot_card.get_combined_minimum_size()
+		shot_card.size = cs
+		# right of the shutter, bottom aligned with it
+		shot_card.position = Vector2(minf(btn_shutter.position.x + 88.0 + 24.0, vs.x - cs.x - 16.0), vs.y - cs.y - 20.0).floor()
 	hint.visible = active and not toast.visible
 
 func _edit_hud():
@@ -257,6 +307,8 @@ func shoot() -> String:
 		DirAccess.make_dir_recursive_absolute(photo_dir)
 		ok = img.save_png(path) == OK
 	_after_shot(ok)
+	if ok:
+		_show_shot_card(img)
 	return path if ok else ""
 
 func _after_shot(ok: bool) -> void:

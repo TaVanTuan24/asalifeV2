@@ -57,6 +57,33 @@ static func font(px: float) -> int:
 	var min_sp := CAPTION_SP if px <= 14.0 else MIN_SP
 	return int(round(maxf(px * ui_scale(), min_sp * canvas_per_dp())))
 
+## Review r3 UX: one type scale in sp (title 20, section 17, body 14, caption 12). Older design
+## sizes map onto it: 26+ title, 19+ section, 15+ body, smaller = caption.
+const TITLE_SP := 20.0
+const SECTION_SP := 17.0
+const BODY_SP := 14.0
+static func type_sp(px: float) -> float:
+	if px >= 26.0:
+		return TITLE_SP
+	if px >= 19.0:
+		return SECTION_SP
+	if px >= 15.0:
+		return BODY_SP
+	return CAPTION_SP
+
+static func type(px: float) -> int:
+	return int(round(type_sp(px) * maxf(canvas_per_dp(), 1.0) * desktop_boost()))
+
+## On desktop / headless (1 canvas unit per dp) the 1280x720 canvas is viewed larger than a phone,
+## so the scale is shown a little bigger there; phones get exactly sp x canvas_per_dp.
+static func desktop_boost() -> float:
+	return 1.0 if canvas_per_dp() > 1.0 else 1.25
+
+static func title() -> int: return type(26)
+static func section() -> int: return type(19)
+static func body() -> int: return type(16)
+static func caption() -> int: return type(12)
+
 ## Review r2: a design width grown like the fonts (dialogs, text columns).
 static func w(px: float) -> float:
 	return round(px * ui_scale())

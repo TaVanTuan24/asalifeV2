@@ -45,7 +45,7 @@ func run(t) -> void:
 	pm.last_path = "user://photos/asahome_20261126_140000_1.png"
 	pm.btn_save.visible = true
 	pm.btn_share.visible = true
-	t.check(pm.btn_save.text == "Lưu ảnh vào máy" and pm.btn_share.text == "Chia sẻ ảnh", "photo: Vietnamese labels (%s / %s)" % [pm.btn_save.text, pm.btn_share.text])
+	t.check(pm.btn_save.text == "Lưu" and pm.btn_share.text == "Chia sẻ" and pm.btn_save.get_parent() == pm.btn_share.get_parent(), "photo: Vietnamese labels (%s / %s)" % [pm.btn_save.text, pm.btn_share.text])
 	t.check(pm.btn_save.custom_minimum_size.y >= 48.0, "photo: buttons are at least 48 dp tall")
 	var n0 := _sent_actions(main).size()
 	pm.request_export("PHOTO_SAVE")

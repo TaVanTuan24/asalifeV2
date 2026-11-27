@@ -23,6 +23,8 @@ signal reconnecting_changed(on: bool)
 signal op_failed(action: String)
 ## Review r3: Kotlin answered but could not save (reason "io"): not a disconnect.
 signal host_error(action: String)
+signal storage_warning
+var storage_warned := false
 var pending_ops := {}              # op -> {"payload", "t", "tries"}
 var resends := 0
 var reconnecting := false
@@ -123,6 +125,10 @@ func apply(l: Dictionary) -> void:
 	if main != null and main.home_bgm != null:
 		main.home_bgm.set_enabled(flag("bgm"))
 	_sync_photos(first)
+	# review r3 UX: the save-file warning is a one-time toast per session, not a settings line
+	if storage_blocked() and not storage_warned:
+		storage_warned = true
+		storage_warning.emit()
 	changed.emit(life)
 
 func on_update(p: Dictionary) -> void:

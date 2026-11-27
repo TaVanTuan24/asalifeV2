@@ -50,7 +50,7 @@ func run(t) -> void:
 	var leftover := 0
 	for f in ["res://room/room_hud.gd", "res://room/room_companion.gd", "res://room/room_photo_mode.gd", "res://room/room_care_menu.gd", "res://room/room_shop.gd", "res://room/entry_cover.gd", "res://editor/editor_hud.gd", "res://asa/asa_speech.gd", "res://room/room_r2.gd"]:
 		var src := FileAccess.get_file_as_string(f)
-		var re := RegEx.create_from_string("add_theme_font_size_override\\(\"font_size\",(?!\\s*ScreenLayout\\.font)")
+		var re := RegEx.create_from_string("add_theme_font_size_override\\(\"font_size\",(?!\\s*ScreenLayout\\.(font|type))")
 		leftover += re.search_all(src).size()
 	t.check(leftover == 0, "fonts: every font size goes through ScreenLayout.font (%d left)" % leftover)
 
@@ -124,7 +124,7 @@ func run(t) -> void:
 	var visit_row = r2.list_box.find_child("Task_visit", true, false)
 	var wish_row = r2.list_box.find_child("Wish", true, false)
 	t.check(tea_row != null and visit_row != null and wish_row != null, "checklist: tasks and the no-coin wish are listed")
-	t.check(visit_row.get_node("Do").disabled and not tea_row.get_node("Do").disabled and tea_row.get_node("Do").text == "Làm ngay", "checklist: done rows are ticked, open ones say 'Làm ngay'")
+	t.check(visit_row.get_node_or_null("Do") == null and visit_row.get_node("DoneLabel").text == "✓ Đã xong" and not tea_row.get_node("Do").disabled and tea_row.get_node("Do").text == "Làm ngay", "checklist: done rows are ticked, open ones say 'Làm ngay'")
 	t.check(tea_row.get_node("Do").custom_minimum_size.y >= 48.0, "checklist: buttons are 48 dp or more")
 	var n0 := _count(main, "CARE")
 	tea_row.get_node("Do").pressed.emit()

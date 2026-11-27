@@ -22,7 +22,7 @@ const PROPOSE_FIRST_S := 45.0
 const PROPOSE_GAP_S := 150.0
 const PROPOSE_SHOW_S := 10.0
 const MICRO_KINDS := ["tea", "cook", "read"]
-const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "close": "Đóng", "reward": "+%d xu",
+const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "done_label": "✓ Đã xong", "close": "Đóng", "reward": "+%d xu",
 	"wish_row": "Mong muốn nhỏ: %s", "wish_free": "để Asa vui",
 	"cancel": "Thôi", "pour_p": "Đã rót %d%%", "stir_p": "Khuấy %d/%d lần", "pick_p": "Chạm vào một cuốn",
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
@@ -35,7 +35,7 @@ const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "do
 	"op_failed": "Mất kết nối với ứng dụng, thử lại sau nha",
 	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
-const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "close": "Close", "reward": "+%d coins",
+const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "done_label": "✓ Done", "close": "Close", "reward": "+%d coins",
 	"wish_row": "Small wish: %s", "wish_free": "just for Asa",
 	"cancel": "Not now", "pour_p": "Poured %d%%", "stir_p": "Stirred %d/%d", "pick_p": "Tap a book",
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
@@ -149,7 +149,7 @@ func _label(px: int, text := "") -> Label:
 	var l := Label.new()
 	l.text = text
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", ScreenLayout.font(px))
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(px))
 	l.add_theme_color_override("font_color", RoomHud.INK)
 	return l
 
@@ -158,7 +158,7 @@ func _button(text: String, w := 0.0, on := true) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(ScreenLayout.w(w) if w > 0.0 else 0.0, ScreenLayout.touch(52))
-	b.add_theme_font_size_override("font_size", ScreenLayout.font(19))
+	b.add_theme_font_size_override("font_size", ScreenLayout.type(19))
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(k, RoomHud.INK if on else Color(RoomHud.INK, 0.75))
 	b.add_theme_color_override("font_disabled_color", Color(RoomHud.INK, 0.75))
@@ -258,15 +258,25 @@ func _row(nm: String, text: String, right: String, done: bool, action: String) -
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if done:
-		l.add_theme_color_override("font_color", Color(0.36, 0.56, 0.42))
+		l.add_theme_color_override("font_color", Color(0.29, 0.48, 0.35))
 	r.add_child(l)
 	var rl := _label(16, right)
-	rl.add_theme_color_override("font_color", Color(0.7, 0.5, 0.15) if not done else Color(0.36, 0.56, 0.42))
+	rl.add_theme_color_override("font_color", RoomHud.REWARD_GOLD if not done else Color(0.29, 0.48, 0.35))
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(rl)
-	var b := _button(t["done"] if done else t["do_now"], 130.0, not done)
+	if done:
+		# review r3 UX: a finished row is a quiet label, not a greyed button
+		var dl := _label(16, t["done_label"])
+		dl.name = "DoneLabel"
+		dl.add_theme_color_override("font_color", Color(0.29, 0.48, 0.35))
+		dl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dl.custom_minimum_size.x = ScreenLayout.w(130.0)
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		r.add_child(dl)
+		return r
+	var b := _button(t["do_now"], 130.0, true)
 	b.name = "Do"
-	b.disabled = done or action == "none"
+	b.disabled = action == "none"
 	b.pressed.connect(route.bind(action))
 	r.add_child(b)
 	return r
@@ -640,6 +650,9 @@ func _place_micro() -> void:
 		top = maxf(top, main.room_hud.status_rect().end.y + 8.0)
 	pos.x = clampf(pos.x, 16.0, maxf(16.0, vs.x - sz.x - 16.0))
 	pos.y = clampf(pos.y, top, maxf(top, vs.y - sz.y - 16.0))
+	# review r3 UX: never over the status chip, tasks chip, dock / chevron or Sắp xếp
+	if main != null and main.room_hud != null:
+		pos = RoomHud.place_clear(pos, sz, main.room_hud.occupied_rects(), vs)
 	micro.position = pos.floor()
 
 # ---------------------------------------------------------------- proposals
