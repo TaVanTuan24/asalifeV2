@@ -7,8 +7,8 @@
 ## REAL pairwise overlap check (UiOverlap: every HUD / panel / bubble / toast / tier / guest bar /
 ## tip / badge rect against every other and against Asa, the prop and the guest).
 ##   xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 \
-##     --path asahome/engine --script res://tests/capture_r8.gd -- --out=/abs/dir [--cpd=1.83] [--nostretch]
-##   --movie with --write-movie=/abs/r8_moments.avi: holds each moment ~2 s instead of stills.
+##     --path asahome/engine --script res://tests/capture_r9.gd -- --out=/abs/dir [--cpd=1.83] [--nostretch]
+##   --movie with --write-movie=/abs/r9_moments.avi: holds each moment ~2 s instead of stills.
 ##   --nostretch: the canvas is the real 2400x1080 window (no canvas_items stretch from 1280x720),
 ##   so a frame is 2400x1080 device pixels and ScreenLayout runs at the forced cpd.
 extends SceneTree

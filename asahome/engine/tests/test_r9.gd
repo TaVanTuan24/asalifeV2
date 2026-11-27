@@ -464,9 +464,9 @@ func _recap_g4(t, main) -> void:
 		if rh.recap_up():
 			break
 	t.check(rh.recap_up() and rh.auto_opens == 1, "G4: it opens after the first care")
-	var nx: Array = rh.recap_card.find_children("RecapNext*", "Label", true, false)
+	var nx: Array = rh.recap_card.find_children("*", "Label", true, false)
 	var txt := " | ".join(nx.map(func(n): return (n as Label).text))
-	t.check(nx.size() == 3 and "Tuần sau" in txt and "Chiếc ấm" in txt and "Tem tuần 48" in txt, "G4: Tuần sau + the story + the stamp: %s" % txt)
+	t.check(rh.recap_card.find_child("RecapNext0", true, false) != null and "Tuần sau" in txt and "Chiếc ấm" in txt and "Tem tuần 48" in txt, "G4: Tuần sau + the story + the stamp: %s" % txt)
 	rh.close_recap()
 	t.check(not hud.recap_waiting and not hud.diary_badge.visible, "G4: closed: the badge goes")
 	# the badge path: Nhật ký opens the waiting recap instead of the diary

@@ -7,12 +7,12 @@ extends CanvasLayer
 
 const T_VI := {"recap_title": "Tuần của mình", "recap_guests": "%d bạn nhỏ ghé chơi", "recap_care": "%d lần chăm sóc",
 	"recap_chapters": "%d chương truyện", "recap_fav": "%d lần đúng món khoái khẩu", "recap_ks": "Kỷ niệm mới: %s", "recap_ok": "Cảm ơn bạn", "recap_more": "và %d món nữa",
-	"recap_next": "Tuần sau: %s", "recap_story": "Truyện đang đọc: %s", "recap_stamp": "Tem tuần: %s",
+	"recap_next": "Tuần sau: %s", "recap_story": "đọc tiếp %s", "recap_stamp": "Tem tuần: %s",
 	"weekly": "Mục tiêu tuần: %s (%d/%d, +%d xu)", "goal_title": "Tuần này mình cùng làm gì nhé?",
 	"goal_reward": "Hoàn thành: tem tuần + mảnh %d/%d bộ %s", "goal_done": "Xong mục tiêu tuần ✦", "fav_title": "Tuần này các bạn nhỏ thích"}
 const T_EN := {"recap_title": "Our week", "recap_guests": "%d little friends visited", "recap_care": "%d care moments",
 	"recap_chapters": "%d story chapters", "recap_fav": "%d favourite treats", "recap_ks": "New keepsakes: %s", "recap_ok": "Thank you", "recap_more": "and %d more",
-	"recap_next": "Next week: %s", "recap_story": "Reading now: %s", "recap_stamp": "Week stamp: %s",
+	"recap_next": "Next week: %s", "recap_story": "reading %s", "recap_stamp": "Week stamp: %s",
 	"weekly": "Weekly goal: %s (%d/%d, +%d coins)", "goal_title": "What shall we do this week?",
 	"goal_reward": "Done: the week's stamp + piece %d/%d of the %s", "goal_done": "Weekly goal done ✦", "fav_title": "This week the little friends love"}
 
@@ -137,43 +137,46 @@ func show_recap() -> bool:
 		recap_card.queue_free()
 	recap_card = main.room_r2._panel("RecapCard")
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	box.add_theme_constant_override("separation", int(ScreenLayout.dp(5)))
 	recap_card.add_child(box)
 	var h: Label = main.room_r2._label(20, t["recap_title"])
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	box.add_child(h)
 	var kinds: Array = recap.get("kinds", [])
-	var rows: Array = [t["recap_guests"] % kinds.size(), t["recap_care"] % int(recap.get("care", 0)), t["recap_chapters"] % int(recap.get("chapters", 0))]
+	# round I GAME 4 / r9 fit: compact (the counts on one line, two keepsake names) so the card with
+	# its "Tuần sau" line stays between the top HUD and the dock at every scale
+	var counts: Array = [t["recap_guests"] % kinds.size(), t["recap_care"] % int(recap.get("care", 0)), t["recap_chapters"] % int(recap.get("chapters", 0))]
 	if int(recap.get("fav", 0)) > 0:
-		rows.append(t["recap_fav"] % int(recap.get("fav", 0)))
+		counts.append(t["recap_fav"] % int(recap.get("fav", 0)))
+	var rows: Array = [" · ".join(counts)]
 	var ks: Array = recap.get("keepsakes", [])
 	if not ks.is_empty():
-		var names: Array = ks.slice(0, 3).map(func(x): return str(x))
-		if ks.size() > 3:
-			names.append(t["recap_more"] % (ks.size() - 3))
+		var names: Array = ks.slice(0, 2).map(func(x): return str(x))
+		if ks.size() > 2:
+			names.append(t["recap_more"] % (ks.size() - 2))
 		rows.append(t["recap_ks"] % ", ".join(names))
 	for r in rows:
-		var l: Label = main.room_r2._label(16, "• " + str(r))
+		var l: Label = main.room_r2._label(15, str(r))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = _card_w()
 		box.add_child(l)
 	# round I GAME 4: what comes next (the weekly goal, the story being read) and the week's stamp
+	if str(recap.get("stamp", "")) != "":
+		h.text = "%s · %s" % [t["recap_title"], str(recap.get("stampEn" if english else "stamp", recap.get("stamp", "")))]
 	var nxt: Array = []
 	if str(recap.get("nextGoal", "")) != "":
 		nxt.append(t["recap_next"] % str(recap.get("nextGoalEn" if english else "nextGoal", recap.get("nextGoal", ""))))
 	if str(recap.get("story", "")) != "":
 		nxt.append(t["recap_story"] % str(recap.get("storyEn" if english else "story", recap.get("story", ""))))
-	if str(recap.get("stamp", "")) != "":
-		nxt.append(t["recap_stamp"] % str(recap.get("stampEn" if english else "stamp", recap.get("stamp", ""))))
-	for i in nxt.size():
-		var nl: Label = main.room_r2._label(16, str(nxt[i]))
-		nl.name = "RecapNext%d" % i
+	if not nxt.is_empty():
+		var nl: Label = main.room_r2._label(15, " · ".join(nxt))
+		nl.name = "RecapNext0"
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.custom_minimum_size.x = _card_w()
 		nl.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 		box.add_child(nl)
-	var line: Label = main.room_r2._label(16, str(recap.get("line", "")))
+	var line: Label = main.room_r2._label(15, str(recap.get("line", "")))
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size.x = _card_w()
 	line.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)

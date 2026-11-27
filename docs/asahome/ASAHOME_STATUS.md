@@ -725,7 +725,7 @@ Built on `2dedc64e`, branch `feature/asahome`. Nothing is merged or deployed, no
 | `xmas_ornament_01..07` (80x162, anchor 40,95) stacked over the bare tree (manifest `xmas_items_v2.json`); the region-clip path is gone; one layer is hung per day by a tap on the tree | DONE | `76e78a20`, `r8_xmas_overview.png`, `r8_xmas_close.png`, `r8_xmas_hang_tap.png` |
 | Rain window v2, tea cup, treat props, clouds | WAITING | not delivered yet; code-drawn versions are used |
 
-## Review round I (2026-11-27): UX 7.0 / game 7.2 lists (tech list pending)
+## Review round I (2026-11-27): UX 7.0 / game 7.2 / tech 7.4 lists + approved art
 
 Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed on its own. Nothing is merged or deployed, and no history is rewritten.
 
@@ -736,14 +736,17 @@ Built on `42cb7b30`, branch `feature/asahome`. Each item is committed and pushed
 - [x] UX 3 tea: pale rim, tolerance band, status "Asa đang pha trà" (`502e52b4`)
 - [x] UX 4 guest play in the close-up, Asa faces the guest, quiet toasts / bubbles, >= 3 dp strokes, glow ring, gauge by the guest, matching text (`95e9a7a5`)
 - [x] UX 5 album count, hint padding, 2 x 96 dp thumbs, dock hidden under sheets, full shop dimmer, 'Giường' tab (`55b1ac78`)
-- [ ] UX minor: rain grade / drips / puddles, night + dusk frames, stable dock count, bird emote vs bubble, smaller story card
+- [x] UX minor: rain grade (cooler, 0.22), near streaks 0.70 + darker, soft puddles, night + dusk frames in r9, smaller story card (`7b346c53`, `9f63559f`); recap card compacted so it fits between the HUD and the dock (this round's wrap-up)
+- [ ] UX minor NOT done: stable dock count, bird emote vs bubble (time; no regression, left for round J)
 - [x] G1 skill results carry (read perfect, play tier counts, seeded LAND_S / beat) (`b334b6f0`, `95e9a7a5`)
 - [x] G2 treats: in-room clue + riddle, softer second clue, fnv1a favourite (`b334b6f0`, `55b1ac78`)
 - [x] G3 album from ALBUM_KINDS (6 species), 3/10/25 steps (locked tiles) + souvenirs (`b334b6f0`, `55b1ac78`)
-- [x] G4 recap: Nhật ký badge / after the first care, never with a pending seasonal beat, "Tuần sau" line + story + stamp (Kotlin `b190e531`, engine: see below)
-- [x] G5 weekly goal across systems, stamp + reading-nook set piece (real furniture), Monday pick 1 of 2 (Kotlin `b190e531`, engine: see below)
+- [x] G4 recap: Nhật ký badge / after the first care, never with a pending seasonal beat, "Tuần sau" line + story + stamp (Kotlin `b190e531`, engine `d2a8454e`)
+- [x] G5 weekly goal across systems, stamp + reading-nook set piece (real furniture), Monday pick 1 of 2 (Kotlin `b190e531`, engine `d2a8454e`)
 - [x] TECH 1 guest cap counts threaded bytes in flight; TECH 3 ledger forget / seasonal + props / debug budget; TECH 4 engine single backoff (`5e3bab7f`)
 - [x] TECH 2 test script fails on ERROR / ObjectDB leaks / orphans; lambda + RecapCard fixes (`457eabe7`)
 - [x] TECH 4 Kotlin life_io / life_too_big (`52c335a4`); TECH 5 (`b334b6f0`); fallback weather = rain spells + parity fixture (`b190e531`, engine below)
-- [ ] ART (approved 18:15): rain window v2, tea cup v2, guest floor props, sky clouds + cloud drift fix (P2)
+- [x] ART (approved 18:15): rain window v2, tea cup v2, guest floor props, sky clouds + cloud drift fix (P2) (`11ce05b0`; manifests still say PREVIEW_ONLY, approved by the reviewer)
+- [x] TECH fuzz through the real `home_life.gd`: loss + reorder + lost resync answers, 6 seeds converge (`9f63559f`, `test_r9`)
+- [ ] Bigger game items skipped: Tết chain, monthly project, story cycle 2, guest play out in the world (each needs content / art / design sign-off; the r9 ornament-hang capture is done)
 - [ ] Tests, clean PCK, r9 previews (3 scales + native mp4, night / dusk, clean xmas / rain / ornament hang)
