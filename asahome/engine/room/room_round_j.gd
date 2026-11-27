@@ -122,6 +122,8 @@ func _process(delta: float) -> void:
 	_chip_t = maxf(0.0, _chip_t - delta)
 	if project_chip != null and is_instance_valid(project_chip):
 		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden()
+		if project_chip.visible:
+			_chip_off_bubble()
 	_tick_lixi()
 	_keep_off_subject(delta)
 	_tick_reveal(delta)
@@ -558,12 +560,8 @@ func show_project_chip(secs := 4.0) -> bool:
 	var at := Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
 	# review round M wrap-up: the chip comes with Asa's away line; it never covers her bubble (the
 	# r13 evening open showed it over the line's first row)
-	var ctl = _ctl()
-	if ctl != null and ctl.speech != null and ctl.speech.is_showing() and main.room_hud != null:
-		var br: Rect2 = ctl.speech.bubble_rect()
-		if br.has_area() and Rect2(at, project_chip.size).intersects(br.grow(ScreenLayout.dp(6))):
-			at = main.room_hud.place_best(at, project_chip.size, vs, [br.grow(ScreenLayout.dp(6))])
 	project_chip.position = at.floor()
+	_chip_off_bubble()
 	_chip_t = secs
 	project_chip.visible = true
 	return true
@@ -593,6 +591,19 @@ func _seat_near(pid: String) -> String:
 			best_d = d
 			best = str(n.placement_id)
 	return best
+
+## The bubble is laid out a frame after the line starts: checked every frame while the chip shows.
+var chip_moves := 0   # tests
+func _chip_off_bubble() -> void:
+	var ctl = _ctl()
+	if ctl == null or ctl.speech == null or not ctl.speech.is_showing() or main.room_hud == null:
+		return
+	var br: Rect2 = ctl.speech.bubble_rect().grow(ScreenLayout.dp(6))
+	var cr := Rect2(project_chip.position, project_chip.size)
+	if br.has_area() and cr.intersects(br):
+		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		project_chip.position = main.room_hud.place_best(cr.position, cr.size, vs, [br]).floor()
+		chip_moves += 1
 
 func _free_to_work() -> bool:
 	if main.room_r2 != null and main.room_r2.is_busy():

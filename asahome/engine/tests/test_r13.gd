@@ -294,6 +294,19 @@ func _riddle_retry(t, main) -> void:
 	main.home_life.life["treats"] = r10._treats6()
 	g.set_process(false)
 	r10._stay(main, "cat")
+	# the stay spot is random and the view may be zoomed in: put the cat where the bar shows
+	var vc: Vector2 = rf._view() * 0.5
+	var best: Vector2 = g.pos
+	var best_d: float = g.screen_rect().get_center().distance_to(vc)
+	for x in range(0, 1024, 32):
+		for y in range(0, 768, 32):
+			g.pos = Vector2(x, y)
+			var d: float = g.screen_rect().get_center().distance_to(vc)
+			if d < best_d:
+				best_d = d
+				best = g.pos
+	g.pos = best
+	g._to = best
 	rf._stay_key = "r13|riddle"
 	rf._guest_done = {}
 	rf._tick_guest_bar()
@@ -587,8 +600,13 @@ func _chip_off_bubble(t, main) -> void:
 	await t.process_frame
 	await t.process_frame
 	rj.show_project_chip(4.0)
+	rj._process(0.016)
 	var br: Rect2 = ctl.speech.bubble_rect()
 	var cr: Rect2 = rj.project_chip.get_global_rect()
 	t.check(ctl.speech.is_showing() and not cr.intersects(br), "M wrap-up: the project chip keeps off Asa's away-line bubble (%s vs %s)" % [cr, br])
+	# the bubble laid out after the chip: the next frame still moves the chip off it
+	rj.project_chip.position = br.position
+	rj._process(0.016)
+	t.check(not rj.project_chip.get_global_rect().intersects(ctl.speech.bubble_rect()), "M wrap-up: ...also when the bubble grows after the chip showed (moves %d)" % rj.chip_moves)
 	ctl.speech.clear()
 	rj.project_chip.visible = false
