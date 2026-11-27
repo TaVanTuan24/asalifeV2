@@ -344,7 +344,8 @@ func _build_status_bar() -> void:
 	for chip in [jar_chip, bond_chip, status_chip]:
 		if not first:
 			var sep := ColorRect.new()
-			sep.name = "Sep"
+			sep.name = "Sep%d" % hb.get_child_count()   # unique: a second "Sep" was renamed and taken for a chip
+			sep.set_meta("sep", true)
 			sep.color = Color(0.55, 0.42, 0.62, 0.35)
 			sep.custom_minimum_size = Vector2(2, 26)
 			sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -420,14 +421,14 @@ func _sync_separators() -> void:
 	# review r3: one separator between two shown chips, never two in a row or one at an end
 	var seen_chip := false
 	for i in kids.size():
-		if kids[i].name.begins_with("Sep"):
+		if kids[i].has_meta("sep"):
 			kids[i].visible = false
 	for i in kids.size():
-		if kids[i].name.begins_with("Sep") or not kids[i].visible:
+		if kids[i].has_meta("sep") or not kids[i].visible:
 			continue
 		if seen_chip:
 			for j in range(i - 1, -1, -1):
-				if kids[j].name.begins_with("Sep"):
+				if kids[j].has_meta("sep"):
 					kids[j].visible = true
 					break
 		seen_chip = true
@@ -553,6 +554,7 @@ func _set_shown(lab: Label, on: bool) -> void:
 	lab.visible = on
 	if _chips.has(lab):
 		_chips[lab].visible = on
+		_sync_separators()
 
 func _shown(lab: Label) -> bool:
 	return lab != null and lab.visible and (not _chips.has(lab) or _chips[lab].visible)

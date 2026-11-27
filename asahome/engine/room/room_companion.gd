@@ -452,6 +452,10 @@ func _process(delta: float) -> void:
 			_place_strip()
 	_tick_walk(delta)
 	_tick_photos(delta)
+	if scroll_fade != null and card != null and (card.visible != scroll_fade.visible or card.visible):
+		var want := card.visible and more_below()
+		if want != scroll_fade.visible or (want and scroll_fade.position.y != body_scroll.size.y - scroll_fade.size.y):
+			_update_fade()
 	if _line_t > 0.0:
 		_line_t -= delta
 		return
@@ -1666,7 +1670,7 @@ func _render_reread_list(box: VBoxContainer) -> void:
 	flow.add_theme_constant_override("h_separation", 8)
 	flow.add_theme_constant_override("v_separation", 8)
 	for f in done:
-		var b := _button(str(f.get("nameEn" if english else "name", "")), 150)
+		var b := _button("  %s  " % str(f.get("nameEn" if english else "name", "")), 150)
 		b.name = "Reread_" + str(f.get("id", ""))
 		b.add_theme_font_size_override("font_size", ScreenLayout.font(17))
 		var id := str(f.get("id", ""))

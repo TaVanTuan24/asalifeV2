@@ -162,9 +162,6 @@ func _build() -> void:
 		buttons[kind] = b
 		order.append(kind)
 	# equal widths: every button as wide as the widest one; rows of 3 (5 = 3 + 2, centred)
-	var bw := 0.0
-	for k in order:
-		bw = maxf(bw, (buttons[k] as Button).get_combined_minimum_size().x)
 	var line: HBoxContainer = null
 	for i in order.size():
 		if i % COLUMNS == 0:
@@ -173,9 +170,13 @@ func _build() -> void:
 			line.alignment = BoxContainer.ALIGNMENT_CENTER
 			line.add_theme_constant_override("separation", 8)
 			row.add_child(line)
-		var b2: Button = buttons[order[i]]
-		b2.custom_minimum_size.x = bw
-		line.add_child(b2)
+		line.add_child(buttons[order[i]])
+	# measured in the tree (theme font), then every button gets the widest width
+	var bw := 0.0
+	for k in order:
+		bw = maxf(bw, (buttons[k] as Button).get_combined_minimum_size().x)
+	for k in order:
+		(buttons[k] as Button).custom_minimum_size.x = bw
 
 ## Review r3: the button order (ready, later, missing) for tests and previews.
 var order: Array = []

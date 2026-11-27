@@ -193,12 +193,18 @@ func run(t) -> void:
 	for c in srow.get_children():
 		if not c.visible:
 			continue
-		var is_sep := str(c.name).begins_with("Sep")
+		var is_sep: bool = c.has_meta("sep")
 		if is_sep and (prev_sep or first_vis):
 			double = true
 		prev_sep = is_sep
 		first_vis = false
 	t.check(not double and not prev_sep, "status chip: no orphan or double separator")
+	var n_seps := srow.get_children().filter(func(c): return c.has_meta("sep")).size()
+	t.check(n_seps == 2, "status chip: both separators are known as separators (%d)" % n_seps)
+	hud.set_edit_mode(true)
+	var vis_seps := srow.get_children().filter(func(c): return c.has_meta("sep") and c.visible).size()
+	t.check(vis_seps == 0, "edit mode: coin jar alone, no trailing separator (%d)" % vis_seps)
+	hud.set_edit_mode(false)
 	hud.bond_chip.visible = true
 	hud._sync_separators()
 
