@@ -313,7 +313,12 @@ func _place() -> void:
 	var care_c := Vector2(-1, -1)
 	if hud != null and hud.dock != null and hud.dock.is_visible_in_tree():
 		var d: Rect2 = hud.dock_rect()
-		pos = Vector2(d.end.x - sz.x, d.position.y - sz.y - 18.0)
+		# review r4: above the chevron tab too (it sits on the dock's top edge), so a taller dock
+		# at a bigger cpd never pushes the sheet sideways away from Chăm sóc
+		var top_y := d.position.y
+		if hud.btn_collapse != null and hud.btn_collapse.is_visible_in_tree():
+			top_y = minf(top_y, hud.btn_collapse.get_global_rect().position.y)
+		pos = Vector2(d.end.x - sz.x, top_y - sz.y - 12.0)
 		if hud.btn_care != null and hud.btn_care.is_visible_in_tree():
 			var cr: Rect2 = hud.btn_care.get_global_rect()
 			care_c = Vector2(cr.get_center().x, cr.position.y)

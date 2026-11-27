@@ -167,9 +167,16 @@ func _place_status() -> void:
 	var fs := status.get_theme_font_size("font_size")
 	var tw := font.get_string_size(status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else status.text.length() * 10.0
 	var w := minf(ceilf(tw) + 48.0, ScreenLayout.w(STATUS_MAX_W))
+	# review r4: a pill sized from the text, never from a stale wrap height (the label's own
+	# minimum height can lag a frame behind its width and stretched the pill down the screen)
+	var one_line := ceilf(tw) + 48.0 <= ScreenLayout.w(STATUS_MAX_W)
+	status.autowrap_mode = TextServer.AUTOWRAP_OFF if one_line else TextServer.AUTOWRAP_WORD_SMART
+	var sb := status.get_theme_stylebox("normal")
+	var pad_y := sb.get_minimum_size().y if sb != null else 16.0
+	var line_h := font.get_height(fs) if font != null else fs * 1.3
+	var lines := 1.0 if one_line else ceilf(tw / maxf(1.0, w - 48.0))
 	status.custom_minimum_size = Vector2(w, 0)
-	status.size = Vector2(w, 0)
-	status.reset_size()
+	status.size = Vector2(w, ceilf(lines * line_h + pad_y))
 	var l := _layout
 	var right := l.right_column_x() - 12.0 if landscape else l.view.x - 16.0
 	var x := clampf((l.view.x - status.size.x) * 0.5, 16.0, maxf(16.0, right - status.size.x))

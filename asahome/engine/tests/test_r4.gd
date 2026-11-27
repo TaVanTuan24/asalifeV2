@@ -353,6 +353,21 @@ func run(t) -> void:
 	var perf: Dictionary = main.perf_snapshot()
 	t.check(perf.has("texMemMb") and perf.has("strips"), "perf: event.perf logs texture memory and loaded strips")
 
+	# ------------------------------------------------ previews follow-ups: pill height, checklist band
+	var ehud = main.editor.hud
+	ehud.status.text = "Nhấn giữ một món đồ để nhấc lên, hoặc chọn đồ trong kho"
+	ehud._place_status()
+	var fh: float = ehud.status.get_theme_font("font").get_height(ehud.status.get_theme_font_size("font_size"))
+	t.check(ehud.status.size.y < fh * 2.5, "edit tip pill: one line tall, never stretched down the screen (%.0f px)" % ehud.status.size.y)
+	main.room_r2.open_checklist()
+	var clr: Rect2 = main.room_r2.checklist.get_global_rect()
+	var clash := false
+	for o in main.room_hud.occupied_rects():
+		if (o as Rect2).has_area() and clr.intersects(o as Rect2):
+			clash = true
+	t.check(not clash, "checklist: centred in the free band, clear of the chips, dock and chevron")
+	main.room_r2.close_checklist()
+
 	# ------------------------------------------------ TECH 5: photo PNG off the main thread, index trim
 	var pm: RoomPhotoMode = main.photo_mode
 	DirAccess.make_dir_recursive_absolute(pm.photo_dir)

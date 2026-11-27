@@ -353,7 +353,18 @@ func show_handshake_card() -> void:
 		b.name = "Retry"
 		b.custom_minimum_size = Vector2(ScreenLayout.touch(160.0), ScreenLayout.touch(48.0))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(17))
+		b.focus_mode = Control.FOCUS_NONE
+		# the room's soft pink button (same as the checklist / micro-moment buttons)
+		for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, RoomHud.INK)
+		for st in ["normal", "hover", "pressed"]:
+			var bs := StyleBoxFlat.new()
+			bs.bg_color = Color(0.96, 0.76, 0.84) if st == "pressed" else Color(1, 0.86, 0.9)
+			bs.set_corner_radius_all(20)
+			bs.border_color = Color(0.9, 0.62, 0.72)
+			bs.set_border_width_all(2)
+			b.add_theme_stylebox_override(st, bs)
 		b.pressed.connect(retry_handshake)
 		v.add_child(b)
 		handshake_card.add_child(v)

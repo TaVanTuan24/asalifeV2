@@ -1880,7 +1880,15 @@ func show_keepsake(id: String, got: bool, at: Rect2) -> void:
 	var pos := Vector2(at.get_center().x - sz.x * 0.5, at.position.y - sz.y - 8.0)
 	if pos.y < 8.0:
 		pos.y = at.end.y + 8.0
-	keepsake_pop.position = pos.clamp(Vector2(8, 8), (vs - sz - Vector2(8, 8)).max(Vector2(8, 8))).floor()
+	# review r4: inside the notebook card when it fits, else on screen
+	var lo := Vector2(8, 8)
+	var hi := (vs - sz - Vector2(8, 8)).max(lo)
+	if card != null and card.is_visible_in_tree():
+		var cr: Rect2 = card.get_global_rect().grow(-10.0)
+		if cr.size.x >= sz.x:
+			lo.x = maxf(lo.x, cr.position.x)
+			hi.x = maxf(lo.x, minf(hi.x, cr.end.x - sz.x))
+	keepsake_pop.position = pos.clamp(lo, hi).floor()
 
 func hide_keepsake() -> void:
 	if keepsake_pop != null and is_instance_valid(keepsake_pop):

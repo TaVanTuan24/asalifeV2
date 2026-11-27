@@ -348,7 +348,20 @@ func _place_center(p: Control) -> void:
 	p.reset_size()
 	var sz := p.get_combined_minimum_size()
 	p.size = sz
-	p.position = ((vs - sz) * 0.5).floor().max(Vector2(16, 16))
+	var pos := ((vs - sz) * 0.5).max(Vector2(16, 16))
+	# review r4: centred in the free band between the top chips and the dock / chevron tab
+	var hud = main.room_hud if main != null else null
+	if hud != null:
+		var top: float = hud.status_rect().end.y + 8.0 if hud.status_bar != null and hud.status_bar.visible else 16.0
+		var bottom := vs.y - 16.0
+		if hud.dock != null and hud.dock.is_visible_in_tree():
+			bottom = minf(bottom, hud.dock_rect().position.y - 8.0)
+		if hud.btn_collapse != null and hud.btn_collapse.is_visible_in_tree():
+			bottom = minf(bottom, hud.btn_collapse.get_global_rect().position.y - 8.0)
+		if bottom - top >= sz.y:
+			pos.y = top + (bottom - top - sz.y) * 0.5
+		pos = RoomHud.place_clear(pos, sz, hud.occupied_rects(), vs)
+	p.position = pos.floor()
 
 # ---------------------------------------------------------------- task completion juice
 
