@@ -43,6 +43,12 @@ internal class PermissionGate(
     private val send: (String) -> Unit,
     /** Round F: at most this many messages wait behind a prompt (a stuck prompt cannot grow memory). */
     private val maxHeld: Int = MAX_HELD,
+    /**
+     * Round K TECH 2: the gate was full and dropped a message: the activity posts host.reconnected
+     * (reason "gate") so the engine resyncs. Called once per overflow (again after the gate had
+     * room in between), with the drops so far.
+     */
+    private val onOverflow: (dropped: Int) -> Unit = {},
 ) {
     companion object {
         const val MAX_HELD = 64
@@ -60,12 +66,18 @@ internal class PermissionGate(
     /** Round F: messages dropped because [maxHeld] were already waiting (the host resyncs). */
     var dropped = 0
         private set
+    private var overflowing = false
 
     fun deliver(json: String) {
         if (held.size >= maxHeld) {
             dropped++
+            if (!overflowing) {
+                overflowing = true
+                runCatching { onOverflow(dropped) }
+            }
             return
         }
+        overflowing = false
         held.addLast(Held(json, false))
         if (asking == null) drain()
     }

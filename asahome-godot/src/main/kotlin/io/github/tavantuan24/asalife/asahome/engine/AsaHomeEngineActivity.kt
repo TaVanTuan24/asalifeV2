@@ -120,7 +120,9 @@ class AsaHomeEngineActivity : GodotActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_RUNNING_LOW) postLifecycle("LOW_MEMORY")
+        // Round K TECH 4: only real memory pressure; UI_HIDDEN (every background), BACKGROUND and
+        // MODERATE no longer count (onLowMemory stays).
+        if (isLowMemory(level)) postLifecycle("LOW_MEMORY")
     }
 
     @Deprecated("Still delivered on older devices")
@@ -130,7 +132,11 @@ class AsaHomeEngineActivity : GodotActivity() {
         postLifecycle("LOW_MEMORY")
     }
 
+    /** Tests: the app.lifecycle states posted to the engine, in order. */
+    internal val lifecyclePosted = mutableListOf<String>()
+
     private fun postLifecycle(state: String) {
+        lifecyclePosted += state
         postToEngine("app.lifecycle", JsonObject(mapOf("state" to JsonPrimitive(state))))
     }
 
@@ -155,10 +161,28 @@ class AsaHomeEngineActivity : GodotActivity() {
         return setOf(created)
     }
 
-    /** Render thread: an engine message; it is handed to the gate / link on the main thread. */
+    /**
+     * Render thread: an engine message. Round K TECH 3: it goes on [fromRender] (lock-free) and a
+     * main-thread post drains the queue in order into the gate / link; onDestroy drains whatever is
+     * left before it flushes, so nothing is lost when the pending posts are removed.
+     */
     internal fun fromEngine(json: String) {
         posted.incrementAndGet()
-        main.post { try { deliver(json) } finally { posted.decrementAndGet() } }
+        fromRender.add(json)
+        main.post { drainFromRender() }
+    }
+
+    private val fromRender = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    /** Main thread: everything the render thread queued so far, in order. */
+    internal fun drainFromRender(): Int {
+        var n = 0
+        while (true) {
+            val json = fromRender.poll() ?: break
+            try { deliver(json) } finally { posted.decrementAndGet() }
+            n++
+        }
+        return n
     }
 
     /**
@@ -178,7 +202,12 @@ class AsaHomeEngineActivity : GodotActivity() {
         granted = { perm -> checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED },
         ask = { perm -> runCatching { requestPermissions(arrayOf(perm), EnginePermissions.REQUEST) }.isSuccess },
         send = { json -> link.deliver(json) },
+        // Round K TECH 2: a full gate dropped a message: the engine resyncs
+        onOverflow = { dropped -> gateResyncs++; postToEngine("host.reconnected", JsonObject(mapOf("dropped" to JsonPrimitive(dropped), "reason" to JsonPrimitive("gate")))) },
     )
+    /** Tests: host.reconnected posts for a gate overflow. */
+    internal var gateResyncs = 0
+        private set
 
     private val posted = java.util.concurrent.atomic.AtomicInteger(0)
     private val queued = java.util.concurrent.atomic.AtomicInteger(0)
@@ -213,6 +242,9 @@ class AsaHomeEngineActivity : GodotActivity() {
         // Review r3 (exit leaks): stop the link and drop the plugin before Godot tears down, so a
         // late host reply or rebind cannot touch a dead engine.
         // Round F TECH 2: whatever is still queued goes out first (ops sent just before exit).
+        // Round K TECH 3: first the render thread's messages whose posts are still pending (the
+        // removeCallbacksAndMessages below would drop them) go into the gate and the link.
+        drainFromRender()
         link.flushBeforeDestroy()
         link.destroy()
         plugin = null
@@ -226,6 +258,11 @@ class AsaHomeEngineActivity : GodotActivity() {
 
     companion object {
         const val MAIN_PACK_ARG = "--main-pack"
+
+        /** Round K TECH 4: the trim levels that mean memory pressure (not UI_HIDDEN / background). */
+        @Suppress("DEPRECATION")
+        internal fun isLowMemory(level: Int): Boolean = level == TRIM_MEMORY_RUNNING_LOW ||
+            level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_COMPLETE
         const val MAIN_PACK_PATH = "res://asahome/asahome.pck"
 
         fun intent(context: Context): Intent = Intent(context, AsaHomeEngineActivity::class.java)

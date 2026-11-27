@@ -45,6 +45,11 @@ internal class EngineHostLink(
     var poisoned = 0
         private set
 
+    /** Round K TECH 1: drops while connected; the resync is asked as soon as the outbox drains. */
+    var resyncs = 0
+        private set
+    private var connecting = false
+
     fun connected(messenger: Messenger) {
         if (destroyed) return
         host = messenger
@@ -56,10 +61,12 @@ internal class EngineHostLink(
             return
         }
         rebindAttempt = 0
-        flush()
+        connecting = true
+        try { flush() } finally { connecting = false }
         if (everConnected || dropped > 0) {
             // The main-process host restarted or rebound (or messages were lost before the first
             // connection): the engine asks for a full resync.
+            resyncs++
             onReconnected(dropped)
             dropped = 0
         }
@@ -93,10 +100,10 @@ internal class EngineHostLink(
             transmit(target, json)
             transientAttempt = 0
         } catch (e: TransientSend) {
-            BridgeOutbox.requeueFront(outbox, json, maxQueued)
+            requeue(json)
             retryLater()
         } catch (e: DeadObjectException) {
-            BridgeOutbox.requeueFront(outbox, json, maxQueued)
+            requeue(json)
             failed(e)
         } catch (e: RemoteException) {
             poison(e)
@@ -136,7 +143,33 @@ internal class EngineHostLink(
      * is gone (keep the head, rebind); any other RemoteException (TransactionTooLarge included)
      * drops that one message, counts it, asks for a resync and goes on with the rest.
      */
-    fun flush(): Boolean = try { flushNow() } finally { onQueueChanged() }
+    fun flush(): Boolean = try {
+        val empty = flushNow()
+        if (empty) resyncAfterDrain()
+        empty
+    } finally { onQueueChanged() }
+
+    /**
+     * Round K TECH 1: messages were dropped while a host was connected (outbox overflow during a
+     * slow host): once the outbox has drained the engine is told to resync now, not only at the
+     * next [connected].
+     */
+    private fun resyncAfterDrain() {
+        if (connecting || destroyed || host == null || !everConnected || dropped == 0) return
+        val n = dropped
+        dropped = 0
+        resyncs++
+        log("outbox drained after $n dropped message(s): resync asked")
+        runCatching { onReconnected(n) }
+    }
+
+    private fun requeue(json: String) {
+        val lost = BridgeOutbox.requeueFront(outbox, json, maxQueued)
+        if (lost > 0) {
+            dropped += lost
+            log("outbox full ($maxQueued) on requeue, dropped the newest message (#$dropped)")
+        }
+    }
 
     private fun flushNow(): Boolean = BridgeOutbox.flushOrDrop(outbox, { host }) { target, json ->
         try {

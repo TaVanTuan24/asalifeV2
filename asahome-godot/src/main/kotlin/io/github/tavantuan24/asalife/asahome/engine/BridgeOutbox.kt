@@ -2,11 +2,19 @@ package io.github.tavantuan24.asalife.asahome.engine
 
 /** Pure helpers for the engine-process outbox and rebind schedule (unit tested). */
 internal object BridgeOutbox {
-    /** Puts [json] back at the front. If the queue is full the newest queued message gives way. */
-    fun requeueFront(outbox: ArrayDeque<String>, json: String, max: Int): Boolean {
-        if (outbox.size >= max) outbox.removeLast()
+    /**
+     * Puts [json] back at the front. If the queue is full the newest queued message gives way.
+     * Round K TECH 1: returns how many messages were dropped (0 or 1) so the caller counts it and
+     * asks for a resync; the drop is never silent.
+     */
+    fun requeueFront(outbox: ArrayDeque<String>, json: String, max: Int): Int {
+        var dropped = 0
+        if (outbox.size >= max) {
+            outbox.removeLast()
+            dropped = 1
+        }
         outbox.addFirst(json)
-        return true
+        return dropped
     }
 
     /**
