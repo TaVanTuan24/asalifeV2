@@ -44,7 +44,7 @@ func run(t) -> void:
 	var ctl = main.room.asa_layer.get_node_or_null("AsaController")
 
 	# --- G6 dock + jar + chips
-	t.check(hud.dock.visible and hud.btn_gift.visible and hud.btn_wish.visible and hud.btn_diary.visible, "dock shows gift, wish and diary buttons with presence")
+	t.check(hud.dock.visible and hud.wants(hud.btn_gift) and hud.wants(hud.btn_wish) and hud.wants(hud.btn_diary), "dock shows gift, wish and diary buttons with presence")
 	t.check(hud.btn_gift.get_node("Icon") is HudIcon and hud.btn_shop.get_node("Icon").kind == "bag", "dock buttons carry procedural icons")
 	t.check(hud.gift_badge.visible and hud.gift_icon.glow > 0.0, "unopened gift glows with a badge")
 	t.check(hud.wish_badge.visible and hud.wish_badge.text == "1", "one open wish badge")

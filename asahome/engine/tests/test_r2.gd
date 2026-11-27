@@ -83,7 +83,7 @@ func run(t) -> void:
 	r2.return_shown = true
 
 	# ------------------------------------------------ HUD: chip, dock, status
-	t.check(hud.tasks_chip.visible and hud.tasks_chip_text() == "Việc nhỏ 1/3 · ước 0/1", "HUD: tasks chip reads '%s'" % hud.tasks_chip_text())
+	t.check(hud.tasks_chip.visible and hud.tasks_chip_text() == "Việc nhỏ 1/3", "HUD: tasks chip reads '%s'" % hud.tasks_chip_text())
 	t.check(hud.btn_back.text == "Về app" and hud.btn_care.visible, "HUD: 'Về app' and the persistent care button")
 	hud.set_dock_expanded(false)
 	t.check(hud.btn_care.visible and hud.btn_back.visible and not hud.btn_shop.visible, "HUD: the collapsed dock keeps the care heart")
@@ -91,7 +91,7 @@ func run(t) -> void:
 	t.check(hud.btn_care.custom_minimum_size.y >= 48.0 and hud.btn_settings.custom_minimum_size.x >= 48.0, "HUD: dock buttons are 48 dp or more")
 	hud.set_mood("tired")
 	hud.set_status("Asa đang đọc sách")
-	t.check("Asa đang đọc sách" in hud.status_label.text and "mệt" in hud.status_label.text.to_lower(), "HUD: the status chip shows activity and mood (%s)" % hud.status_label.text)
+	t.check("Asa đang đọc sách" in hud.status_label.text and not "mệt" in hud.status_label.text.to_lower(), "HUD (r3): the status chip is about Asa only, no mood (%s)" % hud.status_label.text)
 	hud.set_reconnecting(true)
 	t.check("Đang kết nối lại" in hud.status_label.text, "HUD: reconnecting state is shown")
 	hud.set_reconnecting(false)
@@ -128,7 +128,18 @@ func run(t) -> void:
 	t.check(tea_row.get_node("Do").custom_minimum_size.y >= 48.0, "checklist: buttons are 48 dp or more")
 	var n0 := _count(main, "CARE")
 	tea_row.get_node("Do").pressed.emit()
-	t.check(not r2.is_checklist_open() and _count(main, "CARE") == n0 + 1 and str(_last(main, "CARE").get("kind", "")) == "tea", "checklist: 'Làm ngay' on tea goes straight to the tea care")
+	# review r3: the touch moment plays first; CARE (with its quality) goes out when it ends
+	t.check(not r2.is_checklist_open() and r2.micro_active() and r2.micro_kind == "tea" and _count(main, "CARE") == n0, "checklist: 'Làm ngay' on tea goes straight to the tea moment")
+	t.check(r2.micro_active() and r2.micro_kind == "tea", "care: tea starts the hold-to-pour moment")
+	var h0 := r2.haptics
+	r2.hold(true)
+	for i in 20:
+		r2.tick_micro(0.1)
+	t.check(r2.micro_active() and r2.micro_progress >= 0.99, "care: holding fills the cup (%.2f)" % r2.micro_progress)
+	for i in 12:
+		r2.tick_micro(0.1)
+	t.check(not r2.micro_active() and _count(main, "CARE") == n0 + 1 and str(_last(main, "CARE").get("kind", "")) == "tea" and str(_last(main, "CARE").get("quality", "")) == "perfect",
+		"care (r3): the moment ends, then CARE goes out with quality perfect %s" % str(_last(main, "CARE")))
 	var tea_op := str(_last(main, "CARE").get("op", ""))
 	t.check(tea_op != "", "bridge: CARE carries an op id")
 	r2.route("story")
@@ -140,16 +151,8 @@ func run(t) -> void:
 		"life": _life({"tasks": [{"id": "visit", "name": "Ghé nhà", "reward": 10, "done": true, "action": "none"}, {"id": "tea", "name": "Pha trà cùng Asa", "reward": 10, "done": true, "action": "care_tea"}, {"id": "story", "name": "Đọc", "reward": 15, "done": false, "action": "story"}]})})
 	await t.process_frame
 	t.check(not hl.pending_ops.has(tea_op), "bridge: the answer clears the pending op")
-	t.check(hud.tasks_chip_text() == "Việc nhỏ 2/3 · ước 0/1", "HUD: the chip updates (%s)" % hud.tasks_chip_text())
-	t.check(r2.micro_active() and r2.micro_kind == "tea", "care: tea starts the hold-to-pour moment")
-	var h0 := r2.haptics
-	r2.hold(true)
-	for i in 20:
-		r2.tick_micro(0.1)
-	t.check(r2.micro_active() and r2.micro_progress >= 0.99, "care: holding fills the cup (%.2f)" % r2.micro_progress)
-	for i in 12:
-		r2.tick_micro(0.1)
-	t.check(not r2.micro_active() and r2.outcomes[-1] == ["tea", "special"], "care: the moment ends in 3-5 s with the rolled outcome %s" % str(r2.outcomes))
+	t.check(hud.tasks_chip_text() == "Việc nhỏ 2/3", "HUD: the chip updates (%s)" % hud.tasks_chip_text())
+	t.check(not r2.micro_active() and r2.outcomes[-1] == ["tea", "special"], "care: the answer plays the rolled outcome %s" % str(r2.outcomes))
 	t.check(r2.haptics > h0, "care: haptic on the outcome")
 	t.check(ctl.speech.is_showing() and "thơm lạ" in ctl.speech.label.text, "care: the rare line is spoken")
 	# cook: rhythm taps; read: pick a book; auto-finish at 5 s
@@ -185,6 +188,7 @@ func run(t) -> void:
 	t.check(pr and r2.proposal.visible and r2.proposal.find_child("Yes", true, false).text == "Được nè", "proposal: Asa offers tea in a bubble")
 	n0 = _count(main, "CARE")
 	r2.accept_proposal()
+	r2.finish_micro()   # review r3: the tea moment first, then CARE
 	var pc := _last(main, "CARE")
 	t.check(_count(main, "CARE") == n0 + 1 and bool(pc.get("proposed", false)) and str(pc.get("kind", "")) == "tea", "proposal: accepting sends CARE proposed (skips the cooldown)")
 	t.check(r2.pick_proposal() == "tea", "proposal: prefers a care waiting on its cooldown")
@@ -202,7 +206,6 @@ func run(t) -> void:
 	_push("life.update", {"op": op, "result": {"accepted": true, "care": "tea", "moment": "normal"}, "life": _life()})
 	await t.process_frame
 	t.check(not hl.reconnecting and hl.pending_ops.is_empty(), "bridge: the answer clears reconnecting")
-	r2.finish_micro()
 	var outs := r2.outcomes.size()
 	_push("life.update", {"op": op, "result": {"accepted": true, "care": "tea", "moment": "special"}, "life": _life(), "replayed": true})
 	await t.process_frame

@@ -67,7 +67,7 @@ func run(t) -> void:
 	t.check(main.home_sfx != null and main.home_sfx.enabled == false, "host.hello soundEnabled=false mutes SFX")
 	t.check(main.room_hud.status_label.visible and main.room_hud.status_label.text != "",
 		"HUD shows an Asa status line after scene.load")
-	t.check(not main.room_hud.comfort_label.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("Đồ") and str(x).contains("Mức ấm")),
+	t.check(not main.room_hud.comfort_label.visible and main.room_hud.journal_stats().any(func(x): return str(x).contains("món đồ") and str(x).contains("ấm cúng")),
 		"wave 1: comfort score and collection moved from the HUD to the journal stats")
 	t.check(main.room_hud.tip_panel.visible, "first visit shows an onboarding tip")
 	# Dismiss all three tips.

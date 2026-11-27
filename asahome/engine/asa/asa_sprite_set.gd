@@ -22,7 +22,7 @@ var display_scale := 1.0
 var outfits := {}
 ## Wave 1 perf: strips are no longer decoded up front (~90 MB of VRAM for 3 outfits). Each clip
 ## keeps its file path and is loaded the first time it is drawn; release_except() drops the
-## textures of outfits Asa is not wearing (default always stays as the fallback).
+## textures of outfits Asa is not wearing.
 var lazy := true
 var loads := 0
 
@@ -95,8 +95,15 @@ static func _exists(path: String) -> bool:
 	return (path.begins_with("res://") and ResourceLoader.exists(path)) or FileAccess.file_exists(path)
 
 ## Loads the clip's strip on first use (no-op when already loaded). Returns the clip.
+var _use_seq := 0
+var _used := {}   # review r3: strip path -> last use (LRU for LOW_MEMORY); kept outside the clip dicts
+
 func ensure(c: Dictionary) -> Dictionary:
-	if c.is_empty() or c.get("texture") != null:
+	if c.is_empty():
+		return c
+	_use_seq += 1
+	_used[str(c.get("path", ""))] = _use_seq
+	if c.get("texture") != null:
 		return c
 	var tex := _load_texture(str(c.get("path", "")))
 	c["texture"] = tex
@@ -111,17 +118,28 @@ func loaded_count() -> int:
 				n += 1
 	return n
 
-## Drops the strips of every outfit except [keep] and default (they reload lazily if needed).
-func release_except(keep: String) -> int:
+## Drops the strips of every outfit except [keep] (review r3: default too when it is not worn; it
+## reloads lazily if a fallback needs it). [keep_recent] >= 0 also trims the worn outfit to its
+## most recently drawn strips (LRU), for LOW_MEMORY. Returns how many strips were dropped.
+func release_except(keep: String, keep_recent := -1) -> int:
 	var dropped := 0
 	var k := outfit_key(keep)
 	for o in outfits:
-		if o == k or o == "default":
+		if o == k:
 			continue
 		for key in outfits[o]:
 			if outfits[o][key].get("texture") != null:
 				outfits[o][key]["texture"] = null
 				dropped += 1
+	if keep_recent >= 0 and outfits.has(k):
+		var loaded: Array = []
+		for key in outfits[k]:
+			if outfits[k][key].get("texture") != null:
+				loaded.append(outfits[k][key])
+		loaded.sort_custom(func(a, b): return int(_used.get(str(a.get("path", "")), 0)) > int(_used.get(str(b.get("path", "")), 0)))
+		for i in range(keep_recent, loaded.size()):
+			loaded[i]["texture"] = null
+			dropped += 1
 	return dropped
 
 static func _load_texture(path: String) -> Texture2D:

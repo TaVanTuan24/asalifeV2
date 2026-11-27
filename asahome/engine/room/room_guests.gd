@@ -10,6 +10,10 @@ const KINDS := ["cat", "rabbit"]
 const ALBUM_KINDS := ["bird", "cat", "rabbit"]   # the bird (RoomVisitor) is remembered here too
 const FIRST_DELAY := Vector2(40.0, 70.0)
 const GAP := Vector2(240.0, 360.0)
+## Review r3: while today's guest task or "pet the kitty" wish is open, guests come sooner.
+const EAGER_FIRST := Vector2(20.0, 40.0)
+const EAGER_GAP := Vector2(120.0, 200.0)
+const SUMMON_S := 3.0
 const STAY := {"cat": Vector2(45.0, 70.0), "rabbit": Vector2(22.0, 32.0)}
 const WALK_TIME := 3.2
 const SCALE := 2.0              # wave 2: guests come inside, drawn bigger (was 1.4 in the garden)
@@ -52,6 +56,9 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _next := 0              # alternates kinds when both qualify
 var rng := RandomNumberGenerator.new()
+var eager := false          # review r3: a guest task / wish is open today
+var night_nap := false      # review r3: the cat came at night and sleeps on the rug
+var summons := 0
 
 func _ready() -> void:
 	z_index = AsaRoom.Z_ENTITIES + 5
@@ -105,14 +112,39 @@ func weather_ok() -> bool:
 		return false
 	return true
 
-## Rabbits keep to daylight; the cat also comes in the evening.
+## Rabbits keep to daylight. Review r3: the cat comes day or night (at night it sleeps on the rug).
 func time_ok(k: String) -> bool:
-	var l := "DAY"
-	if ambient != null:
-		l = str(ambient.lighting).to_upper()
 	if k == "rabbit":
-		return l == "DAY" or l == "DAWN" or l == "MORNING"
-	return not l.begins_with("NIGHT")
+		return not is_night() and _lighting() != "DUSK"
+	return true
+
+func _lighting() -> String:
+	return str(ambient.lighting).to_upper() if ambient != null else "DAY"
+
+func is_night() -> bool:
+	return _lighting().begins_with("NIGHT")
+
+## Review r3: guests come sooner while the guest task or the pet wish is open (20-40 s, then 120-200 s).
+func set_eager(on: bool) -> void:
+	if on == eager:
+		return
+	eager = on
+	if on and phase == "idle":
+		_wait = minf(_wait, rng.randf_range(EAGER_FIRST.x, EAGER_FIRST.y))
+
+## Review r3: "Làm ngay" with the lure met: a guest that may come now arrives in a few seconds.
+func summon() -> bool:
+	if phase != "idle" or not weather_ok():
+		return false
+	var opts := (eligible() as Array).filter(func(k): return time_ok(k))
+	if opts.is_empty():
+		return false
+	_wait = minf(_wait, SUMMON_S)
+	summons += 1
+	return true
+
+func can_summon() -> bool:
+	return phase == "idle" and weather_ok() and not (eligible() as Array).filter(func(k): return time_ok(k)).is_empty()
 
 func allowed(k: String) -> bool:
 	return weather_ok() and time_ok(k) and k in eligible()
@@ -212,6 +244,9 @@ func arrive(k: String) -> void:
 	_t = 0.0
 	var st: Vector2 = STAY[k]
 	_stay = rng.randf_range(st.x, st.y)
+	night_nap = k == "cat" and is_night()
+	if night_nap:
+		_stay *= 2.0   # a night nap lasts longer
 	visits[k] = int(visits[k]) + 1
 	visible = true
 
@@ -279,7 +314,8 @@ func step(delta: float) -> void:
 				phase = "idle"
 				kind = ""
 				visible = false
-				_wait = rng.randf_range(GAP.x, GAP.y)
+				var gap: Vector2 = EAGER_GAP if eager else GAP
+				_wait = rng.randf_range(gap.x, gap.y)
 	queue_redraw()
 
 func walking() -> bool:
@@ -399,6 +435,12 @@ func _draw_cat() -> void:
 		draw_line(Vector2(10, -10), Vector2(12, -9.4), INK, 1.0)
 		draw_line(Vector2(14, -10), Vector2(16, -9.4), INK, 1.0)
 		draw_circle(Vector2(14, -7.5), 0.9, PINK)
+		if night_nap:
+			# review r3: a sleepy "z z" drifting up at night (code-drawn)
+			var f := ThemeDB.fallback_font
+			for i in 2:
+				var u := fmod(_anim * 0.4 + float(i) * 0.5, 1.0)
+				draw_string(f, Vector2(16 + u * 8.0, -22 - u * 14.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8 + i * 2, Color(0.45, 0.4, 0.7, 1.0 - u))
 		return
 	# walking: body, head, legs, raised tail
 	_oval(Vector2(0, -12), Vector2(12, 6.5), CAT_FUR)

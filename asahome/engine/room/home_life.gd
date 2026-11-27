@@ -15,9 +15,14 @@ const LOCAL_COOLDOWN_S := 60.0     # offline previews only (no host): a short lo
 ## retry never pays twice. While waiting, the HUD shows "Đang kết nối lại…".
 const OP_ACTIONS := ["CARE", "STORY_READ", "GUEST_PET", "GUEST_GIFT_OPEN"]
 const OP_TIMEOUT_S := 4.0
-const OP_TRIES := 3
+## Review r3: the wait doubles per try (4 s, 8 s, 16 s = 28 s in all), in step with the engine
+## process's rebind backoff (0.5 s doubling, capped at 30 s), so a slow rebind is not given up on.
+const OP_TRIES := 4
+const OP_TIMEOUT_MAX_S := 16.0
 signal reconnecting_changed(on: bool)
 signal op_failed(action: String)
+## Review r3: Kotlin answered but could not save (reason "io"): not a disconnect.
+signal host_error(action: String)
 var pending_ops := {}              # op -> {"payload", "t", "tries"}
 var resends := 0
 var reconnecting := false
@@ -61,7 +66,7 @@ func tick_ops(delta: float) -> void:
 	for op in pending_ops.keys():
 		var e: Dictionary = pending_ops[op]
 		e["t"] = float(e["t"]) + delta
-		if float(e["t"]) < OP_TIMEOUT_S:
+		if float(e["t"]) < op_timeout(int(e["tries"])):
 			continue
 		waiting = true
 		if int(e["tries"]) >= OP_TRIES:
@@ -76,6 +81,10 @@ func tick_ops(delta: float) -> void:
 		if main != null and main.client != null:
 			main.client.send(BridgeProtocol.make("event.ui", p))
 	_set_reconnecting(waiting and not pending_ops.is_empty())
+
+## Review r3: wait before resend number [tries] (1-based): 4 s, 8 s, 16 s.
+static func op_timeout(tries: int) -> float:
+	return minf(OP_TIMEOUT_S * pow(2.0, float(maxi(0, tries - 1))), OP_TIMEOUT_MAX_S)
 
 func _set_reconnecting(on: bool) -> void:
 	if on == reconnecting:
@@ -97,7 +106,7 @@ func ack_op(op: String) -> void:
 ## The host came back (host.reconnected): send everything still waiting right away.
 func resend_pending() -> void:
 	for op in pending_ops.keys():
-		pending_ops[op]["t"] = OP_TIMEOUT_S
+		pending_ops[op]["t"] = op_timeout(int(pending_ops[op]["tries"]))
 
 # ---------------------------------------------------------------- incoming
 
@@ -128,6 +137,8 @@ func on_update(p: Dictionary) -> void:
 		return
 	last_result = p.get("result", {})
 	apply(p.get("life", {}))
+	if str(last_result.get("reason", "")) == "io":
+		host_error.emit(str(last_result.get("care", "")))
 	result.emit(last_result)
 
 func _sync_mood(push: bool) -> void:
@@ -216,6 +227,14 @@ func set_bgm(on: bool) -> void:
 	if main != null and main.home_bgm != null:
 		main.home_bgm.set_enabled(on)
 
+## Review r3: Kotlin could not read its file and is not saving for now (shown as a soft note).
+func storage_blocked() -> bool:
+	return str(life.get("storage", "ok")) == "blocked"
+
+## Review r3: open this app's notification settings (Android) when invites are blocked.
+func open_notification_settings() -> void:
+	_send("OPEN_NOTIFICATION_SETTINGS", {})
+
 ## Review r2: false when the phone blocks notifications (Kotlin says so in life.notifyAllowed).
 func notify_allowed() -> bool:
 	return bool(life.get("notifyAllowed", true))
@@ -242,11 +261,17 @@ func proposals_left() -> int:
 
 ## Care menu choice. With a host Kotlin decides (cooldown, bond, task); offline it is local.
 ## `proposed`: Asa suggested it herself (accepting skips the cooldown, twice a day).
-func care(kind: String, proposed := false) -> void:
+## Review r3: [quality] (perfect | ok) and [choice] (the picked book) come from the micro-moment,
+## which now plays before this request, so Kotlin's roll can use them.
+func care(kind: String, proposed := false, quality := "", choice := "") -> void:
 	if from_host:
 		var p := {"kind": kind, "raining": main != null and main.room_life != null and main.room_life.raining()}
 		if proposed:
 			p["proposed"] = true
+		if quality != "":
+			p["quality"] = quality
+		if choice != "":
+			p["choice"] = choice
 		_send("CARE", p)
 		return
 	if proposed:

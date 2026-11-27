@@ -114,7 +114,7 @@ func run(t) -> void:
 	_push("scene.load", villa)
 	await t.process_frame
 	t.check(hud.room_bar.visible and hud.room_bar.get_child_count() == 2, "room switcher shows both unlocked rooms")
-	t.check(hud.btn_style.visible and hud.btn_style.text == "Trang trí", "style button visible: %s" % hud.btn_style.text)
+	t.check(hud.wants(hud.btn_style) and hud.btn_style.text == "Trang trí", "style button visible: %s" % hud.btn_style.text)
 	hud.room_bar.get_child(1).pressed.emit()
 	t.check(_ui_actions().has("SWITCH_ROOM"), "switching rooms stays in-engine: %s" % str(_ui_actions()))
 	hud.btn_style.pressed.emit()
@@ -151,6 +151,7 @@ func run(t) -> void:
 	var cut := ScreenLayout.make(vs, Vector2(80, 0), Vector2.ZERO)
 	hud.apply_layout(cut)
 	t.check(hud.dock.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: dock is to the right of the inset (dock.x=%.1f)" % hud.dock.position.x)
+	hud.set_more_open(true)   # review r3: Trang trí lives behind Thêm
 	t.check(hud.btn_style.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: Trang trí is to the right of the inset (x=%.1f)" % hud.btn_style.global_position.x)
 	t.check(hud.style_panel.position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: style panel is to the right of the inset")
 	t.check(hud.jar_chip.global_position.x >= 80.0 + ScreenLayout.PAD - 0.5, "cutout: coin jar is to the right of the inset (x=%.1f)" % hud.jar_chip.global_position.x)

@@ -155,7 +155,7 @@ func run(t) -> void:
 	await t.process_frame
 	t.check(g.eligible() == ["cat", "rabbit"], "C5: a rug + cushion seat calls the cat, 3 plants call the rabbit: %s" % str(g.eligible()))
 	main.room_ambient.set_lighting("NIGHT")
-	t.check(not g.time_ok("rabbit") and g.time_ok("cat") == false, "C5: no guests at night")
+	t.check(not g.time_ok("rabbit") and g.time_ok("cat"), "C5 (review r3): at night only the cat comes, to sleep on the rug")
 	main.room_ambient.set_lighting("DUSK")
 	t.check(g.time_ok("cat") and not g.time_ok("rabbit"), "C5: the cat also comes at dusk, the rabbit keeps to daylight")
 	main.room_ambient.set_lighting("DAY")

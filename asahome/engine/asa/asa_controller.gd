@@ -317,7 +317,7 @@ func _tick_idle(delta: float) -> void:
 		if go_have_tea() or (schedule_slot != "" and sip_tea()):
 			return
 	if _water_cool <= 0.0 and is_morning() and asa.has_own_clip("water", "S") and rng.randf() < WATER_CHANCE:
-		if go_water():
+		if go_water("", true, false):   # review r3: her own idle watering is not the user's task
 			return
 	if _cook_cool <= 0.0 and is_meal_time() and schedule_slot == "" and asa.has_own_clip("cook", "S") and rng.randf() < COOK_CHANCE:
 		if go_cook():
@@ -582,6 +582,8 @@ var _act_kind := ""
 var _act_prop := ""
 var _act_face := ""
 var _act_speak := true
+var _act_user := true        # review r3: who started this act (idle watering does not count)
+var idle_waters := 0         # tests
 var _act_wait := 0.0
 
 func is_morning() -> bool:
@@ -632,7 +634,8 @@ func _beside(props: Array, placement_id := "") -> Dictionary:
 	return best
 
 ## Water the plant (facing [node]). speak=false when the tap already showed a plant line.
-func water_plant(node = null, speak := true) -> bool:
+## Review r3: [by_user] = a user-routed path (tap a plant, "Làm ngay"); only that counts the task.
+func water_plant(node = null, speak := true, by_user := true) -> bool:
 	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or busy_loop():
 		return false
 	_face_node(node)
@@ -640,8 +643,10 @@ func water_plant(node = null, speak := true) -> bool:
 		return false
 	water_count += 1
 	_water_cool = WATER_COOLDOWN
-	if main != null and main.get("home_life") != null:
+	if by_user and main != null and main.get("home_life") != null:
 		main.home_life.event("water")   # wave 2: counts for today's "water a plant" task
+	if not by_user:
+		idle_waters += 1
 	_idle_t = 0.0
 	if emote != null:
 		emote.pop("sparkle")
@@ -649,12 +654,13 @@ func water_plant(node = null, speak := true) -> bool:
 		say_pool("tap_plant")
 	return true
 
-func go_water(placement_id := "", speak := true) -> bool:
+func go_water(placement_id := "", speak := true, by_user := true) -> bool:
 	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or not asa.has_own_clip("water", "S") or busy_loop():
 		return false
 	var b := _beside(plant_props(), placement_id)
 	if b.is_empty():
 		return false
+	_act_user = by_user
 	return _go_act("water", b["tile"], str(b["node"].placement_id), "", speak)
 
 ## Floor tiles in front of [c] on screen (+x, +y, +x+y) must be free so no furniture is drawn over
@@ -789,7 +795,8 @@ func _do_act() -> void:
 	var node = room.placement_node(_act_prop) if room != null and _act_prop != "" else null
 	match _act_kind:
 		"water":
-			water_plant(node, _act_speak)
+			water_plant(node, _act_speak, _act_user)
+			_act_user = true
 		"teddy":
 			start_teddy(_act_prop, _act_face if _act_face != "" else "S", _act_speak)
 		"cook":

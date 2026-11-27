@@ -277,6 +277,7 @@ func _ready() -> void:
 		room_r2.on_life(l))
 	home_life.reconnecting_changed.connect(func(on: bool): if room_hud != null: room_hud.set_reconnecting(on))
 	home_life.op_failed.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["op_failed"], 3.0))
+	home_life.host_error.connect(func(_a: String): if room_hud != null: room_hud.toast(room_r2._t()["host_error"], 3.0))
 	if room_hud != null:
 		room_hud.on_flag_changed = func(k: String, v: bool): home_life.set_local("flags", k, "true" if v else "false")
 	entry_mark("asa")
@@ -705,12 +706,13 @@ func set_lifecycle(s: String) -> void:
 	lifecycle_changed.emit(s)
 
 ## Review r2: on LOW_MEMORY keep only the current outfit's sheets and drop album textures.
+const LOW_MEMORY_KEEP_STRIPS := 4   # review r3: LRU pose strips kept for the worn outfit
 var memory_released := 0
 func release_memory() -> int:
 	var n := 0
 	var ctl = asa_controller()
 	if ctl != null and ctl.asa != null and ctl.asa.sprites != null:
-		n += ctl.asa.sprites.release_except(str(ctl.asa.outfit))
+		n += ctl.asa.sprites.release_except(str(ctl.asa.outfit), LOW_MEMORY_KEEP_STRIPS)
 	if room_companion != null and not room_companion.is_open():
 		n += room_companion.release_images()
 	memory_released += 1

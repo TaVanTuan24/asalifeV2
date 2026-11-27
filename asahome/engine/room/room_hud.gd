@@ -22,10 +22,10 @@ signal care_pressed()     # review r2: persistent care / heart button on the doc
 signal settings_pressed() # review r2: Lời mời / Nhạc nền moved out of the journal
 signal tasks_pressed()    # review r2: "Việc nhỏ x/3 · ước y/1" chip opens the checklist
 
-const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d · ước %d/1", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
+const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
 	"moods": {"happy": "vui", "ok": "bình thường", "tired": "mệt", "sad": "buồn", "stressed": "căng thẳng"}, "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
 	"wish": "Điều ước", "diary": "Nhật ký", "gift": "Quà",
-	"comfort": "Mức ấm %d", "collection": "Đồ %d/%d", "got_it": "Đã hiểu",
+	"comfort": "Phòng ấm cúng %d điểm", "collection": "có %d trên %d món đồ", "got_it": "Đã hiểu",
 	"tasks": "Nhiệm vụ %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Tối đa", "project": "Dự án: %s",
 	"streak": "%d ngày bên nhau", "gift_today": "Quà hôm nay: +%d xu",
 	"wish_done": "Điều ước thành sự thật: +%d xu", "bond_up": "Thân thiết hơn: %s, +%d xu", "welcome": "Mừng bạn về: +%d xu",
@@ -37,10 +37,10 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
 	"guest_photo": "Có khách nhỏ trong phòng. Chụp một tấm ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
-const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d · wish %d/1", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
+const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
 	"moods": {"happy": "happy", "ok": "okay", "tired": "tired", "sad": "sad", "stressed": "stressed"}, "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
 	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
-	"comfort": "Comfort %d", "collection": "Items %d/%d", "got_it": "Got it",
+	"comfort": "Cosy room, %d points", "collection": "%d of %d items", "got_it": "Got it",
 	"tasks": "Tasks %d/%d", "affection": "%s", "bond_next": "%d/%d", "bond_max": "Max", "project": "Project: %s",
 	"streak": "%d days together", "gift_today": "Today's gift: +%d coins",
 	"wish_done": "Wish came true: +%d coins", "bond_up": "Closer now: %s, +%d coins", "welcome": "Welcome back: +%d coins",
@@ -124,6 +124,13 @@ var status_bar: PanelContainer   # wave 1: coin jar + bond + Asa status merged i
 var btn_more: Button
 var more_badge: Label
 var dock_expanded := true
+## Review r3: at most 5 items in the dock (Về, Chăm sóc, Cửa hàng, Kho đồ, Thêm); Trang trí,
+## Điều ước, Nhật ký, Quà and Cài đặt sit behind Thêm in [more_panel]. A chevron collapses it.
+const DOCK_MAX := 5
+var more_panel: PanelContainer
+var more_row: GridContainer
+var more_open := false
+var btn_collapse: Button
 var _dock_idle_t := 0.0
 var _want_vis := {}              # dock button -> wanted visibility when the dock is expanded
 var touch_min := 48.0
@@ -157,7 +164,7 @@ func _ready() -> void:
 	row = GridContainer.new()
 	row.name = "NavRow"
 	row.columns = 12
-	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_child(row)
@@ -172,7 +179,19 @@ func _ready() -> void:
 	btn_settings = _dock_button("settings", "gear", settings_pressed)
 	btn_more = _dock_button("more", "dots", more_pressed)
 	more_badge = _badge(btn_more)
-	more_pressed.connect(func(): set_dock_expanded(not dock_expanded))
+	more_pressed.connect(func(): set_more_open(not more_open))
+	btn_collapse = Button.new()
+	btn_collapse.name = "Btn_collapse"
+	btn_collapse.focus_mode = Control.FOCUS_NONE
+	btn_collapse.flat = true
+	btn_collapse.custom_minimum_size = Vector2(48, 48)
+	var chev := HudIcon.make("chevron_down", 28)
+	chev.name = "Icon"
+	btn_collapse.add_child(chev)
+	btn_collapse.resized.connect(func(): chev.position = ((btn_collapse.size - chev.size) * 0.5).floor())
+	btn_collapse.pressed.connect(func():
+		_click()
+		set_dock_expanded(not dock_expanded))
 	gift_icon = btn_gift.get_node("Icon")
 	wish_icon = btn_wish.get_node("Icon")
 	gift_badge = _badge(btn_gift)
@@ -183,8 +202,25 @@ func _ready() -> void:
 	for b in [btn_style, btn_wish, btn_diary, btn_gift]:
 		_want_vis[b] = false
 		b.visible = false
-	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
+	row.add_child(btn_collapse)
+	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_more]:
 		row.add_child(b)
+	more_panel = PanelContainer.new()
+	more_panel.name = "MorePanel"
+	more_panel.visible = false
+	more_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	more_panel.add_theme_stylebox_override("panel", _panel_box(Color(1, 0.97, 0.94, 0.96), 26, 8))
+	root.add_child(more_panel)
+	more_row = GridContainer.new()
+	more_row.name = "MoreRow"
+	more_row.columns = DOCK_MAX
+	more_row.add_theme_constant_override("h_separation", 10)
+	more_row.add_theme_constant_override("v_separation", 6)
+	more_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	more_panel.add_child(more_row)
+	for b in [btn_style, btn_wish, btn_diary, btn_gift, btn_settings]:
+		more_row.add_child(b)
+		b.pressed.connect(func(): set_more_open(false))
 	# ---- top: coin jar, status, bond, info chips
 	jar_chip = _chip_panel("JarChip")
 	var jar_row := HBoxContainer.new()
@@ -355,7 +391,7 @@ func set_life(l: Dictionary) -> void:
 func _render_tasks_chip() -> void:
 	if tasks_chip == null:
 		return
-	tasks_chip.text = "      " + (_texts["tasks_chip"] % [tasks_done, maxi(tasks_total, 3), wish_done])
+	tasks_chip.text = "      " + (_texts["tasks_chip"] % [tasks_done, maxi(tasks_total, 3)])
 	tasks_chip.visible = tasks_total > 0 and not _edit_mode
 	if _layout != null:
 		_layout_top()
@@ -436,28 +472,59 @@ func wants(b: Button) -> bool:
 func set_dock_expanded(on: bool) -> void:
 	dock_expanded = on
 	_dock_idle_t = 0.0
+	if not on:
+		more_open = false
 	_apply_dock_visibility()
 	if _layout != null:
 		apply_layout(_layout)
 
-## Collapsed: Về, the gift (only while one waits) and Thêm. Expanded: everything wanted + Thu gọn.
+## Review r3: the open Thêm panel (Trang trí, Điều ước, Nhật ký, Quà, Cài đặt).
+func set_more_open(on: bool) -> void:
+	more_open = on and not _edit_mode
+	_dock_idle_t = 0.0
+	_apply_dock_visibility()
+	if _layout != null:
+		_place_more_panel()
+
+## Review r3: Collapsed: Về, Chăm sóc, Thêm and the chevron. Expanded: up to 5 (Về, Chăm sóc,
+## Cửa hàng, Kho đồ, Thêm) + the chevron. The rest live behind Thêm; a dot on it when one waits.
 func _apply_dock_visibility() -> void:
 	if btn_more == null:
 		return
 	for b in _want_vis:
 		var on: bool = _want_vis[b]
-		if not dock_expanded:
-			on = on and (b == btn_back or b == btn_care or (b == btn_gift and gift_waiting))
+		if not dock_expanded and b.get_parent() == row:
+			on = on and (b == btn_back or b == btn_care)
+		if b.get_parent() == more_row:
+			on = on and more_open and not _edit_mode
 		b.visible = on
-	btn_more.text = _texts["less"] if dock_expanded else _texts["more"]
-	more_badge.visible = not dock_expanded and (wishes_open > 0 or (gift_waiting and not btn_gift.visible))
+	btn_more.visible = true
+	btn_more.text = _texts["more"]
+	var chev: HudIcon = btn_collapse.get_node("Icon")
+	chev.kind = "chevron_down" if dock_expanded else "chevron_up"
+	chev.queue_redraw()
+	btn_collapse.tooltip_text = _texts["less"] if dock_expanded else _texts["more"]
+	more_panel.visible = more_open and not _edit_mode and more_row.get_children().any(func(c): return bool(_want_vis.get(c, false)))
+	more_badge.visible = not more_open and (wishes_open > 0 or gift_waiting)
 	more_badge.text = "•"
+
+func _place_more_panel() -> void:
+	if more_panel == null or not more_panel.visible:
+		return
+	var shown := more_row.get_children().filter(func(c): return c.visible).size()
+	more_row.columns = clampi(shown, 1, DOCK_MAX)
+	more_panel.reset_size()
+	var sz := more_panel.get_combined_minimum_size()
+	more_panel.size = sz
+	var right := dock.position.x + dock.size.x
+	var vx: float = _layout.view.x if _layout != null else 1280.0
+	more_panel.position = Vector2(clampf(right - sz.x, 8.0, maxf(8.0, vx - sz.x - 8.0)), dock.position.y - sz.y - 10.0).floor()
 
 func _process(delta: float) -> void:
 	_tick_toast(delta)
 	if dock_expanded and not _edit_mode and not _style_open and not (tip_panel != null and tip_panel.visible):
 		_dock_idle_t += delta
-		if _dock_idle_t >= DOCK_COLLAPSE_S:
+		if _dock_idle_t >= DOCK_COLLAPSE_S and not more_open:
 			set_dock_expanded(false)
 
 func _chip_panel(nm: String) -> PanelContainer:
@@ -507,6 +574,8 @@ func _dock_button(key: String, icon_kind: String, sig: Signal) -> Button:
 		sb.set_corner_radius_all(18)
 		sb.content_margin_top = 36
 		sb.content_margin_bottom = 0
+		sb.content_margin_left = 6    # review r3: captions never touch the neighbour
+		sb.content_margin_right = 6
 		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
@@ -600,6 +669,10 @@ func apply_layout(l: ScreenLayout) -> void:
 	for b in [btn_back, btn_care, btn_shop, btn_inventory, btn_style, btn_wish, btn_diary, btn_gift, btn_settings, btn_more]:
 		b.custom_minimum_size = bsz
 		b.add_theme_font_size_override("font_size", ScreenLayout.font(CAPTION_FONT if short else MIN_FONT))
+	# review r3: room between dock buttons (10 dp) and a touch-sized chevron
+	row.add_theme_constant_override("h_separation", int(round(ScreenLayout.dp(10.0))))
+	more_row.add_theme_constant_override("h_separation", int(round(ScreenLayout.dp(10.0))))
+	btn_collapse.custom_minimum_size = Vector2(touch_min * 0.8, bsz.y)
 	dock.visible = not _edit_mode
 	_apply_dock_visibility()
 	var right := l.view.x - l.safe_rb.x - ScreenLayout.PAD
@@ -617,6 +690,7 @@ func apply_layout(l: ScreenLayout) -> void:
 	room_bar.position = Vector2(maxf(l.left_column_x(), right - room_bar.get_combined_minimum_size().x), dock.position.y - 64.0)
 	_layout_top()
 	_layout_debug()
+	_place_more_panel()
 	var free_x := l.left_column_x()
 	var free_w := maxf(280.0, l.right_column_x() - free_x - 16.0)
 	if tip_panel != null:
@@ -757,6 +831,8 @@ func blocks(viewport_pos: Vector2) -> bool:
 			return true
 	if dock != null and dock.is_visible_in_tree() and dock.get_global_rect().has_point(viewport_pos):
 		return true
+	if more_panel != null and more_panel.is_visible_in_tree() and more_panel.get_global_rect().has_point(viewport_pos):
+		return true
 	if room_bar != null and room_bar.is_visible_in_tree():
 		for c in room_bar.get_children():
 			if c is Control and c.is_visible_in_tree() and c.get_global_rect().has_point(viewport_pos):
@@ -837,8 +913,7 @@ func _render_status() -> void:
 	var left := time_left_text(minutes_left)
 	if t != "" and left != "":
 		t += " · " + left
-	if t != "" and mood_word != "":
-		t += " · " + _texts["mood_word"] % mood_word
+	# review r3: the mood stays private to the mood strip; the status pill is about Asa only
 	if reconnecting:
 		t = _texts["reconnecting"]
 	if t == status_label.text:
@@ -864,7 +939,7 @@ func set_comfort(info: Dictionary) -> void:
 		comfort_label.text = ""
 		_set_shown(comfort_label, false)
 		return
-	comfort_label.text = "%s · %s" % [_texts["comfort"] % int(info.get("score", 0)), _texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))]]
+	comfort_label.text = "%s, %s" % [_texts["comfort"] % int(info.get("score", 0)), _texts["collection"] % [int(info.get("owned", 0)), int(info.get("catalog", 1))]]
 	comfort_label.tooltip_text = str(info.get("tierEn" if _english else "tier", ""))
 	_set_shown(comfort_label, true)
 	if _layout != null:
@@ -888,6 +963,8 @@ func refresh_presence(state: HomeSceneState, anim: String, slot: String, shop: A
 		set_time_left(minutes_left, true)
 
 func set_edit_mode(on: bool) -> void:
+	if on:
+		more_open = false
 	_edit_mode = on
 	if tasks_chip != null:
 		tasks_chip.visible = tasks_total > 0 and not on

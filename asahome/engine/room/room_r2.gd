@@ -23,25 +23,29 @@ const PROPOSE_GAP_S := 150.0
 const PROPOSE_SHOW_S := 10.0
 const MICRO_KINDS := ["tea", "cook", "read"]
 const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "close": "Đóng", "reward": "+%d xu",
-	"wish_row": "Điều ước nhỏ: %s", "wish_free": "không cần xu",
+	"wish_row": "Mong muốn nhỏ: %s", "wish_free": "để Asa vui",
+	"cancel": "Thôi", "pour_p": "Đã rót %d%%", "stir_p": "Khuấy %d/%d lần", "pick_p": "Chạm vào một cuốn",
+	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
 	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
 	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
 	"yes": "Được nè", "later": "Để sau", "propose": "Mình %s cùng nhau nhé?",
 	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
 	"gift": "%s để lại quà: +%d xu", "no_guest": "Chưa có khách. %s", "no_plant": "Đặt một chậu cây để cùng tưới nha.",
-	"op_failed": "Chưa gửi được, thử lại sau nha",
+	"op_failed": "Mất kết nối với ứng dụng, thử lại sau nha",
 	"guests": {"cat": "bé mèo", "rabbit": "bé thỏ", "bird": "bạn chim"},
 	"care_verb": {"tea": "pha trà", "cook": "nấu một món", "teddy": "ôm gấu bông", "read": "đọc sách", "sit": "ngồi cạnh nhau"}}
 const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": "Done", "close": "Close", "reward": "+%d coins",
-	"wish_row": "Little wish: %s", "wish_free": "no coins needed",
+	"wish_row": "Small wish: %s", "wish_free": "just for Asa",
+	"cancel": "Not now", "pour_p": "Poured %d%%", "stir_p": "Stirred %d/%d", "pick_p": "Tap a book",
+	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
 	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
 	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
 	"yes": "Sure", "later": "Later", "propose": "Shall we %s together?",
 	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
 	"gift": "%s left a gift: +%d coins", "no_guest": "No guest yet. %s", "no_plant": "Place a plant to water together.",
-	"op_failed": "Couldn't send that, try again later",
+	"op_failed": "Lost the connection to the app, try again later",
 	"guests": {"cat": "the kitty", "rabbit": "the bunny", "bird": "the little bird"},
 	"care_verb": {"tea": "make tea", "cook": "cook something", "teddy": "hug the teddy", "read": "read", "sit": "sit together"}}
 
@@ -63,6 +67,14 @@ var micro_hits := 0
 var micro_holding := false
 var micro_choice := -1
 var micro_result := {}
+## Review r3: the micro-moment now plays BEFORE the CARE request (so its quality and the picked
+## book reach Kotlin). While [micro_waiting] the result is not known yet.
+var micro_waiting := false
+var micro_proposed := false
+var awaiting_care := ""            # CARE sent from a finished micro, answer pending
+var micro_progress_label: Label
+var cancels := 0
+var sent_quality: Array = []       # tests: [kind, quality, choice]
 var _beat_t := 0.0
 var _beat_flash := 0.0
 # proposals
@@ -285,6 +297,15 @@ func route(action: String) -> void:
 			var g = main.room_guests
 			if g != null and g.phase == "stay":
 				main.pet_guest()
+			elif g != null and g.has_method("can_summon") and g.can_summon():
+				# review r3: the lure is met, so "Làm ngay" brings a guest in a few seconds
+				g.summon()
+				var k := "cat"
+				for e in g.eligible():
+					if g.time_ok(str(e)):
+						k = str(e)
+						break
+				main.room_hud.toast(t["summon"] % _cap(str((t["guests"] as Dictionary).get(k, k))), 3.0)
 			else:
 				var hint := ""
 				for lu in _life().get("lures", []):
@@ -293,6 +314,9 @@ func route(action: String) -> void:
 				main.room_hud.toast(t["no_guest"] % hint, 3.2)
 		"story":
 			main._open_companion("story")
+
+static func _cap(x: String) -> String:
+	return x.substr(0, 1).to_upper() + x.substr(1) if x != "" else x
 
 func _place_center(p: Control) -> void:
 	var vs := _view()
@@ -339,6 +363,52 @@ func start_care(kind: String, r: Dictionary) -> void:
 	micro.visible = true
 	_place_micro()
 
+## Review r3: a care with a touch moment starts here, before Kotlin is asked. The pose plays,
+## the moment runs, and only then CARE goes out with its quality and choice.
+func begin_micro(kind: String, proposed := false) -> bool:
+	if not kind in MICRO_KINDS or (main != null and main.reduced_motion):
+		return false
+	micro_waiting = true
+	micro_proposed = proposed
+	start_care(kind, {})
+	micro_waiting = true
+	return true
+
+## Review r3: "Thôi" ends the moment with nothing sent (no cooldown, no penalty).
+func cancel_micro() -> void:
+	if not micro_active():
+		return
+	cancels += 1
+	micro.visible = false
+	var k := micro_kind
+	micro_kind = ""
+	micro_waiting = false
+	var ctl = _ctl()
+	if ctl != null and ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.POSE:
+		ctl.asa.stop()
+	if main != null and main.care_menu != null and main.care_menu._pending == k:
+		main.care_menu._pending = ""
+
+## perfect = the moment was completed in full (full cup, every stir on the beat, a book picked).
+func micro_quality() -> String:
+	match micro_kind:
+		"read":
+			return "perfect" if micro_choice >= 0 else "ok"
+		"cook":
+			return "perfect" if micro_hits >= STIR_HITS else "ok"
+		_:
+			return "perfect" if micro_progress >= 0.999 else "ok"
+
+func _progress_text() -> String:
+	var t := _t()
+	match micro_kind:
+		"tea":
+			return t["pour_p"] % int(round(micro_progress * 100.0))
+		"cook":
+			return t["stir_p"] % [micro_hits, STIR_HITS]
+		_:
+			return t["pick_p"]
+
 func micro_active() -> bool:
 	return micro != null and micro.visible
 
@@ -352,6 +422,7 @@ func _build_micro() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	micro_box.add_child(title)
 	if micro_kind == "read":
+		_add_micro_footer(false)
 		var row := HBoxContainer.new()
 		row.name = "Books"
 		row.add_theme_constant_override("separation", 10)
@@ -373,6 +444,7 @@ func _build_micro() -> void:
 			b.pressed.connect(pick_book.bind(i))
 			row.add_child(b)
 		micro_box.add_child(row)
+		micro_box.move_child(micro_box.get_node("MicroFooter"), -1)
 		return
 	gauge = Control.new()
 	gauge.name = "Gauge"
@@ -382,6 +454,24 @@ func _build_micro() -> void:
 	gauge.draw.connect(_draw_gauge)
 	gauge.gui_input.connect(_on_gauge_input)
 	micro_box.add_child(gauge)
+	_add_micro_footer(true)
+
+## Review r3: progress text and a "Thôi" button under every moment.
+func _add_micro_footer(progress: bool) -> void:
+	var foot := VBoxContainer.new()
+	foot.name = "MicroFooter"
+	foot.add_theme_constant_override("separation", 6)
+	micro_progress_label = _label(17, _progress_text())
+	micro_progress_label.name = "MicroProgress"
+	micro_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	micro_progress_label.visible = progress
+	foot.add_child(micro_progress_label)
+	var c := _button(_t()["cancel"], 120.0, false)
+	c.name = "MicroCancel"
+	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.pressed.connect(cancel_micro)
+	foot.add_child(c)
+	micro_box.add_child(foot)
 
 func _on_gauge_input(ev: InputEvent) -> void:
 	var down := false
@@ -455,6 +545,8 @@ func tick_micro(delta: float) -> void:
 		micro_progress = float(micro_hits) / float(STIR_HITS)
 	if gauge != null:
 		gauge.queue_redraw()
+	if micro_progress_label != null and is_instance_valid(micro_progress_label):
+		micro_progress_label.text = _progress_text()
 	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind == "read" else MICRO_MIN_S)
 	if complete or micro_t >= MICRO_MAX_S:
 		finish_micro()
@@ -466,8 +558,30 @@ func finish_micro() -> void:
 		return
 	micro.visible = false
 	var k := micro_kind
+	if micro_waiting:
+		# review r3: now ask Kotlin, with how the moment went and which book
+		var q := micro_quality()
+		var choice := ""
+		if k == "read" and micro_choice >= 0:
+			choice = ["fairy", "plant", "poem"][clampi(micro_choice, 0, 2)]
+		micro_kind = ""
+		micro_waiting = false
+		awaiting_care = k
+		sent_quality.append([k, q, choice])
+		if main != null and main.home_life != null:
+			main.home_life.care(k, micro_proposed, q, choice)
+		return
 	micro_kind = ""
 	_finish_outcome(k, micro_result)
+
+## Review r3: the answer to a CARE sent after its micro-moment (the pose already played).
+func on_care_answer(kind: String, r: Dictionary) -> bool:
+	if awaiting_care == "" or kind != awaiting_care:
+		return false
+	awaiting_care = ""
+	if bool(r.get("accepted", false)):
+		_finish_outcome(kind, r)
+	return true
 
 func _finish_outcome(kind: String, r: Dictionary) -> void:
 	var moment := str(r.get("moment", "normal"))
@@ -750,6 +864,9 @@ func _draw_gift() -> void:
 ## On every life snapshot: queue the away message and the return card once per session.
 func on_life(l: Dictionary) -> void:
 	sync_gift()
+	# review r3: guests come sooner while the guest task or the pet wish is still open today
+	if main != null and main.room_guests != null and main.room_guests.has_method("set_eager"):
+		main.room_guests.set_eager(guest_wanted(l))
 	if not away_shown and not (l.get("away", []) as Array).is_empty() and _away_wait < 0.0:
 		_away_wait = 2.5
 	if not return_shown and _return_wait < 0.0 and main != null and main.room_companion != null:
@@ -757,6 +874,13 @@ func on_life(l: Dictionary) -> void:
 		var seen: bool = main.room_hud != null and main.room_hud.flag("return_" + str(c.get("date", "")))
 		if not (c.get("items", []) as Array).is_empty() and not seen:
 			_return_wait = 1.5
+
+static func guest_wanted(l: Dictionary) -> bool:
+	for tk in l.get("tasks", []):
+		if typeof(tk) == TYPE_DICTIONARY and str(tk.get("id", "")) == "guest" and not bool(tk.get("done", false)):
+			return true
+	var w: Dictionary = l.get("wish", {})
+	return str(w.get("action", "")) == "pet" and not bool(w.get("done", false))
 
 func away_text(kinds: Array) -> String:
 	var t := _t()

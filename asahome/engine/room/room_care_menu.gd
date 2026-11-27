@@ -171,6 +171,10 @@ func choose(kind: String, proposed := false) -> void:
 		suggest_other(kind)
 		return
 	_pending = kind
+	# Review r3: tea / cook / read play their touch moment first; CARE goes out when it ends.
+	if main != null and main.room_r2 != null and main.room_r2.begin_micro(kind, proposed):
+		ctl.do_care(kind)
+		return
 	life.care(kind, proposed)
 
 ## Review r2: on a cooldown Asa offers one she can do now (Kotlin's `suggest` wins when given).
@@ -209,6 +213,15 @@ func on_result(r: Dictionary) -> void:
 	_pending = ""
 	var ctl = _ctl()
 	if ctl == null:
+		return
+	if main.room_r2 != null and main.room_r2.on_care_answer(kind, r):
+		if not bool(r.get("accepted", false)):
+			if ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.POSE:
+				ctl.asa.stop()
+			if str(r.get("reason", "")) == "cooldown":
+				suggest_other(kind, str(r.get("suggest", "")))
+			elif str(r.get("reason", "")) != "io":
+				ctl.say_pool("care_wait")
 		return
 	if bool(r.get("accepted", false)):
 		ctl.do_care(kind)
