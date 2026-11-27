@@ -83,6 +83,18 @@ static func soft_evict() -> int:
 	_evicting = false
 	return n
 
+## Round M tech P3 3 (LOW_MEMORY): every idle cache goes now (budget or not): seasonal art, props,
+## the tea cup, the ribbon; a cache in use stays. They reload lazily on their next draw.
+static func release_idle() -> int:
+	var n := 0
+	for nm in evictors.keys():
+		var e: Dictionary = evictors[nm]
+		var idle: Callable = e["idle"]
+		if idle.is_valid() and bool(idle.call()):
+			(e["release"] as Callable).call()
+			n += 1
+	return n
+
 static func check_budget() -> bool:
 	if over_budget():
 		soft_evict()

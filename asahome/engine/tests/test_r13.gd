@@ -26,6 +26,7 @@ func run(t) -> void:
 	await _twists_in_room(t, main)
 	_ribbon_phase(t)
 	await _bird_scale(t, main)
+	await _low_memory(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -247,3 +248,27 @@ func _timing_gate(t) -> void:
 	t.check(st.gate_kind == "p95" and is_equal_approx(st.gate, 1.0), "M tech P2 2: p95 from 20 samples on (%s)" % [st])
 	st = TT.stats([2.0, 4.0])
 	t.check(st.gate_kind == "median" and is_equal_approx(st.gate, 3.0), "M tech P2 2: two samples gate on the median")
+
+# ---------------------------------------------------------------- tech P3 3: LOW_MEMORY frees more
+func _low_memory(t, main) -> void:
+	var g = main.room_guests
+	r10._stay(main, "cat")
+	g.gs.request("cat", true)
+	g.gs.request("rabbit", true)
+	await t.process_frame
+	var had_rabbit: bool = g.gs.has_kind("rabbit")
+	TeaCupArt.get_art(1.0)
+	var tea_before := TeaCupArt._cache != null
+	UiBars.tex_k(UiBars.DIR, "ui_guest_panel_9s", 1)
+	for i in 5:
+		await t.process_frame
+	var ui_before: int = UiBars._tex.size()
+	main.set_lifecycle("LOW_MEMORY")
+	t.check(not had_rabbit or not g.gs.has_kind("rabbit"), "M tech P3 3: LOW_MEMORY frees the sheets of a species not on screen (rabbit loaded %s)" % had_rabbit)
+	t.check(g.gs.has_kind("cat") or not g.gs.sheets.has("cat"), "M tech P3 3: ...never the guest that is here (cat)")
+	t.check(not tea_before or TeaCupArt._cache == null, "M tech P3 3: the idle tea cup art goes")
+	t.check(ui_before == 0 or UiBars._tex.size() < ui_before, "M tech P3 3: 9-slice frames not drawn lately go (%d -> %d)" % [ui_before, UiBars._tex.size()])
+	g.gs.request("rabbit", true)
+	t.check(not had_rabbit or g.gs.has_kind("rabbit"), "M tech P3 3: ...and come back lazily on request")
+	t.check(TeaCupArt.get_art(1.0) != null, "M tech P3 3: the tea art reloads on its next use")
+	_clear_guest(main)

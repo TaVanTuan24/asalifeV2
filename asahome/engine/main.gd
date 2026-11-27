@@ -1344,7 +1344,38 @@ func release_memory() -> int:
 		n += ctl.asa.sprites.release_except(str(ctl.asa.outfit), LOW_MEMORY_KEEP_STRIPS)
 	if room_companion != null and not room_companion.is_open():
 		n += room_companion.release_images()
+	# round M tech P3 3: guest sheets of species not on screen, idle prop / seasonal / tea caches and
+	# the 9-slice frames of cards that are not up; all reload lazily when next drawn
+	n += release_guest_sheets()
+	n += TextureLedger.release_idle()
+	var ui_n := UiBars.release_unused()
+	if ui_n > 0:
+		_redraw_painted(self)   # a panel's recorded draw must not keep a freed texture: redraw fetches it again
+	n += ui_n
 	memory_released += 1
+	return n
+
+func _redraw_painted(n: Node) -> void:
+	if n is CanvasItem and n.has_meta("painted") and str(n.get_meta("painted")) != "":
+		(n as CanvasItem).queue_redraw()
+	if n is Control and n.has_meta("gauge_tray"):
+		(n as Control).queue_redraw()
+	for c in n.get_children():
+		_redraw_painted(c)
+
+var guest_sheets_released := 0   # tests
+func release_guest_sheets() -> int:
+	var n := 0
+	if room_guests != null and room_guests.gs != null:
+		var here := str(room_guests.kind) if str(room_guests.phase) != "idle" else ""
+		for k in RoomGuests.SHEET_KINDS:
+			if k != here and room_guests.gs.has_kind(k):
+				room_guests.gs.release(k)
+				n += 1
+	if room_visitor != null and room_visitor.gs != null and str(room_visitor.phase) == "idle" and room_visitor.gs.has_kind("bird"):
+		room_visitor.gs.release("bird")
+		n += 1
+	guest_sheets_released += n
 	return n
 
 func _notification(what: int) -> void:

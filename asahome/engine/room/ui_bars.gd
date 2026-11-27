@@ -66,11 +66,27 @@ static func _note(base: String, need: float, k: int) -> void:
 			return
 	picks.append([base, need, k])
 
+static var _used := {}        # round M tech P3 3: path -> the frame it was last drawn
 static func tex_k(dir: String, base: String, k: int) -> Texture2D:
 	var p := _path(dir, base, k)
 	if not _tex.has(p):
 		_tex[p] = RoomXmasArt._tex_at(p, "props") if k > 0 else null
+	_used[p] = Engine.get_process_frames()
 	return _tex[p]
+
+## Round M tech P3 3 (LOW_MEMORY): drops the 9-slice textures not drawn in the last [frames]
+## frames (a hidden card's frame); they load again on their next draw. Returns how many went.
+static func release_unused(frames := 3) -> int:
+	var now := Engine.get_process_frames()
+	var n := 0
+	for p in _tex.keys():
+		if now - int(_used.get(p, -1000000)) > frames:
+			if _tex[p] != null:
+				TextureLedger.forget(str(p))
+				n += 1
+			_tex.erase(p)
+			_used.erase(p)
+	return n
 
 ## The texture for a piece of [base] drawn [canvas_px] wide from a [unit_px] 1x texture on [ci].
 static func tex_for(dir: String, base: String, canvas_px: float, unit_px: float, ci: CanvasItem) -> Texture2D:
