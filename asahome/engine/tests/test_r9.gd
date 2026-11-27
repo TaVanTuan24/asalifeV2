@@ -141,13 +141,8 @@ func _guest_bar(t, main) -> void:
 	t.check(all_ok, "UX2: every chip shows its whole label (%s)" % str(names))
 	var sb = (rf.guest_bar.get_node("Acts/Sit") as Button).get_theme_stylebox("normal")
 	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).corner_radius_top_left >= int(ScreenLayout.touch(48) * 0.5) - 1, "UX2: pill chips")
-	t.check(rf.bar_tail_shown(), "UX2: a small tail points at the guest (bar %s top %s below %s view %s)" % [str(rf.guest_bar.get_global_rect()), str(g.top_point()), str(rf.guest_bar_below), str(rf._view())])
-	if not rf.bar_tail_shown():
-		print("DBG side=", rf.guest_bar_side, " gr=", g.screen_rect(), " occ=", main.room_hud.occupied_rects(), " tier=", main.room_hud.tier_rect(), " toast=", main.room_hud.toast_rect())
-		return
-	var tip: Vector2 = rf.bar_tail_pts[2]
-	var gr: Rect2 = g.screen_rect()
-	t.check(tip.distance_to(g.top_point()) < ScreenLayout.dp(64) or gr.grow(ScreenLayout.dp(16)).has_point(tip), "UX2: the tail ends by the guest")
+	# review round J U3 replaced the anchored bar + tail: one fixed bottom-left spot, no tail
+	t.check(not rf.bar_tail_shown() and rf.guest_bar_side == "dock", "round J U3: the bar is docked (no tail)")
 	g.leave() if g.has_method("leave") else null
 	g.phase = "idle"
 	rf._tick_guest_bar()
@@ -270,7 +265,7 @@ func _album(t, main) -> void:
 	t.check(ga != null and ga.get_child_count() == 6, "G3: the album has all 6 species (%d)" % (ga.get_child_count() if ga != null else -1))
 	if ga != null:
 		var cat: Node = ga.get_node("Species_cat")
-		var mom: GridContainer = cat.get_node("Moments")
+		var mom: GridContainer = cat.find_child("Moments", true, false)   # round J U2: inside a CenterContainer
 		t.check(mom.columns == 2, "UX5: two thumbnails per row")
 		var filled := 0
 		var locked := 0

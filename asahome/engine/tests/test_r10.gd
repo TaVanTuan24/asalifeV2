@@ -20,6 +20,7 @@ func run(t) -> void:
 	await _frog(t, main)
 	await _moment_photo(t, main)
 	await _world_play(t, main)
+	await _bar_album(t, main)
 	await _life_cap(t, main)
 	_deferred_and_drain(t)
 	await _rain_mirror(t, main)
@@ -207,7 +208,7 @@ func _frog(t, main) -> void:
 func _moment_photo(t, main) -> void:
 	var rj: RoomRoundJ = main.room_round_j
 	var n0: int = rj.moment_photos.size()
-	t.check(rj.auto_photo("cat", 1).ends_with("moment_cat_1.png") and rj.moment_photos.size() == n0 + 1, "album: an unlocked moment takes its own photo")
+	t.check(rj.auto_photo("cat", 1).ends_with("moment_cat_0.png") and rj.moment_photos.size() == n0 + 1, "album: an unlocked moment takes its own photo")
 	t.check(rj.auto_photo("", 1) == "" and rj.auto_photo("cat", 0) == "", "album: no photo without a guest or a step")
 	if main.has_method("guest_close_up"):
 		main.guest_close_up(false)
@@ -320,6 +321,105 @@ func _world_play(t, main) -> void:
 	p0.free()
 	if main.room_guests != null:
 		main.room_guests.leave()
+
+# ---------------------------------------------------------------- U2 / U3 / G4 / U5 / minors
+func _treats6(fed_cat := false) -> Array:
+	var out: Array = []
+	for k in ["cat", "rabbit", "bird", "puppy", "hamster", "squirrel"]:
+		var e := {"kind": k, "name": "" if k == "puppy" else k.capitalize(), "visits": 11 if k == "cat" else 0, "playGreats": 0, "momentAt": [3, 10, 25],
+			"momentList": [{"step": 1, "at": 3, "got": k == "cat", "date": "2026-11-20", "line": "a"}, {"step": 2, "at": 10, "got": k == "cat", "line": "b"}, {"step": 3, "at": 25, "got": false, "line": "c"}],
+			"souvenirs": [], "options": [{"id": "fish", "name": "cá khô", "nameEn": "dried fish"}, {"id": "carrot", "name": "cà rốt", "nameEn": "carrot"}],
+			"sniff": 1, "fedToday": fed_cat and k == "cat", "playLevel": 0}
+		if k == "puppy":
+			e.erase("name")
+		out.append(e)
+	return out
+
+func _bar_album(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	main.home_life.life["treats"] = _treats6()
+	main.home_life.life["stamps"] = [{"week": "2026-W48", "name": "Tem Trang sách nhỏ", "nameEn": "Little page stamp", "piece": "armchair_peach"}]
+	main.home_life.life["skills"] = {"teaPerfect": 6, "dishes": ["trung_cuon"]}
+	_stay(main, "cat")
+	main.asa_controller().speech.clear()
+	rf._bar_kind = ""
+	rf._tick_guest_bar()
+	await t.process_frame
+	rf._tick_guest_bar()
+	t.check(rf.guest_bar_up(), "U3: the bar shows")
+	var br: Rect2 = rf.guest_bar.get_global_rect()
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	t.check(rf.guest_bar_side == "dock" and not rf.bar_tail_shown(), "U3: docked, no tail")
+	t.check(br.position.x >= ScreenLayout.dp(20) and br.end.y <= vs.y - ScreenLayout.dp(20), "U3: never at the screen edge (%s)" % br)
+	if rf.bar_spot == "bottom_left":
+		t.check(br.get_center().x < vs.x * 0.5 and br.get_center().y > vs.y * 0.5, "U3: the fixed bottom-left spot")
+	t.check(not br.intersects(g.screen_rect()), "U3: clear of the guest")
+	var fr: Array = main.focus_rects()
+	t.check(fr.is_empty() or rf.bar_spot == "free" or not br.intersects(fr[0]), "U3: clear of Asa")
+	var b0: Rect2 = br
+	for i in 5:
+		await t.process_frame
+		rf._tick_guest_bar()
+	t.check(rf.guest_bar.get_global_rect().position.is_equal_approx(b0.position), "U3: one fixed spot (no moving)")
+	var names: Array = []
+	for b in rf.guest_bar.get_node("Treats").get_children():
+		names.append((b as Button).text)
+	t.check(names.size() == 2 and names[0] == "Cá khô" and names[1] == "Cà rốt", "U3: chip labels in sentence case (%s)" % [names])
+	# G4: the guest sniffs toward the favourite's floor prop
+	t.check(rf.option_props.size() == 2 and rf.sniff_target == 1 and g.leans > 0, "G4: the offered treats lie on the floor and the guest sniffs toward one (%d)" % rf.sniff_target)
+	var lp: Vector2 = g.lean_to
+	t.check(lp.is_equal_approx((rf.option_props[1] as Node2D).position), "G4: toward the favourite's prop")
+	var riddle_ok := true
+	for c in rf.clues_said:
+		if str(c[1]).contains("cà rốt") or str(c[1]).contains("Cà rốt"):
+			riddle_ok = false
+	t.check(riddle_ok, "G4: the riddle never names the answer")
+	# fed today
+	main.home_life.life["treats"] = _treats6(true)
+	rf._tick_guest_bar()
+	var fed: Label = rf.guest_bar.get_node_or_null("Fed")
+	t.check(fed != null and fed.visible and fed.text == "Đã cho ăn hôm nay" and not rf.guest_bar.get_node("Treats").visible, "U3: 'Đã cho ăn hôm nay' instead of the treats")
+	# the floor treat beside the guest, not under it
+	rf._show_treat("cat", "fish")
+	var tn: Node2D = rf.treat_node
+	var grl: Rect2 = g.guest_rect_at(g.pos)
+	t.check(tn != null and not grl.has_point(tn.position), "U3: the fish is beside the guest's feet, not under it (%s vs %s)" % [tn.position, grl])
+	g.phase = "idle"
+	rf._tick_guest_bar()
+	# U2: the album
+	var comp = main.room_companion
+	comp.open_card("album")
+	await t.process_frame
+	await t.process_frame
+	var pup: Node = comp.body.find_child("Species_puppy", true, false)
+	var nl: Label = pup.get_node("Name") if pup != null else null
+	t.check(nl != null and nl.text.begins_with("Cún con"), "U2: a species without a name reads its word, not the kind (%s)" % (nl.text if nl != null else "-"))
+	var cat: Node = comp.body.find_child("Species_cat", true, false)
+	var mom: GridContainer = cat.find_child("Moments", true, false)
+	t.check(mom.get_parent() is CenterContainer, "U2: the grid is centred")
+	var d0: Label = mom.get_child(0).find_child("Date", true, false)
+	var d1: Label = mom.get_child(1).find_child("Date", true, false)
+	t.check(d0 != null and d0.text == "20/11", "U2: the moment shows its real date (%s)" % (d0.text if d0 != null else "-"))
+	t.check(d1 != null and d1.text == "", "U2: no date known -> nothing, never 'x'")
+	t.check(mom.get_child(0).find_child("SoftIcon", true, false) != null, "U2: a soft icon, not the heavy-outlined heart")
+	var src := FileAccess.get_file_as_string("res://room/room_companion.gd")
+	t.check(not src.contains('"date": "" if not got else "x"') and not src.contains('"x" if bool(sv.get'), "U2: no hard-coded 'x' dates")
+	var st: Node = comp.body.find_child("Stamps", true, false)
+	t.check(st != null and st.get_child_count() == 1 and comp.body.find_child("Skills", true, false) != null, "G2 / G3: the stamps page (real names) and the skill counters")
+	comp.close()
+	await t.process_frame
+	# U5: a minigame clears Asa's stale bubble
+	var ctl = main.asa_controller()
+	ctl.speech.say("Cún con chạy vòng vòng kìa!", ctl.asa)
+	var r2 = main.room_r2
+	if r2.begin_micro("tea"):
+		t.check(not ctl.speech.is_showing(), "U5: the tea minigame starts with a clean bubble")
+		r2.cancel_micro()
+	# minors
+	var shop: Array = DemoScene.shop()
+	t.check(str(shop[0]["name"]) == "Chậu cây nhỏ", "minor: 'Cây nhỏ A' is 'Chậu cây nhỏ'")
+	t.check(str(RoomRoundH.T_VI["recap_care"]).contains("%d\u00a0"), "minor: recap numbers keep their nouns (no-break space)")
 
 # ---------------------------------------------------------------- T2 / T4
 func _life_cap(t, main) -> void:

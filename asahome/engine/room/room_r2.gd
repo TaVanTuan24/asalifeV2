@@ -504,6 +504,10 @@ func begin_micro(kind: String, proposed := false) -> bool:
 	micro_waiting = true
 	micro_proposed = proposed
 	_hug_wait = 0.0
+	# review round J U5: a stale line (e.g. about the puppy) never hangs over the minigame
+	var c0 = _ctl()
+	if c0 != null and c0.speech != null:
+		c0.speech.clear()
 	start_care(kind, {})
 	micro_waiting = true
 	return true

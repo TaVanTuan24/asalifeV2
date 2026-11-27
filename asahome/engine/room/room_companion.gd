@@ -966,6 +966,12 @@ func _treats() -> Array:
 
 const ALBUM_COLS := 2
 const THUMB_DP := 96.0
+## Review round J U2: the species word for the album header when Kotlin has no name for it.
+const GUEST_WORD := {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim", "puppy": "Cún con", "hamster": "Bé hamster", "squirrel": "Bé sóc"}
+const GUEST_WORD_EN := {"cat": "Kitty", "rabbit": "Bunny", "bird": "Birdie", "puppy": "Puppy", "hamster": "Hamster", "squirrel": "Squirrel"}
+
+static func guest_word(kind: String, en := false) -> String:
+	return str((GUEST_WORD_EN if en else GUEST_WORD).get(kind, kind.capitalize()))
 var album_counted := [0, 0]   # tests
 
 ## Round I GAME 3: one page row per species (all of Kotlin's ALBUM_KINDS): name + visits, the three
@@ -993,27 +999,43 @@ func _render_species(t: Dictionary) -> bool:
 		var seen := int(e.get("visits", 0)) + int(e.get("playGreats", 0))
 		var nl := _label(15)
 		nl.name = "Name"
-		nl.text = "%s · %s" % [str(e.get("nameEn" if english else "name", kind)), ("%d visits" if english else "đã ghé %d lần") % int(e.get("visits", 0))]
+		var nm := str(e.get("nameEn" if english else "name", ""))
+		if nm == "" or nm == kind:
+			nm = guest_word(kind, english)   # review round J U2: never the raw kind
+		nl.text = "%s · %s" % [nm, ("%d visits" if english else "đã ghé %d lần") % int(e.get("visits", 0))]
 		nl.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 		sp.add_child(nl)
+		# review round J U2: the grid is centred in the card
+		var cc := CenterContainer.new()
+		cc.name = "MomentsCenter"
+		sp.add_child(cc)
 		var grid := GridContainer.new()
 		grid.name = "Moments"
 		grid.columns = ALBUM_COLS
 		grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
 		grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
-		sp.add_child(grid)
+		cc.add_child(grid)
+		# review round J G1: Kotlin's momentList decides (one rule) and carries the real date
+		var ml: Array = e.get("momentList", []) if e.get("momentList") is Array else []
 		var ats: Array = e.get("momentAt", [3, 10, 25])
 		for i in ats.size():
 			var at := int(ats[i])
 			var got := seen >= at
-			grid.add_child(_album_tile({"id": "moment_%s_%d" % [kind, i], "icon": "heart", "date": "" if not got else "x",
+			var date := ""
+			var line := ""
+			if i < ml.size() and typeof(ml[i]) == TYPE_DICTIONARY:
+				got = bool(ml[i].get("got", got))
+				date = str(ml[i].get("date", ""))
+				line = str(ml[i].get("line", ""))
+			grid.add_child(_album_tile({"id": "moment_%s_%d" % [kind, i], "icon": "heart", "got": got, "date": date, "line": line,
 				"title": ("Moment %d" if english else "Khoảnh khắc %d") % (i + 1), "titleEn": "Moment %d" % (i + 1),
 				"hint": "%d lần ghé" % at, "hintEn": "%d visits" % at, "silhouette": kind}, t))
 		for sv in e.get("souvenirs", []):
 			if typeof(sv) != TYPE_DICTIONARY:
 				continue
-			grid.add_child(_album_tile({"id": str(sv.get("id", "")), "icon": "gift", "date": "x" if bool(sv.get("got", false)) else "",
+			grid.add_child(_album_tile({"id": str(sv.get("id", "")), "icon": "gift", "got": bool(sv.get("got", false)), "date": str(sv.get("date", "")),
 				"title": str(sv.get("name", "")), "titleEn": str(sv.get("nameEn", "")), "hint": "quà lưu niệm", "hintEn": "souvenir"}, t))
+	_render_stamps(t)
 	return true
 
 func _render_guests(t: Dictionary) -> void:
@@ -1057,8 +1079,45 @@ func _render_week_hints(t: Dictionary) -> void:
 	hint.add_theme_color_override("font_color", MUTED)
 	body.add_child(hint)
 
+## Review round J G2 / G3: the weekly stamps as an album page (real names) and the skill counters.
+func _render_stamps(t: Dictionary) -> void:
+	var life: Dictionary = main.home_life.life if main != null and main.get("home_life") != null and main.home_life != null else {}
+	var stamps: Array = life.get("stamps", []) if life.get("stamps") is Array else []
+	var sk: Dictionary = life.get("skills", {}) if typeof(life.get("skills", {})) == TYPE_DICTIONARY else {}
+	if stamps.is_empty() and sk.is_empty():
+		return
+	var h := _label(16)
+	h.name = "StampsTitle"
+	h.text = "Stamps & skills" if english else "Tem tuần & tay nghề"
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_theme_color_override("font_color", Color(0.5, 0.4, 0.3))
+	body.add_child(h)
+	if not stamps.is_empty():
+		var cc := CenterContainer.new()
+		body.add_child(cc)
+		var g := GridContainer.new()
+		g.name = "Stamps"
+		g.columns = ALBUM_COLS
+		g.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
+		g.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
+		cc.add_child(g)
+		for s in stamps:
+			if typeof(s) != TYPE_DICTIONARY:
+				continue
+			g.add_child(_album_tile({"id": "stamp_" + str(s.get("week", "")), "icon": "star", "got": true, "date": "",
+				"title": str(s.get("name", "")), "titleEn": str(s.get("nameEn", s.get("name", ""))), "hint": str(s.get("week", "")), "hintEn": str(s.get("week", ""))}, t))
+	if not sk.is_empty():
+		var l := _label(14)
+		l.name = "Skills"
+		var tea := int(sk.get("teaPerfect", 0))
+		var dishes: Array = sk.get("dishes", []) if sk.get("dishes") is Array else []
+		l.text = ("Perfect teas: %d · dishes learned: %d" if english else "Trà hoàn hảo: %d ấm · món đã học: %d") % [tea, dishes.size()]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", MUTED)
+		body.add_child(l)
+
 func _album_tile(a: Dictionary, t: Dictionary) -> Control:
-	var done := str(a.get("date", "")) != ""
+	var done := bool(a.get("got", str(a.get("date", "")) != ""))
 	var tile := PanelContainer.new()
 	tile.name = "Slot_" + str(a.get("id", ""))
 	var sb := StyleBoxFlat.new()
@@ -1081,12 +1140,19 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		col.add_child(tex)
+	elif done:
+		# review round J U2: a soft painted-style icon (no heavy outline) for an earned tile
+		var si := SoftIcon.new()
+		si.name = "SoftIcon"
+		si.kind = str(a.get("icon", "heart"))
+		si.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		col.add_child(si)
 	else:
-		var ic := HudIcon.make(str(a.get("icon", "heart")) if done else "lock", ScreenLayout.dp(40))
+		var ic := HudIcon.make("lock", ScreenLayout.dp(40))
 		ic.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
-		if not done and str(a.get("silhouette", "")) != "":
+		if str(a.get("silhouette", "")) != "":
 			ic.name = "Silhouette"
-		ic.dim = not done
+		ic.dim = true
 		col.add_child(ic)
 	var l := _label(14)
 	l.text = str(a.get("titleEn" if english else "title", "")) if done else "???"
@@ -1098,7 +1164,9 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	l.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
 	col.add_child(l)
 	var s := _label(14)
+	# review round J U2: the real date, or nothing (never a placeholder)
 	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))
+	s.name = "Date" if done else "Hint"
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	s.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
@@ -1126,7 +1194,7 @@ func release_images() -> int:
 func _short_date(d: String) -> String:
 	var parts := d.split("-")
 	if parts.size() != 3:
-		return d
+		return ""
 	return ("%d/%d" % [int(parts[1]), int(parts[2])]) if english else ("%d/%d" % [int(parts[2]), int(parts[1])])
 
 func _render_sets(t: Dictionary) -> void:
@@ -2206,3 +2274,33 @@ func _render_collect() -> void:
 				if _home_life() != null:
 					_home_life().open_memory(str(m.get("month", ""))))
 			box.add_child(ob)
+
+## Review round J U2: a soft album icon: a pastel disc with a filled heart / gift / star, no outline.
+class SoftIcon extends Control:
+	var kind := "heart"
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.34
+		draw_circle(c, r, Color(1.0, 0.9, 0.92, 0.9))
+		draw_circle(c + Vector2(-r * 0.25, -r * 0.3), r * 0.55, Color(1, 1, 1, 0.35))
+		var col := Color(0.93, 0.55, 0.64)
+		var s := r * 0.5
+		match kind:
+			"gift":
+				col = Color(0.62, 0.74, 0.9)
+				draw_rect(Rect2(c + Vector2(-s, -s * 0.5), Vector2(s * 2, s * 1.4)), col)
+				draw_rect(Rect2(c + Vector2(-s * 1.1, -s * 0.85), Vector2(s * 2.2, s * 0.45)), col.lightened(0.15))
+				draw_rect(Rect2(c + Vector2(-s * 0.15, -s * 0.85), Vector2(s * 0.3, s * 1.75)), Color(0.96, 0.75, 0.5))
+			"star":
+				col = Color(0.96, 0.78, 0.42)
+				var pts := PackedVector2Array()
+				for i in 10:
+					var rr := s * (1.15 if i % 2 == 0 else 0.5)
+					var ang := -PI / 2.0 + i * PI / 5.0
+					pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
+				draw_colored_polygon(pts, col)
+			_:
+				draw_circle(c + Vector2(-s * 0.48, -s * 0.2), s * 0.56, col)
+				draw_circle(c + Vector2(s * 0.48, -s * 0.2), s * 0.56, col)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 1.02, -s * 0.05), c + Vector2(s * 1.02, -s * 0.05), c + Vector2(0, s * 0.95)]), col)
+				draw_circle(c + Vector2(-s * 0.62, -s * 0.38), s * 0.16, Color(1, 1, 1, 0.55))

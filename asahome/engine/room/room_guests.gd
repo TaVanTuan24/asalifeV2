@@ -557,6 +557,9 @@ func leave() -> void:
 		_t = WALK_TIME   # review r4: gone at once, no walk out
 
 func _process(delta: float) -> void:
+	if lean_t > 0.0:
+		lean_t = maxf(0.0, lean_t - delta)
+		queue_redraw()
 	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty()) and gs.poll() > 0:
 		queue_redraw()
 	step(delta)
@@ -741,6 +744,25 @@ func save_seen() -> void:
 
 # ---------------------------------------------------------------- drawing
 
+## Review round J G4: a short lean + sniff toward a floor point (room-local), [secs] long.
+var lean_to := Vector2.ZERO
+var lean_t := 0.0
+var lean_len := 1.0
+var leans := 0
+func lean_toward(at: Vector2, secs := 1.2) -> void:
+	lean_to = at
+	lean_t = secs
+	lean_len = secs
+	leans += 1
+	queue_redraw()
+
+func lean_offset() -> Vector2:
+	if lean_t <= 0.0 or reduced_motion:
+		return Vector2.ZERO
+	var u := 1.0 - lean_t / maxf(0.01, lean_len)
+	var d := (lean_to - pos)
+	return d.normalized() * minf(10.0, d.length() * 0.4) * sin(PI * u) + Vector2(0, -1.5 * absf(sin(u * TAU * 3.0)))
+
 func _draw() -> void:
 	if phase == "idle" or kind == "":
 		return
@@ -749,6 +771,8 @@ func _draw() -> void:
 	if playing and play_prop != null and is_instance_valid(play_prop):
 		play_off = play_prop.offset()
 		pos = home + play_off
+	elif lean_t > 0.0:
+		pos = home + lean_offset()
 	_draw_at()
 	pos = home
 

@@ -266,65 +266,77 @@ func _tick_guest_bar() -> void:
 	(guest_bar.get_node("Acts/Play") as Button).disabled = _guest_done.has("play")
 	guest_bar.reset_size()
 	var sz := guest_bar.get_combined_minimum_size()
-	var m := ScreenLayout.dp(12)
-	# above the real sprite height; flipped below the guest when there is no room above
-	var top: Vector2 = main.room_guests.top_point()
-	var at := Vector2(top.x - sz.x * 0.5, top.y - m - sz.y)
-	guest_bar_below = at.y < m + _hud_top()
-	if guest_bar_below:
-		var bottom := gr.end.y if gr.has_area() else top.y + ScreenLayout.dp(60)
-		at.y = bottom + m
-	at.x = clampf(at.x, m, vs.x - sz.x - m)
-	at.y = clampf(at.y, m, vs.y - sz.y - ScreenLayout.dp(96))
-	# round H UX 1: never on the HUD's own panels (toast, tier slot, chips)
-	# round I UX 2: anchored BESIDE the guest: above, below, left or right of it, the first that
-	# is clear; only then wherever place_panel finds room (and no tail).
-	if main.room_hud != null and main.room_hud.has_method("place_panel"):
-		var hud = main.room_hud
-		var occ: Array = []
-		var own := guest_bar.get_global_rect()
-		for r in hud.occupied_rects():   # not the bar itself (it is a pin for the bubble)
-			if not (r as Rect2).is_equal_approx(own):
-				occ.append(r)
-		for r in [hud.tier_rect(), hud.toast_rect()]:
-			if (r as Rect2).has_area():
-				occ.append(r)
-		var g2: Rect2 = gr if gr.has_area() else Rect2(top - Vector2(30, 0), Vector2(60, 60))
-		var gap := ScreenLayout.dp(14)
-		var inset := ScreenLayout.dp(44)   # the bar may slide so its end still sits over the guest
-		var below_y := g2.end.y + gap
-		var cands: Array = [at, Vector2(top.x - sz.x + inset, at.y), Vector2(top.x - inset, at.y),
-			Vector2(g2.get_center().x - sz.x * 0.5, below_y), Vector2(top.x - sz.x + inset, below_y), Vector2(top.x - inset, below_y),
-			Vector2(g2.end.x + gap, g2.get_center().y - sz.y * 0.5),
-			Vector2(g2.position.x - gap - sz.x, g2.get_center().y - sz.y * 0.5)]
-		var sides := ["above", "above", "above", "below", "below", "below", "right", "left"]
-		if guest_bar_below:
-			for i in 3:
-				sides[i] = "below"
-		var lo := Vector2(m, maxf(m, _hud_top() + m))
-		var hi := (vs - sz - Vector2(m, m)).max(lo)
-		var picked := false
-		for i in cands.size():
-			var c: Vector2 = (cands[i] as Vector2).clamp(lo, hi)
-			var rr := Rect2(c, sz).grow(ScreenLayout.dp(6))
-			var clear := not rr.intersects(g2)
-			for o in occ:
-				if clear and (o as Rect2).has_area() and rr.intersects(o as Rect2):
-					clear = false
-			if clear:
-				at = c
-				guest_bar_side = sides[i]
-				guest_bar_below = guest_bar_side == "below"
-				picked = true
-				break
-		if not picked:
-			guest_bar_side = "free"
-			at = hud.place_panel(at, sz, vs)
+	# review round J U3: ONE fixed spot, bottom-left (inset from the edge, above the dock), clear of
+	# Asa and the guest; if one of them stands there, the left-middle spot; then wherever is free.
+	var at := fixed_bar_pos(sz, vs, gr)
 	guest_bar.position = at
-	_sync_bar_tail(Rect2(at, sz), top, gr)
+	guest_bar_side = "dock"
+	guest_bar_below = false
+	if bar_tail != null:
+		bar_tail.visible = false
+	_sync_fed(kind)
 	if _clue_pending:
 		_clue_pending = false
 		give_clue(kind)
+
+const BAR_INSET_DP := 24.0
+var bar_spot := ""                   # tests: "bottom_left" / "left_mid" / "free"
+func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
+	var inset := ScreenLayout.dp(BAR_INSET_DP)
+	var bottom := vs.y - inset
+	var occ: Array = []
+	if main.room_hud != null:
+		var own := guest_bar.get_global_rect() if guest_bar != null else Rect2()
+		for r in main.room_hud.occupied_rects():
+			if not (r as Rect2).is_equal_approx(own):
+				occ.append(r)
+	var block: Array = []
+	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
+	if not fr.is_empty():
+		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
+	if gr.has_area():
+		block.append(gr.grow(ScreenLayout.dp(6)))
+	# above whatever HUD panel sits in the bottom-left column (the dock)
+	var x := inset
+	for o in occ:
+		var orr := o as Rect2
+		if orr.has_area() and orr.position.x < x + sz.x and orr.end.x > x and orr.end.y > vs.y * 0.6:
+			bottom = minf(bottom, orr.position.y - ScreenLayout.dp(10))
+	var cands := {"bottom_left": Vector2(x, bottom - sz.y), "left_mid": Vector2(x, floor((vs.y - sz.y) * 0.5))}
+	for k in ["bottom_left", "left_mid"]:
+		var c: Vector2 = cands[k]
+		var rr := Rect2(c, sz)
+		var ok := c.y >= _hud_top() + inset * 0.5
+		for b in block + occ:
+			if ok and (b as Rect2).has_area() and rr.intersects(b as Rect2):
+				ok = false
+		if ok:
+			bar_spot = k
+			return c.floor()
+	bar_spot = "free"
+	return (main.room_hud.place_panel(cands["bottom_left"], sz, vs) if main.room_hud != null else cands["bottom_left"]).floor()
+
+## Review round J U3: "đã cho ăn hôm nay" (Kotlin's treats[].fedToday or a treat this stay).
+const FED_VI := "Đã cho ăn hôm nay"
+const FED_EN := "Fed today"
+func fed_today(kind: String) -> bool:
+	return _guest_done.has("treat") or bool(treat_entry(kind).get("fedToday", false))
+
+func _sync_fed(kind: String) -> void:
+	var fed := fed_today(kind)
+	var tr := guest_bar.get_node("Treats")
+	tr.visible = not fed
+	var lab: Label = guest_bar.get_node_or_null("Fed")
+	if lab == null:
+		lab = Label.new()
+		lab.name = "Fed"
+		lab.text = FED_EN if english else FED_VI
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.add_theme_font_size_override("font_size", ScreenLayout.type(14))
+		lab.add_theme_color_override("font_color", UiKit.PLUM)
+		guest_bar.add_child(lab)
+		guest_bar.move_child(lab, 0)
+	lab.visible = fed
 
 ## Round I UX 2: a small tail from the bar to the guest it acts on (the bar is anchored beside
 ## the guest; no tail when a panel pushed it far away).
@@ -400,11 +412,33 @@ func give_clue(kind: String) -> bool:
 	ctl.speech.say(clue, ctl.asa)
 	return true
 
+var option_props: Array = []        # review round J G4: the offered treats on the floor
+var sniff_target := -1               # tests: the option the guest leaned toward
 func _sniff() -> void:
 	var g = main.room_guests
 	if g == null or g.kind == "":
 		return
 	sniffs += 1
+	# review round J G4: the clue is observed: the offered treats lie on the floor in front of the
+	# guest and it sniffs toward one of them (Kotlin's treats[].sniff = the favourite's index)
+	for n in option_props:
+		if is_instance_valid(n):
+			n.queue_free()
+	option_props = []
+	var opts := treat_options(str(g.kind))
+	var half: float = g.guest_rect_at(g.pos).size.x * 0.5
+	for i in opts.size():
+		var pn := TreatProp.make(str(opts[i]), 20.0)
+		pn.name = "Option_" + str(opts[i])
+		var ox := (float(i) - (opts.size() - 1) * 0.5) * 34.0
+		pn.position = g.pos + Vector2(ox - half * 0.2, 22.0 + absf(ox) * 0.12)
+		g.add_child(pn)
+		option_props.append(pn)
+		if is_inside_tree():
+			UiKit.free_later(pn, 6.0)
+	sniff_target = int(treat_entry(str(g.kind)).get("sniff", -1))
+	if sniff_target >= 0 and sniff_target < option_props.size() and g.has_method("lean_toward"):
+		g.lean_toward((option_props[sniff_target] as Node2D).position, 1.4)
 	if main.room_juice != null and guest_bar != null:
 		var row := guest_bar.get_node_or_null("Treats")
 		if row != null and row.get_child_count() > 0:
@@ -449,10 +483,12 @@ func treat_options(kind: String) -> Array:
 	return out.slice(0, 3)
 
 func _treat_name(kind: String, id: String) -> String:
+	var n := id
 	for o in treat_entry(kind).get("options", []):
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("id", "")) == id:
-			return str(o.get("nameEn" if english else "name", id))
-	return id
+			n = str(o.get("nameEn" if english else "name", id))
+	# review round J U3: chip labels in sentence case like "Ngồi cạnh bé" / "Chơi cùng bé"
+	return n.substr(0, 1).to_upper() + n.substr(1)
 
 ## Round H GAME 4/5: two rows. Treats: the 2-3 options (an active choice; the album hints the
 ## week's favourite). Acts: "Ngồi cạnh bé" (bond + a talk) and "Chơi cùng bé" (the 3 s play).
@@ -525,6 +561,10 @@ func give_treat(id := "") -> bool:
 		id = treat_options(kind)[0]
 	_guest_done["treat"] = true
 	treats += 1
+	for n in option_props:   # review round J G4: the offered treats make way for the one given
+		if is_instance_valid(n):
+			n.queue_free()
+	option_props = []
 	treat_given = id
 	g._stay += 15.0   # a treat makes it stay a little longer
 	if main.room_juice != null:
@@ -555,7 +595,9 @@ func _show_treat(kind: String, id := "") -> void:
 	treats_shown.append(icon)
 	treat_node = TreatProp.make(icon, 22.0)   # round H UX 5: a soft drawn prop, not a HUD glyph
 	treat_node.name = "Treat_" + icon
-	treat_node.position = g.pos + Vector2(-38 * g._face, -2)
+	# review round J U3: in front of the guest's feet and to its side, never under it (0.7 scale art)
+	var half: float = g.guest_rect_at(g.pos).size.x * 0.5 if g.has_method("guest_rect_at") else 30.0
+	treat_node.position = g.pos + Vector2(-(half + 14.0) * g._face, 10.0)
 	g.add_child(treat_node)
 	if is_inside_tree():
 		var n := treat_node

@@ -355,9 +355,10 @@ func auto_photo(kind: String, step: int) -> String:
 		return ""
 	if main.has_method("guest_close_up"):
 		main.guest_close_up(true)
-	var pm = main.get("photo_mode")
-	var dir: String = pm.photo_dir if pm != null else "user://photos/"
-	var path := dir + "moment_%s_%d.png" % [kind, step]
+	# review round J U2: saved where the album looks for its moment tile (moment_<kind>_<index>)
+	var comp = main.get("room_companion")
+	var id := "moment_%s_%d" % [kind, step - 1]
+	var path: String = comp.photo_path(id) if comp != null else "user://album/%s.png" % id
 	moment_photos.append(path)
 	if DisplayServer.get_name() == "headless" or get_viewport() == null:
 		return path

@@ -27,7 +27,7 @@ static func catalog() -> Array:
 ## In-room shop rows (same shape as Kotlin `scene.load.shop`).
 static func shop(coins := 1250) -> Array:
 	return [
-		{"furnitureId": "plant_small_a", "name": "Cây nhỏ A", "category": "PLANT", "price": 30, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 30},
+		{"furnitureId": "plant_small_a", "name": "Chậu cây nhỏ", "category": "PLANT", "price": 30, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 30},
 		{"furnitureId": "rug_doormat", "name": "Thảm chùi chân", "category": "RUG", "price": 30, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 30},
 		{"furnitureId": "lamp_round_table", "name": "Đèn bàn tròn", "category": "LIGHT", "price": 50, "owned": 0, "stored": 0, "unlocked": true, "canBuy": coins >= 50},
 		{"furnitureId": "bed_single_pink", "name": "Giường đơn hồng", "category": "BED", "price": 300, "owned": 1, "stored": 0, "unlocked": true, "canBuy": coins >= 300},

@@ -5,13 +5,14 @@
 class_name RoomRoundH
 extends CanvasLayer
 
-const T_VI := {"recap_title": "Tuần của mình", "recap_guests": "%d bạn nhỏ ghé chơi", "recap_care": "%d lần chăm sóc",
-	"recap_chapters": "%d chương truyện", "recap_fav": "%d lần đúng món khoái khẩu", "recap_ks": "Kỷ niệm mới: %s", "recap_ok": "Cảm ơn bạn", "recap_more": "và %d món nữa",
+## Review round J minor: numbers and their nouns are joined by a no-break space.
+const T_VI := {"recap_title": "Tuần của mình", "recap_guests": "%d bạn nhỏ ghé chơi", "recap_care": "%d lần chăm sóc",
+	"recap_chapters": "%d chương truyện", "recap_fav": "%d lần đúng món khoái khẩu", "recap_ks": "Kỷ niệm mới: %s", "recap_ok": "Cảm ơn bạn", "recap_more": "và %d món nữa",
 	"recap_next": "Tuần sau: %s", "recap_story": "đọc tiếp %s", "recap_stamp": "Tem tuần: %s",
-	"weekly": "Mục tiêu tuần: %s (%d/%d, +%d xu)", "goal_title": "Tuần này mình cùng làm gì nhé?",
+	"weekly": "Mục tiêu tuần: %s (%d/%d, +%d xu)", "goal_title": "Tuần này mình cùng làm gì nhé?",
 	"goal_reward": "Hoàn thành: tem tuần + mảnh %d/%d bộ %s", "goal_done": "Xong mục tiêu tuần ✦", "fav_title": "Tuần này các bạn nhỏ thích"}
-const T_EN := {"recap_title": "Our week", "recap_guests": "%d little friends visited", "recap_care": "%d care moments",
-	"recap_chapters": "%d story chapters", "recap_fav": "%d favourite treats", "recap_ks": "New keepsakes: %s", "recap_ok": "Thank you", "recap_more": "and %d more",
+const T_EN := {"recap_title": "Our week", "recap_guests": "%d little friends visited", "recap_care": "%d care moments",
+	"recap_chapters": "%d story chapters", "recap_fav": "%d favourite treats", "recap_ks": "New keepsakes: %s", "recap_ok": "Thank you", "recap_more": "and %d more",
 	"recap_next": "Next week: %s", "recap_story": "reading %s", "recap_stamp": "Week stamp: %s",
 	"weekly": "Weekly goal: %s (%d/%d, +%d coins)", "goal_title": "What shall we do this week?",
 	"goal_reward": "Done: the week's stamp + piece %d/%d of the %s", "goal_done": "Weekly goal done ✦", "fav_title": "This week the little friends love"}

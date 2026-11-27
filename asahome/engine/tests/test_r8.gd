@@ -383,7 +383,7 @@ func _week(t, main) -> void:
 		if n is Label:
 			txt += (n as Label).text + "|"
 		st.append_array(n.get_children())
-	t.check(txt.contains("3 bạn nhỏ") and txt.contains("9 lần") and txt.contains("Ấm trà nhỏ") and txt.contains("đông vui"), "G6: guests, care, keepsakes and Asa's line")
+	t.check(txt.contains("3\u00a0bạn nhỏ") and txt.contains("9\u00a0lần") and txt.contains("Ấm trà nhỏ") and txt.contains("đông vui"), "G6: guests, care, keepsakes and Asa's line")
 	t.check(main.modal_up(), "G6: the card is modal (bubbles hide)")
 	(rh.recap_card.find_child("RecapOk", true, false) as Button).pressed.emit()
 	var ls: Array = _sent("LOCAL_SET").filter(func(p): return str(p.get("key", "")) == "recap_2026-W48")
