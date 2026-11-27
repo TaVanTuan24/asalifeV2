@@ -460,3 +460,52 @@ ETC2 / ASTC importer note (ready to apply after a device A/B): `project.godot` a
 - APK: built locally for verification only, not uploaded or delivered (t283u).
 
 Verification round 3: engine 1917/0 (new suite `test_r3` 68 checks), bridge 0 failures; Kotlin AsaHome shared 24 classes 155/0; `:asahome-godot` unit tests 12/0; `AsaHomeR2PlatformTest` + `AsaHomeR3PlatformTest` 8/0. PCK 12,057,140 B sha256 `827652e7…dfa6b`. Local debug APKs verified with apksigner (not uploaded). Previews `/workspace/asahome-int-preview/r3_*.png` (19 shots, 2400x1080, canvas_per_dp 1.65).
+
+## Review round 4 (t283u, 2026-11-27 10:08-10:13 UTC+7): reviewers scored 9639749 (UX 6.8)
+
+Code-only fixes on `feature/asahome`, no new art (the guest sheets in `/workspace/asa-iso` are not approved and are not in the repo; the code-drawn guests stay). Note: the brief named `9aa072a` as already pushed; that commit does not exist, so round 4 is built on `9639749`. Commits: `4b19ac0`, `5a0ed79` (UX), `06326502`, `f9797235` (game), `6b286d80`, `ef32b2d3` (tech), `4d4163ee` (preview follow-ups), plus this STATUS / PCK commit.
+
+### UX
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| V4-01 | Collisions: `occupied_rects` + `place_clear` for micro-moments, the care sheet and the checklist (centred in the free band); the care sheet sits above the chevron tab, so it stays right-aligned at cpd 1.83 | DONE | `test_r4`, `capture_r4.gd` overlap/overflow check = 0 at cpd 1.65 and 1.83 |
+| V4-02 | Empty notebook: mood check-in first, one-line empty message | DONE | `test_r4`, `r4_book_empty_mood_first.png` |
+| V4-03 | Contrast (MUTED, reward gold), type scale 20/17/14/12 sp, edit-mode fonts on the scale | DONE | `test_r4`, `test_w3` |
+| V4-04 | Notebook: "Vừa đọc xong" collapsible card, guest rows "Bé mèo · đã ghé 2/3 lần · lần 3 có quà" + progress bar, ghost back button, keepsake buttons with a popover (no id tooltip, kept inside the notebook) | DONE | `test_r3`/`test_r4`, `r4_book_*.png` |
+| V4-05 | Touch: chevron tab at touch_min, edit buttons touch(72), care sheet "Chăm sóc Asa" above the dock with a tail, close control, 24 dp icons; shot card with Lưu and Chia sẻ side by side | DONE | `test_r4`, `r4_care_sheet.png`, `r4_dock_chevron_tab.png`, `r4_shot_card.png`, `r4_edit_mode.png` |
+| V4-06 | "✓ Đã xong" on done rows, storage warning as a one-time toast, the edit tip pill moved off the fence and sized from its text | DONE | `test_r4`, `r4_checklist_done_label.png`, `r4_storage_toast.png`, `r4_edit_mode.png` |
+| V4-07 | Guest sheets ready: `guest_sheets.json` loader (144 px cells, `guest_<kind>_<anim>_<E|S>_<n>f_144`), code-drawn fallback when absent | DONE (no art added) | `test_r4` |
+
+### Game
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| G4-01 | Rain: Kotlin computes the FNV-1a weather and sends it; the cat comes indoors in rain, rabbit and bird stay away; reduced motion shows guests still; tasks and wishes filter on weather; the first cat ignores weather | DONE | `AsaHomeReviewR4GameTest`, `test_r4`, `r4_rain_cat_indoors.png` |
+| G4-02 | One lighting-hour rule for guests (rabbit DAWN/DAY) | DONE | `AsaHomeReviewR4GameTest` |
+| G4-03 | Care: teddy hold-to-hug with a heart meter, sit offers 3 topics, normal outcome = no-repeat line + hearts, proposals/cooldown checked before the moment, `care_wait` after an io / cooldown rejection | DONE | `test_r4`, `test_r2`, `r4_micro_teddy_hug.png`, `r4_micro_sit_topics.png` |
+| G4-04 | Guests: at most 2 counted visits per day, rug sets stay and nap spot, potted plant raises the bunny rate, ~5% special visits bring a souvenir, cat nap spot varies, new species from data (hidden until a sprite exists) | DONE | `AsaHomeReviewR4GameTest`, `AsaHomeReviewR2Test`, `test_r4` |
+| G4-05 | Return: tappable away traces mentioned in the greeting; each season unlocks real line pools; bond levels 5-7 at 55/95/140 with the claimed level as a floor (nothing earned is lowered) | DONE | `AsaHomeReviewR4GameTest`, `test_r4`, `r4_away_traces_greeting.png` |
+| G4-06 | Second-story xu and seasonal events | NOT TOUCHED (user decisions) | |
+
+### Technical
+
+| ID | Item | State | Evidence |
+|---|---|---|---|
+| T4-01 | Handshake: `engine.ready` resent from 3 s with x1.5 backoff (max 8 s), error card "Chưa kết nối được với ứng dụng." + "Thử lại" after 20 s; host retries a failing `engine.ready` once, then replies `engine.error`; `request.resync` returns `host.hello` when the engine has none | DONE | `test_r4`, `AsaHomeReviewR4TechTest`, `r4_handshake_error_card.png` |
+| T4-02 | Op ids + `applyOnce` for LIFE_EVENT, SHELF_SET, MEMORY_OPEN, photo-index LOCAL_SET, INVITES_SET | DONE | `AsaHomeReviewR4TechTest` (host kill: new feature over the same files, resends replayed and applied once), `test_r4` |
+| T4-03 | Poison messages: only `DeadObjectException` = disconnect; any other `RemoteException` drops the head, counts it, asks for a resync; engine drops sends over 200 K chars; `HostSend.MAX_ENVELOPE_BYTES` = 200 000 chars | DONE | `EngineHostLinkTest` (+2), `test_r4` |
+| T4-04 | Always-on LRU cap of 12 strips; `texMemMb` / `strips` / `stripDrops` in `event.perf` | DONE | `test_r4` |
+| T4-05 | VRAM compression (mode 2) experiment | KEPT LOSSLESS | see below |
+| T4-06 | Background jobs: invites as a one-time job at the next allowed window (`AsaHomeInvites.nextAttemptMs`; the old 3 h period is cancelled), count saved with `commit()`; POST_NOTIFICATIONS (13+) and WRITE_EXTERNAL_STORAGE (8-9) asked by the engine activity before the message goes to the host (the engine no longer prompts by itself); widget midnight on the app time source, re-aimed on TIME_SET / TIMEZONE_CHANGED, redrawn on unlock (runtime receiver) and app open; photo index trimmed to the files on disk (`photos_keep`, month counters kept); PNG encode on the WorkerThreadPool | DONE | `AsaHomeR4PlatformTest` (4), `EnginePermissionsTest`, `AsaHomeReviewR4TechTest`, `test_r4` |
+
+VRAM experiment (scratch copy `/workspace/vram-exp`, all 159 `assets/*.import` set to `compress/mode=2`): PCK 34,361,920 B raw vs 12,085,956 B lossless; deflated inside the APK about 6.39 MB vs 11.44 MB, so roughly 5 MB smaller APK. Side-by-side previews show visible block artifacts (teal halos on the table edge, washed-out Asa colours): `r4_vram_compare_asa_lossless_vs_vram.png`, `r4_vram_compare_sofa_lossless_vs_vram.png`, `r4_vram_home_companion.png`. Kept lossless; texture memory is bounded by the 12-strip LRU instead.
+
+### Not done / needs the user (round 4)
+
+- Guest art (`guest_sheets_p8_v3.json`, cat v2 + rabbit in `/workspace/asa-iso`): not approved, not copied; code-drawn fallback stays.
+- Second-story xu and seasonal events: user decisions, untouched.
+- Device check on the POCO F5 (permission prompts, widget at midnight, `dumpsys meminfo`): not possible from the box.
+- APK: built locally (arm64) and verified with apksigner only, not uploaded or delivered (t283u).
+
+Verification round 4: engine 2001/0 (`test_r4` 83 checks), bridge 0 failures; Kotlin AsaHome shared 26 classes 167/0; `:asahome-godot` unit tests 15/0; `AsaHomeR2/R3/R4PlatformTest` 12/0. PCK 12,085,956 B sha256 `65c24ecf…466d`. Previews `/workspace/asahome-int-preview/r4_*.png` (20 at cpd 1.65, 8 `r4_cpd183_*` at cpd 1.83, 3 `r4_vram_*`), 2400x1080.
