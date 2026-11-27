@@ -558,3 +558,45 @@ Notes: (1) the zoom cap makes Asa noticeably smaller on a 2400x1080 phone (the r
 | TE-07 | Concurrency: widget + worker + host on one AsaHomeLife | DONE | `AsaHomeRoundETechTest` |
 
 Tests: engine 2057 / 0 (+ bridge 0 failures), Kotlin shared 28 classes 179 / 0, asahome-godot 21 / 0, platform (R2-R5) 14 / 0. Previews: `/workspace/asahome-int-preview/r5_*.png` and `r5_cpd183_*.png`, `r5_moments.mp4`, `r5_defringe_painted_a.png`. APK built locally only (not uploaded).
+
+## Review round F (t283u/t286u, 2026-11-27): UX 6.9 / game 6.7 / tech 6.5 lists, seasonal events, puppy + hamster + squirrel, Asa bounce
+
+Built on `b9fa76d4`. Decisions (full authority, t286u, then the parent under the user's authority): seasonal events Tết / rainy season / Christmas (reward only); the second story in a week pays about half (30 xu); puppy (p8 v6) and hamster (p8 v8) approved; then the squirrel (`guest_sheets_p8_v9.json`, md5 568147eb) and Asa's bounce (`asa_sheets_p8_v1.json`, md5 7ba4fb23, = p7_v13 + 12 bounce strips) approved and Reviewer-passed. Commits: `fb93788c` (UX + Kotlin game), `66e47d07` (engine game), `ba679d82` (tech), `928e7c19` (export / verify scripts), `d7b1653b` (deterministic PCK, UX fixes, r6 capture), `8198c395` (squirrel, bounce), plus this STATUS / PCK commit.
+
+### UX (6.9 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| Choice panels hide bubbles; the story card and the guest bar are modal rects; the story card steps off the dock / chips; the saving sign hides under a card | DONE | `test_r6`, `r6_story_choice.png` |
+| Naming prompt: Asa asks in her bubble, the field sits under it, never over Asa or the HUD; 48 dp themed field, 16 pt buttons | DONE | `test_r6`, `r6_puppy_naming.png`, `r6_cpd183_puppy_naming.png` |
+| "Có khách" toast points at the guest (marker, or an edge arrow when off view), no camera pan | DONE | `test_r6` |
+| Hug: camera close-up (HUG_ZOOM 1.3, clamped by max zoom), not a teddy rescale (the teddy is baked into the strip) | DONE | `test_r6`, `r6_hug_closeup.png` |
+| Sign icon out of the HUD band, fixed-width status pill, coin tick-up | DONE | `test_r6`, `r6_home_hud.png` |
+| Capture checks (overlap / overflow / toast) at cpd 1.65 and 1.83 on 2400x1080 (20:9): overlaps = 0 | DONE | `capture_r6.gd` |
+
+### Game (6.7 review + decisions)
+
+| Item | State | Evidence |
+|---|---|---|
+| Skill in micro-moments: tea line (perfect / over / under, overfill lines), stir on the beat (~0.1 s window), books remembered | DONE | `test_r6`, `r6_tea_gauge.png` |
+| Memory: prefs from talks / books, tea pref line, item callback only when placed and bought within 7 days, streak 3, pref callbacks; callback > event > season at the greeting | DONE | `AsaHomeReviewRoundFTest`, `test_r6`, `r6_greeting_callback.png`, movie |
+| Less checklist: "Để ý một điều nhỏ" first task (trace or Asa's note), no summon, guest task only with a guest; tap = reaction, long-press = care menu | DONE | `AsaHomeReviewRoundFTest`, `test_r6`, `r6_notice_note.png` |
+| Stories: fuller chapters, one choice per story (LOCAL_SET storyChoice, once), in-room beats, finished-story keepsakes on a wall shelf placed clear of doors / frames / windows; second story ~half pay | DONE | `AsaHomeReviewRoundFTest`, `test_r6`, `r6_story_choice.png`, `r6_decor_*.png` |
+| Guests: LRU draw, naming at the first visit, treat / sit once per stay, weekly tastes; puppy + hamster + squirrel ship (lazy sheets, keepsakes `puppy_ball` / `hamster_seed` / `squirrel_acorn`, squirrel lure: a window + 2 plants by day, not in rain) | DONE | `AsaHomeReviewR4GameTest`, `AsaHomeReviewRoundFTest`, `test_r4`/`r5`/`r6`/`p8_life`, `r6_hamster_*.png`, `r6_squirrel_*.png` |
+| Asa bounce: one-shot `bounce` state (8 f at 8 fps, once, no hold, back on idle); `play_happy()` on a perfect micro-moment, a good care result, a gift, a pet; reduced motion uses react | DONE | `test_r6` (12 strips, timing, reduced motion, perfect / gift / pet), `r6_bounce_pet.png`, movie |
+| Seasonal events (reward only): code-drawn Tết / rain / Christmas decor, event wish + keepsake, event greeting line | DONE | `AsaHomeReviewRoundFTest`, `test_r6`, `r6_decor_tet.png`, `r6_decor_rain.png`, `r6_decor_xmas*.png` (injected event; today is in no window) |
+
+### Tech (6.5 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| Binder: DEAD only when the binder is not alive, else ERROR; 50/200/800 ms backoff; replyTo adoption; flush before destroy; permission gate cap 64 | DONE | `EngineRoundFTest` |
+| Exit handshake (EXIT -> host.exit_ok, 1.5 s fallback) on an app scope that outlives the activity | DONE | `AsaHomeRoundFTechTest`, `test_r6` |
+| Life deltas with revisions (resync on a gap), scene.life split over one 256 K cap, fresh hello on a repeated engine.ready | DONE | `AsaHomeRoundFTechTest`, `test_r6` |
+| Lazy guest sheets in the shared 24 MB budget, released when the guest leaves; DEFAULT fallback fix | DONE | `test_r6` |
+| Store: directory fsync after rename; invites: channel-aware canNotify | DONE | `AsaHomeRoundFTechTest`, `AsaHomeR6PlatformTest` |
+| Deterministic PCK from a clean tree: export draws random scene node ids when a .tscn has none, so `main.tscn` / `poc_main.tscn` pin `unique_id`; import passes retried on a crash; defringe deps required; `asahome-verify-clean.sh` builds two clean trees and compares shas (and the committed PCK) | DONE | `test_r6` (unique_id check), verify-clean: two exports of `8198c395` = `61f9c509…` |
+
+Tests: engine 2187 / 0 (+ bridge 0 failures), Kotlin shared 30 classes 196 / 0, asahome-godot 30 / 0, platform (R2-R6) 19 / 0. PCK 13,862,256 bytes, sha256 `61f9c5092f2c294a1b1c1bb4749fccd5e64e878a5962d159f96d685827e1811c` (clean, deterministic). Previews: `/workspace/asahome-int-preview/r6_*.png`, `r6_cpd183_*.png`, `r6_moments.mp4` (1280x720, 66 s) and `r6_moments_2400x1080.mp4`, `r6_life.json`. APK built locally only (not uploaded).
+
+Open: the non-AsaHome `Wp4AlarmGoldenTest` goldens fail on this box in a full `androidApp` run (not touched in round F).
