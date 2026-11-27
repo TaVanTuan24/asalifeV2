@@ -381,6 +381,11 @@ func inside_tile(k: String) -> Vector2i:
 		asa_t = ctl.asa.tile
 	var free := func(t: Vector2i) -> bool:
 		return t.x >= 0 and t.y >= 0 and t.x < room.size.x and t.y < room.size.y and not blocked.has(t) and t != asa_t and not occluded(t)
+	# review round M UX 4: a guest never spawns on the wall rows / corner (the puppy clipped into
+	# the corner) or on the door tile; edge tiles are only a fallback
+	var doors: Array = room.door_tiles() if room.has_method("door_tiles") else []
+	var inner := func(t: Vector2i) -> bool:
+		return free.call(t) and t.x >= 1 and t.y >= 1 and not doors.has(t)   # x / y = 0 are the wall rows
 	nap_on = ""
 	nap_lift = 0.0
 	if k == "cat":
@@ -417,15 +422,17 @@ func inside_tile(k: String) -> Vector2i:
 						nap_lift = 22.0 if o[0] == "seat" else 18.0
 						return t2
 	if k == "rabbit":
-		for pl in plants:
-			var r: Rect2i = pl.tile_rect
-			for t in [r.position + Vector2i(r.size.x, 0), r.position + Vector2i(0, r.size.y), r.position + Vector2i(-1, 0), r.position + Vector2i(0, -1)]:
-				if free.call(t):
-					return t
-	for y in range(room.size.y - 1, -1, -1):
-		for x in range(room.size.x):
-			if free.call(Vector2i(x, y)):
-				return Vector2i(x, y)
+		for pass_ok in [inner, free]:
+			for pl in plants:
+				var r: Rect2i = pl.tile_rect
+				for t in [r.position + Vector2i(r.size.x, 0), r.position + Vector2i(0, r.size.y), r.position + Vector2i(-1, 0), r.position + Vector2i(0, -1)]:
+					if pass_ok.call(t):
+						return t
+	for pass_ok in [inner, free]:
+		for y in range(room.size.y - 1, -1, -1):
+			for x in range(room.size.x):
+				if pass_ok.call(Vector2i(x, y)):
+					return Vector2i(x, y)
 	# round E: a packed room with no uncovered tile: any free tile rather than the garden
 	for y in range(room.size.y - 1, -1, -1):
 		for x in range(room.size.x):
@@ -546,8 +553,6 @@ func rug_stay_factor() -> float:
 func leave() -> void:
 	if phase == "idle" or phase == "out":
 		return
-	if on_left.is_valid():
-		on_left.call(kind)
 	_from = pos
 	_to = _entry_point(pos) if INSIDE else pos + Vector2(-170.0, -85.0)
 	_face = -1.0
@@ -636,6 +641,7 @@ func step(delta: float) -> void:
 			pos = _from.lerp(_to, u)
 			if u >= 1.0:
 				phase = "idle"
+				var gone := kind
 				if gs != null and kind != "":
 					gs.release(kind)   # round F: back out of the shared texture budget
 				kind = ""
@@ -643,6 +649,9 @@ func step(delta: float) -> void:
 				visible = false
 				var gap: Vector2 = EAGER_GAP if eager else GAP
 				_wait = rng.randf_range(gap.x, gap.y) * rabbit_boost()
+				# review round M UX 3: the goodbye ("Khách nhỏ về rồi") only once the guest has really gone
+				if on_left.is_valid() and gone != "":
+					on_left.call(gone)
 	queue_redraw()
 
 func walking() -> bool:

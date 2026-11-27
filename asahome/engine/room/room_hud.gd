@@ -64,6 +64,11 @@ const DOCK_BTN_SHORT := Vector2(70, 60)
 ## and every touch target at least 48 dp (ScreenLayout.dp) tall and wide.
 const MIN_FONT := 16
 const CAPTION_FONT := 14
+## Review round M UX 5: one type scale. HUD chips top out at TYPE_CHIP; every card (story, chapter,
+## lì xì) reads at least that big, titles a step above.
+const TYPE_CHIP := 18
+const TYPE_CARD := 18
+const TYPE_CARD_TITLE := 21
 const DOCK_COLLAPSE_S := 8.0
 const FLAGS_PATH := "user://asahome_vc22.cfg"
 ## Round M tech P1: the one-time hints / tips file, injectable (the test runner points each suite at
@@ -260,7 +265,7 @@ func _ready() -> void:
 	coins_label.add_theme_constant_override("outline_size", 0)
 	jar_row.add_child(coins_label)
 	_chips[coins_label] = jar_chip
-	status_label = _chip_label("Status", 18)
+	status_label = _chip_label("Status", TYPE_CHIP)
 	status_chip = _chips[status_label]
 	bond_chip = _chip_panel("BondChip")
 	var brow := HBoxContainer.new()
@@ -643,6 +648,31 @@ func _place_more_panel() -> void:
 	more_panel.position = Vector2(clampf(right - sz.x, 8.0, maxf(8.0, vx - sz.x - 8.0)), dock.position.y - sz.y - 10.0).floor()
 	if btn_collapse != null and btn_collapse.visible and more_panel.get_global_rect().intersects(btn_collapse.get_global_rect()):
 		more_panel.position.y = btn_collapse.position.y - sz.y - 8.0
+	# review round M UX 10: the More panel slides along the dock (right, centre, left edge) so it never
+	# covers a guest (the cat napping on the bed) or Asa; stays put when every spot covers one
+	var keep: Array = []
+	if world_rects.is_valid():
+		keep.append_array(world_rects.call())
+	if focus_rects.is_valid():
+		var fr: Array = focus_rects.call()
+		if not fr.is_empty():
+			keep.append(fr[0])
+	var y0 := more_panel.position.y
+	var xs := [more_panel.position.x, (vx - sz.x) * 0.5, dock.position.x, 8.0 + ScreenLayout.dp(4)]
+	more_moved = false
+	for x in xs:
+		var r := Rect2(Vector2(clampf(x, 8.0, maxf(8.0, vx - sz.x - 8.0)), y0), sz)
+		var hit := false
+		for k in keep:
+			if (k as Rect2).has_area() and (k as Rect2).intersects(r):
+				hit = true
+				break
+		if not hit:
+			more_moved = r.position.x != more_panel.position.x
+			more_panel.position = r.position.floor()
+			break
+
+var more_moved := false   # tests
 
 ## Review round J U5: while the camera is zoomed in close or a season moment frames the
 ## Christmas tree (ornament / star), the top chips fade out so they never hide the tree top / star; they come back at the normal zoom.

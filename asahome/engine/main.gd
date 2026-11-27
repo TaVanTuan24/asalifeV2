@@ -1163,8 +1163,21 @@ func toast_blocked() -> bool:
 		return true
 	if room_shop != null and room_shop.is_open():
 		return true
+	# review round M UX 2: a toast waits (queued) while a story / chapter / lì xì card is up (it showed
+	# half-covered behind the card)
+	if card_up():
+		return true
 	var ctl = asa_controller()
 	return ctl != null and ctl.speech != null and ctl.speech.is_showing()
+
+func card_up() -> bool:
+	if room_round_f != null and room_round_f.story_card_up():
+		return true
+	if room_round_j != null and (room_round_j.lixi_up() or room_round_j.chapter_up()):
+		return true
+	if room_round_h != null and room_round_h.recap_up():
+		return true
+	return false
 
 ## Review r2: tap to pet the staying guest (hearts, a line, haptic; the guest task counts here).
 ## Round E: pin (or unpin, same id again) the furniture item Asa is "saving for together".

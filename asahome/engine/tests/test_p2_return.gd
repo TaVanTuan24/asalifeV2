@@ -83,7 +83,7 @@ func run(t) -> void:
 	t.check(comp.mode == "diary" and comp.tabs_bar.visible and comp.tabs_bar.get_node_or_null("Tab_diary") != null, "diary opens with book tabs")
 	comp.switch_tab("album")
 	await t.process_frame
-	var grid: GridContainer = comp.body.get_node_or_null("AlbumGrid")
+	var grid: GridContainer = comp.body.find_child("AlbumGrid", true, false) as GridContainer
 	t.check(grid != null and grid.get_child_count() == 14, "album shows 14 moments")
 	t.check(comp.section_title() == "Album ký ức" and comp.title_label.text == "Sổ tay của Asa", "album title")
 	var locked = grid.get_node_or_null("Slot_bond_7")

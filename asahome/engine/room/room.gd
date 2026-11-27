@@ -303,6 +303,20 @@ func blocked_tiles() -> Dictionary:
 func door_tiles() -> Array[Vector2i]:
 	return _doors
 
+## Review round M UX 4: each back-wall door's drawn box on screen (the door + its tile), so the
+## guest gauge keeps off it.
+func door_screen_rects() -> Array:
+	var out: Array = []
+	var xf := get_global_transform_with_canvas()
+	for t in _doors:
+		if t.x != 0 and t.y != 0:
+			continue
+		var top := Iso.tile_top(t)
+		var a: Vector2 = xf * (top + Vector2(-Iso.HALF_W, -140.0))
+		var b: Vector2 = xf * (top + Vector2(Iso.HALF_W, Iso.TILE_H))
+		out.append(Rect2(a.min(b), (b - a).abs()))
+	return out
+
 # ---------------------------------------------------------------- input / transforms
 
 func viewport_to_grid(viewport_pos: Vector2) -> Vector2:

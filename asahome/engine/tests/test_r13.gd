@@ -28,6 +28,17 @@ func run(t) -> void:
 	await _bird_scale(t, main)
 	await _low_memory(t, main)
 	await _riddle_retry(t, main)
+	await _ux_sky_garden_ease(t, main)
+	await _ux_toast_waits(t, main)
+	await _ux_bye_after_gone(t, main)
+	await _ux_guest_spawn(t, main)
+	await _ux_type_scale(t, main)
+	_ux_occlusion(t)
+	await _ux_album(t, main)
+	await _ux_no_code_boxes(t, main)
+	await _ux_more_panel(t, main)
+	await _ux_lixi_off_asa(t, main)
+	await _ux_tray_soft(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -302,3 +313,232 @@ func _riddle_retry(t, main) -> void:
 	g.leave()
 	for i in 200:
 		g.step(0.05)
+
+
+# ---------------------------------------------------------------- UX 1: sky / clouds / garden ease
+func _ux_sky_garden_ease(t, main) -> void:
+	var sky: RoomSky = main.room_surround.sky
+	var gd: RoomGarden = main.room_surround.garden
+	t.check(is_equal_approx(RoomSky.FADE_S, RoomAmbient.LIGHT_FADE_S), "M UX 1: the sky eases over the room light's duration (%.2f s)" % RoomSky.FADE_S)
+	var was_rm: bool = sky.reduced_motion
+	sky.set_state("DAY", sky.theme, false)
+	sky._tick_palette(1.0)
+	var day: Color = sky.palette_shown()[0]
+	var cloud_day: Color = sky.cloud_color()
+	var f0: int = sky.fades
+	sky.set_state("NIGHT", sky.theme, false)
+	var night: Color = sky.palette_now()[0]
+	t.check(sky.fades == f0 + 1 and sky.palette_shown()[0].is_equal_approx(day), "M UX 1: a lighting change starts a sky fade (no snap: still the day colour at t=0)")
+	sky._tick_palette(RoomSky.FADE_S * 0.5)
+	var mid: Color = sky.palette_shown()[0]
+	var between := absf(mid.r - day.r) > 0.01 and absf(mid.r - night.r) > 0.01 and minf(day.r, night.r) <= mid.r and mid.r <= maxf(day.r, night.r)
+	t.check(between, "M UX 1: half-way the sky is between day and night (%s .. %s .. %s)" % [day, mid, night])
+	t.check(sky.cloud_color().a < cloud_day.a and sky.cloud_color().a > sky._cloud_target().a, "M UX 1: the clouds ease too (a %.2f -> %.2f -> %.2f)" % [cloud_day.a, sky.cloud_color().a, sky._cloud_target().a])
+	sky._tick_palette(RoomSky.FADE_S)
+	t.check(sky.palette_shown()[0].is_equal_approx(night), "M UX 1: ...and lands on the night palette")
+	var n0: int = gd.night_fades
+	gd.set_ambient("DAY", false)
+	gd.night_k = 0.0
+	gd.set_ambient("NIGHT", false)
+	t.check(gd.night_fades == n0 + 1 and gd.night_k == 0.0, "M UX 1: the garden's night (fireflies) does not pop in")
+	gd._tick_night(RoomAmbient.LIGHT_FADE_S * 0.5)
+	t.check(gd.night_k > 0.3 and gd.night_k < 0.7, "M UX 1: ...it eases in with the room light (%.2f half-way)" % gd.night_k)
+	gd._tick_night(1.0)
+	t.check(gd.night_k == 1.0, "M UX 1: ...fully night after the fade")
+	sky.set_state("DAY", sky.theme, was_rm)
+	sky._tick_palette(1.0)
+	gd.set_ambient("DAY", false)
+	gd._tick_night(1.0)
+
+# ---------------------------------------------------------------- UX 2: toasts wait for the cards
+func _ux_toast_waits(t, main) -> void:
+	var hud: RoomHud = main.room_hud
+	var rj = main.room_round_j
+	hud.toast("")
+	hud._toast_queue.clear()
+	hud.tip_panel.visible = false
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	main.overlay.release("lixi")
+	var up: bool = rj.show_lixi()
+	await t.process_frame
+	t.check(up and rj.lixi_up() and main.card_up(), "M UX 2: (set-up) the lì xì card is up")
+	hud.toast("r13 toast test")
+	t.check(not hud.toast_label.visible and hud.pending_toasts().has("r13 toast test"), "M UX 2: a toast queues (hidden) while the lì xì card is up")
+	rj.lixi_card.visible = false
+	main.overlay.want("lixi", false)
+	main.overlay.release("lixi")
+	main.asa_controller().speech.clear()
+	for i in 4:
+		hud._tick_toast(0.2)
+	t.check(hud.toast_label.visible and hud.toast_label.text == "r13 toast test", "M UX 2: ...and shows once the card is gone (blocked %s card %s speech %s quiet %s visible %s, q %s, label '%s')" % [hud._toast_blocked(), main.card_up(), main.asa_controller().speech.is_showing(), main.quiet_mode(), hud.visible, hud.pending_toasts(), hud.toast_label.text])
+	# the story card blocks the same way
+	main.room_round_f._build_story_card("Asa nên làm gì?", ["A", "B"])
+	main.room_round_f.story_card.visible = true
+	t.check(main.toast_blocked(), "M UX 2: the story card holds toasts back too")
+	main.room_round_f.story_card.visible = false
+	hud.toast("")
+	r10._life_with(main, {"event": {"decor": ""}})
+
+# ---------------------------------------------------------------- UX 3: the goodbye after the guest left
+func _ux_bye_after_gone(t, main) -> void:
+	var g = main.room_guests
+	r10._stay(main, "rabbit")
+	var calls: Array = []
+	var keep: Callable = g.on_left
+	g.on_left = func(k): calls.append([k, g.visible, g.phase])
+	g.leave()
+	t.check(calls.is_empty(), "M UX 3: no goodbye while the guest is still walking out (on screen)")
+	for i in 200:
+		g.step(0.05)
+		if not calls.is_empty():
+			break
+	t.check(calls.size() == 1 and calls[0][0] == "rabbit" and not calls[0][1] and calls[0][2] == "idle", "M UX 3: the goodbye comes once it has gone (%s)" % [calls])
+	g.on_left = keep
+
+# ---------------------------------------------------------------- UX 4: spawn off the wall, gauges off the door
+func _ux_guest_spawn(t, main) -> void:
+	var g = main.room_guests
+	var sz: Vector2i = main.room.size
+	var bad := []
+	for k in ["puppy", "squirrel", "hamster", "rabbit"]:
+		var tl: Vector2i = g.inside_tile(k)
+		if tl.x < 1 or tl.y < 1 or main.room.door_tiles().has(tl):
+			bad.append([k, tl])
+	t.check(bad.is_empty(), "M UX 4: guests never spawn on the wall rows / corner or the door tile (%s in %s)" % [bad, sz])
+	var doors: Array = main.room.door_screen_rects()
+	var av: Array = main.room_round_f.door_avoid_rects()
+	var has_all := true
+	for d in doors:
+		has_all = has_all and av.has(d)
+	t.check(has_all, "M UX 4: the play gauge keeps off the door (%d door rects)" % doors.size())
+
+# ---------------------------------------------------------------- UX 5: one type scale
+func _min_font(n: Node) -> int:
+	var m := 999
+	for c in n.find_children("*", "Control", true, false):
+		if (c is Label or c is Button) and (c as Control).is_visible_in_tree() and str(c.get("text")) != "":
+			m = mini(m, (c as Control).get_theme_font_size("font_size"))
+	return m
+
+func _ux_type_scale(t, main) -> void:
+	var hud: RoomHud = main.room_hud
+	var chip := ScreenLayout.type(RoomHud.TYPE_CHIP)
+	var chip_max := 0
+	for l in [hud.status_label, hud.streak_label, hud.comfort_label, hud.tasks_label, hud.project_badge]:
+		if l != null:
+			chip_max = maxi(chip_max, (l as Label).get_theme_font_size("font_size"))
+	t.check(chip_max <= chip, "M UX 5: HUD chips top out at the chip size (%d <= %d)" % [chip_max, chip])
+	var rf = main.room_round_f
+	rf._build_story_card("Asa nên làm gì với chiếc khăn?", ["Tặng bạn", "Giữ lại"])
+	rf.story_card.visible = true
+	await t.process_frame
+	var sm := _min_font(rf.story_card)
+	t.check(sm >= chip_max, "M UX 5: story card text reads at least as big as the HUD chips (%d >= %d)" % [sm, chip_max])
+	rf.story_card.visible = false
+	var rj = main.room_round_j
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	main.overlay.release("lixi")
+	if rj.show_lixi():
+		await t.process_frame
+		var lm := _min_font(rj.lixi_card)
+		t.check(lm >= chip_max, "M UX 5: lì xì card text >= HUD chips (%d >= %d)" % [lm, chip_max])
+		rj.lixi_card.visible = false
+	main.overlay.release("lixi")
+	if rj.show_chapter("Chương Tết", "Asa và bạn gói bánh chưng."):
+		await t.process_frame
+		var cm := _min_font(rj.chapter_card)
+		t.check(cm >= chip_max, "M UX 5: chapter card text >= HUD chips (%d >= %d)" % [cm, chip_max])
+		rj.chapter_card.visible = false
+	main.overlay.want("lixi", false)
+	main.overlay.release("lixi")
+	r10._life_with(main, {"event": {"decor": ""}})
+
+# ---------------------------------------------------------------- UX 6: a gentler occlusion fade
+func _ux_occlusion(t) -> void:
+	t.check(RoomOcclusion.FADE_ALPHA >= 0.6 and RoomOcclusion.EASE <= 6.0 and RoomOcclusion.COVER_KEEP < RoomOcclusion.COVER_MIN,
+		"M UX 6: the sofa fade is gentle (alpha %.2f), eased (%.0f/s) and does not flicker (hysteresis %.2f/%.2f)" % [RoomOcclusion.FADE_ALPHA, RoomOcclusion.EASE, RoomOcclusion.COVER_MIN, RoomOcclusion.COVER_KEEP])
+
+# ---------------------------------------------------------------- UX 7: the album grid is centred
+func _ux_album(t, main) -> void:
+	var comp = main.room_companion
+	main.room_hud.btn_diary.pressed.emit()
+	await t.process_frame
+	comp.switch_tab("album")
+	await t.process_frame
+	var grid := comp.body.find_child("AlbumGrid", true, false) as GridContainer
+	t.check(grid != null and grid.get_parent() is CenterContainer, "M UX 7: the top album grid sits in a CenterContainer")
+	if grid != null:
+		await t.process_frame
+		var gr := grid.get_global_rect()
+		var br: Rect2 = (grid.get_parent() as Control).get_global_rect()
+		t.check(absf(gr.get_center().x - br.get_center().x) <= 2.0, "M UX 7: ...centred in the card (%.0f vs %.0f)" % [gr.get_center().x, br.get_center().x])
+	var heads: Array = comp.body.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("album_head"))
+	var off: Array = heads.filter(func(l): return (l as Label).horizontal_alignment != HORIZONTAL_ALIGNMENT_CENTER)
+	t.check(heads.size() >= 2 and off.is_empty(), "M UX 7: every album header uses one (centred) alignment (%d headers, %d off)" % [heads.size(), off.size()])
+	comp.close()
+
+# ---------------------------------------------------------------- UX 9: no code boxes / outlined leaf
+func _ux_no_code_boxes(t, main) -> void:
+	var df = main.room_decor_f
+	t.check(not RoomGarden.DRAW_LEAVES, "M UX 9: the hard-outlined atlas leaf is not drawn in the sky")
+	df.keepsakes = ["scarf", "teapot"]
+	df.queue_redraw()
+	await t.process_frame
+	await t.process_frame
+	t.check(df.code_keepsakes_drawn == 0, "M UX 9: no code-drawn keepsake boxes above the wall plank (art only: %d)" % df.keepsakes_drawn)
+
+# ---------------------------------------------------------------- UX 10: More panel off the guest
+func _ux_more_panel(t, main) -> void:
+	var hud: RoomHud = main.room_hud
+	hud.set_more_open(true)
+	await t.process_frame
+	if hud.more_panel == null or not hud.more_panel.visible:
+		t.check(true, "M UX 10: (no More panel in this layout)")
+		return
+	var r0: Rect2 = hud.more_panel.get_global_rect()
+	var keep: Callable = hud.world_rects
+	var cat_r := Rect2(r0.position + r0.size * 0.6, Vector2(60, 50))   # a guest under the default spot
+	hud.world_rects = func(): return [cat_r]
+	hud._place_more_panel()
+	var r1: Rect2 = hud.more_panel.get_global_rect()
+	t.check(hud.more_moved and not r1.intersects(cat_r), "M UX 10: the More panel slides off a guest under it (%s vs %s)" % [r1, cat_r])
+	hud.world_rects = keep
+	hud.set_more_open(false)
+
+# ---------------------------------------------------------------- UX 11: lì xì card off Asa (tray close-up)
+func _ux_lixi_off_asa(t, main) -> void:
+	var rj = main.room_round_j
+	var df = main.room_decor_f
+	main.room_hud.tip_panel.visible = false
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	df.relayout()
+	await t.process_frame
+	if df.tray_node == null or not is_instance_valid(df.tray_node):
+		t.check(true, "M UX 11: (no tray in this room)")
+		return
+	var fr: Array = main.focus_rects()
+	var subj: Array = main.overlay.subject_rects()
+	t.check(not fr.is_empty() and subj.has(fr[0]), "M UX 11: with the tray out, Asa is part of the close-up subject")
+	main.overlay.release("lixi")
+	t.check(rj.show_lixi(), "M UX 11: (set-up) the lì xì card shows")
+	await t.process_frame
+	rj.lixi_card.position = (fr[0].get_center() - rj.lixi_card.size * 0.5).floor()   # the camera slid Asa under it
+	await t.create_timer(RoomRoundJ.SUBJECT_CHECK_S + 0.35).timeout
+	var cr: Rect2 = rj.lixi_card.get_global_rect()
+	t.check(not cr.intersects(main.focus_rects()[0]), "M UX 11: the lì xì card moves off Asa (%s vs %s)" % [cr, main.focus_rects()[0]])
+	rj.lixi_card.visible = false
+	main.overlay.want("lixi", false)
+	main.overlay.release("lixi")
+	r10._life_with(main, {"event": {"decor": ""}})
+	df.relayout()
+
+# ---------------------------------------------------------------- UX 12: a softer mâm ngũ quả
+func _ux_tray_soft(t, main) -> void:
+	var tray := TetTray.new()
+	tray.set_fruits(TetTray.ORDER)
+	main.add_child(tray)
+	tray.position = Vector2(200, 200)
+	await t.process_frame
+	await t.process_frame
+	t.check(tray.gradient_steps >= 20 and tray.rim_strokes == 0, "M UX 12: the tray and fruit are gradient-painted with no outline rims (%d layers, %d rims)" % [tray.gradient_steps, tray.rim_strokes])
+	tray.queue_free()

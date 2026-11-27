@@ -131,6 +131,12 @@ func subject_rects() -> Array:
 	var df = main.get("room_decor_f")
 	if df != null and df.get("tray_node") != null and is_instance_valid(df.tray_node) and df.tray_node.is_visible_in_tree():
 		out.append(df.tray_node.screen_rect())
+		# review round M UX 11: in the tray close-up Asa stands by the tray: the lì xì / chapter card
+		# keeps off her too (it covered her in r12)
+		if main.has_method("focus_rects"):
+			var fr: Array = main.focus_rects()
+			if not fr.is_empty() and (fr[0] as Rect2).has_area():
+				out.append(fr[0])
 	if bool(main.get("guest_cam_on")) and main.room_guests != null and str(main.room_guests.kind) != "":
 		var gr: Rect2 = main.room_guests.screen_rect()
 		var gx: float = main.room_guests.head_point().x

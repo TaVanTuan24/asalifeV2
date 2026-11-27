@@ -5,11 +5,12 @@
 class_name RoomOcclusion
 extends Node
 
-const FADE_ALPHA := 0.5       # review r2: 50 % plus Asa's silhouette on top
+const FADE_ALPHA := 0.62      # review round M UX 6: a gentler fade (was 50 %), Asa's silhouette on top
 const SILHOUETTE := Color(1.0, 0.62, 0.78, 0.42)
 const COVER_MIN := 0.22       # fraction of Asa's body box a sprite must cover to fade
 const CHECK_S := 0.1
-const EASE := 10.0
+const EASE := 6.0             # review round M UX 6: eased over ~0.4 s (was a quick snap)
+const COVER_KEEP := 0.14      # ...and a piece already faded stays faded until clearly uncovered (no flicker)
 
 var main
 var _t := 0.0
@@ -54,7 +55,8 @@ func occluders() -> Array:
 		if n.z_index <= asa.z_index or n.get_parent() != asa.get_parent():
 			continue
 		var cut := furniture_rect(n).intersection(body)
-		if cut.get_area() >= area * COVER_MIN:
+		var need := COVER_KEEP if _target.get(n, 1.0) < 1.0 else COVER_MIN
+		if cut.get_area() >= area * need:
 			out.append(n)
 	return out
 

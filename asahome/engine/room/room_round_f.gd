@@ -513,7 +513,7 @@ func _sync_watch_cue() -> void:
 	if on and watch_cue == null:
 		watch_cue = Label.new()
 		watch_cue.name = "WatchCue"
-		watch_cue.add_theme_font_size_override("font_size", ScreenLayout.type(13))
+		watch_cue.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CHIP))
 		watch_cue.add_theme_color_override("font_color", Color(0.45, 0.32, 0.4))
 		guest_bar.add_child(watch_cue)
 		guest_bar.move_child(watch_cue, 0)
@@ -952,7 +952,7 @@ func place_play() -> void:
 			var r := Rect2(c, sz)
 			var ok := view.encloses(r) and not (asa_r.has_area() and r.intersects(asa_r))
 			# round K wrap-up: also clear of the prop Asa uses and of the guest's own body
-			for b in (fr.slice(1) if cc[1] else []) + [main.room_guests.body_rect()] + play_avoid_rects():
+			for b in (fr.slice(1) + door_avoid_rects() if cc[1] else []) + [main.room_guests.body_rect()] + play_avoid_rects():
 				if ok and (b as Rect2).has_area() and (b as Rect2).intersects(r):
 					ok = false
 			for o in occ:
@@ -983,6 +983,12 @@ func play_avoid_rects() -> Array:
 			var b: Vector2 = xf * lr.end
 			out.append(Rect2(a.min(b), (b - a).abs()).grow(ScreenLayout.dp(4)))
 	return out
+
+## Review round M UX 4: the door's box on screen; the gauge prefers to keep off it (first pass).
+func door_avoid_rects() -> Array:
+	if main.room != null and main.room.has_method("door_screen_rects"):
+		return main.room.door_screen_rects()
+	return []
 
 func _on_play_done(kind: String, tier: String) -> void:
 	plays_done.append([kind, tier])
@@ -1215,7 +1221,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 	l.text = ask
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), 0)
-	l.add_theme_font_size_override("font_size", ScreenLayout.type(17))
+	l.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
 	l.add_theme_color_override("font_color", UiKit.PLUM)
 	v.add_child(l)
 	for i in options.size():
@@ -1223,7 +1229,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 		b.name = "Option%d" % i
 		b.text = str(options[i])
 		b.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), ScreenLayout.touch(48))
-		b.add_theme_font_size_override("font_size", ScreenLayout.type(16))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
 		UiKit.style_primary(b, 18)
 		UiKit.add_press(b)
 		b.pressed.connect(pick_story_option.bind(i))
@@ -1232,7 +1238,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 	later.name = "Later"
 	later.text = str(_t()["choice_later"])
 	later.custom_minimum_size = Vector2(ScreenLayout.w(STORY_W), ScreenLayout.touch(48))
-	later.add_theme_font_size_override("font_size", ScreenLayout.type(16))   # same type as the options
+	later.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))   # same type as the options
 	UiKit.style_secondary(later, 18)
 	UiKit.add_press(later)
 	later.pressed.connect(func(): story_card.visible = false; choices_sent.append([_card_key, -1]))

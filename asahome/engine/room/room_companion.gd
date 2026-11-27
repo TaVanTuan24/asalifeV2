@@ -895,11 +895,10 @@ func _render_album(t: Dictionary) -> void:
 	have += int(gc[0])
 	total += int(gc[1])
 	album_counted = [have, total]
-	var c := _label(18)
+	var c := _album_head(18)
 	c.name = "AlbumCount"
 	c.text = t["album_count"] % [have, total]
 	c.visible = total > 0
-	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.add_theme_color_override("font_color", RoomHud.HEAD_PINK)
 	body.add_child(c)
 	var grid := GridContainer.new()
@@ -910,7 +909,11 @@ func _render_album(t: Dictionary) -> void:
 	for a in slots:
 		if typeof(a) == TYPE_DICTIONARY:
 			grid.add_child(_album_tile(a, t))
-	body.add_child(grid)
+	# review round M UX 7: the top grid is centred in the card like every other album grid
+	var gcc := CenterContainer.new()
+	gcc.name = "AlbumCenter"
+	gcc.add_child(grid)
+	body.add_child(gcc)
 	_render_guests(t)
 	if main != null and "photo_mode" in main and main.photo_mode != null:
 		var pc := _label(14)
@@ -965,6 +968,14 @@ func _treats() -> Array:
 	return out
 
 const ALBUM_COLS := 3      # round L UX P2 4: 3 tiles per row
+
+## Review round M UX 7: every album header (count, section titles, species names) is centred over
+## its centred grid (the species names were left-aligned under centred titles).
+func _album_head(px: int) -> Label:
+	var l := _label(px)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_meta("album_head", true)
+	return l
 const THUMB_DP := 96.0
 const MOMENT_SHRINK_AT := 48
 ## Review round J U2: the species word for the album header when Kotlin has no name for it.
@@ -981,7 +992,7 @@ func _render_species(t: Dictionary) -> bool:
 	var es := _treats()
 	if es.is_empty():
 		return false
-	var h := _label(16)
+	var h := _album_head(16)
 	h.name = "GuestsTitle"
 	h.text = t["guests_title"]
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -998,7 +1009,7 @@ func _render_species(t: Dictionary) -> bool:
 		sp.add_theme_constant_override("separation", int(ScreenLayout.dp(6)))
 		box.add_child(sp)
 		var seen := int(e.get("visits", 0)) + int(e.get("playGreats", 0))
-		var nl := _label(15)
+		var nl := _album_head(15)
 		nl.name = "Name"
 		var nm := str(e.get("nameEn" if english else "name", ""))
 		if nm == "" or nm == kind:
@@ -1043,7 +1054,7 @@ func _render_guests(t: Dictionary) -> void:
 	if _render_species(t):
 		_render_week_hints(t)
 		return
-	var h := _label(16)
+	var h := _album_head(16)
 	h.name = "GuestsTitle"
 	h.text = t["guests_title"]
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1087,7 +1098,7 @@ func _render_stamps(t: Dictionary) -> void:
 	var sk: Dictionary = life.get("skills", {}) if typeof(life.get("skills", {})) == TYPE_DICTIONARY else {}
 	if stamps.is_empty() and sk.is_empty():
 		return
-	var h := _label(16)
+	var h := _album_head(16)
 	h.name = "StampsTitle"
 	h.text = "Stamps & skills" if english else "Tem tuần & tay nghề"
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

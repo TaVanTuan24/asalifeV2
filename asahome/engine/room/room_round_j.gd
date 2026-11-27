@@ -221,11 +221,11 @@ func show_lixi() -> bool:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
 	lixi_card.add_child(box)
-	var h: Label = main.room_r2._label(18, t["lixi_title"])
+	var h: Label = main.room_r2._label(RoomHud.TYPE_CARD_TITLE, t["lixi_title"])
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_color_override("font_color", Color(0.72, 0.16, 0.14))
 	box.add_child(h)
-	var sub: Label = main.room_r2._label(14, t["lixi_sub"])
+	var sub: Label = main.room_r2._label(RoomHud.TYPE_CARD, t["lixi_sub"])
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var row := HBoxContainer.new()
@@ -252,7 +252,7 @@ func show_lixi() -> bool:
 			tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			b.add_child(tr)
 			envelope_sprites += 1
-		b.add_theme_font_size_override("font_size", ScreenLayout.type(14))
+		b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
 		b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 		for stn in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
@@ -335,7 +335,7 @@ func _open_envelope(i: int) -> void:
 		var n := int(slip.get_meta("coins", 0))
 		if n > 0:
 			var f := ThemeDB.fallback_font
-			var fs := ScreenLayout.type(15)
+			var fs := ScreenLayout.type(RoomHud.TYPE_CARD)
 			var s := "+%d" % n
 			var sw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			slip.draw_string(f, Vector2((w - sw) * 0.5, top + sh * 0.62), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.62, 0.12, 0.1)))
@@ -380,14 +380,14 @@ func show_chapter(title: String, text: String) -> bool:
 	box.add_theme_constant_override("separation", int(ScreenLayout.dp(6)))
 	chapter_card.add_child(box)
 	var w := minf(ScreenLayout.dp(420), main.get_viewport().get_visible_rect().size.x * 0.42)
-	var h: Label = main.room_r2._label(18, title if title != "" else str(ch.get("title", "")))
+	var h: Label = main.room_r2._label(RoomHud.TYPE_CARD_TITLE, title if title != "" else str(ch.get("title", "")))
 	h.add_theme_color_override("font_color", Color(0.72, 0.16, 0.14))
 	box.add_child(h)
-	var body: Label = main.room_r2._label(15, text if text != "" else str(ch.get("text", "")))
+	var body: Label = main.room_r2._label(RoomHud.TYPE_CARD, text if text != "" else str(ch.get("text", "")))
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size.x = w
 	box.add_child(body)
-	var ask: Label = main.room_r2._label(15, str(ch.get("ask", "")))
+	var ask: Label = main.room_r2._label(RoomHud.TYPE_CARD, str(ch.get("ask", "")))
 	ask.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 	box.add_child(ask)
 	var row := HBoxContainer.new()
