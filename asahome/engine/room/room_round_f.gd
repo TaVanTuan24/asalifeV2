@@ -25,6 +25,7 @@ var story_card: PanelContainer
 var guest_bar: HBoxContainer
 var offered: Array = []            # tests
 var named: Array = []
+var dodged_asa := 0               # tests: the naming prompt stepped off Asa
 var treats := 0
 var sits_with := 0
 var _guest_done := {}              # "treat" / "sit" used for this stay
@@ -106,6 +107,7 @@ func _build_name_prompt() -> void:
 	later.name = "Later"
 	later.text = str(t["later"])
 	later.custom_minimum_size = Vector2(ScreenLayout.touch(96), ScreenLayout.touch(48))
+	later.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 	UiKit.style_secondary(later, 18)
 	UiKit.add_press(later)
 	later.pressed.connect(func(): close_name_prompt())
@@ -114,6 +116,7 @@ func _build_name_prompt() -> void:
 	ok.name = "NameOk"
 	ok.text = str(t["name_btn"])
 	ok.custom_minimum_size = Vector2(ScreenLayout.touch(96), ScreenLayout.touch(48))
+	ok.add_theme_font_size_override("font_size", ScreenLayout.type(16))
 	UiKit.style_primary(ok, 18)
 	UiKit.add_press(ok)
 	ok.pressed.connect(func(): submit_name(le.text))
@@ -137,6 +140,21 @@ func place_name_prompt() -> void:
 	var m := ScreenLayout.dp(12)
 	at.x = clampf(at.x, m, vs.x - sz.x - m)
 	at.y = clampf(at.y, m, vs.y - sz.y - m)
+	# round F UX: never over Asa herself; step to the roomier side of her, still under the bubble
+	var fr: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
+	if not fr.is_empty():
+		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6))
+		if Rect2(at, sz).intersects(asa_r):
+			var right := asa_r.end.x + m
+			var left := asa_r.position.x - sz.x - m
+			if vs.x - asa_r.end.x >= asa_r.position.x and right + sz.x <= vs.x - m:
+				at.x = right
+			elif left >= m:
+				at.x = left
+			else:
+				at.x = right
+			at.x = clampf(at.x, m, vs.x - sz.x - m)
+			dodged_asa += 1
 	name_prompt.position = at
 
 func submit_name(raw: String) -> void:
@@ -368,6 +386,7 @@ func _build_story_card(ask: String, options: Array) -> void:
 	later.name = "Later"
 	later.text = str(_t()["choice_later"])
 	later.custom_minimum_size = Vector2(ScreenLayout.w(420), ScreenLayout.touch(48))
+	later.add_theme_font_size_override("font_size", ScreenLayout.type(16))   # same type as the options
 	UiKit.style_secondary(later, 18)
 	UiKit.add_press(later)
 	later.pressed.connect(func(): story_card.visible = false; choices_sent.append([_story, -1]))

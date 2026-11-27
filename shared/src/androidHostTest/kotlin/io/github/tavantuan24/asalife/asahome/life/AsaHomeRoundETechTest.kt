@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,5 +132,41 @@ class AsaHomeRoundETechTest {
         System.getenv("ASAHOME_DUMP_LIFE")?.takeIf { it.isNotBlank() }?.let { path ->
             java.io.File(path).writeText(life.toString())
         }
+    }
+
+    /**
+     * Round F preview data: three days in a row (streak 3), the puppy and hamster met and named,
+     * an iced-tea answer on the sit talk, a story half read. Written to ASAHOME_DUMP_LIFE_R6 when
+     * set, for tests/capture_r6.gd; the greeting has a callback in it.
+     */
+    @Test
+    fun previewLifeR6_realSnapshot_dump() = runBlocking<Unit> {
+        fixture.epochMillis = monday + 9 * hour
+        val (db, uid) = fixture.seededDatabase()
+        val feature = AsaHomeFeature.room(db, fixture.time, RoomWalletRepository(db), starterFurniture = false, lifeStore = InMemoryAsaHomeLifeStore()) { uid }
+        feature.ensureReady()
+        var load: JsonObject? = null
+        for (d in 0 until 3) {
+            fixture.epochMillis = monday + d * 24 * hour + (9 + d * 3) * hour
+            val s = feature.hostSession()
+            val out = s.onEngineMessage("engine.ready", "r$d", JsonObject(mapOf("engine" to JsonPrimitive("godot"))))
+            load = out.first { it.type == "scene.load" }.payload["life"]!!.jsonObject
+            if (d == 0) {
+                val sets = listOf(
+                    Triple("guests", "cat", ""), Triple("guests", "rabbit", ""), Triple("guests", "puppy", ""), Triple("guests", "hamster", ""),
+                    Triple("guest_names", "cat", "Mướp"), Triple("guest_names", "puppy", "Mochi"),
+                    Triple("saving", "sofa_pink", "sofa_pink|Ghế sofa hồng|240"),
+                )
+                for ((i, t) in sets.withIndex()) {
+                    s.onEngineMessage("event.ui", "p$i", ui("LOCAL_SET", "op-r6-$i", "section" to t.first, "key" to t.second, "value" to t.third))
+                }
+                s.onEngineMessage("event.ui", "sit", ui("CARE", "op-r6-sit", "care" to "sit", "choice" to "t_tea:1"))
+                s.onEngineMessage("event.ui", "pet", ui("PET", "op-r6-pet", "kind" to "puppy"))
+            }
+        }
+        val life = load!!
+        assertEquals(3, life["streak"]!!.jsonPrimitive.content.toInt(), "three days in a row: ${life["streak"]}")
+        assertTrue("callback" in life, "the third day greets with a callback: ${life.keys}")
+        System.getenv("ASAHOME_DUMP_LIFE_R6")?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path).writeText(life.toString()) }
     }
 }

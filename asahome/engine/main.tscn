@@ -4,29 +4,29 @@
 [ext_resource type="Script" path="res://room/room.gd" id="2"]
 [ext_resource type="Script" path="res://room/iso_camera.gd" id="3"]
 
-[node name="AsaHomeMain" type="Node2D"]
+[node name="AsaHomeMain" type="Node2D" unique_id=523289396]
 script = ExtResource("1")
 
-[node name="Background" type="CanvasLayer" parent="."]
+[node name="Background" type="CanvasLayer" parent="." unique_id=873020677]
 layer = -10
 
-[node name="ColorRect" type="ColorRect" parent="Background"]
+[node name="ColorRect" type="ColorRect" parent="Background" unique_id=1102241055]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(1, 0.94, 0.96, 1)
 
-[node name="Room" type="Node2D" parent="."]
+[node name="Room" type="Node2D" parent="." unique_id=1915528149]
 script = ExtResource("2")
 
-[node name="Camera" type="Camera2D" parent="."]
+[node name="Camera" type="Camera2D" parent="." unique_id=106241805]
 script = ExtResource("3")
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1007296786]
 layer = 10
 
-[node name="Label" type="Label" parent="HUD"]
+[node name="Label" type="Label" parent="HUD" unique_id=19151919]
 offset_left = 24.0
 offset_top = 24.0
 offset_right = 400.0

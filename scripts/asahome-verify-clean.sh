@@ -21,7 +21,8 @@ for run in 1 2; do
   test -s "$PCK"
   shas+=("$(sha256sum "$PCK" | cut -d' ' -f1)")
   echo "clean export $run ok: $(stat -c %s "$PCK") bytes, sha256 ${shas[-1]}"
-  if [ "$run" = "2" ] && [ -n "${ASAHOME_KEEP_PCK:-}" ]; then cp "$PCK" "$ASAHOME_KEEP_PCK"; fi
+  if [ -n "${ASAHOME_KEEP_PCK:-}" ]; then cp "$PCK" "$ASAHOME_KEEP_PCK.run$run"; [ "$run" = "2" ] && cp "$PCK" "$ASAHOME_KEEP_PCK"; fi
+  if [ -n "${ASAHOME_KEEP_TREE:-}" ]; then rm -rf "$ASAHOME_KEEP_TREE.run$run"; cp -a "$TMP" "$ASAHOME_KEEP_TREE.run$run"; fi
   rm -rf "$TMP"
 done
 if [ "${shas[0]}" != "${shas[1]}" ]; then echo "NOT deterministic: ${shas[0]} != ${shas[1]}"; exit 1; fi

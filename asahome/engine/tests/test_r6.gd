@@ -255,6 +255,8 @@ func _game(t, main) -> void:
 	main.home_life.life["callback"] = {"id": "cbp_tea_hot", "text": "Asa nhớ bạn thích trà nóng, nên ấm trà đang ủ sẵn trên bàn rồi nè."}
 	main.home_life.life["event"] = {"id": "xmas", "decor": "xmas", "lines": ["Giáng sinh tới rồi!"], "linesEn": ["Christmas!"]}
 	ctl._greeted = false
+	ctl.callback_said = ""
+	main.room_hud.set_flag("cb_" + HomeClock.date_string(), false)   # once a day: an earlier suite may have said it
 	sp.clear()
 	ctl.maybe_greet()
 	t.check(ctl.greet_kind == "callback", "greeting: the callback outranks the event / season line (%s)" % ctl.greet_kind)
@@ -270,6 +272,10 @@ func _game(t, main) -> void:
 	await t.process_frame
 	rf.place_name_prompt()
 	t.check(rf.name_prompt_up() and sp.is_showing() and rf.name_prompt.get_global_rect().position.y >= sp.bubble_rect().end.y - 1.0, "naming: Asa asks in her bubble, the field sits under it")
+	var fr0: Array = main.focus_rects()
+	t.check(fr0.is_empty() or not rf.name_prompt.get_global_rect().intersects(fr0[0]), "naming: the field never covers Asa")
+	var nb: Button = rf.name_prompt.find_child("NameOk", true, false)
+	t.check(nb != null and nb.get_theme_font_size("font_size") == ScreenLayout.type(16), "naming: readable button type (16)")
 	var le: LineEdit = rf.name_prompt.find_child("NameField", true, false)
 	t.check(le != null and le.get_theme_stylebox("normal") is StyleBoxFlat and le.custom_minimum_size.y >= ScreenLayout.dp(48) - 0.5, "naming: a themed field >= 48 dp")
 	_audit(t, main, "naming prompt")
@@ -302,8 +308,15 @@ func _game(t, main) -> void:
 	rf.on_life(main.home_life.life)
 	t.check(rf.story_card_up() and main.choice_up() and main.bubbles_hidden(), "story: the choice card after its chapter (bubbles hide)")
 	_audit(t, main, "story choice")
+	var lb: Button = rf.story_card.find_child("Later", true, false)
+	var ob: Button = rf.story_card.find_child("Option0", true, false)
+	t.check(lb != null and ob != null and lb.get_theme_font_size("font_size") == ob.get_theme_font_size("font_size"), "story: 'Để sau' uses the options' type size")
+	r2.place_saving_sign()
+	t.check(not r2.saving_sign_rect().has_area(), "story: the saving sign steps aside while the card is up")
 	rf.pick_story_option(1)
 	t.check(not rf.story_card_up() and rf.choices_sent.back() == ["musicbox", 1], "story: the pick is sent once (LOCAL_SET storyChoice)")
+	r2.place_saving_sign()
+	t.check(r2.saving_note == null or r2.saving_note.visible or r2.sign_moves > 0, "story: the sign comes back after the card")
 	var ls: Array = tr.received.filter(func(m): return "storyChoice" in m)
 	t.check(not ls.is_empty(), "story: LOCAL_SET storyChoice reaches Kotlin")
 	rf.on_result({"accepted": true, "chapter": 3})
@@ -314,6 +327,11 @@ func _game(t, main) -> void:
 	df.apply_life({"event": {"decor": "xmas"}, "keepsakes": [{"id": "quest_teapot"}, {"id": "quest_starmap"}, {"id": "cat_bell"}]})
 	t.check(df.shelf_slots().size() == 2, "story: finished keepsakes on the wall shelf")
 	t.check(df.decor == "xmas" and df.decor_points().size() == 5, "event: Christmas decor in the room")
+	var blk: Array = df._blockers()
+	t.check(df.shelf_ab.size() == 2 and RoomDecorF._clear(RoomDecorF.shelf_box(df.shelf_ab[0], df.shelf_ab[1]), blk), "shelf: on a wall stretch clear of the door / frames / window")
+	t.check(df.tree_at != Vector2.INF and RoomDecorF._clear(Rect2(df.tree_at + Vector2(-24, -66), Vector2(48, 70)), df._blockers(60.0)), "xmas: the tree stands on a free floor spot")
+	var doors: Array = main.room.room_def.get("doors", [])
+	t.check(doors.is_empty() or blk.size() > main.room.placement_nodes().size(), "shelf: the doors count as wall blockers")
 	df.apply_life({"keepsakes": []})
 	t.check(df.decor == "" and df.shelf_slots().is_empty(), "event: the decor goes when the window ends")
 
@@ -350,6 +368,12 @@ func _game(t, main) -> void:
 	t.check(not main.exit_waiting and main.exit_how == "fallback", "exit: 1.5 s fallback")
 
 func _tech(t) -> void:
+	# ------------------------------------------------ TECH 5: deterministic PCK (scene node ids pinned)
+	for sc in ["res://main.tscn", "res://poc/poc_main.tscn"]:
+		if FileAccess.file_exists(sc) and FileAccess.get_file_as_string(sc).contains("[node "):
+			var txt := FileAccess.get_file_as_string(sc)
+			var nodes := txt.count("[node ")
+			t.check(nodes > 0 and txt.count(" unique_id=") == nodes, "pck: every node in %s has a fixed unique_id (else export draws random ids)" % sc)
 	# ------------------------------------------------ TECH 4: lazy guest sheets in the shared budget
 	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
 	var b0 := GuestSheets.shared_bytes()

@@ -1269,6 +1269,10 @@ func hud_band() -> Array:
 func place_saving_sign() -> void:
 	if saving_note == null or not is_instance_valid(saving_note):
 		return
+	# round F UX: a choice card / sheet is up: the sign steps aside (no world icon over a card)
+	if main != null and main.has_method("bubbles_hidden") and main.bubbles_hidden():
+		saving_note.visible = false
+		return
 	var base := Iso.grid_to_local(Vector2(0.0, 1.4))
 	var band := hud_band()
 	for lift in SIGN_LIFTS:
