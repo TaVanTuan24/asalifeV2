@@ -1,4 +1,4 @@
-## Review round J ART (approved): hand-drawn UI pieces with density variants: the ui_bars set (tea
+## Review round J ART (approved; ui_bars v2 1x/2x/3x at 21:34): hand-drawn UI pieces with density variants: the ui_bars set (tea
 ## panel 9-slice, tea saucer, guest panel 9-slice, guest gauge tray 9-slice) and the guest bar
 ## icons (heart, ball, fish, millet, bone, carrot, seed, acorn). Files are <base>_1x / _2x and an
 ## optional _3x (drops in later, no code change).

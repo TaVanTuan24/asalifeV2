@@ -563,11 +563,13 @@ func _ui_bars(t, main) -> void:
 	var ks := UiBars.available(UiBars.DIR, "ui_tea_panel_9s")
 	t.check(ks.has(1) and ks.has(2), "ART: ui_bars 1x and 2x are there (%s)" % [ks])
 	var top: int = ks.back()
+	t.check(UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.745) == 3 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.65) == 2, "ART: the r10 phone (cpd 1.83 x stretch 1.5 = 2.745) gets 3x, native 1.65 gets 2x")
 	t.check(UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 0.9) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.0) == 1 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 1.2) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.0) == 2 and UiBars.pick_k(UiBars.DIR, "ui_tea_panel_9s", 2.75) == top, "ART: the smallest variant that covers the on-screen size, else the largest")
 	t.check(UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 1.5) == 2 and UiBars.pick_k(UiBars.ICON_DIR, "guest_icon_heart", 2.75) == UiBars.available(UiBars.ICON_DIR, "guest_icon_heart").back(), "ART: the guest icons use the same chooser")
 	var src := FileAccess.get_file_as_string("res://room/ui_bars.gd")
 	t.check(src.contains("const KS := [1, 2, 3]") and not src.contains("> 1.5"), "ART: a 3x drops in without code changes; no fixed cpd threshold")
-	for k in [1, 2]:
+	t.check(ks == [1, 2, 3], "ART: ui_bars v2 ships 1x / 2x / 3x (%s)" % [ks])
+	for k in ks:
 		var tx := UiBars.tex_k(UiBars.DIR, "ui_guest_gauge_9s", k)
 		if tx == null:
 			continue

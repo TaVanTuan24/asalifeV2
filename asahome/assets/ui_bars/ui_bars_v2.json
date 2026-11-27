@@ -1,0 +1,292 @@
+{
+ "group": "ui_bars",
+ "version": "v2",
+ "status": "PREVIEW_ONLY",
+ "scale": 1.0,
+ "v1_untouched": true,
+ "engine_read": "asahome-int @ed69a41e (2026-11-27 20:35 UTC+7; working tree has an uncommitted ui_bars.gd edit by Code Bot: pick_k caching / notes, same chooser). project.godot: viewport 1280x720, window/stretch/mode=\"canvas_items\", aspect=\"expand\". ScreenLayout.canvas_per_dp() = clamp((dpi/160)/min(win/1280x720), 1.0, 2.2) (forced_cpd overrides), so screen px of a dp-sized item = size * cpd * stretch_scale (= size * dpi/160 when not clamped); r10 reference phone 2400x1080: cpd 1.83 x stretch 1.5 = 2.75 -> a dp(24) icon is 66 screen px. Engine now (ed69a41e): UiBars picks by real on-screen size (need = canvas_px * screen_per_canvas / unit_px; smallest k >= need), draws 9-slices dp-sized through a scale transform, and already loads guest_icon_<id>_<k>x icons; v1 (944df593) chose 2x by cpd only.",
+ "selection_rule": "ONE rule for every ui_bars v2 and guest_icons v2 texture: S = u * stretch_scale = screen px per 1x texture px, where u = canvas px per 1x px of the piece (ScreenLayout.dp(1) = canvas_per_dp for dp-sized pieces; as the engine draws them at @ed69a41e that is EVERY piece: dp(24) icons, the dp-sized tea plate, and all 9-slice borders via UiBars.draw_nine; a piece drawn at fixed canvas px would use u = 1) and stretch_scale = screen px per canvas px (UiBars.screen_per_canvas(ci) = viewport final transform scale; project.godot canvas_items / expand, base 1280x720, so min(window_w/1280, window_h/720)). Variant k = 1 if S <= 1.1, k = 2 if S <= 2.2, else k = 3 (prefer a downscale, never more than x1.1 upscale up to S = 3.3; above 3.3 the 3x is upscaled x(S/3)). Draw the k variant at u/k canvas px per texture px (S/k screen px per texture px): icons / plate into their design rect; 9-slices under draw_set_transform(scale u/k) with the rect size x k/u and texture margins = 1x margin x k (what UiBars.draw_nine does), so every border is 1x margin x S screen px for every k.",
+ "u_per_item": {
+  "ui_tea_panel_9s_v2": "cpd (UiBars.draw_nine draws the border at 28 dp; content margins 18/12 canvas px stay code)",
+  "ui_guest_panel_9s_v2": "cpd (border 18 dp)",
+  "ui_guest_gauge_9s_v2": "cpd (border 12 dp in the touch(150) x touch(72) gauge)",
+  "ui_tea_plate_v2": "cpd (gauge max(touch(124), dp(180)))"
+ },
+ "worked_examples": {
+  "A": {
+   "case": "desktop window 1280x720 (cpd 1.0, stretch 1.0)",
+   "cpd": 1.0,
+   "stretch": 1.0,
+   "S": 1.0,
+   "k": 1
+  },
+  "B": {
+   "case": "cpd 1.33, stretch 1.0",
+   "cpd": 1.33,
+   "stretch": 1.0,
+   "S": 1.33,
+   "k": 2
+  },
+  "C": {
+   "case": "r10 reference phone 2400x1080 (cpd 1.83 x stretch 1.5)",
+   "cpd": 1.83,
+   "stretch": 1.5,
+   "S": 2.745,
+   "k": 3
+  },
+  "D": {
+   "case": "forced_cpd 2.75, stretch 1.0 (canvas_per_dp() clamps real devices to 2.2)",
+   "cpd": 2.75,
+   "stretch": 1.0,
+   "S": 2.75,
+   "k": 3
+  }
+ },
+ "engine_chooser_note": "UiBars.pick_k at @ed69a41e takes the smallest k >= need (never upscales); this v2 rule allows up to x1.1 upscale, so the two differ only for S in (1.0, 1.1] (rule 1x / engine 2x) and (2.0, 2.2] (rule 2x / engine 3x). File names <base>_v2_<k>x.png fit the engine pattern <base>_<k>x.png with base = <name>_v2.",
+ "items": {
+  "ui_tea_panel_9s_v2_1x": {
+   "file": "ui_bars/ui_tea_panel_9s_v2_1x.png",
+   "density": "1x",
+   "size": [
+    64,
+    64
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    28,
+    28,
+    28,
+    28
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "9d64b1b6d84cccce86c8bb8f36d81e9f"
+  },
+  "ui_tea_panel_9s_v2_2x": {
+   "file": "ui_bars/ui_tea_panel_9s_v2_2x.png",
+   "density": "2x",
+   "size": [
+    128,
+    128
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    56,
+    56,
+    56,
+    56
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "701e86b55c37f428f2895ad875fe80b7"
+  },
+  "ui_tea_panel_9s_v2_3x": {
+   "file": "ui_bars/ui_tea_panel_9s_v2_3x.png",
+   "density": "3x",
+   "size": [
+    192,
+    192
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    84,
+    84,
+    84,
+    84
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "77e9dba2038cc1e0416b2abc7ec93f42"
+  },
+  "ui_guest_panel_9s_v2_1x": {
+   "file": "ui_bars/ui_guest_panel_9s_v2_1x.png",
+   "density": "1x",
+   "size": [
+    44,
+    44
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    18,
+    18,
+    18,
+    18
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "bf56fcfac9249d1fbebf69099a18be94"
+  },
+  "ui_guest_panel_9s_v2_2x": {
+   "file": "ui_bars/ui_guest_panel_9s_v2_2x.png",
+   "density": "2x",
+   "size": [
+    88,
+    88
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    36,
+    36,
+    36,
+    36
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "d1b71adf4f7ac9ba5de8f0f7afb7d9b6"
+  },
+  "ui_guest_panel_9s_v2_3x": {
+   "file": "ui_bars/ui_guest_panel_9s_v2_3x.png",
+   "density": "3x",
+   "size": [
+    132,
+    132
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    54,
+    54,
+    54,
+    54
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "panel background, under everything",
+   "md5": "04c3d73c3178d12e6f4808d22ec0eed7"
+  },
+  "ui_guest_gauge_9s_v2_1x": {
+   "file": "ui_bars/ui_guest_gauge_9s_v2_1x.png",
+   "density": "1x",
+   "size": [
+    32,
+    32
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    12,
+    12,
+    12,
+    12
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "first call of GuestPlay._draw_gauge, under ground line / time bar / mode drawings",
+   "md5": "de50799b0e870896fa67dfde3a8b230d"
+  },
+  "ui_guest_gauge_9s_v2_2x": {
+   "file": "ui_bars/ui_guest_gauge_9s_v2_2x.png",
+   "density": "2x",
+   "size": [
+    64,
+    64
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    24,
+    24,
+    24,
+    24
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "first call of GuestPlay._draw_gauge, under ground line / time bar / mode drawings",
+   "md5": "62c6923ba16b7b9227c29172bc167787"
+  },
+  "ui_guest_gauge_9s_v2_3x": {
+   "file": "ui_bars/ui_guest_gauge_9s_v2_3x.png",
+   "density": "3x",
+   "size": [
+    96,
+    96
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": [
+    36,
+    36,
+    36,
+    36
+   ],
+   "content_margins": "set explicitly in code (StyleBoxTexture defaults content margins to the texture margins)",
+   "draw_order": "first call of GuestPlay._draw_gauge, under ground line / time bar / mode drawings",
+   "md5": "1060139240398a4c3740116a6692373b"
+  },
+  "ui_tea_plate_v2_1x": {
+   "file": "ui_bars/ui_tea_plate_v2_1x.png",
+   "density": "1x",
+   "size": [
+    180,
+    180
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": null,
+   "content_margins": null,
+   "draw_order": "first call of the tea _draw_gauge (replaces the pink disc), under inner/tea/band/shell/target/steam",
+   "md5": "23ec9e4599fa093674aa8f274e3c6fb0"
+  },
+  "ui_tea_plate_v2_2x": {
+   "file": "ui_bars/ui_tea_plate_v2_2x.png",
+   "density": "2x",
+   "size": [
+    360,
+    360
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": null,
+   "content_margins": null,
+   "draw_order": "first call of the tea _draw_gauge (replaces the pink disc), under inner/tea/band/shell/target/steam",
+   "md5": "fbdfaa071d2896ac896fb4267dca83e6"
+  },
+  "ui_tea_plate_v2_3x": {
+   "file": "ui_bars/ui_tea_plate_v2_3x.png",
+   "density": "3x",
+   "size": [
+    540,
+    540
+   ],
+   "anchor": [
+    0,
+    0
+   ],
+   "nine_slice_margins_ltrb": null,
+   "content_margins": null,
+   "draw_order": "first call of the tea _draw_gauge (replaces the pink disc), under inner/tea/band/shell/target/steam",
+   "md5": "9221f65006e28b554214a23260ab0168"
+  }
+ },
+ "fixes_vs_v1": {
+  "tray_right_edge_alpha": "9-slice textures: every semi px must be 4-adjacent to a0 (strict outer AA) -> the v1 tray right-edge partial alpha (1x (30,13) a231, 2x (62,26-28)) is gone (see proof semi_not_4adjacent_to_a0 = 0)",
+  "diagonal_notches": "both notch rules filled every pass; analytic edges: an AA px flagged as notch is raised to a128 (stays edge AA) -> 0 diagonal notches",
+  "plate_rim": "painted disc hard-cut / hard-filled to one analytic circle fitted to the painted rim (median radius) -> rim ripple <= 0.25 px (ray-measured), was 1.75 / 2.0 / 3.0 px before the cut at 1x / 2x / 3x",
+  "nine_slice_silhouette": "panel / tray silhouettes hard-cut to one analytic rounded rectangle (design radius r*k) so 1x/2x/3x corners match; colours stay the painting"
+ },
+ "paint": "same 3 GenerateImage paintings as v1 (no repaint); per density its own BOX downscale (crop phase searched for the fewest hard fills), locked method (no flow/blend/warp/TELEA/blur/colour filter)."
+}
