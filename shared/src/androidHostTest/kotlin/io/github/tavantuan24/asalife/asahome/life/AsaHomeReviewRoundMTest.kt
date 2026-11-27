@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -123,5 +124,28 @@ class AsaHomeReviewRoundMTest {
         assertFalse("nước" in c || "bơi" in c, c)
         assertTrue("vảy" in c)
         assertFalse("vảy" in AsaHomeLifeRoundL.CLUE2["shrimp"]!!)
+    }
+
+    @Test
+    fun p2_7_aWrongFirstTreat_getsASecondTry_withClue2_thenCounts() = runBlocking<Unit> {
+        val l = life()
+        val d = LocalDate(2026, 11, 30)
+        fixture.epochMillis = at(d, 9)
+        l.localSet("u", "guests", "puppy", "")
+        val fav = AsaHomeLifeRoundH.favorite("puppy", d.toString())!!
+        val wrong = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav }
+        val w = l.localSet("u", "treat", "puppy", wrong)
+        assertEquals("treat_retry", w.kind)
+        assertTrue(w.line!!.contains(AsaHomeLifeRoundH.clue2("puppy", d.toString())), "the retry line carries clue2")
+        val tr = l.snapshot("u")["treats"]!!.jsonArray.map { it.jsonObject }.first { it["kind"]!!.jsonPrimitive.content == "puppy" }
+        assertEquals("false", tr["fedToday"]?.jsonPrimitive?.content ?: "false", "not fed yet: the bar offers the treats again")
+        val w2 = l.localSet("u", "treat", "puppy", wrong)
+        assertEquals("treat", w2.kind, "one second try only")
+        fixture.epochMillis = at(d.plus(DatePeriod(days = 1)), 9)
+        l.localSet("u", "guests", "puppy", "")
+        val fav2 = AsaHomeLifeRoundH.favorite("puppy", d.plus(DatePeriod(days = 1)).toString())!!
+        val wrong2 = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav2 }
+        assertEquals("treat_retry", l.localSet("u", "treat", "puppy", wrong2).kind)
+        assertEquals("treat_fav", l.localSet("u", "treat", "puppy", fav2).kind, "the second try can still find the favourite")
     }
 }

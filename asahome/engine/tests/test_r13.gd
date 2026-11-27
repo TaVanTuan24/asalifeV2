@@ -27,6 +27,7 @@ func run(t) -> void:
 	_ribbon_phase(t)
 	await _bird_scale(t, main)
 	await _low_memory(t, main)
+	await _riddle_retry(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -272,3 +273,32 @@ func _low_memory(t, main) -> void:
 	t.check(not had_rabbit or g.gs.has_kind("rabbit"), "M tech P3 3: ...and come back lazily on request")
 	t.check(TeaCupArt.get_art(1.0) != null, "M tech P3 3: the tea art reloads on its next use")
 	_clear_guest(main)
+
+# ---------------------------------------------------------------- P2 7: the watch cue, a second try
+func _riddle_retry(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	main.home_life.life["treats"] = r10._treats6()
+	g.set_process(false)
+	r10._stay(main, "cat")
+	rf._stay_key = "r13|riddle"
+	rf._guest_done = {}
+	rf._tick_guest_bar()
+	rf.give_clue("cat")
+	rf._tick_clue2(0.5)
+	t.check(rf.watch_cue_up() and rf.watch_cue.text != "", "M P2 7: a 'watch the guest' cue shows during the clue2 wait (%s)" % (rf.watch_cue.text if rf.watch_cue != null else "-"))
+	rf.give_treat("millet")
+	rf._tick_clue2(0.1)
+	t.check(not rf.watch_cue_up(), "M P2 7: ...and goes once a treat is given")
+	var r0: int = rf.retries
+	main.home_life.result.emit({"accepted": true, "kind": "treat_retry", "line": "Bé ăn ngon lành, nhưng hình như hôm nay thích món khác hơn. Gợi ý nè: ..."})
+	await t.process_frame
+	t.check(rf.retries == r0 + 1 and not rf._guest_done.has("treat"), "M P2 7: a wrong first treat opens a second try")
+	t.check(rf.sniff_target >= 0, "M P2 7: ...the guest now leans toward its favourite (clue2's behaviour)")
+	var tb = rf.guest_bar.get_node("Treats").get_child(0) if rf.guest_bar != null and rf.guest_bar.get_node("Treats").get_child_count() > 0 else null
+	t.check(tb != null and not (tb as Button).disabled, "M P2 7: the treat chips are enabled again")
+	t.check(rf.give_treat("fish"), "M P2 7: the second treat can be given")
+	g.set_process(true)
+	g.leave()
+	for i in 200:
+		g.step(0.05)

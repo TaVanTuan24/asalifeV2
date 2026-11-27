@@ -119,7 +119,7 @@ class AsaHomeReviewRoundHTest {
         val fav = AsaHomeLifeRoundH.favorite("puppy", today)!!
         val wrong = AsaHomeLifeRoundH.MENU["puppy"]!!.first { it != fav }
         val w = l.localSet("u", "treat", "puppy", wrong)
-        assertTrue(w.accepted); assertEquals("treat", w.kind); assertNull(w.souvenir)
+        assertTrue(w.accepted); assertEquals("treat_retry", w.kind, "round M P2 7: a wrong first treat gets a second try"); assertNull(w.souvenir)
         assertEquals(AsaHomeLifeRoundH.wrongLine("puppy", today), w.line)
         val r = l.localSet("u", "treat", "puppy", fav)
         assertEquals("treat_fav", r.kind)

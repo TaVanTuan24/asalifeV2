@@ -478,13 +478,54 @@ func give_clue2(kind: String) -> bool:
 
 func _tick_clue2(delta: float) -> void:
 	if clue2_wait < 0.0:
+		if watch_cue != null and is_instance_valid(watch_cue) and watch_cue.visible:
+			watch_cue.visible = false
 		return
 	if not _guest_staying() or _guest_done.has("treat"):
 		clue2_wait = -1.0
+		_sync_watch_cue()
 		return
 	clue2_wait -= delta
 	if clue2_wait <= 0.0:
 		give_clue2(str(main.room_guests.kind))
+	_sync_watch_cue()
+
+## Review round M P2 7: after a wrong first treat the treats come back for one more try, the guest
+## now leaning toward its favourite (the clue2 behaviour).
+var retries := 0   # tests
+func treat_retry() -> void:
+	if not _guest_staying():
+		return
+	_guest_done.erase("treat")
+	retries += 1
+	clue2_wait = -1.0
+	clue2_said += 1
+	_sniff(true)
+	_bar_kind = ""   # rebuild the chips (enabled again)
+	_tick_guest_bar()
+
+## Review round M P2 7: a small "watch the guest…" cue while clue2's wait runs (the 12 s are not dead).
+const T_WATCH_VI := "Để ý bé làm gì nè…"
+const T_WATCH_EN := "Watch what it does…"
+var watch_cue: Label = null
+func _sync_watch_cue() -> void:
+	var on := clue2_wait > 0.0 and guest_bar != null and guest_bar.visible and not _guest_done.has("treat")
+	if on and watch_cue == null:
+		watch_cue = Label.new()
+		watch_cue.name = "WatchCue"
+		watch_cue.add_theme_font_size_override("font_size", ScreenLayout.type(13))
+		watch_cue.add_theme_color_override("font_color", Color(0.45, 0.32, 0.4))
+		guest_bar.add_child(watch_cue)
+		guest_bar.move_child(watch_cue, 0)
+	if watch_cue != null and is_instance_valid(watch_cue):
+		watch_cue.text = T_WATCH_EN if english else T_WATCH_VI
+		# a soft breathing alpha so the eye goes to the guest, not the text
+		var a := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * 2.4)
+		watch_cue.modulate = Color(1, 1, 1, a if on else 0.0)
+		watch_cue.visible = on
+
+func watch_cue_up() -> bool:
+	return watch_cue != null and is_instance_valid(watch_cue) and watch_cue.visible
 
 var option_props: Array = []        # review round J G4: the offered treats on the floor
 var sniff_target := -1               # tests: the option the guest leaned toward
@@ -1001,6 +1042,15 @@ func _on_guest_result(r: Dictionary) -> bool:
 		if c1 != null and c1.asa != null and _play_pending_tier != "ok":
 			c1.asa.play_happy()
 		_play_pending = ""
+	# review round M P2 7: a wrong first treat: Kotlin's line (with clue2) and a second try
+	if k == "treat_retry":
+		var cr = _ctl()
+		var ln := str(r.get("line", ""))
+		guest_lines.append([k, ln])
+		if cr != null and cr.speech != null and ln != "" and not cr.away:
+			cr.speech.say(ln, cr.asa)
+		treat_retry()
+		return true
 	if not k in ["treat_fav", "treat", "guest_sit", "guest_play", "guest_play_great"]:
 		return false
 	var ctl = _ctl()

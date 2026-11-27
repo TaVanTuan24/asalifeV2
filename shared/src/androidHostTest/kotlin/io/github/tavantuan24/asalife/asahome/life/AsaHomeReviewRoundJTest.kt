@@ -382,13 +382,13 @@ class AsaHomeReviewRoundJTest {
             l.readChapter("u")
             if (dIdx == 99 || dIdx == 199 || dIdx == 399) {
                 val s = state()
-                marks[dIdx] = store.text!!.length to (s.seenVisits.size + s.fed.size)
+                marks[dIdx] = store.text!!.length to (s.seenVisits.size + s.fed.size + s.treatTries.size)   // round M: + the riddle retries (7-day window)
             }
         }
         val (c100, l100) = marks.getValue(99)
         val (c200, l200) = marks.getValue(199)
         val (c400, l400) = marks.getValue(399)
-        assertTrue(l400 <= l200 && l200 <= l100 + 8, "the per-visit lists are windowed ($l100 -> $l200 -> $l400)")
+        assertTrue(l400 <= l200 + 8 && l200 <= l100 + 8, "the per-visit lists are windowed ($l100 -> $l200 -> $l400)")
         assertTrue(c400 <= 96 * 1024, "a year of play stays under 96 KB of state ($c400 chars)")
         assertTrue(c400 - c200 <= (c200 - c100) * 2 + 4096, "no list grows faster over time ($c100 -> $c200 -> $c400)")
         val snap = l.snapshot("u")

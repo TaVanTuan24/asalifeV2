@@ -209,6 +209,7 @@ data class LifeState(
     val arcsSeason: Map<String, String> = emptyMap(),          // arc id -> the season key it was last told in
     // review round M
     val projectSince: String = "",                            // first day Asa had a project (yesterday's slots count from here)
+    val treatTries: List<String> = emptyList(),               // "date|kind": the riddle's second try was given
 )
 
 @Serializable
@@ -921,8 +922,16 @@ class AsaHomeLife(
                 } else {
                     special = LifeResult(kind = if (fav) "treat_fav" else "treat", line = if (fav) AsaHomeLifeRoundH.FAV_LINES[key] else AsaHomeLifeRoundH.wrongLine(key, d))
                 }
-                event = "treat"
-                s = s.copy(fed = s.fed.filter { it.substringBefore('|') >= today().minus(DatePeriod(days = 7)).toString() } + "$d|$key")
+                // review round M P2 7: a wrong FIRST treat of the day gets a second try (the line carries clue2);
+                // the guest is not counted as fed yet
+                val tryKey = "$d|$key"
+                if (!fav && tryKey !in s.treatTries) {
+                    s = s.copy(treatTries = s.treatTries.filter { it.substringBefore('|') >= today().minus(DatePeriod(days = 7)).toString() } + tryKey)
+                    special = special!!.copy(kind = "treat_retry")
+                } else {
+                    event = "treat"
+                    s = s.copy(fed = s.fed.filter { it.substringBefore('|') >= today().minus(DatePeriod(days = 7)).toString() } + "$d|$key")
+                }
             }
             // Review round H: "Ngồi cạnh bé" (key = kind): bond inside the daily care cap + that guest's talk
             "guestSit" -> {
