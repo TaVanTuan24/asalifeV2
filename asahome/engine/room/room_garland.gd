@@ -97,7 +97,26 @@ func _draw() -> void:
 	for p in bulbs():
 		var c: Color = colors[i % colors.size()]
 		var tw := 1.0 if reduced_motion else 0.75 + 0.25 * sin(_t * 2.6 + i * 1.7)
-		draw_circle(p, 9.0 if night else 6.5, Color(c, (0.34 if night else 0.18) * tw))
+		# round L UX P2 3: a soft radial halo (no hard-edged disc)
+		var hr := (14.0 if night else 10.0)
+		draw_texture_rect(halo_tex(), Rect2(p - Vector2(hr, hr), Vector2(hr, hr) * 2.0), false, Color(c, (0.55 if night else 0.3) * tw))
 		draw_circle(p + Vector2(0, 2), 3.6, c.lightened(0.1 * tw))
 		draw_circle(p + Vector2(-1, 1), 1.2, Color(1, 1, 1, 0.8))
 		i += 1
+
+## Round L UX P2 3: a white radial falloff (alpha 1 -> 0, eased) shared by every bulb halo.
+static var _halo: Texture2D = null
+static func halo_tex() -> Texture2D:
+	if _halo == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.18), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_halo = t
+	return _halo

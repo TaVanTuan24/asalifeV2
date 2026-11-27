@@ -22,6 +22,7 @@ func run(t) -> void:
 	await _play_twists(t, main)
 	await _skills_line(t, main)
 	await _light_fade(t, main)
+	_clock_and_halos(t)
 	await _orphan_adopted(t, main)
 	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
@@ -386,3 +387,16 @@ func _light_fade(t, main) -> void:
 	amb.set_cozy(not amb.cozy)
 	t.check(amb.overlay.color.is_equal_approx(amb.light_color()), "UX P2 2: reduced motion switches at once")
 	amb.reduced_motion = rm
+
+# ---------------------------------------------------------------- UX P2 3: clock face + garland halos
+func _clock_and_halos(t) -> void:
+	for r in 2:
+		var x: Transform2D = RoomLife.clock_face_xform(r)
+		t.check(absf(x.x.y / x.x.x) > 0.4 and absf(x.x.y / x.x.x) < 0.6, "UX P2 3: clock rot %d face lies in the wall plane (slope %.2f, a perspective ellipse)" % [r, x.x.y / x.x.x])
+	t.check(RoomLife.FACE.r - RoomLife.FACE.b < 0.3 and RoomLife.FACE.g > 0.8, "UX P2 3: the face is the painted cream, not a flat peach disc")
+	var tex: Texture2D = RoomGarland.halo_tex()
+	var img := tex.get_image()
+	var mid := img.get_pixel(32, 32).a
+	var half := img.get_pixel(48, 32).a
+	var edge := img.get_pixel(63, 32).a
+	t.check(mid > 0.9 and half > 0.1 and half < 0.8 and edge < 0.05, "UX P2 3: garland halos fall off softly (%.2f / %.2f / %.2f)" % [mid, half, edge])

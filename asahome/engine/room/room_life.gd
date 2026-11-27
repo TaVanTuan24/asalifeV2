@@ -3,12 +3,22 @@
 class_name RoomLife
 extends Node2D
 
-const FACE := Color(0.91, 0.66, 0.56, 1.0)
+const FACE := Color(0.97, 0.88, 0.74, 1.0)   # round L UX P2 3: the painted face's cream (no peach disc)
+const MARK := Color(0.66, 0.36, 0.32, 1.0)
 const HAND := Color(0.42, 0.22, 0.22, 1.0)
 const HUB := Color(0.55, 0.30, 0.28, 1.0)
-# Sprite-local face centre (px) for clock_round, rotation 0 and 1.
-const CLOCK_FACE := [Vector2(33, -106), Vector2(-34, -106)]
+# Sprite-local face centre (px) for clock_round, rotation 0 and 1 (round L: measured from the
+# painted face, the old one sat 3-6 px off).
+const CLOCK_FACE := [Vector2(30.6, -99.9), Vector2(-30.4, -99.8)]
 const CLOCK_RADIUS := 16.5
+## Round L UX P2 3: the face lies in the wall plane, so the unit circle maps to a perspective
+## ellipse: x along the wall (the iso slope), y straight down. Fitted to the painted face.
+const CLOCK_U := [Vector2(20.1, 9.55), Vector2(18.12, -8.45)]
+const CLOCK_V := [24.54, 22.58]
+
+static func clock_face_xform(rot: int) -> Transform2D:
+	var r := rot & 1
+	return Transform2D(CLOCK_U[r], Vector2(0, CLOCK_V[r]), CLOCK_FACE[r])
 
 var room: AsaRoom = null
 var reduced_motion := false
@@ -147,15 +157,18 @@ func _attach_clock(furn: FurnitureNode) -> void:
 
 func _draw_clock(n: Node2D, furn: FurnitureNode) -> void:
 	var rot := furn.rotation_q & 1
-	var c: Vector2 = CLOCK_FACE[rot]
 	var hm := _now_hm()
 	var ang := hand_angles(hm.x, hm.y)
-	n.draw_circle(c, CLOCK_RADIUS, FACE)
-	var hour_end := c + Vector2.from_angle(ang.x) * 9.0
-	var min_end := c + Vector2.from_angle(ang.y) * 13.0
-	n.draw_line(c, hour_end, HAND, 2.4, true)
-	n.draw_line(c, min_end, HAND, 1.6, true)
-	n.draw_circle(c, 2.2, HUB)
+	# a fresh face over the painted one (its hands show a fixed 10:10), drawn in the wall plane
+	n.draw_set_transform_matrix(clock_face_xform(rot))
+	n.draw_circle(Vector2.ZERO, 0.97, Color(FACE, 0.45))   # soft edge into the painted rim
+	n.draw_circle(Vector2.ZERO, 0.92, FACE)
+	for k in 12:
+		n.draw_circle(Vector2.from_angle(TAU * k / 12.0) * 0.78, 0.06, MARK)
+	n.draw_line(Vector2.ZERO, Vector2.from_angle(ang.x) * 0.48, HAND, 0.11, true)
+	n.draw_line(Vector2.ZERO, Vector2.from_angle(ang.y) * 0.68, HAND, 0.07, true)
+	n.draw_circle(Vector2.ZERO, 0.09, HUB)
+	n.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _sync_clocks() -> void:
 	for g in _clocks:
