@@ -52,6 +52,40 @@ const EASE_S := 0.6               # review r2: double-tap / mode zoom eases over
 var companion := false
 var follow: Node2D = null
 var _ease_t := -1.0
+var _ease_s := EASE_S
+## Review round K UX 5 / 6: close-ups (guest, hug) zoom at most CLOSE_UP_MAX x the view they started
+## from (stacked close-ups never multiply) and ease in and out over CLOSE_UP_EASE_S (no hard cut).
+const CLOSE_UP_MAX := 1.4
+const CLOSE_UP_EASE_S := 0.35
+var close_up_base := 0.0     # the zoom before the first open close-up (0: none open)
+var close_ups_open := 0
+var close_up_eases := 0      # tests
+
+## Opens a close-up: [factor] x the view it started from (capped), centred toward [at].
+func close_up_in(factor: float, at := Vector2(-1, -1)) -> void:
+	if close_ups_open == 0:
+		close_up_base = target_zoom
+	close_ups_open += 1
+	var z := close_up_base * minf(factor, CLOSE_UP_MAX)
+	set_zoom_target(z, at)
+	_close_ease()
+
+## Closes one close-up; the last one eases back to the view it started from.
+func close_up_out() -> void:
+	if close_ups_open <= 0:
+		return
+	close_ups_open -= 1
+	if close_ups_open == 0 and close_up_base > 0.0:
+		set_zoom_target(close_up_base)
+		close_up_base = 0.0
+		_close_ease()
+
+func _close_ease() -> void:
+	if reduced_motion:
+		_snap()
+		return
+	start_ease(CLOSE_UP_EASE_S)
+	close_up_eases += 1
 var _ease_zoom := 1.0
 var _ease_pos := Vector2.ZERO
 var _hold_t := 0.0
@@ -248,7 +282,8 @@ func enter_overview() -> void:
 		position = p0
 
 ## Review r2: a timed smoothstep from the current view to the target (instead of the soft lerp).
-func start_ease() -> void:
+func start_ease(secs := EASE_S) -> void:
+	_ease_s = maxf(0.05, secs)
 	_ease_t = 0.0
 	_ease_zoom = zoom.x
 	_ease_pos = position
@@ -299,7 +334,7 @@ func _process(delta: float) -> void:
 	_tick_follow(delta)
 	if _ease_t >= 0.0:
 		_ease_t += delta
-		var u := clampf(_ease_t / EASE_S, 0.0, 1.0)
+		var u := clampf(_ease_t / _ease_s, 0.0, 1.0)
 		var e := u * u * (3.0 - 2.0 * u)
 		var ez := lerpf(_ease_zoom, target_zoom, e)
 		zoom = Vector2(ez, ez)

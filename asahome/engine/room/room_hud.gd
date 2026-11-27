@@ -554,7 +554,7 @@ func _apply_dock_visibility() -> void:
 			# not open yet stays in its slot, dimmed and disabled, instead of reflowing the grid
 			if b in STABLE_MORE:
 				b.disabled = not on
-				b.modulate.a = 1.0 if on else 0.38
+				b.modulate.a = 1.0   # round K UX 7: a locked tile is drawn locked, not see-through
 				on = true
 			on = on and more_open and not _edit_mode
 		if b == btn_more_items:
@@ -570,14 +570,68 @@ func _apply_dock_visibility() -> void:
 	chev.queue_redraw()
 	btn_collapse.tooltip_text = _texts["less"] if dock_expanded else _texts["more"]
 	more_panel.visible = more_open and not _edit_mode and more_row.get_children().any(func(c): return bool(_want_vis.get(c, false)) or c in STABLE_MORE)
+	_style_more_tiles()
 	more_badge.visible = not more_open and (wishes_open > 0 or gift_waiting or recap_waiting)
 	more_badge.text = "•"
+
+## Review round K UX 7: the Thêm grid: ONE tile style for every item (same size, same soft tile),
+## a locked one keeps its tile with a lock badge and muted ink; rows aligned (as many columns as
+## makes the rows even, at most 4), and the grid never leaves the panel / the screen.
+const MORE_COLS_MAX := 4
+var more_locked: Array = []   # tests: the locked tiles
+func _style_more_tiles() -> void:
+	if more_row == null:
+		return
+	more_locked = []
+	var tile := Vector2.ZERO
+	for b in more_row.get_children():
+		if not (b is Button):
+			continue
+		if not b.has_meta("tile"):
+			b.set_meta("tile", true)
+			for st in ["normal", "hover", "pressed", "disabled"]:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = {"normal": Color(1, 1, 1, 0.62), "hover": Color(1, 1, 1, 0.85), "pressed": Color(0.95, 0.88, 0.93, 0.95), "disabled": Color(0.93, 0.91, 0.92, 1.0)}[st]
+				sb.border_color = Color(0.88, 0.8, 0.86, 1.0)
+				sb.set_border_width_all(1)
+				sb.set_corner_radius_all(16)
+				sb.content_margin_top = 36
+				sb.content_margin_bottom = 4
+				sb.content_margin_left = 6
+				sb.content_margin_right = 6
+				(b as Button).add_theme_stylebox_override(st, sb)
+			(b as Button).add_theme_color_override("font_disabled_color", Color(0.55, 0.5, 0.56))
+			var lk := HudIcon.make("lock", 18)
+			lk.name = "Lock"
+			lk.visible = false
+			b.add_child(lk)
+			(b as Button).resized.connect(func(): lk.position = Vector2(b.size.x - 22, 4))
+		var locked := (b as Button).disabled
+		(b.get_node("Lock") as CanvasItem).visible = locked
+		var ic := b.get_node_or_null("Icon") as CanvasItem
+		if ic != null:
+			ic.modulate.a = 0.45 if locked else 1.0
+		if locked:
+			more_locked.append(b)
+		(b as Button).custom_minimum_size = DOCK_BTN
+		if b.visible:
+			tile = tile.max((b as Button).get_combined_minimum_size())
+	for b in more_row.get_children():
+		if b is Button:
+			(b as Button).custom_minimum_size = tile.max(DOCK_BTN)
 
 func _place_more_panel() -> void:
 	if more_panel == null or not more_panel.visible:
 		return
 	var shown := more_row.get_children().filter(func(c): return c.visible).size()
-	more_row.columns = clampi(shown, 1, DOCK_MAX)
+	# round K UX 7: even rows (7 -> 4 + 3, 6 -> 3 + 3, 5 -> 3 + 2...), never wider than the screen
+	var rows := int(ceil(float(shown) / float(MORE_COLS_MAX)))
+	var cols := clampi(int(ceil(float(shown) / float(maxi(1, rows)))), 1, MORE_COLS_MAX)
+	var vx0: float = _layout.view.x if _layout != null else 1280.0
+	var tw: float = (more_row.get_child(0) as Control).get_combined_minimum_size().x if more_row.get_child_count() > 0 else DOCK_BTN.x
+	while cols > 1 and cols * (tw + 10.0) + 40.0 > vx0 - 16.0:
+		cols -= 1
+	more_row.columns = cols
 	more_panel.reset_size()
 	var sz := more_panel.get_combined_minimum_size()
 	more_panel.size = sz
@@ -591,12 +645,21 @@ func _place_more_panel() -> void:
 ## Christmas tree (ornament / star), the top chips fade out so they never hide the tree top / star; they come back at the normal zoom.
 var chips_zoom_hidden := false
 var zoom_close: Callable   # main: the camera is zoomed in close (not the guest close-up)
+## Review round K UX 11: the top-left chips (status, tasks, saving) are ONE group: they hide all
+## together or none (zoom, season moment, modal), never some of them.
+func top_chips() -> Array:
+	var out: Array = []
+	for c in [status_bar, tasks_chip, saving_chip]:
+		if c != null and is_instance_valid(c):
+			out.append(c)
+	return out
+
 func _tick_zoom_chips(delta: float) -> void:
 	var hide: bool = zoom_close.is_valid() and bool(zoom_close.call())
 	chips_zoom_hidden = hide
-	for c in [status_bar, tasks_chip]:
-		if c != null and is_instance_valid(c):
-			c.modulate.a = move_toward(c.modulate.a, 0.0 if hide else 1.0, delta * 4.0)
+	var target := 0.0 if (hide or modal_open) else 1.0
+	for c in top_chips():
+		c.modulate.a = 0.0 if modal_open else move_toward(c.modulate.a, target, delta * 4.0)
 
 func _process(delta: float) -> void:
 	_tick_zoom_chips(delta)
@@ -1099,9 +1162,9 @@ func set_modal(on: bool) -> void:
 	if modal_open == on:
 		return
 	modal_open = on
-	for c in [status_bar, tasks_chip, saving_chip]:
+	for c in top_chips():
 		if c != null:
-			c.modulate.a = 0.0 if on else 1.0
+			c.modulate.a = 0.0 if on else (0.0 if chips_zoom_hidden else 1.0)
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else (Control.MOUSE_FILTER_STOP if c == tasks_chip else Control.MOUSE_FILTER_IGNORE)
 	if not on and _layout != null:
 		_layout_top()
@@ -1647,7 +1710,13 @@ func set_gift_waiting(on: bool) -> void:
 var tier_label: Label
 var _tier_t := 0.0
 var tier_texts: Array = []      # tests
-func show_tier_slot(text: String, seconds := 2.4) -> void:
+## Review round K UX 10: the tier label has a clear owner: it sits by whoever earned it (Asa for a
+## care moment) instead of the top centre; [owner_at] returns that owner's head point on screen.
+var tier_owner := ""
+var _tier_owner_at: Callable
+func show_tier_slot(text: String, seconds := 2.4, owner := "", owner_at := Callable()) -> void:
+	tier_owner = owner
+	_tier_owner_at = owner_at
 	if text == "":
 		return
 	if tier_label == null:
@@ -1691,7 +1760,38 @@ func _place_tier() -> void:
 	var occ: Array = _tier_occ()
 	tier_label.size = sz
 	var g := ScreenLayout.dp(10.0)   # review round J item 5: a real gap (it touched the bubble at 1.65)
-	tier_label.position = place_clear(Vector2((view.x - sz.x) * 0.5, top), sz, occ, view, g, 8.0).floor()
+	var want := Vector2((view.x - sz.x) * 0.5, top)
+	if _tier_owner_at.is_valid():
+		var p = _tier_owner_at.call()
+		if p is Vector2:
+			var hp := p as Vector2
+			var lo := Vector2(8, top)
+			var hi := view - sz - Vector2(8, 8)
+			# above her head, else beside it (left / right), else the nearest clear spot
+			# the owner's own box (the occupied rect holding the head point) sets "beside"
+			var own := Rect2(hp - Vector2(ScreenLayout.dp(40.0), 0), Vector2(ScreenLayout.dp(80.0), 1))
+			for o in occ:
+				if (o as Rect2).has_point(hp):
+					own = o
+					break
+			# beside her head first (her speech bubble opens ABOVE her head), then above
+			var cands := [Vector2(own.position.x - sz.x - g - 1.0, hp.y - sz.y * 0.5),
+				Vector2(own.end.x + g + 1.0, hp.y - sz.y * 0.5),
+				Vector2(hp.x - sz.x * 0.5, own.position.y - sz.y - g - 1.0)]
+			want = (cands[0] as Vector2).clamp(lo, hi)
+			for c in cands:
+				var cc := (c as Vector2).clamp(lo, hi)
+				var r := Rect2(cc, sz).grow(g)
+				var ok := true
+				for o in occ:
+					if r.intersects(o as Rect2):
+						ok = false
+						break
+				if ok:
+					tier_label.position = cc.floor()
+					tier_places += 1
+					return
+	tier_label.position = place_clear(want, sz, occ, view, g, 8.0).floor()
 	tier_places += 1
 
 var tier_places := 0   # tests

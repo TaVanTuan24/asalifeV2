@@ -1194,11 +1194,10 @@ func hug_camera(on: bool) -> void:
 		hug_cam_on = true
 		_hug_cam_prev = cam.target_zoom
 		var at: Vector2 = ctl.asa.get_global_transform_with_canvas() * (ctl.asa.head_point() * 0.5)
-		cam.set_zoom_target(_hug_cam_prev * HUG_ZOOM, at)
+		cam.close_up_in(HUG_ZOOM, at)   # round K UX 5/6: capped at 1.4x, eased 0.35 s
 	else:
 		hug_cam_on = false
-		if _hug_cam_prev > 0.0:
-			cam.set_zoom_target(_hug_cam_prev)
+		cam.close_up_out()
 
 ## Round F juice: the hug ring completes: a reveal on the ring, sparkles, Asa squashes and settles.
 func hug_complete() -> void:
@@ -1312,7 +1311,7 @@ func show_tier(q: String) -> void:
 			ctl.emote.pop("note" if q == "good" else "heart")
 	_sparkle_asa(4 if q == "good" else 9)
 	if main != null and main.room_hud != null:
-		main.room_hud.show_tier_slot(str(_t().get("tier_" + q, "")), 2.2)
+		main.room_hud.show_tier_slot(str(_t().get("tier_" + q, "")), 2.2, "asa", _asa_head_screen)
 
 func show_perfect() -> void:
 	perfect_shows += 1
@@ -1324,7 +1323,14 @@ func show_perfect() -> void:
 			ctl.emote.pop("heart")
 	_sparkle_asa(14)
 	if main != null and main.room_hud != null:
-		main.room_hud.show_tier_slot(_t().get("perfect", "Hoàn hảo! Asa vui lắm"), 2.4)
+		main.room_hud.show_tier_slot(_t().get("perfect", "Hoàn hảo! Asa vui lắm"), 2.4, "asa", _asa_head_screen)
+
+## Review round K UX 10: Asa's head on screen (the tier label's owner; her heart emote is there too).
+func _asa_head_screen():
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or not ctl.asa.is_visible_in_tree():
+		return null
+	return ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
 
 func _finish_outcome(kind: String, r: Dictionary) -> void:
 	var moment := str(r.get("moment", "normal"))

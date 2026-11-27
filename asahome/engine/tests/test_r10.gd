@@ -721,7 +721,7 @@ func _item5(t, main) -> void:
 	var n1: int = count.call()
 	t.check(n0 == n1 and n0 >= 6, "item 5: the Thêm panel keeps its item count (%d / %d)" % [n0, n1])
 	hud._want(hud.btn_wish, false)
-	t.check(hud.btn_wish.disabled and hud.btn_wish.modulate.a < 0.5, "item 5: a feature not open yet stays in its slot, dimmed")
+	t.check(hud.btn_wish.disabled and (hud.btn_wish.get_node("Lock") as CanvasItem).visible and (hud.btn_wish.get_node("Icon") as CanvasItem).modulate.a < 0.5, "item 5 (round K UX 7): a feature not open yet stays in its slot, a locked tile")
 	hud._want(hud.btn_wish, was)
 	hud.set_more_open(false)
 	# the bird's note badge keeps clear of the speech bubble

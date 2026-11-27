@@ -1163,6 +1163,18 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
 	col.add_child(l)
+	# review round K (game P3 10): an earned moment tile shows its moment line (Kotlin's momentList)
+	var mline := str(a.get("line", ""))
+	if done and mline != "":
+		var ml := _label(13)
+		ml.name = "MomentLine"
+		ml.text = "“%s”" % (mline if mline.length() <= 90 else mline.substr(0, 88).strip_edges() + "…")
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ml.max_lines_visible = 3
+		ml.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
+		ml.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+		col.add_child(ml)
 	var s := _label(14)
 	# review round J U2: the real date, or nothing (never a placeholder)
 	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))

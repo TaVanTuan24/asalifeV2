@@ -1587,7 +1587,8 @@ func _highlight(pid: String) -> void:
 	_clear_highlight()
 	var n = room.placement_node(pid) if room != null else null
 	if n != null and n.has_method("set_highlight"):
-		n.set_highlight("selected")
+		# review round K UX 8: no green footprint outline outside edit mode, a soft glow instead
+		n.set_highlight("glow")
 		_highlighted = pid
 
 func _clear_highlight() -> void:

@@ -540,8 +540,11 @@ func _grab_later(path: String, kind: String) -> void:
 	if not is_inside_tree():
 		return
 	AsaCharacter.capture_still = true
+	var hid := hide_hud_for_photo()   # review round K (game P3 10): the photo is the room, no HUD
+	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
+	restore_hud(hid)
 	AsaCharacter.capture_still = false
 	if img != null and not img.is_empty():
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -551,6 +554,29 @@ func _grab_later(path: String, kind: String) -> void:
 			main.home_life.set_local("photos", path.get_file(), "%s|%s" % [HomeClock.date_string(), kind])
 	if main.has_method("guest_close_up"):
 		main.guest_close_up(false)
+
+## Review round K (game P3 10): every UI CanvasLayer of main (the HUD, guest bar, cards, chips)
+## is hidden for the moment's auto photo; returns what was hidden so it can come back.
+var photo_hidden := 0   # tests
+const PHOTO_UI_LAYER := 10   # UI layers (HUD 12, cards 16-21, bubbles 13-14); the light (5) stays
+func hide_hud_for_photo() -> Array:
+	var out: Array = []
+	if main == null:
+		return out
+	for c in main.get_children():
+		if c is CanvasLayer and (c as CanvasLayer).visible and (c as CanvasLayer).layer >= RoomRoundJ.PHOTO_UI_LAYER:
+			(c as CanvasLayer).visible = false
+			out.append(c)
+	if main.room_hud != null and main.room_hud.visible and not out.has(main.room_hud):
+		main.room_hud.visible = false
+		out.append(main.room_hud)
+	photo_hidden = out.size()
+	return out
+
+func restore_hud(hid: Array) -> void:
+	for c in hid:
+		if is_instance_valid(c):
+			c.visible = true
 
 # ---------------------------------------------------------------- the rain frog
 func _sync_frog() -> void:

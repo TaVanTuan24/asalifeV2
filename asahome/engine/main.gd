@@ -799,9 +799,18 @@ func _on_visitor_landed() -> void:
 		return
 	if room_companion != null and room_companion.is_open():
 		return
+	# review round K UX 10: the bird line only when the bird is actually on screen
+	if not bird_on_screen():
+		return
 	ctl.say_pool("visitor_bird")
 	if room_r2 != null:
 		room_r2.queue_guest_moment("bird", 4.0)
+
+func bird_on_screen() -> bool:
+	if room_visitor == null or not is_instance_valid(room_visitor) or not room_visitor.is_visible_in_tree():
+		return false
+	var p: Vector2 = room_visitor.get_global_transform_with_canvas().origin
+	return get_viewport().get_visible_rect().grow(-8.0).has_point(p)
 
 ## A cat or rabbit settled in the garden: Asa notices (prewritten line, no voice) and the first
 ## visit ever is photographed for the album's guest row (on device only).
@@ -929,11 +938,10 @@ func guest_close_up(on: bool) -> void:
 		var at: Vector2 = room_guests.head_point()
 		if ctl != null and ctl.asa != null:
 			at = at.lerp(ctl.asa.get_global_transform_with_canvas() * Vector2(0, -40), 0.5)
-		camera.set_zoom_target(_guest_cam_prev * GUEST_ZOOM, at)
+		camera.close_up_in(GUEST_ZOOM, at)   # round K UX 5/6: capped at 1.4x, eased 0.35 s
 	else:
 		guest_cam_on = false
-		if _guest_cam_prev > 0.0:
-			camera.set_zoom_target(_guest_cam_prev)
+		camera.close_up_out()
 
 ## Round H UX 7: SFX + a short buzz for a skill beat (tap: a soft click; hit: a pop; perfect: sparkle).
 var feedbacks: Array = []   # tests

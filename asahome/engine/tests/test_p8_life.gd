@@ -180,6 +180,9 @@ func run(t) -> void:
 	var gr: Vector2 = Iso.local_to_grid(g.spot(k1))
 	# wave 2 (t282): guests come inside the room now (was: the garden outside)
 	t.check(gr.x >= 0.0 and gr.y >= 0.0 and gr.x <= s.x and gr.y <= s.y, "C5/W2: the spot is inside the room (%s)" % gr)
+	# round K: the stay is clock-dependent (a night nap doubles it, a pink rug x1.4): bound it so
+	# the test does not depend on the hour it runs at
+	g._stay = minf(g._stay, 70.0)
 	for i in 100:
 		g.step(1.0)
 		if g.phase == "idle":

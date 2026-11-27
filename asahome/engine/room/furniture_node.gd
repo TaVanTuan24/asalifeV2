@@ -89,7 +89,21 @@ func _draw() -> void:
 		_draw_wall_placeholder()
 	else:
 		_draw_box()
-	if highlight != "":
+	if highlight == "glow":
+		# review round K UX 8: outside edit mode the seat Asa is heading to gets a soft warm glow
+		# on its footprint (no green outline)
+		var o0 := Vector2(pos)
+		var r0 := Rect2(tile_rect).grow(0.12)
+		var gp := PackedVector2Array()
+		for g in [r0.position, Vector2(r0.end.x, r0.position.y), r0.end, Vector2(r0.position.x, r0.end.y)]:
+			gp.append(Iso.grid_to_local(g - o0))
+		draw_colored_polygon(gp, Color(1.0, 0.9, 0.62, 0.16))
+		var inner := PackedVector2Array()
+		var cc := Iso.grid_to_local(Rect2(tile_rect).get_center() - o0)
+		for p in gp:
+			inner.append(cc.lerp(p, 0.7))
+		draw_colored_polygon(inner, Color(1.0, 0.92, 0.7, 0.14))
+	elif highlight != "":
 		var c := Color(0.55, 0.85, 0.65, 0.9) if highlight == "selected" else Color(0.95, 0.45, 0.5, 0.9)
 		var o := Vector2(pos)
 		var r := Rect2(tile_rect)

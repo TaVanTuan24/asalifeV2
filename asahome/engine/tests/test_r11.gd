@@ -18,6 +18,10 @@ func run(t) -> void:
 	await _play_rounds(t, main)
 	await _tea(t, main)
 	_tech(t, main)
+	await _close_ups(t, main)
+	await _ux_p2(t, main)
+	await _more_grid(t, main)
+	_album_photo(t, main)
 	await _lixi_clear(t, main)
 	_treat_icons(t)
 	if main.home_sfx != null:
@@ -277,3 +281,127 @@ func _lixi_clear(t, main) -> void:
 	main.overlay.want("lixi", false)
 	main.overlay.release("lixi")
 	_life_with(main, {"event": {}, "tet": {}})
+
+# ---------------------------------------------------------------- UX 5 / 6: close-up cap + ease
+func _close_ups(t, main) -> void:
+	var cam: IsoCamera = main.camera
+	if cam == null:
+		return
+	var rm: bool = cam.reduced_motion
+	cam.reduced_motion = false
+	var z0 := cam.target_zoom
+	var e0 := cam.close_up_eases
+	cam.close_up_in(1.3)
+	cam.close_up_in(1.3)   # a hug inside a guest close-up
+	t.check(cam.target_zoom <= z0 * IsoCamera.CLOSE_UP_MAX + 0.001 or cam.target_zoom == cam.max_zoom(), "UX 5: stacked close-ups stay <= 1.4x (%.2f)" % (cam.target_zoom / z0))
+	t.check(cam.easing() and cam.close_up_eases > e0, "UX 6: the close-up eases in (no hard cut)")
+	await t.create_timer(IsoCamera.CLOSE_UP_EASE_S * 0.5).timeout
+	t.check(cam.easing(), "UX 6: ... over about 0.35 s")
+	await t.create_timer(IsoCamera.CLOSE_UP_EASE_S).timeout
+	t.check(not cam.easing(), "UX 6: ... and is done after it")
+	cam.close_up_out()
+	cam.close_up_out()
+	t.check(is_equal_approx(cam.target_zoom, z0) and cam.easing(), "UX 6: the exit eases back to the view it started from")
+	await t.create_timer(IsoCamera.CLOSE_UP_EASE_S + 0.1).timeout
+	cam.reduced_motion = rm
+
+# ---------------------------------------------------------------- UX 8 / 10 / 11
+func _ux_p2(t, main) -> void:
+	var ctl = main.asa_controller()
+	var seat = null
+	for n in main.room.placement_nodes():
+		if n != null and n.has_method("set_highlight"):
+			seat = n
+			break
+	if seat != null:
+		ctl._highlight(str(seat.placement_id))
+		t.check(seat.highlight == "glow", "UX 8: outside edit mode the targeted seat gets a soft glow, no green outline")
+		ctl._clear_highlight()
+		t.check(seat.highlight == "", "UX 8: ... and it goes")
+	# the bird line only when the bird is on screen
+	if main.room_visitor != null:
+		var was: bool = main.room_visitor.visible
+		main.room_visitor.visible = false
+		t.check(not main.bird_on_screen(), "UX 10: a hidden bird is not on screen (no bird line)")
+		main.room_visitor.visible = was
+	# the tier label sits by its owner (Asa)
+	var r2 = main.room_r2
+	r2.show_tier("great")
+	await t.process_frame
+	var hud = main.room_hud
+	var tr: Rect2 = hud.tier_rect()
+	var head = r2._asa_head_screen()
+	t.check(hud.tier_owner == "asa" and head is Vector2 and tr.has_area(), "UX 10: the tier label has an owner (Asa)")
+	var fr: Array = main.focus_rects()
+	if head is Vector2 and tr.has_area() and not fr.is_empty():
+		var ar: Rect2 = fr[0]
+		var gap: float = RoomHud._rect_gap(tr, ar)
+		t.check(gap <= ScreenLayout.dp(60) and not tr.intersects(ar), "UX 10: ... and sits right by her, where her heart emote is (%s vs Asa %s, gap %.0f)" % [tr, ar, gap])
+	hud.hide_tier()
+	# top-left chips: all or none
+	var zc: Callable = hud.zoom_close
+	hud.zoom_close = func(): return true
+	for i in 20:
+		await t.process_frame
+	var al: Array = []
+	for c in hud.top_chips():
+		al.append(snappedf((c as CanvasItem).modulate.a, 0.01))
+	var same := true
+	for a in al:
+		if absf(float(a) - float(al[0])) > 0.01:
+			same = false
+	t.check(same and (al.is_empty() or float(al[0]) < 0.5), "UX 11: the top-left chips hide together (%s)" % [al])
+	hud.zoom_close = zc
+	for i in 30:
+		await t.process_frame
+
+# ---------------------------------------------------------------- UX 7: the Thêm grid
+func _more_grid(t, main) -> void:
+	var hud = main.room_hud
+	hud.set_dock_expanded(true)
+	hud.set_more_open(true)
+	await t.process_frame
+	await t.process_frame
+	if not hud.more_panel.visible:
+		t.check(true, "UX 7: (Thêm panel not shown here)")
+		return
+	var pr: Rect2 = hud.more_panel.get_global_rect()
+	var sizes := {}
+	var inside := true
+	var rows := {}
+	for b in hud.more_row.get_children():
+		if not (b as Control).visible:
+			continue
+		var r: Rect2 = (b as Control).get_global_rect()
+		sizes[str(r.size.round())] = true
+		if not pr.grow(0.5).encloses(r):
+			inside = false
+		rows[int(round(r.position.y))] = int(rows.get(int(round(r.position.y)), 0)) + 1
+	t.check(sizes.size() == 1, "UX 7: one tile size for every Thêm item (%s)" % [sizes.keys()])
+	t.check(inside and Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size).encloses(pr), "UX 7: every item inside the panel, the panel on screen")
+	var counts: Array = rows.values()
+	counts.sort()
+	t.check(counts.is_empty() or counts.back() - counts.front() <= 1, "UX 7: rows aligned and even (%s)" % [counts])
+	for b in hud.more_locked:
+		t.check((b.get_node("Lock") as CanvasItem).visible and (b as Control).modulate.a == 1.0, "UX 7: a locked item keeps its tile with a lock (%s)" % b.name)
+	var sb = (hud.more_row.get_child(0) as Button).get_theme_stylebox("normal")
+	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a > 0.3, "UX 7: items are tiles (not bare icons)")
+	hud.set_more_open(false)
+
+# ---------------------------------------------------------------- game P3 10
+func _album_photo(t, main) -> void:
+	var comp = main.room_companion
+	var tile: Control = comp._album_tile({"id": "moment_cat_0", "icon": "heart", "got": true, "date": "2026-11-30", "line": "Bé mèo cuộn tròn ngủ trên thảm", "title": "Khoảnh khắc 1"}, {})
+	var ml := tile.find_child("MomentLine", true, false) as Label
+	t.check(ml != null and ml.text.contains("cuộn tròn"), "P3 10: an album moment tile shows its moment line")
+	tile.free()
+	var rj: RoomRoundJ = main.room_round_j
+	var hud_vis: bool = main.room_hud.visible
+	var hid := rj.hide_hud_for_photo()
+	var any_ui := false
+	for c in main.get_children():
+		if c is CanvasLayer and (c as CanvasLayer).visible and (c as CanvasLayer).layer >= RoomRoundJ.PHOTO_UI_LAYER:
+			any_ui = true
+	t.check(not any_ui and not main.room_hud.visible and hid.size() >= 1, "P3 10: the auto photo hides the HUD layers (%d)" % hid.size())
+	rj.restore_hud(hid)
+	t.check(main.room_hud.visible == hud_vis, "P3 10: ... and they come back")
