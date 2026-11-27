@@ -600,3 +600,61 @@ Built on `b9fa76d4`. Decisions (full authority, t286u, then the parent under the
 Tests: engine 2187 / 0 (+ bridge 0 failures), Kotlin shared 30 classes 196 / 0, asahome-godot 30 / 0, platform (R2-R6) 19 / 0. PCK 13,862,256 bytes, sha256 `61f9c5092f2c294a1b1c1bb4749fccd5e64e878a5962d159f96d685827e1811c` (clean, deterministic). Previews: `/workspace/asahome-int-preview/r6_*.png`, `r6_cpd183_*.png`, `r6_moments.mp4` (1280x720, 66 s) and `r6_moments_2400x1080.mp4`, `r6_life.json`. APK built locally only (not uploaded).
 
 Open: the non-AsaHome `Wp4AlarmGoldenTest` goldens fail on this box in a full `androidApp` run (not touched in round F).
+
+## Review round G (2026-11-27): game 7.0 / UX 7.0 / tech 7.3 lists, Asa shy + Christmas + Tet sprites approved
+
+Built on `3359e4aa`. Commits: `03c96b6e` (Kotlin game + TECH), `507459ff` (engine game / UX / TECH), `ae9434d7` (Asa shy, Christmas sprites, `test_r7`), `e61eb4b7` (Tet sprites, +2 px floor contact, onboarding, rain, soft sunbeam, pins, chip style), `f59b47f7` (real r7 preview life), `59471515` (capture_r7, capture_host, Christmas chapter), `05470b83` (clean PCK), plus this STATUS commit. No history rewrite. Nothing merged or deployed.
+
+### Game (7.0 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| 1. Tastes come from the guest, not the lures; the right taste doubles the stay | DONE | `AsaHomeRoundGPreviewTest`, `test_r7`, `r7_*_treat.png` |
+| 2. New guests at par: an arrival moment, treats per species (drawn icons, no emoji) | DONE | `test_r7`, `r7_moment_{puppy_ball,hamster,squirrel}.png` |
+| 3. Skill tiers: wider stir window + latency, a miss costs one step, 8 s turn, hug on the heartbeat, read glow | DONE | `test_r7`, `r7_tier_great.png`, `r7_tea_line.png` |
+| 4. Story choices shape keepsakes; second story choice; shelf variants, earned only | DONE | Kotlin round G tests, `test_r7` |
+| 5. Seasons: New Year / Mid-Autumn decor, Christmas ornament chain + star + chapter told once, weekly goal / gift | DONE | `r7_life.json` (xmas ornaments 4, weekly gift), `r7_xmas_*.png` |
+
+### UX (7.0 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| 6. Guest bar above the sprite, flips, off-screen arrow | DONE | `test_r7`, `r7_puppy_guest_bar.png` |
+| 7. 48 dp touch targets: every Button on home / more / care / shop / diary / checklist at cpd 1.65 and 1.83 | DONE | `test_r7` Button scan |
+| 8. Story card dodges Asa; the speech bubble keeps off pins (saving sign, guest bar, waiting star) | DONE | `test_r7`, captures with overlaps = 0 |
+| 9. Tea: nicer cup, thick tea line, Asa faces the tea table | DONE | `r7_tea_line.png` |
+| 10. Step-by-step onboarding with a ring + arrow (Asa, Care, Việc nhỏ, first guest, Arrange, shop) | DONE | `test_r7`, `test_room_comfort`, `r7_onboarding_1..4_*.png` |
+| 11. Seasonal decor clear of wall features; sagging light string; rain greys the sky / clouds / panes and cools the light | DONE | `test_r7`, `test_room_ambient`, `r7_rain_room.png`, `r7_tet_overview.png` |
+| 12. Soft sunbeam edges, one chip style (status bar + Việc nhỏ), no emoji, "Khác…" | DONE | `test_r7`, `r7_more_panel.png` |
+
+### Approved art (steering)
+
+| Item | State | Evidence |
+|---|---|---|
+| Asa `shy` (`asa_sheets_p8_v3.json`, md5 297efd64): one-shot, 8 f at 8 fps, back to idle; on a compliment ("Khen Asa" in the care menu), the first naming of a guest, the end of a hug, an affection level-up; reduced motion uses react | DONE | `test_r7`, `r7_shy_compliment.png`, `r7_care_menu_compliment.png` |
+| Christmas tree 1x1 (anchor 40,95, +2 px floor contact) in Entities; ornaments revealed one per day, clipped by region from the shared layer until the separate `xmas_ornament_01..07` layers arrive; the star topper waits, then becomes the placeable keepsake (LOCAL_SET flag) | DONE | `test_r7`, `r7_xmas_{overview,close,star_waiting,star_placed}.png` |
+| Christmas light strings [2,1] (R 3,165 / L 131,165, hook 162), never over `window_curtain_pink`, additive twinkle (steady with reduced motion), RoomGarland suppressed, code-drawn fallback kept | DONE | `test_r7` |
+| Tet lanterns (round + cylinder, wall 1x1, hang 160) never on Christmas-light / clock / window / curtain cells; mai vase on a free floor cell (+2 px); code-drawn fallback kept | DONE | `test_r7`, `r7_tet_overview.png` |
+| Mai vase as a placeable keepsake | NOT DONE | Tet decor only; needs a Kotlin furniture entry |
+| Rain window and tea cup sprites | WAITING | not delivered yet |
+
+### Evidence
+
+| Item | State | Evidence |
+|---|---|---|
+| Real life: `r7_life.json` from the Kotlin life at HEAD (Dec 16-19 2026, six guests via LOCAL_SET guests, squirrel 2 visits, `squirrel_acorn`) | DONE | `AsaHomeRoundGPreviewTest` |
+| "Mất kết nối" toast: the capture had no host, so ui ops were resent (4 + 8 + 16 s) and then failed; `tests/capture_host.gd` acks ops and the exit | FIXED | every capture: `failed_toasts=0` |
+| A true 2400x1080 movie at cpd 1.65 with no stretch: Movie Maker ignores `--resolution`, so `scripts/asahome-capture-r7-movie.sh` sets the viewport with a temporary `override.cfg` | DONE | `r7_moments_2400x1080_native.mp4` (2400x1080, 2567 frames, 85.6 s) |
+| Stills at both cpd + native | DONE | `r7_*.png` (cpd 1.65), `r7_cpd183_*.png`, `r7_native_*.png` (--nostretch); overlaps = 0. Note: at cpd 1.65 on the native 2400 canvas the HUD looks smaller than on a ~440 dpi phone (cpd ~2.75 native / 1.83 stretched) |
+
+### Tech (7.3 review)
+
+| Item | State | Evidence |
+|---|---|---|
+| 1. Service scope for launchOnHost | DONE | Kotlin round G tech tests |
+| 2. guest_sheets release drains and carries a generation | DONE | `test_r7` |
+| 3. Life-only resync (coalesced); undelivered life resets the base | DONE | Kotlin tests, `test_r7` |
+| 4. Flake fixes, fuzz, KT repeat (`ASAHOME_KT_REPEAT`) | DONE | 10/10 Kotlin runs passed |
+| 5. Exit waits for the outbox; pinned defringe deps | DONE | `test_r7` (fake_transport_outbox), verify-clean |
+
+Tests: engine 2281 / 0 (+ bridge 0 failures; `r7` 92 / 0), Kotlin AsaHome 208 / 0 (10/10 repeats), Android AsaHome / Engine 66 / 0. PCK 14,403,756 bytes, sha256 `b729d03e8176bc705895123df12e4b47c34a30366b0ffaab6490033aad35b20e`, clean and deterministic (two clean exports match; `ASAHOME_COMPARE=1` matches the committed PCK at `05470b83`). Previews: `/workspace/asahome-int-preview/r7/`, `r7_life.json`. APK built locally only.
