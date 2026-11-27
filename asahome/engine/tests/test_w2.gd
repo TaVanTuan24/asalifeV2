@@ -104,11 +104,16 @@ func run(t) -> void:
 	t.check(tall, "care: buttons are at least 48 dp tall")
 	t.check("Lát nữa" in menu.buttons["tea"].text or "Chưa pha được" in menu.buttons["tea"].text or life.cooldown_left("tea") == 0.0, "care: cooldown / missing shown on the button")
 	var n0 := _sent_actions(main).size()
+	var done0 := ctl.care_done
 	menu.choose("sit")
 	t.check(not menu.is_open(), "care: a choice closes the menu")
+	# review r4: sit plays its talk moment first (3 topics), CARE goes out when it ends
+	if main.room_r2.micro_active():
+		main.room_r2.pick_topic(0)
+		for i in 15:
+			main.room_r2.tick_micro(0.1)
 	var care_sent: Array = _sent_actions(main).slice(n0).filter(func(a): return a["action"] == "CARE")
 	t.check(care_sent.size() == 1 and care_sent[0]["kind"] == "sit", "care: Kotlin decides (CARE sit sent)")
-	var done0 := ctl.care_done
 	_push("life.update", {"result": {"accepted": true, "care": "sit", "justTasks": [], "justKeepsakes": [], "justGoals": [], "coins": 0}, "life": _life()})
 	await t.process_frame
 	t.check(ctl.care_done == done0 + 1, "care: accepted -> Asa sits with you (approved pose)")

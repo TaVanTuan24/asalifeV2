@@ -21,13 +21,20 @@ const STIR_HITS := 4
 const PROPOSE_FIRST_S := 45.0
 const PROPOSE_GAP_S := 150.0
 const PROPOSE_SHOW_S := 10.0
-const MICRO_KINDS := ["tea", "cook", "read"]
+const MICRO_KINDS := ["tea", "cook", "read", "teddy", "sit"]
+const HUG_S := 1.8                 # review r4: hold this long to fill the heart meter
+const TALK_POOLS := ["hobby", "now", "weather"]   # review r4: sit offers 3 topics from existing pools
 const T_VI := {"list_title": "Việc nhỏ hôm nay", "do_now": "Làm ngay", "done": "Xong", "done_label": "✓ Đã xong", "close": "Đóng", "reward": "+%d xu",
 	"wish_row": "Mong muốn nhỏ: %s", "wish_free": "để Asa vui",
 	"cancel": "Thôi", "pour_p": "Đã rót %d%%", "stir_p": "Khuấy %d/%d lần", "pick_p": "Chạm vào một cuốn",
 	"summon": "%s sắp ghé đó, đợi chút nha", "host_error": "Asa chưa lưu được, thử lại sau nha",
 	"pour": "Giữ để rót trà", "stir": "Chạm theo nhịp để khuấy", "pick": "Chọn một cuốn sách cùng đọc",
 	"books": ["Truyện cổ tích", "Sách về cây", "Thơ buổi tối"],
+	"hug": "Giữ để ôm gấu thật chặt", "hug_p": "Ôm chặt %d%%", "talk": "Mình nói chuyện gì nhỉ?", "talk_p": "Chạm vào một chuyện",
+	"topics": ["Sở thích của Asa", "Bây giờ thế nào", "Thời tiết hôm nay"],
+	"guest_trace": {"cat": "Dấu chân bé mèo còn trên sàn nè.", "rabbit": "Bé thỏ để lại mấy dấu chân nhỏ xíu.", "bird": "Bạn chim để quên một chiếc lông nè.", "gift": "Có một món quà nhỏ ai để lại nè."},
+	"trace_hint": "Nhìn trên sàn kìa.",
+	"souvenir": "Khách đặc biệt! %s mang tặng: %s",
 	"special": "Khoảnh khắc đặc biệt: kỷ niệm thêm ấm áp", "secret": "Mở khóa trang sổ tay bí mật: %s",
 	"yes": "Được nè", "later": "Để sau", "propose": "Mình %s cùng nhau nhé?",
 	"suggest": "Việc này để lát nữa nha. Hay mình %s?", "away": "Lúc bạn vắng, %s đã ghé chơi đó.", "and": " và ",
@@ -41,6 +48,11 @@ const T_EN := {"list_title": "Today's little tasks", "do_now": "Do it", "done": 
 	"summon": "%s is on the way, wait a moment", "host_error": "Asa couldn't save that, try again later",
 	"pour": "Hold to pour the tea", "stir": "Tap in rhythm to stir", "pick": "Pick a book to read together",
 	"books": ["Fairy tales", "A plant book", "Evening poems"],
+	"hug": "Hold to give the teddy a big hug", "hug_p": "Hug %d%%", "talk": "What shall we talk about?", "talk_p": "Tap a topic",
+	"topics": ["Asa's hobbies", "How it's going", "Today's weather"],
+	"guest_trace": {"cat": "The kitty's paw prints are still on the floor.", "rabbit": "The bunny left tiny footprints.", "bird": "The bird left a feather behind.", "gift": "Someone left a little gift."},
+	"trace_hint": "Look at the floor.",
+	"souvenir": "A special guest! %s brought: %s",
 	"special": "A special moment: a warmer keepsake", "secret": "Secret notebook page unlocked: %s",
 	"yes": "Sure", "later": "Later", "propose": "Shall we %s together?",
 	"suggest": "Let's do that a bit later. How about we %s?", "away": "While you were away, %s came to visit.", "and": " and ",
@@ -73,6 +85,9 @@ var micro_waiting := false
 var micro_proposed := false
 var awaiting_care := ""            # CARE sent from a finished micro, answer pending
 var micro_progress_label: Label
+var talks: Array = []              # review r4 tests: pools Asa answered from in the sit talk
+var normal_lines: Array = []       # review r4 tests: line ids said after a normal outcome
+var care_waits := 0                # review r4 tests: care_wait said after a rejected moment
 var cancels := 0
 var sent_quality: Array = []       # tests: [kind, quality, choice]
 var _beat_t := 0.0
@@ -350,6 +365,7 @@ func on_result(r: Dictionary) -> void:
 	var gift: Dictionary = r.get("gift", {})
 	if not gift.is_empty() and bool(gift.get("opened", false)):
 		_on_gift_opened(gift)
+	on_souvenir(r)
 	if is_checklist_open():
 		_build_checklist()
 		_place_center(checklist)
@@ -402,7 +418,7 @@ func cancel_micro() -> void:
 ## perfect = the moment was completed in full (full cup, every stir on the beat, a book picked).
 func micro_quality() -> String:
 	match micro_kind:
-		"read":
+		"read", "sit":
 			return "perfect" if micro_choice >= 0 else "ok"
 		"cook":
 			return "perfect" if micro_hits >= STIR_HITS else "ok"
@@ -416,6 +432,10 @@ func _progress_text() -> String:
 			return t["pour_p"] % int(round(micro_progress * 100.0))
 		"cook":
 			return t["stir_p"] % [micro_hits, STIR_HITS]
+		"teddy":
+			return t["hug_p"] % int(round(micro_progress * 100.0))
+		"sit":
+			return t["talk_p"]
 		_:
 			return t["pick_p"]
 
@@ -427,10 +447,24 @@ func _build_micro() -> void:
 		micro_box.remove_child(c)
 		c.queue_free()
 	var t := _t()
-	var title := _label(20, t[{"tea": "pour", "cook": "stir", "read": "pick"}[micro_kind]])
+	var title := _label(20, t[{"tea": "pour", "cook": "stir", "read": "pick", "teddy": "hug", "sit": "talk"}[micro_kind]])
 	title.name = "MicroTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	micro_box.add_child(title)
+	if micro_kind == "sit":
+		# review r4: three talk topics, Asa answers from her existing line pools
+		_add_micro_footer(false)
+		var trow := VBoxContainer.new()
+		trow.name = "Topics"
+		trow.add_theme_constant_override("separation", 8)
+		for i in 3:
+			var tb := _button(str(t["topics"][i]), 260.0)
+			tb.name = "Topic_%d" % i
+			tb.pressed.connect(pick_topic.bind(i))
+			trow.add_child(tb)
+		micro_box.add_child(trow)
+		micro_box.move_child(micro_box.get_node("MicroFooter"), -1)
+		return
 	if micro_kind == "read":
 		_add_micro_footer(false)
 		var row := HBoxContainer.new()
@@ -492,7 +526,7 @@ func _on_gauge_input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenTouch:
 		down = ev.pressed
 		up = not ev.pressed
-	if micro_kind == "tea":
+	if micro_kind == "tea" or micro_kind == "teddy":
 		if down:
 			hold(true)
 		elif up:
@@ -522,11 +556,54 @@ func pick_book(i: int) -> void:
 	micro_choice = i
 	micro_progress = 1.0
 
+## Review r4: sit: one of three talk topics; Asa answers from an existing pool (hobby, the hour,
+## the weather) right away.
+func pick_topic(i: int) -> void:
+	if micro_choice >= 0:
+		return
+	micro_choice = i
+	micro_progress = 1.0
+	var pool := topic_pool(i)
+	talks.append(pool)
+	var ctl = _ctl()
+	if ctl != null:
+		ctl.say_pool(pool)
+
+func topic_pool(i: int) -> String:
+	match TALK_POOLS[clampi(i, 0, 2)]:
+		"hobby":
+			return "hobby"
+		"now":
+			var h: int = int(_ctl().clock_hour) if _ctl() != null else 12
+			return AsaLinesCtx.hour_pool(h)
+		_:
+			var rain: bool = main != null and main.room_life != null and main.room_life.raining()
+			return "w_rain" if rain else "w_clear"
+
 func _draw_gauge() -> void:
 	var c := gauge.size * 0.5
 	var r := minf(c.x, c.y) - 6.0
 	gauge.draw_circle(c, r, Color(1, 0.93, 0.95))
 	gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 3.0, true)
+	if micro_kind == "teddy":
+		# review r4: a heart meter that fills while you hold
+		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.93, 0.42, 0.56), 8.0, true)
+		var hs := r * 0.5
+		var pts := PackedVector2Array()
+		for i in 40:
+			var a := TAU * float(i) / 40.0
+			var x := 16.0 * pow(sin(a), 3)
+			var y := -(13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))
+			pts.append(c + Vector2(x, y) * hs / 16.0)
+		gauge.draw_colored_polygon(pts, Color(0.98, 0.86, 0.9))
+		var top_y := c.y - hs
+		var bot_y := c.y + hs
+		var fill_y := lerpf(bot_y, top_y, micro_progress)
+		var filled := PackedVector2Array()
+		for p in pts:
+			filled.append(Vector2(p.x, maxf(p.y, fill_y)))
+		gauge.draw_colored_polygon(filled, Color(0.93, 0.42, 0.56))
+		return
 	if micro_kind == "tea":
 		gauge.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * micro_progress, 48, Color(0.72, 0.46, 0.26), 8.0, true)
 		# cup (code-drawn)
@@ -551,13 +628,15 @@ func tick_micro(delta: float) -> void:
 	_beat_flash = maxf(0.0, _beat_flash - delta)
 	if micro_kind == "tea" and micro_holding:
 		micro_progress = minf(1.0, micro_progress + delta / POUR_S)
+	elif micro_kind == "teddy" and micro_holding:
+		micro_progress = minf(1.0, micro_progress + delta / HUG_S)
 	elif micro_kind == "cook":
 		micro_progress = float(micro_hits) / float(STIR_HITS)
 	if gauge != null:
 		gauge.queue_redraw()
 	if micro_progress_label != null and is_instance_valid(micro_progress_label):
 		micro_progress_label.text = _progress_text()
-	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind == "read" else MICRO_MIN_S)
+	var complete := micro_progress >= 1.0 and micro_t >= minf(MICRO_MIN_S, 1.2 if micro_kind in ["read", "sit"] else MICRO_MIN_S)
 	if complete or micro_t >= MICRO_MAX_S:
 		finish_micro()
 	else:
@@ -574,6 +653,8 @@ func finish_micro() -> void:
 		var choice := ""
 		if k == "read" and micro_choice >= 0:
 			choice = ["fairy", "plant", "poem"][clampi(micro_choice, 0, 2)]
+		elif k == "sit" and micro_choice >= 0:
+			choice = TALK_POOLS[clampi(micro_choice, 0, 2)]
 		micro_kind = ""
 		micro_waiting = false
 		awaiting_care = k
@@ -591,6 +672,12 @@ func on_care_answer(kind: String, r: Dictionary) -> bool:
 	awaiting_care = ""
 	if bool(r.get("accepted", false)):
 		_finish_outcome(kind, r)
+	else:
+		# review r4: an io or cooldown answer after the moment gets a kind line, never silence
+		care_waits += 1
+		var ctl = _ctl()
+		if ctl != null:
+			ctl.say_pool("care_wait")
 	return true
 
 func _finish_outcome(kind: String, r: Dictionary) -> void:
@@ -617,13 +704,21 @@ func _finish_outcome(kind: String, r: Dictionary) -> void:
 			if ctl != null and ctl.emote != null:
 				ctl.emote.pop("sparkle")
 			main.room_hud.toast(t["secret"] % title, 3.6)
+		_:
+			# review r4: a normal outcome always gets a short line (no repeats until the pool is
+			# used up, AsaLines.deal) and a few hearts
+			if ctl != null:
+				var id: String = ctl.say_pool("care_" + kind)
+				if id != "":
+					normal_lines.append(id)
+			_sparkle_asa(5)
 
-func _sparkle_asa() -> void:
+func _sparkle_asa(n := 8) -> void:
 	var ctl = _ctl()
 	if main.room_juice == null or ctl == null or ctl.asa == null:
 		return
 	var at: Vector2 = ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point()
-	main.room_juice.hearts(at, 8)
+	main.room_juice.hearts(at, n)
 
 func _place_micro() -> void:
 	var vs := _view()
@@ -902,7 +997,8 @@ func away_text(kinds: Array) -> String:
 		var nm := str((t["guests"] as Dictionary).get(k, k))
 		if not nm in names:
 			names.append(nm)
-	return t["away"] % (t["and"] as String).join(names)
+	# review r4: the greeting points at the traces they left
+	return t["away"] % (t["and"] as String).join(names) + " " + str(t["trace_hint"])
 
 func show_away() -> bool:
 	var kinds: Array = []
@@ -920,15 +1016,57 @@ func show_away() -> bool:
 			main.home_sfx.play("speech")
 	else:
 		main.room_hud.toast(msg, 3.6)
-	# paw prints from the door to the rug (or the middle of the room)
+	# review r4: a tappable trace per guest: paw prints to the rug, tiny bunny prints to a plant,
+	# a feather by the door
 	if main.room_traces != null and main.room != null:
 		var d: Array = main.room.door_tiles()
 		var from: Vector2i = d[0] if not d.is_empty() else Vector2i(0, 0)
 		var rug := rug_node()
-		var to: Vector2i = rug.tile_rect.get_center() if rug != null else Vector2i(main.room.size.x / 2, main.room.size.y / 2)
-		main.room_traces.add_paws(from, to)
+		var mid := Vector2i(main.room.size.x / 2, main.room.size.y / 2)
+		for k in kinds:
+			match k:
+				"cat":
+					main.room_traces.add_paws(from, rug.tile_rect.get_center() if rug != null else mid, "cat")
+				"rabbit":
+					main.room_traces.add_paws(from, mid + Vector2i(1, 1), "rabbit")
+				"bird":
+					main.room_traces.add_feather(from + Vector2i(1, 0))
 	main.home_life.away_seen()
 	return true
+
+var trace_taps: Array = []          # review r4 tests
+
+## Review r4: tapping an away trace: Asa tells whose it is, a few hearts, the trace clears.
+func tap_trace(guest: String) -> bool:
+	if guest == "":
+		return false
+	trace_taps.append(guest)
+	var t := _t()
+	var line := str((t["guest_trace"] as Dictionary).get(guest, (t["guest_trace"] as Dictionary)["gift"]))
+	var ctl = _ctl()
+	if ctl != null and ctl.speech != null and not ctl.away:
+		ctl.speech.say(line, ctl.asa)
+	elif main.room_hud != null:
+		main.room_hud.toast(line, 3.0)
+	if main.room_traces != null:
+		main.room_traces.clear_away_trace(guest)
+	_sparkle_asa(4)
+	haptic()
+	return true
+
+## Review r4: a special visit's souvenir (Kotlin rolled it): a toast and hearts.
+func on_souvenir(r: Dictionary) -> bool:
+	var id := str(r.get("souvenir", ""))
+	if id == "" or main == null or main.home_life == null:
+		return false
+	var t := _t()
+	for sv in main.home_life.souvenirs():
+		if str(sv.get("id", "")) == id:
+			var who := str((t["guests"] as Dictionary).get(str(sv.get("kind", "")), ""))
+			main.room_hud.toast(t["souvenir"] % [who.substr(0, 1).to_upper() + who.substr(1), str(sv.get("nameEn" if english else "name", id))], 3.6)
+			_sparkle_asa(6)
+			return true
+	return false
 
 func show_return_card() -> bool:
 	if main.room_companion == null:

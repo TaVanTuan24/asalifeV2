@@ -201,6 +201,11 @@ func _r2_tap(vp: Vector2) -> bool:
 		return main.room_r2.open_gift()
 	if main.get("room_guests") != null and main.room_guests.hits(vp) and not _asa_hit(vp):
 		return main.pet_guest()
+	# review r4: an away trace (paw prints, feather) is tappable
+	if main.get("room_traces") != null and main.get("room_r2") != null and not _asa_hit(vp):
+		var g: String = main.room_traces.away_trace_at(vp)
+		if g != "":
+			return main.room_r2.tap_trace(g)
 	return false
 
 ## asa.command {command: WALK_TO|INTERACT|IDLE|SET_OUTFIT, target?, placementId?, outfit?}
@@ -1131,6 +1136,14 @@ func maybe_greet() -> void:
 	_greeted = true
 	if asa != null:
 		asa.play_oneshot("wave") or asa.play_oneshot("react")
+	# review r4: an unlocked season line pool really gets used when you come home
+	var has_season: bool = main != null and main.get("home_life") != null and main.home_life != null and not main.home_life.season_pools().is_empty()
+	var sl := season_line() if has_season and rng.randf() < 0.4 else ""
+	if sl != "":
+		speech.say(sl, asa)
+		if main != null and main.home_sfx != null:
+			main.home_sfx.play("speech")
+		return
 	if bond_level >= 5:
 		say_pool("greet_close")
 		return
@@ -1214,6 +1227,20 @@ func do_care(kind: String) -> bool:
 		care_done += 1
 		say_pool("care_" + kind)
 	return ok
+
+## Review r4: a line from the season pools Kotlin unlocked (life.seasonPools), no repeats until
+## each was said ("" when none is unlocked).
+func season_line() -> String:
+	if main == null or main.get("home_life") == null or main.home_life == null:
+		return ""
+	var en := locale.begins_with("en")
+	var opts: Array = []
+	for p in main.home_life.season_pools():
+		if typeof(p) == TYPE_DICTIONARY:
+			opts.append_array(p.get("linesEn" if en else "lines", []))
+	if opts.is_empty():
+		return ""
+	return AsaLines.pick_text("season" + locale, opts, rng)
 
 func _greet_line() -> String:
 	var table: Dictionary = LINES_EN if locale.begins_with("en") else LINES_VI

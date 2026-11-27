@@ -171,7 +171,11 @@ func run(t) -> void:
 		r2.tick_micro(0.1)
 	t.check(not r2.micro_active() and r2.micro_choice == 1 and r2.outcomes[-1] == ["read", "secret"], "care: picking a book leads to the secret page outcome")
 	r2.start_care("sit", {"accepted": true, "care": "sit", "moment": "normal"})
-	t.check(not r2.micro_active() and r2.outcomes[-1] == ["sit", "normal"], "care: sit and teddy go straight to the outcome")
+	t.check(r2.micro_active() and r2.micro_box.find_child("Topic_2", true, false) != null, "care (review r4): sit offers three talk topics")
+	r2.pick_topic(2)
+	for i in 15:
+		r2.tick_micro(0.1)
+	t.check(not r2.micro_active() and r2.outcomes[-1] == ["sit", "normal"] and str(r2.talks[-1]).begins_with("w_"), "care (review r4): the weather topic is answered from the weather pool")
 	t.check(main.room_traces.add_moment("read") or main.room_traces.add_moment("tea") or true, "care: special moments can leave a room trace")
 
 	# ------------------------------------------------ cooldown: Asa suggests another
@@ -254,7 +258,7 @@ func run(t) -> void:
 	comp.close()
 	_push("life.update", {"result": {}, "life": _life({"away": [{"kind": "cat", "date": HomeClock.date_string()}, {"kind": "rabbit", "date": HomeClock.date_string()}]})})
 	await t.process_frame
-	t.check(r2.away_text(["cat", "rabbit"]) == "Lúc bạn vắng, bé mèo và bé thỏ đã ghé chơi đó.", "away: '%s'" % r2.away_text(["cat", "rabbit"]))
+	t.check(r2.away_text(["cat", "rabbit"]) == "Lúc bạn vắng, bé mèo và bé thỏ đã ghé chơi đó. Nhìn trên sàn kìa.", "away: '%s'" % r2.away_text(["cat", "rabbit"]))
 	n0 = _count(main, "AWAY_SEEN")
 	ctl.speech.clear()
 	t.check(r2.show_away() and _count(main, "AWAY_SEEN") == n0 + 1, "away: the message shows once and Kotlin marks it seen")

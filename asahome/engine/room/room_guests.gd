@@ -179,10 +179,16 @@ func load_sheets() -> void:
 		if info.is_empty():
 			continue
 		var path := dir.path_join(str(name))
-		if not ResourceLoader.exists(path):
-			continue
-		var tex = load(path)
-		if not tex is Texture2D:
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			var res = load(path)
+			if res is Texture2D:
+				tex = res
+		elif not path.begins_with("res://") and FileAccess.file_exists(path):
+			var im := Image.load_from_file(ProjectSettings.globalize_path(path))
+			if im != null and not im.is_empty():
+				tex = ImageTexture.create_from_image(im)
+		if tex == null:
 			continue
 		var k: String = info["kind"]
 		if not sheets.has(k):

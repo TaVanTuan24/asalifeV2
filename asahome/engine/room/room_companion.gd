@@ -18,7 +18,7 @@ const T_VI := {"gift_title": "Quà hôm nay", "gift_ready": "Asa để dành cho
 	"diary_title": "Sổ tay của Asa", "diary_title_7": "Sổ tay của Asa", "diary_empty": "Chào Asa một câu để mở trang đầu tiên.", "diary_cta": "Ghé chào Asa",
 	"settings_title": "Cài đặt nhà Asa", "set_invites": "Lời mời ghé nhà", "set_bgm": "Nhạc nền trong phòng", "set_note": "Tối đa 2 lời mời mỗi ngày, không gửi từ 22 giờ đến 8 giờ.", "set_blocked": "Máy đang chặn thông báo của AsaLife. Bật lại để nhận lời mời.", "set_open": "Mở cài đặt", "set_storage": "Asa chưa đọc được sổ lưu trên máy. Asa sẽ tự thử lại, đồ của bạn vẫn còn nguyên.",
 	"return_title": "Hôm nay Asa đã…", "return_ok": "Ghé chơi thôi", "pages_title": "Trang bí mật", "season": "Mùa thân thiết %d", "season_next": "Còn %d điểm tới mùa %d",
-	"lures_title": "Cách mời khách", "lure_met": "Đã đủ", "guest_row": "%s · đã ghé %d/%d lần · lần %d có quà", "guest_row_done": "%s · đã ghé %d lần", "lure_visits": "%d lần ghé", "lure_next": "quà ở lần %d", "lure_kind": {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim"}, "today": "Hôm nay", "yesterday": "Hôm qua",
+	"lures_title": "Cách mời khách", "lure_met": "Đã đủ", "souvenirs_title": "Quà lưu niệm của khách", "guest_row": "%s · đã ghé %d/%d lần · lần %d có quà", "guest_row_done": "%s · đã ghé %d lần", "lure_visits": "%d lần ghé", "lure_next": "quà ở lần %d", "lure_kind": {"cat": "Bé mèo", "rabbit": "Bé thỏ", "bird": "Bạn chim"}, "today": "Hôm nay", "yesterday": "Hôm qua",
 	"weekday": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
 	"mood_q": "Hôm nay bạn thấy thế nào?", "mood_later": "Để sau", "mood_hint": "Chỉ lưu trên máy, không chấm điểm. Bỏ qua cũng được nha.", "mood_happy": "Vui", "mood_ok": "Bình thường", "mood_tired": "Mệt", "mood_sad": "Buồn", "mood_stressed": "Căng thẳng", "tab_diary": "Nhật ký", "tab_album": "Album", "tab_sets": "Bộ đồ", "album_title": "Album ký ức", "album_count": "Đã có %d/%d khoảnh khắc", "photo_btn": "Chụp ảnh", "photos_count": "Ảnh đã chụp: %d (lưu trong app)", "guests_title": "Khách ghé chơi", "guest_bird": "Bạn chim", "guest_cat": "Bé mèo", "guest_rabbit": "Bé thỏ", "guests_hint": "Mèo thích thảm và ghế êm, thỏ thích vườn có từ 3 chậu cây.",
 	"sets_title": "Bộ đồ theo chủ đề", "set_done": "Đã đủ bộ", "set_missing": "Còn thiếu: %s", "sets_hint": "Đủ bộ được +%d xu và đèn dây trong phòng.",
@@ -31,7 +31,7 @@ const T_EN := {"gift_title": "Today's gift", "gift_ready": "Asa saved a gift box
 	"diary_title": "Asa's notebook", "diary_title_7": "Asa's notebook", "diary_empty": "Say hi to Asa to start the first page.", "diary_cta": "Say hi to Asa",
 	"settings_title": "Asa's home settings", "set_invites": "Visit invites", "set_bgm": "Room music", "set_note": "At most 2 a day, never between 22:00 and 08:00.", "set_blocked": "Your phone blocks AsaLife notifications. Turn them on to get invites.", "set_open": "Open settings", "set_storage": "Asa couldn't read her saved notebook. She will try again; your things are safe.",
 	"return_title": "Today Asa…", "return_ok": "Let's visit", "pages_title": "Secret pages", "season": "Friendship season %d", "season_next": "%d points to season %d",
-	"lures_title": "How to invite guests", "lure_met": "Ready", "guest_row": "%s · visited %d/%d · gift at visit %d", "guest_row_done": "%s · visited %d times", "lure_visits": "%d visits", "lure_next": "gift at visit %d", "lure_kind": {"cat": "Kitty", "rabbit": "Bunny", "bird": "Little bird"}, "today": "Today", "yesterday": "Yesterday",
+	"lures_title": "How to invite guests", "lure_met": "Ready", "souvenirs_title": "Guest souvenirs", "guest_row": "%s · visited %d/%d · gift at visit %d", "guest_row_done": "%s · visited %d times", "lure_visits": "%d visits", "lure_next": "gift at visit %d", "lure_kind": {"cat": "Kitty", "rabbit": "Bunny", "bird": "Little bird"}, "today": "Today", "yesterday": "Yesterday",
 	"weekday": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
 	"mood_q": "How are you feeling today?", "mood_later": "Later", "mood_hint": "Saved on this device only, no score. Skipping is fine.", "mood_happy": "Happy", "mood_ok": "Okay", "mood_tired": "Tired", "mood_sad": "Sad", "mood_stressed": "Stressed", "tab_diary": "Diary", "tab_album": "Album", "tab_sets": "Sets", "album_title": "Memory album", "album_count": "%d/%d moments", "photo_btn": "Take a photo", "photos_count": "Your photos: %d (saved in the app)", "guests_title": "Garden guests", "guest_bird": "Little bird", "guest_cat": "Kitty", "guest_rabbit": "Bunny", "guests_hint": "Cats like a rug and a comfy seat, bunnies like 3 or more plants.",
 	"sets_title": "Themed sets", "set_done": "Complete", "set_missing": "Missing: %s", "sets_hint": "A full set gives +%d coins and fairy lights in the room.",
@@ -1944,6 +1944,17 @@ func _render_collect() -> void:
 		cell.add_child(txt)
 		grid.add_child(cell)
 	box.add_child(grid)
+	# review r4: souvenirs special guest visits brought
+	var svs: Array = life.get("souvenirs", [])
+	if not svs.is_empty():
+		var svh := _label(19)
+		svh.name = "SouvenirsTitle"
+		svh.text = _t()["souvenirs_title"]
+		box.add_child(svh)
+		for sv in svs:
+			var sl := _wrap(15, "• %s  (%s)" % [str(sv.get("nameEn" if english else "name", "")), _short_date(str(sv.get("date", "")))], 540)
+			sl.name = "Souvenir_" + str(sv.get("id", ""))
+			box.add_child(sl)
 	# review r2: how to invite each guest (existing furniture), visits and the next gift
 	var lures: Array = life.get("lures", [])
 	if not lures.is_empty():

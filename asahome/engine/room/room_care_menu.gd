@@ -228,6 +228,11 @@ func choose(kind: String, proposed := false) -> void:
 	if life.cooldown_left(kind) > 0.0 and not proposed:
 		suggest_other(kind)
 		return
+	# review r4: a proposal skips a cooldown only while proposals are left today; check BEFORE the
+	# moment starts, so nobody plays a whole moment for a "no"
+	if life.cooldown_left(kind) > 0.0 and proposed and life.proposals_left() <= 0:
+		suggest_other(kind)
+		return
 	_pending = kind
 	# Review r3: tea / cook / read play their touch moment first; CARE goes out when it ends.
 	if main != null and main.room_r2 != null and main.room_r2.begin_micro(kind, proposed):
@@ -273,13 +278,10 @@ func on_result(r: Dictionary) -> void:
 	if ctl == null:
 		return
 	if main.room_r2 != null and main.room_r2.on_care_answer(kind, r):
+		# review r4: on_care_answer already said care_wait for a rejected moment (io or cooldown)
 		if not bool(r.get("accepted", false)):
 			if ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.POSE:
 				ctl.asa.stop()
-			if str(r.get("reason", "")) == "cooldown":
-				suggest_other(kind, str(r.get("suggest", "")))
-			elif str(r.get("reason", "")) != "io":
-				ctl.say_pool("care_wait")
 		return
 	if bool(r.get("accepted", false)):
 		ctl.do_care(kind)

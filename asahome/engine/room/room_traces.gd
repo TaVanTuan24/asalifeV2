@@ -141,11 +141,13 @@ const PAW := Color(0.56, 0.38, 0.30, 0.72)
 const PAW_TIME := 3600.0
 
 ## Review r2: "Lúc bạn vắng…": little paw prints from the door to [to_tile] (code-drawn).
-func add_paws(from_tile: Vector2i, to_tile: Vector2i) -> int:
+## Review r4: one trace per away guest (cat paws, tiny bunny prints, a bird feather), tappable.
+func add_paws(from_tile: Vector2i, to_tile: Vector2i, guest := "cat") -> int:
 	if room == null or room.floor_decals == null:
 		return 0
-	if traces.has("paws:away"):
-		_drop("paws:away")
+	var pid := "away" if guest == "cat" else "away_" + guest
+	if traces.has("paws:" + pid):
+		_drop("paws:" + pid)
 	var node := Node2D.new()
 	node.name = "TracePaws"
 	room.floor_decals.add_child(node)
@@ -162,15 +164,66 @@ func add_paws(from_tile: Vector2i, to_tile: Vector2i) -> int:
 		var g := a.lerp(b, u) + Vector2(-dir.y, dir.x) * side
 		pts.append(Iso.grid_to_local(g))
 	node.set_meta("pts", pts)
-	_register("paws", "away", node, PAW_TIME, _draw_paws, null)
+	node.set_meta("guest", guest)
+	_register("paws", pid, node, PAW_TIME, _draw_paws, null)
 	return pts.size()
 
-func _draw_paws(n: Node2D) -> void:
+## Review r4: a blue feather the bird left near the door.
+func add_feather(tile: Vector2i) -> void:
+	if room == null or room.floor_decals == null:
+		return
+	if traces.has("feather:away"):
+		_drop("feather:away")
+	var node := Node2D.new()
+	node.name = "TraceFeather"
+	room.floor_decals.add_child(node)
+	node.z_index = 12
+	node.z_as_relative = true
+	node.set_meta("pts", [Iso.grid_to_local(Vector2(tile) + Vector2(0.5, 0.5))])
+	node.set_meta("guest", "bird")
+	_register("feather", "away", node, PAW_TIME, _draw_feather, null)
+
+func _draw_feather(n: Node2D) -> void:
 	for p in n.get_meta("pts", []):
 		var c: Vector2 = p
-		_ellipse_at(n, c, Vector2(6.0, 3.8), PAW)
+		var pts := PackedVector2Array()
+		for i in 16:
+			var a := TAU * i / 16.0
+			pts.append(c + Vector2(cos(a) * 14.0, sin(a) * 4.5).rotated(-0.5))
+		n.draw_colored_polygon(pts, Color(0.42, 0.62, 0.86, 0.9))
+		n.draw_line(c + Vector2(-16, 9), c + Vector2(13, -7), Color(0.9, 0.95, 1.0), 1.4)
+
+## Review r4: the away trace under a viewport point ("" = none). Generous touch radius.
+func away_trace_at(vp: Vector2) -> String:
+	for key in traces:
+		var tr: Dictionary = traces[key]
+		if not (str(key).ends_with(":away") or ":away_" in str(key)):
+			continue
+		var node: Node2D = tr["node"]
+		if not is_instance_valid(node) or not node.is_visible_in_tree():
+			continue
+		var xf := node.get_global_transform_with_canvas()
+		var r := maxf(28.0, ScreenLayout.dp(28.0))
+		for p in node.get_meta("pts", []):
+			if (xf * (p as Vector2)).distance_to(vp) <= r:
+				return str(node.get_meta("guest", "cat"))
+	return ""
+
+## Review r4: tapping a trace clears it (the guest's line is said by RoomR2.tap_trace).
+func clear_away_trace(guest: String) -> void:
+	for key in traces.keys():
+		var tr: Dictionary = traces[key]
+		if (str(key).ends_with(":away") or ":away_" in str(key)) and is_instance_valid(tr["node"]) and str(tr["node"].get_meta("guest", "")) == guest:
+			_drop(key)
+
+func _draw_paws(n: Node2D) -> void:
+	var small: bool = str(n.get_meta("guest", "cat")) == "rabbit"
+	var s := 0.6 if small else 1.0
+	for p in n.get_meta("pts", []):
+		var c: Vector2 = p
+		_ellipse_at(n, c, Vector2(6.0, 3.8) * s, PAW)
 		for k in 3:
-			_ellipse_at(n, c + Vector2(-5.0 + k * 5.0, -6.0 + absf(k - 1) * 1.2), Vector2(2.0, 1.5), PAW)
+			_ellipse_at(n, c + Vector2(-5.0 + k * 5.0, -6.0 + absf(k - 1) * 1.2) * s, Vector2(2.0, 1.5) * s, PAW)
 
 func _ellipse_at(n: Node2D, c: Vector2, r: Vector2, col: Color) -> void:
 	var pts := PackedVector2Array()
