@@ -62,6 +62,7 @@ var room_occlusion: RoomOcclusion = null # wave 1: fade furniture that covers As
 var home_life: HomeLife = null           # wave 2: Kotlin-owned care / tasks / story / keepsakes
 var care_menu: RoomCareMenu = null       # wave 2: tap Asa -> tea, cook, teddy, read, sit together
 var taste_stays := 0                       # round G: stays doubled by a met taste (tests)
+var room_round_h: RoomRoundH = null      # round H: the week's recap card, album hints, weekly goal line
 var room_round_f: RoomRoundF = null      # round F: naming prompt, guest treat / sit, story beats + choice
 var room_decor_f: RoomDecorF = null      # round F: seasonal decor, finished-story keepsakes
 var room_r2: RoomR2 = null              # review r2: checklist, care moments, proposals, gifts, away visits
@@ -310,6 +311,10 @@ func _ready() -> void:
 	room_r2.name = "RoomR2"
 	room_r2.setup(self)
 	add_child(room_r2)
+	room_round_h = RoomRoundH.new()
+	room_round_h.name = "RoomRoundH"
+	room_round_h.setup(self)
+	add_child(room_round_h)
 	room_round_f = RoomRoundF.new()
 	room_round_f.name = "RoomRoundF"
 	room_round_f.setup(self)
@@ -329,6 +334,8 @@ func _ready() -> void:
 		room_r2.on_life(l)
 		if room_round_f != null:
 			room_round_f.on_life(l)
+		if room_round_h != null:
+			room_round_h.on_life(l)
 		if room_decor_f != null:
 			room_decor_f.apply_life(l)
 			# round H GAME 2: ornaments come from taps on the tree now (the line comes with the result)
@@ -545,6 +552,8 @@ func handle_message(env: Dictionary) -> void:
 				room_r2.set_locale(loc)
 			if room_round_f != null:
 				room_round_f.english = loc.begins_with("en")
+			if room_round_h != null:
+				room_round_h.english = loc.begins_with("en")
 			if care_menu != null:
 				care_menu.english = loc.begins_with("en")
 			if room_companion != null:
@@ -927,6 +936,8 @@ func modal_up() -> bool:
 	if room_companion != null and room_companion.is_open():
 		return true
 	if room_shop != null and room_shop.has_method("is_open") and room_shop.is_open():
+		return true
+	if room_round_h != null and room_round_h.recap_up():
 		return true
 	if handshake_card != null and is_instance_valid(handshake_card) and handshake_card.is_visible_in_tree():
 		return true

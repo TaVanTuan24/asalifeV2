@@ -22,7 +22,7 @@ signal care_pressed()     # review r2: persistent care / heart button on the doc
 signal settings_pressed() # review r2: Lời mời / Nhạc nền moved out of the journal
 signal tasks_pressed()    # review r2: "Việc nhỏ x/3 · ước y/1" chip opens the checklist
 
-const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
+const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt", "tasks_chip": "Việc nhỏ %d/%d", "chain_chip": "truyện %d/%d", "reconnecting": "Đang kết nối lại…", "mood_word": "bạn thấy %s",
 	"moods": {"happy": "vui", "ok": "bình thường", "tired": "mệt", "sad": "buồn", "stressed": "căng thẳng"}, "shop": "Cửa hàng", "inventory": "Kho đồ", "coins": "%s xu", "outfit": "Đổi đồ (debug)", "grant": "+500 xu (debug)", "style": "Trang trí",
 	"wish": "Asa mong", "diary": "Nhật ký", "gift": "Quà",
 	"comfort": "Phòng ấm cúng %d điểm", "collection": "có %d trên %d món đồ", "got_it": "Đã hiểu",
@@ -39,7 +39,7 @@ const VI := {"back": "Về app", "care": "Chăm sóc", "settings": "Cài đặt"
 	"camera_hint": "Chạm đúp để xem cả phòng, chạm đúp lần nữa để lại gần Asa.",
 	"guest_photo": "Có khách nhỏ ghé chơi. Chụp ảnh nhé!", "keepsake_new": "Kỷ niệm mới: %s",
 	"overview_hint": "Đang xem cả phòng. Chạm đúp để lại gần Asa."}
-const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
+const EN := {"back": "Back to app", "care": "Care", "settings": "Settings", "tasks_chip": "Tasks %d/%d", "chain_chip": "story %d/%d", "reconnecting": "Reconnecting…", "mood_word": "you feel %s",
 	"moods": {"happy": "happy", "ok": "okay", "tired": "tired", "sad": "sad", "stressed": "stressed"}, "shop": "Shop", "inventory": "Items", "coins": "%s coins", "outfit": "Outfit (debug)", "grant": "+500 coins (debug)", "style": "Decor",
 	"wish": "Wishes", "diary": "Diary", "gift": "Gift",
 	"comfort": "Cosy room, %d points", "collection": "%d of %d items", "got_it": "Got it",
@@ -142,6 +142,8 @@ var host_flags := {}             # wave 2: HUD flags mirrored from Kotlin (scene
 var btn_care: Button             # review r2
 var btn_settings: Button         # review r2
 var tasks_chip: Button           # review r2: "Việc nhỏ x/3 · ước y/1"
+var chain_read := 0              # round H: the week's story chain
+var chain_total := 0
 var tasks_done := 0
 var tasks_total := 0
 var wish_done := 0
@@ -398,12 +400,18 @@ func set_life(l: Dictionary) -> void:
 	tasks_total = tasks.size()
 	tasks_done = tasks.filter(func(t): return typeof(t) == TYPE_DICTIONARY and bool(t.get("done", false))).size()
 	wish_done = 1 if bool((l.get("wish", {}) as Dictionary).get("done", false)) else 0
+	# round H GAME 6: the story chain mid-week on the chip ("truyện 3/7")
+	var q: Dictionary = l.get("quest", {}) if typeof(l.get("quest", {})) == TYPE_DICTIONARY else {}
+	chain_read = int(q.get("read", 0))
+	chain_total = int(q.get("total", 0))
 	_render_tasks_chip()
 
 func _render_tasks_chip() -> void:
 	if tasks_chip == null:
 		return
 	tasks_chip.text = "      " + (_texts["tasks_chip"] % [tasks_done, maxi(tasks_total, 3)])
+	if chain_total > 0 and chain_read < chain_total:
+		tasks_chip.text += "  ·  " + (_texts.get("chain_chip", "%d/%d") % [chain_read, chain_total])
 	tasks_chip.visible = tasks_total > 0 and not _edit_mode
 	if _layout != null:
 		_layout_top()

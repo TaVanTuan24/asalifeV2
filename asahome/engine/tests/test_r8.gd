@@ -17,6 +17,7 @@ func run(t) -> void:
 	await _ledger(t, main)
 	await _skills(t, main)
 	await _guests(t, main)
+	await _week(t, main)
 	main.queue_free()
 	await t.process_frame
 
@@ -347,3 +348,35 @@ func _guests(t, main) -> void:
 		stack.append_array(n.get_children())
 	t.check(icons == 0, "UX5: no HudIcon glyphs in the world (%d)" % icons)
 	g.leave()
+
+# ---------------------------------------------------------------- G6 recap + chain chip, G4 album hint
+func _week(t, main) -> void:
+	var rh = main.room_round_h
+	var hud = main.room_hud
+	var l: Dictionary = main.home_life.life.duplicate(true)
+	l["quest"] = {"story": "s_teapot", "read": 3, "total": 7, "name": "Ấm trà"}
+	l["recap"] = {"week": "2026-W48", "care": 9, "chapters": 4, "fav": 2, "kinds": ["cat", "bird", "rabbit"], "keepsakes": ["Ấm trà nhỏ"], "line": "Tuần này nhà mình đông vui ghê.", "flag": "recap_2026-W48"}
+	l["weekly"] = {"id": "wk_kinds_3", "name": "Đón 3 bạn nhỏ khác nhau", "nameEn": "Host 3 different friends", "need": 3, "have": 2, "level": 1, "coins": 25}
+	l["treats"] = [{"kind": "cat", "hint": "Tuần này bé mèo đang mê cá khô", "visits": 4, "moments": 2, "options": []}, {"kind": "rabbit", "hint": "Tuần này bé thỏ đang mê cà rốt", "visits": 0, "moments": 1, "options": []}]
+	var fl: Dictionary = l.get("flags", {}).duplicate()
+	fl.erase("recap_2026-W48")
+	l["flags"] = fl
+	main.home_life.apply(l)
+	await t.process_frame
+	t.check(hud.tasks_chip_text().contains("truyện 3/7"), "G6: the story chain mid-week on the HUD chip (%s)" % hud.tasks_chip_text())
+	t.check(rh.recap_due(), "G6: the week's recap is due once")
+	t.check(rh.show_recap() and rh.recap_up(), "G6: the recap card shows")
+	var txt := ""
+	var st: Array = [rh.recap_card]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n is Label:
+			txt += (n as Label).text + "|"
+		st.append_array(n.get_children())
+	t.check(txt.contains("3 bạn nhỏ") and txt.contains("9 lần") and txt.contains("Ấm trà nhỏ") and txt.contains("đông vui"), "G6: guests, care, keepsakes and Asa's line")
+	t.check(main.modal_up(), "G6: the card is modal (bubbles hide)")
+	(rh.recap_card.find_child("RecapOk", true, false) as Button).pressed.emit()
+	var ls: Array = _sent("LOCAL_SET").filter(func(p): return str(p.get("key", "")) == "recap_2026-W48")
+	t.check(not rh.recap_up() and not ls.is_empty() and not rh.recap_due(), "G6: closing keeps flags recap_<week> (once a week)")
+	t.check(rh.album_hints() == ["Tuần này bé mèo đang mê cá khô"], "G4: the album hints this week's favourite of seen guests")
+	t.check(rh.weekly_line().contains("2/3") and rh.weekly_line().contains("+25"), "G4: the weekly goal line (%s)" % rh.weekly_line())

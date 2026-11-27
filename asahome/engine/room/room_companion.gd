@@ -945,6 +945,15 @@ func _render_guests(t: Dictionary) -> void:
 	body.add_child(row)
 	var hint := _label(14)
 	hint.text = t["guests_hint"]
+	# round H GAME 4: this week's favourites (Kotlin's hints) and the weekly goal
+	if main != null and main.get("room_round_h") != null:
+		var extra: Array = main.room_round_h.album_hints()
+		var wl: String = main.room_round_h.weekly_line()
+		if wl != "":
+			extra.append(wl)
+		if not extra.is_empty():
+			hint.text = "\n".join(extra)
+			hint.name = "WeekHints"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", MUTED)

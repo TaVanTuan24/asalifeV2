@@ -418,8 +418,8 @@ func on_result(r: Dictionary) -> void:
 	var gift: Dictionary = r.get("gift", {})
 	if not gift.is_empty() and bool(gift.get("opened", false)):
 		_on_gift_opened(gift)
-	if not (r.get("story", []) as Array).is_empty():
-		show_story(r.get("story", []))
+	if not (r.get("story", []) as Array).is_empty() and not str(r.get("kind", "")) in ["xmas_hang", "xmas_star"]:
+		show_story(r.get("story", []))   # round H: the tree's chapters are told by main
 	on_souvenir(r)
 	if is_checklist_open():
 		_build_checklist()

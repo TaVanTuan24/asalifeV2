@@ -83,7 +83,7 @@ func run(t) -> void:
 	r2.return_shown = true
 
 	# ------------------------------------------------ HUD: chip, dock, status
-	t.check(hud.tasks_chip.visible and hud.tasks_chip_text() == "Việc nhỏ 1/3", "HUD: tasks chip reads '%s'" % hud.tasks_chip_text())
+	t.check(hud.tasks_chip.visible and hud.tasks_chip_text().begins_with("Việc nhỏ 1/3"), "HUD: tasks chip reads '%s'" % hud.tasks_chip_text())
 	t.check(hud.btn_back.text == "Về app" and hud.btn_care.visible, "HUD: 'Về app' and the persistent care button")
 	hud.set_dock_expanded(false)
 	t.check(hud.btn_care.visible and hud.btn_back.visible and not hud.btn_shop.visible, "HUD: the collapsed dock keeps the care heart")
@@ -156,7 +156,7 @@ func run(t) -> void:
 		"life": _life({"tasks": [{"id": "visit", "name": "Ghé nhà", "reward": 10, "done": true, "action": "none"}, {"id": "tea", "name": "Pha trà cùng Asa", "reward": 10, "done": true, "action": "care_tea"}, {"id": "story", "name": "Đọc", "reward": 15, "done": false, "action": "story"}]})})
 	await t.process_frame
 	t.check(not hl.pending_ops.has(tea_op), "bridge: the answer clears the pending op")
-	t.check(hud.tasks_chip_text() == "Việc nhỏ 2/3", "HUD: the chip updates (%s)" % hud.tasks_chip_text())
+	t.check(hud.tasks_chip_text().begins_with("Việc nhỏ 2/3"), "HUD: the chip updates (%s)" % hud.tasks_chip_text())
 	t.check(not r2.micro_active() and r2.outcomes[-1] == ["tea", "special"], "care: the answer plays the rolled outcome %s" % str(r2.outcomes))
 	t.check(r2.haptics > h0, "care: haptic on the outcome")
 	t.check(ctl.speech.is_showing() and "thơm lạ" in ctl.speech.label.text, "care: the rare line is spoken")
