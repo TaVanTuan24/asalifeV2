@@ -209,10 +209,15 @@ func _strips(k: String) -> Array:
 	return out
 
 ## Round F: start loading kind [k] (threaded). [sync] loads at once (tests, capture).
-func request(k: String, sync := false) -> void:
+## Review round N UX P1 3: [over_cap] skips the soft budget (a guest that is coming into view
+## must not show its flat placeholder body while another species holds the budget).
+var over_cap_loads := 0   # tests
+func request(k: String, sync := false, over_cap := false) -> void:
 	requests += 1
 	var others := _others_bytes(k) + in_flight_bytes(k)   # round I TECH 1: in-flight loads count
-	if lazy and not sync and others > 0 and others + estimate_bytes(k) > cap_bytes:
+	if over_cap and lazy and others > 0 and others + estimate_bytes(k) > cap_bytes:
+		over_cap_loads += 1
+	if lazy and not sync and not over_cap and others > 0 and others + estimate_bytes(k) > cap_bytes:
 		if not deferred.has(k):
 			deferrals += 1
 		deferred[k] = true   # code-drawn until the other species leaves (poll retries)
@@ -312,6 +317,13 @@ func _set_tex(st: Dictionary, tex: Texture2D) -> void:
 		st["frames"] = by_width
 	if lazy:
 		resident[_rkey(st)] = _bytes(tex)
+
+## Review round N UX P1 3: a load for [k] is still in flight.
+func pending_kind(k: String) -> bool:
+	for e in _strips(k):
+		if pending.has(str(e[2].get("path", ""))):
+			return true
+	return false
 
 func loaded_kind(k: String) -> bool:
 	return has_kind(k)

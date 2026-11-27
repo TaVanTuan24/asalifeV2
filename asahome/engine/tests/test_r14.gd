@@ -27,6 +27,8 @@ func run(t) -> void:
 	await _stickers_shown(t, main)
 	await _ux_bubble_off_reserved(t, main)
 	await _ux_dialog_over_card(t, main)
+	await _ux_no_flat_guest(t, main)
+	await _ux_gauge_off_door(t, main)
 	for i in 3:
 		await t.process_frame
 
@@ -379,3 +381,73 @@ func _ux_dialog_over_card(t, main) -> void:
 	rj._chip_t = 0.0
 	rj._process(0.016)
 	ctl.speech.clear()
+
+# ---------------------------------------------------------------- UX P1 3: no flat placeholder guest
+func _ux_no_flat_guest(t, main) -> void:
+	var g = main.room_guests
+	if g.gs == null:
+		t.check(false, "N UX P1 3: guest sheets present")
+		return
+	var was_lazy: bool = g.gs.lazy
+	g.gs.lazy = true
+	g.phase = "idle"
+	g.kind = ""
+	g.gs.release("puppy")
+	var cap: int = g.gs.cap_bytes
+	g.gs.cap_bytes = 1   # any other resident species defers the puppy (the r13 1.65 cause)
+	var h0: int = g.holds
+	g.arrive("puppy")
+	var deferred: bool = g.gs.deferred.has("puppy") or not g.gs.has_kind("puppy")
+	var code_seen := false
+	var drew_sheet := false
+	for i in 400:
+		g.queue_redraw()
+		await t.process_frame
+		if g.last_draw == "code" and g.phase != "idle":
+			code_seen = true
+		if g.last_draw == "sheet":
+			drew_sheet = true
+		if g.phase == "stay" and drew_sheet:
+			break
+	t.check(deferred and g.holds > h0, "N UX P1 3: a deferred puppy holds its arrival (holds %d)" % g.holds)
+	t.check(not code_seen and drew_sheet, "N UX P1 3: ...never draws the flat code body, the sheet lands (code %s sheet %s, %s)" % [code_seen, drew_sheet, g.last_draw])
+	g.gs.cap_bytes = cap
+	g.gs.lazy = was_lazy
+	g.phase = "idle"
+	g.kind = ""
+	g.visible = false
+
+# ---------------------------------------------------------------- UX P1 4: the gauge never covers the door
+func _ux_gauge_off_door(t, main) -> void:
+	var g = main.room_guests
+	var rf = main.room_round_f
+	var doors: Array = main.room.door_screen_rects()
+	t.check(not doors.is_empty(), "N UX P1 4: setup: the door is on screen")
+	var bad := []
+	var tried := 0
+	for d in main.room.door_tiles():
+		for off in [Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 1), Vector2i(1, 2), Vector2i(0, 1), Vector2i(2, 0)]:
+			var tl: Vector2i = d + off
+			if tl.x < 0 or tl.y < 0 or tl.x >= main.room.size.x or tl.y >= main.room.size.y:
+				continue
+			r10._stay(main, "puppy")
+			g.pos = Iso.tile_top(tl) + Vector2(0, Iso.TILE_H * 0.5)
+			g._to = g.pos
+			rf._play_stay = ""
+			rf._guest_done.erase("play")
+			await t.process_frame
+			if not rf.play_with_guest():
+				continue
+			await t.process_frame
+			rf.place_play()
+			tried += 1
+			var pr: Rect2 = rf.play.get_global_rect()
+			for dr in doors:
+				if (dr as Rect2).intersects(pr):
+					bad.append([tl, pr, dr])
+			rf.play._finish()
+			await t.process_frame
+	t.check(tried > 0 and bad.is_empty(), "N UX P1 4: the play gauge never covers the door, a guest by the door included (%d tried, %s)" % [tried, bad])
+	g.phase = "idle"
+	g.kind = ""
+	g.visible = false

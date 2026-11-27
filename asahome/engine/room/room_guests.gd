@@ -499,12 +499,51 @@ func _apply_depth() -> void:
 		z = maxi(z, ctl.asa.z_index + 1)
 	z_index = z
 
+## Review round N UX P1 3: the arrival waits for the guest's strip (at most HOLD_MAX_S, then a
+## blocking load); the cause of the flat tan puppy was a budget deferral (another species resident)
+## drawing the code placeholder for the whole visit.
+const HOLD_MAX_S := 1.5
+var holding_sheet := false
+var _hold_t := 0.0
+var holds := 0           # tests
+var hold_syncs := 0      # tests
+func sheet_ready() -> bool:
+	return gs == null or kind == "" or gs.has_kind(kind) or not gs.known(kind)
+
+func _hold_for_sheet(delta: float) -> bool:
+	if sheet_ready():
+		if holding_sheet:
+			holding_sheet = false
+			queue_redraw()
+		return false
+	if not holding_sheet:
+		holding_sheet = true
+		_hold_t = 0.0
+		holds += 1
+	if gs.deferred.has(kind) or not gs.pending_kind(kind):
+		gs.request(kind, false, true)
+	_hold_t += delta
+	if _hold_t >= HOLD_MAX_S or reduced_motion:   # reduced motion: shown at its spot at once
+		gs.finish(kind)
+		if not gs.has_kind(kind):
+			gs.request(kind, true, true)
+		hold_syncs += 1
+		holding_sheet = false
+		queue_redraw()
+		return false
+	return true
+
 func arrive(k: String) -> void:
 	if room == null:
 		return
+	if kind != "" and kind != k and gs != null and phase != "idle":
+		gs.release(kind)   # review round N UX P1 3: a replaced guest gives its budget back
 	kind = k
+	holding_sheet = false
 	if gs != null:
-		gs.request(k)   # round F: this guest's strips load now (code-drawn until they land)
+		gs.request(k)
+		if not sheet_ready():
+			_hold_for_sheet(0.0)   # held from this very frame (no code body before the first step)   # round F: this guest's strips load now (code-drawn until they land)
 	_nap_seed = fnv1a("%s|%d" % [HomeClock.date_string(), int(visits.get(k, 0))])
 	_to = spot(k)
 	_from = _entry_point(_to)
@@ -567,6 +606,9 @@ func leave() -> void:
 		_t = WALK_TIME   # review r4: gone at once, no walk out
 
 func _process(delta: float) -> void:
+	# review round N UX P1 3: a strip dropped / deferred mid-visit loads again (over the cap)
+	if phase == "stay" and gs != null and not sheet_ready() and (gs.deferred.has(kind) or not gs.pending_kind(kind)):
+		gs.request(kind, false, true)
 	if lean_t > 0.0:
 		lean_t = maxf(0.0, lean_t - delta)
 		queue_redraw()
@@ -610,6 +652,10 @@ func step(delta: float) -> void:
 			arrive(who)
 			_next += 1
 		"in":
+			# review round N UX P1 3: the guest waits outside (not drawn) until its strip lands, so its
+			# flat code-drawn body never walks in; a budget deferral loads over the cap
+			if _hold_for_sheet(delta):
+				return
 			_t += delta
 			var u := clampf(_t / WALK_TIME, 0.0, 1.0)
 			pos = _from.lerp(_to, u)
@@ -798,6 +844,9 @@ func lean_offset() -> Vector2:
 func _draw() -> void:
 	if phase == "idle" or kind == "":
 		return
+	if holding_sheet and phase == "in":
+		last_draw = "held"
+		return
 	# review round J U1: the in-room play moves the guest (chase / paw / hops) without moving its stay spot
 	var home := pos
 	if playing and play_prop != null and is_instance_valid(play_prop):
@@ -966,7 +1015,7 @@ func _draw_generic() -> void:
 ## guest can be seen at all (tests: never invisible while its play gauge shows).
 var last_draw := ""
 func sprite_visible() -> bool:
-	if kind == "" or phase == "idle" or not is_visible_in_tree():
+	if kind == "" or phase == "idle" or (holding_sheet and phase == "in") or not is_visible_in_tree():
 		return false
 	var n: Node = self
 	while n is CanvasItem:

@@ -339,7 +339,9 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	var props: Array = fr.slice(1)
 	if gr.has_area() and main.room_guests != null:
 		var gx: float = main.room_guests.head_point().x
-		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
+		# review round N UX P1 3: with the real strip in (no flat placeholder) the cell's transparent
+		# margin (feet shadow / edge) is trimmed so it does not push the bar off its dock
+		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y).grow(-ScreenLayout.dp(8)))
 	# above whatever HUD panel sits in the bottom-left column (the dock)
 	var x := inset
 	for o in occ:
@@ -971,7 +973,8 @@ func place_play() -> void:
 			var r := Rect2(c, sz)
 			var ok := view.encloses(r) and not (asa_r.has_area() and r.intersects(asa_r))
 			# round K wrap-up: also clear of the prop Asa uses and of the guest's own body
-			for b in (fr.slice(1) + door_avoid_rects() if cc[1] else []) + [main.room_guests.body_rect()] + play_avoid_rects():
+			# review round N UX P1 4: the door is a hard keep-out (every pass, every scale)
+			for b in (fr.slice(1) if cc[1] else []) + door_avoid_rects() + [main.room_guests.body_rect()] + play_avoid_rects():
 				if ok and (b as Rect2).has_area() and (b as Rect2).intersects(r):
 					ok = false
 			for o in occ:
@@ -988,6 +991,36 @@ func place_play() -> void:
 			play.position = want.floor()
 			play_near = true
 			return
+		# review round N UX P1 4: nothing beside the guest is clear: the nearest clear spot on a grid
+		var keep: Array = door_avoid_rects() + [main.room_guests.body_rect()] + play_avoid_rects() + occ
+		if asa_r.has_area():
+			keep.append(asa_r)
+		var step := maxf(ScreenLayout.dp(16), sz.y * 0.33)
+		var best := Vector2.INF
+		var best_d := INF
+		var yy := view.position.y
+		while yy + sz.y <= view.end.y:
+			var xx := view.position.x
+			while xx + sz.x <= view.end.x:
+				var r := Rect2(Vector2(xx, yy), sz)
+				var clear := true
+				for b in keep:
+					if (b as Rect2).has_area() and (b as Rect2).intersects(r):
+						clear = false
+						break
+				if clear:
+					var d := Vector2(xx, yy).distance_to(cands[0])
+					if d < best_d:
+						best_d = d
+						best = Vector2(xx, yy)
+				xx += step
+			yy += step
+		if best != Vector2.INF:
+			play_grid += 1
+			play.position = best.floor()
+			play_near = best_d < sz.x * 2.0
+			play_side = "grid"
+			return
 	play_near = false
 	play.position = (main.room_hud.place_panel(want, sz, vs) if main.room_hud != null else want).floor()
 
@@ -1003,7 +1036,8 @@ func play_avoid_rects() -> Array:
 			out.append(Rect2(a.min(b), (b - a).abs()).grow(ScreenLayout.dp(4)))
 	return out
 
-## Review round M UX 4: the door's box on screen; the gauge prefers to keep off it (first pass).
+var play_grid := 0   # review round N UX P1 4 (tests)
+## Review round M UX 4 + round N UX P1 4: the door's box on screen; the gauge never covers it.
 func door_avoid_rects() -> Array:
 	if main.room != null and main.room.has_method("door_screen_rects"):
 		return main.room.door_screen_rects()
