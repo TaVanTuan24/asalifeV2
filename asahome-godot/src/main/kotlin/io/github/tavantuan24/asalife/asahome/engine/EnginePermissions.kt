@@ -68,7 +68,23 @@ internal class PermissionGate(
         private set
     private var overflowing = false
 
+    /**
+     * Round L tech P2 1: the engine's answer to an overflow is a request.resync, and it used to drop
+     * into the same full gate. A resync bypasses the cap (at most one waits at a time: a second one
+     * asks for the same snapshot) so it reaches the host once the prompt is answered.
+     */
+    var resyncBypassed = 0
+        private set
+
     fun deliver(json: String) {
+        if (held.size >= maxHeld && isResync(json)) {
+            if (held.none { isResync(it.json) }) {
+                resyncBypassed++
+                held.addLast(Held(json, false))
+                if (asking == null) drain()
+            }
+            return
+        }
         if (held.size >= maxHeld) {
             dropped++
             if (!overflowing) {
@@ -81,6 +97,9 @@ internal class PermissionGate(
         held.addLast(Held(json, false))
         if (asking == null) drain()
     }
+
+    private fun isResync(json: String): Boolean = "request.resync" in json &&
+        runCatching { Json.parseToJsonElement(json).jsonObject["type"]?.jsonPrimitive?.contentOrNull == "request.resync" }.getOrDefault(false)
 
     /** The prompt was answered (either way). */
     fun onResult() {

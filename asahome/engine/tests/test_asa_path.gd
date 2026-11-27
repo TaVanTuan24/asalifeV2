@@ -1,5 +1,6 @@
 ## AsaPathfinder: A* correctness (blocked, no corner cutting, optimality, unreachable) + perf.
 extends RefCounted
+const TestTiming = preload("res://tests/timing.gd")
 
 func _grid(w: int, h: int, blocked: Array) -> AsaPathfinder:
 	var pf := AsaPathfinder.new()
@@ -106,21 +107,20 @@ func run(t) -> void:
 		if vf.walkable(a) and vf.walkable(b):
 			pairs.append([a, b])
 	pairs.append([Vector2i(1, 11), Vector2i(14, 0)])  # far corners
-	var worst := 0.0
-	var total := 0.0
-	for pr in pairs:
-		var t0 := Time.get_ticks_usec()
-		var pp := vf.find_path(pr[0], pr[1])
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		total += ms
-		worst = maxf(worst, ms)
-	var avg := total / pairs.size()
-	print("  villa 16x12 A*: avg %.3f ms, worst %.3f ms over %d paths" % [avg, worst, pairs.size()])
-	var t1 := Time.get_ticks_usec()
-	var full := vf.plan(Vector2i(1, 11), Vector2i(8, 4))  # blocked target -> BFS fallback + A*
-	var plan_ms := (Time.get_ticks_usec() - t1) / 1000.0
-	print("  villa plan() with unreachable fallback: %.3f ms" % plan_ms)
-	t.check(avg < 2.0 and worst < 2.0, "villa path < 2 ms (avg %.3f, worst %.3f)" % [avg, worst])
-	t.check(plan_ms < 4.0 and not full["reachable"], "villa unreachable plan incl. BFS fallback %.3f ms (< 4 ms)" % plan_ms)
+	# round L tech P2 3: avg / p95 over repeats with a hard ceiling; the worst sample is only printed
+	var samples := []
+	for rep in 3:
+		for pr in pairs:
+			var t0 := Time.get_ticks_usec()
+			var pp := vf.find_path(pr[0], pr[1])
+			samples.append((Time.get_ticks_usec() - t0) / 1000.0)
+	var plan_samples := []
+	var full := {}
+	for rep in 9:
+		var t1 := Time.get_ticks_usec()
+		full = vf.plan(Vector2i(1, 11), Vector2i(8, 4))  # blocked target -> BFS fallback + A*
+		plan_samples.append((Time.get_ticks_usec() - t1) / 1000.0)
+	t.check(TestTiming.ok("villa 16x12 A*", samples, 2.0), "villa path: avg < 2 ms, p95 under the ceiling (%s)" % [TestTiming.stats(samples)])
+	t.check(TestTiming.ok("villa plan() with unreachable fallback", plan_samples, 4.0) and not full["reachable"], "villa unreachable plan incl. BFS fallback: avg < 4 ms (%s)" % [TestTiming.stats(plan_samples)])
 	main.queue_free()
 	await t.process_frame

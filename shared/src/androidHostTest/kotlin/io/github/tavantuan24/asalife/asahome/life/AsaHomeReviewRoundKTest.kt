@@ -192,11 +192,12 @@ class AsaHomeReviewRoundKTest {
         val full = s.lastLifeSent!!
         // the engine got a trimmed life (as a scene.life over the cap would be): cap it below the full life
         s.wireCap = (full.toString().length * 0.7).toInt()
-        val m = s.lifeMessage(full, JsonPrimitive(1L), "rs1")
+        val engineRev = s.lifeRev
+        val m = s.lifeMessage(full, JsonPrimitive(engineRev), "rs1")
         assertEquals("scene.life", m.type)
         assertNotNull(s.trimmedBase, "the engine's base is now trimmed")
         var engineBase: JsonObject? = m.payload["life"]!!.jsonObject
-        var rev = 1L
+        var rev = engineRev
         // ...then the player keeps acting: every update is a small delta on that trimmed base
         val acts = listOf("tea", "read", "sit", "teddy", "tea", "read")
         for ((i, k) in acts.withIndex()) {
@@ -206,7 +207,8 @@ class AsaHomeReviewRoundKTest {
             assertNull(up.payload["error"], "no life_too_big on action $i")
             assertNotNull(up.payload["delta"], "a delta, not a full life / resync on action $i")
             assertTrue(AsaHomeLifeWire.wireChars(up) <= s.wireCap, "under the cap")
-            if (i == 0) rev = up.payload["base"]!!.jsonPrimitive.content.toLong()
+            // round L tech P3 2: the base is the rev the ENGINE holds (not adopted from the update)
+            assertEquals(rev, up.payload["base"]!!.jsonPrimitive.content.toLong(), "action $i is based on the engine's rev")
             val applied = AsaHomeLifeWire.apply(engineBase, rev, up.payload)
             assertNotNull(applied, "the engine applies it on its trimmed base (no resync) on action $i")
             engineBase = applied.first

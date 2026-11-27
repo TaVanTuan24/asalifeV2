@@ -1,6 +1,7 @@
 ## Round H: TECH (life resync timeout, seasonal imports), GAME (skills, Christmas tap chain,
 ## treats / sit / guest plays), ART (ornament layers) and UX (real pairwise overlap at three scales).
 extends RefCounted
+const TestTiming = preload("res://tests/timing.gd")
 
 var r7 = load("res://tests/test_r7.gd").new()
 var tr
@@ -180,15 +181,19 @@ func _ledger(t, main) -> void:
 		OS.delay_msec(5)
 	t.check(GuestSheets.shared_bytes() == 0, "T3: and releases")
 	# release never blocks on a threaded load: a request + release leaves it pending (stale)
-	a.request(k1)
-	var t0 := Time.get_ticks_usec()
-	a.release(k1)
-	t.check(Time.get_ticks_usec() - t0 < 20000, "T3: release does not wait for the loader")
-	for i in 400:
-		a.poll()
-		if a.pending.is_empty():
-			break
-		OS.delay_msec(5)
+	# round L tech P2 3: gated on avg / p95 over repeats, the worst sample only printed
+	var rel_ms := []
+	for rep in 5:
+		a.request(k1)
+		var t0 := Time.get_ticks_usec()
+		a.release(k1)
+		rel_ms.append((Time.get_ticks_usec() - t0) / 1000.0)
+		for i in 400:
+			a.poll()
+			if a.pending.is_empty():
+				break
+			OS.delay_msec(2)
+	t.check(TestTiming.ok("release()", rel_ms, 8.0), "T3: release does not wait for the loader (%s)" % [TestTiming.stats(rel_ms)])
 	t.check(a.pending.is_empty() and GuestSheets.shared_bytes() == 0, "T3: the stale load is drained by poll and dropped")
 
 # ---------------------------------------------------------------- G1 skill integrity

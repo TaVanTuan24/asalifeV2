@@ -15,6 +15,9 @@ func run(t) -> void:
 	var main = await _boot(t)
 	await _away_line(t, main)
 	await _play_visible(t, main)
+	await _tea_card(t, main)
+	await _orphan_adopted(t, main)
+	await _life_traces(t, main)   # last: it replaces the life
 	for i in 3:
 		await t.process_frame
 
@@ -91,3 +94,128 @@ func _play_visible(t, main) -> void:
 	g.leave()
 	for i in 200:
 		g.step(0.05)
+
+# ---------------------------------------------------------------- UX P1-2: the tea card at every density
+func _tea_card(t, main) -> void:
+	var art := TeaCupArt.get_art(1.0)
+	if not art.ok:
+		t.check(false, "UX P1-2: the cup art loads")
+		return
+	# no stair: the wall moves at most a little per quarter row and never jumps a whole pixel
+	var worst := 0.0
+	var yf := float(art.top_y)
+	while yf < float(art.bottom_edge) - 3.0:   # the last rows are the rounded bottom (steep by design)
+		var a := art.wall_at(yf)
+		var b := art.wall_at(yf + 0.25)
+		worst = maxf(worst, maxf(absf(a.x - b.x), absf(a.y - b.y)))
+		yf += 0.25
+	t.check(worst < 0.35, "UX P1-2: the fill wall is a smooth slope, no stair (max %.2f px per 1/4 row)" % worst)
+	t.check(art.shell_box.size.x > 80 and art.steam_box.size.y > 40, "UX P1-2: the painted boxes are measured (%s / %s)" % [art.shell_box, art.steam_box])
+	var r2 = main.room_r2
+	var keep := ScreenLayout.forced_cpd
+	for cpd in [1.65, 1.83, 2.4]:
+		ScreenLayout.forced_cpd = cpd
+		r2.micro_kind = ""
+		r2.start_care("tea", {"accepted": true})
+		await t.process_frame
+		if r2.gauge == null or r2.micro_kind != "tea":
+			t.check(false, "UX P1-2 cpd %.2f: the tea card opens" % cpd)
+			continue
+		r2.micro_progress = 0.6
+		r2.micro_t = 0.3
+		r2.gauge.queue_redraw()
+		await t.process_frame
+		await t.process_frame
+		var gr := Rect2(Vector2.ZERO, r2.gauge.size)
+		var cb: Rect2 = r2.cup_box
+		t.check(cb.size.x > 0 and gr.grow(0.5).encloses(cb), "UX P1-2 cpd %.2f: the whole cup and its handle are inside the gauge, not clipped (%s in %s)" % [cpd, cb, gr])
+		t.check(r2.cup_frac >= 0.6, "UX P1-2 cpd %.2f: the cup still fills the gauge (%.2f)" % [cpd, r2.cup_frac])
+		t.check(r2.steam_alpha_top >= 0.0 and r2.steam_alpha_top < 0.05, "UX P1-2 cpd %.2f: the steam has faded out at the gauge's top edge (alpha %.3f)" % [cpd, r2.steam_alpha_top])
+		t.check(r2.gauge.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR and r2.tea_fill_masked == 1, "UX P1-2 cpd %.2f: the fill is the linearly filtered mask" % cpd)
+		r2.cancel_micro()
+		await t.process_frame
+	ScreenLayout.forced_cpd = keep
+	t.check(TeaCupArt.pick_k(3.0) >= 1 and UiBars.KS.has(3) and UiBars.KS.has(4), "UX P1-2: the 3x / 4x cup set drops in through the k chooser")
+
+# ---------------------------------------------------------------- tech P3 5: Kotlin's life.update traces replayed
+func _life_traces(t, main) -> void:
+	var hl = main.home_life
+	for name in ["normal", "trimmed"]:
+		var path := "res://tests/fixtures/life_trace_%s.json" % name
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		if not d is Dictionary:
+			t.check(false, "T5 %s: the Kotlin trace fixture is there (%s)" % [name, path])
+			continue
+		var gaps0: int = hl.delta_gaps
+		var bad := 0
+		var n := 0
+		for st in d["steps"]:
+			main.handle_message({"v": 1, "id": "trace-%s-%d" % [name, n], "type": st["type"], "payload": st["payload"]})
+			n += 1
+			if hl.life_rev != int(st["rev"]) or hl.life.size() != int(st["keys"]):
+				bad += 1
+				if bad == 1:
+					print("TRACE %s step %d: rev %d vs %d, keys %d vs %d" % [name, n, hl.life_rev, int(st["rev"]), hl.life.size(), int(st["keys"])])
+		t.check(bad == 0, "T5 %s: every one of %d messages lands on Kotlin's rev and life (%d off)" % [name, n, bad])
+		t.check(hl.delta_gaps == gaps0, "T5 %s: no delta gap / resync while replaying" % name)
+		t.check(JSON.stringify(hl.life, "", true) == JSON.stringify(d["finalLife"], "", true), "T5 %s: the engine ends on exactly Kotlin's life (rev %d)" % [name, int(d["finalRev"])])
+
+# ---------------------------------------------------------------- tech P2 2: an orphaned load is adopted back
+func _orphan_adopted(t, main) -> void:
+	# the room's guests hand their strips back first (else the bird is deferred by the shared cap)
+	var mg = main.room_guests.gs
+	if mg != null:
+		for k in ["cat", "rabbit", "puppy", "bird", "hamster", "squirrel"]:
+			mg.release(k)
+		for i in 200:
+			mg.poll()
+			GuestSheets.poll_orphans()
+			if mg.pending.is_empty():
+				break
+			OS.delay_msec(2)
+	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	gs.cap_bytes = 1 << 40   # this check is about the orphan hand-back, not the shared cap
+	if not gs.known("bird"):
+		t.check(false, "T2: the bird strips are in the sheet")
+		return
+	gs.release("bird")
+	for i in 100:
+		gs.poll()
+		GuestSheets.poll_orphans()
+		if gs.pending.is_empty() and GuestSheets.orphans.is_empty():
+			break
+		OS.delay_msec(2)
+	gs.request("bird")
+	var paths: Array = gs.pending.keys()
+	t.check(not paths.is_empty(), "T2: the bird's loads are in flight")
+	gs.drain()                       # the guest leaves mid-load
+	var orph := 0
+	for p in paths:
+		if GuestSheets.orphans.has(p):
+			orph += 1
+	var a0 := GuestSheets.orphans_adopted
+	gs.request("bird")               # ... and the same species comes back before they finish
+	var adopted := GuestSheets.orphans_adopted - a0
+	var back := 0
+	for p in paths:
+		if gs.pending.has(p) and not GuestSheets.orphans.has(p):
+			back += 1
+	t.check(orph == 0 or (adopted == orph and back >= orph), "T2: every orphaned load is moved back to pending, no new request (%d orphans, %d adopted, %d pending)" % [orph, adopted, back])
+	for i in 400:
+		gs.poll()
+		if gs.pending.is_empty():
+			break
+		OS.delay_msec(5)
+	t.check(gs.loaded_kind("bird"), "T2: ... and the bird ends up with its strips (not INVALID / stolen)")
+	var bad := 0
+	for e in gs._strips("bird"):
+		if (e[2] as Dictionary).get("tex") == null:
+			bad += 1
+	t.check(bad == 0, "T2: no strip left without a texture (%d)" % bad)
+	gs.release("bird")
+	for i in 100:
+		gs.poll()
+		GuestSheets.poll_orphans()
+		if GuestSheets.orphans.is_empty():
+			break
+		OS.delay_msec(2)

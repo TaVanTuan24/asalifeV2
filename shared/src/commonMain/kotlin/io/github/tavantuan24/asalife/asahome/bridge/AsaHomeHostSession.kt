@@ -472,11 +472,14 @@ class AsaHomeHostSession(
         val keep = trimKeep
         if (old == null) {
             // a full life: untrimmed when it fits again, else trimmed like the engine's last base
-            val snap = if (keep != null && full.toString().length > wireCap - 4096) AsaHomeLifeWire.trim(full, keep) else full.also { trimKeep = null }
+            val snap = if (keep != null && !fitsFull(full)) AsaHomeLifeWire.trim(full, keep) else full.also { trimKeep = null }
             val (l, rev) = lifeFull(snap)
             return mapOf("life" to l, "lifeRev" to JsonPrimitive(rev))
         }
-        val snapshot = if (keep != null) AsaHomeLifeWire.trim(full, keep) else full
+        // round L tech P3 2: once the full life fits again the trimmed base is left behind (the delta
+        // carries the full lists once, then it is a full life like any other)
+        if (keep != null && fitsFull(full)) trimKeep = null
+        val snapshot = if (trimKeep != null) AsaHomeLifeWire.trim(full, trimKeep!!) else full
         val (delta, removed) = AsaHomeLifeWire.diff(old, snapshot)
         val base = lifeRev
         lifeRev++
@@ -489,6 +492,13 @@ class AsaHomeHostSession(
         )
     }
 
+    /**
+     * Round L tech P3 2: the ONE size check for "does a full life fit": the wire size of a life.update
+     * carrying it ([AsaHomeLifeWire.wireChars], as every cap check), with 4 KB left for the result.
+     */
+    internal fun fitsFull(life: JsonObject): Boolean =
+        AsaHomeLifeWire.wireChars(HostMessage("life.update", buildJsonObject { put("life", life); put("lifeRev", JsonPrimitive(lifeRev)) })) <= wireCap - 4096
+
     /** Scene loads for the engine: one message, or scene.load + scene.life when over [MAX_WIRE_CHARS]. */
     suspend fun sceneLoads(presence: AsaHomePresence? = null): List<HostMessage> = sceneLoad(presence)?.let(::splitOverCap) ?: emptyList()
 
@@ -497,7 +507,7 @@ class AsaHomeHostSession(
      * life) first, then `scene.life` with the life snapshot (and its revision).
      */
     fun splitOverCap(load: HostMessage): List<HostMessage> {
-        if (AsaHomeLifeWire.wireChars(load) <= MAX_WIRE_CHARS) return listOf(load)
+        if (AsaHomeLifeWire.wireChars(load) <= wireCap) return listOf(load)   // round L tech P3 2: the session's cap
         val life = load.payload["life"] ?: return listOf(load)
         val rev = load.payload["lifeRev"] ?: JsonPrimitive(lifeRev)
         splits++

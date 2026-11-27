@@ -110,11 +110,15 @@ class AsaHomeEngineActivity : GodotActivity() {
     // simulation/animation. (main.gd also reacts to Godot's own application-paused notifications.)
     override fun onPause() {
         postLifecycle("PAUSED")
+        pausedAt = clock()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        pausedAt = -1L
+        lowFromBackground = false
+        main.removeCallbacks(backgroundLow)
         postLifecycle("RESUMED")
     }
 
@@ -123,6 +127,35 @@ class AsaHomeEngineActivity : GodotActivity() {
         // Round K TECH 4: only real memory pressure; UI_HIDDEN (every background), BACKGROUND and
         // MODERATE no longer count (onLowMemory stays).
         if (isLowMemory(level)) postLifecycle("LOW_MEMORY")
+        else if (level == TRIM_MEMORY_BACKGROUND && trimLevelsGone(android.os.Build.VERSION.SDK_INT)) onBackgroundTrim()
+    }
+
+    /**
+     * Round L tech P3 1: from Android 14 (API 34) RUNNING_LOW / RUNNING_CRITICAL / COMPLETE are no
+     * longer delivered, so pressure would never reach the engine. There TRIM_MEMORY_BACKGROUND counts
+     * as LOW_MEMORY, but only once the room has been in the background for [BACKGROUND_LOW_MS]
+     * (a quick shop / photo round trip never flushes the engine's caches), and at most once per
+     * background stay (debounce). A resume before the delay cancels it.
+     */
+    private var pausedAt = -1L
+    private var lowFromBackground = false
+    internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    private val backgroundLow = Runnable { maybeBackgroundLow() }
+
+    private fun onBackgroundTrim() {
+        if (pausedAt < 0 || lowFromBackground) return
+        val waited = clock() - pausedAt
+        if (waited >= BACKGROUND_LOW_MS) maybeBackgroundLow()
+        else {
+            main.removeCallbacks(backgroundLow)
+            main.postDelayed(backgroundLow, BACKGROUND_LOW_MS - waited)
+        }
+    }
+
+    private fun maybeBackgroundLow() {
+        if (pausedAt < 0 || lowFromBackground || clock() - pausedAt < BACKGROUND_LOW_MS) return
+        lowFromBackground = true
+        postLifecycle("LOW_MEMORY")
     }
 
     @Deprecated("Still delivered on older devices")
@@ -132,11 +165,15 @@ class AsaHomeEngineActivity : GodotActivity() {
         postLifecycle("LOW_MEMORY")
     }
 
-    /** Tests: the app.lifecycle states posted to the engine, in order. */
-    internal val lifecyclePosted = mutableListOf<String>()
+    /**
+     * Tests: the app.lifecycle states posted to the engine, in order. Round L tech P3 3: capped to
+     * the last [LIFECYCLE_KEEP] (a room left open for days does not grow it).
+     */
+    internal val lifecyclePosted = ArrayDeque<String>()
 
     private fun postLifecycle(state: String) {
-        lifecyclePosted += state
+        lifecyclePosted.addLast(state)
+        while (lifecyclePosted.size > LIFECYCLE_KEEP) lifecyclePosted.removeFirst()
         postToEngine("app.lifecycle", JsonObject(mapOf("state" to JsonPrimitive(state))))
     }
 
@@ -238,6 +275,17 @@ class AsaHomeEngineActivity : GodotActivity() {
         }
     }
 
+    /**
+     * Round L tech P3 4, the exit-with-permission-prompt edge: when the room is left while a runtime
+     * permission prompt (POST_NOTIFICATIONS for INVITES_SET, WRITE_EXTERNAL_STORAGE for PHOTO_SAVE)
+     * is still open, the gated message and everything the engine sent after it (its EXIT included)
+     * are held in [gate]. The engine does not get host.exit_ok, so it quits after its EXIT_MAX_S
+     * (3 s) fallback; onDestroy below flushes the link but NOT the gate: those messages waited for
+     * an answer the user never gave, so they are dropped on purpose (invites stay off, the photo is
+     * not saved: the safe outcome). Nothing else is lost: the life itself lives on the host, and the
+     * next open starts with a full scene.load. [exitBacklog] counts the held messages, so the
+     * engine's exit wait sees them (it does not report "drained" while a prompt holds them).
+     */
     override fun onDestroy() {
         // Review r3 (exit leaks): stop the link and drop the plugin before Godot tears down, so a
         // late host reply or rebind cannot touch a dead engine.
@@ -264,6 +312,11 @@ class AsaHomeEngineActivity : GodotActivity() {
         internal fun isLowMemory(level: Int): Boolean = level == TRIM_MEMORY_RUNNING_LOW ||
             level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_COMPLETE
         const val MAIN_PACK_PATH = "res://asahome/asahome.pck"
+        const val BACKGROUND_LOW_MS = 30_000L
+        const val LIFECYCLE_KEEP = 32
+
+        /** Round L tech P3 1: API 34+ stopped delivering the RUNNING_* / COMPLETE trim levels. */
+        internal fun trimLevelsGone(sdk: Int): Boolean = sdk >= 34
 
         fun intent(context: Context): Intent = Intent(context, AsaHomeEngineActivity::class.java)
             .putExtra(AsaHomeEntryTrace.EXTRA_TAP_ELAPSED, android.os.SystemClock.elapsedRealtime())

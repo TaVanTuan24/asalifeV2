@@ -2,6 +2,7 @@
 ## frog, the album moment photo, Asa delight, and the tech 7.6 items (life_too_big, resync id,
 ## deferred retries, in-flight drain on exit, mirrored rain windows, threaded loader override).
 extends RefCounted
+const TestTiming = preload("res://tests/timing.gd")
 
 var r7 = load("res://tests/test_r7.gd").new()
 var tr
@@ -497,7 +498,19 @@ func _deferred_and_drain(t) -> void:
 	var t0 := Time.get_ticks_usec()
 	var n := gs.drain()
 	t.check(n == pend and gs.pending.is_empty(), "T5: drain() hands over this guest's in-flight loads (%d)" % n)
-	t.check(GuestSheets.orphans.size() >= 1 and GuestSheets.in_flight.has(fake) and Time.get_ticks_usec() - t0 < 20000, "round K T8: ... without blocking (left to finish in the background: %d)" % GuestSheets.orphans.size())
+	var drain_ms := [(Time.get_ticks_usec() - t0) / 1000.0]
+	t.check(GuestSheets.orphans.size() >= 1 and GuestSheets.in_flight.has(fake), "round K T8: ... left to finish in the background (%d)" % GuestSheets.orphans.size())
+	# round L tech P2 3: "without blocking" is gated on avg / p95 over repeats (a fresh in-flight load each)
+	for rep in 6:
+		var fk := "res://assets/ui_bars/ui_tea_plate_%dx.png" % (1 + rep % 2)
+		if not ResourceLoader.exists(fk) or TexLoader.request(fk) != OK:
+			continue
+		gs.pending[fk] = ["bird", "idle", "E", 0]
+		GuestSheets.in_flight[fk] = {"kind": "bird", "bytes": 4096}
+		var t1 := Time.get_ticks_usec()
+		gs.drain()
+		drain_ms.append((Time.get_ticks_usec() - t1) / 1000.0)
+	t.check(TestTiming.ok("drain()", drain_ms, 5.0), "round K T8: ... without blocking (avg / p95 %s)" % [TestTiming.stats(drain_ms)])
 	for i in 20:
 		await t.process_frame
 		GuestSheets.poll_orphans()

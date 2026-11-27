@@ -10,15 +10,26 @@ LOG=${ASAHOME_TEST_LOG:-$(mktemp /tmp/asahome-engine-tests.XXXX.log)}
 # Review round J T5: runner args are user args; accept --suite=x without the leading "--".
 args=("$@")
 if [ ${#args[@]} -gt 0 ] && [[ " ${args[*]} " != *" -- "* ]]; then args=(-- "${args[@]}"); fi
-# Round K TECH 9: a fresh checkout has no .godot/ import cache (no imported textures, no
-# global class cache), so every script using a class_name fails to parse. Import first; if the
-# import itself fails, stop with a clear message instead of hundreds of parse errors.
-if [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ] || [ ! -d "$PROJECT/.godot/imported" ] || [ "${ASAHOME_FORCE_IMPORT:-}" = "1" ]; then
-  echo "engine tests: no import cache in $PROJECT/.godot (fresh checkout?): running --import first"
-  if ! "$G" --headless --path "$PROJECT" --import > "$LOG.import" 2>&1 || [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ]; then
-    echo "engine tests: the --import pass failed; see $LOG.import (run: \$GODOT --headless --path $PROJECT --import)"
+# Round K TECH 9 + round L tech P2 4: a fresh checkout has no res://assets copy (git-ignored) and no
+# .godot import cache, so the art-dependent checks failed (1984 passed / 205 failed on a clean
+# archive). Stage the assets and import EXACTLY as asahome-export-engine.sh does (the shared
+# asahome-stage-assets.sh); if that fails, stop early with a clear message.
+ROOT_DIR="$(cd "$PROJECT/../.." && pwd)"
+STAGE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-stage-assets.sh"
+need_stage=0
+if [ -f "$ROOT_DIR/asahome/assets/manifest.json" ] && [ ! -f "$PROJECT/assets/manifest.json" ]; then need_stage=1; fi
+if [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ] || [ ! -d "$PROJECT/.godot/imported" ]; then need_stage=1; fi
+if [ "${ASAHOME_FORCE_IMPORT:-}" = "1" ]; then need_stage=1; fi
+if [ "$need_stage" = "1" ]; then
+  echo "engine tests: no staged assets / import cache in $PROJECT (fresh checkout?): staging like the export"
+  # shellcheck source=asahome-stage-assets.sh
+  . "$STAGE"
+  if ! GODOT="$G" asahome_stage_assets "$ROOT_DIR" "$PROJECT" > "$LOG.stage" 2>&1 || [ ! -f "$PROJECT/.godot/global_script_class_cache.cfg" ]; then
+    tail -20 "$LOG.stage"
+    echo "engine tests: staging / import failed; see $LOG.stage (run: GODOT=\$GODOT bash -c '. $STAGE; asahome_stage_assets $ROOT_DIR $PROJECT')"
     exit 2
   fi
+  grep -E "import pass|import check|assets:" "$LOG.stage" | tail -4
 fi
 # Review round J T1: ASAHOME_ENGINE_DISPLAY=xvfb runs a real renderer (opengl3) under xvfb-run.
 if [ "${ASAHOME_ENGINE_DISPLAY:-}" = "xvfb" ]; then

@@ -96,6 +96,7 @@ static func drain_all() -> int:
 ## really being loaded). Returns how many loads were handed over.
 static var orphans := {}            # path -> true
 static var orphans_discarded := 0   # tests
+static var orphans_adopted := 0     # tests (round L tech P2 2)
 func drain() -> int:
 	var n := 0
 	for p in pending.keys():
@@ -225,6 +226,13 @@ func request(k: String, sync := false) -> void:
 		if sync or not ResourceLoader.exists(p):
 			_set_tex(st, _tex(p))
 			pending.erase(p)
+		elif orphans.has(p):
+			# round L tech P2 2: the same species came back while its old load still runs: adopt
+			# that load again (a new request on the same path would come back INVALID and steal it)
+			orphans.erase(p)
+			pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
+			in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
+			orphans_adopted += 1
 		elif pending.has(p):
 			# round H: a load left pending by a release is wanted again: keep it, current generation
 			pending[p][3] = int(generation.get(k, 0))
