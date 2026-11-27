@@ -64,6 +64,8 @@ static func make(p_kind: String, seed_i: int, p_english := false, p_level := 0) 
 	g._build()
 	return g
 
+const TIME_BAR_Y := 0.88
+var tray: StyleBoxTexture = null   # review round J ART: the gauge tray 9-slice
 func _build() -> void:
 	# review round J U1: a small painted-style frame next to the guest (warm paper, soft shadow,
 	# a thin warm edge; no heavy outline), the play itself happens in the room (GuestPlayProp)
@@ -76,7 +78,10 @@ func _build() -> void:
 	sb.shadow_color = Color(0.35, 0.22, 0.18, 0.18)
 	sb.shadow_size = int(ScreenLayout.dp(6))
 	sb.shadow_offset = Vector2(0, ScreenLayout.dp(2))
-	add_theme_stylebox_override("panel", sb)
+	# review round J ART: the hand-drawn guest card (UiBars 9-slice, content margin dp(8))
+	var painted: StyleBoxTexture = UiBars.box("ui_guest_panel_9s", ScreenLayout.dp(8), ScreenLayout.dp(8))
+	add_theme_stylebox_override("panel", painted if painted != null else sb)
+	tray = UiBars.box("ui_guest_gauge_9s", 0.0, 0.0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(ScreenLayout.dp(4)))
 	add_child(box)
@@ -196,10 +201,12 @@ func _draw_gauge() -> void:
 	var sz := gauge.size
 	var ground := sz.y * 0.82
 	var sw := maxf(1.0, STROKE_DP * z)
+	if tray != null:   # review round J ART: the inset paper tray under everything
+		gauge.draw_style_box(tray, Rect2(Vector2.ZERO, sz))
 	gauge.draw_line(Vector2(sz.x * 0.08, ground), Vector2(sz.x * 0.92, ground), Color(0.72, 0.6, 0.64), sw)
-	# the time bar
+	# the time bar (review round J: at 0.88 h, inside the tray's bottom band)
 	var tb := clampf(t / PLAY_S, 0.0, 1.0)
-	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * 0.94), Vector2(sz.x * 0.84 * (1.0 - tb), 4.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
+	gauge.draw_rect(Rect2(Vector2(sz.x * 0.08, sz.y * TIME_BAR_Y), Vector2(sz.x * 0.84 * (1.0 - tb), 4.0 * z)), Color(0.9, 0.55, 0.68, 0.6))
 	match mode:
 		"ball":
 			# arcs in from the left and lands at land_s on the target

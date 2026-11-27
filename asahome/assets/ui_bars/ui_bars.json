@@ -1,0 +1,159 @@
+{
+ "group": "ui_bars",
+ "status": "PREVIEW_ONLY",
+ "folder": "ui_bars/",
+ "scale": 1.0,
+ "engine_read": {
+  "commit": "asahome-int aaa567b0 (+ uncommitted working-tree changes, read-only)",
+  "tea": "room_r2.gd: the tea 'micro' is NOT a bar: a PanelContainer _panel('Micro') (StyleBoxFlat bg (1,0.97,0.95,0.98), radius 24, border 2 (0.9,0.65,0.74,0.9), content margins L/R 18 T/B 12, shadow 8; fixed canvas px, not dp) holding title (type 20) 'Giữ để rót, thả tay ở vạch', a square Gauge gs = max(touch(124), dp(180)) (180x180 at cpd 1.0, ~329 at cpd 1.83), progress label 'Đã rót %d%%' (type 17) and the 'Thôi' button (touch(52) high, w(120)). _draw_gauge: draw_circle(c, r = gs/2 - 3dp, Color(1,0.93,0.95)) then _draw_cup_art: tea cup v2 inner -> tea rows in the mask spans -> tolerance band -> shell -> target line (4dp dark + 2.5dp pink + notches) -> steam f0-f2. No progress ring for tea.",
+  "guest": "guest_play.gd: GuestPlay PanelContainer (StyleBoxFlat bg (1,0.965,0.92,0.94), border dp(1.5) (0.82,0.66,0.56,0.7), radius dp(14), content margin dp(8), shadow dp(6) offset dp(2)); VBox: title (type 13, width touch(150), 2 lines) + Gauge touch(150) x touch(72) = 150x72 at cpd 1.0 (150x~88 at cpd 1.83). _draw_gauge (all code): ground line y=0.82h x 0.08w-0.92w (0.72,0.6,0.64) 3dp; time bar y=0.94h, 4dp high, width 0.84w*(1-t/3s), pink a0.6; then the mode: ribbon pendulum line+blob + target ring (glow), ball arc, hop, whistle/wheel rings, pots rects. The room play itself is GuestPlayProp (ribbon v2 sprites)."
+ },
+ "items": {
+  "ui_tea_panel_9s": {
+   "files": {
+    "1x": "ui_bars/ui_tea_panel_9s_1x.png",
+    "2x": "ui_bars/ui_tea_panel_9s_2x.png"
+   },
+   "size": {
+    "1x": [
+     64,
+     64
+    ],
+    "2x": [
+     128,
+     128
+    ]
+   },
+   "nine_slice_margins_ltrb": {
+    "1x": [
+     28,
+     28,
+     28,
+     28
+    ],
+    "2x": [
+     56,
+     56,
+     56,
+     56
+    ]
+   },
+   "use": "StyleBoxTexture for the Micro panel (replaces the StyleBoxFlat 'panel' override; tea first, the same art can serve cook/teddy if wanted). axis_stretch STRETCH both axes. Keep content margins 18/12 (1x) as today. 1x at cpd<1.5, 2x at cpd>=1.5 (texture margins are in texture px).",
+   "draw_order": "panel background (under the title, gauge, footer)",
+   "md5": {
+    "1x": "e8dc991b2b64908c3b373d69742304f2",
+    "2x": "77337724dd058540b9b6d7c776af5d00"
+   }
+  },
+  "ui_tea_plate": {
+   "files": {
+    "1x": "ui_bars/ui_tea_plate_1x.png",
+    "2x": "ui_bars/ui_tea_plate_2x.png"
+   },
+   "size": {
+    "1x": [
+     180,
+     180
+    ],
+    "2x": [
+     360,
+     360
+    ]
+   },
+   "anchor_centre": {
+    "1x": [
+     90,
+     90
+    ],
+    "2x": [
+     180,
+     180
+    ]
+   },
+   "disc_radius_px": {
+    "1x": 88,
+    "2x": 175
+   },
+   "use": "tea gauge backplate: in _draw_gauge for tea, draw_texture_rect(plate, Rect2(Vector2.ZERO, gauge.size)) INSTEAD of draw_circle(c, r, Color(1,0.93,0.95)); disc radius 88/180 of the gauge (code r = 87 at 180). Pick 2x when gauge.size.x > 220.",
+   "draw_order": "first in _draw_gauge, under the cup inner / tea / band / shell / target line / steam",
+   "md5": {
+    "1x": "68dde77dc5c70c704f82f9e4583cf932",
+    "2x": "7901b10a5fc6462eb4c8d1535ed6333b"
+   }
+  },
+  "ui_guest_panel_9s": {
+   "files": {
+    "1x": "ui_bars/ui_guest_panel_9s_1x.png",
+    "2x": "ui_bars/ui_guest_panel_9s_2x.png"
+   },
+   "size": {
+    "1x": [
+     44,
+     44
+    ],
+    "2x": [
+     88,
+     88
+    ]
+   },
+   "nine_slice_margins_ltrb": {
+    "1x": [
+     18,
+     18,
+     18,
+     18
+    ],
+    "2x": [
+     36,
+     36,
+     36,
+     36
+    ]
+   },
+   "use": "StyleBoxTexture for the GuestPlay panel (replaces its StyleBoxFlat); content margin stays dp(8). Same painted card as the tea panel, smaller corner (radius ~14 px at 1x). 1x at cpd<1.5, 2x at cpd>=1.5.",
+   "draw_order": "panel background",
+   "md5": {
+    "1x": "3ef4bacbba5720ca75fdab782eced704",
+    "2x": "09b19a941c8d316f866e27486f5410f8"
+   }
+  },
+  "ui_guest_gauge_9s": {
+   "files": {
+    "1x": "ui_bars/ui_guest_gauge_9s_1x.png",
+    "2x": "ui_bars/ui_guest_gauge_9s_2x.png"
+   },
+   "size": {
+    "1x": [
+     32,
+     32
+    ],
+    "2x": [
+     64,
+     64
+    ]
+   },
+   "nine_slice_margins_ltrb": {
+    "1x": [
+     12,
+     12,
+     12,
+     12
+    ],
+    "2x": [
+     24,
+     24,
+     24,
+     24
+    ]
+   },
+   "use": "gauge backplate (an inset paper tray): first call in GuestPlay._draw_gauge: gauge.draw_style_box(StyleBoxTexture(tex, margins), Rect2(Vector2.ZERO, gauge.size)); 150x72 at cpd 1.0, stretches to 150x88 etc. 2x at cpd>=1.5.",
+   "draw_order": "under the ground line, time bar and every mode drawing",
+   "md5": {
+    "1x": "7703966167eb556699c82503b5ea9e1b",
+    "2x": "b0e47eb3a62d0ccc2a088bcac7e5d152"
+   }
+  }
+ },
+ "not_art": "fills, target line/ring, tolerance band, pendulum, time bar, ground line, text and buttons stay code-drawn (they move or depend on the seed); no shadow layer: StyleBoxTexture has no shadow, the painted card carries a deeper bottom band instead; if the soft shadow must stay, keep a shadow-only StyleBoxFlat behind (engine choice)",
+ "paint": "GenerateImage (ref item_latte): one card master, one plate master, one tray master; border-flood white key, BOX downscale (premultiplied), alpha<16 cut, hard fills, outline rings 62%/22% toward (144,81,69); 9-slice textures assembled by hard rect cuts (corners, 8/16 px edge strips from the middle of each painted edge, centre). No flow/blend/warp/blur/TELEA."
+}

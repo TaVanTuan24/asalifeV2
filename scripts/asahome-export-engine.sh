@@ -36,8 +36,9 @@ if [ -f "$ASSETS/manifest.json" ]; then
     mkdir -p "$PROJECT/assets/seasonal/rain_window/overlays" && cp "$ASSETS"/seasonal/rain_window/*.png "$ASSETS"/seasonal/rain_window/*_items_v2.json "$PROJECT/assets/seasonal/rain_window/" \
       && cp "$ASSETS"/seasonal/rain_window/overlays/*.png "$PROJECT/assets/seasonal/rain_window/overlays/"
   fi
-  # Review round J ART (approved): ribbon v2 (8 frames) + wand, the cat's play prop in the room
-  for grp in minigame/tea_cup guest_props sky_clouds guest_play; do
+  # Review round J ART (approved): ribbon v2 (8 frames) + wand, the cat's play prop in the room;
+  # ui_bars (tea / guest panel 9-slices, tea saucer, guest gauge tray; 1x + 2x)
+  for grp in minigame/tea_cup guest_props sky_clouds guest_play ui_bars; do
     if [ -d "$ASSETS/$grp" ]; then mkdir -p "$PROJECT/assets/$grp" && cp "$ASSETS"/$grp/*.png "$ASSETS"/$grp/*.json "$PROJECT/assets/$grp/"; fi
   done
   # Round E: guest sheets (cat, rabbit, bird), approved by the user (t285u)

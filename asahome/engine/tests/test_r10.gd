@@ -27,6 +27,7 @@ func run(t) -> void:
 	_texloader(t)
 	await _u4_rain(t, main)
 	_rain_glass_only(t, main)
+	await _ui_bars(t, main)
 	await _u5_xmas_toasts(t, main)
 	await _item5(t, main)
 	await _minors(t, main)
@@ -258,7 +259,8 @@ func _world_play(t, main) -> void:
 	t.check(not pr.intersects(gr.grow(-2.0)), "play: the gauge sits beside the guest, not on it (%s vs %s)" % [pr, gr])
 	t.check(pr.get_center().distance_to(gr.get_center()) < gr.size.length() * 0.5 + vs.x * 0.25, "play: ... and close to it (%s vs %s)" % [pr, gr])
 	var sb = rf.play.get_theme_stylebox("panel")
-	t.check(sb is StyleBoxFlat and (sb as StyleBoxFlat).shadow_size > 0 and (sb as StyleBoxFlat).border_width_left <= int(ScreenLayout.dp(2)), "play: a painted-style frame (soft shadow, thin warm edge)")
+	t.check(sb is StyleBoxTexture and is_equal_approx((sb as StyleBoxTexture).content_margin_left, ScreenLayout.dp(8)) and is_equal_approx((sb as StyleBoxTexture).content_margin_top, ScreenLayout.dp(8)), "ART: the guest play panel is the hand-drawn 9-slice (content margin dp 8)")
+	t.check(rf.play.tray is StyleBoxTexture and GuestPlay.TIME_BAR_Y < 0.9, "ART: the gauge sits on the painted tray, the time bar at 0.88 h")
 	# the ribbon swings: the cat paws up at its low point
 	await t.process_frame
 	t.check(not GuestPlayProp.ribbon_art().is_empty() and rf.play_prop.ribbon_sprites_drawn > 0, "ART: the approved ribbon v2 + wand are the cat's world prop (scale %.1f)" % GuestPlayProp.RIBBON_SCALE)
@@ -555,6 +557,34 @@ func _rain_glass_only(t, main) -> void:
 		t.check(soft > 50, "rain: the glass overlay's hard pane edge got a one-pixel alpha ramp at export (%d soft px)" % soft)
 	main.room_surround.set_weather("clear")
 	main.room_surround._sync_rain()
+
+func _ui_bars(t, main) -> void:
+	t.check(UiBars.variant(1.4) == "1x" and UiBars.variant(1.5) == "1x" and UiBars.variant(1.51) == "2x" and UiBars.variant(1.83) == "2x", "ART: 2x only when cpd * scale is above 1.5")
+	for v in [1.0, 2.0]:
+		var tx := UiBars.tex("ui_guest_gauge_9s", v)
+		if tx == null:
+			continue
+		var img := tx.get_image()
+		var m: int = 12 if v < 1.5 else 24
+		var x := img.get_width() - (2 if v < 1.5 else 2)
+		var lo := 1.0
+		for y in range(m, img.get_height() - m):
+			lo = minf(lo, img.get_pixel(x, y).a)
+		t.check(lo >= 0.97, "ART: the tray's right edge strip has no see-through pixel to stretch into a streak at %s (min alpha %.2f)" % [UiBars.variant(v), lo])
+	var r2 = main.room_r2
+	var ctl = main.asa_controller()
+	ctl.asa.stop()
+	r2.start_care("tea", {"accepted": true})
+	await t.process_frame
+	r2.gauge.queue_redraw()
+	await t.process_frame
+	var ms = r2.micro.get_theme_stylebox("panel")
+	t.check(r2.micro_styled == "tea" and ms is StyleBoxTexture and (ms as StyleBoxTexture).content_margin_left == 18.0 and (ms as StyleBoxTexture).content_margin_top == 12.0, "ART: the tea panel is the hand-drawn card (content 18 / 12)")
+	t.check(r2.saucers_drawn > 0, "ART: the tea saucer replaces the pink disc")
+	r2.cancel_micro()
+	r2._style_micro("cook")
+	t.check(r2.micro.get_theme_stylebox("panel") is StyleBoxFlat and r2.checklist.get_theme_stylebox("panel") is StyleBoxFlat, "ART: other panels keep the shared flat style")
+	await t.process_frame
 
 func _u5_xmas_toasts(t, main) -> void:
 	var art := RoomXmasArt.get_art()

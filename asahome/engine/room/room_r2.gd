@@ -163,11 +163,27 @@ func _ready() -> void:
 	list_box.add_theme_constant_override("separation", 8)
 	checklist.add_child(list_box)
 	micro = _panel("Micro")
+	micro_flat = micro.get_theme_stylebox("panel")
 	micro_box = VBoxContainer.new()
 	micro_box.add_theme_constant_override("separation", 8)
 	micro_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	micro.add_child(micro_box)
 	proposal = _panel("Proposal")
+
+## Review round J ART: the tea moment's panel is the hand-drawn tea card (UiBars 9-slice, content
+## margins 18 / 12 set explicitly); cook / teddy / the other panels keep the shared flat style.
+var micro_flat: StyleBox = null
+var micro_styled := ""   # tests: "tea" while the painted card is on
+func _style_micro(kind: String) -> void:
+	if micro == null:
+		return
+	var sb: StyleBox = UiBars.box("ui_tea_panel_9s", 18.0, 12.0) if kind == "tea" else null
+	if sb != null:
+		micro.add_theme_stylebox_override("panel", sb)
+		micro_styled = "tea"
+	elif micro_flat != null:
+		micro.add_theme_stylebox_override("panel", micro_flat)
+		micro_styled = ""
 
 func _panel(nm: String) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -434,6 +450,7 @@ func start_care(kind: String, r: Dictionary) -> void:
 		_finish_outcome(kind, r)
 		return
 	micro_kind = kind
+	_style_micro(kind)
 	micro_t = 0.0
 	micro_progress = 0.0
 	micro_hits = 0
@@ -898,11 +915,18 @@ func topic_pool(i: int) -> String:
 			var rain: bool = main != null and main.room_life != null and main.room_life.raining()
 			return "w_rain" if rain else "w_clear"
 
+var saucers_drawn := 0   # tests
 func _draw_gauge() -> void:
 	var c := gauge.size * 0.5
 	var z := ScreenLayout.dp(1.0)
 	var r := minf(c.x, c.y) - 3.0 * z
-	gauge.draw_circle(c, r, Color(1, 0.93, 0.95))
+	# review round J ART: the tea saucer (UiBars) instead of the pink disc
+	var plate: Texture2D = UiBars.tex("ui_tea_plate") if micro_kind == "tea" else null
+	if plate != null:
+		gauge.draw_texture_rect(plate, Rect2(Vector2.ZERO, gauge.size), false)
+		saucers_drawn += 1
+	else:
+		gauge.draw_circle(c, r, Color(1, 0.93, 0.95))
 	if micro_kind != "tea":
 		gauge.draw_arc(c, r, 0, TAU, 48, Color(0.9, 0.7, 0.78), 2.0 * z, true)
 	if micro_kind == "teddy":
