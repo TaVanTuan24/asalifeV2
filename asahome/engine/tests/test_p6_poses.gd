@@ -129,6 +129,7 @@ func run(t) -> void:
 	var c: Vector2i = spot["tile"]
 	t.check(ctl._front_clear(c, ted.tile_rect), "nothing but the prop in front of the seat on screen")
 	t.check(not main.room.door_tiles().has(c), "not on the door tile")
+	AsaLines.reset_bags()   # round E: 6+ line pools, the voiced line comes first in a fresh bag
 	t.check(ctl.go_teddy(), "free time: she goes to hug the teddy")
 	asa.set_reduced_motion(true)
 	_step(ctl, 1.0)

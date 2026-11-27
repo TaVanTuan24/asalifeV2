@@ -1004,12 +1004,21 @@ func _place_toast() -> void:
 	var w := minf(ceilf(text_w) + pad + 2.0, tw_max)
 	var vpad := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb != null else 0.0
 	var text_h := fs * 1.4
+	var lines := 1
 	if font != null:
-		text_h = font.get_multiline_string_size(toast_label.text, HORIZONTAL_ALIGNMENT_CENTER, maxf(1.0, w - pad - 2.0), fs).y
+		# get_multiline_string_size only splits on "\n": word-wrap with a TextParagraph instead
+		var para := TextParagraph.new()
+		para.add_string(toast_label.text, font, fs)
+		para.width = maxf(1.0, w - pad - 2.0)
+		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		text_h = para.get_size().y
+		lines = maxi(1, para.get_line_count())
 	var h_cap := toast_max_h()
 	var sz := Vector2(w, minf(ceilf(text_h) + vpad + 2.0, h_cap))
 	toast_label.custom_minimum_size = Vector2(w, 0)
 	toast_label.clip_text = sz.y >= h_cap
+	var cap_lines := maxi(1, int(floor((h_cap - vpad - 2.0) / toast_line_h() + 0.01)))
+	toast_label.max_lines_visible = mini(lines, cap_lines)
 	toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if sz.y >= h_cap else TextServer.OVERRUN_NO_TRIMMING
 	toast_label.size = sz
 	var ty := l.top_y()
@@ -1030,7 +1039,15 @@ func toast_max_h() -> float:
 	var sb := toast_label.get_theme_stylebox("normal") if toast_label != null else null
 	var vpad := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb != null else 0.0
 	var view_h := _layout.view.y if _layout != null else 720.0
-	return minf(fs * 1.45 * 3.0 + vpad + 2.0, view_h * 0.2)
+	var lh := toast_line_h()
+	var n := clampi(int(floor((view_h * 0.2 - vpad - 2.0) / lh)), 1, 3)
+	return float(n) * lh + vpad + 2.0
+
+func toast_line_h() -> float:
+	var fs := toast_label.get_theme_font_size("font_size") if toast_label != null else 20
+	var font := toast_label.get_theme_font("font") if toast_label != null else null
+	var ls := float(toast_label.get_theme_constant("line_spacing")) if toast_label != null else 3.0
+	return (font.get_height(fs) if font != null else fs * 1.4) + ls
 
 func toast_rect() -> Rect2:
 	return Rect2(toast_label.position, toast_label.size) if toast_label != null and toast_label.visible else Rect2()

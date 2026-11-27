@@ -301,6 +301,8 @@ func run(t) -> void:
 	# ------------------------------------------------ TECH 1: handshake retry
 	t.check(main.handshake_done, "handshake: scene.load ends the engine.ready retries")
 	main.handshake_done = false
+	var hello_was: bool = main.hello_received
+	main.hello_received = false     # round E: resends only before host.hello
 	main._handshake_t = 0.0
 	main._ready_wait = main.READY_RETRY_S
 	var r0: int = main.ready_sent
@@ -308,6 +310,7 @@ func run(t) -> void:
 	t.check(main.ready_sent == r0 + 1, "handshake: engine.ready again after 3 s")
 	main.tick_handshake(4.6)
 	t.check(main.ready_sent == r0 + 2, "handshake: then with backoff (4.5 s)")
+	main.hello_received = hello_was
 	for i in 14:
 		main.tick_handshake(1.0)
 	t.check(main.handshake_card != null and main.handshake_card.visible, "handshake: an error card with retry after ~20 s")
@@ -346,11 +349,14 @@ func run(t) -> void:
 	var sp: AsaSpriteSet = ctl.asa.sprites
 	t.check(AsaSpriteSet.MAX_LOADED == 12, "LRU: always-on cap of 12 strips")
 	sp.max_loaded = 3
+	var pins_was: Dictionary = sp._pinned.duplicate()
+	sp._pinned.clear()      # round E pins idle + walk; this checks the plain count cap
 	var cur := AsaSpriteSet.outfit_key(str(ctl.asa.outfit))
 	for k in (sp.outfits.get(cur, {}) as Dictionary).keys():
 		sp.ensure(sp.outfits[cur][k])
 	t.check(sp.loaded_count() <= 3 and sp.lru_drops > 0, "LRU: loading many strips keeps at most the cap (%d loaded, %d dropped)" % [sp.loaded_count(), sp.lru_drops])
 	sp.max_loaded = AsaSpriteSet.MAX_LOADED
+	sp._pinned = pins_was
 	var perf: Dictionary = main.perf_snapshot()
 	t.check(perf.has("texMemMb") and perf.has("strips"), "perf: event.perf logs texture memory and loaded strips")
 

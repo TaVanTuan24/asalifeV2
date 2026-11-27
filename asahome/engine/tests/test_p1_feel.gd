@@ -106,6 +106,7 @@ func run(t) -> void:
 	t.check(main.room_life.is_on("p-tv") and str(res.get("id", "")) == "tv_on_1", "tap turns the TV on")
 	res = main.room_life.tap_placement(main.room.placement_node("p-radio"))
 	t.check(main.room_life.is_on("p-radio") and str(res.get("id", "")) == "radio_on_1", "tap turns the radio on")
+	AsaLines.reset_bags()   # round E: 6+ line pools, the voiced line comes first in a fresh bag
 	t.check(str(main.room_life.tap_placement(main.room.placement_node("p-coffee")).get("id", "")) == "tea_1", "tea line on the coffee table")
 	t.check(str(main.room_life.tap_placement(main.room.placement_node("p-teddy")).get("id", "")) == "teddy_1", "teddy line")
 	t.check(main.room_life.tap("lamp_round_floor", 10) == "Ấm quá đi.", "legacy tap() lines unchanged")

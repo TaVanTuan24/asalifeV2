@@ -307,6 +307,9 @@ func stop() -> void:
 	if mode == Mode.WALK and _wp_i < _wps.size():
 		_wps.resize(_wp_i + 1)
 
+var _last_draw: Array = []   # [texture, dst, region] of the last frame drawn (held while loading)
+var held_frames := 0
+
 func set_outfit(o: String) -> void:
 	var u := o.to_upper()
 	if u == "" or u == outfit:
@@ -314,6 +317,8 @@ func set_outfit(o: String) -> void:
 	outfit = u
 	if sprites != null and sprites.ok:
 		sprites.release_except(u)   # wave 1 perf: only the worn outfit + default stay in memory
+		sprites.pin_outfit(u)       # round E: idle + walk of the worn outfit never leave the LRU
+		sprites.prefetch_pinned()
 	if _oneshot != "" and not has_own_clip(_oneshot):
 		clear_oneshot()   # never borrow another outfit's one-shot strip
 	_frame_key = ""
@@ -747,12 +752,19 @@ func _draw() -> void:
 	if lt["scale"] != Vector2.ONE or lt["rot"] != 0.0 or lt["lift"] != 0.0:
 		draw_set_transform(Vector2(0, -lt["lift"]), lt["rot"], lt["scale"])
 	var c := current_clip()
-	if not c.is_empty():
+	if not c.is_empty() and c.get("texture") != null:
 		var i := frame_index()
 		var s := sprites.display_scale
 		var reg := AsaSpriteSet.frame_region(c, i)
 		var off := sit_offset() if str(c.get("state", "")) in ["sit", "work"] else (sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
-		draw_texture_rect_region(c["texture"], Rect2(off - c["anchor"] * s, reg.size * s), reg)
+		var dst := Rect2(off - c["anchor"] * s, reg.size * s)
+		draw_texture_rect_region(c["texture"], dst, reg)
+		_last_draw = [c["texture"], dst, reg]
+		return
+	if not c.is_empty() and _last_draw.size() == 3 and _last_draw[0] != null:
+		# round E: the new strip is still loading on a thread: keep the last frame up
+		held_frames += 1
+		draw_texture_rect_region(_last_draw[0], _last_draw[1], _last_draw[2])
 		return
 	_draw_placeholder()
 

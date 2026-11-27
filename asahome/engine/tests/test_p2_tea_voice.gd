@@ -66,6 +66,7 @@ func run(t) -> void:
 	# object tap plays the line's clip (tea table -> tea_1)
 	ctl.asa.place_at(Vector2i(0, 5), "E")
 	await t.process_frame
+	AsaLines.reset_bags()   # round E: 6+ line pools, the voiced line comes first in a fresh bag
 	var nv := sfx.voice_plays
 	ctl._on_placement_tapped("p-coffee", Vector2i(3, 3))
 	t.check(sfx.voice_plays == nv + 1 and sfx.last_voice == "tea_1", "tapping the tea table speaks tea_1 with voice (%s)" % sfx.last_voice)

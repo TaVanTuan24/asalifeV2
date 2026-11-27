@@ -1181,6 +1181,15 @@ func apply_mood() -> void:
 	if main != null and main.room_ambient != null:
 		main.room_ambient.set_cozy(mood_today() in COZY_MOODS)
 
+func _equal_chips(row: Control) -> void:
+	var wmax := 0.0
+	for c in row.get_children():
+		(c as Control).custom_minimum_size.x = 0.0
+	for c in row.get_children():
+		wmax = maxf(wmax, (c as Control).get_combined_minimum_size().x)
+	for c in row.get_children():
+		(c as Control).custom_minimum_size.x = ceilf(wmax)
+
 const MOOD_CHIP := Color(0.99, 0.87, 0.91)
 const MOOD_CHIP_ON := Color(0.97, 0.7, 0.79)
 const MOOD_LATER_INK := Color(0.42, 0.33, 0.47)
@@ -1225,12 +1234,8 @@ func _mood_box(t: Dictionary, with_later: bool) -> VBoxContainer:
 		else:
 			b.pressed.connect(set_mood.bind(m))
 		row.add_child(b)
-	# round E UX: every mood chip has the same width (the widest caption)
-	var wmax := 0.0
-	for c in row.get_children():
-		wmax = maxf(wmax, (c as Button).get_combined_minimum_size().x)
-	for c in row.get_children():
-		(c as Button).custom_minimum_size.x = wmax
+	# round E UX: every mood chip has the same width (the widest caption), measured in the tree
+	row.ready.connect(_equal_chips.bind(row), CONNECT_ONE_SHOT)
 	box.add_child(row)
 	var h := _label(14)
 	h.text = t["mood_hint"]

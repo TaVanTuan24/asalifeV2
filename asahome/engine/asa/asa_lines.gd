@@ -96,14 +96,25 @@ const POOLS := {
 		["rain_1", "Trời mưa rồi, ở trong nhà ấm thật.", "It's raining, so cozy inside."],
 		["rain_2", "Mưa thế này hợp đọc truyện ghê.", "Perfect rain for reading."],
 		["rain_3", "Mong là không có sấm… mình hơi sợ.", "Hope there's no thunder… I'm a bit scared."],
+		["rain_4", "Nghe tiếng mưa rơi lộp độp, dễ chịu ghê.", "Listen to the rain tapping, so soothing."],
+		["rain_5", "Mưa rồi, mình pha trà gừng cho ấm nha.", "It's raining, let me make ginger tea."],
+		["rain_6", "Cây ngoài vườn chắc vui lắm vì có mưa.", "The garden plants must love this rain."],
 	],
 	"morning": [
 		["morning_1", "Chào buổi sáng! Hôm nay mình cùng cố gắng nhé.", "Good morning! Let's do our best today."],
 		["morning_2", "Sáng rồi, pha trà thôi.", "Morning! Time for tea."],
+		["morning_3", "Sáng nay trời đẹp quá, bạn ngủ ngon không?", "Lovely morning, did you sleep well?"],
+		["morning_4", "Mình dậy sớm tưới cây rồi đó.", "I got up early and watered the plants."],
+		["morning_5", "Buổi sáng tốt lành nha, ăn sáng chưa đó?", "Good morning, have you had breakfast?"],
+		["morning_6", "Nắng sớm chiếu vào phòng ấm ghê.", "The early sun makes the room so warm."],
 	],
 	"evening": [
 		["evening_1", "Hôm nay bạn vất vả rồi.", "You worked hard today."],
 		["evening_2", "Tối rồi, mình bật đèn cho ấm nha.", "It's evening, let me turn on the lamp."],
+		["evening_3", "Tối nay mình ngồi đọc truyện cùng nhau nha.", "Let's read together tonight."],
+		["evening_4", "Ngoài trời tối rồi, trong nhà vẫn ấm.", "It's dark outside, but warm in here."],
+		["evening_5", "Hôm nay có chuyện gì vui kể mình nghe với.", "Tell me something nice from today."],
+		["evening_6", "Nghỉ ngơi chút đi, mai mình cố tiếp.", "Rest a bit, we'll keep going tomorrow."],
 	],
 	"tap_lamp_on": [["lamp_on_1", "Bật đèn lên, ấm hẳn.", "Lamp on, so warm."]],
 	"tap_lamp_off": [["lamp_off_1", "Tắt đèn cho dịu mắt nhé.", "Lights off, easy on the eyes."]],
@@ -111,21 +122,61 @@ const POOLS := {
 	"tap_radio_off": [["radio_off_1", "Yên tĩnh một chút cũng hay.", "A bit of quiet is nice too."]],
 	"tap_tv_on": [["tv_on_1", "Xem gì đây ta?", "What should we watch?"]],
 	"tap_tv_off": [["tv_off_1", "Thôi, nghỉ mắt chút.", "Okay, eyes need a rest."]],
-	"tap_tea": [["tea_1", "Trà còn nóng nè, thơm ghê.", "The tea is still warm, smells nice."]],
+	"tap_tea": [
+		["tea_1", "Trà còn nóng nè, thơm ghê.", "The tea is still warm, smells nice."],
+		["tea_2", "Uống trà chậm thôi, kẻo nóng.", "Sip slowly, it's hot."],
+		["tea_3", "Trà hoa cúc hôm nay thơm lắm.", "The chamomile smells lovely today."],
+		["tea_4", "Mình rót thêm một tách cho bạn nha.", "Let me pour you another cup."],
+		["tea_5", "Uống trà xong là thấy nhẹ người hẳn.", "Tea always makes me feel lighter."],
+		["tea_6", "Ấm trà này mình mới pha đó.", "I just made this pot."],
+	],
 	"tap_plant": [
 		["plant_1", "Cây xanh tươi quá.", "The plant looks happy."],
 		["plant_2", "Mình nói chuyện với cây mỗi ngày đó.", "I talk to the plants every day."],
+		["plant_3", "Hôm nay cây nhú thêm một lá non nè.", "A new little leaf today."],
+		["plant_4", "Cây cần nắng, mình để gần cửa sổ.", "Plants need sun, so it sits by the window."],
+		["plant_5", "Tưới vừa đủ thôi, cây mới khỏe.", "Just enough water keeps it healthy."],
+		["plant_6", "Nhìn cây xanh là thấy dễ chịu.", "Green plants make me feel calm."],
 	],
-	"tap_books": [["books_1", "Chồng truyện này mình đọc ba lần rồi.", "I've read this pile three times."]],
-	"tap_teddy": [["teddy_1", "Gấu bông là bạn thân của mình.", "Teddy is my best buddy."]],
-	"tap_bed": [["bed_1", "Giường êm lắm, nhưng chưa tới giờ ngủ.", "Comfy bed, but it's not bedtime yet."]],
+	"tap_books": [
+		["books_1", "Chồng truyện này mình đọc ba lần rồi.", "I've read this pile three times."],
+		["books_2", "Cuốn này có đoạn kết dễ thương lắm.", "This one has a sweet ending."],
+		["books_3", "Mình đánh dấu trang bằng một chiếc lá khô.", "I use a dried leaf as a bookmark."],
+		["books_4", "Bạn muốn mình đọc cho nghe không?", "Want me to read to you?"],
+		["books_5", "Kệ sách này sắp đầy rồi nè.", "This shelf is almost full."],
+		["books_6", "Đọc vài trang thôi cũng vui rồi.", "Even a few pages is nice."],
+	],
+	"tap_teddy": [
+		["teddy_1", "Gấu bông là bạn thân của mình.", "Teddy is my best buddy."],
+		["teddy_2", "Ôm gấu một cái là hết buồn.", "One teddy hug and the sadness goes."],
+		["teddy_3", "Gấu bông đã ở với mình lâu lắm rồi.", "Teddy has been with me a long time."],
+		["teddy_4", "Bạn ôm thử đi, mềm lắm.", "Give it a hug, it's so soft."],
+		["teddy_5", "Tối nào mình cũng chúc gấu ngủ ngon.", "I say good night to teddy every night."],
+		["teddy_6", "Gấu bông giữ bí mật giỏi lắm.", "Teddy keeps secrets really well."],
+	],
+	"tap_bed": [
+		["bed_1", "Giường êm lắm, nhưng chưa tới giờ ngủ.", "Comfy bed, but it's not bedtime yet."],
+		["bed_2", "Chăn mới phơi nắng, thơm lắm.", "The blanket just dried in the sun, smells nice."],
+		["bed_3", "Ngồi lên giường một chút cũng được.", "Sitting on the bed for a bit is fine."],
+		["bed_4", "Gối này mình chọn màu hồng đó.", "I picked this pink pillow."],
+		["bed_5", "Tối nay mình ngủ sớm một chút.", "I'll sleep a little early tonight."],
+		["bed_6", "Giường gọn gàng thì phòng cũng đẹp.", "A tidy bed makes the room nicer."],
+	],
 	"life_done": [
 		["life_done_1", "Bạn xong %d việc rồi! Mình tự hào về bạn.", "You finished %d things! I'm proud of you."],
 		["life_done_2", "Hôm nay %d việc xong xuôi, giỏi quá.", "%d things done today, amazing."],
+		["life_done_3", "Thêm %d việc xong rồi, bạn giỏi lắm.", "%d more things done, well done."],
+		["life_done_4", "Bạn làm được %d việc rồi, nghỉ chút nha.", "%d things done, take a little break."],
+		["life_done_5", "%d việc xong, mình ghi vào nhật ký nè.", "%d things done, I wrote it in the diary."],
+		["life_done_6", "Wow, %d việc rồi đó, tuyệt ghê.", "Wow, %d things already, amazing."],
 	],
 	"welcome_back": [
 		["welcome_back_1", "Bạn về rồi! Mình nhớ bạn lắm.", "You're back! I missed you."],
 		["welcome_back_2", "Lâu rồi mới gặp, mình có quà cho bạn nè.", "Long time no see, I have a gift for you."],
+		["welcome_back_3", "Bạn về đúng lúc, mình vừa pha trà xong.", "Just in time, I just made tea."],
+		["welcome_back_4", "Không có bạn nhà vắng lắm đó.", "The house felt empty without you."],
+		["welcome_back_5", "Mừng bạn về nhà nha.", "Welcome home."],
+		["welcome_back_6", "Mình để dành chỗ ngồi cho bạn nè.", "I saved you a seat."],
 	],
 	"gift_box": [
 		["gift_box_1", "Có hộp quà nè, mở thử đi!", "There's a gift box, open it!"],
@@ -138,6 +189,10 @@ const POOLS := {
 	"gift_open": [
 		["gift_open_1", "Quà hôm nay đây, mong bạn thích.", "Here's today's gift, hope you like it."],
 		["gift_open_2", "Tèn ten! Bất ngờ chưa.", "Ta-da! Surprise!"],
+		["gift_open_3", "Mình gói món này kỹ lắm đó.", "I wrapped this one carefully."],
+		["gift_open_4", "Mở ra xem đi, mình hồi hộp quá.", "Open it, I'm so curious."],
+		["gift_open_5", "Quà nhỏ thôi nhưng mình chọn lâu lắm.", "It's small, but I chose it for ages."],
+		["gift_open_6", "Mỗi ngày một món quà nhỏ nha.", "A little gift every day."],
 	],
 	"wish_new": [
 		["wish_new_1", "Mình có một điều ước nhỏ…", "I have a little wish…"],
@@ -177,6 +232,10 @@ const POOLS := {
 	"greet_close": [
 		["greet_close_1", "Bạn thân yêu về rồi! Mình nhớ bạn ghê.", "My dearest friend is back! I missed you."],
 		["greet_close_2", "A, bạn thân của mình đây rồi.", "Ah, there's my best friend."],
+		["greet_close_3", "Bạn tới rồi, mình vui quá trời.", "You're here, I'm so happy."],
+		["greet_close_4", "Mình đợi bạn từ nãy đó.", "I've been waiting for you."],
+		["greet_close_5", "Ngồi xuống đây với mình nha.", "Come sit with me."],
+		["greet_close_6", "Gặp bạn là mình thấy yên tâm.", "Seeing you makes me feel safe."],
 	],
 	"use_new": [
 		["use_new_1", "Để mình thử liền nha!", "Let me try it right away!"],
@@ -186,14 +245,27 @@ const POOLS := {
 	],
 	"walk_out": [
 		["walk_out_1", "Bạn xong việc rồi! Mình đi dạo một vòng nha.", "You finished something! I'll go for a little walk."],
+		["walk_out_2", "Mình ra vườn hít thở chút nha.", "I'll get some fresh air in the garden."],
+		["walk_out_3", "Đi dạo một vòng rồi mình về liền.", "A short walk, I'll be right back."],
+		["walk_out_4", "Mình đi nhặt lá đẹp cho bạn nè.", "I'll go find a pretty leaf for you."],
+		["walk_out_5", "Ngoài kia nắng đẹp, mình đi chút nha.", "It's sunny out, I'll take a little walk."],
+		["walk_out_6", "Bạn làm việc tiếp nha, mình đi dạo.", "Keep going, I'll take a walk."],
 	],
 	"walk_back": [
 		["walk_back_1", "Mình về rồi nè, có quà cho bạn!", "I'm back, I brought you something!"],
 		["walk_back_2", "Đi dạo vui ghê, nhặt được món này cho bạn.", "Such a nice walk, I found this for you."],
+		["walk_back_3", "Ngoài kia gió mát lắm.", "The breeze outside was lovely."],
+		["walk_back_4", "Mình gặp một chú chim nhỏ trên đường.", "I met a little bird on the way."],
+		["walk_back_5", "Về nhà vẫn là thích nhất.", "Coming home is still the best."],
+		["walk_back_6", "Mình hái được bông hoa nhỏ nè.", "I picked a tiny flower."],
 	],
 	"cook": [
 		["cook_1", "Để mình chiên trứng cho bữa này nha!", "Let me fry an egg for this meal!"],
 		["cook_2", "Thơm quá, sắp chín rồi nè.", "Smells so good, almost done."],
+		["cook_3", "Thêm chút hành cho thơm nha.", "A bit of onion for flavour."],
+		["cook_4", "Mình nấu nhiều để bạn ăn cùng.", "I'm making enough for you too."],
+		["cook_5", "Trứng ốp la là món tủ của mình.", "Fried eggs are my specialty."],
+		["cook_6", "Coi chừng dầu bắn, mình cẩn thận lắm.", "Careful with the oil, I'm being careful."],
 	],
 	"mood_ask": [
 		["mood_ask_1", "Hôm nay bạn thấy thế nào? Chọn giúp mình nha, bỏ qua cũng được.", "How are you feeling today? Pick one, or skip, that's fine too."],
@@ -330,7 +402,25 @@ static func pick(name: String, rng: RandomNumberGenerator = null) -> Array:
 	var rows: Array = pool(name)
 	if rows.is_empty():
 		return []
+	if not _bags.has(name) and rows.size() > 1:
+		_bags[name] = {"order": voiced_first(rows, rng), "i": 0, "last": -1}
 	return rows[deal(name, rows.size(), rng)]
+
+## Round E: pools grew to 6+ lines, most new ones without an Ami clip. The first round of a pool
+## deals its voiced lines first (shuffled among themselves), so the approved voice is still heard.
+static func voiced_first(rows: Array, rng: RandomNumberGenerator = null) -> Array:
+	var r := rng if rng != null else _rng
+	var v: Array = []
+	var u: Array = []
+	for i in rows.size():
+		(v if has_voice(str(rows[i][0])) else u).append(i)
+	for arr in [v, u]:
+		for k in range(arr.size() - 1, 0, -1):
+			var j := r.randi_range(0, k)
+			var tmp = arr[k]
+			arr[k] = arr[j]
+			arr[j] = tmp
+	return v + u
 
 ## Same bag logic for plain string tables (AsaController LINES_VI / LINES_EN).
 static func pick_text(key: String, opts: Array, rng: RandomNumberGenerator = null) -> String:

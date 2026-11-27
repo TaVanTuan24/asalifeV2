@@ -104,6 +104,98 @@ var max_loaded := MAX_LOADED
 var _loaded := {}     # strip path -> clip dict holding a texture
 var lru_drops := 0
 
+## Round E TECH: strips can load on a worker thread (ResourceLoader.load_threaded_request); until
+## one is ready ensure() leaves its texture null and AsaCharacter keeps drawing the frame it drew
+## last. Off by default (tests and tools stay synchronous); main turns it on.
+var threaded := false
+var _pending := {}        # strip path -> {clip, t0 (usec)}
+var strip_loads := 0      # strips loaded (sync or threaded)
+var strip_load_ms_max := 0.0
+
+## Round E TECH: a byte budget on top of the count cap; the worn outfit's idle + walk strips are
+## pinned (never dropped by the LRU).
+const BYTE_BUDGET := 24 * 1024 * 1024
+var byte_budget := BYTE_BUDGET
+var _pinned := {}         # strip path -> true
+
+static func tex_bytes(t: Texture2D) -> int:
+	return t.get_width() * t.get_height() * 4 if t != null else 0
+
+func loaded_bytes() -> int:
+	var n := 0
+	for p in _loaded:
+		n += tex_bytes((_loaded[p] as Dictionary).get("texture"))
+	return n
+
+## Pins the idle and walk strips of [o] (every facing) and unpins the rest.
+func pin_outfit(o: String) -> void:
+	_pinned.clear()
+	var k := outfit_key(o)
+	if not outfits.has(k):
+		k = "DEFAULT"
+	for key in outfits.get(k, {}):
+		var st := str(key).get_slice("_", 0)
+		if st in ["idle", "walk"]:
+			_pinned[str(outfits[k][key].get("path", ""))] = true
+
+func is_pinned(path: String) -> bool:
+	return _pinned.has(path)
+
+## Starts loading the pinned strips (threaded when on), so the first walk never waits.
+func prefetch_pinned() -> int:
+	var n := 0
+	for o in outfits:
+		for key in outfits[o]:
+			var c: Dictionary = outfits[o][key]
+			if _pinned.has(str(c.get("path", ""))) and c.get("texture") == null:
+				_request(c)
+				n += 1
+	return n
+
+func _request(c: Dictionary) -> void:
+	var path := str(c.get("path", ""))
+	if _pending.has(path):
+		return
+	var t0 := Time.get_ticks_usec()
+	if threaded and path.begins_with("res://") and ResourceLoader.exists(path):
+		if ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+			_pending[path] = {"clip": c, "t0": t0}
+			return
+	_finish(c, _load_texture(path), t0)
+
+func _finish(c: Dictionary, tex: Texture2D, t0: int) -> void:
+	var path := str(c.get("path", ""))
+	c["texture"] = tex
+	loads += 1
+	if tex != null:
+		strip_loads += 1
+		strip_load_ms_max = maxf(strip_load_ms_max, float(Time.get_ticks_usec() - t0) / 1000.0)
+		_loaded[path] = c
+		_trim_lru(path)
+
+## Collects finished threaded loads (main calls it every frame). Returns how many finished.
+func poll() -> int:
+	var done := 0
+	for path in _pending.keys():
+		var st := ResourceLoader.load_threaded_get_status(path)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		var e: Dictionary = _pending[path]
+		_pending.erase(path)
+		var tex: Texture2D = null
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var r = ResourceLoader.load_threaded_get(path)
+			if r is Texture2D:
+				tex = r
+		if tex == null:
+			tex = _load_texture(path)    # failed on the thread: one synchronous try
+		_finish(e["clip"], tex, int(e["t0"]))
+		done += 1
+	return done
+
+func pending_count() -> int:
+	return _pending.size()
+
 func ensure(c: Dictionary) -> Dictionary:
 	if c.is_empty():
 		return c
@@ -113,24 +205,20 @@ func ensure(c: Dictionary) -> Dictionary:
 	if c.get("texture") != null:
 		_loaded[path] = c
 		return c
-	var tex := _load_texture(path)
-	c["texture"] = tex
-	loads += 1
-	if tex != null:
-		_loaded[path] = c
-		_trim_lru(path)
+	_request(c)
 	return c
 
-## Drops the least recently drawn strips beyond [max_loaded] (never [keep]).
+## Drops the least recently drawn strips beyond [max_loaded] or [byte_budget] (never [keep], never
+## a pinned strip).
 func _trim_lru(keep: String) -> void:
 	for p in _loaded.keys():
 		if (_loaded[p] as Dictionary).get("texture") == null:
 			_loaded.erase(p)
-	while _loaded.size() > max_loaded:
+	while _loaded.size() > max_loaded or loaded_bytes() > byte_budget:
 		var oldest := ""
 		var seq := 1 << 62
 		for p in _loaded:
-			if p == keep:
+			if p == keep or _pinned.has(p):
 				continue
 			var u := int(_used.get(p, 0))
 			if u < seq:

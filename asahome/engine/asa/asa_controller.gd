@@ -62,8 +62,14 @@ func attach(sprites: AsaSpriteSet = null) -> void:
 	process_priority = -10            # move Asa before AsaRoom._process re-sorts depth
 	if sprites == null:
 		sprites = AsaSpriteSet.load_descriptor()
+	# round E TECH: strips load on a worker thread in the app (tests stay synchronous)
+	if sprites != null:
+		sprites.threaded = OS.has_feature("android")
 	asa = AsaCharacter.new()
 	asa.setup(room, sprites)
+	if sprites != null and sprites.ok:
+		sprites.pin_outfit(asa.outfit)
+		sprites.prefetch_pinned()
 	rng.seed = 0x5A5A
 	_idle_next = rng.randf_range(IDLE_DELAY.x, IDLE_DELAY.y)
 	reduced_motion = bool(main.reduced_motion)
@@ -104,6 +110,11 @@ func show_path_debug(on: bool) -> void:
 		n.queue_free()
 
 func _process(delta: float) -> void:
+	# round E: collect threaded strip loads, then redraw with the new strip
+	if asa != null and asa.sprites != null and asa.sprites.pending_count() > 0:
+		if asa.sprites.poll() > 0:
+			asa._frame_key = ""
+			asa.queue_redraw()
 	tick(delta)
 
 func tick(delta: float) -> void:

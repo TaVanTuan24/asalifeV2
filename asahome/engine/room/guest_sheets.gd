@@ -32,6 +32,11 @@ static func parse_strip(name: String) -> Dictionary:
 		return {}
 	return {"kind": m.get_string(1), "anim": m.get_string(2), "dir": m.get_string(3), "frames": int(m.get_string(4))}
 
+## Reads either manifest shape:
+## - the shipped one: "strips": [file names] + "meta": {file: {fps, loop, footAnchor}};
+## - the asa-iso one (v4 .. v6+): "guests": {kind: {"<anim>_<DIR>": {file, frames, fps, loop,
+##   footAnchor}}}. A direction may have fewer frames than another (each strip keeps its own).
+## Frames come from each strip itself (texture width / cell) when it disagrees with the name.
 func load_from(path: String = PATH) -> GuestSheets:
 	sheets = {}
 	loaded_path = path
@@ -40,43 +45,83 @@ func load_from(path: String = PATH) -> GuestSheets:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(d) != TYPE_DICTIONARY:
 		return self
-	cell = int(d.get("cell", CELL))
+	var cv = d.get("cell", CELL)
+	cell = int(cv[0]) if cv is Array else int(cv)
 	display_scale = float(d.get("displayScale", 1.0))
 	if d.has("mirrorWN"):
 		mirror_wn = bool(d["mirrorWN"]) and MIRROR_WN
-	var meta: Dictionary = d.get("meta", {})
 	var anchor0: Array = d.get("footAnchor", [cell * 0.5, cell - 16])
 	var dir := path.get_base_dir()
+	for e in manifest_entries(d):
+		var p := dir.path_join(str(e["file"]))
+		var tex := _tex(p)
+		if tex == null:
+			continue
+		var frames := int(e.get("frames", 0))
+		var by_width := int(tex.get_width() / maxi(1, cell))
+		if by_width >= 1 and (frames <= 0 or frames != by_width):
+			frames = by_width
+		var a: Array = e.get("footAnchor", anchor0) if e.get("footAnchor") != null else anchor0
+		var k: String = e["kind"]
+		var an: String = e["anim"]
+		if not sheets.has(k):
+			sheets[k] = {}
+		if not (sheets[k] as Dictionary).has(an):
+			sheets[k][an] = {}
+		sheets[k][an][e["dir"]] = {
+			"tex": tex, "frames": maxi(1, frames),
+			"fps": float(e["fps"]) if e.get("fps") != null else float(DEFAULT_FPS.get(an, 8.0)),
+			"loop": bool(e["loop"]) if e.get("loop") != null else an != "pet",
+			"anchor": Vector2(float(a[0]), float(a[1])),
+			"file": str(e["file"]),
+		}
+	return self
+
+## Flat list of {file, kind, anim, dir, frames, [fps], [loop], [footAnchor]} from a manifest.
+static func manifest_entries(d: Dictionary) -> Array:
+	var out: Array = []
+	var meta: Dictionary = d.get("meta", {}) if d.get("meta") is Dictionary else {}
 	for name in d.get("strips", []):
 		var info := parse_strip(str(name))
 		if info.is_empty():
 			continue
-		var p := dir.path_join(str(name))
-		var tex: Texture2D = null
-		if ResourceLoader.exists(p):
-			var res = load(p)
-			if res is Texture2D:
-				tex = res
-		elif not p.begins_with("res://") and FileAccess.file_exists(p):
-			var im := Image.load_from_file(ProjectSettings.globalize_path(p))
-			if im != null and not im.is_empty():
-				tex = ImageTexture.create_from_image(im)
-		if tex == null:
-			continue
 		var m: Dictionary = meta.get(str(name), {})
-		var a: Array = m.get("footAnchor", anchor0)
-		var k: String = info["kind"]
-		if not sheets.has(k):
-			sheets[k] = {}
-		if not (sheets[k] as Dictionary).has(info["anim"]):
-			sheets[k][info["anim"]] = {}
-		sheets[k][info["anim"]][info["dir"]] = {
-			"tex": tex, "frames": int(info["frames"]),
-			"fps": float(m.get("fps", DEFAULT_FPS.get(info["anim"], 8.0))),
-			"loop": bool(m.get("loop", info["anim"] != "pet")),
-			"anchor": Vector2(float(a[0]), float(a[1])),
-		}
-	return self
+		info["file"] = str(name)
+		for key in ["fps", "loop", "footAnchor", "frames"]:
+			if m.has(key):
+				info[key] = m[key]
+		out.append(info)
+	var g = d.get("guests", {})
+	if g is Dictionary:
+		for k in g:
+			if not str(k) in KINDS or not g[k] is Dictionary:
+				continue
+			for key in g[k]:
+				var parts := str(key).split("_")
+				var c = g[k][key]
+				if parts.size() != 2 or not parts[0] in ANIMS or not parts[1] in ["E", "S", "W", "N"] or not c is Dictionary:
+					continue
+				var file := str(c.get("file", ""))
+				if file == "":
+					continue
+				var info := {"file": file, "kind": str(k), "anim": parts[0], "dir": parts[1],
+					"frames": int(c.get("frames", 0))}
+				for f in ["fps", "loop", "footAnchor"]:
+					if c.has(f):
+						info[f] = c[f]
+				out.append(info)
+	return out
+
+static func _tex(p: String) -> Texture2D:
+	if ResourceLoader.exists(p):
+		var res = load(p)
+		if res is Texture2D:
+			return res
+	elif FileAccess.file_exists(p):
+		var im := Image.load_from_file(ProjectSettings.globalize_path(p) if p.begins_with("res://") or p.begins_with("user://") else p)
+		if im != null and not im.is_empty():
+			return ImageTexture.create_from_image(im)
+	return null
 
 func has_kind(k: String) -> bool:
 	return sheets.has(k)

@@ -66,6 +66,7 @@ func run(t) -> void:
 	t.check(comp.title_label.text == "Asa đi dạo về", "souvenir card title")
 	comp.close()
 	# --- live: first AsaLife task while the room is open -> she walks to the door and leaves
+	AsaLines.reset_bags()   # round E: 6+ line pools, the voiced line comes first in a fresh bag
 	_push("host.presence", fx.p2("away", 60))
 	await t.process_frame
 	t.check(ctl.away and ctl.walk_phase == "leaving" and ctl.last_line_id == "walk_out_1", "live: Asa says bye and walks to the door")

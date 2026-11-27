@@ -30,6 +30,7 @@ var hello := {}
 var _frame_ms := PackedFloat32Array()
 var _frame_i := 0
 var _perf_t := 0.0
+var frames_over_33 := 0     # round E: frames slower than 33 ms (event.perf)
 var _fps_frames := 0
 var _fps_t := 0.0
 var _last_fps := 0
@@ -989,6 +990,8 @@ func _process(delta: float) -> void:
 		return
 	_tick_fps_cap(delta)
 	_frame_ms[_frame_i % _frame_ms.size()] = delta * 1000.0
+	if delta > 0.033:
+		frames_over_33 += 1
 	_frame_i += 1
 	_fps_frames += 1
 	_fps_t += delta
@@ -1021,6 +1024,11 @@ func perf_snapshot() -> Dictionary:
 	if ctl != null and ctl.asa != null and ctl.asa.sprites != null:
 		out["strips"] = ctl.asa.sprites.loaded_count()
 		out["stripDrops"] = ctl.asa.sprites.lru_drops
+		# round E TECH: strip loads, the slowest one, and frames over 33 ms since start
+		out["stripLoads"] = ctl.asa.sprites.strip_loads
+		out["stripLoadMsMax"] = snappedf(ctl.asa.sprites.strip_load_ms_max, 0.1)
+		out["stripBytes"] = ctl.asa.sprites.loaded_bytes()
+	out["framesOver33"] = frames_over_33
 	return out
 
 
