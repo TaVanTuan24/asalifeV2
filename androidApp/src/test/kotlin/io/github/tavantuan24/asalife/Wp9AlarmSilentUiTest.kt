@@ -58,7 +58,7 @@ class Wp9AlarmSilentUiTest {
     }
 
     private fun list(state: AlarmsUiState, onNotifications: () -> Unit = {}) = show {
-        AlarmsScreen(state, {}, {}, { _, _ -> }, {}, {}, onNotifications, {}, {}, modifier = Modifier.fillMaxSize())
+        AlarmsScreen(state, {}, { _, _ -> }, {}, {}, onNotifications, {}, {}, modifier = Modifier.fillMaxSize())
     }
 
     @Test

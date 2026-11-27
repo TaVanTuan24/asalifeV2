@@ -893,7 +893,7 @@ private fun PlannerDestination(
                 entry.savedStateHandle[PLANNER_PERSIST_KEY] = true
             },
             schedule = { ScheduleBody(container, navController, entry) },
-            alarms = { AlarmsRoute(container = container, onBack = { navController.openTab(AppTab.Today) }) },
+            alarms = { AlarmsRoute(container = container) },
         )
         if (preferenceWarning) {
             androidx.compose.material3.Text(

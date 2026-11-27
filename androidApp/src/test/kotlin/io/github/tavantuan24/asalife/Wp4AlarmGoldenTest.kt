@@ -67,7 +67,7 @@ class Wp4AlarmGoldenTest {
                     section = io.github.tavantuan24.asalife.app.PlannerSection.Alarms,
                     onSectionChange = {},
                     schedule = {},
-                    alarms = { AlarmsScreen(wp4AlarmsReady(), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize()) },
+                    alarms = { AlarmsScreen(wp4AlarmsReady(), {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize()) },
                 )
             }
         }
@@ -78,7 +78,7 @@ class Wp4AlarmGoldenTest {
         bothSizesThemes { viewport, dark, scale ->
             editor(viewport, dark, scale, "alarm_numeric", wp4AlarmNumeric(), "save_alarm", click = "alarm_time_numeric_mode")
             if (scale < 2f) {
-                editor(viewport, dark, scale, "alarm_dial", wp4AlarmNumeric(), "alarm_time_dial", click = "alarm_time_dial_mode", semanticClick = true)
+                editor(viewport, dark, scale, "alarm_wheel", wp4AlarmNumeric(), "alarm_time_wheel", click = "alarm_time_dial_mode", semanticClick = true)
             }
         }
         bothSizesThemes(scale200Only = true) { viewport, dark, scale ->
@@ -179,7 +179,7 @@ class Wp4AlarmGoldenTest {
                 }
             },
         ) {
-            AlarmsScreen(state, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
+            AlarmsScreen(state, {}, { _, _ -> }, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
         }
     }
 

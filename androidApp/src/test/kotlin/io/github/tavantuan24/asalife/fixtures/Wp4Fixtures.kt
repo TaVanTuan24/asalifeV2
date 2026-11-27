@@ -274,8 +274,8 @@ fun wp4ReplaceConfirm() = wp4PreviewConflict().copy(
 fun wp4AlarmsReady() = AlarmsUiState(
     loading = false,
     alarms = listOf(
-        AlarmRowUi("school", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Tư 07:00, 11/11"),
-        AlarmRowUi("rest", "Nghỉ cuối tuần", "08:30", "T7, CN", false, null),
+        AlarmRowUi("school", "Dậy đi học", "07:00", "T2, T3, T4, T5, T6", true, "Thứ Tư 07:00, 11/11", 31),
+        AlarmRowUi("rest", "Nghỉ cuối tuần", "08:30", "T7, CN", false, null, 96),
     ),
     nextAlarmId = "school",
     permissions = AlarmPermissionSnapshot(exactGranted = true, notificationsEnabled = true, fullScreenIntentAllowed = true, batteryUnrestricted = true),

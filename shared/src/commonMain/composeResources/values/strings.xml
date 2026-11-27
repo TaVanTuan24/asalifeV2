@@ -133,6 +133,10 @@
     <string name="alarms_delete">Xóa</string>
     <string name="alarms_enabled">Đang bật</string>
     <string name="alarms_disabled">Đang tắt</string>
+    <string name="alarm_list_all">Tất cả báo thức</string>
+    <string name="alarm_time_wheel">Cuộn chọn</string>
+    <string name="alarm_repeat_everyday">Mỗi ngày</string>
+    <string name="alarm_repeat_weekend">Cuối tuần</string>
     <string name="alarms_next">Lần kêu kế tiếp: %1$s</string>
     <string name="alarms_label">Tên báo thức</string>
     <string name="alarms_hour_up">Tăng giờ</string>
