@@ -22,6 +22,9 @@ func run(t) -> void:
 	await _cards_fade(t, main)
 	await _nine_used_stamp(t, main)
 	_sync_collects_pending(t)
+	var parsed = JSON.parse_string("{\"hours\":[10,15,19]}")
+	t.check(RoomRoundJ.hour_in(parsed["hours"], 19) and not RoomRoundJ.hour_in(parsed["hours"], 20) and RoomRoundJ.hour_in([10, 15], 15), "round O: a project hour from JSON (a float) matches the clock hour")
+	await _chip_docks(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -311,8 +314,14 @@ func _sync_collects_pending(t) -> void:
 	gs.request("cat", false, true)
 	var paths: Array = gs.pending.keys()
 	gs.request("cat", true, true)
-	var left := paths.filter(func(p): return TexLoader.requested.has(p) or TexLoader.queued.has(p))
-	t.check(paths.is_empty() or (left.is_empty() and GuestSheets.sync_collected - c0 == paths.size()), "tech P1: a sync request collects the %d pending cat loads (%d left)" % [paths.size(), left.size()])
+	# every threaded load is either collected now (finished) or still tracked for poll(): none dropped
+	var dropped := paths.filter(func(p): return (TexLoader.requested.has(p) or TexLoader.queued.has(p)) and not gs.pending.has(p) and not GuestSheets.orphans.has(p))
+	t.check(not paths.is_empty() and dropped.is_empty(), "tech P1: a sync request drops none of the %d pending cat loads unfetched (%d collected now, %d left for poll, %d dropped)" % [paths.size(), GuestSheets.sync_collected - c0, gs.pending.size(), dropped.size()])
+	for i in 200:
+		if gs.pending.is_empty():
+			break
+		gs.poll()
+		OS.delay_msec(5)
 	t.check(gs.loaded_kind("cat"), "tech P1: ... and the cat strips are resident")
 	gs.release("cat")
 	gs.request("cat", false, true)
@@ -321,3 +330,32 @@ func _sync_collects_pending(t) -> void:
 	gs.drain()
 	GuestSheets.drain_all()
 	GuestSheets.cap_bytes = cap0
+
+
+# ---------------------------------------------------------------- UX P2: the project card docks
+func _chip_docks(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var hud = main.room_hud
+	if rj.project.is_empty():
+		rj.project = {"id": "song", "name": "Sáng tác một bài hát", "stage": 3, "stages": 5, "stageName": "Đoạn điệp khúc", "prop": "table", "hours": [20]}
+	t.check(rj.show_project_chip(4.0), "UX P2: the project card shows")
+	await t.process_frame
+	var cr: Rect2 = rj.project_chip.get_global_rect()
+	var hits := []
+	for c in [hud.status_bar, hud.arrange_button, hud.saving_chip, hud.btn_collapse, hud.tasks_chip]:
+		if c != null and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().intersects(cr):
+			hits.append(str(c.name))
+	t.check(rj.chip_docked and hits.is_empty(), "UX P2: docked in the HUD strip beside the tasks chip, clear of the strip (%s at %s, hits %s)" % [rj.chip_docked, cr, hits])
+	var tr: Rect2 = hud.tasks_chip.get_global_rect()
+	t.check(not rj.chip_docked or (is_equal_approx(cr.position.y, floorf(tr.position.y)) and cr.position.x >= tr.end.x), "UX P2: ... same top edge as the tasks chip, to its right")
+	# a narrow strip folds it (no title row) rather than float it into the room
+	var title: Label = rj.project_chip.get_node("Box/Title")
+	var keep_w: float = rj.project_chip.size.x
+	var ax0: float = hud.arrange_button.position.x
+	hud.arrange_button.position.x -= maxf(0.0, cr.end.x - (hud.arrange_button.get_global_rect().position.x)) + keep_w * 0.5
+	rj.show_project_chip(4.0)
+	await t.process_frame
+	t.check(not rj.chip_docked or rj.chip_collapsed or not rj.project_chip.get_global_rect().intersects(hud.arrange_button.get_global_rect()), "UX P2: a narrower strip: folded %s (title shown %s), docked %s" % [rj.chip_collapsed, title.visible, rj.chip_docked])
+	hud.arrange_button.position.x = ax0
+	rj.project_chip.visible = false
+	rj._chip_t = 0.0

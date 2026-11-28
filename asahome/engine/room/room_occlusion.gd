@@ -10,10 +10,10 @@ extends Node
 ## is cut out of it: her frame is drawn over it in her real colours (no tinted glow / halo disc).
 const FADE_ALPHA := 1.0
 const SILHOUETTE := Color(1.0, 1.0, 1.0, 0.94)
-const COVER_MIN := 0.22       # fraction of Asa's body box a sprite must cover to fade
+const COVER_MIN := 0.08       # fraction of Asa's body box a piece must cover to cut her out (round O: one low rule)
 const CHECK_S := 0.1
 const EASE := 6.0             # review round M UX 6: eased over ~0.4 s (was a quick snap)
-const COVER_KEEP := 0.14      # ...and a piece already faded stays faded until clearly uncovered (no flicker)
+const COVER_KEEP := 0.05      # ...and a piece already covering stays so until clearly uncovered (no flicker)
 
 var main
 var _t := 0.0
@@ -53,7 +53,11 @@ func occluders() -> Array:
 	var area := body.get_area()
 	var own := asa.interaction_placement()
 	for n in main.room.placement_nodes():
-		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable() or str(n.placement_id) == own:
+		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable():
+			continue
+		# round O UX P1 C: the seat she poses on is skipped, except a chair (its back drawn over her
+		# at the desk hid half of her: she is cut out of it like any other piece)
+		if str(n.placement_id) == own and not str(n.furniture_id).begins_with("chair_"):
 			continue
 		if n.z_index <= asa.z_index or n.get_parent() != asa.get_parent():
 			continue

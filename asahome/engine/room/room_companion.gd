@@ -938,6 +938,22 @@ func _render_album(t: Dictionary) -> void:
 	pad.name = "BottomPad"
 	pad.custom_minimum_size = Vector2(0, ScreenLayout.dp(28))
 	body.add_child(pad)
+	if album_short():
+		_album_to_tiles()
+
+## Round O UX P2: on a short screen the album opens scrolled to its first row of tiles (the heading and
+## the count scroll away above; 1.5+ rows of tiles in view, the next row peeking). Scroll up for them.
+func _album_to_tiles() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if body_scroll == null or not is_inside_tree() or mode != "album":
+		return
+	for n in body.find_children("*", "GridContainer", true, false):
+		var g := n as GridContainer
+		if g.get_child_count() > 0 and g.is_visible_in_tree():
+			var dy: float = g.get_child(0).get_global_rect().position.y - body_scroll.get_global_rect().position.y - ScreenLayout.dp(6)
+			body_scroll.scroll_vertical = maxi(0, body_scroll.scroll_vertical + int(dy))
+			return
 
 ## C5: the garden guests row. Seen = remembered on device the first time it visited.
 func guest_slots() -> Array:
@@ -1159,6 +1175,21 @@ func _render_stamps(t: Dictionary) -> void:
 		body.add_child(l)
 
 var skills_text := ""   # tests (round L P2 7)
+## Round O UX P2: a short screen (under ALBUM_SHORT_DP dp tall, e.g. 1600x720 at 1.83 canvas/dp)
+## gets flatter thumbnails and 2-row moment lines in the album grid.
+const ALBUM_SHORT_DP := 460.0
+func album_short() -> bool:
+	if not is_inside_tree():
+		return false
+	return get_viewport().get_visible_rect().size.y / ScreenLayout.canvas_per_dp() < ALBUM_SHORT_DP
+
+func _thumb_h() -> float:
+	return 0.34 if album_short() else 0.75
+
+## ... and wider tiles (3 across still fit), so a moment line wraps to 2-3 rows instead of 5-7.
+func _thumb_w() -> float:
+	return THUMB_DP * 1.5 if album_short() else THUMB_DP
+
 func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	var done := bool(a.get("got", str(a.get("date", "")) != ""))
 	var tile := PanelContainer.new()
@@ -1179,7 +1210,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		var tex := TextureRect.new()
 		tex.name = "Photo"
 		tex.texture = _album_texture(id)
-		tex.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		tex.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), ScreenLayout.dp(_thumb_w() * _thumb_h()))
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		col.add_child(tex)
@@ -1192,7 +1223,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		sbg.bg_color = Color(0.96, 0.88, 0.8)
 		sbg.set_corner_radius_all(8)
 		bg.add_theme_stylebox_override("panel", sbg)
-		bg.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		bg.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), ScreenLayout.dp(_thumb_w() * _thumb_h()))
 		var tr := TextureRect.new()
 		tr.name = "Photo"
 		tr.texture = _moment_thumb(id)
@@ -1206,11 +1237,11 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		var si := SoftIcon.new()
 		si.name = "SoftIcon"
 		si.kind = str(a.get("icon", "heart"))
-		si.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		si.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), ScreenLayout.dp(_thumb_w() * _thumb_h()))
 		col.add_child(si)
 	else:
 		var ic := HudIcon.make("lock", ScreenLayout.dp(40))
-		ic.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), ScreenLayout.dp(THUMB_DP * 0.75))
+		ic.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), ScreenLayout.dp(_thumb_w() * _thumb_h()))
 		if str(a.get("silhouette", "")) != "":
 			ic.name = "Silhouette"
 		ic.dim = true
@@ -1222,7 +1253,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		l.add_theme_color_override("font_color", MUTED)   # review r2: locked slots read as muted
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
+	l.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), 0)
 	col.add_child(l)
 	# review round K (game P3 10): an earned moment tile shows its moment line (Kotlin's momentList)
 	var mline := str(a.get("line", ""))
@@ -1233,7 +1264,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		ml.text = "“%s”" % mline
 		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ml.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
+		ml.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), 0)
 		ml.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 		col.add_child(ml)
 	var s := _label(14)
@@ -1242,7 +1273,7 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 	s.name = "Date" if done else "Hint"
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s.custom_minimum_size = Vector2(ScreenLayout.dp(THUMB_DP), 0)
+	s.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), 0)
 	s.add_theme_color_override("font_color", Color(RoomHud.INK, 0.6))
 	col.add_child(s)
 	return tile

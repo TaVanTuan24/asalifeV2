@@ -60,6 +60,13 @@ func _ov(name: String) -> void:
 	if not bad.is_empty():
 		pairs_total += bad.size()
 		print("PAIRS ", tag, name, " ", bad)
+		var names := []
+		for b in bad:
+			for part in str(b).split(" x "):
+				names.append(part)
+		for it in UiOverlap.collect(_main):
+			if str(it[0]) in names:
+				print("  PAIR_RECT ", it[0], " ", it[1])
 
 var _hl
 var shot_life := {}
@@ -301,10 +308,12 @@ func _live_work(main, ctl, hud, rj, hl) -> void:
 		main.overlay.want("lixi", false)
 		main.overlay.release("lixi")
 		await _frames(4)
-	mid["liveSlot"] = 20
+	# round O: the evening's work hour comes from Kotlin's hours (19 now; it was 20)
+	var live_h := int((mid.get("hours", [20]) as Array).back()) if mid.get("hours") is Array and not (mid["hours"] as Array).is_empty() else 20
+	mid["liveSlot"] = live_h
 	mid["worked"] = []
 	rj.worked_slots = {}
-	ctl.clock_hour = 20
+	ctl.clock_hour = live_h
 	var w0: int = rj.work_sessions
 	rj.away_shown = ""
 	_with_project(hl, mid)
@@ -319,7 +328,7 @@ func _live_work(main, ctl, hud, rj, hl) -> void:
 		var abx: Array = await _ab(func(): sp.visible = false, func(): sp.visible = true, [sp], [sp])
 		var dx: Array = _diff_net(abx[0], abx[1], _px(br, abx[0]))
 		_pix("away_line", dx[0] >= 300.0 * _k2(abx[0]), "away bubble pixels %d (noise %d) at %s" % [dx[0], dx[2], br])
-	for i in 400:
+	for i in 720:
 		if rj.work_sessions > w0:
 			break
 		await process_frame
@@ -330,10 +339,14 @@ func _live_work(main, ctl, hud, rj, hl) -> void:
 	await _frames(40)
 	_no_tip(hud)
 	print("LIVEWORK pid=%s at=%s walking=%s tile=%s prop=%s" % [rj._work_pid, ctl.asa.interaction_placement(), ctl.asa.is_walking(), ctl.asa.tile, str(rj.project.get("prop", ""))])
+	print("LIVEWORK_DBG2 away=%s slot=%s sessions=%d maybe=%s" % [str(ctl.away), "%s|%d" % [HomeClock.date_string(), int(ctl.get("clock_hour"))], rj.work_sessions, str(rj.maybe_work())])
+	print("LIVEWORK_DBG free=%s guest='%s' live_pending=%s age=%.1f work_t=%.1f hours=%s hour=%d worked=%s forced=%s r2busy=%s" % [rj._free_to_work(), str(main.room_guests.kind), rj._live_pending, rj._live_age, rj._work_t, str(rj.project.get("hours")), ctl.clock_hour, str(rj.worked_slots), rj._forced_pending, str(main.room_r2.is_busy())])
 	var st: String = hud.status_label.text if hud.status_label != null else ""
 	var want: String = rj.project_status()
 	_chk("live_work", rj.work_sessions > w0 and want != "" and st.find(want) >= 0, "live session %d->%d, status '%s' (project '%s')" % [w0, rj.work_sessions, st, want])
 	await _s("project_live_work")
+	if OS.get_environment("ASAHOME_CAP_STOP") == "live_work":
+		quit()
 	if not movie and rj.project_prop != null and is_instance_valid(rj.project_prop):
 		var pp: Node2D = rj.project_prop
 		var xf: Transform2D = pp.get_global_transform_with_canvas()
@@ -362,8 +375,13 @@ func _ease_to_day(main) -> void:
 		if sky._pal_t >= 0.35:
 			break
 		await process_frame
+	# round O: the half-way frame is held still (a loaded box's long frames carried t to 0.63 and
+	# the grab landed near the end): time stands while it is grabbed, then runs on
 	var mt: float = sky._pal_t
+	Engine.time_scale = 0.0
+	await _frames(2)
 	var m := await _grab()
+	Engine.time_scale = 1.0
 	for i in 120:
 		if sky._pal_t >= 1.0 and not (main.room_ambient._overlay_tw != null and main.room_ambient._overlay_tw.is_running()):
 			break
@@ -716,11 +734,11 @@ func _run() -> void:
 	if ctl.speech != null:
 		ctl.speech.clear()
 	# (a guest arrival toast queued in between may show first: wait for ours behind it)
-	for i in 420:
+	for i in 900:
 		if hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết":
 			break
 		await process_frame
-	_chk("toast_after_card", hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết" and not main.card_up(), "toast '%s' visible=%s card_up=%s" % [hud.toast_label.text, hud.toast_label.visible, main.card_up()])
+	_chk("toast_after_card", hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết" and not main.card_up(), "toast '%s' visible=%s card_up=%s pending=%s blocked=%s" % [hud.toast_label.text, hud.toast_label.visible, main.card_up(), hud.pending_toasts(), hud._toast_blocked()])
 	if hud.toast_label.visible:
 		await _s("toast_after_card")
 		if not movie:

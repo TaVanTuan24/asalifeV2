@@ -3,7 +3,9 @@
 (0-255, on a 240x108 downscale) vs the frame before; a jump > LIMIT (5) must sit next to a scene
 change the capture itself made (a "CUT <frame>" line in its log, +-WINDOW frames). Prints the
 jumps outside those windows and exits 1 when there are any.
-Usage: asahome-frame-diff.py <movie.mp4> <capture log> [--limit=5] [--window=12] [--json=out.json]"""
+Round O: PANEL / TRANSITION lines are exempt too (logged, counted apart); with --trimmed the movie
+starts at the log's READY frame (the blank boot frames were cut by the encoder).
+Usage: asahome-frame-diff.py <movie.mp4> <capture log> [--limit=5] [--window=12] [--json=out.json] [--trimmed]"""
 import json, subprocess, sys
 import numpy as np
 
@@ -18,17 +20,30 @@ def main():
     n = len(raw) // (w * h)
     cuts = []
     first = None
-    for line in open(log, errors="replace"):
-        if line.startswith("CUT "):
-            cuts.append(int(line.split()[1]))
-    # the movie's frame 0 is the first drawn frame of the run: CUT frames are frames_drawn
+    panels, transitions = [], []
     base = 0
+    for line in open(log, errors="replace"):
+        parts = line.split()
+        if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
+            continue
+        if parts[0] == "CUT":
+            cuts.append(int(parts[1]))
+        elif parts[0] == "PANEL":       # round O: a card / panel opening or closing (UiFade)
+            panels.append(int(parts[1]))
+        elif parts[0] == "TRANSITION":  # round O: a camera move the capture made
+            transitions.append(int(parts[1]))
+        elif parts[0] == "READY" and "--trimmed" in sys.argv:
+            base = int(parts[1])        # the encoder dropped the frames before the first room frame
+    exempt = cuts + panels + transitions
     fr = np.frombuffer(raw[:n * w * h], dtype=np.uint8).reshape(n, h, w).astype(np.int16)
     d = np.abs(fr[1:] - fr[:-1]).mean(axis=(1, 2))
     diffs = [(i + 1, float(v)) for i, v in enumerate(d)]
     jumps = [(i, d) for i, d in diffs if d > limit]
-    outside = [(i, round(d, 2)) for i, d in jumps if not any(abs(i - (c - base)) <= window for c in cuts)]
-    res = {"frames": n, "limit": limit, "window": window, "cuts": len(cuts), "jumps": len(jumps),
+    outside = [(i, round(d, 2)) for i, d in jumps if not any(abs(i - (c - base)) <= window for c in exempt)]
+    by = lambda xs: sum(1 for i, _ in jumps if any(abs(i - (c - base)) <= window for c in xs))
+    res = {"frames": n, "limit": limit, "window": window, "cuts": len(cuts), "panels": len(panels), "transitions": len(transitions),
+           "jumps_at_cuts": by(cuts), "jumps_at_panels": by(panels), "jumps_at_transitions": by(transitions), "base": base,
+           "first_frame_luma": round(float(fr[0].mean()), 1) if n else 0.0, "jumps": len(jumps),
            "outside_cuts": outside[:200], "outside_count": len(outside),
            "max": round(max((d for _, d in diffs), default=0.0), 2)}
     print("FRAME_DIFF frames=%d jumps>%.0f=%d outside_cuts=%d max=%.2f" % (n, limit, len(jumps), len(outside), res["max"]))

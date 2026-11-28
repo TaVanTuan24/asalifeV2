@@ -154,6 +154,17 @@ func place_name_prompt() -> void:
 		block.append(asa_r)
 	if main != null and main.room_hud != null:
 		block.append_array(main.room_hud.occupied_rects(false))
+	# review round O: never over the guest being named either (r15 name dialog shot: over the puppy)
+	var gq = main.room_guests if main != null else null
+	if gq != null and str(gq.kind) != "" and gq.has_method("screen_rect"):
+		var gr: Rect2 = gq.screen_rect()
+		if gr.has_area():
+			block.append(gr.grow(ScreenLayout.dp(6)))
+	# round O (1.83 capture): nor over Asa's emote badge (name_prompt x badge)
+	if ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
+		var bdg: Rect2 = ctl.emote.badge_rect()
+		if bdg.has_area():
+			block.append(bdg.grow(ScreenLayout.dp(4)))
 	var br := Rect2()
 	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
 		br = ctl.speech.bubble_rect()
@@ -168,6 +179,8 @@ func place_name_prompt() -> void:
 			cands.append_array([left, right])
 	if br.has_area():
 		cands.append_array([Vector2(br.end.x + m, br.position.y), Vector2(br.position.x - sz.x - m, br.position.y)])
+	# round O: the free corners of the view's middle band as the last resort before overlapping
+	cands.append_array([Vector2(m, vs.y * 0.3), Vector2(vs.x - sz.x - m, vs.y * 0.3), Vector2(m, vs.y * 0.55), Vector2(vs.x - sz.x - m, vs.y * 0.55)])
 	var pick: Vector2 = Vector2.INF
 	for c in cands:
 		var q := Vector2(clampf(c.x, m, vs.x - sz.x - m), clampf(c.y, m, vs.y - sz.y - m))
@@ -343,6 +356,12 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 		for r in main.room_hud.occupied_rects(false):   # round K UX 1: HUD panels only
 			if not (r as Rect2).is_equal_approx(own):
 				occ.append(r)
+	# round O UX B (1.83 capture): the project chip is a HUD panel too (guest_bar x project)
+	var rjc = main.get("room_round_j")
+	if rjc != null:
+		var chip = rjc.get("project_chip")
+		if chip is Control and is_instance_valid(chip) and (chip as Control).is_visible_in_tree():
+			occ.append((chip as Control).get_global_rect().grow(ScreenLayout.dp(4)))
 	# review round K UX 1: the spot is fixed (bottom-left, else left-middle, both at the left edge);
 	# HUD panels, Asa and the guest's BODY (not its padded sprite rect) move it up the left edge
 	var block: Array = []

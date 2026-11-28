@@ -286,6 +286,17 @@ func _draw_act(dst: Rect2) -> void:
 			draw_colored_polygon(pts, Color(0.98, 0.42, 0.36))
 			pts.append(pts[0])
 			draw_polyline(pts, Color(0.78, 0.56, 0.16), 1.4)
+		"sing":
+			# round O P1 1: notes float up beside her while she sings (a visible, distinct pose)
+			for i in 3:
+				var ph := fmod(act_t * 0.5 + i / 3.0, 1.0)
+				var nx := top.x + w * (0.78 if i % 2 == 0 else 0.16) + sin(act_t * 2.0 + i) * 2.0
+				var ny := top.y + dst.size.y * (0.34 - ph * 0.2) - i * 3.0
+				var r := w * 0.045
+				var nc := Color(0.55, 0.36, 0.62, clampf(1.6 - ph * 1.4, 0.4, 1.0))
+				draw_circle(Vector2(nx, ny + r * 3.2), r, nc)
+				draw_line(Vector2(nx + r * 0.9, ny + r * 3.0), Vector2(nx + r * 0.9, ny), nc, maxf(1.5, r * 0.45))
+				draw_line(Vector2(nx + r * 0.9, ny), Vector2(nx + r * 2.6, ny + r * 1.2), nc, maxf(1.5, r * 0.45))
 		"hang":
 			var hx := top.x + w * 0.66
 			var hy := top.y + dst.size.y * 0.12

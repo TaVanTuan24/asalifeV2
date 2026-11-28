@@ -107,6 +107,8 @@ func on_life(l: Dictionary) -> void:
 	var live := int(project.get("liveSlot", -1))
 	if live >= 0 and not worked_slots.has("%s|%d" % [today, live]):
 		_work_t = minf(_work_t, LIVE_DELAY_S)
+		_live_pending = true
+		_live_age = 0.0
 	elif away > 0 and _forced_day != today and not bool(project.get("done", false)):
 		_forced_day = today
 		_forced_pending = true
@@ -157,6 +159,8 @@ func _process(delta: float) -> void:
 	_prop_vis()
 	if _forced_pending:
 		_forced_age += delta
+	if _live_pending:
+		_live_age += delta
 	_work_t -= delta
 	if _work_t <= 0.0:
 		_work_t = 20.0
@@ -164,6 +168,15 @@ func _process(delta: float) -> void:
 			return
 		if _forced_pending and (_finale_pending or finale_up()):
 			_work_t = FORCED_RETRY_S   # round O P1 2: the side session comes after the finish moment
+		elif _live_pending and not bool(project.get("done", false)):
+			# round O: the open's live slot is not pushed out 20 s by a guest: retry every second,
+			# and from LIVE_WITH_GUEST_S on Asa works alongside the guest (not in a play / r2 moment)
+			if maybe_work() or (_live_age >= LIVE_WITH_GUEST_S and _free_but_guest() and maybe_work(false, true)):
+				_live_pending = false
+			elif _live_age > LIVE_GIVE_UP_S:
+				_live_pending = false   # the hour went by (or the slot was worked): back to the 20 s beat
+			else:
+				_work_t = LIVE_RETRY_S
 		elif not maybe_work() and _forced_pending:
 			# review round N P2 7: a guest at the open no longer pushes the session out by 20 s steps:
 			# retry every 5 s, and from FORCED_WITH_GUEST_S on Asa works alongside the guest scene
@@ -566,6 +579,7 @@ func sync_project_prop() -> void:
 			project_prop.queue_free()
 		project_prop = ProjectProp.new()
 		project_prop.name = "ProjectProp"
+		_prop_want_last = -1
 		node.add_child(project_prop)
 	project_prop.project_id = pid
 	project_prop.stage = int(project.get("stage", 1)) if not bool(project.get("done", false)) else int(project.get("stages", 5))
@@ -585,9 +599,17 @@ var prop_always := false   # tests / captures of the prop itself
 func prop_wanted() -> bool:
 	return prop_always or (working_now() and not _side_now) or finale_up() or show_up()
 
+## Edge-triggered: the tray is shown / put away when the wish changes (a capture's on / off toggle
+## of the prop in between is left alone).
+var _prop_want_last := -1
 func _prop_vis() -> void:
-	if project_prop != null and is_instance_valid(project_prop):
-		project_prop.visible = prop_wanted()
+	if project_prop == null or not is_instance_valid(project_prop):
+		_prop_want_last = -1
+		return
+	var w := 1 if prop_wanted() else 0
+	if w != _prop_want_last:
+		_prop_want_last = w
+		project_prop.visible = w == 1
 
 # ---------------------------------------------------------------- P2 6: a visit shows today's bit
 const SHOW_S := 6.0
@@ -681,15 +703,29 @@ func show_project_chip(secs := 4.0) -> bool:
 		var cr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
 		y = cr.end.y + ScreenLayout.dp(6)
 	var at := Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
-	# review round O UX P2: docked in the HUD strip, beside the tasks chip (same top edge), when it fits
-	if main.room_hud != null and main.room_hud.tasks_chip != null and main.room_hud.tasks_chip.is_visible_in_tree():
-		var tr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
-		var dx := tr.end.x + ScreenLayout.dp(8)
-		if dx + project_chip.size.x <= vs.x - ScreenLayout.dp(16):
-			at = Vector2(floor(dx), floor(tr.position.y))
-			chip_docked = true
+	# review round O UX P2: docked in the HUD strip, beside the tasks chip (same top edge), when it fits;
+	# else collapsed (no title row: the dots + the stage line) and docked; else under the tasks chip
+	chip_docked = false
+	chip_collapsed = false
+	(project_chip.get_node("Box/Title") as Label).visible = true
+	project_chip.reset_size()
+	project_chip.size = project_chip.get_combined_minimum_size()
+	var dock := _chip_dock_spot(vs)
+	if dock == Vector2.INF:
+		(project_chip.get_node("Box/Title") as Label).visible = false
+		project_chip.reset_size()
+		project_chip.size = project_chip.get_combined_minimum_size()
+		dock = _chip_dock_spot(vs)
+		if dock != Vector2.INF:
+			chip_collapsed = true
 		else:
-			chip_docked = false
+			(project_chip.get_node("Box/Title") as Label).visible = true
+			project_chip.reset_size()
+			project_chip.size = project_chip.get_combined_minimum_size()
+			at = Vector2(floor((vs.x - project_chip.size.x) * 0.5), at.y)
+	if dock != Vector2.INF:
+		at = dock
+		chip_docked = true
 	# review round M wrap-up: the chip comes with Asa's away line; it never covers her bubble (the
 	# r13 evening open showed it over the line's first row)
 	project_chip.position = at.floor()
@@ -699,6 +735,34 @@ func show_project_chip(secs := 4.0) -> bool:
 	return true
 
 var chip_docked := false   # tests / captures: the project card sits in the HUD strip
+var chip_collapsed := false   # ... folded to its dots + stage line to fit there
+
+## The spot beside the tasks chip in the HUD strip that clears the strip's other pieces (status,
+## Sắp xếp, the saving chip, the dock tab), or INF when the card does not fit there.
+func _chip_dock_spot(vs: Vector2) -> Vector2:
+	var hud = main.room_hud
+	if hud == null or hud.tasks_chip == null or not hud.tasks_chip.is_visible_in_tree():
+		return Vector2.INF
+	var tr: Rect2 = hud.tasks_chip.get_global_rect()
+	var blockers: Array = []
+	for c in [hud.status_bar, hud.arrange_button, hud.saving_chip, hud.btn_collapse, hud.tasks_chip]:
+		if c != null and is_instance_valid(c) and (c as Control).is_visible_in_tree():
+			blockers.append((c as Control).get_global_rect().grow(ScreenLayout.dp(4)))
+	var p := Vector2(tr.end.x + ScreenLayout.dp(8), tr.position.y)
+	for pass_i in 6:
+		var hit := false
+		for b in blockers:
+			if (b as Rect2).intersects(Rect2(p, project_chip.size)):
+				p.x = (b as Rect2).end.x + ScreenLayout.dp(4)
+				hit = true
+		if not hit:
+			break
+	if p.x + project_chip.size.x > vs.x - ScreenLayout.dp(16):
+		return Vector2.INF
+	for b in blockers:
+		if (b as Rect2).intersects(Rect2(p, project_chip.size)):
+			return Vector2.INF
+	return p.floor()
 var kept_pose := 0   # tests: sessions that started on the seat Asa already used
 func _posed_on(ctl, pid: String) -> bool:
 	var a = ctl.asa if ctl != null else null
@@ -761,6 +825,11 @@ func world_keep_out(ctl) -> Array:
 
 const FORCED_RETRY_S := 5.0
 const FORCED_WITH_GUEST_S := 20.0
+const LIVE_WITH_GUEST_S := 5.0
+const LIVE_RETRY_S := 1.0
+const LIVE_GIVE_UP_S := 60.0
+var _live_pending := false
+var _live_age := 0.0
 var _forced_age := 0.0
 func _free_but_guest() -> bool:
 	if main.room_r2 != null and main.room_r2.is_busy():
@@ -784,7 +853,15 @@ func on_interaction(pid: String, phase: String) -> void:
 
 ## Asa works at it by herself in the project's hours (and when [force]): she goes to the prop,
 ## plays its pose and an emote, the chip shows its stage.
-func maybe_work(force := false) -> bool:
+## Round O: Kotlin's hours arrive through JSON as floats ([10.0, 15.0, 19.0]); Array.has(19) is false
+## for them (types differ), so no project hour ever matched over the bridge. Compare as ints.
+static func hour_in(hours: Array, h: int) -> bool:
+	for x in hours:
+		if int(x) == h:
+			return true
+	return false
+
+func maybe_work(force := false, with_guest := false) -> bool:
 	if project.is_empty():
 		return false
 	# review round N P1 3: after the finish Asa keeps busy with her side project (no points)
@@ -798,9 +875,9 @@ func maybe_work(force := false) -> bool:
 	var slot := "%s|%d" % [HomeClock.date_string(), h]
 	if not force:
 		var hours: Array = project.get("hours", []) if project.get("hours") is Array else []
-		if not hours.has(h) or worked_slots.has(slot):
+		if not hour_in(hours, h) or worked_slots.has(slot):
 			return false
-		if not _free_to_work():
+		if not _free_to_work() and not (with_guest and _free_but_guest()):
 			return false
 	work_sessions += 1
 	_side_now = false
@@ -1165,7 +1242,7 @@ func _side_work(side: Dictionary, force: bool) -> bool:
 	var slot := "side|%s|%d" % [HomeClock.date_string(), h]
 	if not force:
 		var hours: Array = side.get("hours", []) if side.get("hours") is Array else []
-		if not hours.has(h) or worked_slots.has(slot) or not _free_to_work():
+		if not hour_in(hours, h) or worked_slots.has(slot) or not _free_to_work():
 			return false
 		worked_slots[slot] = true
 	side_sessions += 1

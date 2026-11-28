@@ -30,7 +30,7 @@ func run(t) -> void:
 	t.check(AsaLines.say("life_done", false)["text"].contains("%d"), "life_done lines take a count")
 
 	# --- emote mapping
-	t.check(AsaEmote.ambient_for("sleep") == "zzz" and AsaEmote.ambient_for("work") == "sweat", "sleep -> zzz, work -> sweat")
+	t.check(AsaEmote.ambient_for("sleep") == "zzz" and AsaEmote.ambient_for("work") == "sparkle", "sleep -> zzz, work -> sparkle (round O: no blue sweat drop)")
 	t.check(AsaEmote.ambient_for("read") == "sparkle" and AsaEmote.ambient_for("sit") == "note", "read -> sparkle, sit -> note")
 	t.check(AsaEmote.ambient_for("idle") == "" and AsaEmote.ambient_for("idle", true) == "wish", "idle shows '!' only with an open wish")
 

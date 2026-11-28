@@ -230,20 +230,25 @@ func request(k: String, sync := false, over_cap := false) -> void:
 			continue
 		var p := str(st["path"])
 		if sync or not ResourceLoader.exists(p):
-			# round O tech P1: a sync request on a path whose threaded load is still pending (or
-			# orphaned) collects that load (one fetch) instead of dropping it unfetched: the
-			# unfetched load kept TexLoader.requested and the next request was a duplicate
-			# (the dup_requests=29 of the real-renderer run: 8 strips x cat / puppy / bird)
+			# round O tech P1: a sync request never drops a pending (or orphaned) threaded load
+			# unfetched (TexLoader kept the path and the next request doubled it: 24 of the
+			# real-renderer run's dup_requests=29, 8 strips x cat / puppy / bird). A finished load is
+			# collected here (one fetch, its texture used); one still running stays in [pending] /
+			# [orphans] for poll() / poll_orphans() to collect (a blocking get on a load in progress
+			# raced the GL texture upload: "uninitialized RID")
 			var tex: Texture2D = null
-			if (pending.has(p) or orphans.has(p)) and TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var pend := pending.has(p) or orphans.has(p)
+			if pend and TexLoader.status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 				var res = TexLoader.fetch(p)
 				if res is Texture2D:
 					tex = res
 				sync_collected += 1
+				pending.erase(p)
+				orphans.erase(p)
+				in_flight.erase(p)
+			elif not pend:
+				pending.erase(p)
 			_set_tex(st, tex if tex != null else _tex(p))
-			pending.erase(p)
-			orphans.erase(p)
-			in_flight.erase(p)
 		elif orphans.has(p):
 			# round L tech P2 2: the same species came back while its old load still runs: adopt
 			# that load again (a new request on the same path would come back INVALID and steal it)

@@ -36,7 +36,8 @@ static func ambient_for(state: String, wish_open := false) -> String:
 		"sleep":
 			return "zzz"
 		"work":
-			return "sweat"
+			# review round O UX P3: a happy working bubble, not the blue sweat drop (project_work shot)
+			return "sparkle"
 		"read":
 			return "sparkle"
 		"sit":

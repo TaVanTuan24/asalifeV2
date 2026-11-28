@@ -682,6 +682,31 @@ func _place_more_panel() -> void:
 
 var more_moved := false   # tests
 
+## Round O (1.83 capture): Asa walks / the cat settles after the More panel opened: it re-takes
+## a spot when it now covers one of them (checked 4x a second; no move while nothing is covered).
+var _more_recheck := 0.0
+var more_rechecks := 0   # tests
+func _tick_more(delta: float) -> void:
+	if more_panel == null or not more_panel.visible:
+		return
+	_more_recheck -= delta
+	if _more_recheck > 0.0:
+		return
+	_more_recheck = 0.25
+	var keep: Array = []
+	if world_rects.is_valid():
+		keep.append_array(world_rects.call())
+	if focus_rects.is_valid():
+		var fr: Array = focus_rects.call()
+		if not fr.is_empty():
+			keep.append(fr[0])
+	var r := more_panel.get_global_rect()
+	for k in keep:
+		if (k as Rect2).has_area() and (k as Rect2).intersects(r):
+			more_rechecks += 1
+			_place_more_panel()
+			return
+
 ## Review round J U5: while the camera is zoomed in close or a season moment frames the
 ## Christmas tree (ornament / star), the top chips fade out so they never hide the tree top / star; they come back at the normal zoom.
 var chips_zoom_hidden := false
@@ -705,6 +730,7 @@ func _tick_zoom_chips(delta: float) -> void:
 func _process(delta: float) -> void:
 	_tick_zoom_chips(delta)
 	_tick_toast(delta)
+	_tick_more(delta)
 	_keep_toast_clear()
 	_tick_tier(delta)
 	_tick_coins(delta)
@@ -1966,12 +1992,15 @@ func toast(text: String, seconds := 2.4, valid := Callable()) -> void:
 	if _toast_blocked() or (toast_label.visible and _toast_t > 0.6):
 		if not _toast_queue.any(func(q): return q[0] == text):
 			_toast_queue.append([text, seconds, valid])
-			while _toast_queue.size() > 3:
+			while _toast_queue.size() > TOAST_QUEUE_MAX:
 				_toast_queue.pop_front()
 		return
 	_show_toast(text, seconds)
 	_toast_valid = valid
 
+## Round O: a held toast (behind the lì xì + chapter cards) is not pushed out by the coins / chapter
+## toasts queued after it (3 dropped it).
+const TOAST_QUEUE_MAX := 5
 var toasts_stale := 0           # tests: toasts dropped because they stopped being true
 var _toast_valid := Callable()   # the showing toast's check
 func _show_toast(text: String, seconds: float) -> void:
@@ -2019,7 +2048,7 @@ func _tick_toast(delta: float) -> void:
 			# a dialog / photo / edit mode opened on top: this toast goes back to the front of the queue
 			if toast_label.visible and _toast_t > 0.5 and not _toast_queue.any(func(q): return q[0] == toast_label.text):
 				_toast_queue.push_front([toast_label.text, maxf(_toast_t, 1.6), _toast_valid])
-				while _toast_queue.size() > 3:
+				while _toast_queue.size() > TOAST_QUEUE_MAX:
 					_toast_queue.pop_back()
 			toast_label.visible = false
 			_toast_t = 0.0

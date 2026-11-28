@@ -61,9 +61,59 @@ func _clean(ctl, hud) -> void:
 		rj._finale_pending = false
 		if rj.gift_card != null and is_instance_valid(rj.gift_card):
 			rj.gift_card.visible = false
+		# UX P2 replacement shot: a clean scene has no lì xì card either (the tray close-up showed it
+		# open); the lì xì shots open it themselves (show_lixi) after the clean
+		if rj.lixi_up():
+			rj.lixi_card.visible = false
+			_main.overlay.want("lixi", false)
+			_main.overlay.release("lixi")
 	await super._clean(ctl, hud)
 
 var _in_finale := false
+
+## r14's finish-then-side shot under round O: the moment holds until "Cảm ơn Asa" is tapped, so the
+## capture taps it (after the keepsake card's pixel proof), then the side project plays.
+func _finish_and_after(main, ctl, hud, rj, hl) -> void:
+	var pl := _players()
+	var done: Dictionary = ((pl.get("evening", {}) as Dictionary).get("done", {}) as Dictionary).duplicate(true)
+	if done.is_empty():
+		_chk("finale", false, "no done snapshot in " + players_path)
+		return
+	_in_finale = true
+	main._take_ambient({"clockHour": 19, "lighting": RoomAmbient.lighting_of(19)})
+	ctl.clock_hour = 19
+	await _frames(10)
+	_no_tip(hud)
+	rj.finale_months = []
+	done["finalePending"] = true
+	_with_project(hl, done)
+	await _frames(4)
+	var played: bool = rj.finale_up() or rj.play_finale()
+	await _frames(48)
+	var prop_ok: bool = rj.project_prop != null and is_instance_valid(rj.project_prop) and rj.project_prop.finished
+	_chk("finale", played and rj.gift_up() and prop_ok and rj.finale_photo != "", "finale played %s, keepsake card %s ('%s'), finished prop %s, album photo '%s'" % [played, rj.gift_up(), str(done.get("keepsakeName", "")), prop_ok, rj.finale_photo])
+	await _s("finale_moment")
+	if not movie and rj.gift_up():
+		var gc: Control = rj.gift_card
+		var ab: Array = await _ab(func(): gc.modulate.a = 0.0, func(): gc.modulate.a = 1.0, [gc], [gc])
+		var d: Array = _diff_net(ab[0], ab[1], _px(gc.get_global_rect(), ab[0]))
+		_pix("finale_keepsake_card", d[0] >= 400.0 * _k2(ab[0]), "keepsake card pixels %d (noise %d)" % [d[0], d[2]])
+	for i in int(RoomRoundJ.FINALE_S * 30) + 10:
+		await process_frame
+	rj.finale_ok()
+	for i in 60:
+		if not rj.finale_up():
+			break
+		await process_frame
+	_in_finale = false
+	var side: Dictionary = done.get("side", {}) if done.get("side") is Dictionary else {}
+	var ran: bool = rj._side_work(side, true) if not side.is_empty() else false
+	await _frames(60)
+	main._refresh_status()
+	var st: String = hud.status_label.text
+	var want: String = rj.project_status()
+	_chk("after_finale_side", ran and want != "" and st.find(want) >= 0, "side project '%s' ran %s, strip '%s' (status '%s')" % [str(side.get("status", "")), ran, st, want])
+	await _s("after_finale_side")
 
 ## r13's per-habit finish shots under the round-O rule: at the finale ONE card (the keepsake card,
 ## the finish moment up), the project card stays hidden; the strip carries the 5/5 line.
@@ -78,6 +128,22 @@ func _players_finish(main, ctl, hud, rj, hl) -> void:
 		main._take_ambient({"clockHour": h, "lighting": RoomAmbient.lighting_of(h)})
 		await _frames(20)
 		_no_tip(hud)
+		# the finish moment waits for a guest scene to end (RoomRoundJ._free_to_work): this shot is
+		# the moment itself, so a guest still in from the shot before walks out first
+		var gq = main.room_guests
+		if str(gq.kind) != "":
+			gq.leave()
+			for i in 300:
+				if str(gq.kind) == "":
+					break
+				await process_frame
+		# no dialog may sit over the moment (the keepsake card hides under a name prompt / story card)
+		var rfq = main.room_round_f
+		if rfq.name_prompt_up():
+			rfq.submit_name("Bông")
+		if rfq.story_card_up():
+			rfq.story_card.visible = false
+		await _frames(2)
 		rj.finale_months = []
 		_in_finale = true
 		done["done"] = false
@@ -89,6 +155,7 @@ func _players_finish(main, ctl, hud, rj, hl) -> void:
 		done["finalePending"] = true
 		_with_project(hl, done)
 		hl.result.emit({"accepted": true, "kind": "project_work", "project": "done", "line": ""})
+		rj._work_t = minf(rj._work_t, 0.1)
 		for i in 30 * 6:
 			if rj.gift_up():
 				break
@@ -390,7 +457,7 @@ func _name_dialog_project(main, ctl, hud, rf, rj, g) -> void:
 	# and the card again once the dialog closed
 	rj.show_project_chip(4.0)
 	await _frames(8)
-	_chk("project_card_docked", rj.chip_docked and rj.project_chip.visible, "the project card docked in the HUD strip %s at %s" % [rj.chip_docked, rj.project_chip.get_global_rect()])
+	_chk("project_card_docked", rj.chip_docked and rj.project_chip.visible, "the project card docked in the HUD strip %s at %s (tasks chip %s %s, status %s, arrange %s)" % [rj.chip_docked, rj.project_chip.get_global_rect(), hud.tasks_chip.is_visible_in_tree(), hud.tasks_chip.get_global_rect(), hud.status_bar.get_global_rect(), hud.arrange_button.get_global_rect() if hud.arrange_button != null else Rect2()])
 	await _s("project_card_docked")
 	rj._chip_t = 0.0
 
@@ -417,12 +484,12 @@ func _album_rows(main, ctl, hud) -> void:
 	var comp = main.room_companion
 	comp.open_card("album")
 	await _frames(20)
-	var grid: GridContainer = comp.card.find_child("AlbumGrid", true, false)
-	var sc: ScrollContainer = comp.card.find_child("*Scroll*", true, false) as ScrollContainer
-	if sc == null:
-		for n in comp.card.find_children("*", "ScrollContainer", true, false):
-			sc = n
+	var grid: GridContainer = null
+	for n in comp.body.find_children("*", "GridContainer", true, false):
+		if (n as GridContainer).get_child_count() > 0 and (n as Control).is_visible_in_tree():
+			grid = n
 			break
+	var sc: ScrollContainer = comp.body_scroll
 	if grid == null or grid.get_child_count() == 0 or sc == null:
 		_chk("album_rows", false, "no album grid / scroll")
 		comp.close()
@@ -447,6 +514,7 @@ func _album_rows(main, ctl, hud) -> void:
 func _sticker_on_display(main, ctl, hud, hl) -> void:
 	var l: Dictionary = (hl.life as Dictionary).duplicate(true)
 	var ks: Array = (l.get("keepsakes", []) as Array).duplicate(true)
+	ks = ks.filter(func(k): return not str(k.get("id", "")).begins_with("sticker_"))
 	ks.append({"id": "sticker_cat", "name": "Nhãn dán bé mèo", "nameEn": "Kitty sticker", "date": HomeClock.date_string()})
 	l["keepsakes"] = ks
 	hl.apply(l)
@@ -456,10 +524,7 @@ func _sticker_on_display(main, ctl, hud, hl) -> void:
 	await _frames(20)
 	var st: Control = comp.card.find_child("Sticker", true, false)
 	if st != null:
-		var sc: ScrollContainer = null
-		for n in comp.card.find_children("*", "ScrollContainer", true, false):
-			sc = n
-			break
+		var sc: ScrollContainer = comp.body_scroll
 		if sc != null:
 			sc.ensure_control_visible(st)
 			await _frames(6)
