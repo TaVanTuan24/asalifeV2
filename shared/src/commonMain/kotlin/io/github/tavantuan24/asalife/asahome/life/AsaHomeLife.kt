@@ -2062,7 +2062,9 @@ class AsaHomeLife(
                 if (s.todayBeats[ds] != rec) {
                     val keep = date.minus(DatePeriod(days = 21)).toString()
                     s = s.copy(todayBeats = s.todayBeats.filterKeys { it >= keep } + (ds to rec))
-                    save(userId, s)
+                    // snapshot is a read: keep the beat in the in-memory file so tomorrow can
+                    // avoid yesterday's kind, but do not store.write (a flaky disk must not fail the snapshot).
+                    val base = load(); file = base.copy(users = base.users + (userId to s))
                 }
                 put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", ds); if (t.who.isNotEmpty()) put("guest", t.who) })
             }
