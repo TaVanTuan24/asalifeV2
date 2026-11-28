@@ -14,6 +14,7 @@ func run(t) -> void:
 	tr = r14.tr
 	await _finale_moment(t, main)
 	await _toasts_true_to_guest(t, main)
+	await _side_on_open(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -110,3 +111,32 @@ func _toasts_true_to_guest(t, main) -> void:
 	t.check(queued and not (hud.toast_label.visible and hud.toast_label.text == hud.text_of("guest_photo")) and not hud.pending_toasts().has(hud.text_of("guest_photo")),
 		"O P1 1: the guest toast is dropped once the guest has gone (stale %d)" % (hud.toasts_stale - s0))
 	t.check(hud.toasts_stale > s0, "O P1 1: ...counted as stale")
+
+# ---------------------------------------------------------------- P1 2: the open plays the side project
+func _side_on_open(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	rj.finale_months = ["2027-03"]
+	rj._forced_day = ""
+	rj._finale_t = 0.0
+	rj.worked_slots = {}
+	ctl.clock_hour = 18   # not a slot hour: only the open-time session can show it
+	var s0: int = rj.side_sessions
+	var p: Dictionary = r14._done_proj("song", false)
+	_life_with_p(main, p)
+	await t.process_frame
+	t.check(rj._forced_pending, "O P1 2: a done project's open stages a side-project session")
+	_tick(rj, 6.0)
+	t.check(rj.side_sessions == s0 + 1, "O P1 2: ...and it plays a moment after the open (%d)" % (rj.side_sessions - s0))
+	main._refresh_status()
+	t.check(main.room_hud.status_base == "Vẽ phác thảo", "O P1 2: ...with the side project's line ('%s')" % main.room_hud.status_base)
+	ctl.asa.stop()
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	rj._process(0.1)
+
+func _life_with_p(main, p: Dictionary) -> void:
+	r14._life_with(main, {"project": p})

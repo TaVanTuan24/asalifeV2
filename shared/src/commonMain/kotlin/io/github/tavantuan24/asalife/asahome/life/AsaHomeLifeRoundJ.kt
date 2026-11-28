@@ -134,8 +134,10 @@ object AsaHomeLifeRoundJ {
     val STAGE_AT = AsaHomeLifeRoundK.STAGE_AT
     /** Most points a day: the work slots plus the care bonus. */
     val PROJECT_PER_DAY: Int get() = WORK_HOURS.size + AsaHomeLifeRoundK.CARE_BONUS_PER_DAY
-    /** Asa works on it by herself in these hours (engine schedule slots). */
-    val WORK_HOURS = listOf(10, 15, 20)
+    /** Asa works on it by herself in these hours (engine schedule slots).
+     *  Review round O P1 2: the evening slot is 19:00 (was 20:00), so an evening player opening at
+     *  19:05 sees Asa work live instead of only reading that she worked. */
+    val WORK_HOURS = listOf(10, 15, 19)
     /** Review round K: from 2027-01 the rotation has a 4th project (earlier months keep their project). */
     const val FOUR_FROM = "2027-01"
     fun projectsFor(month: String): List<Project> = if (month >= FOUR_FROM) PROJECTS + AsaHomeLifeRoundK.CRANES else PROJECTS

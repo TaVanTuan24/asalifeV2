@@ -2031,7 +2031,8 @@ class AsaHomeLife(
                     put("awaySlots", away)
                     // review round M P1 1: this hour's slot, not yet worked: the engine plays it live
                     val nowH = hour()
-                    if (!s.projectDone.containsKey(mo) && nowH in AsaHomeLifeRoundJ.WORK_HOURS && nowH !in worked) put("liveSlot", nowH)
+                    // review round O P1 2: after the finish the slot plays the side project live
+                    if (nowH in AsaHomeLifeRoundJ.WORK_HOURS && (s.projectDone.containsKey(mo) || nowH !in worked)) put("liveSlot", nowH)
                     put("carried", mo != month(date))
                     if (away > 0) { put("awayLine", AsaHomeLifeRoundL.awayLine(pj.id, away)); put("awayLineEn", AsaHomeLifeRoundL.awayLineEn(pj.id, away)) }
                 })

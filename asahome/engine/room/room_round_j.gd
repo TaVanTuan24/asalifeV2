@@ -111,6 +111,13 @@ func on_life(l: Dictionary) -> void:
 		_forced_pending = true
 		_forced_age = 0.0
 		_work_t = minf(_work_t, LIVE_DELAY_S)
+	elif bool(project.get("done", false)) and project.get("side") is Dictionary and not (project["side"] as Dictionary).is_empty() and _forced_day != today:
+		# review round O P1 2: after the finish, the open-time session is the side project (once a
+		# day; it waits for the finish moment when that is still to play)
+		_forced_day = today
+		_forced_pending = true
+		_forced_age = 0.0
+		_work_t = minf(_work_t, LIVE_DELAY_S)
 
 func lixi_open() -> bool:
 	return bool(tet.get("lixiOpen", false)) and _lixi_local < 0
@@ -152,7 +159,9 @@ func _process(delta: float) -> void:
 		_work_t = 20.0
 		if _finale_pending and _free_to_work() and play_finale():
 			return
-		if not maybe_work() and _forced_pending:
+		if _forced_pending and (_finale_pending or finale_up()):
+			_work_t = FORCED_RETRY_S   # round O P1 2: the side session comes after the finish moment
+		elif not maybe_work() and _forced_pending:
 			# review round N P2 7: a guest at the open no longer pushes the session out by 20 s steps:
 			# retry every 5 s, and from FORCED_WITH_GUEST_S on Asa works alongside the guest scene
 			# (not during a play or a busy r2 moment)

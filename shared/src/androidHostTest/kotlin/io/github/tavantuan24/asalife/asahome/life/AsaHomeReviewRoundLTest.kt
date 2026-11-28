@@ -59,7 +59,7 @@ class AsaHomeReviewRoundLTest {
         assertTrue(p["awayLineEn"]!!.jsonPrimitive.content.startsWith("While you were away Asa"))
         l.arrive("u", emptySet())
         assertEquals(2, project(l)["points"]!!.jsonPrimitive.int, "a second sync credits nothing twice")
-        assertEquals("not_yet", l.localSet("u", "project", "work", "20").reason, "the engine cannot claim 20:00 at 16:30")
+        assertEquals("not_yet", l.localSet("u", "project", "work", "19").reason, "the engine cannot claim 19:00 at 16:30")
         assertEquals("slot_done", l.localSet("u", "project", "work", "15").reason)
         fixture.epochMillis = at(d0, 23)
         l.arrive("u", emptySet())
