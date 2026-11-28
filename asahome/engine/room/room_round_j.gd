@@ -325,6 +325,7 @@ func show_lixi() -> bool:
 	_place(lixi_card, "lixi")
 	return true
 
+var _lixi_last: Array = []   # [view, top-left]: round P UX P1 3, the card keeps its spot
 func _place(card: PanelContainer, id: String) -> void:
 	card.reparent(self)
 	card.visible = true
@@ -339,6 +340,19 @@ func _place(card: PanelContainer, id: String) -> void:
 		if main.room_hud != null and main.room_hud.dock != null and main.room_hud.dock.is_visible_in_tree():
 			bottom = minf(bottom, main.room_hud.dock.get_global_rect().position.y - ScreenLayout.dp(12))
 		want = Vector2(floor((vs.x - sz.x) * 0.5), floor(maxf(ScreenLayout.dp(16), bottom - sz.y)))
+		# review round P UX P1 3: the name dialog's keep-off-Asa finder (it covered Asa in r15), over
+		# a fixed list (bottom centre, bottom left / right of centre, upper centre) and the spot it
+		# had last time first, so it stays put across the Tết shots while that is still clear
+		if main.room_round_f != null and main.room_round_f.has_method("clear_spot"):
+			var top: float = ScreenLayout.dp(16) + (main.room_hud.status_rect().end.y if main.room_hud != null and main.room_hud.has_method("status_rect") else 0.0)
+			var cands := [want, Vector2(vs.x * 0.25 - sz.x * 0.5, want.y), Vector2(vs.x * 0.75 - sz.x * 0.5, want.y),
+				Vector2(want.x, top), Vector2(vs.x * 0.25 - sz.x * 0.5, top), Vector2(vs.x * 0.75 - sz.x * 0.5, top)]
+			var subj: Array = main.overlay.subject_rects() if main.get("overlay") != null else []
+			var prefer: Vector2 = _lixi_last[1] if _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs) else Vector2.INF
+			var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer)
+			_lixi_last = [vs, at]
+			card.position = at
+			return
 	card.position = (main.overlay.slot(id, sz, vs, want) if main.get("overlay") != null else want).floor()
 
 func pick_lixi(i: int) -> void:
@@ -380,7 +394,7 @@ func _open_envelope(i: int) -> void:
 	for b in row.get_parent().get_children():
 		(b as Button).disabled = true
 		if b != row:
-			create_tween().tween_property(b, "modulate:a", 0.35, 0.25)
+			b.create_tween().tween_property(b, "modulate:a", 0.35, 0.25)
 	# round P ART: the painted envelope shows its open variant (the drawn flap is the fallback)
 	var spr := row.get_node_or_null("Sprite") as TextureRect
 	var painted_open := false
@@ -391,7 +405,7 @@ func _open_envelope(i: int) -> void:
 			painted_open = true
 			envelopes_opened_painted += 1
 	row.set_meta("open", true)
-	var tw := create_tween()
+	var tw := row.create_tween()
 	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var slip := Control.new()
 	slip.name = "Reveal"
@@ -417,7 +431,7 @@ func _open_envelope(i: int) -> void:
 			var sw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			slip.draw_string(f, Vector2((w - sw) * 0.5, top + sh * 0.62), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.62, 0.12, 0.1)))
 	row.add_child(slip)
-	var t2 := create_tween()
+	var t2 := slip.create_tween()   # round P: dies with the card (a re-shown card freed the slip mid-tween)
 	t2.tween_method(func(v: float): slip.set_meta("u", v); slip.queue_redraw(), 0.0, 1.0, 0.45).set_delay(0.12)
 	reveals += 1
 

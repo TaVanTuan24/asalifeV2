@@ -10,6 +10,7 @@ func run(t) -> void:
 	r10 = r14.r10
 	_lixi_files(t)
 	await _lixi_painted(t, main)
+	await _lixi_off_asa(t, main)
 	await _occluders(t, main)
 	for decor in ["tet", "christmas"]:
 		await _finale_clear(t, main, decor)
@@ -306,3 +307,42 @@ func _live_soak(t, main) -> void:
 	t.check(frames >= 120 and unseen == 0, "P tech P2: live soak (%d real frames, %.1f s): the guest is drawn every frame (%d unseen)" % [frames, secs, unseen])
 	t.check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) <= orphan0 + 2 and TextureLedger.entries.size() <= ledger0 + 8, "P tech P2: ...no orphans / ledger growth (%d -> %d, %d -> %d)" % [orphan0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ledger0, TextureLedger.entries.size()])
 	t.check(GuestSheets.sync_waited >= 0, "P tech P2: ...sync requests waited for %d in-flight loads (never a blocking load beside one)" % GuestSheets.sync_waited)
+
+# ---------------------------------------------------------------- UX P1 3: the lì xì card off Asa
+func _lixi_off_asa(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	main.room_hud.tip_panel.visible = false
+	var spots: Array = []
+	var all_clear := true
+	var tiles: Array = [ctl.asa.tile]
+	for y in main.room.size.y:
+		for x in main.room.size.x:
+			var c := Vector2i(x, y)
+			if main.room.is_walkable(c) and tiles.size() < 6 and (x + y) % 3 == 0:
+				tiles.append(c)
+	for tl in tiles:
+		ctl.asa.stop()
+		ctl.asa.place_at(tl)
+		main.room.resort_now()
+		_lixi_on(main)
+		rj._lixi_local = -1
+		rj.show_lixi()
+		await t.process_frame
+		var cr: Rect2 = rj.lixi_card.get_global_rect()
+		var fr: Array = main.focus_rects()
+		var asa_r: Rect2 = fr[0] if not fr.is_empty() else Rect2()
+		if asa_r.has_area() and cr.grow(-1.0).intersects(asa_r):
+			all_clear = false
+			t.check(false, "P UX P1 3: the lì xì card covers Asa at %s (%s vs %s)" % [tl, cr, asa_r])
+		spots.append(cr.position)
+		_lixi_off(main)
+	t.check(all_clear, "P UX P1 3: the lì xì card keeps off Asa wherever she stands (%d spots)" % tiles.size())
+	# the same spot across shots while it stays clear
+	var same := 0
+	for i in range(1, spots.size()):
+		if (spots[i] as Vector2).is_equal_approx(spots[i - 1]):
+			same += 1
+	t.check(same >= spots.size() - 3, "P UX P1 3: ...and keeps one spot across opens (%d of %d unchanged: %s)" % [same, spots.size() - 1, spots])
+	ctl.asa.stop()

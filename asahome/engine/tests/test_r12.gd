@@ -472,7 +472,7 @@ func _gauges_beside(t, main) -> void:
 	await t.process_frame
 	var tip_y: float = hud.pointer_at.y - ScreenLayout.dp(30.0) + ScreenLayout.dp(16.0) * 0.5 + ScreenLayout.dp(4.0)   # lowest bob
 	var body: Rect2 = g.body_rect()
-	t.check(not hud.pointer_offscreen and tip_y < body.position.y and body.position.y <= h1.y, "UX P2 5: the cat's marker tip sits above its body (%.0f < %.0f), off its face" % [tip_y, body.position.y])
+	t.check(not hud.pointer_offscreen and tip_y < body.position.y and body.position.y <= h1.y, "UX P2 5: the cat's marker tip sits above its body (%.0f < %.0f), off its face (offscreen %s, head %.0f, body %s)" % [tip_y, body.position.y, hud.pointer_offscreen, h1.y, body])
 	hud.pointer.visible = false
 	g.nap_lift = 0.0
 	for c in [1.65, 1.83]:

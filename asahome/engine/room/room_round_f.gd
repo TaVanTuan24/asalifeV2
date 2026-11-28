@@ -223,6 +223,64 @@ func place_name_prompt() -> void:
 	at = pick
 	name_prompt.position = at
 
+## Review round P UX P1 3: the name dialog's keep-off-Asa spot finder for any card: blocks Asa, the
+## HUD panels, the guest, Asa's emote badge, her bubble (+ [extra]); tries [cands] in order (a
+## clear [prefer] first: the card keeps its spot across shots), then scans the whole view on a 6 dp
+## grid (blocks shrunk by 4 dp) for the clear spot nearest cands[0]. Returns the top-left.
+var clear_spot_scans := 0   # tests
+func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.INF) -> Vector2:
+	var vs := _view()
+	var m := ScreenLayout.dp(12)
+	var ctl = _ctl()
+	var block: Array = extra.duplicate()
+	var fr: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
+	if not fr.is_empty():
+		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
+	if main != null and main.room_hud != null:
+		block.append_array(main.room_hud.occupied_rects(false))
+	var gq = main.room_guests if main != null else null
+	if gq != null and str(gq.kind) != "" and gq.has_method("screen_rect"):
+		var gr: Rect2 = gq.screen_rect()
+		if gr.has_area():
+			block.append(gr.grow(ScreenLayout.dp(6)))
+	if ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
+		var bdg: Rect2 = ctl.emote.badge_rect()
+		if bdg.has_area():
+			block.append(bdg.grow(ScreenLayout.dp(4)))
+	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
+		block.append(ctl.speech.bubble_rect())
+	var fit := func(c: Vector2) -> Vector2:
+		return Vector2(clampf(c.x, m, maxf(m, vs.x - sz.x - m)), clampf(c.y, m, maxf(m, vs.y - sz.y - m))).floor()
+	var clear := func(q: Vector2, tight: float) -> bool:
+		for r in block:
+			if (r as Rect2).has_area() and Rect2(q, sz).intersects((r as Rect2).grow(-tight)):
+				return false
+		return true
+	var order: Array = []
+	if prefer != Vector2.INF:
+		order.append(prefer)
+	order.append_array(cands)
+	for c in order:
+		var q: Vector2 = fit.call(c)
+		if clear.call(q, 0.0):
+			return q
+	clear_spot_scans += 1
+	var want: Vector2 = fit.call(cands[0] if not cands.is_empty() else (vs - sz) * 0.5)
+	var pick := Vector2.INF
+	var best := INF
+	var step := ScreenLayout.dp(6.0)
+	var yy := m
+	while yy <= vs.y - sz.y - m + 0.5:
+		var xx := m
+		while xx <= vs.x - sz.x - m + 0.5:
+			var q2 := Vector2(xx, yy)
+			if q2.distance_to(want) < best and clear.call(q2, ScreenLayout.dp(4.0)):
+				best = q2.distance_to(want)
+				pick = q2
+			xx += step
+		yy += step
+	return (pick if pick != Vector2.INF else want).floor()
+
 func submit_name(raw: String) -> void:
 	var kind := name_kind
 	close_name_prompt()
