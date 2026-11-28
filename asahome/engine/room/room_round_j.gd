@@ -78,6 +78,7 @@ func on_life(l: Dictionary) -> void:
 	tet = l.get("tet", {}) if typeof(l.get("tet", {})) == TYPE_DICTIONARY else {}
 	project = l.get("project", {}) if typeof(l.get("project", {})) == TYPE_DICTIONARY else {}
 	rain_visitor = l.get("rainVisitor", {}) if typeof(l.get("rainVisitor", {})) == TYPE_DICTIONARY else {}
+	today_beat = l.get("today", {}) if typeof(l.get("today", {})) == TYPE_DICTIONARY else {}
 	if tet.has("lixi"):
 		_lixi_local = int(tet["lixi"])
 	var st := int(project.get("stage", 0))
@@ -152,6 +153,8 @@ func _process(delta: float) -> void:
 	if was_working and _work_status_t <= 0.0 and main.has_method("_refresh_status"):
 		main._refresh_status()   # round L game P2 3: the project line leaves the strip with the work
 	_tick_finale(delta)
+	_tick_show(delta)
+	_prop_vis()
 	if _forced_pending:
 		_forced_age += delta
 	_work_t -= delta
@@ -561,11 +564,77 @@ func sync_project_prop() -> void:
 	project_prop.project_id = pid
 	project_prop.stage = int(project.get("stage", 1)) if not bool(project.get("done", false)) else int(project.get("stages", 5))
 	project_prop.stages = int(project.get("stages", 5))
+	project_prop.sub = int(project.get("sub", 0))
+	project_prop.subs = int(project.get("subs", 0))
+	_prop_vis()
 	# review round N P1 3: once its moment played, the finished project stays on show
 	if bool(project.get("done", false)) and (not bool(project.get("finalePending", false)) or str(project.get("month", "")) in finale_months):
 		project_prop.finished = true
 	project_prop.position = ProjectProp.anchor_for(node)
 	project_prop.queue_redraw()
+
+## Review round O UX P2: the project prop is on show only while Asa works at it, during the finish
+## moment and while she shows you today's bit (not a permanent tray on the furniture)
+var prop_always := false   # tests / captures of the prop itself
+func prop_wanted() -> bool:
+	return prop_always or (working_now() and not _side_now) or finale_up() or show_up()
+
+func _prop_vis() -> void:
+	if project_prop != null and is_instance_valid(project_prop):
+		project_prop.visible = prop_wanted()
+
+# ---------------------------------------------------------------- P2 6: a visit shows today's bit
+const SHOW_S := 6.0
+const SHOW_WAIT_S := 3.0
+var _show_day := ""
+var _show_t := 0.0
+var _show_wait := 0.0
+var shows := 0            # tests
+var today_beat := {}      # round O P2 4: Kotlin's "today" beat (guest memory / diary photo / weekly step)
+var show_line := ""       # tests: what Asa said
+var today_line := ""      # tests: the "today" beat said with it
+func show_up() -> bool:
+	return _show_t > 0.0
+
+func _tick_show(delta: float) -> void:
+	if _show_t > 0.0:
+		_show_t = maxf(0.0, _show_t - delta)
+		if _show_t <= 0.0:
+			_prop_vis()
+		return
+	if project.is_empty() or _show_day == HomeClock.date_string():
+		return
+	if _forced_pending or _finale_pending or finale_up() or working_now() or dialog_open() or not _free_to_work():
+		_show_wait = 0.0
+		return
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or ctl.away or ctl.busy_loop():
+		return
+	_show_wait += delta
+	if _show_wait >= SHOW_WAIT_S:
+		show_today()
+
+## Asa turns to you, shows the project tray with today's step lit, and says what is new (once a day).
+func show_today() -> bool:
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or project.is_empty():
+		return false
+	_show_day = HomeClock.date_string()
+	_show_wait = 0.0
+	_show_t = SHOW_S
+	shows += 1
+	show_line = str(project.get("showEn" if english else "show", ""))
+	today_line = str(today_beat.get("lineEn" if english else "line", ""))
+	ctl.asa.facing = "S"
+	ctl.asa.play_oneshot("wave")
+	if ctl.emote != null:
+		ctl.emote.pop("sparkle")
+	if ctl.speech != null and show_line != "":
+		ctl.speech.say(show_line, ctl.asa)
+	if today_line != "" and main.room_hud != null:
+		main.room_hud.toast(today_line, 4.0)
+	_prop_vis()
+	return true
 
 func show_project_chip(secs := 4.0) -> bool:
 	if project.is_empty():
@@ -718,6 +787,7 @@ func maybe_work(force := false) -> bool:
 		if not _free_to_work():
 			return false
 	work_sessions += 1
+	_side_now = false
 	if not force:
 		# review round K: Asa's own point for this slot (Kotlin keeps one per slot per day)
 		worked_slots[slot] = true

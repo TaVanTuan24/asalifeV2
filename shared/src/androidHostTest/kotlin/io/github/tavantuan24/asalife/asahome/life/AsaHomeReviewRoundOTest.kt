@@ -97,4 +97,52 @@ class AsaHomeReviewRoundOTest {
         assertEquals("Asa nhớ chòm sao hình chú thỏ bạn chọn.", AsaHomeLifeRoundN.crossMemory("stars", 0))
         assertEquals("Asa nhớ chòm sao hình ấm trà bạn chọn.", AsaHomeLifeRoundN.crossMemory("stars", 1))
     }
+
+    /** P2 4 + P2 6: a sub-stage every ~4 points, a "today" beat every day, a visit line; R15 days dump with guests and goals. */
+    @Test
+    fun p2_4_dailyNovelty_subStages_todayBeat_daysDump() = runBlocking<Unit> {
+        assertEquals(listOf(3, 4, 5, 5, 0), (1..5).map { AsaHomeLifeRoundO.subsOf(it) }, "sub-stages between the stages")
+        val l = life()
+        val d0 = LocalDate(2027, 3, 5)
+        val lures = setOf("cat", "bunny", "puppy")
+        var lastSub = "" ; var subMoves = 0
+        val kinds = mutableSetOf<String>()
+        val days = buildJsonArray {
+            for (i in 0 until 14) {
+                val d = d0.plus(DatePeriod(days = i))
+                fixture.epochMillis = at(d, 19, 5)
+                val r = l.arrive("u", lures)
+                val p0 = project(l)
+                val live = p0["liveSlot"]?.jsonPrimitive?.content?.toIntOrNull()
+                if (live != null && !done(p0)) l.localSet("u", "project", "work", "$live")
+                val c = l.care("u", "tea")
+                val snap = l.snapshot("u")
+                val p = snap["project"]!!.jsonObject
+                val today = snap["today"]!!.jsonObject
+                val wk = snap["weekly"]!!.jsonObject
+                kinds += today["kind"]!!.jsonPrimitive.content
+                val sub = "${p["stage"]!!.jsonPrimitive.int}.${p["sub"]!!.jsonPrimitive.int}"
+                if (sub != lastSub) subMoves++
+                lastSub = sub
+                assertTrue(p["show"]!!.jsonPrimitive.content.isNotBlank(), "the visit line")
+                add(buildJsonObject {
+                    put("day", JsonPrimitive(i + 1)); put("date", JsonPrimitive(d.toString()))
+                    put("work", JsonPrimitive(if (live != null) "live" else if ((p0["awaySlots"]?.jsonPrimitive?.int ?: 0) > 0) "forced" else "none"))
+                    put("project", JsonPrimitive("${p["id"]!!.jsonPrimitive.content} ${p["stage"]!!.jsonPrimitive.int}/${p["stages"]!!.jsonPrimitive.int} sub ${p["sub"]!!.jsonPrimitive.int}/${p["subs"]!!.jsonPrimitive.int}"))
+                    put("points", p["points"]!!)
+                    put("show", p["show"]!!)
+                    p0["awayLine"]?.let { put("awayLine", it) }
+                    put("today", today)
+                    put("guests", buildJsonArray { r.away.forEach { add(JsonPrimitive(it)) } })
+                    put("goals", buildJsonObject { put("weekly", JsonPrimitive("${wk["name"]!!.jsonPrimitive.content} ${wk["have"]!!.jsonPrimitive.int}/${wk["need"]!!.jsonPrimitive.int}")); put("new", buildJsonArray { (r.justGoals + c.justGoals).forEach { add(JsonPrimitive(it)) } }) })
+                    put("new", buildJsonArray { (r.justKeepsakes + c.justKeepsakes).distinct().forEach { add(JsonPrimitive(it)) } })
+                })
+            }
+        }
+        assertTrue(subMoves >= 10, "the prop changes (stage or sub-stage) most days: $subMoves of 14")
+        assertTrue(kinds.size >= 2, "the today beat varies: $kinds")
+        assertTrue(days.all { it.jsonObject["today"]!!.jsonObject["line"]!!.jsonPrimitive.content.isNotBlank() }, "a today beat every day")
+        assertTrue(days.any { it.jsonObject["guests"]!!.let { g -> g is kotlinx.serialization.json.JsonArray && g.isNotEmpty() } }, "guests in the dump")
+        System.getenv("ASAHOME_DUMP_DAYS_R15")?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path).writeText(days.toString()) }
+    }
 }

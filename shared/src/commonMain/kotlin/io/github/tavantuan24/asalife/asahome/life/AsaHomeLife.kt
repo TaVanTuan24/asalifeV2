@@ -2003,6 +2003,11 @@ class AsaHomeLife(
                     put("line", if (s.projectDone.containsKey(mo)) pj.closing else pj.stageLines.getOrNull(stage - 1).orEmpty())
                     put("closing", pj.closing)
                     put("prop", pj.prop); put("pose", pj.pose); put("emote", pj.emote)
+                    // review round O P2 4 / P2 6: a sub-stage every ~4 points, and what Asa shows on a visit
+                    val sub = AsaHomeLifeRoundO.subOf(pts, stage)
+                    put("sub", sub); put("subs", AsaHomeLifeRoundO.subsOf(stage))
+                    put("show", AsaHomeLifeRoundO.showLine(pj.id, stage, sub, s.projectDone.containsKey(mo), false))
+                    put("showEn", AsaHomeLifeRoundO.showLine(pj.id, stage, sub, s.projectDone.containsKey(mo), true))
                     // review round N P1 3: the finish moment (played live, or on the next open when the
                     // finish was credited while away), the keepsake handed over, then a side project
                     val ksId = AsaHomeLifeRoundM.projectChain(pj).lastOrNull { doneOn != null && s.keepsakes[it.id] == doneOn }?.id ?: pj.keepsake.id
@@ -2040,6 +2045,12 @@ class AsaHomeLife(
                         put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
                     }
                 })
+            }
+            // review round O P2 4: a "today" beat every day (guest memory, diary photo or weekly step)
+            run {
+                val (goal, have, _) = weeklyState(s, week)
+                val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need)
+                put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", date.toString()) })
             }
             // review round J G3: skill counters and what they unlock next
             put("skills", buildJsonObject {

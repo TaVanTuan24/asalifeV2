@@ -15,6 +15,8 @@ func run(t) -> void:
 	await _finale_moment(t, main)
 	await _toasts_true_to_guest(t, main)
 	await _side_on_open(t, main)
+	await _side_elsewhere(t, main)
+	await _prop_and_visit(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -140,3 +142,70 @@ func _side_on_open(t, main) -> void:
 
 func _life_with_p(main, p: Dictionary) -> void:
 	r14._life_with(main, {"project": p})
+
+# ---------------------------------------------------------------- P2 5: the side project elsewhere
+func _side_elsewhere(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	rj.finale_months = ["2027-03"]
+	rj._forced_day = ""
+	rj._forced_pending = false
+	var p: Dictionary = r14._done_proj("song", false)
+	p["side"] = {"id": "herbs", "prop": "plant", "pose": "water", "emote": "sparkle", "status": "Asa đang trồng rau thơm", "statusEn": "Asa is planting herbs",
+		"line": "Asa gieo húng quế.", "lineEn": "Asa sows basil.", "hours": [10, 15, 19]}
+	_life_with_p(main, p)
+	await t.process_frame
+	rj._forced_pending = false
+	var s0: int = rj.side_sessions
+	var ok: bool = rj.maybe_work(true)
+	var song_at: String = main.room_round_f._placement_for("table")
+	t.check(ok and rj.side_sessions == s0 + 1, "O P2 5: the herbs side project plays")
+	t.check(rj.side_spot != "" and rj.side_spot != song_at, "O P2 5: ...at another spot than the song's table (%s vs %s)" % [rj.side_spot, song_at])
+	t.check(ctl.asa.mode != AsaCharacter.Mode.POSE or str(ctl.asa._ix.get("placementId", "")) != song_at, "O P2 5: ...not on the song's seat")
+	ctl.asa.stop()
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	rj._process(0.1)
+
+# ---------------------------------------------------------------- UX P2 + P2 4 + P2 6: the prop and the visit beat
+func _prop_and_visit(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	rj._forced_pending = false
+	rj._finale_pending = false
+	rj._side_now = false
+	rj._show_day = HomeClock.date_string()   # not yet: the visit beat is checked below
+	var p: Dictionary = r14.r11._proj(2, [])
+	p["sub"] = 2
+	p["subs"] = 4
+	p["show"] = "Bạn xem nè! Phần hôm nay: hàng mũi đầu tiên thẳng tắp (bước 3)."
+	p["showEn"] = "Look!"
+	r14._life_with(main, {"project": p, "today": {"kind": "goal", "line": "Mục tiêu tuần \"Đón 2 bạn nhỏ\": 1/2, còn 1 bước nữa.", "lineEn": "x"}})
+	await t.process_frame
+	rj._process(0.05)
+	var pp = rj.project_prop
+	t.check(pp != null and is_instance_valid(pp) and pp.sub == 2 and pp.subs == 4, "O P2 4: the prop carries its sub-stage (%s)" % ("%d/%d" % [pp.sub, pp.subs] if pp != null else "-"))
+	t.check(pp != null and not pp.visible, "O UX P2: no project tray while Asa is not working")
+	rj._work_status_t = 5.0
+	rj._process(0.05)
+	t.check(pp != null and pp.visible, "O UX P2: ...it shows while she works")
+	rj._work_status_t = 0.0
+	rj._process(0.05)
+	t.check(pp != null and not pp.visible, "O UX P2: ...and goes when the work ends")
+	# a visit: a moment after the open Asa shows today's bit, once a day
+	rj._show_day = ""
+	var sh0: int = rj.shows
+	_tick(rj, 4.0)
+	t.check(rj.shows == sh0 + 1 and rj.show_line.contains("Phần hôm nay"), "O P2 6: a visit: Asa shows you today's bit ('%s')" % rj.show_line)
+	t.check(rj.today_line.contains("Mục tiêu tuần"), "O P2 4: ...with the today beat ('%s')" % rj.today_line)
+	t.check(pp != null and pp.visible and ctl.asa.facing == "S", "O P2 6: ...the tray is out and she faces you")
+	_tick(rj, 8.0)
+	t.check(rj.shows == sh0 + 1 and pp != null and not pp.visible, "O P2 6: ...once a day, and the tray goes after it (%d)" % (rj.shows - sh0))

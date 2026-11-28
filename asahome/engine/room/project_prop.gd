@@ -12,6 +12,23 @@ var stages := 5
 ## finishing touch: the crane string hung up, the scarf folded, the song's second sheet, the bloom)
 var finished := false
 var act := ""
+## Review round O P2 4: a visible sub-stage about every 4 points: beads on the tray's front rim,
+## one filled per sub-step (the prop changes between the five stages)
+var sub := 0
+var subs := 0
+const BEAD := Color(0.95, 0.62, 0.3)
+const BEAD_OFF := Color(0.42, 0.3, 0.24, 0.45)
+func _beads() -> void:
+	if subs <= 0 or finished:
+		return
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var n := subs + 1
+	for i in n:
+		var x := (float(i) - float(n - 1) * 0.5) * 7.0 * READ_SCALE * 0.62
+		var c := Vector2(x, 6.4 * READ_SCALE)
+		draw_circle(c, 2.6 * READ_SCALE * 0.62, TRAY_RIM)
+		draw_circle(c, 2.0 * READ_SCALE * 0.62, BEAD if i <= sub else BEAD_OFF)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 
 ## Round L game P2 4: the prop reads from stage 1 (drawn at READ_SCALE on a soft base) and sits at
 ## the far END of its furniture (the last tile of the longer side), not at the seat where Asa sits
@@ -85,6 +102,7 @@ func _draw() -> void:
 			_sheets(k)
 		"cranes":
 			_cranes(k)
+	_beads()
 
 const INK := Color(0.3, 0.2, 0.26, 0.95)
 const TRAY := Color(0.99, 0.95, 0.84)

@@ -56,4 +56,58 @@ object AsaHomeLifeRoundO {
         val m = month.substringAfter('-').toIntOrNull() ?: 1
         return ok[(y * 12 + m).mod(ok.size)]
     }
+
+    // ---------------------------------------------------------------- P2 4: daily novelty
+    /** A visible prop sub-stage about every SUB_STEP points (between the five stages). */
+    const val SUB_STEP = 4
+    fun subOf(points: Int, stage: Int): Int {
+        val start = AsaHomeLifeRoundJ.STAGE_AT.getOrNull(stage - 1) ?: 0
+        return ((points - start) / SUB_STEP).coerceAtLeast(0).coerceAtMost(subsOf(stage))
+    }
+    fun subsOf(stage: Int): Int {
+        val start = AsaHomeLifeRoundJ.STAGE_AT.getOrNull(stage - 1) ?: return 0
+        val next = AsaHomeLifeRoundJ.STAGE_AT.getOrNull(stage) ?: return 0
+        return (next - start + SUB_STEP - 1) / SUB_STEP - 1
+    }
+    private val GUEST_VI = mapOf("cat" to "bé mèo", "bunny" to "bé thỏ", "bird" to "bé chim", "puppy" to "bé cún", "hamster" to "bé hamster", "squirrel" to "bé sóc")
+    private val GUEST_EN = mapOf("cat" to "the kitty", "bunny" to "the bunny", "bird" to "the birdie", "puppy" to "the puppy", "hamster" to "the hamster", "squirrel" to "the squirrel")
+    data class Today(val kind: String, val line: String, val lineEn: String)
+    /**
+     * The "today" beat: a guest memory, a diary photo or a weekly-goal step, rotated by the date and
+     * falling back to the weekly step (always there), so every day has one.
+     */
+    fun todayBeat(
+        date: kotlinx.datetime.LocalDate, guestLast: Map<String, String>, guestNames: Map<String, String>,
+        photos: List<LifePhoto>, weekName: String, weekNameEn: String, have: Int, need: Int,
+    ): Today {
+        val d = date.toString()
+        val past = guestLast.filter { it.value < d }.maxByOrNull { it.value }
+        val photo = photos.filter { it.date <= d }.maxByOrNull { it.date }
+        val guest = past?.let { (k, on) ->
+            val n = guestNames[k]?.takeIf { it.isNotBlank() }
+            val vi = n?.let { "$it (${GUEST_VI[k] ?: k})" } ?: (GUEST_VI[k] ?: k)
+            val en = n?.let { "$it (${GUEST_EN[k] ?: k})" } ?: (GUEST_EN[k] ?: k)
+            val dm = on.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
+            Today("guest", "Asa nhớ $vi ghé chơi hôm $dm, còn để lại hơi ấm trên thảm.", "Asa remembers $en dropping by on $dm.")
+        }
+        val pic = photo?.let {
+            val dm = it.date.substringAfter('-').split('-').let { p -> "${p.getOrElse(1) { "" }}/${p.getOrElse(0) { "" }}" }
+            Today("photo", "Asa dán ảnh ngày $dm vào nhật ký, kèm một nét vẽ trái tim.", "Asa stuck the $dm photo in her diary with a little heart.")
+        }
+        val left = (need - have).coerceAtLeast(0)
+        val goal = Today("goal",
+            if (left == 0) "Mục tiêu tuần \"$weekName\" xong rồi, Asa vui lắm!" else "Mục tiêu tuần \"$weekName\": $have/$need, còn $left bước nữa.",
+            if (left == 0) "The weekly goal \"$weekNameEn\" is done; Asa is thrilled!" else "Weekly goal \"$weekNameEn\": $have/$need, $left to go.")
+        val order = listOf(guest, pic, goal)
+        val i = date.toEpochDays().mod(3)
+        return order[i] ?: listOfNotNull(guest, pic).getOrNull(i.mod(2)) ?: goal
+    }
+
+    // ---------------------------------------------------------------- P2 6: a visit shows today's bit
+    /** What Asa shows the player on a visit: the change at this stage (and sub-stage). */
+    fun showLine(id: String, stage: Int, sub: Int, done: Boolean, en: Boolean): String {
+        if (done) return if (en) "Asa shows you the finished piece again, proudly." else "Asa lại khoe thành phẩm, tự hào lắm."
+        val c = change(id, stage, en) ?: return if (en) "Asa shows you today's bit." else "Asa khoe phần làm hôm nay."
+        return if (en) "Look! Today's bit: $c (step ${sub + 1})." else "Bạn xem nè! Phần hôm nay: $c (bước ${sub + 1})."
+    }
 }
