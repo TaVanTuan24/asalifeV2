@@ -215,6 +215,8 @@ func _side_settle(ctl, rj, side: Dictionary) -> void:
 		elif i > 30 and ctl.asa.interaction_placement() != "" and not ctl.asa.is_walking():
 			break
 	await _frames(20)
+	if water:
+		_chk("herb_pot", rj.side_pot != null and is_instance_valid(rj.side_pot) and rj.side_pot.is_wanted() and rj.side_pot.modulate.a > 0.9, "the herb pot beside the plant while she sows: %s" % [str(rj.side_pot != null and is_instance_valid(rj.side_pot) and rj.side_pot.is_wanted())])
 
 func _finale_act(main, ctl, hud, rj, hl) -> void:
 	var pl := _players()

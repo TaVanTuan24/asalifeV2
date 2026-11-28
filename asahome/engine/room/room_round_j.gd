@@ -841,7 +841,37 @@ func prop_wanted() -> bool:
 ## Edge-triggered: the tray is shown / put away when the wish changes (a capture's on / off toggle
 ## of the prop in between is left alone).
 var _prop_want_last := -1
+## review round R GAME P2 7: the herbs side project's pot (SidePot) beside the plant while she sows.
+var side_pot: SidePot = null
+var side_pot_shown := 0   # tests: times it was shown
+func _sync_side_pot() -> void:
+	var on: bool = _side_now and _side_id == "herbs" and not finale_up()
+	if not on:
+		if side_pot != null and is_instance_valid(side_pot) and side_pot.is_wanted():
+			side_pot.want(false, bool(main.get("reduced_motion")))
+		return
+	var pid: String = main.room_round_f._placement_for("plant") if main.room_round_f != null else ""
+	var node = main.room.placement_node(pid) if pid != "" and main.room != null else null
+	if node == null:
+		return
+	if side_pot == null or not is_instance_valid(side_pot) or side_pot.get_parent() != node:
+		if side_pot != null and is_instance_valid(side_pot):
+			side_pot.queue_free()
+		side_pot = SidePot.new()
+		side_pot.name = "SidePot"
+		node.add_child(side_pot)
+		var tr: Rect2i = node.tile_rect
+		var o := Vector2(node.get("pos"))
+		var r := Rect2(tr)
+		side_pot.position = Iso.grid_to_local(Vector2(r.end.x + 0.3, r.get_center().y + 0.35) - o)
+	side_pot.sprouts = clampi(1 + side_sessions % 3, 1, 3)
+	side_pot.queue_redraw()
+	if not side_pot.is_wanted():
+		side_pot_shown += 1
+		side_pot.want(true, bool(main.get("reduced_motion")))
+
 func _prop_vis() -> void:
+	_sync_side_pot()
 	if project_prop == null or not is_instance_valid(project_prop):
 		_prop_want_last = -1
 		return
@@ -1337,6 +1367,7 @@ var finale_plays := 0            # tests
 var finale_photo := ""           # tests: the album photo path of the last finale
 var gift_card: PanelContainer = null
 var _side_now := false
+var _side_id := ""
 var side_sessions := 0           # tests
 var side_spot := ""              # tests: the placement the side project used
 
@@ -1705,6 +1736,7 @@ func _side_work(side: Dictionary, force: bool) -> bool:
 		worked_slots[slot] = true
 	side_sessions += 1
 	_side_now = true
+	_side_id = str(side.get("id", ""))
 	var pid: String = main.room_round_f._placement_for(str(side.get("prop", ""))) if main.room_round_f != null else ""
 	if str(side.get("pose", "")) == "water":
 		# review round O P2 5: a watering side project (herbs by the plant): her own spot and pose

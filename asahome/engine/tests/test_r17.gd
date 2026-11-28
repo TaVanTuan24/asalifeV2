@@ -14,6 +14,7 @@ func run(t) -> void:
 	await _lixi_spot(t, main)
 	await _toast_wrap(t, main)
 	await _opaque_cover(t, main)
+	await _herb_pot(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -121,3 +122,24 @@ func _opaque_cover(t, main) -> void:
 	t.check(occ.opaque_cut_area(n, corner) == 0.0, "R GAME P2 6: a box corner with no pixels is no overlap (%.0f px)" % occ.opaque_cut_area(n, corner))
 	t.check(occ.opaque_cut_area(n, block) >= 48.0, "R GAME P2 6: the opaque block is real overlap (%.0f of %.0f px)" % [occ.opaque_cut_area(n, block), block.get_area()])
 	n.free()
+
+# ---------------------------------------------------------------- GAME P2 7: a herb pot while she sows
+func _herb_pot(t, main) -> void:
+	var rj = main.room_round_j
+	var ctl = main.asa_controller()
+	var pid: String = main.room_round_f._placement_for("plant")
+	if pid == "":
+		t.check(true, "R GAME P2 7: (no plant here)")
+		return
+	ctl.asa.stop()
+	rj._finale_pending = false
+	rj._finale_t = 0.0
+	var ok: bool = rj._side_work({"id": "herbs", "prop": "plant", "pose": "water", "emote": "sparkle", "line": "x", "lineEn": "x"}, true)
+	rj._sync_side_pot()
+	await t.process_frame
+	var pot = rj.side_pot
+	t.check(ok and pot != null and is_instance_valid(pot) and pot.is_wanted() and pot.get_parent() == main.room.placement_node(pid), "R GAME P2 7: the herbs side project shows its pot beside the plant")
+	rj._side_now = false
+	rj._sync_side_pot()
+	t.check(pot == null or not pot.is_wanted(), "R GAME P2 7: ...and puts it away when the side project ends")
+	ctl.asa.stop()
