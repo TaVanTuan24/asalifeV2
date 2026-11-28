@@ -74,7 +74,7 @@ func _s(name: String) -> void:
 	await _ov(name)
 	var file := "%s_%s%s.png" % [prefix, tag, name]
 	if _main.room_round_f != null and _main.room_round_f.guest_bar != null and _main.room_round_f.guest_bar.is_visible_in_tree():
-		print("BAR ", tag, name, " spot=", _main.room_round_f.bar_spot, " rect=", _main.room_round_f.guest_bar.get_global_rect())
+		print("BAR ", tag, name, " spot=", _main.room_round_f.bar_spot, " rect=", _main.room_round_f.guest_bar.get_global_rect(), " mode=", _main.room_round_f.bar_mode, " gr=", _main.room_guests.screen_rect(), " head=", _main.room_guests.head_point(), " focus=", _main.focus_rects(), " vs=", _main.room_round_f._view())
 	if _hl != null:
 		var lf: Dictionary = (_hl.life as Dictionary).duplicate(true)
 		var sur = _main.room_surround

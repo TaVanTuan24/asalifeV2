@@ -1422,6 +1422,8 @@ func _gift_keep() -> Array:
 			keep.append(Rect2((r as Rect2).position + d, (r as Rect2).size))
 	if project_chip != null and is_instance_valid(project_chip) and project_chip.visible:
 		keep.append(project_chip.get_global_rect())
+	if main.room_hud != null:
+		keep.append_array(main.room_hud.occupied_rects(false))   # the dock and its collapse tab (r16 1.65: tab x gift)
 	if main.has_method("card_rects"):   # and off the play card (the 1.65 capture: guest_play x gift)
 		for c in main.card_rects():
 			if gift_card != null and not (c as Rect2).is_equal_approx(gift_card.get_global_rect()):

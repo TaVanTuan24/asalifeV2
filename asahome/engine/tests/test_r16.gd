@@ -118,7 +118,8 @@ func _bar_zone(t, main0) -> void:
 		var rf = main.room_round_f
 		var hud = main.room_hud
 		for done in [false, true]:
-			r10._stay(main, "cat")
+			var gk := "cat"
+			r10._stay(main, gk)
 			for i in 4:
 				await t.process_frame
 			if done:
@@ -130,7 +131,7 @@ func _bar_zone(t, main0) -> void:
 			var zone: Rect2 = rf.bar_zone(vs)
 			var r: Rect2 = rf.guest_bar.get_global_rect()
 			var dr: Rect2 = hud.dock_rect()
-			var tag := "@%s%s" % [sc, " (sat)" if done else ""]
+			var tag := "@%s%s %s" % [sc, " (sat)" if done else "", gk]
 			t.check(rf.guest_bar.visible and zone.grow(1.0).encloses(r), "P UX P1 1 %s: the guest bar stays in its zone (%s in %s, %s %s)" % [tag, r, zone, rf.bar_spot, rf.bar_mode])
 			t.check(not dr.has_area() or r.end.x <= dr.position.x - ScreenLayout.dp(16) + 0.5, "P UX P1 1 %s: ...ending >= 16 dp before the dock (%.0f vs dock %.0f)" % [tag, r.end.x, dr.position.x])
 			var chip_bad: Array = []
@@ -146,8 +147,51 @@ func _bar_zone(t, main0) -> void:
 					if cr.end.x > zone.end.x + 1.0 or cr.position.x < zone.position.x - 1.0:
 						chip_bad.append("%s outside the zone %s" % [it[0], cr])
 			t.check(n_chips >= 3 and chip_bad.is_empty(), "P UX P1 1 %s: no chip on the dock, the HUD, an edge or out of the zone (%d chips: %s)" % [tag, n_chips, chip_bad])
+			if not done and sc == "1.83":
+				# a folded (compact) bar keeps its treats folded after _sync_fed (it re-showed them: the chips covered the puppy)
+				rf._set_compact(true)
+				rf._treats_open = false
+				rf._sync_fed(str(main.room_guests.kind))
+				t.check(not rf.guest_bar.get_node("Treats").visible, "P UX P1 1 @1.83: a compact bar keeps its treats folded after _sync_fed")
+				rf._set_compact(false)
+				rf._sync_fed(str(main.room_guests.kind))
 			if not done:
 				spots[sc] = [rf.bar_spot, snappedf(r.position.x / ScreenLayout.dp(1.0), 1.0), snappedf((vs.y - r.end.y) / ScreenLayout.dp(1.0), 1.0)]
+		if sc == "1.83":
+			var vs: Vector2 = rootw.get_visible_rect().size
+			var zone: Rect2 = rf.bar_zone(vs)
+			# the capture's case: the puppy walks in through the door and settles by the sofa
+			var g = main.room_guests
+			g.leave()
+			g.phase = "idle"
+			g.kind = ""
+			g.arrive("puppy")
+			for i in 900:
+				if g.phase == "stay":
+					break
+				await t.process_frame
+			if g.phase != "stay":
+				g.phase = "stay"
+				g.pos = g._to
+			g._t = 0.0
+			g._stay = 60.0
+			for i in 20:
+				await t.process_frame
+			rf._guest_done = {}
+			rf.close_name_prompt()
+			rf._stay_key = ""
+			rf.play_round = 1
+			if main.room_hud.tip_panel != null:
+				main.room_hud.tip_panel.visible = false
+			rf._tick_guest_bar()
+			await t.process_frame
+			await t.process_frame
+			var bad2: Array = []
+			for p2 in UiOverlap.pairs(UiOverlap.collect(main), vs):
+				if str(p2).contains("bar_chip") or str(p2).contains("guest_bar"):
+					bad2.append(p2)
+			t.check(rf.guest_bar.visible and zone.grow(1.0).encloses(rf.guest_bar.get_global_rect()), "P UX P1 1 @1.83 (walked in): the bar (%s, visible %s, staying %s bubbles_hidden %s name %s story %s busy %s play %s) stays in its zone %s" % [rf.guest_bar.get_global_rect(), rf.guest_bar.visible, rf._guest_staying(), main.bubbles_hidden(), rf.name_prompt_up(), rf.story_card_up(), main.room_r2.is_busy(), rf.play_up(), zone])
+			t.check(bad2.is_empty(), "P UX P1 1 @1.83 (walked in): the bar keeps off the puppy (%s; bar %s %s, guest %s)" % [bad2, rf.guest_bar.get_global_rect(), rf.bar_mode, g.screen_rect()])
 		main.queue_free()
 		await t.process_frame
 	var same := true

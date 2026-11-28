@@ -57,10 +57,15 @@ func _r16() -> void:
 	var hl = _hl if _hl != null else main.home_life
 	await _clean(ctl, hud)
 	await _lixi_painted(main, ctl, hud, rj, hl)
-	var spots := {}
+	# one position while the card is up in the close-up; it moves at most once overall (the overview
+	# -> close-up camera change: the tray, its subject, moves, so the first spot is no longer clear)
+	var close_spots := {}
+	var all_spots := {}
 	for k in lixi_spots:
-		spots[str(lixi_spots[k])] = true
-	_chk("lixi_one_spot", spots.size() <= 1, "the lì xì card's spots over the Tết shots: %s" % [lixi_spots])
+		all_spots[str(lixi_spots[k])] = true
+		if str(k) != "tet_overview":
+			close_spots[str(lixi_spots[k])] = true
+	_chk("lixi_one_spot", close_spots.size() <= 1 and all_spots.size() <= 2, "the lì xì card's spots over the Tết shots (one in the close-up, at most one move overall): %s" % [lixi_spots])
 	print("R16_SUMMARY pairs=%d pixel_ok=%d pixel_fail=%d checks_fail=%d cuts=%d" % [pairs_total, pixel_ok, pixel_fail, checks_fail, cuts.size()])
 
 ## ART: the painted envelopes on the card, then the picked one open.

@@ -641,7 +641,9 @@ func fed_today(kind: String) -> bool:
 func _sync_fed(kind: String) -> void:
 	var fed := fed_today(kind)
 	var tr := guest_bar.get_node("Treats")
-	tr.visible = not fed
+	# review round P: a compact bar keeps its treats folded (this showed them again after the layout
+	# measured the folded bar: the 1.83 capture had the chips over the puppy)
+	tr.visible = not fed and ((not bar_compact) or _treats_open)
 	var lab: Label = guest_bar.get_node_or_null("Fed")
 	if lab == null:
 		lab = Label.new()
