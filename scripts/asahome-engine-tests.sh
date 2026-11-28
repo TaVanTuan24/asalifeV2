@@ -25,10 +25,18 @@ if [ -n "${ASAHOME_ENGINE_USERDATA:-}" ]; then
 else
   export XDG_DATA_HOME="$RUN_DIR/userdata"
   mkdir -p "$XDG_DATA_HOME"
-  trap 'rm -rf "$RUN_DIR/userdata"' EXIT
-  trap 'rm -rf "$RUN_DIR/userdata"; exit 130' INT
-  trap 'rm -rf "$RUN_DIR/userdata"; exit 143' TERM
+  # review round O tech P3 4: the run dir goes too when nothing is left in it (the log was elsewhere)
+  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true' EXIT
+  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 130' INT
+  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 143' TERM
 fi
+# review round O tech P3 2: an empty --suite= or a bare --suite is an error (never "run everything")
+for a in "$@"; do
+  case "$a" in
+    --suite|suite) echo "engine tests: '--suite' needs '=<names>' (e.g. --suite=r14,r15)" >&2; exit 2 ;;
+    --suite=|--suite=,*|suite=) echo "engine tests: empty --suite= (name at least one suite)" >&2; exit 2 ;;
+  esac
+done
 USER_CFG="$XDG_DATA_HOME/godot/app_userdata/AsaHome/asahome_vc22.cfg"
 if [ -f "$USER_CFG" ]; then echo "engine tests: note: $USER_CFG exists before the run (ASAHOME_ENGINE_USERDATA reused)"; fi
 # Round M tech P2 3: a hung run fails (exit 124) instead of blocking CI

@@ -12,7 +12,7 @@ OUT=${1:?out dir}
 WHAT=${2:-all}
 PROJ="$(cd "$(dirname "$0")/.." && pwd)/asahome/engine"
 RUN="$(mktemp -d /tmp/asahome-capture-r14.XXXX)"
-cleanup() { rm -rf "$RUN/userdata" "$PROJ/override.cfg" "$RUN"/*.avi; }
+cleanup() { rm -rf "$RUN" "$PROJ/override.cfg"; }   # round O tech P3 4: the whole run dir (movie frames too)
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM

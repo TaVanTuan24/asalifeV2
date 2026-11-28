@@ -67,11 +67,35 @@ func reset_user_data(_suite: String) -> void:
 func _initialize() -> void:
 	_run.call_deferred()
 
+## Review round O tech P3 3: per-suite floors (tests/suite_min_checks.json, ~90 % of the counts at
+## round O); any suite not listed needs MIN_CHECKS_DEFAULT.
+const MIN_CHECKS_DEFAULT := 3
+func _min_checks() -> Dictionary:
+	var p := "res://tests/suite_min_checks.json"
+	var d = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null
+	return d if d is Dictionary else {}
+
 func _run() -> void:
 	var only := PackedStringArray()   # review round J T1: --suite=r7,r8,r9 runs several
+	var bad_suite_arg := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--suite="):
 			only = a.substr(8).split(",", false)
+			if only.is_empty():
+				bad_suite_arg = a   # review round O tech P3 2: "--suite=" names nothing
+		elif a == "--suite" or a == "suite":
+			bad_suite_arg = a      # ...and "--suite" without "="
+	if bad_suite_arg != "":
+		current = "runner"
+		check(false, "bad suite argument '%s' (use --suite=<name>[,<name>...])" % bad_suite_arg)
+		print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
+		quit(2)
+		return
+	# review round O tech P3 1: the global RNG (randf / randi: room_juice particles, ...) is seeded
+	# from ASAHOME_SEED like the guest RNG, and re-seeded per suite, so a suite's draws never depend
+	# on which suites ran before it
+	var base_seed := int(OS.get_environment("ASAHOME_SEED")) if OS.get_environment("ASAHOME_SEED").is_valid_int() else 1313
+	var mins := _min_checks()
 	print("ENGINE_TEXLOADER threaded=%s" % str(TexLoader.threaded()))
 	# review round N tech P1 3: an unknown suite name is a failure (not a silent green run)
 	for o in only:
@@ -97,8 +121,18 @@ func _run() -> void:
 			continue
 		_suite_serial += 1
 		_watch(_suite_serial, s, limit)
+		seed(base_seed + s.hash())
+		var n0 := passes + failures
 		await suite.run(self)
 		_suite_serial += 1
+		# review round O tech P3 3: a suite that ran fewer checks than its floor is a failure (a
+		# check skipped by an early return / a missing node no longer passes silently)
+		var ran := passes + failures - n0
+		var need := int(mins.get(s, MIN_CHECKS_DEFAULT))
+		print("ENGINE_SUITE %s checks=%d min=%d" % [s, ran, need])
+		if ran < need:
+			current = s
+			check(false, "suite %s ran %d checks, fewer than its minimum %d (tests/suite_min_checks.json)" % [s, ran, need])
 	# review round N tech P1 3: nothing passed is not green
 	if passes == 0:
 		current = "runner"
