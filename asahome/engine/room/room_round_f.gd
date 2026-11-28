@@ -579,17 +579,20 @@ func treat_retry() -> void:
 const T_WATCH_VI := "Để ý bé làm gì nè…"
 const T_WATCH_EN := "Watch what it does…"
 var watch_cue: Label = null
+const WATCH_BG := Color(0.42, 0.24, 0.36, 0.96)
+const WATCH_FG := Color(1, 1, 1)
 func _sync_watch_cue() -> void:
 	var on := clue2_wait > 0.0 and guest_bar != null and guest_bar.visible and not _guest_done.has("treat")
 	if on and watch_cue == null:
 		watch_cue = Label.new()
 		watch_cue.name = "WatchCue"
 		watch_cue.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CHIP))
-		watch_cue.add_theme_color_override("font_color", Color(0.36, 0.24, 0.3))
+		# review round O UX P3: white on a deep plum pill (the cream pill read low-contrast on the floor)
+		watch_cue.add_theme_color_override("font_color", WATCH_FG)
 		# review round N P3 9 / UX P2 6: a pill behind the cue (it read faint on the floor)
 		var pill := StyleBoxFlat.new()
-		pill.bg_color = Color(1, 0.97, 0.93, 0.94)
-		pill.border_color = Color(0.86, 0.66, 0.72, 0.9)
+		pill.bg_color = WATCH_BG
+		pill.border_color = Color(1, 0.92, 0.95, 0.95)
 		pill.set_border_width_all(1)
 		pill.set_corner_radius_all(int(ScreenLayout.dp(12)))
 		pill.content_margin_left = ScreenLayout.dp(10)
@@ -604,7 +607,7 @@ func _sync_watch_cue() -> void:
 		watch_cue.text = T_WATCH_EN if english else T_WATCH_VI
 		# a soft breathing alpha so the eye goes to the guest, not the text
 		# review round N P3 9: never below 0.7
-		var a := 0.85 + 0.15 * sin(Time.get_ticks_msec() / 1000.0 * 2.4)
+		var a := 0.94 + 0.06 * sin(Time.get_ticks_msec() / 1000.0 * 2.4)
 		watch_cue.modulate = Color(1, 1, 1, a if on else 0.0)
 		watch_cue.visible = on
 

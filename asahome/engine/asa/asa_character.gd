@@ -224,7 +224,7 @@ func play_delight() -> String:
 ## camera: S) and loops the in-pose frames of an existing strip (no dedicated art yet), with a small
 ## code-drawn act prop on top: sing (delight, hands up; the note emote loops), hang (stretch, an arm
 ## up holding the crane string), wrap (shy, hands at the chest; the scarf), bloom (water).
-const ACTS := {"sing": ["delight", 2, 5], "hang": ["stretch", 2, 6], "wrap": ["shy", 2, 5], "bloom": ["water", 2, 7]}
+const ACTS := {"sing": ["delight", 2, 5], "hang": ["stretch", 2, 6], "wrap": ["shy", 2, 5], "bloom": ["water", 2, 7], "show": ["wave", 2, 5]}   # round O P3 8: a seasonal piece held up
 var act_kind := ""
 var act_t := 0.0
 func play_act(kind: String, f := "S") -> bool:
@@ -277,6 +277,15 @@ func _draw_act(dst: Rect2) -> void:
 			draw_rect(Rect2(Vector2(cx + w * 0.04, y + w * 0.04), Vector2(w * 0.06, w * 0.16)), col.darkened(0.1))
 			for i in 3:
 				draw_line(Vector2(cx - w * 0.12 + i * w * 0.09, y), Vector2(cx - w * 0.12 + i * w * 0.09, y + w * 0.06), Color(1, 0.85, 0.85), 1.5)
+		"show":
+			# round O P3 8: the seasonal piece held up beside her (a little gold-rimmed card / star)
+			var c := Vector2(top.x + w * 0.7, top.y + dst.size.y * 0.3 + sin(act_t * 2.0) * 1.5)
+			var pts := PackedVector2Array()
+			for i in 10:
+				pts.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 10.0) * (w * (0.09 if i % 2 == 0 else 0.04)))
+			draw_colored_polygon(pts, Color(0.98, 0.42, 0.36))
+			pts.append(pts[0])
+			draw_polyline(pts, Color(0.78, 0.56, 0.16), 1.4)
 		"hang":
 			var hx := top.x + w * 0.66
 			var hy := top.y + dst.size.y * 0.12

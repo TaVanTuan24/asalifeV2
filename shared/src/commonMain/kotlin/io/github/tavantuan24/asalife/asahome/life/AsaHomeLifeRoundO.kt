@@ -17,6 +17,12 @@ object AsaHomeLifeRoundO {
             "chiếc khăn dài tới đầu gối" to "the scarf reached knee length", "đoạn viền sọc trắng" to "a white stripe went in", "tua rua ở hai đầu khăn" to "the fringe at both ends"),
         "song" to listOf("một giai điệu bốn nốt" to "a four-note tune", "câu hát đầu tiên" to "the first line of lyrics",
             "đoạn điệp khúc" to "the chorus", "chỗ nốt cao ở cuối bài" to "the high note near the end", "cả bài hát trọn vẹn" to "the whole song"),
+        "kite" to listOf("tờ giấy xanh da trời" to "the sky-blue paper", "khung tre buộc chéo" to "the crossed bamboo frame",
+            "cánh diều dán phẳng" to "the sail glued flat", "chiếc đuôi diều có nơ" to "the tail with a bow", "con diều trọn vẹn" to "the whole kite"),
+        "lantern" to listOf("mười nan tre" to "ten bamboo sticks", "khung ngôi sao năm cánh" to "the five-point star frame",
+            "lớp giấy bóng đỏ" to "the red cellophane", "tua rua vàng" to "the gold tassels", "chiếc đèn ông sao" to "the star lantern"),
+        "card" to listOf("tờ giấy đỏ gấp đôi" to "the folded red paper", "cây thông ở mặt trước" to "the tree on the front",
+            "màu xanh và quả châu vàng" to "the green and gold baubles", "lớp kim tuyến" to "the glitter", "tấm thiệp trọn vẹn" to "the whole card"),
         "cranes" to listOf("xấp giấy màu pastel" to "a stack of pastel paper", "con hạc đầu tiên" to "the first crane",
             "con hạc thứ mười" to "the tenth crane", "sợi dây xâu hạc" to "the string for the cranes", "chuỗi hạc treo bên cửa sổ" to "the crane string by the window"),
     )
@@ -109,5 +115,36 @@ object AsaHomeLifeRoundO {
         if (done) return if (en) "Asa shows you the finished piece again, proudly." else "Asa lại khoe thành phẩm, tự hào lắm."
         val c = change(id, stage, en) ?: return if (en) "Asa shows you today's bit." else "Asa khoe phần làm hôm nay."
         return if (en) "Look! Today's bit: $c (step ${sub + 1})." else "Bạn xem nè! Phần hôm nay: $c (bước ${sub + 1})."
+    }
+
+    // ---------------------------------------------------------------- P3 8: seasonal projects
+    /** From this month on, June / September / December have a seasonal project with its own keepsake. */
+    const val SEASONAL_FROM = "2027-06"
+    val KITE = AsaHomeLifeRoundJ.Project("kite", "Làm diều giấy mùa hè", "A summer paper kite",
+        listOf("Chọn giấy", "Khung tre", "Dán cánh diều", "Đuôi diều", "Diều hoàn thành"),
+        listOf("Picking paper", "The bamboo frame", "Gluing the sail", "The tail", "A finished kite"),
+        AsaHomeLifeContent.Keepsake("proj_kite", "Con diều mùa hè của Asa", "Asa's summer kite", "Cùng Asa làm xong một con diều", "Asa's kite project"),
+        "Con diều xong rồi! Asa giơ lên cho bạn xem, chờ gió là bay.",
+        listOf("Asa chọn giấy xanh da trời cho con diều.", "Khung tre buộc chéo xong rồi, chắc chắn lắm.", "Cánh diều dán phẳng phiu, không một nếp nhăn.", "Đuôi diều dài thòng, có cả nơ nhỏ."),
+        "bookshelf", "read", "sparkle")
+    val LANTERN = AsaHomeLifeRoundJ.Project("lantern", "Làm đèn ông sao Trung thu", "A Mid-Autumn star lantern",
+        listOf("Vót nan", "Khung ngôi sao", "Dán giấy bóng", "Tua rua", "Đèn hoàn thành"),
+        listOf("Cutting sticks", "The star frame", "Cellophane on", "The tassels", "A finished lantern"),
+        AsaHomeLifeContent.Keepsake("proj_lantern", "Đèn ông sao của Asa", "Asa's star lantern", "Cùng Asa làm xong đèn ông sao", "Asa's lantern project"),
+        "Đèn ông sao sáng rồi! Asa xách đèn đi một vòng quanh phòng cho bạn xem.",
+        listOf("Asa vót được mười nan tre nhỏ.", "Khung ngôi sao năm cánh thành hình rồi!", "Giấy bóng đỏ dán lên, soi đèn đẹp lung linh.", "Tua rua vàng gắn ở hai đầu cánh sao."),
+        "table", "sit", "sparkle")
+    val CARD = AsaHomeLifeRoundJ.Project("card", "Làm thiệp Giáng sinh", "A Christmas card",
+        listOf("Gấp giấy", "Vẽ cây thông", "Tô màu", "Rắc kim tuyến", "Thiệp hoàn thành"),
+        listOf("Folding paper", "Drawing the tree", "Colouring", "Glitter", "A finished card"),
+        AsaHomeLifeContent.Keepsake("proj_card", "Tấm thiệp Noel Asa tặng bạn", "Asa's Christmas card for you", "Cùng Asa làm xong tấm thiệp Noel", "Asa's card project"),
+        "Tấm thiệp xong rồi! Asa ghi tên bạn ở trong, mở ra là có cây thông.",
+        listOf("Asa gấp đôi tờ giấy đỏ thật thẳng.", "Cây thông nhỏ được vẽ ở mặt trước.", "Asa tô xanh cây thông, thêm quả châu vàng.", "Kim tuyến lấp lánh rắc khắp tấm thiệp."),
+        "sofa", "read", "heart")
+    val SEASONAL: Map<Int, AsaHomeLifeRoundJ.Project> get() = mapOf(6 to KITE, 9 to LANTERN, 12 to CARD)
+    val SEASONAL_KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = listOf(KITE.keepsake, LANTERN.keepsake, CARD.keepsake)
+    fun seasonalFor(month: String): AsaHomeLifeRoundJ.Project? {
+        if (month < SEASONAL_FROM) return null
+        return SEASONAL[month.substringAfter('-').toIntOrNull() ?: 0]
     }
 }

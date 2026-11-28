@@ -958,7 +958,7 @@ class RainFrog extends Node2D:
 
 
 # ---------------------------------------------------------------- round N P1 3: the finish moment
-const FINISH_ACTS := {"song": "sing", "cranes": "hang", "scarf": "wrap", "window_garden": "bloom"}
+const FINISH_ACTS := {"song": "sing", "cranes": "hang", "scarf": "wrap", "window_garden": "bloom", "kite": "show", "lantern": "show", "card": "show"}
 const FINALE_S := 7.0       # round O P1 1: the least the moment lasts; it ends when "Cảm ơn Asa" is tapped
 const FINALE_MAX_S := 90.0  # ...or after this long untouched (the player put the phone down)
 var _finale_age := 0.0

@@ -16,6 +16,10 @@ object AsaHomeLifeRoundN {
     val FINISH = mapOf(
         "song" to Finish("sing", "note", "Bạn nghe nè, Asa hát trọn bài lần đầu tiên!", "Listen, Asa sings the whole song for the first time!"),
         "cranes" to Finish("hang", "sparkle", "Asa treo dây hạc lên rồi, gió thổi là hạc bay.", "Asa hangs the crane string up; they fly when the breeze comes."),
+        // review round O P3 8: the seasonal projects, held up to the camera
+        "kite" to Finish("show", "sparkle", "Asa giơ con diều lên cho bạn xem, chờ gió là bay!", "Asa holds the kite up for you: it just needs wind!"),
+        "lantern" to Finish("show", "sparkle", "Đèn ông sao sáng rồi, Asa xách đèn cho bạn xem nè!", "The star lantern is lit; Asa shows it to you!"),
+        "card" to Finish("show", "heart", "Asa mở tấm thiệp ra cho bạn: \"Tặng bạn của Asa\"!", "Asa opens the card for you: \"For my friend\"!"),
         "scarf" to Finish("wrap", "heart", "Asa quàng thử chiếc khăn, ấm ơi là ấm!", "Asa tries the scarf on: so warm!"),
         "window_garden" to Finish("bloom", "sparkle", "Asa tưới lần cuối, cả vườn nhỏ nở hoa rồi!", "One last watering, and the little garden is in bloom!"),
     )

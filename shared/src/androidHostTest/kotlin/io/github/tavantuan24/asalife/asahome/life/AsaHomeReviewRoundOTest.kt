@@ -145,4 +145,24 @@ class AsaHomeReviewRoundOTest {
         assertTrue(days.any { it.jsonObject["guests"]!!.let { g -> g is kotlinx.serialization.json.JsonArray && g.isNotEmpty() } }, "guests in the dump")
         System.getenv("ASAHOME_DUMP_DAYS_R15")?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path).writeText(days.toString()) }
     }
+
+    /** P3 8: three seasonal projects (June kite, September lantern, December card) with their own keepsakes. */
+    @Test
+    fun p3_8_seasonalProjects_withKeepsakes() {
+        assertEquals("kite", AsaHomeLifeRoundJ.projectFor("2027-06").id)
+        assertEquals("lantern", AsaHomeLifeRoundJ.projectFor("2027-09").id)
+        assertEquals("card", AsaHomeLifeRoundJ.projectFor("2027-12").id)
+        assertEquals("song", AsaHomeLifeRoundJ.projectFor("2027-03").id, "other months keep the rotation")
+        assertTrue(AsaHomeLifeRoundJ.projectFor("2026-12").id != "card", "earlier months keep their project")
+        val ks = AsaHomeLifeRoundJ.KEEPSAKES.map { it.id }
+        for (pj in AsaHomeLifeRoundO.SEASONAL.values) {
+            assertTrue(pj.keepsake.id in ks, "${pj.id}: its keepsake is in the catalogue")
+            assertEquals(5, pj.stages.size); assertEquals(4, pj.stageLines.size)
+            assertTrue(AsaHomeLifeRoundO.variants(pj.id) >= 4, "${pj.id}: away lines")
+            assertEquals("show", AsaHomeLifeRoundN.finish(pj.id).act, "${pj.id}: its own finish act")
+            assertTrue(pj.prop in setOf("bookshelf", "table", "sofa"), "${pj.id}: a prop the engine places")
+            val sd = AsaHomeLifeRoundO.sideFor("2027-%02d".format(AsaHomeLifeRoundO.SEASONAL.entries.first { it.value == pj }.key), pj)
+            assertNotEquals(pj.prop, sd.prop); assertNotEquals(pj.pose, sd.pose)
+        }
+    }
 }

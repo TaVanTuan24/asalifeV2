@@ -144,6 +144,8 @@ object AsaHomeLifeRoundJ {
     fun projectFor(month: String): Project {
         val y = month.substringBefore('-').toIntOrNull() ?: 0
         val m = month.substringAfter('-').toIntOrNull() ?: 1
+        // review round O P3 8: June / September / December have a seasonal project (from 2027-06)
+        AsaHomeLifeRoundO.seasonalFor(month)?.let { return it }
         val all = projectsFor(month)
         return all[(y * 12 + m - 1).mod(all.size)]
     }
@@ -275,6 +277,6 @@ object AsaHomeLifeRoundJ {
         AsaHomeLifeContent.Keepsake("frog_leaf", "Lá khoai của bạn ếch", "Frog's taro leaf", "Gặp bạn ếch ngày mưa", "Meet the frog on a rainy day"),
     )
 
-    val KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = listOf(TET_KEEPSAKE) + PROJECT_KEEPSAKES + SKILL_KEEPSAKES + RAIN_KEEPSAKES +
+    val KEEPSAKES: List<AsaHomeLifeContent.Keepsake> get() = listOf(TET_KEEPSAKE) + PROJECT_KEEPSAKES + AsaHomeLifeRoundO.SEASONAL_KEEPSAKES + SKILL_KEEPSAKES + RAIN_KEEPSAKES +
         listOf(AsaHomeLifeRoundK.TRAY_KEEPSAKE, AsaHomeLifeRoundK.STREAK_KEEPSAKE) + AsaHomeLifeRoundK.LEVEL_PAYOFFS.map { it.keepsake }
 }

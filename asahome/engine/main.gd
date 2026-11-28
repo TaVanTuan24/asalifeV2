@@ -1525,6 +1525,7 @@ func _process(delta: float) -> void:
 			room_hud.set_sheet(sheet)
 	tick_exit(delta)
 	tick_handshake(delta)
+	_sync_garden_bird()
 	if paused:
 		return
 	_tick_fps_cap(delta)
@@ -1702,3 +1703,17 @@ func speech_avoid() -> Array:
 		if g.has_area():
 			out.append(g)
 	return out
+
+## Review round O P3 9: one bird at a time: while a bird guest is in (visiting or playing), the
+## garden bird outside is hidden (it read as the same bird in two places)
+var garden_bird_hidden := false   # tests
+func _sync_garden_bird() -> void:
+	if room_visitor == null:
+		return
+	var inside := room_guests != null and str(room_guests.kind) == "bird"
+	if inside == garden_bird_hidden:
+		return
+	garden_bird_hidden = inside
+	room_visitor.visible = not inside
+	if inside and str(room_visitor.phase) not in ["idle", "out"]:
+		room_visitor.leave()

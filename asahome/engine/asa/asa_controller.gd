@@ -137,7 +137,7 @@ func tick(delta: float) -> void:
 	if emote != null:
 		var amb := "" if edit_mode else AsaEmote.ambient_for(asa.sheet_state(), wish_open and asa.mode == AsaCharacter.Mode.IDLE)
 		if asa.act_kind != "":   # review round O P1 1: the act's looping emote (singing: notes)
-			amb = {"sing": "note", "hang": "sparkle", "wrap": "heart", "bloom": "sparkle"}.get(asa.act_kind, "sparkle")
+			amb = {"sing": "note", "hang": "sparkle", "wrap": "heart", "bloom": "sparkle", "show": "sparkle"}.get(asa.act_kind, "sparkle")
 		if amb == "" and not edit_mode and asa.mode == AsaCharacter.Mode.IDLE and main != null and main.room_hud != null and main.room_hud.gift_waiting:
 			amb = "gift"   # wave 1: a clear gift icon over her head while today's box waits
 		emote.set_ambient(amb)

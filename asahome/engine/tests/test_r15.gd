@@ -17,6 +17,8 @@ func run(t) -> void:
 	await _side_on_open(t, main)
 	await _side_elsewhere(t, main)
 	await _prop_and_visit(t, main)
+	await _seasonal_finale(t, main)
+	await _one_bird(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -209,3 +211,42 @@ func _prop_and_visit(t, main) -> void:
 	t.check(pp != null and pp.visible and ctl.asa.facing == "S", "O P2 6: ...the tray is out and she faces you")
 	_tick(rj, 8.0)
 	t.check(rj.shows == sh0 + 1 and pp != null and not pp.visible, "O P2 6: ...once a day, and the tray goes after it (%d)" % (rj.shows - sh0))
+
+# ---------------------------------------------------------------- P3 8: a seasonal project's finish
+func _seasonal_finale(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	rj.finale_months = []
+	rj._finale_t = 0.0
+	var p: Dictionary = r14._done_proj("lantern", true)
+	p["prop"] = "table"
+	p["month"] = "2027-09"
+	p["finish"] = {"act": "show", "emote": "sparkle", "line": "Đèn ông sao sáng rồi!", "lineEn": "Lit!"}
+	_life_with_p(main, p)
+	await t.process_frame
+	_tick(rj, 4.0)
+	t.check(rj.finale_up() and ctl.asa.act_kind == "show" and ctl.asa.facing == "S", "O P3 8: the lantern's finish: Asa holds it up to you (act %s)" % ctl.asa.act_kind)
+	t.check(rj.project_prop != null and rj.project_prop.finished and rj.project_prop.project_id == "lantern" and rj.project_prop.visible, "O P3 8: ...the finished lantern on show")
+	rj.finale_ok()
+	_tick(rj, 9.0)
+	t.check(not rj.finale_up() and ctl.asa.act_kind == "", "O P3 8: ...and it ends on the tap")
+	ctl.asa.stop()
+
+# ---------------------------------------------------------------- P3 9: one bird at a time
+func _one_bird(t, main) -> void:
+	var g = main.room_guests
+	var v = main.room_visitor
+	if g == null or v == null:
+		t.check(false, "O P3 9: guests and the garden bird exist")
+		return
+	var k0 := str(g.kind)
+	g.kind = "bird"
+	main._sync_garden_bird()
+	t.check(not v.visible and main.garden_bird_hidden, "O P3 9: a bird guest inside hides the garden bird")
+	g.kind = ""
+	main._sync_garden_bird()
+	t.check(v.visible, "O P3 9: ...it is back once the guest left")
+	g.kind = k0

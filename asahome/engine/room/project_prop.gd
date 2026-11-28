@@ -90,6 +90,9 @@ func _draw() -> void:
 				_song_done()
 			"cranes":
 				_cranes_done()
+			"kite", "lantern", "card":
+				_seasonal(5)
+				_bow(Vector2(0, -24))
 			_:
 				_sheets(k)
 		return
@@ -102,6 +105,8 @@ func _draw() -> void:
 			_sheets(k)
 		"cranes":
 			_cranes(k)
+		"kite", "lantern", "card":
+			_seasonal(k)
 	_beads()
 
 const INK := Color(0.3, 0.2, 0.26, 0.95)
@@ -228,3 +233,69 @@ func _cranes_done() -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(0, -3), c + Vector2(4, 0), c + Vector2(0, 1.5)]), cols[i])
 		draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(0, -3), c + Vector2(4, 0)]), INK, 0.7)
 	_bow(Vector2(0, -30))
+
+# ---------------------------------------------------------------- review round O P3 8: seasonal projects
+func _seasonal(k: int) -> void:
+	match project_id:
+		"kite":
+			# sky-blue paper, then the frame, the sail, the tail with bows
+			if k <= 1:
+				draw_rect(Rect2(-8, -6, 16, 5), Color(0.55, 0.78, 0.95))
+				draw_rect(Rect2(-8, -6, 16, 5), INK, false, 0.8)
+				return
+			var top := Vector2(0, -24)
+			var pts := PackedVector2Array([top, Vector2(9, -14), Vector2(0, -2), Vector2(-9, -14)])
+			if k >= 3:
+				draw_colored_polygon(pts, Color(0.5, 0.75, 0.95))
+				draw_colored_polygon(PackedVector2Array([top, Vector2(9, -14), Vector2(0, -14)]), Color(0.98, 0.6, 0.55))
+			pts.append(top)
+			draw_polyline(pts, INK, 0.9)
+			draw_line(top, Vector2(0, -2), Color(0.6, 0.45, 0.3), 1.0)
+			draw_line(Vector2(-9, -14), Vector2(9, -14), Color(0.6, 0.45, 0.3), 1.0)
+			if k >= 4:
+				var prev := Vector2(0, -2)
+				for i in 3:
+					var c := Vector2(4 + i * 3 - (i % 2) * 4, 2 + i * 1.5)
+					draw_line(prev, c, INK, 0.7)
+					_bowlet(c)
+					prev = c
+		"lantern":
+			# ten sticks, the five-point star frame, red cellophane, gold tassels
+			if k <= 1:
+				for i in 5:
+					draw_line(Vector2(-9 + i * 4, -2), Vector2(-7 + i * 4, -12), Color(0.75, 0.6, 0.38), 1.2)
+				return
+			var c := Vector2(0, -14)
+			var pts := PackedVector2Array()
+			for i in 10:
+				pts.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 10.0) * (11.0 if i % 2 == 0 else 5.0))
+			if k >= 3:
+				draw_colored_polygon(pts, Color(0.95, 0.32, 0.3, 0.92))
+				draw_circle(c, 3.0, Color(1, 0.9, 0.55, 0.9))
+			pts.append(pts[0])
+			draw_polyline(pts, Color(0.62, 0.45, 0.25), 1.1)
+			draw_line(c + Vector2(0, 5), Vector2(0, 0), Color(0.6, 0.45, 0.3), 1.0)
+			if k >= 4:
+				for i in [0, 4]:
+					var tip: Vector2 = pts[i * 2]
+					draw_line(tip, tip + Vector2(0, 5), GOLD, 1.4)
+		"card":
+			# a folded red card, the tree on its front, colour, glitter
+			draw_colored_polygon(PackedVector2Array([Vector2(-10, -20), Vector2(0, -22), Vector2(0, 0), Vector2(-10, -2)]), Color(0.86, 0.26, 0.3))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -22), Vector2(10, -20), Vector2(10, -2), Vector2(0, 0)]), Color(0.95, 0.38, 0.4))
+			draw_polyline(PackedVector2Array([Vector2(-10, -20), Vector2(0, -22), Vector2(10, -20), Vector2(10, -2), Vector2(0, 0), Vector2(-10, -2), Vector2(-10, -20)]), INK, 0.9)
+			if k >= 2:
+				var tree := PackedVector2Array([Vector2(5, -18), Vector2(9, -6), Vector2(1, -6)])
+				draw_colored_polygon(tree, Color(0.3, 0.62, 0.38) if k >= 3 else Color(1, 0.96, 0.9))
+				tree.append(tree[0])
+				draw_polyline(tree, INK, 0.7)
+			if k >= 3:
+				for c in [Vector2(4, -10), Vector2(6.5, -8), Vector2(5, -13)]:
+					draw_circle(c, 0.9, GOLD)
+			if k >= 4:
+				for i in 7:
+					draw_circle(Vector2(-8 + (i * 5) % 17, -18 + (i * 7) % 16), 0.6, Color(1, 0.95, 0.7))
+
+func _bowlet(c: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([c, c + Vector2(-2, -1.2), c + Vector2(-2, 1.2)]), BOW)
+	draw_colored_polygon(PackedVector2Array([c, c + Vector2(2, -1.2), c + Vector2(2, 1.2)]), BOW)
