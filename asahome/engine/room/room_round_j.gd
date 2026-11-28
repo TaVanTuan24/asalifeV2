@@ -267,6 +267,7 @@ func show_lixi() -> bool:
 	if lixi_card != null and is_instance_valid(lixi_card):
 		lixi_card.queue_free()
 	lixi_card = main.room_r2._panel("LixiCard")
+	envelope_sprites = 0   # the sprites on THIS card (round P: the painted art is in, 3 per card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
 	lixi_card.add_child(box)
@@ -292,24 +293,33 @@ func show_lixi() -> bool:
 		# review round K UX 4: an envelope sprite when the art lands (else the drawn envelope)
 		var tex: Texture2D = UiBars.tex_for(ENV_DIR, "lixi_envelope_%d" % i, b.custom_minimum_size.y, 120.0, b) if not UiBars.available(ENV_DIR, "lixi_envelope_%d" % i).is_empty() else null
 		if tex != null:
+			# round P ART: the painted envelope IS the button (no flat red box, no text on it); the
+			# name stays for screen readers / long press (tooltip) and the open state swaps the sprite
 			var tr := TextureRect.new()
 			tr.name = "Sprite"
 			tr.texture = tex
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			b.add_child(tr)
+			b.set_meta("painted", "lixi_envelope_%d" % i)
+			b.tooltip_text = b.text
+			b.text = ""
 			envelope_sprites += 1
-		b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
-		b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
-		for stn in ["normal", "hover", "pressed"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.78, 0.14, 0.14) if stn != "pressed" else Color(0.66, 0.1, 0.1)
-			sb.set_corner_radius_all(int(ScreenLayout.dp(10)))
-			sb.border_color = Color(0.96, 0.78, 0.32)
-			sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2))))
-			b.add_theme_stylebox_override(stn, sb)
+			for stn in ["normal", "hover", "pressed", "disabled", "focus"]:
+				b.add_theme_stylebox_override(stn, StyleBoxEmpty.new())
+		else:
+			b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
+			b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+			for stn in ["normal", "hover", "pressed"]:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(0.78, 0.14, 0.14) if stn != "pressed" else Color(0.66, 0.1, 0.1)
+				sb.set_corner_radius_all(int(ScreenLayout.dp(10)))
+				sb.border_color = Color(0.96, 0.78, 0.32)
+				sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2))))
+				b.add_theme_stylebox_override(stn, sb)
 		b.pressed.connect(pick_lixi.bind(i))
 		row.add_child(b)
 	_place(lixi_card, "lixi")
@@ -362,6 +372,7 @@ func _close_lixi() -> void:
 		show_chapter(str(st[0]), str(st[1]))
 
 ## The picked envelope lifts and its flap opens (a gold slip rises out of it); the others fade.
+var envelopes_opened_painted := 0   # tests (round P ART)
 func _open_envelope(i: int) -> void:
 	var row := lixi_card.find_child("Envelope%d" % i, true, false) as Button
 	if row == null:
@@ -370,6 +381,16 @@ func _open_envelope(i: int) -> void:
 		(b as Button).disabled = true
 		if b != row:
 			create_tween().tween_property(b, "modulate:a", 0.35, 0.25)
+	# round P ART: the painted envelope shows its open variant (the drawn flap is the fallback)
+	var spr := row.get_node_or_null("Sprite") as TextureRect
+	var painted_open := false
+	if spr != null and not UiBars.available(ENV_DIR, "lixi_envelope_%d_open" % i).is_empty():
+		var ot: Texture2D = UiBars.tex_for(ENV_DIR, "lixi_envelope_%d_open" % i, row.custom_minimum_size.y, 120.0, row)
+		if ot != null:
+			spr.texture = ot
+			painted_open = true
+			envelopes_opened_painted += 1
+	row.set_meta("open", true)
 	var tw := create_tween()
 	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var slip := Control.new()
@@ -382,7 +403,8 @@ func _open_envelope(i: int) -> void:
 		var w := slip.size.x
 		var h := slip.size.y
 		# the open flap (a darker triangle folded up) and a gold slip rising out of the envelope
-		slip.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.08, h * 0.2), Vector2(w * 0.92, h * 0.2), Vector2(w * 0.5, h * (0.2 - 0.22 * u))]), Color(0.6, 0.08, 0.08))
+		if not painted_open:
+			slip.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.08, h * 0.2), Vector2(w * 0.92, h * 0.2), Vector2(w * 0.5, h * (0.2 - 0.22 * u))]), Color(0.6, 0.08, 0.08))
 		var sh := h * 0.42
 		var top := h * 0.2 - sh * u * 0.9
 		slip.draw_rect(Rect2(w * 0.2, top, w * 0.6, sh), Color(1.0, 0.86, 0.42))

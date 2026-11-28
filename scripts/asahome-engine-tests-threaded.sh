@@ -11,7 +11,7 @@ if [ -e "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asahome/engine/overrid
   echo "asahome/engine/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
 fi
 PROJECT=${1:?project dir}
-SUITES=${2:-r7,r8,r9,r10,r11,r12,r13,r14,r15}   # round N tech P1 1 / round O: the gate runs r7-r15 threaded
+SUITES=${2:-r7,r8,r9,r10,r11,r12,r13,r14,r15,r16}   # round N tech P1 1 / round O / P: the gate runs r7-r16 threaded
 command -v xvfb-run >/dev/null || { echo "xvfb-run not installed (apt install xvfb)"; exit 2; }
 export ASAHOME_TEXLOADER_FORCE_THREAD=1 ASAHOME_ENGINE_DISPLAY=xvfb
 exec bash "$(dirname "$0")/asahome-engine-tests.sh" "$PROJECT" --suite="$SUITES"

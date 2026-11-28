@@ -1,0 +1,1065 @@
+{
+ "group": "tet_lixi",
+ "version": "v1",
+ "status": "PREVIEW_ONLY",
+ "engine_read": "asahome-int @41ff808f: room_round_j.gd ENV_DIR res://assets/tet_lixi/ (names lixi_envelope_<i>_<k>x.png, lixi_envelope_<i>_open_<k>x.png; i = Kotlin AsaHomeLifeRoundJ.ENVELOPES index 0 mai, 1 ca_chep, 2 den_long). Closed sprite: UiBars.tex_for(ENV_DIR, \"lixi_envelope_%d\", button height = ScreenLayout.touch(120), unit 120, button) -> need = 120 canvas px * screen_per_canvas / 120; the open sprite is named in the comment only, the open state is still code-drawn (_open_envelope). Button = dp(96) x touch(120), TextureRect FULL_RECT + KEEP_ASPECT_CENTERED, over a red StyleBoxFlat with a gold border and the button label.",
+ "size_rule": "1x = 80 x 120: the height is the engine unit (tex_for unit_px 120 = button height touch(120) on every device up to cpd 2.5), width 80 (aspect 0.667) fits the dp(96) button at every cpd. 2x 160x240, 3x 240x360. Body (envelope front) width 56z px.",
+ "anchor": "bottom-centre [W/2, H] for closed and open alike; object base at row H-1-z (z px clear margin at the bottom, >= z px at the top).",
+ "selection": "engine pick_k: smallest k with k >= need - 0.01 (need = 1.0 at A/B -> 1x; C stretch 1.5 -> 2x x0.75; D cpd 2.75: touch(120) = 132 -> need 1.1 -> 2x x0.55; x1.4 -> 2x x0.7)",
+ "method": "one painting per envelope with both states side by side (src/lixi_<id>_sheet_g1.jpg), halves cut at x 576; key, BOX downscale with the envelope front (full-width rows) mapped to exactly 56z px and its bottom to row H-z; rim: e1 50% / e2 30% toward (128,36,30) deep warm red-brown (the lightest tested rim that passes; no rim fails at 3x grey p10 2.21); open = open-painting rows above the cut + the CLOSED sprite rows from the cut down (hard horizontal cut in plain red between the closed flap tip shadow and the motif). No flow / blend / warp / TELEA / blur / stamps / colour filtering.",
+ "envelopes": {
+  "mai": {
+   "index": 0,
+   "name": "Phong bao hoa mai",
+   "kotlin_id": "mai"
+  },
+  "ca_chep": {
+   "index": 1,
+   "name": "Phong bao cá chép",
+   "kotlin_id": "ca_chep"
+  },
+  "den_long": {
+   "index": 2,
+   "name": "Phong bao đèn lồng",
+   "kotlin_id": "den_long"
+  }
+ },
+ "items": {
+  "lixi_envelope_0_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_0_v1_1x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "closed",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    22,
+    56,
+    97
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_0_1x.png",
+   "md5": "d78175d05683b2b2967f583e053dd326",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.15,
+     4.78
+    ],
+    "grey_pill": [
+     5.51,
+     4.28
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.16,
+     4.78
+    ],
+    "grey_pill": [
+     5.52,
+     4.28
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.41,
+    "grey_pill": 3.95
+   },
+   "src": "src/lixi_mai_sheet_g1_closed_half.png",
+   "scale": 0.149333,
+   "fill_px": 0
+  },
+  "lixi_envelope_0_open_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_0_open_v1_1x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "open",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    3,
+    56,
+    116
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_0_open_1x.png",
+   "md5": "7f08494c53acc24ff7991a53676bb075",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.26,
+     4.91
+    ],
+    "grey_pill": [
+     5.61,
+     4.4
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.25,
+     4.98
+    ],
+    "grey_pill": [
+     5.61,
+     4.46
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.52,
+    "grey_pill": 4.05
+   },
+   "shared_with_closed": {
+    "cut_row": 56,
+    "rows_from_cut_identical": true,
+    "identical_px": 7080,
+    "differing_px": 2520,
+    "last_differing_row": 55,
+    "seam_rgb_step": 3.07,
+    "natural_row_step_at_cut_in_closed": 2.82
+   },
+   "src": "src/lixi_mai_sheet_g1_open_half.png",
+   "scale": 0.151762,
+   "fill_px": 4
+  },
+  "lixi_envelope_0_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_0_v1_2x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "closed",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    44,
+    112,
+    194
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_0_2x.png",
+   "md5": "ab4967d9846a455b083ff2ccf6eaa0c3",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.97,
+     4.6
+    ],
+    "grey_pill": [
+     5.35,
+     4.12
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.0,
+     4.6
+    ],
+    "grey_pill": [
+     5.37,
+     4.12
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.42,
+    "grey_pill": 3.97
+   },
+   "src": "src/lixi_mai_sheet_g1_closed_half.png",
+   "scale": 0.298667,
+   "fill_px": 0
+  },
+  "lixi_envelope_0_open_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_0_open_v1_2x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "open",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    6,
+    112,
+    232
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_0_open_2x.png",
+   "md5": "3dc10216e2d7b709e34c1012ebe0e57b",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.16,
+     4.68
+    ],
+    "grey_pill": [
+     5.52,
+     4.19
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.12,
+     4.7
+    ],
+    "grey_pill": [
+     5.49,
+     4.22
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.54,
+    "grey_pill": 4.07
+   },
+   "shared_with_closed": {
+    "cut_row": 113,
+    "rows_from_cut_identical": true,
+    "identical_px": 28308,
+    "differing_px": 10092,
+    "last_differing_row": 112,
+    "seam_rgb_step": 2.17,
+    "natural_row_step_at_cut_in_closed": 1.01
+   },
+   "src": "src/lixi_mai_sheet_g1_open_half.png",
+   "scale": 0.303523,
+   "fill_px": 3
+  },
+  "lixi_envelope_0_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_0_v1_3x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "closed",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    66,
+    168,
+    291
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_0_3x.png",
+   "md5": "9590d6d3742ad01fdfdb9c8be0957d9c",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.67,
+     3.87
+    ],
+    "grey_pill": [
+     5.08,
+     3.47
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.69,
+     3.87
+    ],
+    "grey_pill": [
+     5.1,
+     3.47
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.43,
+    "grey_pill": 3.97
+   },
+   "src": "src/lixi_mai_sheet_g1_closed_half.png",
+   "scale": 0.448,
+   "fill_px": 0
+  },
+  "lixi_envelope_0_open_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_0_open_v1_3x.png",
+   "envelope_index": 0,
+   "id": "mai",
+   "name": "Phong bao hoa mai",
+   "state": "open",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    9,
+    168,
+    348
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_0_open_3x.png",
+   "md5": "8347bd2fe81792ae98498083830c0651",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.8,
+     4.02
+    ],
+    "grey_pill": [
+     5.2,
+     3.6
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.77,
+     4.11
+    ],
+    "grey_pill": [
+     5.17,
+     3.69
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.54,
+    "grey_pill": 4.07
+   },
+   "shared_with_closed": {
+    "cut_row": 169,
+    "rows_from_cut_identical": true,
+    "identical_px": 63855,
+    "differing_px": 22545,
+    "last_differing_row": 168,
+    "seam_rgb_step": 2.45,
+    "natural_row_step_at_cut_in_closed": 0.84
+   },
+   "src": "src/lixi_mai_sheet_g1_open_half.png",
+   "scale": 0.455285,
+   "fill_px": 4
+  },
+  "lixi_envelope_1_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_1_v1_1x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "closed",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    22,
+    56,
+    97
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_1_1x.png",
+   "md5": "c99064b0dac1e780bf572352b8fe0b4d",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.27,
+     5.1
+    ],
+    "grey_pill": [
+     5.62,
+     4.57
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.27,
+     5.1
+    ],
+    "grey_pill": [
+     5.62,
+     4.57
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.48,
+    "grey_pill": 4.01
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_closed_half.png",
+   "scale": 0.148148,
+   "fill_px": 0
+  },
+  "lixi_envelope_1_open_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_1_open_v1_1x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "open",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    3,
+    56,
+    116
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_1_open_1x.png",
+   "md5": "218b5297158fe651dd750f476be02012",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.27,
+     5.07
+    ],
+    "grey_pill": [
+     5.62,
+     4.55
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.27,
+     5.08
+    ],
+    "grey_pill": [
+     5.62,
+     4.55
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.58,
+    "grey_pill": 4.1
+   },
+   "shared_with_closed": {
+    "cut_row": 56,
+    "rows_from_cut_identical": true,
+    "identical_px": 7091,
+    "differing_px": 2509,
+    "last_differing_row": 55,
+    "seam_rgb_step": 0.83,
+    "natural_row_step_at_cut_in_closed": 3.02
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_open_half.png",
+   "scale": 0.150538,
+   "fill_px": 1
+  },
+  "lixi_envelope_1_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_1_v1_2x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "closed",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    44,
+    112,
+    194
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_1_2x.png",
+   "md5": "c25559c63f50887d1df8e6c3dca2f2b7",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.04,
+     4.68
+    ],
+    "grey_pill": [
+     5.42,
+     4.19
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.06,
+     4.68
+    ],
+    "grey_pill": [
+     5.44,
+     4.19
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.5,
+    "grey_pill": 4.03
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_closed_half.png",
+   "scale": 0.296296,
+   "fill_px": 0
+  },
+  "lixi_envelope_1_open_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_1_open_v1_2x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "open",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    6,
+    112,
+    232
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_1_open_2x.png",
+   "md5": "153dd18302ef8f438ae30f8d826a74a6",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.12,
+     4.79
+    ],
+    "grey_pill": [
+     5.48,
+     4.3
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.1,
+     4.82
+    ],
+    "grey_pill": [
+     5.47,
+     4.32
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.62,
+    "grey_pill": 4.14
+   },
+   "shared_with_closed": {
+    "cut_row": 113,
+    "rows_from_cut_identical": true,
+    "identical_px": 28359,
+    "differing_px": 10041,
+    "last_differing_row": 112,
+    "seam_rgb_step": 0.72,
+    "natural_row_step_at_cut_in_closed": 1.1
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_open_half.png",
+   "scale": 0.301075,
+   "fill_px": 3
+  },
+  "lixi_envelope_1_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_1_v1_3x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "closed",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    66,
+    168,
+    291
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_1_3x.png",
+   "md5": "6b49609db75a10d0573668fca7884661",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.52,
+     3.52
+    ],
+    "grey_pill": [
+     4.95,
+     3.15
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.57,
+     3.54
+    ],
+    "grey_pill": [
+     5.0,
+     3.18
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.5,
+    "grey_pill": 4.03
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_closed_half.png",
+   "scale": 0.444444,
+   "fill_px": 1
+  },
+  "lixi_envelope_1_open_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_1_open_v1_3x.png",
+   "envelope_index": 1,
+   "id": "ca_chep",
+   "name": "Phong bao cá chép",
+   "state": "open",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    10,
+    168,
+    347
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_1_open_3x.png",
+   "md5": "4948eee99fd2ba4eaf1cdb610a33ef27",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     5.69,
+     4.43
+    ],
+    "grey_pill": [
+     5.1,
+     3.97
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     5.72,
+     4.45
+    ],
+    "grey_pill": [
+     5.12,
+     3.99
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.62,
+    "grey_pill": 4.14
+   },
+   "shared_with_closed": {
+    "cut_row": 169,
+    "rows_from_cut_identical": true,
+    "identical_px": 63962,
+    "differing_px": 22438,
+    "last_differing_row": 168,
+    "seam_rgb_step": 0.91,
+    "natural_row_step_at_cut_in_closed": 0.83
+   },
+   "src": "src/lixi_ca_chep_sheet_g1_open_half.png",
+   "scale": 0.451613,
+   "fill_px": 5
+  },
+  "lixi_envelope_2_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_2_v1_1x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "closed",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    22,
+    56,
+    97
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_2_1x.png",
+   "md5": "9e30502cf6532fb2ca4a721930998d75",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.32,
+     5.04
+    ],
+    "grey_pill": [
+     5.67,
+     4.52
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.39,
+     5.04
+    ],
+    "grey_pill": [
+     5.73,
+     4.52
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.43,
+    "grey_pill": 3.97
+   },
+   "src": "src/lixi_den_long_sheet_g1_closed_half.png",
+   "scale": 0.148541,
+   "fill_px": 0
+  },
+  "lixi_envelope_2_open_v1_1x": {
+   "file": "tet_lixi/lixi_envelope_2_open_v1_1x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "open",
+   "density": "1x",
+   "size": [
+    80,
+    120
+   ],
+   "anchor": [
+    40,
+    120
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    12,
+    3,
+    56,
+    116
+   ],
+   "lowest_row": 118,
+   "engine_name": "lixi_envelope_2_open_1x.png",
+   "md5": "fca32a61e8c07f1ab399da741dea037b",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.43,
+     5.34
+    ],
+    "grey_pill": [
+     5.76,
+     4.79
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.33,
+     5.36
+    ],
+    "grey_pill": [
+     5.67,
+     4.81
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.53,
+    "grey_pill": 4.06
+   },
+   "shared_with_closed": {
+    "cut_row": 57,
+    "rows_from_cut_identical": true,
+    "identical_px": 7040,
+    "differing_px": 2560,
+    "last_differing_row": 56,
+    "seam_rgb_step": 1.44,
+    "natural_row_step_at_cut_in_closed": 1.39
+   },
+   "src": "src/lixi_den_long_sheet_g1_open_half.png",
+   "scale": 0.151351,
+   "fill_px": 1
+  },
+  "lixi_envelope_2_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_2_v1_2x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "closed",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    45,
+    112,
+    193
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_2_2x.png",
+   "md5": "482a3e9939ec999da6923b522fa50145",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.0,
+     4.67
+    ],
+    "grey_pill": [
+     5.38,
+     4.19
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.02,
+     4.67
+    ],
+    "grey_pill": [
+     5.4,
+     4.19
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.45,
+    "grey_pill": 3.99
+   },
+   "src": "src/lixi_den_long_sheet_g1_closed_half.png",
+   "scale": 0.297082,
+   "fill_px": 0
+  },
+  "lixi_envelope_2_open_v1_2x": {
+   "file": "tet_lixi/lixi_envelope_2_open_v1_2x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "open",
+   "density": "2x",
+   "size": [
+    160,
+    240
+   ],
+   "anchor": [
+    80,
+    240
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    24,
+    6,
+    112,
+    232
+   ],
+   "lowest_row": 237,
+   "engine_name": "lixi_envelope_2_open_2x.png",
+   "md5": "5ac0f5a6270a673ee1cd1a1e38ca596a",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.32,
+     4.87
+    ],
+    "grey_pill": [
+     5.66,
+     4.36
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.18,
+     4.87
+    ],
+    "grey_pill": [
+     5.54,
+     4.36
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.56,
+    "grey_pill": 4.09
+   },
+   "shared_with_closed": {
+    "cut_row": 114,
+    "rows_from_cut_identical": true,
+    "identical_px": 28233,
+    "differing_px": 10167,
+    "last_differing_row": 113,
+    "seam_rgb_step": 1.34,
+    "natural_row_step_at_cut_in_closed": 0.71
+   },
+   "src": "src/lixi_den_long_sheet_g1_open_half.png",
+   "scale": 0.302703,
+   "fill_px": 6
+  },
+  "lixi_envelope_2_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_2_v1_3x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "closed",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    68,
+    168,
+    289
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_2_3x.png",
+   "md5": "d818f3854b70fb7701b19c76c344a89b",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.08,
+     4.57
+    ],
+    "grey_pill": [
+     5.45,
+     4.1
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.21,
+     4.57
+    ],
+    "grey_pill": [
+     5.56,
+     4.1
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.46,
+    "grey_pill": 4.0
+   },
+   "src": "src/lixi_den_long_sheet_g1_closed_half.png",
+   "scale": 0.445623,
+   "fill_px": 0
+  },
+  "lixi_envelope_2_open_v1_3x": {
+   "file": "tet_lixi/lixi_envelope_2_open_v1_3x.png",
+   "envelope_index": 2,
+   "id": "den_long",
+   "name": "Phong bao đèn lồng",
+   "state": "open",
+   "density": "3x",
+   "size": [
+    240,
+    360
+   ],
+   "anchor": [
+    120,
+    360
+   ],
+   "anchorMeaning": "bottom-centre of the canvas (object base at row H-1-z: z px clear margin)",
+   "object_bbox_xywh": [
+    36,
+    10,
+    168,
+    347
+   ],
+   "lowest_row": 356,
+   "engine_name": "lixi_envelope_2_open_3x.png",
+   "md5": "81e8a237b65de5b242b8f24b197fe9b2",
+   "edge_cr_4dir_median_p10": {
+    "cream_pill": [
+     6.26,
+     5.2
+    ],
+    "grey_pill": [
+     5.61,
+     4.66
+    ]
+   },
+   "edge_cr_8dir_median_p10": {
+    "cream_pill": [
+     6.0,
+     5.29
+    ],
+    "grey_pill": [
+     5.38,
+     4.74
+    ]
+   },
+   "body_cr_median": {
+    "cream_pill": 4.58,
+    "grey_pill": 4.1
+   },
+   "shared_with_closed": {
+    "cut_row": 171,
+    "rows_from_cut_identical": true,
+    "identical_px": 63608,
+    "differing_px": 22792,
+    "last_differing_row": 170,
+    "seam_rgb_step": 1.32,
+    "natural_row_step_at_cut_in_closed": 0.51
+   },
+   "src": "src/lixi_den_long_sheet_g1_open_half.png",
+   "scale": 0.454054,
+   "fill_px": 3
+  }
+ },
+ "integration": "copy lixi_envelope_<i>_v1_<k>x.png -> assets/tet_lixi/lixi_envelope_<i>_<k>x.png and lixi_envelope_<i>_open_v1_<k>x.png -> lixi_envelope_<i>_open_<k>x.png (Code Bot; not done here)."
+}
