@@ -683,7 +683,11 @@ func _leftovers(t, main) -> void:
 		ctl.asa.interact(chair)
 		if ctl.asa.has_method("_jump_to_goal"):
 			ctl.asa._jump_to_goal()
-		for i in 8:
+		# a real renderer may need the walk to finish before a forced session will start
+		for i in 400:
+			if ctl.asa.mode == AsaCharacter.Mode.POSE:
+				break
+			ctl.asa.tick(0.05)
 			await t.process_frame
 	var w0: int = rj.work_sessions
 	t.check(rj.maybe_work(true), "P leftover: a forced work session starts")
