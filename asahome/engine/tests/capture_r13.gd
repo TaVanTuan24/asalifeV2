@@ -476,6 +476,8 @@ func _twists(main, ctl, hud, rf, g) -> void:
 			var nodes: Array = [p.gauge]
 			if prop != null and is_instance_valid(prop):
 				nodes.append(prop)
+			p.t = at   # round N: back to the twist's moment (the shot's frames ran past the 0.25 s fake ring)
+			p.gauge.queue_redraw()
 			var ab: Array = await _ab(func(): p.marks = false, func(): p.marks = true, nodes, nodes + [p, g, _main.room_round_f])
 			var img: Image = ab[0]
 			var dc: Array = _diff_net(ab[0], ab[1], _px(p.get_global_rect(), img))
@@ -534,7 +536,7 @@ func _guest_spawn_shot(main, ctl, hud, g) -> void:
 			# the door leaf on the wall (the rect's upper 140 of 204 px; its lower part is the floor tile)
 			var leaf := Rect2(dr.position, Vector2(dr.size.x, dr.size.y * 140.0 / 204.0))
 			door_px += int(_diff_net(ab[0], ab[1], _px(leaf, ab[0]))[0])
-		_pix("guest_spawn_off_door", d[0] >= 300.0 * _k2(ab[0]) and door_px <= 20, "puppy pixels %d in %s, puppy pixels over the door leaf %d" % [d[0], gr, door_px])
+		_pix("guest_spawn_off_door", d[0] >= 300.0 * _k2(ab[0]) and door_px <= 20.0 * _k2(ab[0]), "puppy pixels %d in %s, puppy pixels over the door leaf %d (max %.0f: 20 at 1600 px wide)" % [d[0], gr, door_px, 20.0 * _k2(ab[0])])
 	_guest_out(g)
 	g.phase = "idle"
 	await _frames(6)

@@ -673,7 +673,12 @@ func _place_more_panel() -> void:
 		if not hit:
 			more_moved = r.position.x != more_panel.position.x
 			more_panel.position = r.position.floor()
-			break
+			return
+	# review round N (1.83 capture): every spot on its row covers the cat or Asa: the spot on screen
+	# that covers the least of them (and the HUD)
+	var p0 := more_panel.position
+	more_panel.position = place_best(p0, sz, Vector2(vx, get_viewport().get_visible_rect().size.y), keep).floor()
+	more_moved = more_panel.position != p0
 
 var more_moved := false   # tests
 

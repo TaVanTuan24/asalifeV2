@@ -1127,6 +1127,7 @@ func card_rects() -> Array:
 		cs.append(room_round_j.get("gift_card"))
 	if room_round_f != null:
 		cs.append(room_round_f.get("play"))
+		cs.append(room_round_f.get("watch_cue"))   # round N (1.83): the toast keeps off the watch pill too
 	for c in cs:
 		if c != null and is_instance_valid(c) and c is Control and (c as Control).is_visible_in_tree():
 			out.append((c as Control).get_global_rect())

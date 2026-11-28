@@ -308,14 +308,24 @@ func layout_bar(vs: Vector2, gr := Rect2()) -> Vector2:
 		if dr.has_area() and dr.end.y > vs.y * 0.6 and dr.position.x > vs.x * 0.3:
 			room_w = minf(room_w, dr.position.x - ScreenLayout.dp(BAR_INSET_DP) * 2.0)
 	var one := row_w <= room_w
+	var first := [Vector2.ZERO, INF]
 	for pass_i in 2:
 		guest_bar.vertical = not one
 		guest_bar.reset_size()
 		var sz := guest_bar.get_combined_minimum_size()
 		guest_bar.size = sz
 		var at := fixed_bar_pos(sz, vs, gr)
-		if bar_spot != "free" or not one:
+		if bar_spot != "free":
 			return at
+		if not one:
+			# review round N (1.83): both forms are free-placed: keep whichever covers less of Asa / the guest
+			if first[1] < bar_free_cost:
+				guest_bar.vertical = false
+				guest_bar.reset_size()
+				guest_bar.size = guest_bar.get_combined_minimum_size()
+				return first[0]
+			return at
+		first = [at, bar_free_cost]
 		one = false   # the long row hits Asa / the guest: try the narrower 2 rows at the left edge
 	return guest_bar.position
 
@@ -361,7 +371,42 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 				bar_spot = k
 				return c.floor()
 	bar_spot = "free"
-	return (main.room_hud.place_panel(cands["bottom_left"], sz, vs) if main.room_hud != null else cands["bottom_left"]).floor()
+	# review round N (1.83 capture): no left-edge spot is clear, so take the spot that covers the
+	# least of Asa, the guest, the props and the HUD (place_panel alone landed on Asa)
+	if main.room_hud == null:
+		return cands["bottom_left"].floor()
+	var keep: Array = []
+	for i in 6:   # HUD, Asa and the guest weigh most (the bar may graze a prop before it covers them)
+		keep.append_array(block)
+		keep.append_array(occ)   # (not the toast: it re-places itself off the bar)
+	keep.append_array(props)
+	if main.has_method("card_rects"):
+		for c in main.card_rects():
+			if not (c as Rect2).is_equal_approx(guest_bar.get_global_rect() if guest_bar != null else Rect2()):
+				keep.append(c)
+	# the HUD's own rects (its toast is left out: the toast moves off the bar)
+	if main.room_hud.tier_rect().has_area():
+		keep.append(main.room_hud.tier_rect())
+	var at: Vector2 = RoomHud.least_cover(cands["bottom_left"], sz, keep, vs, 12.0, 4.0).floor()
+	var cost_at := func(p: Vector2) -> float:   # the toast is not counted: it moves off the bar
+		var c := 0.0
+		for b in keep:
+			c += Rect2(p, sz).intersection((b as Rect2).grow(4.0)).get_area()
+		return c
+	bar_free_cost = cost_at.call(at)
+	# review round N (1.83): no flip-flop with the toast (it moved off the bar, the bar off it):
+	# a free spot is kept while it is no worse than the new one
+	if _free_last_sz == sz and _free_last.x >= 0.0:
+		var c_last: float = cost_at.call(_free_last)
+		if c_last <= bar_free_cost + 1.0:
+			at = _free_last
+			bar_free_cost = c_last
+	_free_last = at
+	_free_last_sz = sz
+	return at
+var bar_free_cost := 0.0
+var _free_last := Vector2(-1, -1)
+var _free_last_sz := Vector2.ZERO
 
 ## Review round J U3: "đã cho ăn hôm nay" (Kotlin's treats[].fedToday or a treat this stay).
 const FED_VI := "Đã cho ăn hôm nay"
@@ -1357,22 +1402,35 @@ func place_story_card() -> void:
 		obstacles.append((r as Rect2).grow(m))
 	# review round J item 5: at large text scales (1.65) the full card cannot clear Asa and the
 	# guest anywhere; it then shrinks (0.86, 0.74) before it accepts covering anyone
-	var base_sz := sz
+	# review round N (1.83 capture): shrinking broke the type rule (card glyphs below the chip's),
+	# so first try narrower cards at full type (text wraps, the card grows down), each also with
+	# the tight-gap search; scaling stays the last resort
 	var best := Vector2.ZERO
 	var best_cost := INF
 	var used_scale := 1.0
-	for s in STORY_SCALES:
-		sz = base_sz * s
+	var used_w := 1.0
+	for variant in STORY_VARIANTS:
+		var wf: float = variant[0]
+		var s: float = variant[1]
+		_story_width(wf)
+		sz = story_card.size * s
 		var r := _story_try(vs, sz, m, obstacles, asa_rects)
+		if r[1] > 0.0:
+			var lc := RoomHud.least_cover(((vs - sz) * 0.5).max(Vector2(m, m)), sz, obstacles, vs, m, 0.0)
+			var lcost := 0.0
+			for o in obstacles:
+				lcost += Rect2(lc, sz).intersection(o as Rect2).get_area()
+			if lcost < r[1]:
+				r = [lc, lcost]
 		if r[1] < best_cost - 0.5:
 			best_cost = r[1]
 			best = r[0]
 			used_scale = s
+			used_w = wf
 		if best_cost <= 0.0:
 			break
-	sz = base_sz * used_scale
-	if best_cost > 0.0:   # round H: the spot on screen that covers least (tight gaps included)
-		best = RoomHud.least_cover(((vs - sz) * 0.5).max(Vector2(m, m)), sz, obstacles, vs, m, 0.0)
+	_story_width(used_w)
+	sz = story_card.size * used_scale
 	story_card.scale = Vector2(used_scale, used_scale)
 	story_scale = used_scale
 	story_card.position = best.floor()
@@ -1382,6 +1440,18 @@ func place_story_card() -> void:
 	story_rect_now = Rect2(story_card.position, sz)
 
 const STORY_SCALES := [1.0, 0.86, 0.74]
+const STORY_VARIANTS := [[1.0, 1.0], [0.84, 1.0], [0.72, 1.0], [1.0, 0.86], [1.0, 0.74]]
+var story_width := 1.0   # tests: the width factor used
+func _story_width(wf: float) -> void:
+	story_width = wf
+	var w := ScreenLayout.w(STORY_W) * wf
+	for c in story_card.find_children("*", "Control", true, false):
+		if (c is Label or c is Button) and (c as Control).custom_minimum_size.x > 0.0:
+			(c as Control).custom_minimum_size.x = w
+			if c is Button:
+				(c as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wf < 1.0 else (c as Button).autowrap_mode
+	story_card.reset_size()
+	story_card.size = story_card.get_combined_minimum_size()
 var story_scale := 1.0
 var story_rect_now := Rect2()   # tests: the placed (scaled) card box
 
