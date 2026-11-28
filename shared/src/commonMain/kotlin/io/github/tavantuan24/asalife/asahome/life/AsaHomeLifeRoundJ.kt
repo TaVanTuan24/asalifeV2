@@ -68,7 +68,7 @@ object AsaHomeLifeRoundJ {
 
     /** The Tết chapter (told with the lì xì): 4 sentences and one choice, its echo said after. */
     const val TET_CHAPTER_TITLE = "Sáng mùng một"
-    const val TET_CHAPTER = "Sáng mùng một, Asa dậy thật sớm, mặc áo dài hồng và đứng chờ bạn bên mâm ngũ quả. Ngoài cửa sổ có tiếng pháo hoa xa xa còn sót lại từ đêm giao thừa. Asa rót hai chén trà nóng, khói bay lên thơm mùi sen. Asa hỏi nhỏ: năm nay mình cùng nhau làm điều gì đầu tiên nhé?"
+    const val TET_CHAPTER = "Sáng mùng một, Asa dậy thật sớm, thắt nơ hồng và đứng chờ bạn bên mâm ngũ quả. Ngoài cửa sổ có tiếng pháo hoa xa xa còn sót lại từ đêm giao thừa. Chậu mai vàng nở bung mấy bông, đèn lồng đỏ khẽ đung đưa trên tường. Asa hỏi nhỏ: năm nay mình cùng nhau làm điều gì đầu tiên nhé?"
     const val TET_ASK = "Điều đầu tiên của năm mới?"
     val TET_OPTIONS = listOf("Đi hái lộc", "Viết điều ước")
     val TET_ECHO = listOf(
@@ -80,7 +80,7 @@ object AsaHomeLifeRoundJ {
     val TET_LINES_BEFORE = listOf(
         "Sắp Tết rồi, Asa dọn nhà sạch bong để đón năm mới nè.",
         "Mình chuẩn bị mâm ngũ quả từng chút một nha, mỗi ngày một thứ.",
-        "Asa đang tập gói bánh chưng mini, hơi méo nhưng thơm lắm.",
+        "Asa đang chăm chậu mai nhỏ, mong Tết này nở thật nhiều bông.",
         "Năm nay Asa muốn treo thật nhiều đèn lồng đỏ.",
     )
     val TET_LINES_EVE = listOf(
@@ -90,7 +90,7 @@ object AsaHomeLifeRoundJ {
     val TET_LINES_DAYS = listOf(
         "Chúc mừng năm mới! Chúc bạn an khang, ăn ngon ngủ kỹ.",
         "Ngày Tết chỉ cần ở bên người thương là đủ vui rồi.",
-        "Asa mặc áo dài mới nè, bạn thấy xinh không?",
+        "Asa thắt nơ hồng mới nè, bạn thấy xinh không?",
         "Năm nay mình cùng nhau làm thật nhiều điều nhỏ xinh nha.",
     )
     fun tetLines(off: Int): List<String> = when {
