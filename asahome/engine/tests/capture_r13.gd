@@ -174,8 +174,9 @@ func _zoom_on(at_fn: Callable, vs: Vector2) -> void:
 	cam.companion = false
 	var pt: Vector2 = at_fn.call()
 	var e0: int = cam.close_up_eases
-	cam.close_up_in(IsoCamera.CLOSE_UP_MAX, pt)
+	cam.close_up_in(IsoCamera.CLOSE_UP_MAX, pt, true)
 	cam.target_pos = cam.clamp_pos(cam.target_pos + (pt - vs * 0.5) / cam.target_zoom, cam.target_zoom)
+	cam.keep_follow_in_view()   # review round R UX P1-b: the capture's extra aim-above pan never crops Asa
 	var z0: float = cam.zoom.x
 	var mids := 0
 	for i in 90:

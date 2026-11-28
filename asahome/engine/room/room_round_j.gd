@@ -222,7 +222,16 @@ func _keep_off_subject(delta: float) -> void:
 			continue
 		ov.release(str(pair[1]))
 		var vs: Vector2 = main.get_viewport().get_visible_rect().size
-		var to: Vector2 = ov.slot(str(pair[1]), cr.size, vs, cr.position).floor()
+		var to: Vector2
+		if main.room_round_f != null and main.room_round_f.has_method("clear_spot"):
+			# review round R: the same picker as _place (the card's spot is one thing, not two systems)
+			var bottom := vs.y - ScreenLayout.dp(16)
+			if main.room_hud != null and main.room_hud.dock != null and main.room_hud.dock.is_visible_in_tree():
+				bottom = minf(bottom, main.room_hud.dock.get_global_rect().position.y - ScreenLayout.dp(12))
+			var w2 := Vector2(floor((vs.x - cr.size.x) * 0.5), floor(maxf(ScreenLayout.dp(16), bottom - cr.size.y)))
+			to = _lixi_pick(cr.size, vs, w2, true)
+		else:
+			to = ov.slot(str(pair[1]), cr.size, vs, cr.position).floor()
 		if to.is_equal_approx(cr.position):
 			continue
 		subject_moves += 1
@@ -377,19 +386,28 @@ func _place(card: PanelContainer, id: String) -> void:
 			bottom = minf(bottom, main.room_hud.dock.get_global_rect().position.y - ScreenLayout.dp(12))
 		want = Vector2(floor((vs.x - sz.x) * 0.5), floor(maxf(ScreenLayout.dp(16), bottom - sz.y)))
 		# review round P UX P1 3: the name dialog's keep-off-Asa finder (it covered Asa in r15), over
-		# a fixed list (bottom centre, bottom left / right of centre, upper centre) and the spot it
-		# had last time first, so it stays put across the Tết shots while that is still clear
+		# a fixed list and the spot it had last time first, so it stays put across the Tết shots while
+		# that is still clear. Round R: ONE picker (also used when the subject slides under the card),
+		# bottom-left first, and the spot is remembered per view (a bubble passing over it never moves it).
 		if main.room_round_f != null and main.room_round_f.has_method("clear_spot"):
-			var top: float = ScreenLayout.dp(16) + (main.room_hud.status_rect().end.y if main.room_hud != null and main.room_hud.has_method("status_rect") else 0.0)
-			var cands := [want, Vector2(vs.x * 0.25 - sz.x * 0.5, want.y), Vector2(vs.x * 0.75 - sz.x * 0.5, want.y),
-				Vector2(want.x, top), Vector2(vs.x * 0.25 - sz.x * 0.5, top), Vector2(vs.x * 0.75 - sz.x * 0.5, top)]
-			var subj: Array = main.overlay.subject_rects() if main.get("overlay") != null else []
-			var prefer: Vector2 = _lixi_last[1] if _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs) else Vector2.INF
-			var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer)
-			_lixi_last = [vs, at]
-			card.position = at
+			card.position = _lixi_pick(sz, vs, want)
 			return
 	card.position = (main.overlay.slot(id, sz, vs, want) if main.get("overlay") != null else want).floor()
+
+## The lì xì / chapter card's spot: the remembered one while it stays clear of Asa / the subject / the HUD /
+## the guest, else the first clear one of bottom-left, bottom-centre, bottom-right, then the top row (the same
+## list every time, so the spot is the same in the Tết shots and at night). Returns the top-left.
+func _lixi_pick(sz: Vector2, vs: Vector2, want: Vector2, forget := false) -> Vector2:
+	var top: float = ScreenLayout.dp(16) + (main.room_hud.status_rect().end.y if main.room_hud != null and main.room_hud.has_method("status_rect") else 0.0)
+	var cands := [Vector2(vs.x * 0.25 - sz.x * 0.5, want.y), want, Vector2(vs.x * 0.75 - sz.x * 0.5, want.y),
+		Vector2(vs.x * 0.25 - sz.x * 0.5, top), Vector2(want.x, top), Vector2(vs.x * 0.75 - sz.x * 0.5, top)]
+	var subj: Array = main.overlay.subject_rects() if main.get("overlay") != null else []
+	var prefer: Vector2 = Vector2.INF
+	if not forget and _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs):
+		prefer = _lixi_last[1]
+	var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer)
+	_lixi_last = [vs, at]
+	return at
 
 func pick_lixi(i: int) -> void:
 	if _lixi_local >= 0:

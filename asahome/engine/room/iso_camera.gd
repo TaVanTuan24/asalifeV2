@@ -62,13 +62,38 @@ var close_ups_open := 0
 var close_up_eases := 0      # tests
 
 ## Opens a close-up: [factor] x the view it started from (capped), centred toward [at].
-func close_up_in(factor: float, at := Vector2(-1, -1)) -> void:
+func close_up_in(factor: float, at := Vector2(-1, -1), keep_asa := false) -> void:
 	if close_ups_open == 0:
 		close_up_base = target_zoom
 	close_ups_open += 1
 	var z := close_up_base * minf(factor, CLOSE_UP_MAX)
 	set_zoom_target(z, at)
+	if keep_asa:
+		keep_follow_in_view()
 	_close_ease()
+
+## Review round R UX P1-b: a close-up on something else (the tree, the tray; [keep_asa]) never crops Asa: her whole body
+## (feet to hair top, the follow node stands on its feet) stays inside the view with a margin when the
+## pan can reach it. Applied to target_pos (the ease then carries the camera there).
+const KEEP_MARGIN_FRAC := 0.05
+func keep_follow_in_view() -> void:
+	if follow == null or not is_instance_valid(follow) or not follow.is_visible_in_tree():
+		return
+	var vs := view_size()
+	var half := vs * 0.5 / target_zoom
+	var feet: Vector2 = follow.global_position
+	var m := vs * KEEP_MARGIN_FRAC / target_zoom
+	var p := target_pos
+	# feet + a few px under the sole, hair top = ASA_BODY_PX above; half a body width either side
+	var lo_y := feet.y + 8.0 + m.y - half.y
+	var hi_y := feet.y - ASA_BODY_PX - m.y + half.y
+	if lo_y <= hi_y:
+		p.y = clampf(p.y, lo_y, hi_y)
+	var lo_x := feet.x + 40.0 + m.x - half.x
+	var hi_x := feet.x - 40.0 - m.x + half.x
+	if lo_x <= hi_x:
+		p.x = clampf(p.x, lo_x, hi_x)
+	target_pos = clamp_pos(p, target_zoom)
 
 ## Closes one close-up; the last one eases back to the view it started from.
 func close_up_out() -> void:

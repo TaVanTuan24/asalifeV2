@@ -232,7 +232,11 @@ func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.
 	var vs := _view()
 	var m := ScreenLayout.dp(12)
 	var ctl = _ctl()
+	# review round R UX: the preferred (remembered) spot only has to stay clear of what stays put (Asa, the
+	# subject, the HUD, the guest). Her moving bubble and emote badge are "soft": they decide a fresh pick
+	# but never make the card hop away from its spot (that was the 3-4 px / spot-to-spot jitter).
 	var block: Array = extra.duplicate()
+	var soft: Array = []
 	var fr: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
 	if not fr.is_empty():
 		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
@@ -246,16 +250,22 @@ func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.
 	if ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
 		var bdg: Rect2 = ctl.emote.badge_rect()
 		if bdg.has_area():
-			block.append(bdg.grow(ScreenLayout.dp(4)))
+			soft.append(bdg.grow(ScreenLayout.dp(4)))
 	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
-		block.append(ctl.speech.bubble_rect())
+		soft.append(ctl.speech.bubble_rect())
 	var fit := func(c: Vector2) -> Vector2:
 		return Vector2(clampf(c.x, m, maxf(m, vs.x - sz.x - m)), clampf(c.y, m, maxf(m, vs.y - sz.y - m))).floor()
-	var clear := func(q: Vector2, tight: float) -> bool:
-		for r in block:
+	var clear_in := func(q: Vector2, tight: float, list: Array) -> bool:
+		for r in list:
 			if (r as Rect2).has_area() and Rect2(q, sz).intersects((r as Rect2).grow(-tight)):
 				return false
 		return true
+	var clear := func(q: Vector2, tight: float) -> bool:
+		return clear_in.call(q, tight, block) and clear_in.call(q, tight, soft)
+	if prefer != Vector2.INF:
+		var qp: Vector2 = fit.call(prefer)
+		if clear_in.call(qp, 0.0, block):
+			return qp
 	var order: Array = []
 	if prefer != Vector2.INF:
 		order.append(prefer)

@@ -12,7 +12,7 @@ fi
 # review round N: a leftover override.cfg (the movie capture's 2400x1080 viewport) changes every
 # layout test and would ship in the PCK: refuse to run with one
 PROJECT=${1:?project dir}
-SUITES=${2:-r7,r8,r9,r10,r11,r12,r13,r14,r15,r16}   # round N tech P1 1 / round O / P: the gate runs r7-r16 threaded
+SUITES=${2:-r7,r8,r9,r10,r11,r12,r13,r14,r15,r16,r17}   # round N tech P1 1 / round O / P / R: the gate runs r7-r17 threaded
 command -v xvfb-run >/dev/null || { echo "xvfb-run not installed (apt install xvfb)"; exit 2; }
 export ASAHOME_TEXLOADER_FORCE_THREAD=1 ASAHOME_ENGINE_DISPLAY=xvfb
 exec bash "$(dirname "$0")/asahome-engine-tests.sh" "$PROJECT" --suite="$SUITES"
