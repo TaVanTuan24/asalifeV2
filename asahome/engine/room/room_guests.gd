@@ -427,7 +427,10 @@ func inside_tile(k: String) -> Vector2i:
 				else:
 					# on top of the seat / bed: its own tile (blocked for walking, fine for a cat)
 					var t2: Vector2i = r.position + r.size / 2
-					if t2 != asa_t:
+					var by_door := false   # review round N: not on a seat beside the door (its box covered the door)
+					for d in doors:
+						by_door = by_door or (absi(t2.x - d.x) <= 1 and absi(t2.y - d.y) <= 1)
+					if t2 != asa_t and not by_door:
 						nap_on = o[0]
 						nap_lift = 22.0 if o[0] == "seat" else 18.0
 						return t2
@@ -508,6 +511,7 @@ func _apply_depth() -> void:
 ## blocking load); the cause of the flat tan puppy was a budget deferral (another species resident)
 ## drawing the code placeholder for the whole visit.
 const HOLD_MAX_S := 1.5
+var draw_off := false   # captures (on / off pixel diffs of the body only)
 var holding_sheet := false
 var _hold_t := 0.0
 var holds := 0           # tests
@@ -868,6 +872,8 @@ func _draw() -> void:
 	if holding_sheet and phase == "in":
 		last_draw = "held"
 		return
+	if draw_off:
+		return   # captures: the body alone off (the bar / markers that follow the visit stay)
 	# review round J U1: the in-room play moves the guest (chase / paw / hops) without moving its stay spot
 	var home := pos
 	if playing and play_prop != null and is_instance_valid(play_prop):

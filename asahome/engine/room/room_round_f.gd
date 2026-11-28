@@ -337,6 +337,7 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	# round K wrap-up: the prop Asa uses (sofa, bed, desk) too, but only as a preference: when it
 	# blocks every left-edge spot the bar stays at the edge rather than float into the room
 	var props: Array = fr.slice(1)
+	props.append_array(door_avoid_rects())   # review round N UX P1 4: the bar prefers to keep off the door too
 	if gr.has_area() and main.room_guests != null:
 		var gx: float = main.room_guests.head_point().x
 		block.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))

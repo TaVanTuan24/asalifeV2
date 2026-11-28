@@ -639,14 +639,30 @@ func _seat_near(pid: String) -> String:
 var chip_moves := 0   # tests
 func _chip_off_bubble() -> void:
 	var ctl = _ctl()
-	if ctl == null or ctl.speech == null or not ctl.speech.is_showing() or main.room_hud == null:
+	if ctl == null or main.room_hud == null:
 		return
-	var br: Rect2 = ctl.speech.bubble_rect().grow(ScreenLayout.dp(6))
 	var cr := Rect2(project_chip.position, project_chip.size)
-	if br.has_area() and cr.intersects(br):
-		var vs: Vector2 = main.get_viewport().get_visible_rect().size
-		project_chip.position = main.room_hud.place_best(cr.position, cr.size, vs, [br]).floor()
-		chip_moves += 1
+	var keep := world_keep_out(ctl)
+	for b in keep:
+		if (b as Rect2).has_area() and cr.intersects(b as Rect2):
+			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			project_chip.position = main.room_hud.place_best(cr.position, cr.size, vs, keep).floor()
+			chip_moves += 1
+			return
+
+## Review round N UX: what a round-J card keeps off in the world: Asa's bubble, Asa and the prop
+## she uses (main.focus_rects), the guest's body.
+func world_keep_out(ctl) -> Array:
+	var out: Array = []
+	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
+		out.append(ctl.speech.bubble_rect().grow(ScreenLayout.dp(6)))
+	if main.has_method("focus_rects"):
+		out.append_array(main.focus_rects())
+	if main.room_guests != null and main.room_guests.has_method("body_rect"):
+		var gb: Rect2 = main.room_guests.body_rect()
+		if gb.has_area():
+			out.append(gb)
+	return out
 
 const FORCED_RETRY_S := 5.0
 const FORCED_WITH_GUEST_S := 20.0
@@ -966,7 +982,27 @@ func _show_gift() -> void:
 	gift_card.reset_size()
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	gift_card.position = Vector2(floor((vs.x - gift_card.size.x) * 0.5), floor(vs.y * 0.62 - gift_card.size.y * 0.5))
+	_gift_off_world()
 	gift_card.visible = true
+
+## Review round N UX: the keepsake card keeps off Asa, the prop, the guest and the bubble (checked
+## every frame while it shows: the bubble lands a frame later).
+func _gift_off_world() -> void:
+	if gift_card == null or not is_instance_valid(gift_card) or main.room_hud == null:
+		return
+	var keep := world_keep_out(_ctl())
+	var gr := Rect2(gift_card.position, gift_card.size)
+	if project_chip != null and is_instance_valid(project_chip) and project_chip.visible:
+		keep.append(project_chip.get_global_rect())
+	if main.has_method("card_rects"):   # and off the play card (the 1.65 capture: guest_play x gift)
+		for c in main.card_rects():
+			if not (c as Rect2).is_equal_approx(gift_card.get_global_rect()):
+				keep.append(c)
+	for b in keep:
+		if (b as Rect2).has_area() and gr.intersects(b as Rect2):
+			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			gift_card.position = main.room_hud.place_best(gr.position, gr.size, vs, keep).floor()
+			return
 
 func gift_up() -> bool:
 	return gift_card != null and is_instance_valid(gift_card) and gift_card.visible
@@ -977,6 +1013,8 @@ func _tick_finale(delta: float) -> void:
 	_finale_t = maxf(0.0, _finale_t - delta)
 	if gift_card != null and is_instance_valid(gift_card):
 		gift_card.visible = _finale_t > 0.0 and not dialog_open()
+		if gift_card.visible:
+			_gift_off_world()
 
 ## A side-project session in a work hour after the finish (the status line, no points).
 func _side_work(side: Dictionary, force: bool) -> bool:

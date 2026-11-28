@@ -1109,6 +1109,27 @@ func badge_avoid() -> Array:
 		out.append(room_hud.tip_panel.get_global_rect())
 	if care_menu != null and care_menu.is_open():
 		out.append(care_menu.panel.get_global_rect())
+	# review round N UX: the guest's body, the play card and the project / keepsake cards too
+	out.append_array(card_rects())
+	if room_guests != null and room_guests.has_method("body_rect"):
+		var gb: Rect2 = room_guests.body_rect()
+		if gb.has_area():
+			out.append(gb)
+	return out
+
+## Review round N UX: the round-J / F cards on screen (project, keepsake, play), for the toast and
+## the badge to keep off.
+func card_rects() -> Array:
+	var out: Array = []
+	var cs: Array = []
+	if room_round_j != null:
+		cs.append(room_round_j.get("project_chip"))
+		cs.append(room_round_j.get("gift_card"))
+	if room_round_f != null:
+		cs.append(room_round_f.get("play"))
+	for c in cs:
+		if c != null and is_instance_valid(c) and c is Control and (c as Control).is_visible_in_tree():
+			out.append((c as Control).get_global_rect())
 	return out
 
 func world_rects() -> Array:

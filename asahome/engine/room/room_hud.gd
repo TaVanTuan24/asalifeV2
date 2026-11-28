@@ -1327,6 +1327,9 @@ func _place_toast() -> void:
 		occ.append(tier_rect())
 	if tip_panel != null and tip_panel.visible:
 		occ.append(tip_panel.get_global_rect())
+	var m = get_parent()
+	if m != null and m.has_method("card_rects"):
+		occ.append_array(m.card_rects())   # review round N UX: the project / keepsake / play cards
 	toast_label.position = place_clear(Vector2(floor((l.view.x - sz.x) * 0.5), ty), sz, occ, l.view, 8.0, 8.0).floor()
 	toast_label.size = sz
 
@@ -1356,6 +1359,9 @@ func _keep_toast_clear() -> void:
 	var occ: Array = occupied_rects(true)
 	if tier_rect().has_area():
 		occ.append(tier_rect())
+	var m = get_parent()
+	if m != null and m.has_method("card_rects"):
+		occ.append_array(m.card_rects())
 	for o in occ:
 		var orr := o as Rect2
 		if orr.has_area() and not orr.is_equal_approx(tr) and orr.intersects(tr):
