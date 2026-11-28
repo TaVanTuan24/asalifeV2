@@ -310,6 +310,12 @@ func _place(card: PanelContainer, id: String) -> void:
 	card.size = sz
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var want := ((vs - sz) * 0.5).floor()
+	if card == lixi_card:
+		# review round O UX P2: the lì xì card sits low (above the dock), off the bed and the tray
+		var bottom := vs.y - ScreenLayout.dp(16)
+		if main.room_hud != null and main.room_hud.dock != null and main.room_hud.dock.is_visible_in_tree():
+			bottom = minf(bottom, main.room_hud.dock.get_global_rect().position.y - ScreenLayout.dp(12))
+		want = Vector2(floor((vs.x - sz.x) * 0.5), floor(maxf(ScreenLayout.dp(16), bottom - sz.y)))
 	card.position = (main.overlay.slot(id, sz, vs, want) if main.get("overlay") != null else want).floor()
 
 func pick_lixi(i: int) -> void:
@@ -675,6 +681,15 @@ func show_project_chip(secs := 4.0) -> bool:
 		var cr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
 		y = cr.end.y + ScreenLayout.dp(6)
 	var at := Vector2(floor((vs.x - project_chip.size.x) * 0.5), floor(y))
+	# review round O UX P2: docked in the HUD strip, beside the tasks chip (same top edge), when it fits
+	if main.room_hud != null and main.room_hud.tasks_chip != null and main.room_hud.tasks_chip.is_visible_in_tree():
+		var tr: Rect2 = main.room_hud.tasks_chip.get_global_rect()
+		var dx := tr.end.x + ScreenLayout.dp(8)
+		if dx + project_chip.size.x <= vs.x - ScreenLayout.dp(16):
+			at = Vector2(floor(dx), floor(tr.position.y))
+			chip_docked = true
+		else:
+			chip_docked = false
 	# review round M wrap-up: the chip comes with Asa's away line; it never covers her bubble (the
 	# r13 evening open showed it over the line's first row)
 	project_chip.position = at.floor()
@@ -683,6 +698,7 @@ func show_project_chip(secs := 4.0) -> bool:
 	project_chip.visible = true
 	return true
 
+var chip_docked := false   # tests / captures: the project card sits in the HUD strip
 var kept_pose := 0   # tests: sessions that started on the seat Asa already used
 func _posed_on(ctl, pid: String) -> bool:
 	var a = ctl.asa if ctl != null else null

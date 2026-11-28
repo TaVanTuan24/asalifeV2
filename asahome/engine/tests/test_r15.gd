@@ -19,6 +19,7 @@ func run(t) -> void:
 	await _prop_and_visit(t, main)
 	await _seasonal_finale(t, main)
 	await _one_bird(t, main)
+	await _cards_fade(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -250,3 +251,22 @@ func _one_bird(t, main) -> void:
 	main._sync_garden_bird()
 	t.check(v.visible, "O P3 9: ...it is back once the guest left")
 	g.kind = k0
+
+# ---------------------------------------------------------------- UX P2: cards fade in over >= 6 frames
+func _cards_fade(t, main) -> void:
+	t.check(UiFade.FADE_S * 30.0 >= 6.0, "O UX P2: the card fade lasts >= 6 frames at 30 fps (%.1f)" % (UiFade.FADE_S * 30.0))
+	var c0: int = UiFade.count
+	var comp = main.room_companion
+	comp.open_card("album")
+	await t.process_frame
+	var a1: float = comp.card.modulate.a
+	await t.create_timer(0.5).timeout
+	var a2: float = comp.card.modulate.a
+	comp.close()
+	t.check(UiFade.count > c0 and a1 < 0.9 and a2 > 0.99, "O UX P2: the album fades in (alpha %.2f after a frame, %.2f later)" % [a1, a2])
+	main.room_shop.open()
+	await t.process_frame
+	var s1: float = main.room_shop.root.modulate.a
+	main.room_shop.close()
+	t.check(s1 < 0.9, "O UX P2: the shop fades in (alpha %.2f after a frame)" % s1)
+	main.room_shop.root.modulate.a = 1.0

@@ -927,6 +927,7 @@ func play_with_guest() -> bool:
 		# round L game P3 12: no pet here any more: the guest reacts once Kotlin accepts the play
 	play.finished.connect(_on_play_done)
 	add_child(play)
+	UiFade.fade_in(play, "play_" + str(g.kind))   # review round O UX P2: >= 6 frames in
 	# review round J U1: the play runs IN the room next to the guest (no close-up): a world prop
 	# (ball / ribbon / hops) and the small painted gauge beside the guest. It waits for the guest's
 	# strip to load, the guest wakes (the napping cat too) and Asa turns toward it.

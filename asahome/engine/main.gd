@@ -566,6 +566,7 @@ func handle_message(env: Dictionary) -> void:
 				home_life.apply(p["life"])
 			reduced_motion = bool(p.get("reducedMotion", false))
 			camera.reduced_motion = reduced_motion
+			UiFade.reduced_motion = reduced_motion
 			if room_hud != null:
 				room_hud.reduced_motion = reduced_motion
 			if room_decor_f != null:

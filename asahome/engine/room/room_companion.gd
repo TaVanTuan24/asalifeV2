@@ -497,8 +497,12 @@ func open_card(which: String) -> void:
 	hide_mood_strip()
 	mode = which
 	diary_page = 0
+	var was_up := card.visible
 	card.visible = true
 	dimmer.visible = true
+	if not was_up:
+		UiFade.fade_in(card, "book_" + which)   # review round O UX P2: >= 6 frames in
+		UiFade.fade_in(dimmer, "dimmer")
 	if main != null and main.room_hud != null:
 		main.room_hud.set_modal(true)   # round E UX: the top chips step aside for the book
 	if main != null and main.has_method("hide_asa_speech"):
@@ -515,6 +519,8 @@ func close() -> void:
 	hide_keepsake()
 	release_images()
 	if card != null:
+		if card.visible:
+			UiFade.note("book_close")
 		card.visible = false
 		dimmer.visible = false
 	if main != null and main.room_hud != null:

@@ -313,6 +313,7 @@ func open() -> void:
 	_open = true
 	visible = true
 	_rebuild()
+	UiFade.fade_in(root, "shop")   # review round O UX P2: >= 6 frames in
 	opened.emit()
 
 func open_inventory() -> void:
@@ -321,6 +322,7 @@ func open_inventory() -> void:
 	_open = true
 	visible = true
 	_rebuild()
+	UiFade.fade_in(root, "inventory")
 	opened.emit()
 
 func toggle_inventory() -> void:
@@ -334,6 +336,7 @@ func close() -> void:
 		return
 	_open = false
 	visible = false
+	UiFade.note("shop_close")
 	toast_label.visible = false
 	_toast_t = 0.0
 	closed.emit()
