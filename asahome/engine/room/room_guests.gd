@@ -701,6 +701,9 @@ func step(delta: float) -> void:
 				_t = 0.0
 				settle_t = 0.0 if not reduced_motion else -1.0   # round F juice: squash + settle
 				settles += 1
+				# review round R tech 2: the landing (walk sprite -> nap / stay pose, the bar and the clue
+				# start the same frame) is a real scene change, ~3 s after guest_arrive_*. Mark it here.
+				UiFade.mark("guest_settle")
 				var first := mark_seen(kind)
 				stay_serial += 1
 				stay_id = "%s-%d-%d" % [kind, int(Time.get_unix_time_from_system()), stay_serial]

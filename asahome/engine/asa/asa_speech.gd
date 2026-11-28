@@ -83,6 +83,13 @@ func say(text: String, follow: Node2D = null) -> void:
 	panel.visible = true
 	_t = HOLD
 	_place()
+	# review round R tech 2: the bubble faded in (it popped in the same frame the guest landed and the
+	# bar appeared: m_full2 frame 1932, the one leftover snap). UiFade logs PANEL speech at this frame.
+	UiFade.fade_in(panel, "speech")
+	if tail != null and tail.visible and not UiFade.reduced_motion:
+		tail.modulate.a = 0.0
+		var tw: Tween = tail.create_tween()
+		tw.tween_property(tail, "modulate:a", 1.0, UiFade.FADE_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 var said := ""   # the line as spoken (label.text may carry the balanced breaks)
 

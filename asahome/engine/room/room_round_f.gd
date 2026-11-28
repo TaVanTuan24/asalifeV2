@@ -380,6 +380,8 @@ func _tick_guest_bar() -> void:
 	if not guest_bar.visible:
 		guest_bar.visible = true
 		if not bool(main.get("reduced_motion") if main != null else false):
+			# review round R tech 2: mark the start of the fade (bar_settle still logs when it ends)
+			UiFade.note("guest_bar")
 			guest_bar.modulate.a = 0.0
 			var tw: Tween = guest_bar.create_tween()
 			tw.tween_property(guest_bar, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
