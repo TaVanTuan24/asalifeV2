@@ -56,8 +56,8 @@ object AsaHomeLifeRoundN {
             "Asa nhớ bạn chọn để chiếc khăn trơn." to "Asa remembers you wanted the scarf plain."),
         "cake" to listOf("Asa nhớ bạn chọn phủ kem cho chiếc bánh." to "Asa remembers you picked cream for the cake.",
             "Asa nhớ bạn chọn rắc đường lên chiếc bánh." to "Asa remembers you picked sugar for the cake."),
-        "stars" to listOf("Asa nhớ chòm sao hình thỏ bạn đặt tên." to "Asa remembers the rabbit constellation you named.",
-            "Asa nhớ chòm sao hình ấm trà bạn đặt tên." to "Asa remembers the teapot constellation you named."),
+        "stars" to listOf("Asa nhớ chòm sao hình chú thỏ bạn chọn." to "Asa remembers the rabbit-shaped constellation you picked.",
+            "Asa nhớ chòm sao hình ấm trà bạn chọn." to "Asa remembers the teapot-shaped constellation you picked."),
     )
     /** The memory of [storyId]'s pick [option] (null = no line: never a generic one). */
     fun crossMemory(storyId: String, option: Int, english: Boolean = false): String? =
