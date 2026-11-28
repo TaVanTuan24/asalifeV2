@@ -902,6 +902,7 @@ var finale_photo := ""           # tests: the album photo path of the last final
 var gift_card: PanelContainer = null
 var _side_now := false
 var side_sessions := 0           # tests
+var side_spot := ""              # tests: the placement the side project used
 
 func dialog_open() -> bool:
 	var rf = main.room_round_f if main != null else null
@@ -1084,13 +1085,21 @@ func _side_work(side: Dictionary, force: bool) -> bool:
 	side_sessions += 1
 	_side_now = true
 	var pid: String = main.room_round_f._placement_for(str(side.get("prop", ""))) if main.room_round_f != null else ""
-	var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
-	_work_pid = target
-	_work_status_t = WORK_LINE_MAX_S if target != "" else WORK_LINE_POSE_S
-	if target != "" and not _posed_on(ctl, target):
-		ctl.handle_command({"command": "INTERACT", "placementId": target})
-	elif target == "":
-		ctl.asa.play_oneshot("react")
+	if str(side.get("pose", "")) == "water":
+		# review round O P2 5: a watering side project (herbs by the plant): her own spot and pose
+		_work_pid = ""
+		_work_status_t = WORK_LINE_POSE_S
+		if pid == "" or not ctl.go_water(pid, false, false):
+			ctl.asa.play_oneshot("react")
+	else:
+		var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
+		_work_pid = target
+		_work_status_t = WORK_LINE_MAX_S if target != "" else WORK_LINE_POSE_S
+		if target != "" and not _posed_on(ctl, target):
+			ctl.handle_command({"command": "INTERACT", "placementId": target})
+		elif target == "":
+			ctl.asa.play_oneshot("react")
+	side_spot = pid
 	if ctl.emote != null:
 		ctl.emote.pop(str(side.get("emote", "sparkle")))
 	_say(str(side.get("lineEn" if english else "line", "")))

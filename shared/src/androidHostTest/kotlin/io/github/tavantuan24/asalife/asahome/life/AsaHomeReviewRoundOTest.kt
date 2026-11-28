@@ -60,4 +60,41 @@ class AsaHomeReviewRoundOTest {
         assertEquals(34, liveDays, "every 19:05 open has a live slot")
         assertTrue(sideLive >= 3, "after the finish, the evening slot plays the side project live ($sideLive days)")
     }
+
+    /** P2 3: at least 4 away lines per project, picked by stage and date, each naming what changed. */
+    @Test
+    fun p2_3_awayLines_varyByStageAndDate_andNameTheChange() {
+        val projects = AsaHomeLifeRoundJ.PROJECTS + AsaHomeLifeRoundK.CRANES
+        for (pj in projects) {
+            assertTrue(AsaHomeLifeRoundO.variants(pj.id) >= 4, "${pj.id}: 4+ frames")
+            val seen = mutableSetOf<String>()
+            for (st in 1..4) for (dd in 0 until 8) {
+                val line = AsaHomeLifeRoundO.awayLine(pj.id, 2, st, LocalDate(2027, 3, 1).plus(DatePeriod(days = dd)))!!
+                seen += line
+                assertTrue(line.contains("2"), "the count is in it: $line")
+            }
+            assertTrue(seen.size >= 12, "${pj.id}: lines vary by stage and date (${seen.size})")
+            val a = AsaHomeLifeRoundO.awayLine(pj.id, 1, 2, LocalDate(2027, 3, 1))!!
+            val b = AsaHomeLifeRoundO.awayLine(pj.id, 1, 3, LocalDate(2027, 3, 1))!!
+            assertNotEquals(a, b, "${pj.id}: another stage names another change")
+            assertTrue(!AsaHomeLifeRoundO.awayLine(pj.id, 1, 2, LocalDate(2027, 3, 1), en = true)!!.contains(" 1 "), "${pj.id}: English singular")
+        }
+    }
+
+    /** P2 5: the side project uses another prop and pose than the month's project. */
+    @Test
+    fun p2_5_sideProject_isAtAnotherPropAndPose() {
+        for (pj in AsaHomeLifeRoundJ.PROJECTS + AsaHomeLifeRoundK.CRANES) for (m in 1..12) {
+            val sd = AsaHomeLifeRoundO.sideFor("2027-%02d".format(m), pj)
+            assertNotEquals(pj.prop, sd.prop, "${pj.id} ${m}: side ${sd.id} at another prop")
+            assertNotEquals(pj.pose, sd.pose, "${pj.id} ${m}: side ${sd.id} in another pose")
+        }
+    }
+
+    /** P3 10: the stars memory says which constellation the player picked. */
+    @Test
+    fun p3_10_starsMemory_namesThePick() {
+        assertEquals("Asa nhớ chòm sao hình chú thỏ bạn chọn.", AsaHomeLifeRoundN.crossMemory("stars", 0))
+        assertEquals("Asa nhớ chòm sao hình ấm trà bạn chọn.", AsaHomeLifeRoundN.crossMemory("stars", 1))
+    }
 }

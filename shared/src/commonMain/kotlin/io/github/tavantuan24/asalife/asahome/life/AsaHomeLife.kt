@@ -2011,7 +2011,7 @@ class AsaHomeLife(
                         put("finalePending", !s.projectFinale.containsKey(mo))
                         val f = AsaHomeLifeRoundN.finish(pj.id)
                         put("finish", buildJsonObject { put("act", f.act); put("emote", f.emote); put("line", f.line); put("lineEn", f.lineEn) })
-                        if (mo == month(date)) AsaHomeLifeRoundN.sideFor(mo).let { sp ->
+                        if (mo == month(date)) AsaHomeLifeRoundO.sideFor(mo, pj).let { sp ->
                             put("side", buildJsonObject {
                                 put("id", sp.id); put("prop", sp.prop); put("pose", sp.pose); put("emote", sp.emote)
                                 put("status", sp.status); put("statusEn", sp.statusEn); put("line", sp.line); put("lineEn", sp.lineEn)
@@ -2034,7 +2034,11 @@ class AsaHomeLife(
                     // review round O P1 2: after the finish the slot plays the side project live
                     if (nowH in AsaHomeLifeRoundJ.WORK_HOURS && (s.projectDone.containsKey(mo) || nowH !in worked)) put("liveSlot", nowH)
                     put("carried", mo != month(date))
-                    if (away > 0) { put("awayLine", AsaHomeLifeRoundL.awayLine(pj.id, away)); put("awayLineEn", AsaHomeLifeRoundL.awayLineEn(pj.id, away)) }
+                    // review round O P2 3: the away line names what changed (project, stage, date: 4 frames)
+                    if (away > 0) {
+                        put("awayLine", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date) ?: AsaHomeLifeRoundL.awayLine(pj.id, away))
+                        put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
+                    }
                 })
             }
             // review round J G3: skill counters and what they unlock next
