@@ -195,7 +195,7 @@ func _prop_and_visit(t, main) -> void:
 	var p: Dictionary = r14.r11._proj(2, [])
 	p["sub"] = 2
 	p["subs"] = 4
-	p["show"] = "Bạn xem nè! Phần hôm nay: hàng mũi đầu tiên thẳng tắp (bước 3)."
+	p["show"] = "Bạn xem nè! Asa đang làm dở: hàng mũi đầu tiên thẳng tắp, xong phần thứ hai."
 	p["showEn"] = "Look!"
 	r14._life_with(main, {"project": p, "today": {"kind": "goal", "line": "Mục tiêu tuần \"Đón 2 bạn nhỏ\": 1/2, còn 1 bước nữa.", "lineEn": "x"}})
 	await t.process_frame
@@ -213,7 +213,7 @@ func _prop_and_visit(t, main) -> void:
 	rj._show_day = ""
 	var sh0: int = rj.shows
 	_tick(rj, 4.0)
-	t.check(rj.shows == sh0 + 1 and rj.show_line.contains("Phần hôm nay"), "O P2 6: a visit: Asa shows you today's bit ('%s')" % rj.show_line)
+	t.check(rj.shows == sh0 + 1 and rj.show_line.contains("Asa đang làm dở"), "O P2 6: a visit: Asa shows you today's bit ('%s')" % rj.show_line)
 	t.check(rj.today_line.contains("Mục tiêu tuần"), "O P2 4: ...with the today beat ('%s')" % rj.today_line)
 	t.check(pp != null and pp.visible and ctl.asa.facing == "S", "O P2 6: ...the tray is out and she faces you")
 	_tick(rj, 8.0)

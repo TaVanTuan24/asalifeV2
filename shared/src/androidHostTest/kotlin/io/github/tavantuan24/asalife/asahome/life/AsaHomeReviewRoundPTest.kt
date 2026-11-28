@@ -52,7 +52,8 @@ class AsaHomeReviewRoundPTest {
                 val show = AsaHomeLifeRoundO.showLine(pj.id, st, sub, false, false)
                 // review round R GAME P2 1-2: no "bước N" at all (it clashed with the chip's 3/5); one numeric style
                 assertTrue("bước" !in show, "${pj.id}: show '$show' has no step number")
-                if (sub in 1 until subs) assertTrue("$sub/$subs" in show, "${pj.id}: show '$show' says $sub/$subs")
+                // review round S GAME P2 1: no n/d fraction in the line (the chip already shows the stage's n/5)
+                if (sub in 1 until subs) assertTrue("phần" in show && !Regex("\\d/\\d").containsMatchIn(show), "${pj.id}: show '$show' names the part in words")
                 if (sub == 0) assertTrue("/" !in AsaHomeLifeRoundO.changeAt(pj.id, st, 0, false)!!, "${pj.id}: sub 0 has no fraction")
                 val c = lines[sub]
                 assertFalse(c.contains("một phần ba một "), "${pj.id}: clumsy fraction '$c'")

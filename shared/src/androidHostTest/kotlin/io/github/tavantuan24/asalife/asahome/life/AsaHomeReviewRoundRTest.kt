@@ -35,11 +35,13 @@ class AsaHomeReviewRoundRTest {
                 for (en in listOf(false, true)) {
                     val show = AsaHomeLifeRoundO.showLine(pj.id, st, sub, false, en)
                     assertFalse("bước" in show || "step" in show, "${pj.id} $st/$sub: '$show' has a step number")
-                    assertFalse("một phần" in show || "half" in show || "third" in show, "${pj.id}: words for fractions in '$show'")
+                    assertFalse("một phần" in show || "half" in show || "a third" in show, "${pj.id}: words for fractions in '$show'")
                 }
                 val vi = AsaHomeLifeRoundO.changeAt(pj.id, st, sub, false)!!
-                if (sub == 0) assertTrue(vi.startsWith("chuẩn bị") && !vi.contains(Regex("\\d")), "sub 0 is 'chuẩn bị', no number: '$vi'")
-                if (sub in 1 until subs) assertTrue("$sub/$subs đoạn" in vi, "'$vi' says $sub/$subs đoạn")
+                // review round S GAME P2 1/3: no digits at all in a sub-step line, "sắp bắt đầu" at the start (not "chuẩn bị cho ..."), parts in words
+                assertFalse(vi.contains(Regex("\\d")) || "chuẩn bị" in vi, "no number / no command-like start: '$vi'")
+                if (sub == 0) assertTrue(vi.endsWith("sắp bắt đầu"), "sub 0 says what comes next: '$vi'")
+                if (sub in 1 until subs) assertTrue("phần" in vi, "'$vi' names the part")
                 if (sub == subs && subs > 0) assertTrue(vi.endsWith("đã xong"), "'$vi'")
             }
         }

@@ -381,6 +381,50 @@ class AsaHomeLife(
         store.write(json.encodeToString(LifeFile.serializer(), next))
     }
 
+    /**
+     * Review round S GAME P2 4: the "today" beat's callbacks to what the player already did (one place for the
+     * stamp and the snapshot): the perfect tea, and the last story night NAMING the story (and the chapter she
+     * was on), each in three wordings rotated by the date.
+     */
+    private fun beatExtras(s: LifeState, date: kotlinx.datetime.LocalDate): List<AsaHomeLifeRoundO.Today> = buildList {
+        val ds = date.toString()
+        val v = date.toEpochDays().mod(3)
+        if ((s.perfectCount["tea"] ?: 0) > 0) add(AsaHomeLifeRoundO.Today("tea",
+            listOf("Asa nhớ ấm trà nhài pha trọn vẹn lần trước, hương còn thơm trong bếp.", "Ấm trà nhài hôm bạn pha trọn vẹn, Asa vẫn còn nhớ vị ngọt hậu.", "Asa lau lại tách trà nhỏ, nhớ lần bạn pha trà thật khéo.")[v],
+            listOf("Asa remembers the perfect jasmine tea; its scent still lingers in the kitchen.", "Asa still remembers the sweet finish of the jasmine tea you brewed so well.", "Asa wipes the little teacup, remembering the time you brewed the tea so well.")[v]))
+        s.storyDay.filter { it.key < ds && it.value > 0 }.keys.maxOrNull()?.let { sd ->
+            val dm = sd.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
+            val sid = lastReadStoryId(s)
+            val story = AsaHomeLifeContent.STORIES.firstOrNull { it.id == sid }
+            val st = s.stories[sid]
+            val arc = arcOf(s, sid)
+            val ch: Pair<String, String>? = st?.takeIf { it.read > 0 }?.let { r ->
+                arc?.chapters?.getOrNull(r.read - 1)?.let { it.title to it.titleEn }
+                    ?: if (r.cycle <= 1 && !epilogue(s, sid)) story?.chapters?.getOrNull(r.read - 1)?.let { it.title to it.titleEn } else null
+            }
+            val nm = arc?.name ?: story?.name
+            val nmEn = arc?.nameEn ?: story?.nameEn
+            if (nm == null || nmEn == null) {
+                add(AsaHomeLifeRoundO.Today("story", "Asa nhớ buổi đọc truyện cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Asa remembers reading together on $dm; it still feels warm."))
+            } else if (ch == null) {
+                add(AsaHomeLifeRoundO.Today("story",
+                    listOf("Asa nhớ buổi đọc truyện \"$nm\" cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Hôm $dm mình đọc \"$nm\" cùng nhau, Asa vẫn còn nhớ giọng đọc của bạn.", "Asa lật lại truyện \"$nm\", nhớ buổi đọc hôm $dm.")[v],
+                    listOf("Asa remembers reading \"$nmEn\" with you on $dm; it still feels warm.", "On $dm you read \"$nmEn\" together; Asa still remembers your voice.", "Asa flips through \"$nmEn\", remembering the reading on $dm.")[v]))
+            } else {
+                add(AsaHomeLifeRoundO.Today("story",
+                    listOf("Asa nhớ buổi đọc \"$nm\" hôm $dm, đoạn \"${ch.first}\" làm Asa nghĩ mãi.", "Hôm $dm mình đọc tới \"${ch.first}\" trong \"$nm\", Asa vẫn thấy ấm lòng.", "Asa lật lại \"$nm\", dừng ở \"${ch.first}\" như hôm $dm mình đọc.")[v],
+                    listOf("Asa remembers reading \"$nmEn\" on $dm; the part \"${ch.second}\" stayed with her.", "On $dm you read up to \"${ch.second}\" in \"$nmEn\"; it still feels warm.", "Asa flips to \"$nmEn\" and stops at \"${ch.second}\", just like on $dm.")[v]))
+            }
+        }
+    }
+
+    /** The story the last story night was about: the current one once she has read in it, else the one finished last. */
+    private fun lastReadStoryId(s: LifeState): String {
+        val cur = currentStoryId(s)
+        if ((s.stories[cur]?.read ?: 0) > 0) return cur
+        return s.stories.filter { it.value.doneDate.isNotEmpty() }.maxByOrNull { it.value.doneDate }?.key ?: cur
+    }
+
     /** Today's beat recorded on [s] (kind|line), so a restart still knows yesterday's kind. */
     private fun stampTodayBeat(s: LifeState, date: kotlinx.datetime.LocalDate): LifeState {
         val week = isoWeek(date)
@@ -390,13 +434,7 @@ class AsaHomeLife(
         val avoidKind = prev.substringBefore('|', "")
         val avoidLine = if ('|' in prev) prev.substringAfter('|') else ""
         val ds = date.toString()
-        val extras = buildList {
-            if ((s.perfectCount["tea"] ?: 0) > 0) add(AsaHomeLifeRoundO.Today("tea", "Asa nhớ ấm trà nhài pha trọn vẹn lần trước, hương còn thơm trong bếp.", "Asa remembers the perfect jasmine tea; its scent still lingers in the kitchen."))
-            s.storyDay.filter { it.key < ds && it.value > 0 }.keys.maxOrNull()?.let { sd ->
-                val dm = sd.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
-                add(AsaHomeLifeRoundO.Today("story", "Asa nhớ buổi đọc truyện cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Asa remembers reading together on $dm; it still feels warm."))
-            }
-        }
+        val extras = beatExtras(s, date)
         val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine, extras)
         val rec = "${t.kind}|${t.line}"
         if (s.todayBeats[ds] == rec) return s
@@ -2068,8 +2106,11 @@ class AsaHomeLife(
                     // review round O P2 3: the away line names what changed (project, stage, date: 4 frames)
                     if (away > 0) {
                         // review round P GAME P2: the same stage AND sub-step as the visit line ("show")
-                        put("awayLine", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, sub = sub) ?: AsaHomeLifeRoundL.awayLine(pj.id, away))
-                        put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true, sub = sub) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
+                        // review round S GAME P2 2: a session count that did not reach a new part says so (no "changed" claim)
+                        val moved = AsaHomeLifeRoundO.awayMoved(pts, away, stage)
+                        put("awayMoved", moved)
+                        put("awayLine", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, sub = sub, moved = moved) ?: AsaHomeLifeRoundL.awayLine(pj.id, away))
+                        put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true, sub = sub, moved = moved) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
                     }
                 })
             }
@@ -2080,15 +2121,7 @@ class AsaHomeLife(
                 val prev = s.todayBeats[yest] ?: ""
                 val avoidKind = prev.substringBefore('|', "")
                 val avoidLine = if ('|' in prev) prev.substringAfter('|') else ""
-                // review round R GAME P2 4: callbacks to what the player already did (tea, a story night)
-                val dsNow = date.toString()
-                val extras = buildList {
-                    if ((s.perfectCount["tea"] ?: 0) > 0) add(AsaHomeLifeRoundO.Today("tea", "Asa nhớ ấm trà nhài pha trọn vẹn lần trước, hương còn thơm trong bếp.", "Asa remembers the perfect jasmine tea; its scent still lingers in the kitchen."))
-                    s.storyDay.filter { it.key < dsNow && it.value > 0 }.keys.maxOrNull()?.let { sd ->
-                        val dm = sd.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
-                        add(AsaHomeLifeRoundO.Today("story", "Asa nhớ buổi đọc truyện cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Asa remembers reading together on $dm; it still feels warm."))
-                    }
-                }
+                val extras = beatExtras(s, date)
                 val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine, extras)
                 val rec = "${t.kind}|${t.line}"
                 val ds = date.toString()
@@ -2133,6 +2166,14 @@ class AsaHomeLife(
                 put("id", goal.id); put("name", goal.name); put("nameEn", goal.nameEn); put("metric", goal.metric)
                 put("need", goal.need); put("have", have.coerceAtMost(goal.need)); put("level", level)
                 put("kinds", buildJsonArray { kinds.forEach { add(JsonPrimitive(it)) } })
+                // review round S GAME P2 5: a guest napping in the room right now is counted (the player met it live) but has
+                // not finished its visit: "live" says how many of [have] are such guests, "haveDone" the finished ones, so the
+                // first open reads "1/2 (1 still visiting)" instead of an unexplained 1/2
+                val napKind = s.nap.split('|').takeIf { it.size == 3 && it[1] == date.toString() && (it[2].toLongOrNull() ?: 0L) > nowMs() }?.get(0).orEmpty()
+                val liveGuests = if (napKind.isNotEmpty() && goal.metric in setOf("kinds", "visits") &&
+                    s.seenVisits.count { it == "$date|$napKind" } == 1 && s.seenVisits.count { it.substringAfter('|') == napKind && runCatching { isoWeek(LocalDate.parse(it.substringBefore('|'))) }.getOrNull() == wk } == 1) 1 else 0
+                put("live", liveGuests); put("liveKind", if (liveGuests > 0) napKind else "")
+                put("haveDone", (have - liveGuests).coerceIn(0, goal.need))
                 put("gift", s.weeklyGift[wk] == true); put("coins", AsaHomeLifeRoundH.weeklyCoins(level))
                 // review round I G5: the two goals, the pick (Monday card), the reward
                 put("options", buildJsonArray { AsaHomeLifeRoundI.options(wk, level).forEach { o -> add(buildJsonObject { put("id", o.id); put("name", o.name); put("nameEn", o.nameEn); put("metric", o.metric); put("need", o.need) }) } })

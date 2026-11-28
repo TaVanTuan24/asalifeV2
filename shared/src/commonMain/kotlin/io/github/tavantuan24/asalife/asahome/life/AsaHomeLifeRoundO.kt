@@ -27,16 +27,31 @@ object AsaHomeLifeRoundO {
         "cranes" to listOf("xấp giấy màu pastel" to "a stack of pastel paper", "con hạc đầu tiên" to "the first crane",
             "con hạc thứ mười" to "the tenth crane", "sợi dây xâu hạc" to "the string for the cranes", "chuỗi hạc treo bên cửa sổ" to "the crane string by the window"),
     )
-    /** Four frames per line (vi to en); %n = sessions, %c = what changed. Picked by the date. */
+    /**
+     * Four frames per line (vi to en); %n = sessions, %c = what changed. Picked by the date. Review round S GAME P2 2-3:
+     * %c always follows a colon (it is a noun phrase with its own status, never "Giờ thì ..."), and the frames of
+     * [FRAMES_STILL] are used when the sessions did not reach a new part (the line must not claim a change).
+     */
     private val FRAMES = listOf(
-        "Lúc bạn vắng, Asa làm thêm %n lần. Giờ thì %c." to "While you were away Asa worked on it %n times. Now: %c.",
+        "Lúc bạn vắng, Asa làm thêm %n lần. Mới nhất: %c." to "While you were away Asa worked on it %n times. Newest: %c.",
         "Bạn đi vắng, Asa vẫn chăm chỉ làm %n buổi. Phần mới nhất: %c." to "Asa kept at it while you were out: %n sessions. The newest bit: %c.",
         "Asa khoe nè! Lúc bạn không ở nhà Asa làm %n buổi: %c." to "Asa shows you! She did %n sessions while you were out: %c.",
         "Trong lúc chờ bạn, Asa làm %n buổi. Bạn xem thử nha: %c." to "While waiting for you Asa did %n sessions. Have a look: %c.",
     )
     private val FRAMES_EN_ONE = listOf(
-        "While you were away Asa worked on it once. Now: %c.", "Asa kept at it while you were out: one session. The newest bit: %c.",
+        "While you were away Asa worked on it once. Newest: %c.", "Asa kept at it while you were out: one session. The newest bit: %c.",
         "Asa shows you! She did one session while you were out: %c.", "While waiting for you Asa did one session. Have a look: %c.",
+    )
+    /** Sessions that did not reach a new part: the line says where she is, not that something changed. */
+    private val FRAMES_STILL = listOf(
+        "Lúc bạn vắng, Asa làm thêm %n lần, chưa sang phần mới. Asa vẫn đang ở: %c." to "While you were away Asa worked on it %n times, not yet at a new part. She is still at: %c.",
+        "Bạn đi vắng, Asa vẫn làm %n buổi nhưng chưa tới phần tiếp theo. Asa đang ở: %c." to "Asa kept at it for %n sessions while you were out, not yet at the next part. She is at: %c.",
+        "Asa làm thêm %n buổi lúc bạn vắng, vẫn chưa xong phần này. Asa đang ở: %c." to "Asa did %n more sessions while you were out, still not through this part. She is at: %c.",
+        "Trong lúc chờ bạn, Asa làm %n buổi, mới góp thêm một chút vào phần này. Asa đang ở: %c." to "While waiting for you Asa did %n sessions, adding a little to this part. She is at: %c.",
+    )
+    private val FRAMES_STILL_EN_ONE = listOf(
+        "While you were away Asa worked on it once, not yet at a new part. She is still at: %c.", "Asa kept at it for one session while you were out, not yet at the next part. She is at: %c.",
+        "Asa did one more session while you were out, still not through this part. She is at: %c.", "While waiting for you Asa did one session, adding a little to this part. She is at: %c.",
     )
     fun variants(id: String): Int = if (CHANGE.containsKey(id)) FRAMES.size else 0
     private fun change(id: String, stage: Int, en: Boolean): String? =
@@ -55,15 +70,20 @@ object AsaHomeLifeRoundO {
         val done = sub.coerceIn(0, subs)
         return fracLine(done, subs, c, en)
     }
+    private val ORD_VI = listOf("đầu", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu")
+    private val ORD_EN = listOf("first", "second", "third", "fourth", "fifth", "sixth")
     /**
-     * Unique wording of [done]/[subs] of [c] (one line per sub-step). Review round R GAME P2 1-2: ONE
-     * fraction style, numeric like the chip ("Phần 3/5"), counted in "đoạn" so it can never be mistaken for the
-     * stage; no "bước 1" at the start (the start says what is about to happen, no number).
+     * Unique wording of [done] of [subs] parts of [c] (one line per sub-step). Review round S GAME P2 1/3: NO n/d
+     * fraction (the stage chip already says "(3/5)" for the stage; two different 3/5 clashed) and no unit that
+     * repeats the stage name ("đoạn điệp khúc, xong 3/5 đoạn"): ordinal parts ("phần đầu", "phần thứ hai"), the
+     * last one named. The start says what is next, never "chuẩn bị cho ..." (it read as a command).
      */
     internal fun fracLine(done: Int, subs: Int, c: String, en: Boolean): String {
-        if (done <= 0) return if (en) "getting ready for $c" else "chuẩn bị cho $c"
+        if (done <= 0) return if (en) "$c, about to start" else "$c, sắp bắt đầu"
         if (done >= subs) return if (en) "$c, all done" else "$c, đã xong"
-        return if (en) "$c, $done/$subs parts done" else "$c, xong $done/$subs đoạn"
+        val i = (done - 1).coerceIn(0, ORD_VI.size - 1)
+        if (done == subs - 1 && done > 1) return if (en) "$c, only the last part left" else "$c, chỉ còn phần cuối"
+        return if (en) "$c, ${ORD_EN[i]} part done" else "$c, xong phần ${ORD_VI[i]}"
     }
     /** The 1-based step shown on the chip: after the increment, never past [subs]. */
     fun stepOf(sub: Int, stage: Int): Int {
@@ -72,11 +92,18 @@ object AsaHomeLifeRoundO {
         return (if (sub <= 0) 1 else sub).coerceAtMost(subs)
     }
     /** The away line for [id] at [stage] (and [sub]) on [date] ([n] sessions credited); null = no project table (fallback). */
-    fun awayLine(id: String, n: Int, stage: Int, date: kotlinx.datetime.LocalDate, en: Boolean = false, sub: Int = -1): String? {
+    fun awayLine(id: String, n: Int, stage: Int, date: kotlinx.datetime.LocalDate, en: Boolean = false, sub: Int = -1, moved: Boolean = true): String? {
         val c = changeAt(id, stage, sub, en) ?: return null
         val i = (date.toEpochDays() + stage).mod(FRAMES.size)
-        val f = if (en && n == 1) FRAMES_EN_ONE[i] else if (en) FRAMES[i].second else FRAMES[i].first
+        val f = if (moved) (if (en && n == 1) FRAMES_EN_ONE[i] else if (en) FRAMES[i].second else FRAMES[i].first)
+            else (if (en && n == 1) FRAMES_STILL_EN_ONE[i] else if (en) FRAMES_STILL[i].second else FRAMES_STILL[i].first)
         return f.replace("%n", n.toString()).replace("%c", c)
+    }
+    /** Did [away] sessions (the points just before were [pts] - [away]) reach a new stage or sub-step? */
+    fun awayMoved(pts: Int, away: Int, stage: Int): Boolean {
+        val before = (pts - away).coerceAtLeast(0)
+        val st0 = AsaHomeLifeRoundJ.stageOf(before)
+        return st0 != stage || subOf(before, st0) != subOf(pts, stage)
     }
 
     // ---------------------------------------------------------------- P2 5: side projects elsewhere
@@ -165,7 +192,8 @@ object AsaHomeLifeRoundO {
         val g0 = goal(e.mod(2) == 1)
         val g1 = goal(e.mod(2) == 0)
         val g2 = if (left == 0) Today("goal", "Tuần này Asa tự hào lắm: mục tiêu \"$weekName\" đã đủ rồi.", "Asa is proud: the weekly goal \"$weekNameEn\" is complete.")
-            else Today("goal", "Asa nhẩm tính: mục tiêu tuần \"$weekName\" xong $have/$need, thêm $left lần nữa là đủ.", "Asa tallies it up: weekly goal \"$weekNameEn\" $have/$need, $left more to go.")
+            else if (have == 0) Today("goal", "Asa nhẩm tính: mục tiêu tuần \"$weekName\" tuần này chưa có lần nào, cần $need lần là đủ.", "Asa tallies it up: weekly goal \"$weekNameEn\" has nothing yet this week, $need to go.")
+            else Today("goal", "Asa nhẩm tính: mục tiêu tuần \"$weekName\" đã được $have/$need, còn $left lần nữa là đủ.", "Asa tallies it up: weekly goal \"$weekNameEn\" $have/$need, $left more to go.")
         // review round Q: rotate among the kinds that actually exist. A hole in [guest, pic, goal]
         // used to fall through to the photo two days running when there was no guest.
         // review round R GAME P2 4: more kinds (tea / story callbacks from [extras]), 3 wordings per kind, and a
@@ -179,8 +207,8 @@ object AsaHomeLifeRoundO {
     /** What Asa shows the player on a visit: the change at this stage (and sub-stage). */
     fun showLine(id: String, stage: Int, sub: Int, done: Boolean, en: Boolean): String {
         if (done) return if (en) "Asa shows you the finished piece again, proudly." else "Asa lại khoe thành phẩm, tự hào lắm."
-        val c = changeAt(id, stage, sub, en) ?: return if (en) "Asa shows you today's bit." else "Asa khoe phần làm hôm nay."
-        return if (en) "Look! Today's bit: $c." else "Bạn xem nè! Phần hôm nay: $c."
+        val c = changeAt(id, stage, sub, en) ?: return if (en) "Asa shows you what she is working on." else "Asa khoe phần đang làm dở."
+        return if (en) "Look! What Asa is working on: $c." else "Bạn xem nè! Asa đang làm dở: $c."
     }
 
     // ---------------------------------------------------------------- P3 8: seasonal projects
