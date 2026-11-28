@@ -41,7 +41,7 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   rm -f "$PROJ/override.cfg"
   # round O UX P3: no blank first frame: start at the first drawn room frame (READY in the log)
   READY=$(grep -m1 -E '^READY [0-9]+' "$OUT/cap_movie.log" | awk '{print $2}'); READY=${READY:-0}
-  ffmpeg -y -loglevel error -i "$AVI" -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r15_moments_2400x1080_native.mp4"
+  ffmpeg -y -loglevel error -i "$AVI" -fps_mode passthrough -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r15_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r15_moments_2400x1080_native.mp4"
   python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r15_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
     --json="$OUT/r15_frame_diff.json" --trimmed || echo "frame-diff: jumps outside the cuts (see r15_frame_diff.json)"

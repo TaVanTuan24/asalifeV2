@@ -39,10 +39,12 @@ if [ "$WHAT" = "stills" ] || [ "$WHAT" = "all" ]; then
   cap cap_native --nostretch --tag=native_
 fi
 if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
-  # review round R UX P1-d: the AVI (MJPEG) hit the 4 GB RIFF limit at 9018 frames (the log ran to 9165,
-  # the open state was cut). A lower MJPEG quality keeps the AVI far under it, and the run now FAILS
-  # when the mp4 does not hold (within 4 trailing frames) every frame Godot wrote (so a log frame is a video frame).
-  # ASAHOME_ONLY=xmas,rain... records just those segments; ASAHOME_TRACE=1 logs what changes per frame.
+  # review round R UX P1-d: the mp4 used to hold 9018 frames while Godot wrote 9176 (the open state was missing and every
+  # log frame after the first dropped frame pointed at the wrong video frame: the "13-35 frames after the mark" jumps).
+  # Root cause: ffmpeg's default frame-rate sync DROPPED frames (the AVI itself holds every frame: see avi_packets); the
+  # encode now passes every frame through, and the run FAILS when the mp4 does not hold (within 4 trailing frames)
+  # every frame Godot wrote, so a log frame is a video frame.
+  # ASAHOME_ONLY=xmas,rain... records just those segments; ASAHOME_TRACE=1 logs what changes per frame; ASAHOME_KEEP_AVI=1 keeps the AVI.
   AVI="$RUN/r17_moments.avi"
   printf '[display]\n\nwindow/size/viewport_width=2400\nwindow/size/viewport_height=1080\n\n[editor]\n\nmovie_writer/mjpeg_quality=%s\n' "${ASAHOME_MJPEG_Q:-0.4}" > "$PROJ/override.cfg"
   rm -rf "$RUN/userdata"; mkdir -p "$RUN/userdata"
@@ -59,11 +61,11 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   # packets the AVI itself holds (vs what Godot counted): tells a writer / container cut from an encoder one
   AVI_PKTS=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$AVI" 2>/dev/null || echo -1)
   echo "MOVIE avi_packets=$AVI_PKTS"
-  ffmpeg -y -loglevel error -i "$AVI" -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r17_moments_2400x1080_native.mp4"
+  ffmpeg -y -loglevel error -i "$AVI" -fps_mode passthrough -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r17_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4"
   CODED=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4")
   echo "MOVIE avi_bytes=$AVI_BYTES godot_frames=$WROTE ready=$READY mp4_frames=$CODED"
-  # (the encoder may drop the last 1-3 frames Godot counted after the script quit; a 4 GB cut loses >100)
+  # (the encoder may drop the last 1-3 frames Godot counted after the script quit; a frame-rate-sync drop loses dozens)
   if [ -n "${ASAHOME_KEEP_AVI:-}" ]; then cp "$AVI" "$OUT/r17_moments.avi"; fi
   if [ "$WROTE" -le 0 ] || [ $((WROTE - READY - CODED)) -gt 4 ] || [ $((WROTE - READY - CODED)) -lt 0 ]; then
     echo "MOVIE FAIL: the mp4 holds $CODED frames, Godot wrote $WROTE (READY $READY): the log frames no longer match the video"; exit 1

@@ -362,7 +362,36 @@ func _snap() -> void:
 	zoom = Vector2(target_zoom, target_zoom)
 	position = target_pos
 
+## Review round R tech 2: the movie frame-diff attributes SUSTAINED camera motion (an ease, the companion
+## follow, the smoothing after a zoom) from the log: while the view moves smoothly (a per-frame change far
+## under a snap) a "camera_motion" mark is logged every MOTION_MARK_EVERY frames, so a long pan is a run of
+## marked frames and a real snap (one big step, no motion before it) still stands out. Nothing is exempted
+## by a window widened; the marks only exist while the camera is really moving.
+const MOTION_MARK_EVERY := 8
+const MOTION_SMOOTH_ZOOM := 0.12     # per-frame zoom change (fraction) that still counts as smooth motion
+const MOTION_SMOOTH_PAN := 0.12      # per-frame pan (fraction of the view) that still counts as smooth motion
+var _mo_pos := Vector2.ZERO
+var _mo_zoom := 0.0
+var _mo_gap := 0
+
+func _log_motion() -> void:
+	if not UiFade.log_events:
+		return
+	var vs := view_size()
+	var dz := absf(zoom.x - _mo_zoom) / maxf(0.001, _mo_zoom) if _mo_zoom > 0.0 else 0.0
+	var dp := (position - _mo_pos).length() * zoom.x / maxf(1.0, maxf(vs.x, vs.y))
+	_mo_pos = position
+	_mo_zoom = zoom.x
+	_mo_gap -= 1
+	if (dz > 0.0004 or dp > 0.0004) and dz <= MOTION_SMOOTH_ZOOM and dp <= MOTION_SMOOTH_PAN and _mo_gap <= 0:
+		UiFade.mark("camera_motion")
+		_mo_gap = MOTION_MARK_EVERY
+
 func _process(delta: float) -> void:
+	_process_view(delta)
+	_log_motion()
+
+func _process_view(delta: float) -> void:
 	_tick_follow(delta)
 	if _ease_t >= 0.0:
 		_ease_t += delta
