@@ -90,7 +90,8 @@ func _lixi_spot(t, main) -> void:
 		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(2)) if not fr.is_empty() else Rect2()   # (the picker keeps 6 dp, the scan allows 4 dp of that)
 		if asa_r.has_area() and Rect2(sp, sz).intersects(asa_r):
 			clear_all = false
-		if not (asa_r.has_area() and Rect2(ref, sz).intersects(asa_r)) and sp != ref:
+		var trig_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6)) if not fr.is_empty() else Rect2()   # the picker re-picks within 6 dp of her
+		if not (trig_r.has_area() and Rect2(ref, sz).intersects(trig_r)) and sp != ref:
 			same_when_clear = false
 		rj._lixi_last = []
 	t.check(same_when_clear, "R tech 3: the anchor is the same wherever Asa stands while it is clear of her (ref %s, spots %s)" % [str(ref), str(spots)])
@@ -124,8 +125,12 @@ func _lixi_spot(t, main) -> void:
 		# pushed the card to stays
 		ctl.asa.visible = false
 		t.check(rj._lixi_pick(sz, vs, want) == moved_to and rj._lixi_pick(sz, vs, want, true) == moved_to, "S TECH P2 1: the session anchor stays where it moved (%s) while it is clear, also on a subject-slide re-pick" % [str(moved_to)])
+		var kept: Array = rj._lixi_last.duplicate()
+		rj._lixi_last = []
+		var fresh: Vector2 = rj._lixi_pick(sz, vs, want)   # the fixed anchor as it is now (the subject / HUD may differ from the first read)
+		rj._lixi_last = kept
 		rj._lixi_last[2] = "1999-01-01"
-		t.check(rj._lixi_pick(sz, vs, want) == ref, "S TECH P2 1: a new day / session starts from the fixed anchor again")
+		t.check(rj._lixi_pick(sz, vs, want) == fresh, "S TECH P2 1: a new day / session starts from the fixed anchor again")
 		ctl.asa.visible = true
 	else:
 		t.check(true, "S TECH P2 1: (no tile moved the anchor in this room)")
