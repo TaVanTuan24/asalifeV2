@@ -172,10 +172,8 @@ func _round_r_fixes(t, main) -> void:
 	if rj.chip_docked and rj.project_chip.visible:
 		var cr: Rect2 = rj.project_chip.get_global_rect()
 		var hit := false
-		for r in main.speech_avoid():
-			if (r as Rect2).intersects(cr):
-				hit = true
-		t.check(hit, "R: Asa's bubble keeps off the project card docked in the HUD (speech_avoid lists it)")
+		hit = main.speech_top() >= cr.end.y
+		t.check(hit, "R: Asa's bubble starts under the project card docked in the HUD (top %.0f, card end %.0f)" % [main.speech_top(), cr.end.y])
 	else:
 		t.check(true, "R: (the project card is not docked in this layout: nothing to keep off)")
 	rj._chip_t = 0.0
