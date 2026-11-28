@@ -26,6 +26,9 @@
 extends SceneTree
 
 var out := "/tmp/r13"
+## Review round N: capture_r14.gd extends this one (its own file prefix, inputs and extra shots)
+var prefix := "r13"
+var extra: Callable
 var life_path := "/workspace/asahome-int-preview/r13/r13_life_kotlin.json"
 var xmas_life_path := "/workspace/asahome-int-preview/r8/r8_life.json"
 var cpd := 1.65
@@ -62,7 +65,7 @@ var _hl
 var shot_life := {}
 func _s(name: String) -> void:
 	await _ov(name)
-	var file := "r13_%s%s.png" % [tag, name]
+	var file := "%s_%s%s.png" % [prefix, tag, name]
 	if _main.room_round_f != null and _main.room_round_f.guest_bar != null and _main.room_round_f.guest_bar.is_visible_in_tree():
 		print("BAR ", tag, name, " spot=", _main.room_round_f.bar_spot, " rect=", _main.room_round_f.guest_bar.get_global_rect())
 	if _hl != null:
@@ -184,14 +187,14 @@ func _diff(a: Image, b: Image, r: Rect2i, thr := 0.12) -> Array:
 	return [n, sum / maxf(1.0, float(n))]
 
 func _pix(name: String, ok: bool, detail: String) -> void:
-	print("R13_PIXEL %s%s %s %s" % [tag, name, "ok" if ok else "FAIL", detail])
+	print("%s_PIXEL %s%s %s %s" % [prefix.to_upper(), tag, name, "ok" if ok else "FAIL", detail])
 	if ok:
 		pixel_ok += 1
 	else:
 		pixel_fail += 1
 
 func _chk(name: String, ok: bool, detail: String) -> void:
-	print("R13_CHECK %s%s %s %s" % [tag, name, "ok" if ok else "FAIL", detail])
+	print("%s_CHECK %s%s %s %s" % [prefix.to_upper(), tag, name, "ok" if ok else "FAIL", detail])
 	if not ok:
 		checks_fail += 1
 
@@ -524,7 +527,7 @@ func _guest_spawn_shot(main, ctl, hud, g) -> void:
 	if not movie:
 		var gr: Rect2 = g.screen_rect()
 		print("SPAWN puppy phase=%s tile=%s body=%s" % [g.phase, g.spot_tile, g.body_rect()])
-		var ab: Array = await _ab(func(): g.visible = false, func(): g.visible = true, [g], [g])
+		var ab: Array = await _ab(func(): g.draw_off = true, func(): g.draw_off = false, [g], [g])
 		var d: Array = _diff_net(ab[0], ab[1], _px(gr, ab[0]))
 		var door_px := 0
 		for dr in main.room.door_screen_rects():
@@ -557,7 +560,7 @@ func _more_off_cat(main, ctl, hud, g) -> void:
 	hud.set_more_open(true)
 	await _frames(8)
 	var mr: Rect2 = hud.more_panel.get_global_rect()
-	var gr: Rect2 = g.screen_rect()
+	var gr: Rect2 = g.body_rect()   # round N: the visible body (as UiOverlap), the strip cell is padded
 	_chk("more_off_cat", not mr.intersects(gr), "cat on the bed=%s guest %s, More panel %s (moved %s)" % [bed, gr, mr, hud.more_moved])
 	await _s("more_panel_cat_bed")
 	hud.set_more_open(false)
@@ -972,7 +975,9 @@ func _run() -> void:
 	await _frames(6)
 	# one r12_life.json for every run (1.65, 1.83, native): shot file names carry the tag, so the
 	# runs merge; each shot also records the cpd / tag / view it was taken at
-	var lp := out.path_join("r13_life.json")
+	if extra.is_valid():
+		await extra.call()
+	var lp := out.path_join("%s_life.json" % prefix)
 	var prev = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null
 	var all_shots: Dictionary = (prev.get("shots", {}) as Dictionary) if typeof(prev) == TYPE_DICTIONARY else {}
 	for k in shot_life:
@@ -983,5 +988,5 @@ func _run() -> void:
 		f.store_string(JSON.stringify({"source": life_path.get_file(), "note": "the life each shot actually ran on (hl.life at the shot); _scene = weather / lighting / cpd / tag / view", "shots": all_shots}))
 		f.close()
 	print("LIFE_SHOTS ", shot_life.size())
-	print("R13_CAPTURE eases=%d overlaps=%d invisible=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d pixel_ok=%d pixel_fail=%d checks_fail=%d" % [eases_seen, overlaps, invisible, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size(), pixel_ok, pixel_fail, checks_fail])
+	print(prefix.to_upper() + "_CAPTURE eases=%d overlaps=%d invisible=%d pairs=%d cpd=%.2f size=%s acked=%d failed_toasts=%d pixel_ok=%d pixel_fail=%d checks_fail=%d" % [eases_seen, overlaps, invisible, pairs_total, cpd, vs, host.acked, main.home_life.pending_ops.size(), pixel_ok, pixel_fail, checks_fail])
 	quit(0)
