@@ -95,6 +95,7 @@ static func drain_all() -> int:
 ## [poll_orphans] (main calls it every frame). Their bytes stay in [in_flight] until then (they are
 ## really being loaded). Returns how many loads were handed over.
 static var orphans := {}            # path -> true
+static var sync_waited := 0   # tests (round P tech P1 1): sync requests that waited for an in-flight load
 static var sync_collected := 0      # tests (round O tech P1)
 static var orphans_discarded := 0   # tests
 static var orphans_adopted := 0     # tests (round L tech P2 2)
@@ -238,16 +239,27 @@ func request(k: String, sync := false, over_cap := false) -> void:
 			# raced the GL texture upload: "uninitialized RID")
 			var tex: Texture2D = null
 			var pend := pending.has(p) or orphans.has(p)
-			if pend and TexLoader.status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			var stt: int = TexLoader.status(p) if pend else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+			if pend and stt == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				# review round P tech P1 1: the threaded load is still running: NEVER load() the same
+				# path now (a blocking load beside the in-flight one raced the GL upload: "uninitialized
+				# RID" in r12 under load). The strip keeps its code-drawn body until poll() collects it.
+				sync_waited += 1
+				if orphans.has(p):
+					orphans.erase(p)
+					pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
+					in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
+					orphans_adopted += 1
+				continue
+			if pend and stt == ResourceLoader.THREAD_LOAD_LOADED:
 				var res = TexLoader.fetch(p)
 				if res is Texture2D:
 					tex = res
 				sync_collected += 1
+			if pend:
 				pending.erase(p)
 				orphans.erase(p)
 				in_flight.erase(p)
-			elif not pend:
-				pending.erase(p)
 			_set_tex(st, tex if tex != null else _tex(p))
 		elif orphans.has(p):
 			# round L tech P2 2: the same species came back while its old load still runs: adopt
