@@ -24,3 +24,6 @@ STATE.md
 *.can3
 **/live2d/**/source/
 **/live2d/**/qa/
+
+# the r14 movie capture writes this while it runs (scripts/asahome-capture-r14.sh)
+asahome/engine/override.cfg

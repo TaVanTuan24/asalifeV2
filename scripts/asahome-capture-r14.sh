@@ -41,4 +41,6 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   rm -f "$PROJ/override.cfg"
   ffmpeg -y -loglevel error -i "$AVI" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r14_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r14_moments_2400x1080_native.mp4"
+  python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r14_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
+    --json="$OUT/r14_frame_diff.json" || echo "frame-diff: jumps outside the cuts (see r14_frame_diff.json)"
 fi

@@ -3,6 +3,11 @@
 # Needs only the official Godot 4.7.2 Linux editor binary (no Android export templates):
 #   GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 scripts/asahome-export-engine.sh
 set -euo pipefail
+# review round N: a leftover override.cfg (the movie capture's 2400x1080 viewport) changes every
+# layout test and would ship in the PCK: refuse to run with one
+if [ -e "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asahome/engine/override.cfg" ]; then
+  echo "asahome/engine/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
+fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
 # Round H: pinned Godot 4.7.2.stable (version + sha256)

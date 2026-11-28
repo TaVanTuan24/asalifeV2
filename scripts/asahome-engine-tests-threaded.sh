@@ -5,6 +5,11 @@
 # ASAHOME_TEXLOADER_FORCE_THREAD=1. Same fail-on-ERROR / leak / orphan rules as asahome-engine-tests.sh.
 # Usage: GODOT=<godot 4.7.2> asahome-engine-tests-threaded.sh <project dir> [suites, default r7-r14]
 set -uo pipefail
+# review round N: a leftover override.cfg (the movie capture's 2400x1080 viewport) changes every
+# layout test and would ship in the PCK: refuse to run with one
+if [ -e "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asahome/engine/override.cfg" ]; then
+  echo "asahome/engine/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
+fi
 PROJECT=${1:?project dir}
 SUITES=${2:-r7,r8,r9,r10,r11,r12,r13,r14}   # round N tech P1 1: the gate runs r7-r14 threaded
 command -v xvfb-run >/dev/null || { echo "xvfb-run not installed (apt install xvfb)"; exit 2; }

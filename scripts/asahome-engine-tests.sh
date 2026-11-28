@@ -3,6 +3,11 @@
 # its log (a double add_child, a lambda over a freed capture, ...), ObjectDB leaks at exit, or
 # orphan nodes left after the run. Usage: asahome-engine-tests.sh <project dir> [runner args...]
 set -uo pipefail
+# review round N: a leftover override.cfg (the movie capture's 2400x1080 viewport) changes every
+# layout test and would ship in the PCK: refuse to run with one
+if [ -e "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asahome/engine/override.cfg" ]; then
+  echo "asahome/engine/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
+fi
 G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
 PROJECT=${1:?project dir}
 shift
