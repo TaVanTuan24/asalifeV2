@@ -478,9 +478,13 @@ func _live_soak(t, main) -> void:
 		g.gs.release(k)
 		await t.process_frame
 		g.gs.request(k, false, true)
+		# a real renderer may finish the strip before the next line; hold status at IN_PROGRESS so
+		# the sync path under test is the in-flight one (never a blocking load beside it)
+		TexLoader.force_in_progress = not g.gs.pending.is_empty()
 		if not g.gs.pending.is_empty():
 			forced += 1
 			g.gs.request(k, true, true)
+		TexLoader.force_in_progress = false
 		g.gs.release(k)
 		for f in 6:
 			await t.process_frame

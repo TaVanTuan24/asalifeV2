@@ -49,7 +49,13 @@ static func request(p: String, who := "") -> int:
 		requested[p] = who if who != "" else "?"
 	return e
 
+## Tests (round R tech 4): report IN_PROGRESS for every pending request so a real renderer, where a
+## strip can finish before the next line, still exercises the sync-waits-for-in-flight path.
+static var force_in_progress := false
+
 static func status(p: String) -> int:
+	if force_in_progress and (queued.has(p) or requested.has(p)):
+		return ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	if dummy():
 		if not queued.has(p):
 			return ResourceLoader.THREAD_LOAD_INVALID_RESOURCE

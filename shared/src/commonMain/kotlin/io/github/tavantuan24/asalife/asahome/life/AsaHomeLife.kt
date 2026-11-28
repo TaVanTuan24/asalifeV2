@@ -373,11 +373,35 @@ class AsaHomeLife(
     }
 
     private fun save(userId: String, s: LifeState) {
+        val stamped = stampTodayBeat(s, today())
         val base = load()
-        val next = base.copy(users = base.users + (userId to prune(s.copy(lastSeenMs = nowMs()))))
+        val next = base.copy(users = base.users + (userId to prune(stamped.copy(lastSeenMs = nowMs()))))
         file = next
         if (batch > 0 || writesBlocked) return
         store.write(json.encodeToString(LifeFile.serializer(), next))
+    }
+
+    /** Today's beat recorded on [s] (kind|line), so a restart still knows yesterday's kind. */
+    private fun stampTodayBeat(s: LifeState, date: kotlinx.datetime.LocalDate): LifeState {
+        val week = isoWeek(date)
+        val (goal, have, _) = weeklyState(s, week)
+        val yest = date.minus(DatePeriod(days = 1)).toString()
+        val prev = s.todayBeats[yest] ?: ""
+        val avoidKind = prev.substringBefore('|', "")
+        val avoidLine = if ('|' in prev) prev.substringAfter('|') else ""
+        val ds = date.toString()
+        val extras = buildList {
+            if ((s.perfectCount["tea"] ?: 0) > 0) add(AsaHomeLifeRoundO.Today("tea", "Asa nhớ ấm trà nhài pha trọn vẹn lần trước, hương còn thơm trong bếp.", "Asa remembers the perfect jasmine tea; its scent still lingers in the kitchen."))
+            s.storyDay.filter { it.key < ds && it.value > 0 }.keys.maxOrNull()?.let { sd ->
+                val dm = sd.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
+                add(AsaHomeLifeRoundO.Today("story", "Asa nhớ buổi đọc truyện cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Asa remembers reading together on $dm; it still feels warm."))
+            }
+        }
+        val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine, extras)
+        val rec = "${t.kind}|${t.line}"
+        if (s.todayBeats[ds] == rec) return s
+        val keep = date.minus(DatePeriod(days = 21)).toString()
+        return s.copy(todayBeats = s.todayBeats.filterKeys { it >= keep } + (ds to rec))
     }
 
     private fun prune(s: LifeState): LifeState {
