@@ -39,17 +39,31 @@ if [ "$WHAT" = "stills" ] || [ "$WHAT" = "all" ]; then
   cap cap_native --nostretch --tag=native_
 fi
 if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
+  # review round R UX P1-d: the AVI (MJPEG) hit the 4 GB RIFF limit at 9018 frames (the log ran to 9165,
+  # the open state was cut). A lower MJPEG quality keeps the AVI far under it, and the run now FAILS
+  # when the mp4 does not hold (within 4 trailing frames) every frame Godot wrote (so a log frame is a video frame).
+  # ASAHOME_ONLY=xmas,rain... records just those segments; ASAHOME_TRACE=1 logs what changes per frame.
   AVI="$RUN/r17_moments.avi"
-  printf '[display]\n\nwindow/size/viewport_width=2400\nwindow/size/viewport_height=1080\n' > "$PROJ/override.cfg"
+  printf '[display]\n\nwindow/size/viewport_width=2400\nwindow/size/viewport_height=1080\n\n[editor]\n\nmovie_writer/mjpeg_quality=%s\n' "${ASAHOME_MJPEG_Q:-0.4}" > "$PROJ/override.cfg"
   rm -rf "$RUN/userdata"; mkdir -p "$RUN/userdata"
+  MARGS=(--out="$RUN/movie" --nostretch --movie)
+  [ -n "${ASAHOME_ONLY:-}" ] && MARGS+=(--only="$ASAHOME_ONLY")
+  [ -n "${ASAHOME_TRACE:-}" ] && MARGS+=(--trace)
   XDG_DATA_HOME="$RUN/userdata" xvfb-run -a -s "-screen 0 2400x1080x24" "$G" --rendering-driver opengl3 --resolution 2400x1080 \
-    --write-movie "$AVI" --fixed-fps 30 --path "$PROJ" --script res://tests/capture_r17.gd -- \
-    --out="$RUN/movie" --nostretch --movie > "$OUT/cap_movie.log" 2>&1
+    --write-movie "$AVI" --fixed-fps 30 --path "$PROJ" --script res://tests/capture_r17.gd -- "${MARGS[@]}" > "$OUT/cap_movie.log" 2>&1 || true
   rm -f "$PROJ/override.cfg"
+  AVI_BYTES=$(stat -c %s "$AVI" 2>/dev/null || echo 0)
+  WROTE=$(grep -oE '^[0-9]+ frames at 30 FPS' "$OUT/cap_movie.log" | awk '{print $1}' | tail -1); WROTE=${WROTE:-0}
   # round O UX P3: no blank first frame: start at the first drawn room frame (READY in the log)
   READY=$(grep -m1 -E '^READY [0-9]+' "$OUT/cap_movie.log" | awk '{print $2}'); READY=${READY:-0}
   ffmpeg -y -loglevel error -i "$AVI" -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r17_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4"
+  CODED=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4")
+  echo "MOVIE avi_bytes=$AVI_BYTES godot_frames=$WROTE ready=$READY mp4_frames=$CODED"
+  # (the encoder may drop the last 1-3 frames Godot counted after the script quit; a 4 GB cut loses >100)
+  if [ "$WROTE" -le 0 ] || [ $((WROTE - READY - CODED)) -gt 4 ] || [ $((WROTE - READY - CODED)) -lt 0 ]; then
+    echo "MOVIE FAIL: the mp4 holds $CODED frames, Godot wrote $WROTE (READY $READY): the log frames no longer match the video"; exit 1
+  fi
   python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r17_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
-    --json="$OUT/r17_frame_diff.json" --trimmed --max-outside=10
+    --json="$OUT/r17_frame_diff.json" --trimmed --max-outside="${ASAHOME_MAX_OUTSIDE:-10}"
 fi

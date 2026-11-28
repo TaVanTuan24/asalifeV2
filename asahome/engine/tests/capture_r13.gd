@@ -34,6 +34,12 @@ var xmas_life_path := "/workspace/asahome-int-preview/r8/r8_life.json"
 var cpd := 1.65
 var tag := ""
 var movie := false
+## review round R: --only=xmas,rain,... runs just those segments (early, xmas, rain, night, toast, story, more); "" = all
+var only := ""
+var trace := false   # review round R: --trace logs "CHG <frame> <what>" for every scene attribute that changes
+var _tr_last := {}
+func _want(seg: String) -> bool:
+	return only == "" or ("," + only + ",").contains("," + seg + ",")
 var nostretch := false
 var overlaps := 0
 var invisible := 0   # round L: shots where a playing guest could not be seen
@@ -41,6 +47,36 @@ var host
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+## review round R: what changed on this frame (camera, Asa, light, bubble, toast, cards) so a frame-diff
+## jump can be traced to its cause.
+func _trace_tick() -> void:
+	if _main == null or _main.get("camera") == null:
+		return
+	var cur := {}
+	var cam = _main.camera
+	cur["cam"] = "%d,%d z%.3f" % [roundi(cam.position.x), roundi(cam.position.y), cam.zoom.x]
+	var ctl = _main.asa_controller()
+	if ctl != null and ctl.asa != null:
+		cur["asa"] = "%d,%d" % [roundi(ctl.asa.position.x), roundi(ctl.asa.position.y)]
+		cur["speech"] = str(ctl.speech != null and ctl.speech.is_showing())
+	if _main.room_ambient != null and _main.room_ambient.get("overlay") != null:
+		cur["light"] = str(_main.room_ambient.overlay.color.to_html())
+	var hud = _main.room_hud
+	if hud != null and hud.toast_label != null:
+		cur["toast"] = "%s|%s" % [hud.toast_label.visible, int(hud.toast_label.modulate.a * 10)]
+	var rj = _main.room_round_j
+	if rj != null:
+		cur["lixi"] = str(rj.lixi_up())
+		cur["chapter"] = str(rj.chapter_up())
+		cur["chip"] = str(rj.project_chip != null and rj.project_chip.visible)
+	var ch := []
+	for k in cur:
+		if _tr_last.get(k, "") != cur[k]:
+			ch.append("%s=%s" % [k, cur[k]])
+	if not ch.is_empty():
+		print("CHG %d %s" % [Engine.get_frames_drawn(), " ".join(ch)])
+	_tr_last = cur
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -599,6 +635,10 @@ func _run() -> void:
 			life_path = a.substr(7)
 		elif a == "--movie":
 			movie = true
+		elif a.begins_with("--only="):
+			only = a.substr(7)
+		elif a == "--trace":
+			trace = true
 		elif a == "--nostretch":
 			nostretch = true
 		elif a.begins_with("--players="):
@@ -620,6 +660,8 @@ func _run() -> void:
 	await process_frame
 	host = load("res://tests/capture_host.gd").new()
 	main.client.attach(host)
+	if trace:
+		process_frame.connect(_trace_tick)
 	main.handle_message({"v": 1, "id": "h1", "type": "host.hello", "payload": {"protocol": 1, "locale": "vi", "reducedMotion": false, "appDebug": false, "authoritative": "kotlin", "coins": 240, "soundEnabled": false}})
 	var hud: RoomHud = main.room_hud
 	hud._finish_tips()
@@ -659,343 +701,350 @@ func _run() -> void:
 	main.enter_companion_view(true)
 	await _frames(20)
 	await _clean(ctl, hud)
-	await _live_work(main, ctl, hud, rj, hl)
-	ctl.asa.clear_oneshot()
-	await _clean(ctl, hud)
-	await _ease_to_day(main)
-	if not saved_tet.is_empty():
-		var lt2: Dictionary = (hl.life as Dictionary).duplicate(true)
-		lt2["tet"] = saved_tet
-		hl.apply(lt2)
-	await _frames(20)
-	await _clean(ctl, hud)
-	await _s("home_tet")
-	# 1. Tết: the room dressed (tray + vase + lanterns), the tray up close
-	main.camera.enter_overview()
-	await _frames(30)
-	await _clean(ctl, hud)
-	print("TET tray=%s fruits=%d vase=%s lanterns=%s" % [str(df.tray_node != null), df.tray_node.fruits.size() if df.tray_node != null else -1, str(df.vase_cell), str(df.sprite_mode)])
-	await _s("tet_overview")
-	if df.tray_node != null:
-		await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs)  # Q UX P2: frame the tray, not a point above it
+	if _want("early"):
+		await _live_work(main, ctl, hud, rj, hl)
+		ctl.asa.clear_oneshot()
 		await _clean(ctl, hud)
-		await _s("tet_tray_close")
-		# r13 UX 11: the lì xì card in the tray close-up keeps off Asa (and the tray)
-		main.overlay.release("lixi")
-		if rj.show_lixi():
-			await _frames(30)
-			var fr: Array = main.focus_rects()
-			var cr: Rect2 = rj.lixi_card.get_global_rect()
-			var tr2: Rect2 = df.tray_node.screen_rect()
-			_chk("lixi_close_off_asa", not fr.is_empty() and not cr.intersects(fr[0]) and not cr.intersects(tr2), "card %s, Asa %s, tray %s" % [cr, fr[0] if not fr.is_empty() else Rect2(), tr2])
-			await _s("tet_lixi_close")
-			rj.lixi_card.visible = false
-			main.overlay.want("lixi", false)
+		await _ease_to_day(main)
+		if not saved_tet.is_empty():
+			var lt2: Dictionary = (hl.life as Dictionary).duplicate(true)
+			lt2["tet"] = saved_tet
+			hl.apply(lt2)
+		await _frames(20)
+		await _clean(ctl, hud)
+		await _s("home_tet")
+		# 1. Tết: the room dressed (tray + vase + lanterns), the tray up close
+		main.camera.enter_overview()
+		await _frames(30)
+		await _clean(ctl, hud)
+		print("TET tray=%s fruits=%d vase=%s lanterns=%s" % [str(df.tray_node != null), df.tray_node.fruits.size() if df.tray_node != null else -1, str(df.vase_cell), str(df.sprite_mode)])
+		await _s("tet_overview")
+		if df.tray_node != null:
+			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs)  # Q UX P2: frame the tray, not a point above it
+			await _clean(ctl, hud)
+			await _s("tet_tray_close")
+			# r13 UX 11: the lì xì card in the tray close-up keeps off Asa (and the tray)
 			main.overlay.release("lixi")
-		await _zoom_out()
-	main.enter_companion_view(true)
-	await _frames(20)
-	await _clean(ctl, hud)
-	# Asa's Tết line
-	rj._said_day = ""
-	rj._tick_tet_line()
-	await _frames(20)
-	await _s("tet_line")
-	await _quiet(ctl, hud)
-	# mùng 1: the lì xì, then the Tết chapter and its choice
-	if rj.show_lixi():
-		await _frames(10)
-		# r13 UX 2: a toast while the card is up waits (hidden), shows after
-		hud.toast("Asa nhận được lời chúc Tết")
-		await _frames(4)
-		_chk("toast_held", not hud.toast_label.visible and hud.pending_toasts().has("Asa nhận được lời chúc Tết"), "toast visible=%s pending=%s" % [hud.toast_label.visible, hud.pending_toasts()])
-		await _s("tet_lixi")
-		var row = rj.lixi_card.find_child("Envelope1", true, false)
-		if row is Button:
-			(row as Button).pressed.emit()
-		await _frames(10)
-		# the capture has no Kotlin: its answer to LOCAL_SET tet lixi (AsaHomeLifeRoundJ shapes)
-		var ch: Dictionary = (hl.life.get("tet", {}) as Dictionary).get("chapter", {})
-		hl.result.emit({"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": [str(ch.get("title", "")), str(ch.get("text", ""))]})
-		await _frames(30)
-	for i in 60:
-		if rj.chapter_up():
-			break
-		await process_frame
-	if rj.chapter_up():
-		await _frames(6)
-		await _s("tet_chapter")
-		var opt = rj.chapter_card.find_child("TetOption0", true, false)
-		if opt is Button:
-			(opt as Button).pressed.emit()
-		await _frames(30)
-	main.overlay.release("lixi")
-	# r13 UX 2: the held toast comes out once the cards are gone
-	if ctl.speech != null:
-		ctl.speech.clear()
-	# (a guest arrival toast queued in between may show first: wait for ours behind it)
-	for i in 900:
-		if hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết":
-			break
-		await process_frame
-	_chk("toast_after_card", hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết" and not main.card_up(), "toast '%s' visible=%s card_up=%s pending=%s blocked=%s" % [hud.toast_label.text, hud.toast_label.visible, main.card_up(), hud.pending_toasts(), hud._toast_blocked()])
-	if hud.toast_label.visible:
-		await _s("toast_after_card")
-		if not movie:
-			var tl: Label = hud.toast_label
-			var tr: Rect2 = tl.get_global_rect()
-			var abt: Array = await _ab(func(): tl.modulate.a = 0.0, func(): tl.modulate.a = 1.0, [tl], [hud])
-			var dt: Array = _diff_net(abt[0], abt[1], _px(tr, abt[0]))
-			_pix("toast_after_card", dt[0] >= 200.0 * _k2(abt[0]), "toast pixels %d (noise %d) at %s" % [dt[0], dt[2], tr])
-	await _clean(ctl, hud)
-	# 2. Asa's monthly project: the stage chip, then a work session (prop + pose + emote)
-	if rj.show_project_chip(4.0):
-		await _frames(10)
-		await _s("project_chip")
-	if rj.maybe_work(true):
-		await _frames(40)
-		await _s("project_work")
-	await _frames(60)
-	ctl.asa.clear_oneshot()
-	await _clean(ctl, hud)
-	await _players_finish(main, ctl, hud, rj, hl)
-	await _clean(ctl, hud)
-	# 3. guest play in the room: the cat's ribbon, the puppy's ball, the bird's hop + the gauge
-	for k in ["cat", "puppy", "bird"]:
-		if rf.play_up():
-			rf.play._finish()
-		rf._guest_done = {}
-		rf._stay_key = ""
-		g.phase = "idle"
-		g.arrive(k)
-		await _frames(100)
-		g.phase = "stay"
-		g._t = 0.0
-		g._stay = 90.0
-		if rf.name_prompt_up():
-			rf.submit_name("Bé")
-		while hud.tip_panel.visible:
-			hud._on_tip_got()
+			if rj.show_lixi():
+				await _frames(30)
+				var fr: Array = main.focus_rects()
+				var cr: Rect2 = rj.lixi_card.get_global_rect()
+				var tr2: Rect2 = df.tray_node.screen_rect()
+				_chk("lixi_close_off_asa", not fr.is_empty() and not cr.intersects(fr[0]) and not cr.intersects(tr2), "card %s, Asa %s, tray %s" % [cr, fr[0] if not fr.is_empty() else Rect2(), tr2])
+				await _s("tet_lixi_close")
+				rj.lixi_card.visible = false
+				main.overlay.want("lixi", false)
+				main.overlay.release("lixi")
+			await _zoom_out()
+		main.enter_companion_view(true)
+		await _frames(20)
+		await _clean(ctl, hud)
+		# Asa's Tết line
+		rj._said_day = ""
+		rj._tick_tet_line()
+		await _frames(20)
+		await _s("tet_line")
 		await _quiet(ctl, hud)
-		if k == "cat":
-			# the guest bar with the hand-drawn icons; "sit" already used -> that chip fades to 0.45
-			rf._guest_done = {"sit": true}
-			await _frames(20)
-			if rf.guest_bar.visible:
-				var spc := UiBars.screen_per_canvas(rf.guest_bar)
-				for b in rf.guest_bar.get_node("Treats").get_children() + rf.guest_bar.get_node("Acts").get_children():
-					var ic = b.get_node_or_null("Icon")
-					if ic is TextureRect:
-						print("ICON %s screen=%.1fpx tex=%dpx a=%.2f" % [ic.get_meta("icon_id"), ic.size.y * spc, (ic as TextureRect).texture.get_height(), b.modulate.a])
-				var r := rf.guest_bar.get_global_rect()
-				print("BAR rect_screen=%s" % [Rect2(r.position * spc, r.size * spc)])
-				await _s("guest_bar")
-			rf._guest_done = {}
+		# mùng 1: the lì xì, then the Tết chapter and its choice
+		if rj.show_lixi():
+			await _frames(10)
+			# r13 UX 2: a toast while the card is up waits (hidden), shows after
+			hud.toast("Asa nhận được lời chúc Tết")
 			await _frames(4)
-		if rf.play_with_guest():
-			# round L: no forced hold release; the play waits for (or sync-loads) the guest's strip itself
-			for i in 150:
-				if not rf.play.hold:
-					break
-				await process_frame
-			rf.place_play()
-			rf.play.tick(rf.play.land_s - 0.05)
-			await _frames(6)
-			await _frames(2)
-			print("PLAYVIS %s visible=%s draw=%s sync=%d" % [k, g.sprite_visible(), g.last_draw, rf.play_sync_loads])
-			if not g.sprite_visible():
-				invisible += 1
-			await _s("play_%s" % k)
-			if rf.play_up() and is_instance_valid(rf.play):
-				rf.play._finish()
-		await _frames(30)
-		_guest_out(g)
-		await _quiet(ctl, hud)
-	g.phase = "idle"
-	await _twists(main, ctl, hud, rf, g)
-	await _guest_spawn_shot(main, ctl, hud, g)
-	main.enter_companion_view(true)
-	await _frames(20)
-	# 4. Christmas (the r8 Kotlin xmas block): the tree close-up framed low, chips stepped aside, a pop
-	var xl = JSON.parse_string(FileAccess.get_file_as_string(xmas_life_path)) if FileAccess.file_exists(xmas_life_path) else null
-	if xl is Dictionary and (xl as Dictionary).get("xmas") is Dictionary:
-		var lx: Dictionary = hl.life.duplicate(true)
-		lx["event"] = (xl as Dictionary).get("event", {"decor": "xmas"})
-		lx["xmas"] = xl["xmas"]
-		lx.erase("tet")
-		hl.apply(lx)
-		df.relayout()
-		await _frames(30)
-		main.camera.enter_overview()
-		await _frames(30)
-		await _clean(ctl, hud)
-		await _s("xmas_overview")
-		# frame the tree lower: aim above its centre so the star sits well under the top chips
-		await _zoom_on(func(): var r: Rect2 = df.tree_screen_rect(); return r.get_center() - Vector2(0, r.size.y * 0.28), vs)
-		await _clean(ctl, hud)
-		await _frames(20)
-		var trr: Rect2 = df.tree_screen_rect()
-		var chip_r: Rect2 = hud.tasks_chip.get_global_rect() if hud.tasks_chip != null and hud.tasks_chip.visible and hud.tasks_chip.modulate.a > 0.1 else Rect2()
-		print("XMAS_CLOSE tree_top=%.0f chips_hidden=%s chip=%s" % [trr.position.y, str(hud.chips_zoom_hidden), str(chip_r)])
-		await _s("xmas_close")
-		df.hang_today()
-		await _frames(6)
-		await _s("xmas_hang_pop")
-		await _zoom_out()
-		await _frames(30)
-		main.camera.enter_overview()
-		await _frames(20)
-		var lt: Dictionary = hl.life.duplicate(true)
-		lt["event"] = {"decor": ""}
-		lt.erase("xmas")
-		hl.apply(lt)
-		df.relayout()
-		await _frames(10)
-	await _quiet(ctl, hud)
-	# 5. rain: grey outside only, the room warm with the lamps on, longer streaks; the window v2
-	main.room_surround.set_weather("rain")
-	main.room_surround._sync_rain()
-	await _frames(50)
-	main.room_surround.sky.rain_k = 1.0
-	await _clean(ctl, hud)
-	print("RAIN washes=%d tint=%s lamps=%s" % [main.room_surround.garden.rain_washes, str(main.room_ambient.overlay.color), str(main.room_ambient.lamps_lit())])
-	main.camera.enter_overview()
-	await _frames(20)
-	await _s("rain_overview")
-	main.enter_companion_view(true)
-	await _frames(30)
-	await _clean(ctl, hud)
-	await _s("rain_room")
-	main.room_surround.set_weather("clear")
-	main.room_surround._sync_rain()
-	main.room_surround.sky.rain_k = 0.0
-	await _frames(20)
-	# 6. night: the lamp's pool falls off, the moon clear of Sắp xếp
-	main._take_ambient({"clockHour": 22, "lighting": "NIGHT"})
-	await _frames(30)
-	main.camera.enter_overview()
-	await _frames(20)
-	await _clean(ctl, hud)
-	print("NIGHT moon_spot=%d" % main.room_surround.sky.moon_spot)
-	await _s("night_overview")
-	main.enter_companion_view(true)
-	main._take_ambient({"clockHour": 15, "lighting": "DAY"})
-	await _frames(20)
-	await _quiet(ctl, hud)
-	# 6b. tea: the hand-drawn tea card + saucer (UiBars)
-	ctl.asa.stop()
-	r2.begin_micro("tea")
-	ctl.do_care("tea")
-	for i in 240:
-		if ctl.tea_arrivals > 0:
-			break
-		await process_frame
-	await _frames(10)
-	if not r2.micro.visible:
-		r2.start_care("tea", {"accepted": true})   # the capture host may not roll the care
-		await _frames(10)
-	r2.micro_progress = r2.tea_line - 0.05
-	r2._place_micro()
-	await _frames(3)
-	print("TEA styled=%s saucers=%d card=%dx spc=%.2f dp=%.2f visible=%s" % [r2.micro_styled, r2.saucers_drawn, int(r2.micro.get_meta("painted_k", 0)), UiBars.screen_per_canvas(r2.micro), ScreenLayout.dp(1.0), str(r2.micro.visible)])
-	print("PICKS %s" % [UiBars.picks.slice(maxi(0, UiBars.picks.size() - 12))])
-	await _s("tea_card")
-	r2.cancel_micro()
-	ctl.asa.stop()
-	await _quiet(ctl, hud)
-	# 7. stacked toasts + the tier slot clear of the bubble
-	hud.toast("Asa cất tách trà vào tủ rồi")
-	hud.toast("+12 xu")
-	await _frames(8)
-	await _s("toast_stack")
-	await _quiet(ctl, hud)
-	# round L: the bird line is not forced: the bird really lands (RoomVisitor -> main._on_visitor_landed),
-	# and Asa speaks only if the bird is in the free view at that moment
-	var v = main.room_visitor
-	var said0: int = main.bird_lines_said
-	if v != null:
-		v.arrive()
-		for i in 240:
-			if v.phase == "stay":
+			_chk("toast_held", not hud.toast_label.visible and hud.pending_toasts().has("Asa nhận được lời chúc Tết"), "toast visible=%s pending=%s" % [hud.toast_label.visible, hud.pending_toasts()])
+			await _s("tet_lixi")
+			var row = rj.lixi_card.find_child("Envelope1", true, false)
+			if row is Button:
+				(row as Button).pressed.emit()
+			await _frames(10)
+			# the capture has no Kotlin: its answer to LOCAL_SET tet lixi (AsaHomeLifeRoundJ shapes)
+			var ch: Dictionary = (hl.life.get("tet", {}) as Dictionary).get("chapter", {})
+			hl.result.emit({"accepted": true, "kind": "tet_lixi", "coins": 42, "big": true, "line": "Cá chép hoá rồng!", "story": [str(ch.get("title", "")), str(ch.get("text", ""))]})
+			await _frames(30)
+		for i in 60:
+			if rj.chapter_up():
 				break
 			await process_frame
-	var bird_vis: bool = main.bird_on_screen()
-	print("BIRDLINE said=%d visible_at_line=%s at=%s" % [main.bird_lines_said - said0, str(bird_vis), str(main.bird_screen_point()) if v != null else "-"])
-	if main.bird_lines_said == said0:
-		ctl.say_pool("guest_bye")   # some line for the tier-and-bubble shot (not the bird's)
-	r2.show_tier("great")
-	await _frames(12)
-	print("TIER clear=%s" % str(hud.tier_clear()))
-	await _s("tier_and_bubble")
-	await _frames(40)
-	await _quiet(ctl, hud)
-	# 8. the story card at this scale (shrinks before it covers Asa)
-	rf._build_story_card("Asa nên làm gì tiếp nè?", ["Đi dạo vườn sau mưa", "Ngồi đọc sách bên cửa sổ"])
-	await _frames(6)
-	print("STORY scale=%.2f rect=%s" % [rf.story_scale, str(rf.story_rect_now)])
-	var chip_fs := 0
-	for l in [hud.status_label, hud.streak_label, hud.comfort_label, hud.tasks_label, hud.project_badge]:
-		if l != null and (l as Label).is_visible_in_tree():
-			chip_fs = maxi(chip_fs, (l as Label).get_theme_font_size("font_size"))
-	var card_fs := 999
-	for c in rf.story_card.find_children("*", "Control", true, false):
-		if (c is Label or c is Button) and str(c.get("text")) != "":
-			card_fs = mini(card_fs, (c as Control).get_theme_font_size("font_size"))
-	await _s("story_card")
-	if not movie:
-		# on the frame: the story ask's glyph rows are at least as tall as the status chip's
-		var ask: Label = rf.story_card.find_child("Ask", true, false)
-		var hs := await _glyph_h(hud.status_label)
-		var ha := await _glyph_h(ask) if ask != null else 0
-		_pix("type_scale", card_fs >= chip_fs and ha >= hs - 1, "story card min font %d >= chip font %d; glyph rows on the capture: card %d px vs chip %d px" % [card_fs, chip_fs, ha, hs])
-	if rf.story_card != null and is_instance_valid(rf.story_card):
-		rf.story_card.visible = false
-	await _frames(4)
-	# 9. Thêm (stable count), the shop's chips, the album
-	await _more_off_cat(main, ctl, hud, g)
-	hud.set_dock_expanded(false)
-	hud.set_more_open(true)
-	await _frames(6)
-	_check("more", hud.more_panel, hud)
-	await _s("more_panel")
-	hud.set_more_open(false)
-	hud.set_dock_expanded(true)
-	main.room_shop.open()
-	await _frames(10)
-	await _s("shop_chips")
-	main.room_shop.close()
-	await _frames(4)
-	comp.open_card("album")
-	await _frames(10)
-	await _s("album")
-	var grid: GridContainer = null
-	for nm in ["AlbumGrid", "Moments"]:
-		var gc := comp.body.find_child(nm, true, false) as GridContainer
-		if gc != null and gc.is_visible_in_tree() and gc.get_child_count() > 0:
-			grid = gc
-			break
-	if grid != null and not movie:
-		var cc: Control = grid.get_parent()
-		var cr: Rect2 = comp.body.get_global_rect()
-		var gr2: Rect2 = grid.get_global_rect()
-		var ab: Array = await _ab(func(): grid.modulate.a = 0.0, func(): grid.modulate.a = 1.0, [grid])
-		var pr := _px(gr2.grow(8), ab[0])
-		var lo := 1 << 30
-		var hi := -1
-		for y in range(pr.position.y, pr.end.y, 2):
-			for x in range(pr.position.x, pr.end.x):
-				if _cdist(ab[0].get_pixel(x, y), ab[1].get_pixel(x, y)) > 0.12:
-					lo = mini(lo, x)
-					hi = maxi(hi, x)
-		var k: float = float(ab[0].get_width()) / root.get_visible_rect().size.x
-		var mid_px := (lo + hi) * 0.5
-		var body_mid := cr.get_center().x * k
-		_pix("album_centred", hi > lo and absf(mid_px - body_mid) <= 6.0 * k, "(" + grid.name + ") album tiles span x %d..%d px, centre %.0f vs the card body's %.0f (off %.1f px)" % [lo, hi, mid_px, body_mid, absf(mid_px - body_mid)])
+		if rj.chapter_up():
+			await _frames(6)
+			await _s("tet_chapter")
+			var opt = rj.chapter_card.find_child("TetOption0", true, false)
+			if opt is Button:
+				(opt as Button).pressed.emit()
+			await _frames(30)
+		main.overlay.release("lixi")
+		# r13 UX 2: the held toast comes out once the cards are gone
+		if ctl.speech != null:
+			ctl.speech.clear()
+		# (a guest arrival toast queued in between may show first: wait for ours behind it)
+		for i in 900:
+			if hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết":
+				break
+			await process_frame
+		_chk("toast_after_card", hud.toast_label.visible and hud.toast_label.text == "Asa nhận được lời chúc Tết" and not main.card_up(), "toast '%s' visible=%s card_up=%s pending=%s blocked=%s" % [hud.toast_label.text, hud.toast_label.visible, main.card_up(), hud.pending_toasts(), hud._toast_blocked()])
+		if hud.toast_label.visible:
+			await _s("toast_after_card")
+			if not movie:
+				var tl: Label = hud.toast_label
+				var tr: Rect2 = tl.get_global_rect()
+				var abt: Array = await _ab(func(): tl.modulate.a = 0.0, func(): tl.modulate.a = 1.0, [tl], [hud])
+				var dt: Array = _diff_net(abt[0], abt[1], _px(tr, abt[0]))
+				_pix("toast_after_card", dt[0] >= 200.0 * _k2(abt[0]), "toast pixels %d (noise %d) at %s" % [dt[0], dt[2], tr])
+		await _clean(ctl, hud)
+		# 2. Asa's monthly project: the stage chip, then a work session (prop + pose + emote)
+		if rj.show_project_chip(4.0):
+			await _frames(10)
+			await _s("project_chip")
+		if rj.maybe_work(true):
+			await _frames(40)
+			await _s("project_work")
+		await _frames(60)
+		ctl.asa.clear_oneshot()
+		await _clean(ctl, hud)
+		await _players_finish(main, ctl, hud, rj, hl)
+		await _clean(ctl, hud)
+		# 3. guest play in the room: the cat's ribbon, the puppy's ball, the bird's hop + the gauge
+		for k in ["cat", "puppy", "bird"]:
+			if rf.play_up():
+				rf.play._finish()
+			rf._guest_done = {}
+			rf._stay_key = ""
+			g.phase = "idle"
+			g.arrive(k)
+			await _frames(100)
+			g.phase = "stay"
+			g._t = 0.0
+			g._stay = 90.0
+			if rf.name_prompt_up():
+				rf.submit_name("Bé")
+			while hud.tip_panel.visible:
+				hud._on_tip_got()
+			await _quiet(ctl, hud)
+			if k == "cat":
+				# the guest bar with the hand-drawn icons; "sit" already used -> that chip fades to 0.45
+				rf._guest_done = {"sit": true}
+				await _frames(20)
+				if rf.guest_bar.visible:
+					var spc := UiBars.screen_per_canvas(rf.guest_bar)
+					for b in rf.guest_bar.get_node("Treats").get_children() + rf.guest_bar.get_node("Acts").get_children():
+						var ic = b.get_node_or_null("Icon")
+						if ic is TextureRect:
+							print("ICON %s screen=%.1fpx tex=%dpx a=%.2f" % [ic.get_meta("icon_id"), ic.size.y * spc, (ic as TextureRect).texture.get_height(), b.modulate.a])
+					var r := rf.guest_bar.get_global_rect()
+					print("BAR rect_screen=%s" % [Rect2(r.position * spc, r.size * spc)])
+					await _s("guest_bar")
+				rf._guest_done = {}
+				await _frames(4)
+			if rf.play_with_guest():
+				# round L: no forced hold release; the play waits for (or sync-loads) the guest's strip itself
+				for i in 150:
+					if not rf.play.hold:
+						break
+					await process_frame
+				rf.place_play()
+				rf.play.tick(rf.play.land_s - 0.05)
+				await _frames(6)
+				await _frames(2)
+				print("PLAYVIS %s visible=%s draw=%s sync=%d" % [k, g.sprite_visible(), g.last_draw, rf.play_sync_loads])
+				if not g.sprite_visible():
+					invisible += 1
+				await _s("play_%s" % k)
+				if rf.play_up() and is_instance_valid(rf.play):
+					rf.play._finish()
+			await _frames(30)
+			_guest_out(g)
+			await _quiet(ctl, hud)
+		g.phase = "idle"
+		await _twists(main, ctl, hud, rf, g)
+		await _guest_spawn_shot(main, ctl, hud, g)
+		main.enter_companion_view(true)
+		await _frames(20)
+	if _want("xmas"):
+		# 4. Christmas (the r8 Kotlin xmas block): the tree close-up framed low, chips stepped aside, a pop
+		var xl = JSON.parse_string(FileAccess.get_file_as_string(xmas_life_path)) if FileAccess.file_exists(xmas_life_path) else null
+		if xl is Dictionary and (xl as Dictionary).get("xmas") is Dictionary:
+			var lx: Dictionary = hl.life.duplicate(true)
+			lx["event"] = (xl as Dictionary).get("event", {"decor": "xmas"})
+			lx["xmas"] = xl["xmas"]
+			lx.erase("tet")
+			hl.apply(lx)
+			df.relayout()
+			await _frames(30)
+			main.camera.enter_overview()
+			await _frames(30)
+			await _clean(ctl, hud)
+			await _s("xmas_overview")
+			# frame the tree lower: aim above its centre so the star sits well under the top chips
+			await _zoom_on(func(): var r: Rect2 = df.tree_screen_rect(); return r.get_center() - Vector2(0, r.size.y * 0.28), vs)
+			await _clean(ctl, hud)
+			await _frames(20)
+			var trr: Rect2 = df.tree_screen_rect()
+			var chip_r: Rect2 = hud.tasks_chip.get_global_rect() if hud.tasks_chip != null and hud.tasks_chip.visible and hud.tasks_chip.modulate.a > 0.1 else Rect2()
+			print("XMAS_CLOSE tree_top=%.0f chips_hidden=%s chip=%s" % [trr.position.y, str(hud.chips_zoom_hidden), str(chip_r)])
+			await _s("xmas_close")
+			df.hang_today()
+			await _frames(6)
+			await _s("xmas_hang_pop")
+			await _zoom_out()
+			await _frames(30)
+			main.camera.enter_overview()
+			await _frames(20)
+			var lt: Dictionary = hl.life.duplicate(true)
+			lt["event"] = {"decor": ""}
+			lt.erase("xmas")
+			hl.apply(lt)
+			df.relayout()
+			await _frames(10)
+		await _quiet(ctl, hud)
+	if _want("rain"):
+		# 5. rain: grey outside only, the room warm with the lamps on, longer streaks; the window v2
+		main.room_surround.set_weather("rain")
+		main.room_surround._sync_rain()
+		await _frames(50)
+		main.room_surround.sky.rain_k = 1.0
+		await _clean(ctl, hud)
+		print("RAIN washes=%d tint=%s lamps=%s" % [main.room_surround.garden.rain_washes, str(main.room_ambient.overlay.color), str(main.room_ambient.lamps_lit())])
+		main.camera.enter_overview()
+		await _frames(20)
+		await _s("rain_overview")
+		main.enter_companion_view(true)
+		await _frames(30)
+		await _clean(ctl, hud)
+		await _s("rain_room")
+		main.room_surround.set_weather("clear")
+		main.room_surround._sync_rain()
+		main.room_surround.sky.rain_k = 0.0
+		await _frames(20)
+	if _want("night"):
+		# 6. night: the lamp's pool falls off, the moon clear of Sắp xếp
+		main._take_ambient({"clockHour": 22, "lighting": "NIGHT"})
+		await _frames(30)
+		main.camera.enter_overview()
+		await _frames(20)
+		await _clean(ctl, hud)
+		print("NIGHT moon_spot=%d" % main.room_surround.sky.moon_spot)
+		await _s("night_overview")
+		main.enter_companion_view(true)
+		main._take_ambient({"clockHour": 15, "lighting": "DAY"})
+		await _frames(20)
+		await _quiet(ctl, hud)
+		# 6b. tea: the hand-drawn tea card + saucer (UiBars)
+		ctl.asa.stop()
+		r2.begin_micro("tea")
+		ctl.do_care("tea")
+		for i in 240:
+			if ctl.tea_arrivals > 0:
+				break
+			await process_frame
+		await _frames(10)
+		if not r2.micro.visible:
+			r2.start_care("tea", {"accepted": true})   # the capture host may not roll the care
+			await _frames(10)
+		r2.micro_progress = r2.tea_line - 0.05
+		r2._place_micro()
+		await _frames(3)
+		print("TEA styled=%s saucers=%d card=%dx spc=%.2f dp=%.2f visible=%s" % [r2.micro_styled, r2.saucers_drawn, int(r2.micro.get_meta("painted_k", 0)), UiBars.screen_per_canvas(r2.micro), ScreenLayout.dp(1.0), str(r2.micro.visible)])
+		print("PICKS %s" % [UiBars.picks.slice(maxi(0, UiBars.picks.size() - 12))])
+		await _s("tea_card")
+		r2.cancel_micro()
+		ctl.asa.stop()
+		await _quiet(ctl, hud)
+	if _want("toast"):
+		# 7. stacked toasts + the tier slot clear of the bubble
+		hud.toast("Asa cất tách trà vào tủ rồi")
+		hud.toast("+12 xu")
+		await _frames(8)
+		await _s("toast_stack")
+		await _quiet(ctl, hud)
+		# round L: the bird line is not forced: the bird really lands (RoomVisitor -> main._on_visitor_landed),
+		# and Asa speaks only if the bird is in the free view at that moment
+		var v = main.room_visitor
+		var said0: int = main.bird_lines_said
+		if v != null:
+			v.arrive()
+			for i in 240:
+				if v.phase == "stay":
+					break
+				await process_frame
+		var bird_vis: bool = main.bird_on_screen()
+		print("BIRDLINE said=%d visible_at_line=%s at=%s" % [main.bird_lines_said - said0, str(bird_vis), str(main.bird_screen_point()) if v != null else "-"])
+		if main.bird_lines_said == said0:
+			ctl.say_pool("guest_bye")   # some line for the tier-and-bubble shot (not the bird's)
+		r2.show_tier("great")
+		await _frames(12)
+		print("TIER clear=%s" % str(hud.tier_clear()))
+		await _s("tier_and_bubble")
+		await _frames(40)
+		await _quiet(ctl, hud)
+	if _want("story"):
+		# 8. the story card at this scale (shrinks before it covers Asa)
+		rf._build_story_card("Asa nên làm gì tiếp nè?", ["Đi dạo vườn sau mưa", "Ngồi đọc sách bên cửa sổ"])
+		await _frames(6)
+		print("STORY scale=%.2f rect=%s" % [rf.story_scale, str(rf.story_rect_now)])
+		var chip_fs := 0
+		for l in [hud.status_label, hud.streak_label, hud.comfort_label, hud.tasks_label, hud.project_badge]:
+			if l != null and (l as Label).is_visible_in_tree():
+				chip_fs = maxi(chip_fs, (l as Label).get_theme_font_size("font_size"))
+		var card_fs := 999
+		for c in rf.story_card.find_children("*", "Control", true, false):
+			if (c is Label or c is Button) and str(c.get("text")) != "":
+				card_fs = mini(card_fs, (c as Control).get_theme_font_size("font_size"))
+		await _s("story_card")
+		if not movie:
+			# on the frame: the story ask's glyph rows are at least as tall as the status chip's
+			var ask: Label = rf.story_card.find_child("Ask", true, false)
+			var hs := await _glyph_h(hud.status_label)
+			var ha := await _glyph_h(ask) if ask != null else 0
+			_pix("type_scale", card_fs >= chip_fs and ha >= hs - 1, "story card min font %d >= chip font %d; glyph rows on the capture: card %d px vs chip %d px" % [card_fs, chip_fs, ha, hs])
+		if rf.story_card != null and is_instance_valid(rf.story_card):
+			rf.story_card.visible = false
+		await _frames(4)
+	if _want("more"):
+		# 9. Thêm (stable count), the shop's chips, the album
+		await _more_off_cat(main, ctl, hud, g)
+		hud.set_dock_expanded(false)
+		hud.set_more_open(true)
+		await _frames(6)
+		_check("more", hud.more_panel, hud)
+		await _s("more_panel")
+		hud.set_more_open(false)
+		hud.set_dock_expanded(true)
+		main.room_shop.open()
+		await _frames(10)
+		await _s("shop_chips")
+		main.room_shop.close()
+		await _frames(4)
+		comp.open_card("album")
+		await _frames(10)
+		await _s("album")
+		var grid: GridContainer = null
+		for nm in ["AlbumGrid", "Moments"]:
+			var gc := comp.body.find_child(nm, true, false) as GridContainer
+			if gc != null and gc.is_visible_in_tree() and gc.get_child_count() > 0:
+				grid = gc
+				break
+		if grid != null and not movie:
+			var cc: Control = grid.get_parent()
+			var cr: Rect2 = comp.body.get_global_rect()
+			var gr2: Rect2 = grid.get_global_rect()
+			var ab: Array = await _ab(func(): grid.modulate.a = 0.0, func(): grid.modulate.a = 1.0, [grid])
+			var pr := _px(gr2.grow(8), ab[0])
+			var lo := 1 << 30
+			var hi := -1
+			for y in range(pr.position.y, pr.end.y, 2):
+				for x in range(pr.position.x, pr.end.x):
+					if _cdist(ab[0].get_pixel(x, y), ab[1].get_pixel(x, y)) > 0.12:
+						lo = mini(lo, x)
+						hi = maxi(hi, x)
+			var k: float = float(ab[0].get_width()) / root.get_visible_rect().size.x
+			var mid_px := (lo + hi) * 0.5
+			var body_mid := cr.get_center().x * k
+			_pix("album_centred", hi > lo and absf(mid_px - body_mid) <= 6.0 * k, "(" + grid.name + ") album tiles span x %d..%d px, centre %.0f vs the card body's %.0f (off %.1f px)" % [lo, hi, mid_px, body_mid, absf(mid_px - body_mid)])
 	comp.close()
 	await _frames(6)
 	# one r12_life.json for every run (1.65, 1.83, native): shot file names carry the tag, so the
 	# runs merge; each shot also records the cpd / tag / view it was taken at
-	if extra.is_valid():
+	if extra.is_valid() and only == "":
 		await extra.call()
 	var lp := out.path_join("%s_life.json" % prefix)
 	var prev = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null
