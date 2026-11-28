@@ -982,6 +982,11 @@ static func hour_in(hours: Array, h: int) -> bool:
 func maybe_work(force := false, with_guest := false) -> bool:
 	if project.is_empty():
 		return false
+	# review round P leftover: already in a session (forced or live). A second call used to
+	# INTERACT again, which toggles her off the seat and drops the project line (r16 1.83
+	# work_block_line_held: the strip fell back to "Asa đang làm việc").
+	if _work_pid != "" or working_now():
+		return false
 	# review round N P1 3: after the finish Asa keeps busy with her side project (no points)
 	var side: Dictionary = project.get("side", {}) if project.get("side") is Dictionary else {}
 	if bool(project.get("done", false)):
