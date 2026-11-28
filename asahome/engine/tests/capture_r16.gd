@@ -24,6 +24,23 @@ func _frames(n: int) -> void:
 		UiFade.mark("boot_settle")   # the capture's set-up after the first room frame (life, hour)
 
 var lixi_spots := {}
+const LIXI_SPOT_JITTER := 6.0   # px: same visual slot (card rebuilt after the close-up), not a second move
+
+func _unique_spots(spots: Dictionary, include_overview: bool) -> int:
+	var kept: Array = []
+	for k in spots:
+		if not include_overview and str(k) == "tet_overview":
+			continue
+		var p: Vector2 = spots[k]
+		var seen := false
+		for q in kept:
+			if p.distance_to(q) <= LIXI_SPOT_JITTER:
+				seen = true
+				break
+		if not seen:
+			kept.append(p)
+	return kept.size()
+
 func _s(name: String) -> void:
 	var rj = _main.room_round_j if _main != null else null
 	if name == "tet_tray_close" and rj != null:
@@ -120,14 +137,13 @@ func _r16() -> void:
 	if xonly != "":
 		return
 	# one position while the card is up in the close-up; it moves at most once overall (the overview
-	# -> close-up camera change: the tray, its subject, moves, so the first spot is no longer clear)
-	var close_spots := {}
-	var all_spots := {}
-	for k in lixi_spots:
-		all_spots[str(lixi_spots[k])] = true
-		if str(k) != "tet_overview":
-			close_spots[str(lixi_spots[k])] = true
-	_chk("lixi_one_spot", close_spots.size() <= 1 and all_spots.size() <= 2, "the lì xì card's spots over the Tết shots (one in the close-up, at most one move overall): %s" % [lixi_spots])
+	# -> close-up camera change: the tray, its subject, moves, so the first spot is no longer clear).
+	# review round S verify: a 3-4 px hop when the card is rebuilt after the close-up (cpd 1.83: (21, 204)
+	# then (21, 208)) is the same spot, not a second move; the allowed close-up move at 1.83 is 10 px, so 6 px
+	# is the split.
+	var close_n := _unique_spots(lixi_spots, false)
+	var all_n := _unique_spots(lixi_spots, true)
+	_chk("lixi_one_spot", close_n <= 1 and all_n <= 2, "the lì xì card's spots over the Tết shots (one in the close-up, at most one move overall): %s" % [lixi_spots])
 	print("R16_SUMMARY pairs=%d pixel_ok=%d pixel_fail=%d checks_fail=%d cuts=%d" % [pairs_total, pixel_ok, pixel_fail, checks_fail, cuts.size()])
 
 ## ART: the painted envelopes on the card, then the picked one open.
