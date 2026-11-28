@@ -330,48 +330,141 @@ var bar_spot := ""                   # tests: "bottom_left" / "left_mid" / "free
 ## Review round K UX 1: one row of all chips if it fits in the left 62 % of the screen, else two
 ## rows aligned to the left edge; then the fixed bottom-left spot. Returns the bar's position.
 const BAR_ROW_FRAC := 0.62
-func layout_bar(vs: Vector2, gr := Rect2()) -> Vector2:
-	var row_w := 0.0
-	var n := 0
-	for row in [guest_bar.get_node("Treats"), guest_bar.get_node("Acts")]:
-		for c in row.get_children():
-			row_w += (c as Control).get_combined_minimum_size().x
-			n += 1
-	row_w += ScreenLayout.dp(8) * maxf(0.0, n - 1)
-	var room_w := vs.x * BAR_ROW_FRAC
+const BAR_DOCK_GAP_DP := 16.0          # review round P UX P1 1: the bar ends >= 16 dp before the dock
+## Review round P UX P1 1: the guest bar's ONE zone: the bottom-left of the screen, from the left
+## inset to 16 dp before the dock's left edge (the dock sits bottom-right), above the bottom inset.
+func bar_zone(vs: Vector2) -> Rect2:
+	var inset := ScreenLayout.dp(BAR_INSET_DP)
+	var right := vs.x * BAR_ROW_FRAC
 	var hud = main.room_hud
 	if hud != null and hud.dock != null and hud.dock.is_visible_in_tree():
 		var dr: Rect2 = hud.dock_rect()
 		if dr.has_area() and dr.end.y > vs.y * 0.6 and dr.position.x > vs.x * 0.3:
-			room_w = minf(room_w, dr.position.x - ScreenLayout.dp(BAR_INSET_DP) * 2.0)
-	var one := row_w <= room_w
-	var first := [Vector2.ZERO, INF]
-	for pass_i in 2:
-		guest_bar.vertical = not one
-		guest_bar.reset_size()
-		var sz := guest_bar.get_combined_minimum_size()
-		guest_bar.size = sz
-		var at := fixed_bar_pos(sz, vs, gr)
-		if bar_spot != "free":
-			_set_compact(false)
-			return at
-		if not one:
-			# review round O P2 7 / UX B: no edge spot clears everything: the compact bar (one row:
-			# "Cho ăn vặt" folds the treats, then sit / play); its treats open on a tap
-			_set_compact(true)
-			guest_bar.vertical = _treats_open
-			guest_bar.reset_size()
-			sz = guest_bar.get_combined_minimum_size()
-			guest_bar.size = sz
-			var cat := fixed_bar_pos(sz, vs, gr)
-			if bar_spot != "free" or bar_free_cost <= first[1]:
-				return cat
-			return cat
-		first = [at, bar_free_cost]
-		one = false   # the long row hits Asa / the guest: try the narrower 2 rows at the left edge
-	return guest_bar.position
+			right = minf(right, dr.position.x - ScreenLayout.dp(BAR_DOCK_GAP_DP))
+	var top := _hud_top() + inset * 0.5
+	return Rect2(inset, top, maxf(0.0, right - inset), maxf(0.0, vs.y - inset - top))
 
-func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
+var bar_mode := ""                    # tests: "row" / "rows" / "compact" / "compact_rows"
+## Review round K UX 1 / round P UX P1 1: one row of all chips if it fits the zone, else two rows,
+## else the compact bar (treats folded); always at the left edge inside bar_zone (bottom-left first,
+## then up the left edge when Asa / the guest stand there). Returns the bar's position.
+func layout_bar(vs: Vector2, gr := Rect2()) -> Vector2:
+	var zone := bar_zone(vs)
+	var keep_open := _treats_open and bar_compact   # (the compact bar's treats row, opened by a tap)
+	var modes: Array = ["compact"] if keep_open else ["row", "rows", "compact"]
+	for bottom_only in [true, false]:
+		var got = _bar_try(modes, keep_open, zone, vs, gr, bottom_only)
+		if got != null:
+			return got
+	var best = _bar_best
+	# nothing is clear: the narrowest layout, kept inside the zone (never over the dock / an edge)
+	if best == null:
+		return guest_bar.position
+	var mode2: String = best[2]
+	var sz2 := _bar_measure(mode2, keep_open)
+	bar_mode = mode2
+	var p: Vector2 = best[0]
+	p.x = clampf(p.x, zone.position.x, maxf(zone.position.x, zone.end.x - sz2.x))
+	p.y = clampf(p.y, zone.position.y, maxf(zone.position.y, zone.end.y - sz2.y))
+	return p.floor()
+
+## The bar's size for [mode] ("row": both rows side by side, "rows": stacked, "compact": treats
+## folded; [wrap_w] > 0 caps each flow row at that width so its chips wrap onto more lines).
+func _bar_measure(mode: String, keep_open: bool, wrap_w := 0.0) -> Vector2:
+	var compact := mode.begins_with("compact")
+	if compact:
+		_treats_open = keep_open
+	_set_compact(compact)
+	# fed today: no treats row and no "treats" fold (as _sync_fed shows it), so it is not measured
+	var kind := str(main.room_guests.kind) if main.room_guests != null else ""
+	if kind != "" and fed_today(kind):
+		guest_bar.get_node("Treats").visible = false
+		var fold = guest_bar.get_node("Acts").get_node_or_null("Fold")
+		if fold != null:
+			fold.visible = false
+	guest_bar.vertical = (mode != "row") or (compact and _treats_open)
+	for rn in ["Treats", "Acts"]:
+		var row := guest_bar.get_node(rn) as Control
+		row.custom_minimum_size.x = 0.0
+		if wrap_w > 0.0 and row.visible:
+			var nat := 0.0
+			var cs := row.get_children()
+			for c in cs:
+				if (c as Control).visible:
+					nat += (c as Control).get_combined_minimum_size().x + ScreenLayout.dp(8)
+			row.custom_minimum_size.x = minf(maxf(0.0, nat - ScreenLayout.dp(8)), wrap_w)
+		else:
+			var nat2 := 0.0
+			for c in row.get_children():
+				if (c as Control).visible:
+					nat2 += (c as Control).get_combined_minimum_size().x + ScreenLayout.dp(8)
+			row.custom_minimum_size.x = maxf(0.0, nat2 - ScreenLayout.dp(8))   # one line: the full width
+		row.size.x = maxf(row.custom_minimum_size.x, row.get_combined_minimum_size().x)
+		row.notification(Container.NOTIFICATION_SORT_CHILDREN)   # the flow's height for this width, now
+		row.update_minimum_size()
+	guest_bar.reset_size()
+	var sz := guest_bar.get_combined_minimum_size()
+	guest_bar.size = sz
+	return sz
+
+var _bar_best = null
+## One pass of layout_bar: the first layout (row, 2 rows, compact) that fits the zone at a clear spot.
+func _bar_try(modes: Array, keep_open: bool, zone: Rect2, vs: Vector2, gr: Rect2, bottom_only: bool):
+	if bottom_only:
+		_bar_best = null
+	for mode in modes:
+		var sz := _bar_measure(mode, keep_open)
+		if sz.x > zone.size.x + 0.5 and mode != "compact" and mode != "compact_rows":
+			continue
+		var at := fixed_bar_pos(sz, vs, gr, bottom_only)
+		if OS.get_environment("ASAHOME_BAR_DEBUG") == "1":
+			print("BAR_DEBUG try ", mode, " bottom_only=", bottom_only, " sz=", sz, " at=", at, " spot=", bar_spot)
+		if bar_spot != "free" and at.x + sz.x <= zone.end.x + 0.5:
+			bar_mode = mode
+			return at
+		# review round P UX P1 1: wrap the rows to the room left of what blocks the bottom-left spot
+		if bottom_only and mode != "row":
+			var w := sz.x
+			for it in 4:
+				var lim := _bar_wrap_limit(Rect2(Vector2(zone.position.x, zone.end.y - sz.y), sz), gr)
+				if lim < 0.0 or lim >= w - 0.5:
+					break
+				w = floorf(lim)
+				sz = _bar_measure(mode, keep_open, w)
+				if OS.get_environment("ASAHOME_BAR_DEBUG") == "1":
+					var parts := []
+					for c in guest_bar.get_children():
+						parts.append("%s:%s:%s" % [c.name, (c as Control).visible, (c as Control).get_combined_minimum_size()])
+					print("BAR_DEBUG wrap w=", w, " sz=", sz, " ", parts)
+				if sz.x > w + 1.5:
+					break   # a single chip is wider than the room left
+				at = fixed_bar_pos(sz, vs, gr, true)
+				if bar_spot != "free" and at.x + sz.x <= zone.end.x + 0.5:
+					bar_mode = mode + "_wrap"
+					return at
+		if not bottom_only and (_bar_best == null or sz.x < (_bar_best[1] as Vector2).x):
+			_bar_best = [at, sz, mode]
+	return null
+
+## The widest the bar at [r] may be so Asa / the guest / a HUD panel it hits stay clear (-1: none hit).
+func _bar_wrap_limit(r: Rect2, gr: Rect2) -> float:
+	var lim := -1.0
+	var hits: Array = []
+	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
+	if not fr.is_empty():
+		hits.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
+	if gr.has_area() and main.room_guests != null:
+		var gx: float = main.room_guests.head_point().x
+		hits.append(Rect2(gx - gr.size.x * 0.3, gr.position.y, gr.size.x * 0.6, gr.size.y))
+	var tall := Rect2(r.position.x, r.position.y - r.size.y * 2.0, r.size.x, r.size.y * 3.0)   # (it grows taller as it wraps)
+	for h in hits:
+		var hr := h as Rect2
+		if hr.intersects(tall) and hr.position.x > r.position.x + ScreenLayout.dp(60):
+			var w := hr.position.x - ScreenLayout.dp(8) - r.position.x
+			lim = w if lim < 0.0 else minf(lim, w)
+	return lim
+
+func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2, bottom_only := false) -> Vector2:
 	var inset := ScreenLayout.dp(BAR_INSET_DP)
 	var bottom := vs.y - inset
 	var occ: Array = []
@@ -418,21 +511,32 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 	cands["right_mid"] = Vector2(xr, floor((vs.y - sz.y) * 0.5))
 	cands["bottom_right"] = Vector2(xr, bottom_r - sz.y)
 	cands["right_high"] = Vector2(xr, _hud_top() + inset * 0.5)
-	var order := ["bottom_left", "left_mid", "left_high", "bottom_right", "right_mid", "right_high"]
-	if not fr.is_empty() and (fr[0] as Rect2).get_center().x < vs.x * 0.5:
-		order = ["bottom_right", "right_mid", "right_high", "bottom_left", "left_mid", "left_high"]
-	for blockers in [block + props + occ, block + occ]:
-		for k in order:
+	# review round P UX P1 1: the bar keeps to its one zone (the left edge, bottom-left first); the
+	# right-edge spots of round O moved it to a new place at each density
+	var order := ["bottom_left", "left_mid", "left_high"]
+	# review round P UX P1 1: the bottom-left spot only moves for Asa / the guest / a HUD panel
+	# (a prop or the door behind the bar does not send it up the edge onto the door)
+	var passes: Array = [[block + occ, ["bottom_left"]]]
+	if not bottom_only:
+		passes = [[block + occ, ["bottom_left"]], [block + props + occ, ["left_mid", "left_high"]], [block + occ, ["left_mid", "left_high"]]]
+	for pz in passes:
+		var blockers: Array = pz[0]
+		for k in pz[1]:
 			var c: Vector2 = cands[k]
 			var rr := Rect2(c, sz)
 			var ok := c.y >= _hud_top() + inset * 0.5 - 0.5   # round N: left_high sits exactly there (float)
 			for b in blockers:
 				if ok and (b as Rect2).has_area() and rr.intersects(b as Rect2):
 					ok = false
+					if OS.get_environment("ASAHOME_BAR_DEBUG") == "1":
+						print("BAR_DEBUG ", k, " ", rr, " blocked by ", b, " (block ", block, " occ ", occ, ")")
 			if ok:
 				bar_spot = k
 				return c.floor()
 	bar_spot = "free"
+	if bottom_only:
+		bar_free_cost = INF
+		return cands["bottom_left"].floor()
 	# review round N (1.83 capture): no left-edge spot is clear, so take the spot that covers the
 	# least of Asa, the guest, the props and the HUD (place_panel alone landed on Asa)
 	if main.room_hud == null:
@@ -742,15 +846,19 @@ func _build_guest_bar() -> void:
 	guest_bar.vertical = true
 	guest_bar.name = "GuestBar"
 	guest_bar.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
-	var tr := HBoxContainer.new()
+	# review round P UX P1 1: flow rows, so the bar can wrap to the width left of Asa / the guest
+	# in its bottom-left zone (one line per row at full width, as before)
+	var tr := HFlowContainer.new()
 	tr.name = "Treats"
-	tr.alignment = BoxContainer.ALIGNMENT_BEGIN   # round K UX 1: rows start at the left edge
-	tr.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	tr.alignment = FlowContainer.ALIGNMENT_BEGIN   # round K UX 1: rows start at the left edge
+	tr.add_theme_constant_override("h_separation", int(ScreenLayout.dp(8)))
+	tr.add_theme_constant_override("v_separation", int(ScreenLayout.dp(8)))
 	guest_bar.add_child(tr)
-	var acts := HBoxContainer.new()
+	var acts := HFlowContainer.new()
 	acts.name = "Acts"
-	acts.alignment = BoxContainer.ALIGNMENT_BEGIN
-	acts.add_theme_constant_override("separation", int(ScreenLayout.dp(8)))
+	acts.alignment = FlowContainer.ALIGNMENT_BEGIN
+	acts.add_theme_constant_override("h_separation", int(ScreenLayout.dp(8)))
+	acts.add_theme_constant_override("v_separation", int(ScreenLayout.dp(8)))
 	guest_bar.add_child(acts)
 	var t := _t()
 	for id in ["sit", "play"]:

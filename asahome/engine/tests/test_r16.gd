@@ -10,6 +10,8 @@ func run(t) -> void:
 	r10 = r14.r10
 	_lixi_files(t)
 	await _lixi_painted(t, main)
+	# (last: it boots a fresh room per density)
+	await _bar_zone(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -90,3 +92,64 @@ func _lixi_painted(t, main) -> void:
 	t.check(s0 != null and not s0.texture.resource_path.contains("_open_"), "P ART: the others stay closed")
 	main.set("reduced_motion", rm)
 	_lixi_off(main)
+
+# ---------------------------------------------------------------- UX P1 1: the guest bar's one zone
+func _bar_zone(t, main0) -> void:
+	main0.queue_free()
+	await t.process_frame
+	var rootw: Window = t.root
+	var mode0 := rootw.content_scale_mode
+	var keep := ScreenLayout.forced_cpd
+	var spots := {}
+	for sc in ["1.65", "1.83", "native"]:
+		ScreenLayout.forced_cpd = 1.65 if sc == "native" else float(sc)
+		rootw.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED if sc == "native" else mode0
+		rootw.size = Vector2i(2400, 1080)
+		var main = await r14._boot(t)
+		main.apply_screen_layout()
+		await t.process_frame
+		var rf = main.room_round_f
+		var hud = main.room_hud
+		for done in [false, true]:
+			r10._stay(main, "cat")
+			for i in 4:
+				await t.process_frame
+			if done:
+				rf._guest_done["sit"] = true
+			rf._tick_guest_bar()
+			await t.process_frame
+			await t.process_frame
+			var vs: Vector2 = rootw.get_visible_rect().size
+			var zone: Rect2 = rf.bar_zone(vs)
+			var r: Rect2 = rf.guest_bar.get_global_rect()
+			var dr: Rect2 = hud.dock_rect()
+			var tag := "@%s%s" % [sc, " (sat)" if done else ""]
+			t.check(rf.guest_bar.visible and zone.grow(1.0).encloses(r), "P UX P1 1 %s: the guest bar stays in its zone (%s in %s, %s %s)" % [tag, r, zone, rf.bar_spot, rf.bar_mode])
+			t.check(not dr.has_area() or r.end.x <= dr.position.x - ScreenLayout.dp(16) + 0.5, "P UX P1 1 %s: ...ending >= 16 dp before the dock (%.0f vs dock %.0f)" % [tag, r.end.x, dr.position.x])
+			var chip_bad: Array = []
+			var items := UiOverlap.collect(main)
+			for p in UiOverlap.pairs(items, vs):
+				if str(p).contains("bar_chip") or str(p).contains("guest_bar"):
+					chip_bad.append(p)
+			var n_chips := 0
+			for it in items:
+				if str(it[0]).begins_with("bar_chip:"):
+					n_chips += 1
+					var cr: Rect2 = it[1]
+					if cr.end.x > zone.end.x + 1.0 or cr.position.x < zone.position.x - 1.0:
+						chip_bad.append("%s outside the zone %s" % [it[0], cr])
+			t.check(n_chips >= 3 and chip_bad.is_empty(), "P UX P1 1 %s: no chip on the dock, the HUD, an edge or out of the zone (%d chips: %s)" % [tag, n_chips, chip_bad])
+			if not done:
+				spots[sc] = [rf.bar_spot, snappedf(r.position.x / ScreenLayout.dp(1.0), 1.0), snappedf((vs.y - r.end.y) / ScreenLayout.dp(1.0), 1.0)]
+		main.queue_free()
+		await t.process_frame
+	var same := true
+	for k in spots:
+		same = same and spots[k][0] == "bottom_left" and absf(spots[k][1] - RoomRoundF.BAR_INSET_DP) <= 1.0 and absf(spots[k][2] - RoomRoundF.BAR_INSET_DP) <= 1.0
+	t.check(same, "P UX P1 1: the same bottom-left anchor (in dp) at every density (%s)" % spots)
+	# the check itself catches a chip on the dock / off the edge (so it can't pass silently again)
+	var fake := [["dock", Rect2(1500, 900, 600, 150), null], ["bar_chip:Play", Rect2(1450, 920, 200, 80), null], ["bar_chip:Tea", Rect2(2350, 100, 100, 60), null]]
+	var got: Array = UiOverlap.pairs(fake, Vector2(2400, 1080))
+	t.check((got.has("bar_chip:Play x dock") or got.has("dock x bar_chip:Play")) and got.has("bar_chip:Tea offscreen %s" % Rect2(2350, 100, 100, 60)), "P UX P1 1: the overlap check flags chip x dock and chip off the edge (%s)" % [got])
+	ScreenLayout.forced_cpd = keep
+	rootw.content_scale_mode = mode0

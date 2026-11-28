@@ -216,14 +216,15 @@ func _bar_densities(t, main0) -> void:
 		var inset := ScreenLayout.dp(RoomRoundF.BAR_INSET_DP)
 		# review round O P2 7: an edge dock: the left edge, or the right edge (away from Asa on the left half)
 		var left_ok: bool = absf(r.position.x - inset) <= 1.0 and rf.bar_spot in ["bottom_left", "left_mid", "left_high"] and r.end.x <= vs.x * 0.66
-		var right_ok: bool = absf(vs.x - inset - r.end.x) <= 1.0 and rf.bar_spot in ["bottom_right", "right_mid", "right_high"]
+		var right_ok := false   # review round P UX P1 1: the right-edge spots are gone (one zone, bottom-left)
 		t.check(rf.guest_bar.visible and (left_ok or right_ok), "UX 1 @%s %s: the guest bar lands on an edge dock (left; right when Asa is on the left) (%s, %s)" % [sc, vs, r, rf.bar_spot])
 		if rf.bar_spot == "bottom_left":
 			t.check(r.end.y >= vs.y * 0.7, "UX 1 @%s: ... at the bottom" % sc)
 		var rects := []
 		for row in [rf.guest_bar.get_node("Treats"), rf.guest_bar.get_node("Acts")]:
 			for c in row.get_children():
-				rects.append((c as Control).get_global_rect())
+				if (c as Control).is_visible_in_tree():   # round P: the compact bar hides its treats row
+					rects.append((c as Control).get_global_rect())
 		var overlap := false
 		for i in rects.size():
 			for j in range(i + 1, rects.size()):

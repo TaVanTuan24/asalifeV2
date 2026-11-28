@@ -26,6 +26,7 @@ static func collect(main) -> Array:
 		ctl_add.call("tasks", hud.tasks_chip)
 		if hud.dock != null and hud.dock.is_visible_in_tree():
 			add.call("dock", hud.dock_rect(), hud.dock)
+			_add_chips(out, "dock_btn", hud.dock)
 		ctl_add.call("tab", hud.btn_collapse)
 		ctl_add.call("more", hud.more_panel)
 		ctl_add.call("arrange", hud.arrange_button)
@@ -35,6 +36,9 @@ static func collect(main) -> Array:
 		ctl_add.call("tip", hud.tip_panel)
 	if main.room_round_f != null:
 		ctl_add.call("guest_bar", main.room_round_f.guest_bar)
+		# review round P UX P1 1: every chip of the bar on its own (a row that overflows its box ran
+		# onto the dock and off the right edge while the bar's own rect looked clear)
+		_add_chips(out, "bar_chip", main.room_round_f.guest_bar)
 		ctl_add.call("story_card", main.room_round_f.story_card)
 		var gp = main.room_round_f.get("play")
 		if gp != null and is_instance_valid(gp) and gp is Control:
@@ -43,6 +47,7 @@ static func collect(main) -> Array:
 	var rj = main.get("room_round_j")
 	if rj != null:
 		ctl_add.call("project", rj.get("project_chip"))
+		_add_chips(out, "project_line", rj.get("project_chip"))
 		ctl_add.call("gift", rj.get("gift_card"))
 	if main.room_round_f != null:
 		ctl_add.call("name_prompt", main.room_round_f.get("name_prompt"))
@@ -69,6 +74,28 @@ static func collect(main) -> Array:
 	if main.room_guests != null and main.room_guests.has_method("body_rect"):
 		add.call("guest", main.room_guests.body_rect())   # round K: the visible body, not the padded strip
 	return out
+
+## Review round P UX P1 1: the visible buttons / labels inside [root] as their own items (chip vs
+## dock, chip vs HUD, chip vs the screen edges); a chip and its own container are related (skipped).
+static func _add_chips(out: Array, tag: String, root) -> void:
+	if root == null or not is_instance_valid(root) or not (root as Control).is_visible_in_tree() or not _shown(root):
+		return
+	var stack: Array = (root as Node).get_children()
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if not (n is Control) or not (n as Control).is_visible_in_tree() or not _shown(n):
+			continue
+		if n is Button or n is Label:
+			var r := (n as Control).get_global_rect()
+			if r.has_area():
+				out.append(["%s:%s" % [tag, n.name], r, n])
+			continue
+		stack.append_array(n.get_children())
+
+## The kind of an item ("bar_chip:Sit" -> "bar_chip").
+static func kind(n: String) -> String:
+	var i := n.find(":")
+	return n if i < 0 else n.substr(0, i)
 
 ## Faded to nothing (set_modal / set_sheet) counts as hidden.
 static func _shown(c) -> bool:
@@ -100,10 +127,18 @@ static func pairs(items: Array, view := Vector2.ZERO) -> Array:
 				continue
 			if _related(a[2], b[2]):
 				continue
+			if kind(a[0]) == kind(b[0]) and a[0].contains(":"):
+				continue   # chips inside one container (its own layout keeps them apart)
+			if _chip_of(a, b) or _chip_of(b, a):
+				continue
 			var rb: Rect2 = b[1]
 			if ra.grow(-TOL).intersects(rb.grow(-TOL)):
 				bad.append("%s x %s" % [a[0], b[0]])
 	return bad
+
+## A chip item against its own container item (the container's rect holds it by design).
+static func _chip_of(c: Array, box: Array) -> bool:
+	return c[0].contains(":") and c[2] is Node and box[2] is Node and (box[2] as Node).is_ancestor_of(c[2])
 
 static func check(main) -> Array:
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
