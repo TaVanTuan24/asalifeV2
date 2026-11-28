@@ -2,10 +2,10 @@
 """Review round N UX P2 8: the movie frame-diff rule. Every frame's mean absolute luma change
 (0-255, on a 240x108 downscale) vs the frame before; a jump > LIMIT (5) must sit next to a scene
 change the capture itself made (a "CUT <frame>" line in its log, +-WINDOW frames). Prints the
-jumps outside those windows and exits 1 when there are any.
+jumps outside those windows and exits 1 when there are more than --max-outside (default 0).
 Round O: PANEL / TRANSITION lines are exempt too (logged, counted apart); with --trimmed the movie
 starts at the log's READY frame (the blank boot frames were cut by the encoder).
-Usage: asahome-frame-diff.py <movie.mp4> <capture log> [--limit=5] [--window=12] [--json=out.json] [--trimmed]"""
+Usage: asahome-frame-diff.py <movie.mp4> <capture log> [--limit=5] [--window=12] [--max-outside=0] [--json=out.json] [--trimmed]"""
 import json, subprocess, sys
 import numpy as np
 
@@ -58,6 +58,7 @@ def main():
         print("  JUMP frame %d diff %.2f" % (i, d))
     if "json" in opts:
         json.dump(res, open(opts["json"], "w"), indent=1)
-    sys.exit(1 if outside else 0)
+    cap = int(opts.get("max-outside", 0))
+    sys.exit(1 if len(outside) > cap else 0)
 
 main()
