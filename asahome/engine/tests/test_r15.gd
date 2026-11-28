@@ -20,6 +20,7 @@ func run(t) -> void:
 	await _seasonal_finale(t, main)
 	await _one_bird(t, main)
 	await _cards_fade(t, main)
+	await _nine_used_stamp(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -270,3 +271,27 @@ func _cards_fade(t, main) -> void:
 	main.room_shop.close()
 	t.check(s1 < 0.9, "O UX P2: the shop fades in (alpha %.2f after a frame)" % s1)
 	main.room_shop.root.modulate.a = 1.0
+
+# ---------------------------------------------------------------- tech P2 1: a drawn 9-slice is "used"
+class NineProbe extends Control:
+	var name_9 := "ui_guest_panel_9s"
+	var draws := 0
+	var k := 0
+	func _draw() -> void:
+		k = UiBars.draw_nine(self, name_9, Rect2(Vector2.ZERO, Vector2(120, 60)))
+		draws += 1
+
+func _nine_used_stamp(t, main) -> void:
+	var pr := NineProbe.new()
+	pr.size = Vector2(120, 60)
+	main.add_child(pr)
+	for i in 10:
+		pr.queue_redraw()
+		await t.process_frame
+	var p: String = UiBars._path(UiBars.DIR, pr.name_9, pr.k)
+	var key := "%s@%d" % [pr.name_9, pr.k]
+	t.check(pr.draws >= 10 and pr.k > 0 and UiBars._tex.has(p) and UiBars._boxes.has(key), "tech P2 1: setup: a 9-slice drawn for 10 frames (%d draws, k %d)" % [pr.draws, pr.k])
+	UiBars.release_unused(3)
+	t.check(UiBars._tex.has(p) and UiBars._tex[p] != null and UiBars._boxes.has(key), "tech P2 1: release_unused keeps a 9-slice drawn this frame (_tex %s, _boxes %s)" % [UiBars._tex.has(p), UiBars._boxes.has(key)])
+	pr.queue_free()
+	await t.process_frame
