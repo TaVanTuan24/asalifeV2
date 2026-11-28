@@ -66,7 +66,10 @@ func occluders() -> Array:
 			continue
 		var cut := furniture_rect(n).intersection(body)
 		var need := COVER_KEEP if _covering.has(n) else COVER_MIN
-		if cut.get_area() >= area * need:
+		# review round R GAME P2 6: only REAL overlap counts. The sprite's bounding box has empty corners
+		# (a coffee table's transparent top corners faded it with Asa a tile away); the cut is the
+		# area of its opaque pixels inside her body box.
+		if cut.get_area() >= area * need and opaque_cut_area(n, cut) >= area * need:
 			out.append(n)
 	# review round N P2 6 / Q GAME P1: tall decor (the Tết mai) fades when it is drawn over Asa
 	# and covers her. Draw order is DepthSort / z_index (the same source as the renderer), not
@@ -84,6 +87,41 @@ func occluders() -> Array:
 	return out
 
 const DECOR_GROUP := "asa_occluder"
+const OPAQUE_STEP := 3
+const OPAQUE_ALPHA := 0.25
+var _imgs := {}   # texture instance id -> Image (cpu copy, read once)
+
+## Area (px) of [n]'s OPAQUE pixels inside [cut] (the sprite's box ∩ Asa's body box); [cut]'s own area
+## when the piece has no readable sprite (a drawn box, a test fake).
+func opaque_cut_area(n, cut: Rect2) -> float:
+	if not (n is FurnitureNode) or not n.uses_sprite() or not n.frame.has("texture"):
+		return cut.get_area()
+	var tex = n.frame["texture"]
+	if tex == null:
+		return cut.get_area()
+	var key: int = tex.get_instance_id()
+	if not _imgs.has(key):
+		var im: Image = tex.get_image() if tex.has_method("get_image") else null
+		_imgs[key] = im
+	var img: Image = _imgs[key]
+	if img == null or img.is_empty():
+		return cut.get_area()
+	var reg: Rect2 = n.frame["region"]
+	var origin: Vector2 = n.global_position - n.frame["anchor"]
+	var hit := 0
+	var y := cut.position.y
+	while y < cut.end.y:
+		var x := cut.position.x
+		while x < cut.end.x:
+			var px := Vector2(x, y) - origin
+			if px.x >= 0.0 and px.y >= 0.0 and px.x < reg.size.x and px.y < reg.size.y:
+				var ix := int(reg.position.x + px.x)
+				var iy := int(reg.position.y + px.y)
+				if ix < img.get_width() and iy < img.get_height() and img.get_pixel(ix, iy).a >= OPAQUE_ALPHA:
+					hit += 1
+			x += OPAQUE_STEP
+		y += OPAQUE_STEP
+	return float(hit * OPAQUE_STEP * OPAQUE_STEP)
 
 ## Round P: a decor piece's depth on screen (the vase answers its tile centre: it is drawn at the
 ## tile's top corner, so a mai on the tile in front of Asa's tile is in front of her).

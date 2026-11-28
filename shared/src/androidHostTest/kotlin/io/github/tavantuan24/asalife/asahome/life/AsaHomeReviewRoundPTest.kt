@@ -50,7 +50,10 @@ class AsaHomeReviewRoundPTest {
                 val step = AsaHomeLifeRoundO.stepOf(sub, st)
                 assertTrue(step in 1..subs, "${pj.id} stage $st sub $sub: bước $step past $subs")
                 val show = AsaHomeLifeRoundO.showLine(pj.id, st, sub, false, false)
-                assertTrue("bước $step" in show && "bước ${subs + 1}" !in show, "${pj.id}: show '$show' bước $step of $subs")
+                // review round R GAME P2 1-2: no "bước N" at all (it clashed with the chip's 3/5); one numeric style
+                assertTrue("bước" !in show, "${pj.id}: show '$show' has no step number")
+                if (sub in 1 until subs) assertTrue("$sub/$subs" in show, "${pj.id}: show '$show' says $sub/$subs")
+                if (sub == 0) assertTrue("/" !in AsaHomeLifeRoundO.changeAt(pj.id, st, 0, false)!!, "${pj.id}: sub 0 has no fraction")
                 val c = lines[sub]
                 assertFalse(c.contains("một phần ba một "), "${pj.id}: clumsy fraction '$c'")
             }

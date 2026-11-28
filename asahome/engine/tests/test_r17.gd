@@ -13,6 +13,7 @@ func run(t) -> void:
 	await _keep_asa(t, main)
 	await _lixi_spot(t, main)
 	await _toast_wrap(t, main)
+	await _opaque_cover(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -79,3 +80,23 @@ func _toast_wrap(t, main) -> void:
 		para.width = maxf(1.0, lab.size.x - pad - 2.0 - 12.0)
 		t.check(para.get_line_count() > n or n >= 3, "R UX P2: the toast width is the narrowest that keeps %d lines" % n)
 	hud.toast("")
+
+# ---------------------------------------------------------------- GAME P2 6: faded only on real overlap
+func _opaque_cover(t, main) -> void:
+	var occ = main.room_occlusion if main.get("room_occlusion") != null else null
+	if occ == null:
+		occ = RoomOcclusion.new()
+		occ.setup(main)
+	var im := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(20, 40):
+		for x in range(10, 30):
+			im.set_pixel(x, y, Color(1, 1, 1, 1))   # an opaque block in the lower middle; transparent corners
+	var n := FurnitureNode.new()
+	n.frame = {"texture": ImageTexture.create_from_image(im), "region": Rect2(0, 0, 40, 40), "anchor": Vector2.ZERO}
+	n.global_position = Vector2.ZERO
+	var corner := Rect2(0, 0, 8, 8)     # inside the box, on transparent pixels
+	var block := Rect2(12, 22, 8, 8)    # on the opaque block
+	t.check(occ.opaque_cut_area(n, corner) == 0.0, "R GAME P2 6: a box corner with no pixels is no overlap (%.0f px)" % occ.opaque_cut_area(n, corner))
+	t.check(occ.opaque_cut_area(n, block) >= 48.0, "R GAME P2 6: the opaque block is real overlap (%.0f of %.0f px)" % [occ.opaque_cut_area(n, block), block.get_area()])
+	n.free()

@@ -108,7 +108,7 @@ func _finish_and_after(main, ctl, hud, rj, hl) -> void:
 	_in_finale = false
 	var side: Dictionary = done.get("side", {}) if done.get("side") is Dictionary else {}
 	var ran: bool = rj._side_work(side, true) if not side.is_empty() else false
-	await _frames(60)
+	await _side_settle(ctl, rj, side)
 	main._refresh_status()
 	var st: String = hud.status_label.text
 	var want: String = rj.project_status()
@@ -203,6 +203,19 @@ func _asa_box(main) -> Rect2:
 	return fr[0] if not fr.is_empty() else Rect2()
 
 ## P1 1: the finish as a moment.
+## review round R GAME P2 5: the side project's still is taken when Asa is AT her prop (the herbs: beside the
+## plant, watering), not 1 s in while she is still standing where the finale left her (the "same tile beside the bear").
+func _side_settle(ctl, rj, side: Dictionary) -> void:
+	var water: bool = str(side.get("pose", "")) == "water"
+	for i in 30 * 12:
+		await process_frame
+		if water:
+			if ctl.asa.oneshot_state() == "water":
+				break
+		elif i > 30 and ctl.asa.interaction_placement() != "" and not ctl.asa.is_walking():
+			break
+	await _frames(20)
+
 func _finale_act(main, ctl, hud, rj, hl) -> void:
 	var pl := _players()
 	var done: Dictionary = ((pl.get("evening", {}) as Dictionary).get("done", {}) as Dictionary).duplicate(true)
@@ -275,10 +288,10 @@ func _open_1905_side(main, ctl, hud, rj, hl) -> void:
 	var s0: int = rj.side_sessions
 	_with_project(hl, done)
 	for i in 30 * 9:
-		if rj.side_sessions > s0 and ctl.asa.interaction_placement() == "" and not ctl.asa.is_walking():
+		if rj.side_sessions > s0:
 			break
 		await process_frame
-	await _frames(30)
+	await _side_settle(ctl, rj, side)
 	var proj_at: String = main.room_round_f._placement_for(str(done.get("prop", "")))
 	var at: String = rj.side_spot
 	main._refresh_status()

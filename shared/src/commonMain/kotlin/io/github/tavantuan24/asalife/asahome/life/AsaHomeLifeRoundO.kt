@@ -29,14 +29,14 @@ object AsaHomeLifeRoundO {
     )
     /** Four frames per line (vi to en); %n = sessions, %c = what changed. Picked by the date. */
     private val FRAMES = listOf(
-        "Lúc bạn vắng, Asa làm thêm %n lần, giờ đã có %c." to "While you were away Asa worked on it %n times; now there's %c.",
-        "Bạn đi vắng thì Asa vẫn chăm chỉ: %n buổi, và %c là phần mới nhất." to "Asa kept at it while you were out: %n sessions, and %c is the newest bit.",
-        "Asa khoe nè: %c! Asa làm %n buổi lúc bạn không ở nhà." to "Asa shows you: %c! She did %n sessions while you were out.",
-        "Trong lúc chờ bạn, Asa làm %n buổi. Bạn nhìn thử %c xem." to "While waiting for you Asa did %n sessions. Have a look at %c.",
+        "Lúc bạn vắng, Asa làm thêm %n lần. Giờ thì %c." to "While you were away Asa worked on it %n times. Now: %c.",
+        "Bạn đi vắng, Asa vẫn chăm chỉ làm %n buổi. Phần mới nhất: %c." to "Asa kept at it while you were out: %n sessions. The newest bit: %c.",
+        "Asa khoe nè! Lúc bạn không ở nhà Asa làm %n buổi: %c." to "Asa shows you! She did %n sessions while you were out: %c.",
+        "Trong lúc chờ bạn, Asa làm %n buổi. Bạn xem thử nha: %c." to "While waiting for you Asa did %n sessions. Have a look: %c.",
     )
     private val FRAMES_EN_ONE = listOf(
-        "While you were away Asa worked on it once; now there's %c.", "Asa kept at it while you were out: one session, and %c is the newest bit.",
-        "Asa shows you: %c! She did one session while you were out.", "While waiting for you Asa did one session. Have a look at %c.",
+        "While you were away Asa worked on it once. Now: %c.", "Asa kept at it while you were out: one session. The newest bit: %c.",
+        "Asa shows you! She did one session while you were out: %c.", "While waiting for you Asa did one session. Have a look: %c.",
     )
     fun variants(id: String): Int = if (CHANGE.containsKey(id)) FRAMES.size else 0
     private fun change(id: String, stage: Int, en: Boolean): String? =
@@ -55,32 +55,15 @@ object AsaHomeLifeRoundO {
         val done = sub.coerceIn(0, subs)
         return fracLine(done, subs, c, en)
     }
-    /** Unique, natural wording of [done]/[subs] of [c] (one line per sub-step). */
+    /**
+     * Unique wording of [done]/[subs] of [c] (one line per sub-step). Review round R GAME P2 1-2: ONE
+     * fraction style, numeric like the chip ("Phần 3/5"), counted in "đoạn" so it can never be mistaken for the
+     * stage; no "bước 1" at the start (the start says what is about to happen, no number).
+     */
     internal fun fracLine(done: Int, subs: Int, c: String, en: Boolean): String {
-        if (done <= 0) return if (en) "the first touches of $c" else "những nét đầu của $c"
-        if (done >= subs) return if (en) "$c, finished" else "$c, đã trọn"
-        val n = done
-        val d = subs
-        if (en) {
-            val bit = when {
-                n * 4 == d -> "a quarter of"
-                n * 3 == d -> "a third of"
-                n * 2 == d -> "half of"
-                n * 3 == 2 * d -> "two thirds of"
-                n * 4 == 3 * d -> "three quarters of"
-                else -> "$n/$d of"
-            }
-            return "$c, $bit the way"
-        }
-        val bit = when {
-            n * 4 == d -> "được khoảng một phần tư"
-            n * 3 == d -> "được khoảng một phần ba"
-            n * 2 == d -> "được một nửa"
-            n * 3 == 2 * d -> "được khoảng hai phần ba"
-            n * 4 == 3 * d -> "được khoảng ba phần tư"
-            else -> "được $n/$d"
-        }
-        return "$c, $bit"
+        if (done <= 0) return if (en) "getting ready for $c" else "chuẩn bị cho $c"
+        if (done >= subs) return if (en) "$c, all done" else "$c, đã xong"
+        return if (en) "$c, $done/$subs parts done" else "$c, xong $done/$subs đoạn"
     }
     /** The 1-based step shown on the chip: after the increment, never past [subs]. */
     fun stepOf(sub: Int, stage: Int): Int {
@@ -133,14 +116,14 @@ object AsaHomeLifeRoundO {
     fun todayBeat(
         date: kotlinx.datetime.LocalDate, guestLast: Map<String, String>, guestNames: Map<String, String>,
         photos: List<LifePhoto>, weekName: String, weekNameEn: String, have: Int, need: Int,
-        avoidKind: String = "", avoidLine: String = "",
+        avoidKind: String = "", avoidLine: String = "", extras: List<Today> = emptyList(),
     ): Today {
         // review round Q GAME P2: never the same KIND two days running (days 2 and 3 were both
         // photo when there was no guest). The caller passes yesterday's kind (Life stores it in
         // lastToday). A walk over guestLast cannot reconstruct yesterday: that map only keeps
         // each kind's latest visit, so a later visit erases the memory that yesterday used.
         val ds = date.toString()
-        val cands = beatCands(date, guestLast.filterValues { it < ds }, guestNames, photos.filter { it.date <= ds }, weekName, weekNameEn, have, need)
+        val cands = beatCands(date, guestLast.filterValues { it < ds }, guestNames, photos.filter { it.date <= ds }, weekName, weekNameEn, have, need, extras)
         return cands.firstOrNull { avoidKind.isEmpty() || it.kind != avoidKind }
             ?: cands.firstOrNull { avoidLine.isEmpty() || it.line != avoidLine }
             ?: cands.first()
@@ -149,9 +132,10 @@ object AsaHomeLifeRoundO {
     /** The day's candidates, in preference order (the date's rotation first), the weekly line last in two frames. */
     private fun beatCands(
         date: kotlinx.datetime.LocalDate, guestLast: Map<String, String>, guestNames: Map<String, String>,
-        photos: List<LifePhoto>, weekName: String, weekNameEn: String, have: Int, need: Int,
+        photos: List<LifePhoto>, weekName: String, weekNameEn: String, have: Int, need: Int, extras: List<Today> = emptyList(),
     ): List<Today> {
         val d = date.toString()
+        val e0 = date.toEpochDays()
         val past = guestLast.filter { it.value < d }.maxByOrNull { it.value }
         val photo = photos.filter { it.date <= d }.maxByOrNull { it.date }
         val guest = past?.let { (k, on) ->
@@ -159,11 +143,17 @@ object AsaHomeLifeRoundO {
             val vi = n?.let { "$it (${GUEST_VI[k] ?: k})" } ?: (GUEST_VI[k] ?: k)
             val en = n?.let { "$it (${GUEST_EN[k] ?: k})" } ?: (GUEST_EN[k] ?: k)
             val dm = on.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
-            Today("guest", "Asa nhớ $vi ghé chơi hôm $dm, còn để lại hơi ấm trên thảm.", "Asa remembers $en dropping by on $dm.", k)
+            val gv = (e0 + k.length).mod(3)
+            Today("guest",
+                listOf("Asa nhớ $vi ghé chơi hôm $dm, còn để lại hơi ấm trên thảm.", "Hôm $dm có $vi ghé nhà, Asa vẫn còn nhớ tiếng bước chân nhỏ xíu.", "Nghĩ lại hôm $dm $vi ghé chơi, Asa mỉm cười một mình.")[gv],
+                listOf("Asa remembers $en dropping by on $dm.", "On $dm $en came over; Asa still remembers the tiny footsteps.", "Thinking back to $dm, $en's visit makes Asa smile.")[gv], k)
         }
         val pic = photo?.let {
             val dm = it.date.substringAfter('-').split('-').let { p -> "${p.getOrElse(1) { "" }}/${p.getOrElse(0) { "" }}" }
-            Today("photo", "Asa dán ảnh ngày $dm vào nhật ký, kèm một nét vẽ trái tim.", "Asa stuck the $dm photo in her diary with a little heart.")
+            val pv = (e0 + dm.length).mod(3)
+            Today("photo",
+                listOf("Asa dán ảnh ngày $dm vào nhật ký, kèm một nét vẽ trái tim.", "Asa lật lại tấm ảnh ngày $dm trong nhật ký và chạm nhẹ lên góc ảnh.", "Tấm ảnh ngày $dm vẫn nằm ngay ngắn trong nhật ký của Asa.")[pv],
+                listOf("Asa stuck the $dm photo in her diary with a little heart.", "Asa flips back to the $dm photo in her diary and touches its corner.", "The $dm photo still sits neatly in Asa's diary.")[pv])
         }
         val left = (need - have).coerceAtLeast(0)
         fun goal(second: Boolean) = Today("goal",
@@ -174,11 +164,15 @@ object AsaHomeLifeRoundO {
         val e = date.toEpochDays()
         val g0 = goal(e.mod(2) == 1)
         val g1 = goal(e.mod(2) == 0)
+        val g2 = if (left == 0) Today("goal", "Tuần này Asa tự hào lắm: mục tiêu \"$weekName\" đã đủ rồi.", "Asa is proud: the weekly goal \"$weekNameEn\" is complete.")
+            else Today("goal", "Asa nhẩm tính: mục tiêu tuần \"$weekName\" xong $have/$need, thêm $left lần nữa là đủ.", "Asa tallies it up: weekly goal \"$weekNameEn\" $have/$need, $left more to go.")
         // review round Q: rotate among the kinds that actually exist. A hole in [guest, pic, goal]
         // used to fall through to the photo two days running when there was no guest.
-        val present = listOfNotNull(guest, pic, g0)
-        val first = present[e.mod(present.size)]
-        return (listOf(first) + present.filter { it.kind != first.kind || it.line != first.line } + listOf(g1)).distinctBy { it.line }
+        // review round R GAME P2 4: more kinds (tea / story callbacks from [extras]), 3 wordings per kind, and a
+        // rotation that drifts (e + e/size) so the order is not the same fixed cycle every few days.
+        val present = listOfNotNull(guest, pic, if (e.mod(3) == 0) g2 else g0) + extras
+        val first = present[(e + e / present.size).mod(present.size)]
+        return (listOf(first) + present.filter { it.kind != first.kind || it.line != first.line } + listOf(g1, g0)).distinctBy { it.line }
     }
 
     // ---------------------------------------------------------------- P2 6: a visit shows today's bit
@@ -186,8 +180,7 @@ object AsaHomeLifeRoundO {
     fun showLine(id: String, stage: Int, sub: Int, done: Boolean, en: Boolean): String {
         if (done) return if (en) "Asa shows you the finished piece again, proudly." else "Asa lại khoe thành phẩm, tự hào lắm."
         val c = changeAt(id, stage, sub, en) ?: return if (en) "Asa shows you today's bit." else "Asa khoe phần làm hôm nay."
-        val step = stepOf(sub, stage)
-        return if (en) "Look! Today's bit: $c (step $step)." else "Bạn xem nè! Phần hôm nay: $c (bước $step)."
+        return if (en) "Look! Today's bit: $c." else "Bạn xem nè! Phần hôm nay: $c."
     }
 
     // ---------------------------------------------------------------- P3 8: seasonal projects

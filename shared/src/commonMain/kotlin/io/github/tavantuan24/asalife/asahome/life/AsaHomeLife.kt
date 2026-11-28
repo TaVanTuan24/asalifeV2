@@ -2056,7 +2056,16 @@ class AsaHomeLife(
                 val prev = s.todayBeats[yest] ?: ""
                 val avoidKind = prev.substringBefore('|', "")
                 val avoidLine = if ('|' in prev) prev.substringAfter('|') else ""
-                val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine)
+                // review round R GAME P2 4: callbacks to what the player already did (tea, a story night)
+                val dsNow = date.toString()
+                val extras = buildList {
+                    if ((s.perfectCount["tea"] ?: 0) > 0) add(AsaHomeLifeRoundO.Today("tea", "Asa nhớ ấm trà nhài pha trọn vẹn lần trước, hương còn thơm trong bếp.", "Asa remembers the perfect jasmine tea; its scent still lingers in the kitchen."))
+                    s.storyDay.filter { it.key < dsNow && it.value > 0 }.keys.maxOrNull()?.let { sd ->
+                        val dm = sd.substringAfter('-').split('-').let { "${it.getOrElse(1) { "" }}/${it.getOrElse(0) { "" }}" }
+                        add(AsaHomeLifeRoundO.Today("story", "Asa nhớ buổi đọc truyện cùng bạn hôm $dm, nghĩ tới là thấy ấm lòng.", "Asa remembers reading together on $dm; it still feels warm."))
+                    }
+                }
+                val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine, extras)
                 val rec = "${t.kind}|${t.line}"
                 val ds = date.toString()
                 if (s.todayBeats[ds] != rec) {
