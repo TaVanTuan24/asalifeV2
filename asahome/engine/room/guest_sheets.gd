@@ -272,7 +272,15 @@ func request(k: String, sync := false, over_cap := false) -> void:
 			# round H: a load left pending by a release is wanted again: keep it, current generation
 			pending[p][3] = int(generation.get(k, 0))
 		else:
-			if TexLoader.request(p, "guest:%s#%d" % [k, get_instance_id()]) == OK:
+			# review round P leftover: a previous GuestSheets may have left this path in
+			# TexLoader.requested (LOADED, not yet fetched) without pending / orphans — a new
+			# request() used to count as a dup (r16 quiet run: 8 puppy strips, guest:puppy<-guest:puppy st3).
+			# Adopt that load; never load_threaded_request a path already in flight or finished-unfetched.
+			if TexLoader.requested.has(p) or TexLoader.queued.has(p):
+				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
+				in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
+				orphans.erase(p)
+			elif TexLoader.request(p, "guest:%s#%d" % [k, get_instance_id()]) == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 				in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
 			else:
