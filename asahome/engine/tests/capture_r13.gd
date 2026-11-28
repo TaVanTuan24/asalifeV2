@@ -142,7 +142,7 @@ func _zoom_on(at_fn: Callable, vs: Vector2) -> void:
 	cam.target_pos = cam.clamp_pos(cam.target_pos + (pt - vs * 0.5) / cam.target_zoom, cam.target_zoom)
 	var z0: float = cam.zoom.x
 	var mids := 0
-	for i in 60:
+	for i in 90:
 		await process_frame
 		if cam.easing() and absf(cam.zoom.x - z0) > 0.001 and absf(cam.zoom.x - cam.target_zoom) > 0.001:
 			mids += 1
@@ -677,7 +677,7 @@ func _run() -> void:
 	print("TET tray=%s fruits=%d vase=%s lanterns=%s" % [str(df.tray_node != null), df.tray_node.fruits.size() if df.tray_node != null else -1, str(df.vase_cell), str(df.sprite_mode)])
 	await _s("tet_overview")
 	if df.tray_node != null:
-		await _zoom_on(func(): return (df.tray_node as Node2D).get_global_transform_with_canvas().origin + Vector2(0, -40), vs)
+		await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs)  # Q UX P2: frame the tray, not a point above it
 		await _clean(ctl, hud)
 		await _s("tet_tray_close")
 		# r13 UX 11: the lì xì card in the tray close-up keeps off Asa (and the tray)

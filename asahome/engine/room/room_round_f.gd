@@ -364,7 +364,18 @@ func _tick_guest_bar() -> void:
 				main.room_hud.point_at(func(): return main.room_guests.head_point() if main.room_guests != null and main.room_guests.kind != "" else null)
 		return
 	guest_offscreen = false
-	guest_bar.visible = true
+	# review round Q: tween the bar in (the r16 movie popped it on at frame 8411)
+	if not guest_bar.visible:
+		guest_bar.visible = true
+		if not bool(main.get("reduced_motion") if main != null else false):
+			guest_bar.modulate.a = 0.0
+			var tw: Tween = guest_bar.create_tween()
+			tw.tween_property(guest_bar, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.finished.connect(func(): UiFade.mark("bar_settle"))
+		else:
+			guest_bar.modulate.a = 1.0
+	else:
+		guest_bar.visible = true
 	var treats_row := guest_bar.get_node("Treats")
 	for b in treats_row.get_children():
 		(b as Button).disabled = _guest_done.has("treat")

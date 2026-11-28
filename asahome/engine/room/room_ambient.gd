@@ -146,6 +146,7 @@ func _fade_overlay(c: Color) -> void:
 	light_fades += 1
 	_overlay_tw = create_tween()
 	_overlay_tw.tween_property(overlay, "color", c, LIGHT_FADE_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_overlay_tw.finished.connect(func(): UiFade.mark("lighting_settle"))
 	target_tint = c
 
 var target_tint := Color(0, 0, 0, 0)   # tests: where the fade is going

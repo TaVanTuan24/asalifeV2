@@ -35,11 +35,29 @@ func _s(name: String) -> void:
 			_main.overlay.release("lixi")
 		_chk("tray_close_no_lixi", not rj.lixi_up(), "lì xì card up: %s" % rj.lixi_up())
 	if name.begins_with("project_done_") or name in ["finale_moment", "finale_act"]:
+		# review round Q GAME P1: wait until the finale walk finishes, then let the fade settle.
+		# The r16 shot was taken 11 frames after finale_start, still mid-walk behind the mai.
+		var rj2 = _main.room_round_j
+		var ctl2 = _main.asa_controller()
+		for i in 30 * 5:
+			if rj2 != null and rj2._finale_walk == "" and ctl2 != null and ctl2.asa != null and not ctl2.asa.is_walking() and ctl2.asa.act_kind != "":
+				break
+			await process_frame
 		var occ = _main.room_occlusion
-		for i in 3:
+		if _main.room != null:
+			_main.room.resort_now()
+		for i in 12:
 			occ._process(0.1)
+			await process_frame
 		var vis: float = occ.visible_fraction()
-		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (cover at her tile %.2f, decor %s)" % [vis * 100.0, occ.cover_at(_main.asa_controller().asa.tile), str((_hl.life if _hl != null else {}).get("event", {}))])
+		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (pixel, cover at her tile %.2f, decor %s, walk '%s')" % [vis * 100.0, occ.cover_at(ctl2.asa.tile) if ctl2 != null and ctl2.asa != null else -1.0, str((_hl.life if _hl != null else {}).get("event", {})), rj2._finale_walk if rj2 != null else ""])
+	if name == "tet_tray_close":
+		var df = _main.room_decor_f
+		if df != null and df.tray_node != null:
+			var tr: Rect2 = df.tray_node.screen_rect()
+			var vs2: Vector2 = _main.get_viewport().get_visible_rect().size
+			var mid: Vector2 = tr.get_center()
+			_chk("tray_close_framed", tr.has_area() and mid.x > vs2.x * 0.25 and mid.x < vs2.x * 0.75 and mid.y > vs2.y * 0.2 and mid.y < vs2.y * 0.85, "tray close-up frames the tray at %s in %s" % [tr, vs2])
 	if rj != null and rj.lixi_up() and name.begins_with("tet_"):
 		lixi_spots[name] = rj.lixi_card.position
 	await super._s(name)

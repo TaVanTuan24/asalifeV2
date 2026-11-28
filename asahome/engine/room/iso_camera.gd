@@ -56,7 +56,7 @@ var _ease_s := EASE_S
 ## Review round K UX 5 / 6: close-ups (guest, hug) zoom at most CLOSE_UP_MAX x the view they started
 ## from (stacked close-ups never multiply) and ease in and out over CLOSE_UP_EASE_S (no hard cut).
 const CLOSE_UP_MAX := 1.4
-const CLOSE_UP_EASE_S := 0.35
+const CLOSE_UP_EASE_S := 0.6   # review round Q: was 0.35; mid-ease of a short zoom jumped (xmas 4007-4012)
 var close_up_base := 0.0     # the zoom before the first open close-up (0: none open)
 var close_ups_open := 0
 var close_up_eases := 0      # tests
@@ -284,7 +284,13 @@ func enter_overview() -> void:
 
 ## Review r2: a timed smoothstep from the current view to the target (instead of the soft lerp).
 func start_ease(secs := EASE_S) -> void:
-	_ease_s = maxf(0.05, secs)
+	# review round Q: a large zoom / pan eases longer so mid-ease luma stays under the frame-diff cap
+	var dz := absf(target_zoom - zoom.x) / maxf(0.001, zoom.x)
+	var dpix := position.distance_to(target_pos) * zoom.x
+	var need := maxf(secs, 0.6 + 0.4 * clampf(maxf(dz * 2.0, dpix / 400.0), 0.0, 1.5))
+	if bool(reduced_motion):
+		need = 0.05
+	_ease_s = maxf(0.05, need)
 	_ease_t = 0.0
 	_ease_zoom = zoom.x
 	_ease_pos = position

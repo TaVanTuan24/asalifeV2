@@ -666,7 +666,10 @@ func _beside(props: Array, placement_id := "") -> Dictionary:
 func water_plant(node = null, speak := true, by_user := true) -> bool:
 	if asa == null or asa.mode != AsaCharacter.Mode.IDLE or edit_mode or paused or busy_loop():
 		return false
-	_face_node(node)
+	if _act_face != "" and _act_kind == "water":
+		asa._set_facing(_act_face)
+	else:
+		_face_node(node)
 	if not asa.has_own_clip("water") or not asa.play_oneshot("water", 0.3):
 		return false
 	water_count += 1
@@ -689,7 +692,10 @@ func go_water(placement_id := "", speak := true, by_user := true) -> bool:
 	if b.is_empty():
 		return false
 	_act_user = by_user
-	return _go_act("water", b["tile"], str(b["node"].placement_id), "", speak)
+	# review round Q GAME P3: face the plant (open_1905_side was watering in S, back to the pot)
+	var d: Vector2 = rect_mid(b["node"].tile_rect) - (Vector2(b["tile"]) + Vector2(0.5, 0.5))
+	var face := AsaFacing.from_vector(d, "S") if d.length() > 0.1 else "S"
+	return _go_act("water", b["tile"], str(b["node"].placement_id), face, speak)
 
 ## Floor tiles in front of [c] on screen (+x, +y, +x+y) must be free so no furniture is drawn over
 ## her knees and she never sorts behind something she visually sits in front of. Rugs and other

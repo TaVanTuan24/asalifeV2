@@ -853,14 +853,12 @@ func _apply_work_visuals() -> void:
 	var chair = room.placement_node(interaction_placement())
 	if chair != null and chair.has_method("set_visual_offset_tiles"):
 		chair.set_visual_offset_tiles(work_visual_shift())
-	var hidden: Array = _ix.get("hiddenLaptops", [])
+	# review round Q UX P2: keep the laptop (or any desk-surface prop) visible during a work
+	# session — hiding it left the desk bare in work_block_session. The chair still follows her.
 	var desk = room.placement_node(str(_ix.get("deskId", "")))
 	for n in AsaWork.laptops_on_desk(room, desk):
-		n.visible = false
-		var pid := str(n.placement_id)
-		if pid not in hidden:
-			hidden.append(pid)
-	_ix["hiddenLaptops"] = hidden
+		n.visible = true
+	_ix["hiddenLaptops"] = []
 
 func _clear_work_visuals(ix: Dictionary) -> void:
 	if room == null:

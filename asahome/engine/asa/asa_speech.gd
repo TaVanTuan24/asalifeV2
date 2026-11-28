@@ -22,7 +22,7 @@ const BORDER := Color(0.55, 0.42, 0.62, 0.7)
 const ZOOMED_OUT := 0.7
 
 func _ready() -> void:
-	layer = 14
+	layer = 18   # review round Q: above RoomJuice (17) so finale confetti sits behind the bubble
 	panel = PanelContainer.new()
 	panel.name = "Bubble"
 	panel.visible = false
