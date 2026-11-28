@@ -279,8 +279,19 @@ func request(k: String, sync := false, over_cap := false) -> void:
 				_set_tex(st, _tex(p))
 
 ## Round F: picks up finished threaded loads (call every frame).
+const GRAVE_POLLS := 4
+var _grave: Array = []   # [texture, polls left]: released textures kept alive for a few frames
+var grave_peak := 0      # tests
 func poll() -> int:
 	var done := 0
+	if not _grave.is_empty():
+		grave_peak = maxi(grave_peak, _grave.size())
+		var keep: Array = []
+		for gv in _grave:
+			gv[1] = int(gv[1]) - 1
+			if int(gv[1]) > 0:
+				keep.append(gv)
+		_grave = keep
 	# review round J T5: deferred kinds retry only when the resident / in-flight bytes changed
 	# (no request() storm every frame while another species holds the budget)
 	if not deferred.is_empty():
@@ -341,6 +352,11 @@ func release(k: String) -> void:
 		# Round G TECH 2 + round H: a pending threaded load stays in [pending] tagged with the old
 		# generation; poll() hands it over once it has finished (never a blocking get here) and
 		# drops it as stale.
+		# review round P tech (stress run 3: "uninitialized RID" after a release): the guest's canvas
+		# item may still hold draw commands for this texture until its next redraw, so the released
+		# texture stays referenced for a few polls (frames) before it can be freed
+		if st.get("tex") != null:
+			_grave.append([st["tex"], GRAVE_POLLS])
 		st["tex"] = null
 		resident.erase(_rkey(st))
 

@@ -648,7 +648,7 @@ func _process(delta: float) -> void:
 	if lean_t > 0.0:
 		lean_t = maxf(0.0, lean_t - delta)
 		queue_redraw()
-	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty()) and gs.poll() > 0:
+	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty() or not gs._grave.is_empty()) and gs.poll() > 0:
 		queue_redraw()
 	step(delta)
 
