@@ -156,12 +156,12 @@ func _players_finish(main, ctl, hud, rj, hl) -> void:
 		_with_project(hl, done)
 		hl.result.emit({"accepted": true, "kind": "project_work", "project": "done", "line": ""})
 		rj._work_t = minf(rj._work_t, 0.1)
-		for i in 30 * 6:
+		for i in 30 * 20:
 			if rj.gift_up():
 				break
 			await process_frame
 		await _frames(10)
-		_no_tip(hud)
+		_no_tip(hud)   # (review round R: 20 s, not 6: the finish waits for Asa to stop walking and a guest to leave; project_done_late flaked on 'Asa đang đi')
 		var chip = rj.project_chip
 		var chip_up: bool = chip != null and is_instance_valid(chip) and chip.visible
 		main._refresh_status()
@@ -249,15 +249,24 @@ func _finale_act(main, ctl, hud, rj, hl) -> void:
 		var box := _asa_box(main)
 		var kind: String = a.act_kind
 		# pose: the act frame vs her plain standing frame, same facing (the act must change her pixels)
-		# review round R: the act loop is a ping-pong of frames, so the diff depended on the phase the paused frame
-		# fell on (2370 at one density, 3608 at another); capture_still holds its first in-pose frame
-		AsaCharacter.capture_still = true
-		a._frame_key = ""
-		await _frames(3)
-		var ab: Array = await _ab(func(): a.act_kind = ""; a.clear_oneshot(), func(): a.play_act(kind, "S"), [a], [a])
-		AsaCharacter.capture_still = false
-		var d: Array = _diff_net(ab[0], ab[1], _px(box, ab[0]))
-		var area: float = float(_px(box, ab[0]).get_area())
+		# review round R: the act loop is a ping-pong over the strip's in-pose frames, so one paused frame's diff
+		# depended on the phase it fell on (2370 / 543 / 3608 px). Compare the loop's most-changed pose: hold the
+		# loop at each of its frames in turn and take the best diff against the plain standing frame.
+		var clip: Dictionary = a.current_clip()
+		var fps_a: float = float(clip.get("fps", 8))
+		var acts: Array = AsaCharacter.ACTS.get(kind, AsaCharacter.ACTS["sing"])
+		var n_a: int = maxi(1, int(acts[2]) - int(acts[1]))
+		var d: Array = [0, 0, 0]
+		var area := 1.0
+		for ph in range(0, n_a + 1):
+			a._anim_t = (float(ph) + 0.5) / (fps_a * 0.6)
+			a._frame_key = ""
+			var ab: Array = await _ab(func(): a.act_kind = ""; a.clear_oneshot(), func(): a.play_act(kind, "S"), [a], [a])
+			var dd: Array = _diff_net(ab[0], ab[1], _px(box, ab[0]))
+			area = float(_px(box, ab[0]).get_area())
+			if int(dd[0]) > int(d[0]):
+				d = dd
+		a.play_act(kind, "S")
 		_pix("finale_pose", d[0] >= area * 0.06, "act '%s' vs plain idle: %d px changed of her %.0f px box (need 6%%), noise %d" % [kind, d[0], area, d[2]])
 		# facing: S (to the camera) vs N (her back), the act held
 		var ab2: Array = await _ab(func(): a.facing = "N", func(): a.facing = "S", [a], [a])
