@@ -167,7 +167,7 @@ func oneshot_state() -> String:
 ## Returns false when the clip is absent so callers can keep speech-only fallback.
 func play_oneshot(state: String, hold := 0.45) -> bool:
 	var st := state.to_lower()
-	if st == "" or mode == Mode.POSE or sprites == null or not sprites.ok:
+	if st == "" or mode == Mode.POSE or sprites == null or not sprites.ok or act_kind != "":
 		return false
 	if sprites.exact_clip(outfit, st, facing).is_empty():
 		return false
@@ -219,6 +219,74 @@ func play_delight() -> String:
 		return "wave"
 	return ""
 
+# ---------------------------------------------------------------- review round O P1 1: act poses
+## The finish moment's act, held for the whole moment: Asa stands (off any seat), faces [f] (the
+## camera: S) and loops the in-pose frames of an existing strip (no dedicated art yet), with a small
+## code-drawn act prop on top: sing (delight, hands up; the note emote loops), hang (stretch, an arm
+## up holding the crane string), wrap (shy, hands at the chest; the scarf), bloom (water).
+const ACTS := {"sing": ["delight", 2, 5], "hang": ["stretch", 2, 6], "wrap": ["shy", 2, 5], "bloom": ["water", 2, 7]}
+var act_kind := ""
+var act_t := 0.0
+func play_act(kind: String, f := "S") -> bool:
+	var a: Array = ACTS.get(kind, ACTS["sing"])
+	if mode == Mode.POSE:
+		_end_interaction("act")   # she stands up beside the seat she was on
+	elif mode == Mode.WALK:
+		_wps.resize(_wp_i)
+		mode = Mode.IDLE
+		_cancel_approach("act")
+		pos_g = Vector2(tile) + Vector2(0.5, 0.5)
+	_set_facing(f)
+	_set_anim("IDLE", true)
+	act_kind = kind if ACTS.has(kind) else "sing"
+	act_t = 0.0
+	_oneshot = str(a[0])
+	_oneshot_hold = 0.0
+	_anim_t = 0.0
+	_frame_key = ""
+	_update_frame()
+	return not current_clip().is_empty()
+
+func end_act() -> void:
+	if act_kind == "":
+		return
+	act_kind = ""
+	clear_oneshot()
+
+## The frame of the act loop: ping-pong over the strip's in-pose frames (f0 / last are idle).
+func _act_frame(c: Dictionary) -> int:
+	var a: Array = ACTS.get(act_kind, ACTS["sing"])
+	var lo := mini(int(a[1]), int(c["frames"]) - 1)
+	var hi := mini(int(a[2]), int(c["frames"]) - 1)
+	if reduced_motion or capture_still or hi <= lo:
+		return lo
+	var n := hi - lo
+	var i := int(floor(_anim_t * float(c["fps"]) * 0.6)) % (2 * n)
+	return lo + (i if i <= n else 2 * n - i)
+
+## Act props over the sprite (code-drawn): the crane string, the scarf; sing has its note emote.
+func _draw_act(dst: Rect2) -> void:
+	var w := dst.size.x
+	var top := dst.position
+	match act_kind:
+		"wrap":
+			var y := top.y + dst.size.y * 0.47
+			var cx := top.x + w * 0.5
+			var col := Color(0.86, 0.3, 0.38)
+			draw_rect(Rect2(Vector2(cx - w * 0.14, y), Vector2(w * 0.28, w * 0.06)), col)
+			draw_rect(Rect2(Vector2(cx + w * 0.04, y + w * 0.04), Vector2(w * 0.06, w * 0.16)), col.darkened(0.1))
+			for i in 3:
+				draw_line(Vector2(cx - w * 0.12 + i * w * 0.09, y), Vector2(cx - w * 0.12 + i * w * 0.09, y + w * 0.06), Color(1, 0.85, 0.85), 1.5)
+		"hang":
+			var hx := top.x + w * 0.66
+			var hy := top.y + dst.size.y * 0.12
+			draw_line(Vector2(hx, hy), Vector2(hx, hy + dst.size.y * 0.42), Color(0.55, 0.42, 0.36), 1.2)
+			var cols := [Color(0.95, 0.55, 0.6), Color(0.6, 0.75, 0.95), Color(0.98, 0.85, 0.45)]
+			for i in 3:
+				var c := Vector2(hx, hy + dst.size.y * (0.12 + i * 0.12))
+				var sw := sin(act_t * 2.0 + i) * 2.0
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-7 + sw, 0), c + Vector2(0, -4), c + Vector2(7 + sw, 0), c + Vector2(0, 3)]), cols[i])
+
 func is_delighted() -> bool:
 	return _oneshot == "delight"
 
@@ -229,6 +297,7 @@ func is_bouncing() -> bool:
 	return _oneshot == "bounce"
 
 func clear_oneshot() -> void:
+	act_kind = ""
 	if _oneshot == "":
 		return
 	_oneshot = ""
@@ -236,6 +305,8 @@ func clear_oneshot() -> void:
 	_update_frame()
 
 func _oneshot_finished() -> bool:
+	if act_kind != "":
+		return false   # round O: the act holds until end_act()
 	if _oneshot == "" or sprites == null:
 		return true
 	var c := sprites.exact_clip(outfit, _oneshot, facing)
@@ -281,6 +352,8 @@ func place_at(t: Vector2i, f := "") -> void:
 ## Walk toward a tile. Unreachable/blocked targets go to the closest reachable tile
 ## (walk_planned reports reachable=false). Returns the plan dictionary.
 func walk_to(target: Vector2i) -> Dictionary:
+	if act_kind != "":
+		end_act()   # round O: walking off ends the act
 	if _oneshot in LOOP_ONESHOTS:
 		clear_oneshot()   # a looping floor pose (teddy) ends when she gets up to walk
 	_end_interaction("interrupted")
@@ -423,6 +496,9 @@ func on_layout_changed() -> void:
 
 func tick(delta: float) -> void:
 	_anim_t += delta
+	if act_kind != "":
+		act_t += delta
+		queue_redraw()
 	if _oneshot != "" and _oneshot_finished():
 		clear_oneshot()
 	match mode:
@@ -790,6 +866,8 @@ func frame_index() -> int:
 	var c := current_clip()
 	if c.is_empty():
 		return int(floor(_anim_t * 8.0)) if mode == Mode.WALK else 0
+	if act_kind != "":
+		return _act_frame(c)
 	return AsaSpriteSet.frame_index(c, _anim_t)
 
 func _update_frame() -> void:
@@ -811,6 +889,8 @@ func _draw() -> void:
 		var dst := Rect2(off - c["anchor"] * s, reg.size * s)
 		draw_texture_rect_region(c["texture"], dst, reg)
 		_last_draw = [c["texture"], dst, reg]
+		if act_kind != "":
+			_draw_act(dst)
 		return
 	if not c.is_empty() and _last_draw.size() == 3 and _last_draw[0] != null:
 		# round E: the new strip is still loading on a thread: keep the last frame up

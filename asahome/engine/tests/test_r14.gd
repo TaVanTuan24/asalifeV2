@@ -151,8 +151,9 @@ func _finale_away(t, main) -> void:
 	t.check(rj.finale_photo.contains("project_song_2027-03"), "N P1 3: an album photo is taken (%s)" % rj.finale_photo)
 	var sl: Array = r10._sent_local("project")
 	t.check(sl.size() == sent0 + 1 and str(sl[-1]["key"]) == "finale" and str(sl[-1]["value"]) == "2027-03", "N P1 3: Kotlin hears LOCAL_SET project finale 2027-03 once")
+	rj.finale_ok()   # round O P1 1: the moment ends on "Cảm ơn Asa" (at least 7 s)
 	_tick(rj, 8.0)
-	t.check(not rj.gift_up(), "N P1 3: the gift card closes by itself")
+	t.check(not rj.gift_up(), "N P1 3: the gift card closes after 'Cảm ơn Asa'")
 	# the same pending life again (a resync before Kotlin answered): not replayed
 	_life_with(main, {"project": _done_proj()})
 	_tick(rj, 25.0)
@@ -176,6 +177,7 @@ func _finale_live(t, main) -> void:
 	r10._result(main, {"accepted": true, "kind": "project_work", "project": "done", "line": "Xong!"})
 	_tick(rj, 2.0)
 	t.check(rj.finale_plays == n0 + 1 and rj.project_prop.finished, "N P1 3: a live finish plays the moment at once (no Kotlin finish data needed)")
+	rj.finale_ok()
 	_tick(rj, 8.0)
 
 func _side_after(t, main) -> void:

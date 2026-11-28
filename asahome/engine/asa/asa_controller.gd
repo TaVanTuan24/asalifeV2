@@ -136,6 +136,8 @@ func tick(delta: float) -> void:
 	_flush_state()
 	if emote != null:
 		var amb := "" if edit_mode else AsaEmote.ambient_for(asa.sheet_state(), wish_open and asa.mode == AsaCharacter.Mode.IDLE)
+		if asa.act_kind != "":   # review round O P1 1: the act's looping emote (singing: notes)
+			amb = {"sing": "note", "hang": "sparkle", "wrap": "heart", "bloom": "sparkle"}.get(asa.act_kind, "sparkle")
 		if amb == "" and not edit_mode and asa.mode == AsaCharacter.Mode.IDLE and main != null and main.room_hud != null and main.room_hud.gift_waiting:
 			amb = "gift"   # wave 1: a clear gift icon over her head while today's box waits
 		emote.set_ambient(amb)
@@ -883,7 +885,7 @@ var _cook_cool := 20.0
 var _meal_cooked := false
 
 func busy_loop() -> bool:
-	return teddy_on or cook_on
+	return teddy_on or cook_on or (asa != null and asa.act_kind != "")   # round O: the finish act holds
 
 func is_meal_time() -> bool:
 	return (clock_hour >= 11 and clock_hour < 13) or (clock_hour >= 17 and clock_hour < 19)
@@ -1420,6 +1422,8 @@ func _tick_routine(delta: float) -> void:
 func _try_routine(force: bool) -> void:
 	if not routine_enabled or edit_mode or paused or asa == null or schedule_slot == "":
 		return
+	if asa.act_kind != "":
+		return   # review round O P1 1: no routine pulls her out of the finish act
 	if _user_override_t > 0.0 and not force:
 		return
 	# force=true is used on schedule changes: still honour a live user override

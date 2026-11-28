@@ -127,7 +127,8 @@ func _process(delta: float) -> void:
 	_chip_t = maxf(0.0, _chip_t - delta)
 	if project_chip != null and is_instance_valid(project_chip):
 		# review round N UX P1 2: no project card while a dialog (naming a guest, a story card) is open
-		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden() and not dialog_open()
+		# round O UX P2: at the finale one card (the keepsake), not three stacked
+		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden() and not dialog_open() and not finale_up()
 		if project_chip.visible:
 			_chip_off_bubble()
 	_tick_lixi()
@@ -761,8 +762,8 @@ func auto_photo(kind: String, step: int) -> String:
 	_grab_later(path, kind)
 	return path
 
-func _grab_later(path: String, kind: String) -> void:
-	await get_tree().create_timer(0.9).timeout
+func _grab_later(path: String, kind: String, delay := 0.9) -> void:
+	await get_tree().create_timer(delay).timeout
 	if not is_inside_tree():
 		return
 	AsaCharacter.capture_still = true
@@ -879,7 +880,11 @@ class RainFrog extends Node2D:
 
 # ---------------------------------------------------------------- round N P1 3: the finish moment
 const FINISH_ACTS := {"song": "sing", "cranes": "hang", "scarf": "wrap", "window_garden": "bloom"}
-const FINALE_S := 7.0
+const FINALE_S := 7.0       # round O P1 1: the least the moment lasts; it ends when "Cảm ơn Asa" is tapped
+const FINALE_MAX_S := 90.0  # ...or after this long untouched (the player put the phone down)
+var _finale_age := 0.0
+var _finale_tapped := false
+var finale_act := ""          # tests: the act Asa performs
 var finale_months: Array = []    # months whose moment played (this run)
 var _finale_pending := false
 var _finale_t := 0.0
@@ -896,6 +901,16 @@ func dialog_open() -> bool:
 func finale_up() -> bool:
 	return _finale_t > 0.0
 
+## Round O P1 1: the strip's line during the moment (the finished stage: "Bài hát hoàn thành 5/5").
+func finale_status() -> String:
+	var n := str(project.get("stageNameEn" if english else "stageName", ""))
+	var st := int(project.get("stages", 5))
+	return "%s %d/%d" % [n, st, st] if n != "" else ""
+
+## Round O P1 1: "Cảm ơn Asa" ends the moment (not before FINALE_S).
+func finale_ok() -> void:
+	_finale_tapped = true
+
 ## Asa performs the finished project where she worked on it, the finished prop shows, she hands the
 ## keepsake over and the album gets a photo; Kotlin hears LOCAL_SET project finale <month> once.
 func play_finale() -> bool:
@@ -910,6 +925,8 @@ func play_finale() -> bool:
 	finale_months.append(month)
 	finale_plays += 1
 	_finale_t = FINALE_S
+	_finale_age = 0.0
+	_finale_tapped = false
 	var f: Dictionary = project.get("finish", {}) if project.get("finish") is Dictionary else {}
 	var pid_s := str(project.get("id", ""))
 	var act := str(f.get("act", FINISH_ACTS.get(pid_s, "bloom")))
@@ -919,18 +936,13 @@ func play_finale() -> bool:
 		project_prop.act = act
 		project_prop.queue_redraw()
 	var pid: String = main.room_round_f._placement_for(str(project.get("prop", ""))) if main.room_round_f != null else ""
-	match act:
-		"bloom":
-			if pid == "" or not ctl.go_water(pid, false, false):
-				ctl.asa.play_oneshot("react")
-		"wrap":
-			ctl.asa.play_shy()
-		_:
-			var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)
-			if target != "" and not _posed_on(ctl, target):
-				ctl.handle_command({"command": "INTERACT", "placementId": target})
-			else:
-				ctl.asa.play_happy()
+	# review round O P1 1: Asa stands up (off the seat she worked on), turns to the camera and plays
+	# the act for the whole moment (asa_character.play_act); the album photo is taken as it starts
+	_work_pid = ""
+	_work_status_t = 0.0
+	_side_now = false
+	finale_act = act
+	ctl.asa.play_act(act, "S")
 	if ctl.emote != null:
 		ctl.emote.pop(str(f.get("emote", "sparkle")))
 	var line := str(f.get("lineEn" if english else "line", ""))
@@ -939,6 +951,10 @@ func play_finale() -> bool:
 	finale_photo = _finale_photo(pid_s, month)
 	if main.home_life != null and month != "":
 		main.home_life.set_local("project", "finale", month)
+	if main.room_hud != null:
+		main.room_hud.toast("")   # nothing stray over the moment (queued toasts wait: toast_blocked)
+	if main.has_method("_refresh_status"):
+		main._refresh_status()
 	return true
 
 func _finale_photo(pid_s: String, month: String) -> String:
@@ -947,8 +963,10 @@ func _finale_photo(pid_s: String, month: String) -> String:
 	var path: String = comp.photo_path(id) if comp != null else "user://album/%s.png" % id
 	moment_photos.append(path)
 	if DisplayServer.get_name() != "headless" and get_viewport() != null:
-		_grab_later(path, "")
+		_grab_later(path, "", FINALE_PHOTO_S)
 	return path
+const FINALE_PHOTO_S := 0.15
+const OK_PINK := Color(0.9, 0.42, 0.58)   # round O P1 1: as the pose starts (two drawn frames in), not at 0.9 s
 
 func _show_gift() -> void:
 	var t := _t()
@@ -970,7 +988,21 @@ func _show_gift() -> void:
 			box.add_child(l)
 		var ok := Button.new()
 		ok.name = "Ok"
-		ok.pressed.connect(func(): _finale_t = minf(_finale_t, 0.01))
+		ok.pressed.connect(finale_ok)
+		# round O P1 1 / UX P2: a pink accent pill, its text at least the chips' size
+		UiKit.style_primary(ok, int(ScreenLayout.touch(44) * 0.5))
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb = ok.get_theme_stylebox(st)
+			if sb is StyleBoxFlat:
+				sb = (sb as StyleBoxFlat).duplicate()
+				(sb as StyleBoxFlat).bg_color = OK_PINK.darkened(0.08) if st == "pressed" else OK_PINK
+				(sb as StyleBoxFlat).border_color = OK_PINK.darkened(0.2)
+				(sb as StyleBoxFlat).set_corner_radius_all(int(ScreenLayout.touch(44) * 0.5))
+				ok.add_theme_stylebox_override(st, sb)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			ok.add_theme_color_override(c, Color.WHITE)
+		ok.custom_minimum_size = Vector2(ScreenLayout.dp(150), ScreenLayout.touch(44))
+		ok.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CHIP))
 		box.add_child(ok)
 		if gift_card.get_parent() != null:
 			gift_card.reparent(self)
@@ -1010,7 +1042,17 @@ func gift_up() -> bool:
 func _tick_finale(delta: float) -> void:
 	if _finale_t <= 0.0:
 		return
-	_finale_t = maxf(0.0, _finale_t - delta)
+	# round O P1 1: the moment holds until "Cảm ơn Asa" (at least FINALE_S), then Asa's act ends
+	_finale_age += delta
+	if (_finale_tapped and _finale_age >= FINALE_S) or _finale_age >= FINALE_MAX_S:
+		_finale_t = 0.0
+		var ctl = _ctl()
+		if ctl != null and ctl.asa != null:
+			ctl.asa.end_act()
+		if main.has_method("_refresh_status"):
+			main._refresh_status()
+	else:
+		_finale_t = maxf(_finale_t, 1.0)
 	if gift_card != null and is_instance_valid(gift_card):
 		gift_card.visible = _finale_t > 0.0 and not dialog_open()
 		if gift_card.visible:

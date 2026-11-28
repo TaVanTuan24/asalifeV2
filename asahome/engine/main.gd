@@ -839,7 +839,7 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 	if ctl == null or ctl.away:
 		return
 	# wave 2: the guest is inside now; Asa turns to it, smiles, and you get a photo hint
-	if ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.IDLE:
+	if ctl.asa != null and ctl.asa.mode == AsaCharacter.Mode.IDLE and ctl.asa.act_kind == "":   # (not out of the finish act)
 		var d: Vector2 = Vector2(room_guests.spot_tile) - Vector2(ctl.asa.tile)
 		if room_guests.spot_tile.x >= 0 and d.length() > 0.1:
 			ctl.asa._set_facing(AsaFacing.from_vector(d, ctl.asa.facing))
@@ -857,7 +857,8 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 	if room_r2 != null:
 		room_r2.queue_guest_moment(kind)
 	if room_hud != null:
-		room_hud.toast(room_hud.text_of("guest_photo"), 3.0)
+		# review round O P1 1: only while this guest is really here (movie ~6100: it showed after it left)
+		room_hud.toast(room_hud.text_of("guest_photo"), 3.0, func() -> bool: return room_guests != null and str(room_guests.kind) == kind and str(room_guests.phase) in ["in", "stay"])
 		# round F UX: the toast points at the guest (marker over it, or an edge arrow when off view)
 		room_hud.point_at(func(): return room_guests.mark_point() if room_guests != null and room_guests.kind != "" else null)
 	if first and room_round_f != null and room_round_f.offer_name(kind):
@@ -1209,6 +1210,9 @@ func toast_blocked() -> bool:
 	# half-covered behind the card)
 	if card_up():
 		return true
+	# review round O P1 1: the finish moment is the whole screen's moment: toasts wait until it ends
+	if room_round_j != null and room_round_j.finale_up():
+		return true
 	var ctl = asa_controller()
 	return ctl != null and ctl.speech != null and ctl.speech.is_showing()
 
@@ -1304,6 +1308,11 @@ func _refresh_status() -> void:
 	var status := RoomComfort.status_of(anim, str(ctl.schedule_slot), str(hello.get("locale", "vi")).begins_with("en"))
 	# review round K: while a project runs, resting / at home (or just worked on it) shows the project
 	# round L game P2 3: only while she is actually working on it (not every sit / idle)
+	# review round O P1 1: during the finish moment the strip shows the finished line
+	if room_round_j != null and room_round_j.finale_up() and room_round_j.finale_status() != "":
+		room_hud.set_status(room_round_j.finale_status())
+		room_hud.set_time_left(-1, false)
+		return
 	if room_round_j != null and room_round_j.working_now() and room_round_j.project_status() != "":
 		room_hud.set_status(room_round_j.project_status())
 		room_hud.set_time_left(-1, false)   # no countdown on the project line (it would push the count out)

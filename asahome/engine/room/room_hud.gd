@@ -1953,20 +1953,29 @@ func _tick_tier(delta: float) -> void:
 		if not tier_clear():
 			_place_tier()
 
-func toast(text: String, seconds := 2.4) -> void:
+## Review round O P1 1: [valid] (optional) says whether the toast is still true when it finally
+## shows (a guest toast queued behind a card must not show once the guest has gone).
+func toast(text: String, seconds := 2.4, valid := Callable()) -> void:
 	if text == "":
 		toast_label.visible = false
 		_toast_t = 0.0
 		return
+	if valid.is_valid() and not bool(valid.call()):
+		toasts_stale += 1
+		return
 	if _toast_blocked() or (toast_label.visible and _toast_t > 0.6):
 		if not _toast_queue.any(func(q): return q[0] == text):
-			_toast_queue.append([text, seconds])
+			_toast_queue.append([text, seconds, valid])
 			while _toast_queue.size() > 3:
 				_toast_queue.pop_front()
 		return
 	_show_toast(text, seconds)
+	_toast_valid = valid
 
+var toasts_stale := 0           # tests: toasts dropped because they stopped being true
+var _toast_valid := Callable()   # the showing toast's check
 func _show_toast(text: String, seconds: float) -> void:
+	_toast_valid = Callable()
 	toast_label.text = text
 	toast_label.visible = true
 	_toast_t = seconds
@@ -2009,19 +2018,30 @@ func _tick_toast(delta: float) -> void:
 		if _toast_blocked():
 			# a dialog / photo / edit mode opened on top: this toast goes back to the front of the queue
 			if toast_label.visible and _toast_t > 0.5 and not _toast_queue.any(func(q): return q[0] == toast_label.text):
-				_toast_queue.push_front([toast_label.text, maxf(_toast_t, 1.6)])
+				_toast_queue.push_front([toast_label.text, maxf(_toast_t, 1.6), _toast_valid])
 				while _toast_queue.size() > 3:
 					_toast_queue.pop_back()
 			toast_label.visible = false
 			_toast_t = 0.0
 		elif _toast_t <= 0.0:
 			toast_label.visible = false
+	# round O P1 1: queued toasts that stopped being true (the guest left) are dropped, never shown
+	for i in range(_toast_queue.size() - 1, -1, -1):
+		var qv = _toast_queue[i][2] if (_toast_queue[i] as Array).size() > 2 else null
+		if qv is Callable and (qv as Callable).is_valid() and not bool((qv as Callable).call()):
+			_toast_queue.remove_at(i)
+			toasts_stale += 1
+	if toast_label.visible and _toast_valid.is_valid() and not bool(_toast_valid.call()):
+		toast_label.visible = false
+		_toast_t = 0.0
+		toasts_stale += 1
 	if not toast_label.visible and not _toast_queue.is_empty():
 		_toast_wait += delta
 		if _toast_wait >= 0.25 and not _toast_blocked():
 			_toast_wait = 0.0
 			var q: Array = _toast_queue.pop_front()
 			_show_toast(str(q[0]), float(q[1]))
+			_toast_valid = q[2] if q.size() > 2 and q[2] is Callable else Callable()
 	_sync_toast_next()
 
 # ---------------------------------------------------------------- rooms / styles

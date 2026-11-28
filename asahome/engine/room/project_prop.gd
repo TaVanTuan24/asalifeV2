@@ -49,7 +49,7 @@ func _draw() -> void:
 	# pink yarn sank into the pink sofa); the props themselves use colours away from the sofa's pink
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2(0, 4), 14.0 * READ_SCALE, Color(0.2, 0.12, 0.16, 0.22))   # shadow
-	draw_circle(Vector2.ZERO, 13.0 * READ_SCALE, TRAY_RIM)
+	draw_circle(Vector2.ZERO, 13.0 * READ_SCALE, TRAY_RIM if not finished else GOLD_RIM)   # round O: a gold rim when done
 	draw_circle(Vector2.ZERO, 11.6 * READ_SCALE, TRAY)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 	var k := clampi(stage, 1, stages)
@@ -63,6 +63,19 @@ func _draw() -> void:
 			draw_line(c + Vector2(-3, 0), c + Vector2(3, 0), Color(1, 0.85, 0.45, 0.9), 2.0)
 			draw_line(c + Vector2(0, -3), c + Vector2(0, 3), Color(1, 0.85, 0.45, 0.9), 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
+		# review round O P1 1: the finished piece is its own drawing, not stage 5 with a glow
+		match project_id:
+			"scarf":
+				_scarf_done()
+			"window_garden":
+				_garden_done()
+			"song":
+				_song_done()
+			"cranes":
+				_cranes_done()
+			_:
+				_sheets(k)
+		return
 	match project_id:
 		"scarf":
 			_yarn(k)
@@ -139,3 +152,61 @@ func _cranes(k: int) -> void:
 		draw_polyline(PackedVector2Array([c + Vector2(-3, 0), c + Vector2(0, -4), c + Vector2(3, 0)]), INK, 0.8)
 	if k >= 4:
 		draw_line(Vector2(-12, -9), Vector2(16, -9), Color(0.7, 0.55, 0.5), 0.8)
+
+# ---------------------------------------------------------------- review round O P1 1: finished pieces
+const GOLD := Color(0.95, 0.74, 0.25)
+const GOLD_RIM := Color(0.78, 0.56, 0.16)
+const BOW := Color(0.9, 0.32, 0.42)
+func _bow(c: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([c, c + Vector2(-4, -2.5), c + Vector2(-4, 2.5)]), BOW)
+	draw_colored_polygon(PackedVector2Array([c, c + Vector2(4, -2.5), c + Vector2(4, 2.5)]), BOW)
+	draw_circle(c, 1.2, BOW.darkened(0.2))
+
+func _scarf_done() -> void:
+	# the scarf folded in three with its fringe, a bow on top (no yarn ball, no needles)
+	for i in 3:
+		var y := -4.0 - i * 4.0
+		draw_rect(Rect2(-9, y - 3.5, 18, 4), SCARF if i % 2 == 0 else SCARF.lightened(0.12))
+		draw_line(Vector2(-9, y + 0.5), Vector2(9, y + 0.5), SCARF_ROW, 0.8)
+	for i in 6:
+		draw_line(Vector2(-8 + i * 3, 0.5), Vector2(-8 + i * 3, 3.5), SCARF_ROW, 1.0)
+	_bow(Vector2(0, -15.5))
+
+func _garden_done() -> void:
+	# a full pot in bloom: three flowers, leaves, a ribbon on the pot
+	draw_colored_polygon(PackedVector2Array([Vector2(-8, -8), Vector2(8, -8), Vector2(6, 0), Vector2(-6, 0)]), Color(0.84, 0.52, 0.4))
+	draw_rect(Rect2(-7, -6, 14, 2), BOW)
+	for i in 3:
+		var x := -5.0 + i * 5.0
+		var h := 14.0 + (i % 2) * 5.0
+		draw_line(Vector2(x, -8), Vector2(x, -8 - h), Color(0.38, 0.6, 0.32), 1.4)
+		draw_circle(Vector2(x - 2, -8 - h * 0.5), 2.0, Color(0.45, 0.72, 0.4))
+		for j in 5:
+			draw_circle(Vector2(x, -8 - h) + Vector2.from_angle(TAU * j / 5.0) * 2.6, 1.8, [Color(1, 0.62, 0.74), Color(1, 0.86, 0.45), Color(0.8, 0.7, 1)][i])
+		draw_circle(Vector2(x, -8 - h), 1.2, GOLD)
+
+func _song_done() -> void:
+	# the song bound as a little open songbook, a gold ribbon and gold notes rising
+	draw_colored_polygon(PackedVector2Array([Vector2(-12, -14), Vector2(0, -12), Vector2(0, 0), Vector2(-12, -2)]), Color(1, 0.98, 0.93))
+	draw_colored_polygon(PackedVector2Array([Vector2(12, -14), Vector2(0, -12), Vector2(0, 0), Vector2(12, -2)]), Color(1, 0.96, 0.9))
+	draw_polyline(PackedVector2Array([Vector2(-12, -14), Vector2(0, -12), Vector2(12, -14), Vector2(12, -2), Vector2(0, 0), Vector2(-12, -2), Vector2(-12, -14)]), INK, 1.0)
+	draw_line(Vector2(0, -12), Vector2(0, 0), INK, 0.8)
+	for i in 4:
+		draw_line(Vector2(-10, -10 + i * 2.5), Vector2(-2, -9.4 + i * 2.5), Color(0.6, 0.55, 0.6, 0.7), 0.6)
+		draw_line(Vector2(2, -9.4 + i * 2.5), Vector2(10, -10 + i * 2.5), Color(0.6, 0.55, 0.6, 0.7), 0.6)
+	draw_line(Vector2(1, -12), Vector2(3, 3), GOLD, 1.6)
+	for i in 3:
+		var c := Vector2(-8 + i * 8, -19 - (i % 2) * 4)
+		draw_circle(c, 1.8, GOLD)
+		draw_line(c + Vector2(1.6, 0), c + Vector2(1.6, -5), GOLD, 1.0)
+
+func _cranes_done() -> void:
+	# the crane string hung from a little stick: five cranes in a column, tall (not the flat row)
+	draw_line(Vector2(-10, -30), Vector2(10, -30), Color(0.55, 0.4, 0.3), 1.6)
+	draw_line(Vector2(0, -30), Vector2(0, -2), Color(0.7, 0.55, 0.5), 0.7)
+	var cols := [Color(1, 0.75, 0.8), Color(0.75, 0.85, 1), Color(1, 0.92, 0.65), Color(0.78, 0.95, 0.8), Color(0.9, 0.8, 1)]
+	for i in 5:
+		var c := Vector2(0, -26 + i * 5.5)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(0, -3), c + Vector2(4, 0), c + Vector2(0, 1.5)]), cols[i])
+		draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(0, -3), c + Vector2(4, 0)]), INK, 0.7)
+	_bow(Vector2(0, -30))
