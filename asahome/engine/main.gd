@@ -869,6 +869,8 @@ func _on_guest_arrived(kind: String, first: bool) -> void:
 		return
 	if room_companion != null and room_companion.is_open():
 		return
+	if work_wins("arrive:" + kind):
+		return
 	# round F: this week's taste, when the room has it, is what Asa remarks on
 	var taste := room_round_f.taste_line(kind) if room_round_f != null else ""
 	if taste != "" and guest_line_ok(taste):
@@ -886,6 +888,15 @@ func guest_here(k: String) -> bool:
 		return true
 	return room_guests != null and room_guests.kind == k and room_guests.phase in ["in", "stay"]
 
+## Review round P GAME P2: while Asa works on the project (the work line is up) the work line wins:
+## a guest line is not said over it (counted in guest_lines_yielded for the tests).
+var guest_lines_yielded: Array = []
+func work_wins(what: String) -> bool:
+	if room_round_j != null and room_round_j.working_now():
+		guest_lines_yielded.append(what)
+		return true
+	return false
+
 func guest_line_ok(line: String) -> bool:
 	for k in RoomGuests.named_kinds(line):
 		if not guest_here(k):
@@ -895,7 +906,7 @@ func guest_line_ok(line: String) -> bool:
 
 func _on_guest_left(_kind: String) -> void:
 	var ctl = asa_controller()
-	if ctl != null and not ctl.away and ctl.speech != null and not ctl.speech.is_showing() and randf() < 0.5:
+	if ctl != null and not ctl.away and ctl.speech != null and not ctl.speech.is_showing() and randf() < 0.5 and not work_wins("bye"):
 		ctl.say_pool("guest_bye")
 
 ## Wave 2: a care / story / local change came back from Kotlin. Keepsakes, goals and finished
@@ -1265,7 +1276,7 @@ func pet_guest() -> bool:
 	if home_life != null:
 		home_life.pet_guest(str(room_guests.kind))
 	var ctl = asa_controller()
-	if ctl != null and not ctl.away and ctl.speech != null:
+	if ctl != null and not ctl.away and ctl.speech != null and not work_wins("pet"):
 		ctl.say_pool("guest_pet")
 	if ctl != null and not ctl.away and ctl.asa != null:
 		ctl.asa.play_happy()   # round F: petting the guest makes her bounce

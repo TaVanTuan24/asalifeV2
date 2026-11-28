@@ -499,10 +499,15 @@ func tea_props() -> Array:
 				return true
 		return false)
 
+## Review round P GAME P3: the true centre of a tile rect (Rect2i.get_center() rounds down to a
+## tile corner: a 1x1 plant straight S of her read as "W", so she watered facing away from it).
+static func rect_mid(r: Rect2i) -> Vector2:
+	return Vector2(r.position) + Vector2(r.size) * 0.5
+
 func _face_node(node) -> void:
 	if node == null or asa == null:
 		return
-	var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+	var d: Vector2 = rect_mid(node.tile_rect) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
 	if d.length() > 0.1:
 		asa._set_facing(AsaFacing.from_vector(d, asa.facing))
 
@@ -748,7 +753,7 @@ func teddy_spot(placement_id := "") -> Dictionary:
 			best_s = score
 			var f := "S"
 			if prop != null:
-				var d: Vector2 = Vector2(prop.tile_rect.get_center()) - (Vector2(c) + Vector2(0.5, 0.5))
+				var d: Vector2 = rect_mid(prop.tile_rect) - (Vector2(c) + Vector2(0.5, 0.5))
 				f = "E" if d.x > absf(d.y) * 0.5 and d.x > 0.0 else "S"
 			best = {"tile": c, "facing": f, "prop": str(prop.placement_id) if prop != null else ""}
 	return best
@@ -1616,7 +1621,7 @@ func notice_new_item(node) -> void:
 	if paused:
 		return
 	if asa.mode != AsaCharacter.Mode.POSE:
-		var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+		var d: Vector2 = rect_mid(node.tile_rect) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
 		if d.length() > 0.1:
 			asa._set_facing(AsaFacing.from_vector(d, asa.facing))
 		asa.play_oneshot("react") or asa.play_oneshot("wave")
@@ -1653,7 +1658,7 @@ func use_wished_item(wish_id: String) -> String:
 			_user_override_t = USER_OVERRIDE
 			if asa.interact(str(pid)):
 				return str(pid)
-			var d: Vector2 = Vector2(node.tile_rect.get_center()) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
+			var d: Vector2 = rect_mid(node.tile_rect) - (Vector2(asa.tile) + Vector2(0.5, 0.5))
 			if d.length() > 0.1 and asa.mode != AsaCharacter.Mode.POSE:
 				asa._set_facing(AsaFacing.from_vector(d, asa.facing))
 			if emote != null:

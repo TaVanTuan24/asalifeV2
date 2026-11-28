@@ -88,6 +88,7 @@ func on_life(l: Dictionary) -> void:
 	for h in (project.get("worked", []) if project.get("worked") is Array else []):
 		worked_slots["%s|%d" % [today, int(h)]] = true
 	_sync_frog()
+	sync_rug_trace()
 	sync_project_prop()
 	# review round L: Kotlin credited the slots that passed while the app was closed; Asa says so once
 	var away := int(project.get("awaySlots", 0))
@@ -134,6 +135,8 @@ func chapter_up() -> bool:
 func _process(delta: float) -> void:
 	if main == null:
 		return
+	_tick_rug_trace(delta)
+	_tick_herbs(delta)
 	_chip_t = maxf(0.0, _chip_t - delta)
 	if project_chip != null and is_instance_valid(project_chip):
 		# review round N UX P1 2: no project card while a dialog (naming a guest, a story card) is open
@@ -591,6 +594,66 @@ func _say_away() -> void:
 	if ctl != null and ctl.speech != null and ctl.asa != null and away_said != "":
 		ctl.speech.say(away_said, ctl.asa)
 	show_project_chip(5.0)
+
+# ---------------------------------------------------------------- review round P GAME P2: the guest trace
+## The "today" beat remembers a guest ("... còn để lại hơi ấm trên thảm"): the rug shows it, pawprints
+## (a feather for the bird) on its back-right quarter (the gift sits front-left), while that guest is
+## not in the room. No rug: no trace (the line says "on the rug").
+var rug_trace: Node2D = null
+var rug_trace_kind := ""   # tests
+var _rug_trace_t := 0.0
+const PAW := Color(0.42, 0.3, 0.26, 0.55)
+func sync_rug_trace() -> void:
+	var who := str(today_beat.get("guest", "")) if str(today_beat.get("kind", "")) == "guest" else ""
+	var rug = main.room_r2.rug_node() if main != null and main.get("room_r2") != null else null
+	if who == "" or rug == null or main.room == null:
+		if rug_trace != null and is_instance_valid(rug_trace):
+			rug_trace.queue_free()
+		rug_trace = null
+		rug_trace_kind = ""
+		return
+	if rug_trace == null or not is_instance_valid(rug_trace):
+		rug_trace = Node2D.new()
+		rug_trace.name = "RugTrace"
+		rug_trace.z_index = 19   # on the rug, under the gift, Asa and the furniture
+		rug_trace.z_as_relative = true
+		rug_trace.draw.connect(_draw_rug_trace.bind(rug_trace))
+		var parent: Node = main.room.floor_decals if main.room.get("floor_decals") != null else main.room
+		parent.add_child(rug_trace)
+	rug_trace_kind = who
+	rug_trace.set_meta("kind", who)
+	rug_trace.position = Iso.grid_to_local(Vector2(rug.tile_rect.position) + Vector2(rug.tile_rect.size) * Vector2(0.72, 0.3))
+	rug_trace.visible = not main.guest_here(who)
+	rug_trace.queue_redraw()
+
+func _tick_rug_trace(delta: float) -> void:
+	_rug_trace_t -= delta
+	if _rug_trace_t > 0.0:
+		return
+	_rug_trace_t = 0.5
+	if rug_trace_kind != "" or rug_trace != null:
+		sync_rug_trace()
+
+func _draw_rug_trace(node: Node2D) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if str(node.get_meta("kind", "")) == "bird":
+		# a small feather
+		var pts := PackedVector2Array([Vector2(-9, 2), Vector2(-2, -3), Vector2(8, -4), Vector2(1, 1)])
+		node.draw_colored_polygon(pts, Color(0.62, 0.74, 0.86, 0.85))
+		node.draw_line(Vector2(-11, 3), Vector2(8, -4), Color(0.35, 0.4, 0.5, 0.8), 1.0)
+		return
+	# three pawprints walking across (iso-squashed): a pad and four toes each
+	for i in 3:
+		var c := Vector2(-14 + i * 12, 4 - i * 4 + (3 if i % 2 == 1 else 0))
+		node.draw_set_transform(c, 0.0, Vector2(1.0, 0.6))
+		node.draw_circle(Vector2.ZERO, 3.2, PAW)
+		for t in 4:
+			node.draw_circle(Vector2(-3.6 + t * 2.4, -4.2 - (0.8 if t in [1, 2] else 0.0)), 1.25, PAW)
+	node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# a tuft of fur beside them
+	for k in 3:
+		node.draw_line(Vector2(18, 0) + Vector2(k * 1.6, 0), Vector2(20, -5) + Vector2(k * 1.8, 0), Color(0.86, 0.74, 0.6, 0.8), 1.0)
 
 func working_now() -> bool:
 	return _work_status_t > 0.0
@@ -1178,6 +1241,7 @@ func play_finale() -> bool:
 		if ctl.asa.mode == AsaCharacter.Mode.POSE:
 			ctl.asa._end_interaction("act")
 		ctl.asa.walk_to(clear)
+		_finale_goal = clear
 		_finale_walk = act
 		_finale_walk_t = FINALE_WALK_MAX_S
 		finale_walks += 1
@@ -1187,6 +1251,12 @@ func play_finale() -> bool:
 		ctl.asa.play_act(act, "S")
 	if ctl.emote != null:
 		ctl.emote.pop(str(f.get("emote", "sparkle")))
+	# review round P GAME P2: a finale jingle and confetti over Asa (the moment had no sound / light)
+	if main.home_sfx != null:
+		main.home_sfx.play("finale", 30)
+	if main.room_juice != null and ctl.asa != null:
+		main.room_juice.confetti(ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point() - Vector2(0, ScreenLayout.dp(10)), 28, ScreenLayout.dp(1.0))
+	finale_fx += 1
 	var line := str(f.get("lineEn" if english else "line", ""))
 	_say(line if line != "" else str(project.get("closing", "")))
 	_show_gift()
@@ -1199,9 +1269,11 @@ func play_finale() -> bool:
 		main._refresh_status()
 	return true
 
+var finale_fx := 0   # tests: jingle + confetti played
 const FINALE_WALK_MAX_S := 3.0
 const FINALE_CLEAR := 0.3           # a spot with <= 30 % of her covered keeps >= 70 % in view
 var _finale_walk := ""
+var _finale_goal := Vector2i(-1, -1)
 var _finale_walk_t := 0.0
 var finale_walks := 0               # tests
 var finale_spot_cover := 0.0        # tests: the cover at the chosen spot
@@ -1319,27 +1391,70 @@ func _show_gift() -> void:
 	gift_card.reset_size()
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	gift_card.position = Vector2(floor((vs.x - gift_card.size.x) * 0.5), floor(vs.y * 0.62 - gift_card.size.y * 0.5))
+	_gift_placed = false
 	_gift_off_world()
 	gift_card.visible = true
 
 ## Review round N UX: the keepsake card keeps off Asa, the prop, the guest and the bubble (checked
 ## every frame while it shows: the bubble lands a frame later).
-func _gift_off_world() -> void:
-	if gift_card == null or not is_instance_valid(gift_card) or main.room_hud == null:
-		return
-	var keep := world_keep_out(_ctl())
-	var gr := Rect2(gift_card.position, gift_card.size)
+## Review round P GAME P3: the card keeps ONE position: it is placed once over a fixed list of
+## spots, clear of Asa both where she stands and where the finale walk takes her (her keep-out
+## rects shifted to the goal tile), and is not re-placed while she walks; later it moves only if
+## something lands on it, to the first clear spot of the same list (its own spot first).
+var gift_moves := 0   # tests: re-placements after the first
+var _gift_placed := false
+func _gift_cands(sz: Vector2, vs: Vector2) -> Array:
+	var top: float = ScreenLayout.dp(16) + (main.room_hud.status_rect().end.y if main.room_hud != null and main.room_hud.has_method("status_rect") else 0.0)
+	var low: float = floor(vs.y * 0.62 - sz.y * 0.5)
+	var cx: float = floor((vs.x - sz.x) * 0.5)
+	return [Vector2(cx, low), Vector2(cx, top), Vector2(floor(vs.x * 0.25 - sz.x * 0.5), low), Vector2(floor(vs.x * 0.75 - sz.x * 0.5), low),
+		Vector2(floor(vs.x * 0.25 - sz.x * 0.5), top), Vector2(floor(vs.x * 0.75 - sz.x * 0.5), top)]
+
+func _gift_keep() -> Array:
+	var ctl = _ctl()
+	var keep := world_keep_out(ctl)
+	if _finale_walk != "" and _finale_goal.x >= 0 and ctl != null and ctl.asa != null:
+		# where she will stand: the same rects moved by the walk's screen offset
+		var xf: Transform2D = ctl.asa.get_global_transform_with_canvas()
+		var parent_xf: Transform2D = (ctl.asa.get_parent() as Node2D).get_global_transform_with_canvas() if ctl.asa.get_parent() is Node2D else Transform2D.IDENTITY
+		var d: Vector2 = parent_xf * Iso.grid_to_local(Vector2(_finale_goal) + Vector2(0.5, 0.5)) - xf.origin
+		for r in keep.duplicate():
+			keep.append(Rect2((r as Rect2).position + d, (r as Rect2).size))
 	if project_chip != null and is_instance_valid(project_chip) and project_chip.visible:
 		keep.append(project_chip.get_global_rect())
 	if main.has_method("card_rects"):   # and off the play card (the 1.65 capture: guest_play x gift)
 		for c in main.card_rects():
-			if not (c as Rect2).is_equal_approx(gift_card.get_global_rect()):
+			if gift_card != null and not (c as Rect2).is_equal_approx(gift_card.get_global_rect()):
 				keep.append(c)
-	for b in keep:
-		if (b as Rect2).has_area() and gr.intersects(b as Rect2):
-			var vs: Vector2 = main.get_viewport().get_visible_rect().size
-			gift_card.position = main.room_hud.place_best(gr.position, gr.size, vs, keep).floor()
-			return
+	return keep
+
+func _gift_off_world() -> void:
+	if gift_card == null or not is_instance_valid(gift_card) or main.room_hud == null:
+		return
+	if _gift_placed and _finale_walk != "":
+		return   # placed for the walk's goal already: no slide while she walks
+	var keep := _gift_keep()
+	var sz := gift_card.size
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var hits := func(q: Vector2) -> bool:
+		for b in keep:
+			if (b as Rect2).has_area() and Rect2(q, sz).intersects(b as Rect2):
+				return true
+		return false
+	if _gift_placed and not hits.call(gift_card.position):
+		return
+	var cands := _gift_cands(sz, vs)
+	var at: Vector2 = Vector2.INF
+	for q in cands:
+		if not hits.call(q):
+			at = q
+			break
+	if at == Vector2.INF:
+		at = main.room_hud.place_best(cands[0], sz, vs, keep).floor() if not _gift_placed else gift_card.position
+	if _gift_placed and not at.is_equal_approx(gift_card.position):
+		gift_moves += 1
+	gift_card.position = at
+	_gift_placed = true
 
 func gift_up() -> bool:
 	return gift_card != null and is_instance_valid(gift_card) and gift_card.visible
@@ -1364,6 +1479,24 @@ func _tick_finale(delta: float) -> void:
 		if gift_card.visible:
 			_gift_off_world()
 
+var herbs_walks := 0   # tests: the herbs side project walked beside the plant
+var _herbs_pid := ""
+var _herbs_t := 0.0
+const HERBS_RETRY_MAX_S := 6.0
+func _tick_herbs(delta: float) -> void:
+	if _herbs_pid == "":
+		return
+	_herbs_t -= delta
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null or _herbs_t <= 0.0:
+		_herbs_pid = ""
+		return
+	if ctl.asa.mode == AsaCharacter.Mode.POSE:
+		ctl.asa._end_interaction("act")
+	if ctl.go_water(_herbs_pid, false, false):
+		herbs_walks += 1
+		_herbs_pid = ""
+
 ## A side-project session in a work hour after the finish (the status line, no points).
 func _side_work(side: Dictionary, force: bool) -> bool:
 	if side.is_empty() or finale_up() or _finale_pending:
@@ -1385,7 +1518,17 @@ func _side_work(side: Dictionary, force: bool) -> bool:
 		# review round O P2 5: a watering side project (herbs by the plant): her own spot and pose
 		_work_pid = ""
 		_work_status_t = WORK_LINE_POSE_S
-		if pid == "" or not ctl.go_water(pid, false, false):
+		# review round P GAME P3: she gets up first (a seat pose made go_water refuse, so she reacted
+		# where she sat, away from the plant), walks beside the plant and faces it; a busy moment
+		# retries for a few seconds instead of reacting in place
+		if pid != "" and ctl.asa.mode == AsaCharacter.Mode.POSE:
+			ctl.asa._end_interaction("act")
+		if pid != "" and ctl.go_water(pid, false, false):
+			herbs_walks += 1
+		elif pid != "":
+			_herbs_pid = pid
+			_herbs_t = HERBS_RETRY_MAX_S
+		else:
 			ctl.asa.play_oneshot("react")
 	else:
 		var target := pid if pid == "" or _interactive(pid) else _seat_near(pid)

@@ -28,6 +28,8 @@ func _ready() -> void:
 	_streams["sparkle"] = _chord([1318.5, 1568.0, 2093.0], 0.24, 0.16)
 	_streams["toggle"] = _pluck(587.33, 0.07, 0.26)
 	_streams["gift"] = _chord([523.25, 659.25, 783.99, 1046.5], 0.42, 0.26)
+	# review round P GAME P2: the project finale jingle (C-E-G-C up, then the chord)
+	_streams["finale"] = _jingle([523.25, 659.25, 783.99, 1046.5], 0.11, 0.55, 0.30)
 	_voice = AudioStreamPlayer.new()
 	_voice.name = "Voice"
 	add_child(_voice)
@@ -51,7 +53,11 @@ func set_enabled(on: bool) -> void:
 func set_locale(loc: String) -> void:
 	voice_locale_ok = not loc.begins_with("en")
 
+var played: Array = []   # tests: the kinds asked for (last 32)
 func play(kind: String, buzz_ms := 0) -> void:
+	played.append(kind)
+	if played.size() > 32:
+		played.pop_front()
 	if not enabled:
 		return
 	if _streams.has(kind) and _player != null:
@@ -84,6 +90,33 @@ func _pluck(hz: float, dur: float, amp: float) -> AudioStreamWAV:
 
 func _chord(hzs: Array, dur: float, amp: float) -> AudioStreamWAV:
 	return _pcm(hzs, dur, amp)
+
+## A rising arpeggio (one note per [step] s) that ends on all notes held for [hold] s.
+func _jingle(hzs: Array, step: float, hold: float, amp: float) -> AudioStreamWAV:
+	var rate := 22050
+	var total := step * hzs.size() + hold
+	var n := int(total * rate)
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in n:
+		var t := float(i) / float(rate)
+		var s := 0.0
+		for k in hzs.size():
+			var t0 := step * k
+			if t < t0:
+				continue
+			var tt := t - t0
+			s += sin(TAU * float(hzs[k]) * tt) * exp(-tt * 5.0)
+		s = clampf(s / 2.0 * amp * (1.0 - float(i) / float(n)), -1.0, 1.0)
+		var v := int(s * 32767.0)
+		bytes[i * 2] = v & 255
+		bytes[i * 2 + 1] = (v >> 8) & 255
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.stereo = false
+	stream.data = bytes
+	return stream
 
 func _pcm(hzs: Array, dur: float, amp: float) -> AudioStreamWAV:
 	var rate := 22050

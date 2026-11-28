@@ -30,6 +30,38 @@ func _beads() -> void:
 		draw_circle(c, 2.0 * READ_SCALE * 0.62, BEAD if i <= sub else BEAD_OFF)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * READ_SCALE)
 
+## Review round P GAME P2: each sub-step adds a piece ON the prop you can see (not only the 2.5 px
+## beads): a knitted row, a leaf / petal, a note, a folded paper square, a star; ~4.4 px each, on
+## the tray's right half. sub_pieces() = how many are drawn (tests).
+const SUB_PIECE_R := 2.2   # local units (x READ_SCALE on screen)
+func sub_pieces() -> int:
+	return 0 if (subs <= 0 or finished) else clampi(sub, 0, subs)
+func _sub_detail() -> void:
+	var n := sub_pieces()
+	for i in n:
+		var c := Vector2(6.5 + float(i % 2) * 3.6, -1.5 - float(i >> 1) * 4.2)
+		match project_id:
+			"scarf":
+				draw_rect(Rect2(c + Vector2(-2.6, -1.4), Vector2(5.2, 2.8)), SCARF.lightened(0.1 * (i % 2)))
+				draw_line(c + Vector2(-2.6, 0), c + Vector2(2.6, 0), SCARF_ROW, 0.8)
+			"window_garden":
+				var lc := Color(0.45, 0.72, 0.4) if i % 2 == 0 else Color(1, 0.62, 0.74)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-SUB_PIECE_R, 0), c + Vector2(0, -SUB_PIECE_R), c + Vector2(SUB_PIECE_R, 0), c + Vector2(0, SUB_PIECE_R * 0.7)]), lc)
+				draw_line(c + Vector2(-SUB_PIECE_R, 0), c + Vector2(SUB_PIECE_R, 0), INK, 0.6)
+			"song":
+				draw_circle(c + Vector2(0, 1), 1.5, INK)
+				draw_line(c + Vector2(1.4, 1), c + Vector2(1.4, -3), INK, 0.8)
+				draw_line(c + Vector2(1.4, -3), c + Vector2(2.8, -2), INK, 0.8)
+			"cranes":
+				var pc := Color(1, 0.75, 0.8) if i % 2 == 0 else Color(0.75, 0.85, 1)
+				draw_rect(Rect2(c - Vector2.ONE * SUB_PIECE_R, Vector2.ONE * SUB_PIECE_R * 2.0), pc)
+				draw_line(c - Vector2.ONE * SUB_PIECE_R, c + Vector2.ONE * SUB_PIECE_R, INK, 0.6)
+			_:
+				var sp := PackedVector2Array()
+				for j in 10:
+					sp.append(c + Vector2.from_angle(TAU * j / 10.0 - PI / 2.0) * (SUB_PIECE_R if j % 2 == 0 else SUB_PIECE_R * 0.45))
+				draw_colored_polygon(sp, GOLD)
+
 ## Round L game P2 4: the prop reads from stage 1 (drawn at READ_SCALE on a soft base) and sits at
 ## the far END of its furniture (the last tile of the longer side), not at the seat where Asa sits
 ## or works. A painted set drops in as ART_DIR/project_<id>_<stage>.png (bottom-centre anchored,
@@ -107,6 +139,7 @@ func _draw() -> void:
 			_cranes(k)
 		"kite", "lantern", "card":
 			_seasonal(k)
+	_sub_detail()
 	_beads()
 
 const INK := Color(0.3, 0.2, 0.26, 0.95)

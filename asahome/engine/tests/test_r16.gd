@@ -14,6 +14,7 @@ func run(t) -> void:
 	await _occluders(t, main)
 	for decor in ["tet", "christmas"]:
 		await _finale_clear(t, main, decor)
+	await _game_p2(t, main)
 	await _live_soak(t, main)
 	await _ux_p2(t, main)
 	# (last: it boots a fresh room per density)
@@ -248,18 +249,33 @@ func _finale_clear(t, main, decor: String) -> void:
 		extra["tet"] = r10._tet_block(0, {"vase": "%d,%d" % [vc.x, vc.y]})
 	rj.finale_months = []
 	var w0: int = rj.finale_walks
+	var fx0: int = rj.finale_fx
+	var cf0: int = main.room_juice.confetti_bursts if main.room_juice != null else 0
+	if main.home_sfx != null:
+		main.home_sfx.played.clear()
 	r14._life_with(main, extra)
 	df.relayout()
 	await t.process_frame
 	if decor == "tet":
 		var c_stand: float = occ.cover_at(stand)
 		t.check(c_stand > RoomRoundJ.FINALE_CLEAR, "GAME P1 (tet): (set-up) the mai covers where she stands up (%.2f at %s, vase %s)" % [c_stand, stand, df.vase_cell])
+	var gift_at := Vector2.INF
+	var gift_spots := {}
 	for i in 200:
 		rj._process(0.05)
 		ctl.asa.tick(0.05)
 		occ._process(0.05)
+		if rj.gift_up():
+			if gift_at == Vector2.INF:
+				gift_at = rj.gift_card.position
+			gift_spots[rj.gift_card.position] = true
 		if rj.finale_up() and ctl.asa.act_kind != "" and not ctl.asa.is_walking():
 			break
+	for i in 20:
+		rj._process(0.05)
+		ctl.asa.tick(0.05)
+		if rj.gift_up():
+			gift_spots[rj.gift_card.position] = true
 	for i in 12:
 		occ._process(0.1)
 	main.room.resort_now()
@@ -267,6 +283,10 @@ func _finale_clear(t, main, decor: String) -> void:
 	t.check(rj.finale_up() and ctl.asa.act_kind != "", "GAME P1 (%s): the finish plays (act %s, walks %d, tile %s mode %d walking %s pending '%s' plays %d)" % [decor, ctl.asa.act_kind, rj.finale_walks - w0, ctl.asa.tile, ctl.asa.mode, ctl.asa.is_walking(), rj._finale_walk, rj.finale_plays])
 	t.check(occ.cover_at(ctl.asa.tile) <= RoomRoundJ.FINALE_CLEAR + 0.01, "GAME P1 (%s): she plays it on a clear spot (cover %.2f at %s)" % [decor, occ.cover_at(ctl.asa.tile), ctl.asa.tile])
 	t.check(vis >= 0.7, "GAME P1 (%s): >= 70 %% of Asa is in view during project_done (%.2f)" % [decor, vis])
+	# GAME P2: a jingle and confetti; GAME P3: the keepsake card keeps one position
+	t.check(rj.finale_fx == fx0 + 1 and main.home_sfx != null and "finale" in main.home_sfx.played and main.room_juice.confetti_bursts == cf0 + (0 if main.room_juice.reduced_motion else 1), "GAME P2 (%s): the finale plays its jingle (%s) and confetti (%d)" % [decor, main.home_sfx.played if main.home_sfx != null else [], main.room_juice.confetti_bursts - cf0])
+	t.check(main.home_sfx._streams.has("finale") and (main.home_sfx._streams["finale"] as AudioStreamWAV).get_length() > 0.6, "GAME P2: the finale jingle is an arpeggio + chord (%.2f s)" % (main.home_sfx._streams["finale"] as AudioStreamWAV).get_length())
+	t.check(gift_at != Vector2.INF and gift_spots.size() == 1, "GAME P3 (%s): the keepsake card keeps one position through the walk and the act (%s)" % [decor, gift_spots.keys()])
 	rj.finale_ok()
 	_tick(rj, 8.0)
 	ctl.asa.end_act()
@@ -386,3 +406,88 @@ func _ux_p2(t, main) -> void:
 	hud._show_toast("Ban ngày", 1.0)
 	t.check(not hud.toast_dark_style, "P UX P2: ...plum again by day")
 	hud.toast("")
+
+# ---------------------------------------------------------------- GAME P2 / P3 (engine)
+func _game_p2(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	# the work line wins over a guest line
+	var said0: int = main.guest_lines_yielded.size()
+	rj._work_status_t = 5.0
+	t.check(rj.working_now() and main.work_wins("test"), "GAME P2: while the work line is up a guest line yields")
+	rj._work_status_t = 0.0
+	t.check(not main.work_wins("test2") and main.guest_lines_yielded.size() == said0 + 1, "GAME P2: ...and is said again once the work ends")
+	# a guest result line while working: not said, counted
+	rj._work_status_t = 5.0
+	r10._stay(main, "cat")
+	var y0: int = main.guest_lines_yielded.size()
+	main.room_round_f._on_guest_result({"kind": "treat", "line": "Bé mèo thích lắm nè!", "accepted": true})
+	t.check(main.guest_lines_yielded.size() == y0 + 1, "GAME P2: a treat line during work yields to the work line (%s)" % [main.guest_lines_yielded.slice(y0)])
+	rj._work_status_t = 0.0
+	r14._clear_guest(main)
+	# the guest memory leaves a trace on the rug
+	var rug = main.room_r2.rug_node()
+	r10._life_with(main, {"today": {"kind": "guest", "guest": "cat", "line": "Asa nhớ Bé mèo ghé chơi hôm 04/03, còn để lại hơi ấm trên thảm.", "lineEn": "x"}})
+	if rug == null:
+		t.check(rj.rug_trace == null, "GAME P2: (no rug here) no trace")
+	else:
+		t.check(rj.rug_trace != null and is_instance_valid(rj.rug_trace) and rj.rug_trace.visible and rj.rug_trace_kind == "cat", "GAME P2: the guest memory shows pawprints on the rug (%s)" % rj.rug_trace_kind)
+		var rc: Vector2 = Iso.grid_to_local(Vector2(rug.tile_rect.get_center()))
+		t.check(rj.rug_trace.position.distance_to(rc) < Iso.TILE_W * maxf(rug.tile_rect.size.x, rug.tile_rect.size.y), "GAME P2: ...on the rug (%s vs centre %s)" % [rj.rug_trace.position, rc])
+		r10._stay(main, "cat")
+		rj._tick_rug_trace(1.0)
+		t.check(not rj.rug_trace.visible, "GAME P2: ...hidden while that guest is in the room")
+		r14._clear_guest(main)
+		rj._tick_rug_trace(1.0)
+		t.check(rj.rug_trace.visible, "GAME P2: ...back once it left")
+	r10._life_with(main, {"today": {"kind": "goal", "line": "x", "lineEn": "x"}})
+	t.check(rj.rug_trace == null, "GAME P2: no guest memory today, no trace")
+	# each sub-step is a piece on the prop
+	var pp := ProjectProp.new()
+	pp.project_id = "song"
+	pp.stage = 2
+	pp.subs = 4
+	var seen := {}
+	for sb in 5:
+		pp.sub = sb
+		seen[pp.sub_pieces()] = true
+	t.check(seen.size() == 5 and ProjectProp.SUB_PIECE_R * ProjectProp.READ_SCALE >= 4.0, "GAME P2: each sub-step adds a piece on the prop (%s pieces, %.1f px each)" % [seen.keys(), ProjectProp.SUB_PIECE_R * ProjectProp.READ_SCALE])
+	pp.finished = true
+	t.check(pp.sub_pieces() == 0, "GAME P2: ...none on the finished piece")
+	pp.free()
+	# GAME P3: the herbs side project: she gets up, walks beside the plant and faces it
+	var ppid: String = main.room_round_f._placement_for("plant")
+	if ppid == "":
+		t.check(true, "GAME P3: (no plant here)")
+		return
+	var plant = main.room.placement_node(ppid)
+	var chair: String = ctl._first_work_desk_chair()
+	ctl.asa.stop()
+	if chair != "":
+		ctl.asa.interact(chair)
+		for i in 400:
+			if ctl.asa.mode == AsaCharacter.Mode.POSE:
+				break
+			ctl.asa.tick(0.05)
+	var hw0: int = rj.herbs_walks
+	rj._finale_pending = false
+	rj._finale_t = 0.0
+	var ok: bool = rj._side_work({"id": "herbs", "prop": "plant", "pose": "water", "emote": "sparkle", "line": "x", "lineEn": "x"}, true)
+	for i in 300:
+		rj._process(0.05)
+		ctl.asa.tick(0.05)
+		ctl._process(0.05)
+		if ctl.asa.oneshot_state() == "water":
+			break
+	var r: Rect2i = plant.tile_rect
+	var tl: Vector2i = ctl.asa.tile
+	var dx := maxi(r.position.x - tl.x, tl.x - (r.end.x - 1))
+	var dy := maxi(r.position.y - tl.y, tl.y - (r.end.y - 1))
+	var beside := maxi(dx, dy) == 1 and mini(dx, dy) <= 0
+	var want := AsaFacing.from_vector(Vector2(r.position) + Vector2(r.size) * 0.5 - (Vector2(tl) + Vector2(0.5, 0.5)), ctl.asa.facing)
+	t.check(ok and rj.herbs_walks > hw0 and beside, "GAME P3: the herbs scene: up from the seat and beside the plant (tile %s, plant %s, walks %d)" % [tl, r, rj.herbs_walks - hw0])
+	t.check(ctl.asa.facing == want and ctl.asa.oneshot_state() == "water", "GAME P3: ...facing it (%s, want %s) while she waters (%s)" % [ctl.asa.facing, want, ctl.asa.oneshot_state()])
+	rj._work_status_t = 0.0
+	rj._side_now = false
+	ctl.asa.stop()

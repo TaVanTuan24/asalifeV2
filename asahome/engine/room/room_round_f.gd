@@ -1445,7 +1445,7 @@ func _on_guest_result(r: Dictionary) -> bool:
 		var cr = _ctl()
 		var ln := str(r.get("line", ""))
 		guest_lines.append([k, ln])
-		if cr != null and cr.speech != null and ln != "" and not cr.away and main.guest_line_ok(ln):
+		if cr != null and cr.speech != null and ln != "" and not cr.away and main.guest_line_ok(ln) and not main.work_wins(k):
 			cr.speech.say(ln, cr.asa)
 		treat_retry()
 		return true
@@ -1454,7 +1454,7 @@ func _on_guest_result(r: Dictionary) -> bool:
 	var ctl = _ctl()
 	var line := str(r.get("line", ""))
 	guest_lines.append([k, line])
-	if ctl != null and ctl.speech != null and line != "" and not ctl.away and main.guest_line_ok(line):
+	if ctl != null and ctl.speech != null and line != "" and not ctl.away and main.guest_line_ok(line) and not main.work_wins(k):
 		ctl.speech.say(line, ctl.asa)
 	if k == "treat_fav":
 		if ctl != null and ctl.asa != null:

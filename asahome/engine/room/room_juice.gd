@@ -139,6 +139,20 @@ func sparkles(at: Vector2, n := 12, z := 1.0) -> void:
 	sparkle_bursts += 1
 	_burst(at, z, n, "sparkle")
 
+## Review round P GAME P2: the project finale: paper confetti falling around [at] (reduced motion:
+## none; the jingle and the card still mark the moment).
+var confetti_bursts := 0
+const CONFETTI_COLS := [Color(0.96, 0.42, 0.40), Color(1.0, 0.80, 0.30), Color(0.45, 0.72, 0.92), Color(0.55, 0.82, 0.52), Color(0.95, 0.62, 0.82)]
+func confetti(at: Vector2, n := 28, z := 1.0) -> void:
+	if reduced_motion:
+		return
+	confetti_bursts += 1
+	for i in n:
+		var ang := randf_range(-PI * 0.85, -PI * 0.15)
+		var v := Vector2(cos(ang), sin(ang)) * randf_range(90, 190) * z
+		particles.append({"p": at + Vector2(randf_range(-10, 10), 0) * z, "v": v, "life": 0.0, "max": randf_range(1.1, 1.7),
+			"kind": "confetti", "col": CONFETTI_COLS[i % CONFETTI_COLS.size()], "size": randf_range(3.0, 5.0) * z, "rot": randf() * TAU})
+
 func _burst(at: Vector2, z: float, n: int, kind: String) -> void:
 	for i in n:
 		var ang := TAU * i / n + randf_range(-0.2, 0.2)
@@ -170,6 +184,9 @@ func _process(delta: float) -> void:
 			q["v"] *= 0.92
 			if q["kind"] == "dust":
 				q["v"].y -= 8.0 * delta
+			elif q["kind"] == "confetti":
+				q["v"] = Vector2(q["v"].x * 0.97, q["v"].y / 0.92 * 0.96 + 150.0 * delta)
+				q["rot"] = float(q["rot"]) + 7.0 * delta
 			elif q["kind"] == "heart":
 				q["v"] = Vector2(q["v"].x * 0.96, q["v"].y * 0.985 - 20.0 * delta)
 			q["p"] += q["v"] * delta
@@ -185,6 +202,12 @@ func _draw_particles() -> void:
 		match str(q["kind"]):
 			"sparkle":
 				_star(q["p"], q["size"] * (1.0 - k * 0.4), Color(col.r, col.g, col.b, a))
+			"confetti":
+				# a spinning paper strip (a line: a flat quad would not triangulate edge-on)
+				var r2: float = q["size"]
+				var dx := Vector2.from_angle(float(q["rot"])) * r2
+				var wdt := maxf(0.8, r2 * 0.9 * absf(cos(float(q["rot"]) * 1.7)))
+				canvas.draw_line(q["p"] - dx, q["p"] + dx, Color(col.r, col.g, col.b, a), wdt)
 			"dust":
 				canvas.draw_circle(q["p"], q["size"] * (0.6 + k), Color(col.r, col.g, col.b, a * 0.6))
 			"heart":
