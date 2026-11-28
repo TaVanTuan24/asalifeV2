@@ -16,7 +16,7 @@ trap 'kill "${pids[@]}" 2>/dev/null' EXIT
 ok=0
 for r in $(seq "$RUNS"); do
   s=$(date +%s)
-  ASAHOME_TEXLOADER_TRACE=1 ASAHOME_TEST_LOG="$OUT/thr_$r.log" bash "$(dirname "$0")/asahome-engine-tests-threaded.sh" "$PROJECT" > "$OUT/thr_$r.out" 2>&1
+  ASAHOME_TEXLOADER_TRACE=1 ASAHOME_TEST_LOG="$OUT/thr_$r.log" bash "$(dirname "$0")/asahome-engine-tests-threaded.sh" "$PROJECT" ${ASAHOME_STRESS_SUITES:+"$ASAHOME_STRESS_SUITES"} > "$OUT/thr_$r.out" 2>&1
   rc=$?
   errs=$(grep -c "ERROR" "$OUT/thr_$r.log" 2>/dev/null || true)
   rid=$(grep -c "uninitialized RID" "$OUT/thr_$r.log" 2>/dev/null || true)

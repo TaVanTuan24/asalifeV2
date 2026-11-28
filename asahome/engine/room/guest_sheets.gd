@@ -312,9 +312,15 @@ func poll() -> int:
 	return done
 
 ## Round F: blocks until kind [k]'s pending loads finish (tests).
-func finish(k: String) -> void:
+## Review round P tech P1 1: [block] false collects only the loads that are done (never a blocking
+## get on a load in progress: under load that raced the GL upload, "uninitialized RID").
+var finish_skipped := 0   # tests
+func finish(k: String, block := true) -> void:
 	for e in _strips(k):
 		var p := str(e[2].get("path", ""))
+		if pending.has(p) and not block and TexLoader.status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			finish_skipped += 1
+			continue
 		if pending.has(p):
 			var res = TexLoader.fetch(p)
 			in_flight.erase(p)

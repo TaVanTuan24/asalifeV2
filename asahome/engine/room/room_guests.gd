@@ -541,7 +541,9 @@ func _hold_for_sheet(delta: float) -> bool:
 		gs.request(kind, false, true)
 	_hold_t += delta
 	if _hold_t >= HOLD_MAX_S or reduced_motion:   # reduced motion: shown at its spot at once
-		gs.finish(kind)
+		# review round P tech P1 1: collect what is done, never block on a load in flight (the code
+		# body shows until poll() brings the strip in)
+		gs.finish(kind, false)
 		if not gs.has_kind(kind):
 			gs.request(kind, true, true)
 		hold_syncs += 1
