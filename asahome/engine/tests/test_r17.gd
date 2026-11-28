@@ -117,7 +117,13 @@ func _lixi_spot(t, main) -> void:
 			moved_to = sp2
 			break
 	if moved_to != Vector2.INF:
-		await place.call(Vector2i(5, 0))   # Asa out of the way again: the spot she pushed the card to stays
+		# Asa out of the way again (a tile where she is clear of the moved spot; the view differs by what ran before): the spot
+		# she pushed the card to stays
+		for away in [Vector2i(5, 0), Vector2i(1, 5), Vector2i(0, 0), Vector2i(5, 5), Vector2i(0, 5)]:
+			await place.call(away)
+			var fr4: Array = main.focus_rects()
+			if fr4.is_empty() or not Rect2(moved_to, sz).intersects((fr4[0] as Rect2).grow(ScreenLayout.dp(8))):
+				break
 		t.check(rj._lixi_pick(sz, vs, want) == moved_to and rj._lixi_pick(sz, vs, want, true) == moved_to, "S TECH P2 1: the session anchor stays where it moved (%s) while it is clear, also on a subject-slide re-pick" % [str(moved_to)])
 		rj._lixi_last[2] = "1999-01-01"
 		t.check(rj._lixi_pick(sz, vs, want) == ref, "S TECH P2 1: a new day / session starts from the fixed anchor again")
