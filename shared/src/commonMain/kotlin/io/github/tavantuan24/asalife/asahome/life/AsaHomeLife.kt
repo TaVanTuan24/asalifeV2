@@ -2041,8 +2041,9 @@ class AsaHomeLife(
                     put("carried", mo != month(date))
                     // review round O P2 3: the away line names what changed (project, stage, date: 4 frames)
                     if (away > 0) {
-                        put("awayLine", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date) ?: AsaHomeLifeRoundL.awayLine(pj.id, away))
-                        put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
+                        // review round P GAME P2: the same stage AND sub-step as the visit line ("show")
+                        put("awayLine", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, sub = sub) ?: AsaHomeLifeRoundL.awayLine(pj.id, away))
+                        put("awayLineEn", AsaHomeLifeRoundO.awayLine(pj.id, away, stage, date, en = true, sub = sub) ?: AsaHomeLifeRoundL.awayLineEn(pj.id, away))
                     }
                 })
             }
@@ -2050,7 +2051,7 @@ class AsaHomeLife(
             run {
                 val (goal, have, _) = weeklyState(s, week)
                 val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need)
-                put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", date.toString()) })
+                put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", date.toString()); if (t.who.isNotEmpty()) put("guest", t.who) })
             }
             // review round J G3: skill counters and what they unlock next
             put("skills", buildJsonObject {
