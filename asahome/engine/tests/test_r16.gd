@@ -15,6 +15,7 @@ func run(t) -> void:
 	for decor in ["tet", "christmas"]:
 		await _finale_clear(t, main, decor)
 	await _live_soak(t, main)
+	await _ux_p2(t, main)
 	# (last: it boots a fresh room per density)
 	await _bar_zone(t, main)
 
@@ -346,3 +347,42 @@ func _lixi_off_asa(t, main) -> void:
 			same += 1
 	t.check(same >= spots.size() - 3, "P UX P1 3: ...and keeps one spot across opens (%d of %d unchanged: %s)" % [same, spots.size() - 1, spots])
 	ctl.asa.stop()
+
+# ---------------------------------------------------------------- UX P2: HUD rule, short title, night toast
+func _ux_p2(t, main) -> void:
+	var cam: IsoCamera = main.camera
+	var hud: RoomHud = main.room_hud
+	main.enter_companion_view(true)
+	await t.process_frame
+	t.check(not main.is_close_up(), "P UX P2: the companion view is not a close-up (chips show)")
+	cam.close_up_in(1.3)
+	t.check(main.is_close_up(), "P UX P2: a camera close-up hides the top chips (one rule)")
+	cam.close_up_out()
+	main.guest_cam_on = true
+	t.check(main.is_close_up(), "P UX P2: ...the guest close-up too (it kept them)")
+	main.guest_cam_on = false
+	cam.enter_overview()
+	t.check(not main.is_close_up(), "P UX P2: the overview shows them")
+	main.enter_companion_view(true)
+	# the folded project card keeps a short title
+	var rj: RoomRoundJ = main.room_round_j
+	rj.project = {"name": "Viết một bài hát thật dài cho bạn", "stage": 2, "stages": 5}
+	var st := rj.short_title()
+	t.check(st.length() <= RoomRoundJ.SHORT_TITLE_MAX and st.begins_with("Viết") and st.ends_with("…"), "P UX P2: the folded card's short title ('%s')" % st)
+	rj.project = {}
+	# the toast at night is a light pill (contrast on the dark sky)
+	main.room_ambient.set_lighting("NIGHT")
+	hud.toast("")
+	hud._toast_queue.clear()
+	hud._show_toast("Mục tiêu tuần: 3/5", 1.0)
+	var sb = hud.toast_label.get_theme_stylebox("normal")
+	var ink: Color = hud.toast_label.get_theme_color("font_color")
+	var lum := func(c: Color) -> float: return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+	var bg: Color = (sb as StyleBoxFlat).bg_color if sb is StyleBoxFlat else Color.BLACK
+	var sky := Color(0.12, 0.14, 0.3)
+	t.check(hud.toast_dark_style and lum.call(bg) - lum.call(sky) >= 0.5 and lum.call(bg) - lum.call(ink) >= 0.45, "P UX P2: the night toast is a light pill with dark ink (bg %.2f, ink %.2f, sky %.2f)" % [lum.call(bg), lum.call(ink), lum.call(sky)])
+	main.room_ambient.set_lighting("DAY")
+	hud.toast("")
+	hud._show_toast("Ban ngày", 1.0)
+	t.check(not hud.toast_dark_style, "P UX P2: ...plum again by day")
+	hud.toast("")

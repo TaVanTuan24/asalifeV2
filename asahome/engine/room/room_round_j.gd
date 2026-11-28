@@ -748,15 +748,25 @@ func show_project_chip(secs := 4.0) -> bool:
 	project_chip.reset_size()
 	project_chip.size = project_chip.get_combined_minimum_size()
 	var dock := _chip_dock_spot(vs)
+	var title_l := project_chip.get_node("Box/Title") as Label
+	var full_title := title_l.text
 	if dock == Vector2.INF:
-		(project_chip.get_node("Box/Title") as Label).visible = false
+		# review round P UX P2: folded, the card keeps a SHORT title (the project's name alone, at
+		# most 16 characters) instead of losing its title row (at 1.83 it read as bare dots)
+		title_l.text = short_title()
 		project_chip.reset_size()
 		project_chip.size = project_chip.get_combined_minimum_size()
 		dock = _chip_dock_spot(vs)
+		if dock == Vector2.INF:
+			title_l.visible = false
+			project_chip.reset_size()
+			project_chip.size = project_chip.get_combined_minimum_size()
+			dock = _chip_dock_spot(vs)
 		if dock != Vector2.INF:
 			chip_collapsed = true
 		else:
-			(project_chip.get_node("Box/Title") as Label).visible = true
+			title_l.text = full_title
+			title_l.visible = true
 			project_chip.reset_size()
 			project_chip.size = project_chip.get_combined_minimum_size()
 			at = Vector2(floor((vs.x - project_chip.size.x) * 0.5), at.y)
@@ -770,6 +780,14 @@ func show_project_chip(secs := 4.0) -> bool:
 	_chip_t = secs
 	project_chip.visible = true
 	return true
+
+## Round P UX P2: the folded card's title: the project's name alone, cut at 16 characters.
+const SHORT_TITLE_MAX := 16
+func short_title() -> String:
+	var n := str(project.get("nameEn" if english else "name", "")).strip_edges()
+	if n.length() > SHORT_TITLE_MAX:
+		n = n.substr(0, SHORT_TITLE_MAX - 1).strip_edges() + "…"
+	return n
 
 var chip_docked := false   # tests / captures: the project card sits in the HUD strip
 var chip_collapsed := false   # ... folded to its dots + stage line to fit there

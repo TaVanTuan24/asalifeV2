@@ -160,9 +160,8 @@ func _ready() -> void:
 	room_hud.settings_pressed.connect(func(): _open_companion("settings"))
 	room_hud.tasks_pressed.connect(func(): if room_r2 != null: room_r2.open_checklist())
 	room_hud.toast_blocker = toast_blocked
-	room_hud.zoom_close = func() -> bool:
-		# the tree / star is the subject of a season moment (or a pinch close-up): chips step aside
-		return overlay != null and overlay.scene_busy() in ["close_up", "season"] and not guest_cam_on
+	room_hud.zoom_close = is_close_up
+	room_hud.is_dark = func() -> bool: return room_ambient != null and str(room_ambient.lighting) in ["NIGHT", "NIGHT_SLEEP", "DUSK"]
 	room_hud.focus_rects = focus_rects
 	room_hud.world_rects = world_rects
 	room_hud.diary_pressed.connect(func():
@@ -1016,6 +1015,15 @@ func open_care_menu(force := false) -> bool:
 
 ## Review r2: toasts wait while a dialog, a menu or Asa's bubble is up.
 ## Review r3: photo and edit mode are quiet: no speech, guest bubbles or room toasts (toasts wait).
+## Review round P UX P2: ONE HUD rule for close-ups vs overviews: in any close-up (a camera
+## close-up the room opened, the guest close-up, a pinch past 1.3x the fit, a season moment) the top
+## chips step aside; in the overview and the companion view they show. (The guest close-up kept
+## them, the capture's tray close-up kept them, the pinch hid them.)
+func is_close_up() -> bool:
+	if camera != null and int(camera.get("close_ups_open")) > 0:
+		return true
+	return overlay != null and overlay.scene_busy() in ["close_up", "season"]
+
 func quiet_mode() -> bool:
 	if photo_mode != null and photo_mode.active:
 		return true

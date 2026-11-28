@@ -2042,8 +2042,29 @@ func toast(text: String, seconds := 2.4, valid := Callable()) -> void:
 const TOAST_QUEUE_MAX := 5
 var toasts_stale := 0           # tests: toasts dropped because they stopped being true
 var _toast_valid := Callable()   # the showing toast's check
+## Review round P UX P2: at night (and dusk) the plum toast sank into the dark sky (the weekly-goal
+## toast): it turns into a light pill (cream, plum text, a gold edge) there; plum by day.
+var is_dark := Callable()     # main: the room is lit for the night / dusk
+var toast_dark_style := false  # tests: the toast showing is the light (night) pill
+static func toast_style_night() -> StyleBoxFlat:
+	var sb := toast_style()
+	sb.bg_color = Color(1.0, 0.96, 0.9, 0.97)
+	sb.border_color = Color(0.93, 0.74, 0.36, 1.0)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	return sb
+const TOAST_NIGHT_INK := Color(0.36, 0.2, 0.36)
+func _sync_toast_style() -> void:
+	var dark: bool = is_dark.is_valid() and bool(is_dark.call())
+	if dark == toast_dark_style and toast_label.has_theme_stylebox_override("normal"):
+		return
+	toast_dark_style = dark
+	toast_label.add_theme_stylebox_override("normal", toast_style_night() if dark else toast_style())
+	toast_label.add_theme_color_override("font_color", TOAST_NIGHT_INK if dark else Color(1, 1, 1))
+
 func _show_toast(text: String, seconds: float) -> void:
 	_toast_valid = Callable()
+	_sync_toast_style()
 	toast_label.text = text
 	toast_label.visible = true
 	_toast_t = seconds
