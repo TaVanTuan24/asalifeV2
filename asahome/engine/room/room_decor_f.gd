@@ -178,13 +178,21 @@ func _relayout_commit(before: Dictionary) -> void:
 	# review round Q TECH P1: log only when a position actually changes, then ease the snap
 	UiFade.mark("decor_relayout")
 	decor_moves += 1
-	if reduced_motion:
-		return
 	var nodes: Array = [
 		["vase_pos", vase_node],
 		["tree_pos", tree_node],
 		["tray_pos", tray_node],
 	]
+	# kill any in-flight pose tween so a previous pass cannot pull the node off the committed cell
+	for pair in nodes:
+		var n0: Node2D = pair[1]
+		if n0 != null and is_instance_valid(n0) and n0.has_meta("_pose_tw"):
+			var old: Tween = n0.get_meta("_pose_tw")
+			if old != null and is_instance_valid(old):
+				old.kill()
+			n0.remove_meta("_pose_tw")
+	if reduced_motion:
+		return
 	var last: Tween = null
 	for pair in nodes:
 		var key: String = pair[0]
@@ -197,6 +205,7 @@ func _relayout_commit(before: Dictionary) -> void:
 			continue
 		n.position = src
 		var tw: Tween = n.create_tween()
+		n.set_meta("_pose_tw", tw)
 		tw.tween_property(n, "position", dest, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		last = tw
 	if last != null:

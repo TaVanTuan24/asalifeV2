@@ -317,6 +317,8 @@ func show_lixi() -> bool:
 		var b2 := lixi_card.find_child("Envelope%d" % i, true, false) as Button
 		if b2 != null:
 			_apply_envelope_art(b2, i, false)
+	# art / 1.5× min size can grow the card after the first place; pick a clear spot again
+	_place(lixi_card, "lixi")
 	return true
 
 
@@ -361,6 +363,8 @@ func _place(card: PanelContainer, id: String) -> void:
 	card.visible = true
 	card.reset_size()
 	var sz := card.get_combined_minimum_size()
+	# after the 1.5× painted envelopes a layout pass can grow past the min size
+	sz = Vector2(maxf(sz.x, card.size.x), maxf(sz.y, card.size.y))
 	card.size = sz
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var want := ((vs - sz) * 0.5).floor()
