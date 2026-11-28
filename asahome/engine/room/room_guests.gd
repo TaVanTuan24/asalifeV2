@@ -493,6 +493,7 @@ func _entry_point(to: Vector2) -> Vector2:
 			return Iso.grid_to_local(Vector2(doors[0]) + Vector2(0.5, 0.5))
 	return to + Vector2(-170.0, -85.0)
 
+var depth_over := 0   # tests: the z the guest drew at
 ## Depth for an inside guest: just above the rug it lies on, else sorted like a floor item.
 func _apply_depth() -> void:
 	if not INSIDE or room == null or spot_tile.x < 0:
@@ -502,6 +503,13 @@ func _apply_depth() -> void:
 	for n in room.placement_nodes():
 		if n is FurnitureNode and n.layer == "FLOOR" and n.tile_rect.has_point(spot_tile):
 			z = maxi(z, n.z_index + 1)
+		elif n is FurnitureNode and n.layer == "FLOOR":
+			# review round O UX P1 A: furniture wholly behind the guest's tile (a smaller depth sum) is
+			# drawn under it: the puppy at (2, 5) was covered by the sofa arm and leg at (1..2, 3..4)
+			var r: Rect2i = n.tile_rect
+			if r.end.x - 1 + r.end.y - 1 < spot_tile.x + spot_tile.y and r.end.x - 1 <= spot_tile.x and r.end.y - 1 <= spot_tile.y:
+				z = maxi(z, n.z_index + 1)
+	depth_over = z
 	var ctl = room.asa_layer.get_node_or_null("AsaController") if room.get("asa_layer") != null else null
 	if ctl != null and ctl.asa != null and spot_tile.x + spot_tile.y > ctl.asa.tile.x + ctl.asa.tile.y:
 		z = maxi(z, ctl.asa.z_index + 1)
