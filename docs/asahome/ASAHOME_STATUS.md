@@ -914,3 +914,43 @@ Counts are read from the JUnit XML right after each task's own run (`/workspace/
     - 1.83 (4 shots): `guest_bar x guest` ×3, plus `tab x guest_bar` and `guest_bar x bubble` on project_done_late;
     - native (1 shot): `badge x guest` on more_panel_cat_bed.
   - Earlier runs were flaky because guest placement is random. A rabbit hidden under the play card at 1.65 failed one fake-mark check, and a guest-arrival toast came ahead of the held Tết toast. The final runs pass. APK not built
+
+## Round N (2026-11-28, commits 06:05 to 08:05 UTC+7): game P1-P3, UX additions, tech additions, wrap-up
+
+Built on `2e074dc4`, branch `feature/asahome`. Each item committed and pushed on its own; nothing merged, deployed or force-pushed; no APK built.
+
+### Progress checklist
+
+- [x] GAME P1 1-3, P2 4-8, P3 9-13: work sessions keep Asa on the seat and hold the project line (`3e554125`); bird round 2 counts 4 taps (`b488bbcd`); the project finish moment and a side project, CROSS_MEMORY, arcs by season, weekly players, watch pill, plural (Kotlin), 14-day dump (`3ab0c009`); forced session with a guest (`41ff808f`); Asa visible while working (`df7a27fc`, pixel check in capture_r14); album thumbnails (`9c8f22bb`); stickers (`ebf942ab`)
+- [x] UX P1 1-5, P2 6 and no whitelisted overlap pairs (`9b22dbf7`, `c038a322`, `dcbff5d8`, `dfbbf6eb`, `b59ab85e`, `ff7e253a`, `29f8e48b`, `56771a58`)
+- [x] TECH P1 1-3, P2 1-4, P3 1-3 (`a11e9d94`, `10f63b28`, `8303f492`, `e40669f6`, `b84066f3`); captures under a temp XDG_DATA_HOME with repo inputs and a seeded RNG (`a486767e`); `override.cfg` (the movie capture's viewport) is git-ignored and the test / export scripts refuse to run while it exists (`b0ae4f07`)
+- [ ] Skipped: UX P2 7-13 (apart from the overlap work), P3 14-17; engine English plurals (Kotlin only)
+
+### Tests (exact commands, repo root)
+
+| Count | Result | Command |
+|---|---|---|
+| Engine headless (at `56771a58`) | 3195 / 0 | `GODOT=<godot 4.7.2> ASAHOME_TEST_LOG=/tmp/x.log scripts/asahome-engine-tests.sh asahome/engine` |
+| Engine real renderer, r7-r14 (xvfb, opengl3, threaded loader), a gate in the export (at `56771a58`) | 1005 / 0, orphans 0 | `GODOT=<godot 4.7.2> scripts/asahome-engine-tests-threaded.sh asahome/engine` |
+| Bridge | failures=0 | run by `scripts/asahome-export-engine.sh` inside verify-clean |
+| Kotlin AsaHome (shared), both filters | 276 / 0 (45 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Kotlin, `*asahome*` only | 274 / 0 (44 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*'` |
+| `:asahome-godot` | 44 / 0 (11 classes) | `./gradlew --offline -q --rerun-tasks -Pasahome.godot=true :asahome-godot:testDebugUnitTest` |
+| androidApp AsaHome | 19 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Android AsaHome-only | 63 / 0 | the two rows above |
+| TTS (separate) | 62 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests 'io.github.tavantuan24.asalife.tts.ami.*'` |
+
+Kotlin counts were taken at `56771a58` (`/workspace/round-l-notes/kotlin_tests.sh`). `ddf05379` only replaces the PCK.
+
+### PCK and previews
+
+- [x] Clean deterministic PCK from `56771a58`: 15,982,748 bytes, sha256 `61d8ceffda88f6132dacb54b6c331356cbeabd0a931e7fcfdb84eafe5bf39aff`. Two clean exports matched, each with engine 3195 / 0, real renderer 1005 / 0 and bridge 0. Command: `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/workspace/round-m-notes/r14_clean_5677.pck scripts/asahome-verify-clean.sh 56771a58`. Committed in `ddf05379`. It was built before the captures, and no `override.cfg` is in it
+- [x] r14 previews in `/workspace/asahome-int-preview/r14/` (`GODOT=<godot 4.7.2> scripts/asahome-capture-r14.sh /workspace/asahome-int-preview/r14 all`):
+  - 47 shots each at cpd 1.65 (`r14_*`), cpd 1.83 (`r14_cpd183_*`) and native 2400x1080 (`r14_native_*`). They include `work_block_session`, `bird_round2_card`, `finale_moment` and `after_finale_side`
+  - `r14_moments_2400x1080_native.mp4`: 2400x1080, 6575 frames
+  - `r14_life.json`, `r14_days.json` and `r14_frame_diff.json`, plus the capture logs `cap_*.log`
+- Pixel checks on the captures: 18 / 18 `R14_PIXEL` checks pass and `checks_fail` is 0 at every scale. These include work_block_line_held, asa_visible_working (29 %), bird_round2_card, finale_keepsake_card, after_finale_side, puppy_colour_variance, gauge_off_door and type_scale
+- [ ] Overlaps, with no whitelist:
+  - 0 pairs at cpd 1.65, at native and in the movie
+  - **4 pairs at cpd 1.83 (still failing):** `guest_bar x asa` on guest_bar and puppy_from_sheet; `arrange x guest_bar` on guest_spawn_puppy and puppy_from_sheet. At 1.83 the two-row bar is 648x251 in a 1600x720 view, and there is no spot clear of the HUD, Asa and the guest
+- [ ] Movie frame-diff rule (`scripts/asahome-frame-diff.py`: mean abs luma diff > 5, outside ±12 frames of a capture CUT): **fails**. There are 137 jumps, and 124 of them fall outside the cut windows (max 76.4). Most are runs of 6-9 frames (for example 568-573, 739-747, 4074-4082), which look like transitions and panel openings faster than the limit. The checker does not yet log panel openings, so it cannot exempt them
