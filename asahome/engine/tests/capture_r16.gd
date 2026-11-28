@@ -154,6 +154,10 @@ func _lixi_painted(main, ctl, hud, rj, hl) -> void:
 		var b = rj.lixi_card.find_child("Envelope%d" % i, true, false) if up else null
 		if b != null and b.get_node_or_null("Sprite") != null and str(b.text) == "":
 			painted += 1
+	if up:
+		var fr0: Array = main.focus_rects()
+		var cr0: Rect2 = rj.lixi_card.get_global_rect()
+		_chk("lixi_card_off_asa_painted", fr0.is_empty() or not cr0.intersects(fr0[0]), "card %s, Asa %s, anchor cache %s" % [cr0, fr0[0] if not fr0.is_empty() else Rect2(), str(rj._lixi_last)])
 	_chk("lixi_painted", up and painted == 3, "card up %s, painted envelopes %d (k %s)" % [up, painted, str(UiBars.picks)])
 	await _s("lixi_painted")
 	if up:
@@ -175,6 +179,9 @@ func _lixi_painted(main, ctl, hud, rj, hl) -> void:
 		var ttl = rj.lixi_card.find_child("LixiTitle", true, false) if rj.lixi_up() else null
 		var amt = rj.lixi_card.find_child("Reveal", true, false) if rj.lixi_up() else null
 		_chk("lixi_result", ttl != null and str(ttl.text) == "Asa được +%d xu!" % coins and amt is Label and str(amt.text).begins_with("+%d" % coins), "result state: title '%s', amount '%s'" % [str(ttl.text) if ttl != null else "none", str(amt.text) if amt != null else "none"])
+		var fr1: Array = main.focus_rects()
+		var cr1: Rect2 = rj.lixi_card.get_global_rect() if rj.lixi_up() else Rect2()
+		_chk("lixi_card_off_asa_result", fr1.is_empty() or not cr1.has_area() or not cr1.intersects(fr1[0]), "result: card %s, Asa %s" % [cr1, fr1[0] if not fr1.is_empty() else Rect2()])
 		await _s("lixi_open")   # review round S GAME P2 7: the open still shows the result title ('Asa được +N xu!')
 		await _frames(6)
 		await _s("lixi_result")

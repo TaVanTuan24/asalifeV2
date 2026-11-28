@@ -67,10 +67,12 @@ func _lixi_spot(t, main) -> void:
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var sz := Vector2(vs.x * 0.3, vs.y * 0.25)
 	var want := ((vs - sz) * 0.5).floor()
+	# S verify: the suite must not lean on what the earlier suites left: the app's routine (a bed / sofa at this hour) and the
+	# idle walker would put her back on her spot every frame
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
 	var place := func(tile: Vector2i) -> void:
-		ctl.asa.stop()
-		ctl.asa.tile = tile
-		ctl.asa.position = ctl.asa.get_parent().to_local(Iso.grid_to_local(Vector2(tile) + Vector2(0.5, 0.5))) if ctl.asa.get_parent() != null else ctl.asa.position
+		ctl.asa.place_at(tile)   # (position alone is put back from pos_g next frame)
 		await t.process_frame
 	await place.call(Vector2i(5, 0))
 	var ref: Vector2 = rj._lixi_pick(sz, vs, want)   # the anchor with Asa out of the way
@@ -82,7 +84,7 @@ func _lixi_spot(t, main) -> void:
 		var fr: Array = main.focus_rects()
 		var sp: Vector2 = rj._lixi_pick(sz, vs, want)
 		spots.append(sp)
-		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6)) if not fr.is_empty() else Rect2()
+		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(2)) if not fr.is_empty() else Rect2()   # (the picker keeps 6 dp, the scan allows 4 dp of that)
 		if asa_r.has_area() and Rect2(sp, sz).intersects(asa_r):
 			clear_all = false
 		if not (asa_r.has_area() and Rect2(ref, sz).intersects(asa_r)) and sp != ref:
@@ -90,6 +92,20 @@ func _lixi_spot(t, main) -> void:
 		rj._lixi_last = []
 	t.check(same_when_clear, "R tech 3: the anchor is the same wherever Asa stands while it is clear of her (ref %s, spots %s)" % [str(ref), str(spots)])
 	t.check(clear_all, "R: the card never sits on Asa (it takes the first clear spot when she stands under the anchor) (%s)" % [str(spots)])
+	# review round S verify: a card that cannot clear the HUD (the painted-envelope card is ~half the view) never covers Asa either: when no spot
+	# clears the whole HUD it takes the nearest spot clear of her
+	var big := Vector2(vs.x * 0.3, vs.y * 0.9)   # tall enough to hit the top bars and the dock wherever it goes
+	var big_ok := true
+	var big_spots: Array = []
+	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5), Vector2i(3, 3), Vector2i(5, 2)]:
+		rj._lixi_last = []
+		await place.call(tile)
+		var fr3: Array = main.focus_rects()
+		var spb: Vector2 = rj._lixi_pick(big, vs, ((vs - big) * 0.5).floor())
+		big_spots.append(spb)
+		if not fr3.is_empty() and Rect2(spb, big).intersects(fr3[0] as Rect2):
+			big_ok = false
+	t.check(big_ok, "S verify: a half-view card never sits on Asa (%s)" % [str(big_spots)])
 	# review round S TECH P2 1: the anchor is cached for the Tết session by the product picker (no capture injection)
 	rj._lixi_last = []
 	var moved_to := Vector2.INF

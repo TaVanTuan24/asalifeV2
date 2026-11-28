@@ -291,6 +291,28 @@ func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.
 				pick = q2
 			xx += step
 		yy += step
+	if pick == Vector2.INF and not static_only:
+		# review round S verify: no spot clears everything (a wide painted-envelope card in the middle of the view with the dock
+		# at the corner): the card may then cover a HUD panel's edge, but never Asa or the guest: the nearest spot clear of
+		# those two (it used to fall back to the first candidate, on top of her)
+		var hard: Array = []
+		if not fr.is_empty():
+			hard.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
+		if gq != null and str(gq.kind) != "" and gq.has_method("screen_rect"):
+			var gr2: Rect2 = gq.screen_rect()
+			if gr2.has_area():
+				hard.append(gr2.grow(ScreenLayout.dp(6)))
+		var best2 := INF
+		yy = m
+		while yy <= vs.y - sz.y - m + 0.5:
+			var xx2 := m
+			while xx2 <= vs.x - sz.x - m + 0.5:
+				var q3 := Vector2(xx2, yy)
+				if q3.distance_to(want) < best2 and clear_in.call(q3, ScreenLayout.dp(4.0), hard):
+					best2 = q3.distance_to(want)
+					pick = q3
+				xx2 += step
+			yy += step
 	return (pick if pick != Vector2.INF else want).floor()
 
 func submit_name(raw: String) -> void:
