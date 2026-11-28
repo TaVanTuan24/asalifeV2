@@ -18,6 +18,7 @@ func run(t) -> void:
 	await _live_soak(t, main)
 	await _ux_p2(t, main)
 	await _leftovers(t, main)
+	await _round_q(t, main)
 	# (last: it boots a fresh room per density)
 	await _bar_zone(t, main)
 
@@ -86,6 +87,13 @@ func _lixi_painted(t, main) -> void:
 		sized = sized and b.size.x >= ScreenLayout.dp(96) - 1.0 and b.size.y >= ScreenLayout.touch(120) - 1.0
 	t.check(flat == 0 and texty == 0, "P ART: no flat red text buttons left (flat %d, text %d)" % [flat, texty])
 	t.check(sized, "P ART: the envelopes keep the touch size")
+	var hint = rj.lixi_card.find_child("LixiHint", true, false)
+	t.check(hint != null and str(hint.text).find("Chạm để mở") >= 0, "Q ART/UX P2: a 'Chạm để mở' hint sits off the sprites ('%s')" % (hint.text if hint != null else ""))
+	var big := true
+	for i in 3:
+		var b2 := rj.lixi_card.find_child("Envelope%d" % i, true, false) as Button
+		big = big and b2 != null and b2.custom_minimum_size.x >= ScreenLayout.dp(96.0 * RoomRoundJ.ENV_SCALE) - 1.0
+	t.check(big, "Q UX P2: the envelopes are 1.5× the old hit target")
 	# opening one shows its open variant
 	var rm = main.get("reduced_motion")
 	main.set("reduced_motion", false)
@@ -98,6 +106,27 @@ func _lixi_painted(t, main) -> void:
 	var b0 := rj.lixi_card.find_child("Envelope0", true, false) as Button
 	var s0 := b0.get_node_or_null("Sprite") as TextureRect if b0 != null else null
 	t.check(s0 != null and not s0.texture.resource_path.contains("_open_"), "P ART: the others stay closed")
+	# review round Q ART P2: density after in-tree, open variants loaded, no red / label / yellow slip
+	var probe := Node2D.new()
+	var t_before: Texture2D = UiBars.tex_for(RoomRoundJ.ENV_DIR, "lixi_envelope_0", 120.0, 120.0, probe)
+	# a private viewport (no stretch) so a node scale of 2.6 is 2.6 screen px/canvas px.
+	# Do not resize the test window: that throws the lì xì card over Asa later in the suite.
+	var vp := SubViewport.new()
+	vp.size = Vector2i(800, 800)
+	t.root.add_child(vp)
+	vp.add_child(probe)
+	probe.scale = Vector2(2.6, 2.6)
+	await t.process_frame
+	var spc: float = UiBars.screen_per_canvas(probe)
+	var t_after: Texture2D = UiBars.tex_for(RoomRoundJ.ENV_DIR, "lixi_envelope_0", 120.0, 120.0, probe)
+	t.check(t_before != null and t_before.resource_path.ends_with("_1x.png"), "Q ART P2 2: tex_for before add_child is 1x (%s)" % (t_before.resource_path if t_before != null else "none"))
+	t.check(spc >= 2.5 and t_after != null and t_after.resource_path.ends_with("_3x.png"), "Q ART P2 2: tex_for after the node is in the tree at scale 2.6 is 3x (spc=%.2f %s)" % [spc, t_after.resource_path if t_after != null else "none"])
+	vp.queue_free()
+	var want_k: int = UiBars.pick_k(RoomRoundJ.ENV_DIR, "lixi_envelope_1_open", b1.custom_minimum_size.y * UiBars.screen_per_canvas(b1) / 120.0)
+	t.check(s1 != null and s1.texture != null and s1.texture.resource_path.ends_with("lixi_envelope_1_open_%dx.png" % want_k), "Q ART P2 3: opening shows lixi_envelope_1_open at the in-tree density (%s, want %dx)" % [s1.texture.resource_path if s1 != null and s1.texture != null else "none", want_k])
+	var rev = b1.find_child("Reveal", true, false)
+	t.check(rev == null, "Q ART P2 1: no yellow Reveal slip over the painted open envelope (and the subtitle)")
+	t.check(not (b1.get_theme_stylebox("normal") is StyleBoxFlat) and b1.text == "", "Q ART P2 1: no red fill or label on the painted envelope")
 	main.set("reduced_motion", rm)
 	_lixi_off(main)
 
@@ -234,6 +263,34 @@ func _occluders(t, main) -> void:
 	var covers: bool = v != null and occ.occluders().has(v)
 	t.check(not covers or absf(v.modulate.a - RoomOcclusion.FADE_ALPHA) <= 0.06, "P UX P1 2: the mai in front of Asa fades to ~35 %% (covers %s, alpha %.2f)" % [covers, v.modulate.a if v != null else -1.0])
 	t.check(not covers or occ.visible_fraction() >= 0.99, "P UX P1 2: ...so none of her is hidden (%.2f in view)" % occ.visible_fraction())
+	# review round Q UX P1 2 / GAME P1: the REAL capture layout (vase at 5,2) with Asa stood up
+	# at the desk. The mai MUST be in occluders() and faded — not "not covers or faded".
+	ctl.asa.stop()
+	var rm2: bool = df.reduced_motion
+	df.reduced_motion = true   # snap; a 0.35 s pose tween would leave the sprite off (5,2)
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"vase": "5,2", "fruits": 7})})
+	df.relayout()
+	df.reduced_motion = rm2
+	await t.process_frame
+	var chair2: String = ctl._first_work_desk_chair()
+	if chair2 != "":
+		ctl.asa.interact(chair2)
+		for i in 400:
+			if ctl.asa.mode == AsaCharacter.Mode.POSE:
+				break
+			ctl.asa.tick(0.05)
+		var stand2: Vector2i = ctl.asa.pathfinder.nearest_walkable(ctl.asa.tile)
+		ctl.asa.stop()
+		ctl.asa.place_at(stand2)
+	# the GAME P1 set-up already measured cover 0.97 at the stand-up cell (5,2)
+	ctl.asa.place_at(Vector2i(5, 2))
+	main.room.resort_now()
+	for i in 20:
+		occ._process(0.1)
+	var v2 = df.vase_node
+	t.check(df.vase_cell == Vector2i(5, 2) and v2 != null, "Q UX P1 2: the capture vase is at 5,2 (%s)" % df.vase_cell)
+	t.check(v2 != null and occ.occluders().has(v2), "Q UX P1 2: the mai is an occluder in that pose (occluders %s)" % occ.occluders().size())
+	t.check(v2 != null and absf(v2.modulate.a - RoomOcclusion.FADE_ALPHA) <= 0.06, "Q UX P1 2: ...and it is faded to ~35 %% (alpha %.2f), not left opaque" % (v2.modulate.a if v2 != null else -1.0))
 	# a chair in front of her feet (not the one she sits on) follows the same rule
 	var n_chair := 0
 	for n in main.room.placement_nodes():
@@ -278,20 +335,10 @@ func _finale_clear(t, main, decor: String) -> void:
 	var stand: Vector2i = ctl.asa.pathfinder.nearest_walkable(ctl.asa.tile)
 	var extra := {"event": {"decor": decor}, "project": r14._done_proj()}
 	if decor == "tet":
-		# the worst case of the review: the mai right in front of where she stands up
-		# a tile with the mai on the tile right in front (x+1, y+1), as in the r15 capture; she
-		# stands there (up from the desk) when the finish lands
-		var vc := Vector2i(-1, -1)
-		for y in main.room.size.y - 1:
-			for x in main.room.size.x - 1:
-				var c := Vector2i(x, y)
-				if vc.x < 0 and main.room.is_walkable(c) and main.room.is_walkable(c + Vector2i(1, 1)) and maxi(absi(c.x - stand.x), absi(c.y - stand.y)) <= 3:
-					vc = c + Vector2i(1, 1)
-					stand = c
-		if vc.x >= 0:
-			ctl.asa.stop()
-			ctl.asa.place_at(stand)
-		extra["tet"] = r10._tet_block(0, {"vase": "%d,%d" % [vc.x, vc.y]})
+		# review round Q GAME P1: the real capture layout (vase at 5,2), not a hand-picked tile
+		ctl.asa.stop()
+		ctl.asa.place_at(stand)
+		extra["tet"] = r10._tet_block(0, {"vase": "5,2", "fruits": 7})
 	rj.finale_months = []
 	var w0: int = rj.finale_walks
 	var fx0: int = rj.finale_fx
@@ -346,16 +393,32 @@ func _finale_clear(t, main, decor: String) -> void:
 func _live_soak(t, main) -> void:
 	var g = main.room_guests
 	var kinds := ["cat", "puppy", "bird", "rabbit"]
+	# warmup: every kind's strips land once so the soak measures leaks, not first-load growth
+	for k in kinds:
+		r10._stay(main, k)
+		if g.gs != null:
+			g.gs.request(k, true)
+		for f in 40:
+			await t.process_frame
+			if g.gs != null and g.gs.pending.is_empty():
+				break
+		g.leave()
+		g.phase = "idle"
+		g.kind = ""
+		await t.process_frame
+	for i in 8:
+		await t.process_frame   # GuestSheets._grave (4 polls) can drop
 	var orphan0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var ledger0: int = TextureLedger.entries.size()
 	var unseen := 0
 	var frames := 0
 	var t0 := Time.get_ticks_msec()
-	for i in 12:
+	var waited0: int = GuestSheets.sync_waited
+	for i in 24:
 		r10._stay(main, kinds[i % kinds.size()])
 		if g.gs != null and i % 3 == 1:
 			g.gs.request(kinds[i % kinds.size()], true)   # a sync request while its load may be in flight
-		for f in 10:
+		for f in 12:
 			await t.process_frame
 			frames += 1
 			g.queue_redraw()
@@ -367,12 +430,12 @@ func _live_soak(t, main) -> void:
 		g.phase = "idle"
 		g.kind = ""
 		await t.process_frame
-	for i in 30:
+	for i in 40:
 		await t.process_frame
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
-	t.check(frames >= 120 and unseen == 0, "P tech P2: live soak (%d real frames, %.1f s): the guest is drawn every frame (%d unseen)" % [frames, secs, unseen])
-	t.check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) <= orphan0 + 2 and TextureLedger.entries.size() <= ledger0 + 8, "P tech P2: ...no orphans / ledger growth (%d -> %d, %d -> %d)" % [orphan0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ledger0, TextureLedger.entries.size()])
-	t.check(GuestSheets.sync_waited >= 0, "P tech P2: ...sync requests waited for %d in-flight loads (never a blocking load beside one)" % GuestSheets.sync_waited)
+	t.check(frames >= 280 and unseen == 0, "P tech P2: live soak (%d real frames, %.1f s): the guest is drawn every frame (%d unseen)" % [frames, secs, unseen])
+	t.check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) <= orphan0 + 1 and TextureLedger.entries.size() <= ledger0 + 4, "P tech P2: ...no orphans / ledger growth (%d -> %d, %d -> %d)" % [orphan0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ledger0, TextureLedger.entries.size()])
+	t.check(GuestSheets.sync_waited > waited0, "P tech P2: ...sync requests waited for in-flight loads (%d -> %d, never a blocking load beside one)" % [waited0, GuestSheets.sync_waited])
 
 # ---------------------------------------------------------------- UX P1 3: the lì xì card off Asa
 func _lixi_off_asa(t, main) -> void:
@@ -613,6 +676,32 @@ func _leftovers(t, main) -> void:
 	gs2.finish("puppy")
 	gs1.drain()
 	gs2.drain()
+	# 3b) review round Q TECH P2: release then the same kind, sync, while the load is in flight
+	# must keep the new generation (or poll() drops the strip as stale)
+	var gs3 := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	GuestSheets.cap_bytes = 1 << 30
+	var stale0: int = gs3.stale_dropped
+	gs3.request("bird", false, true)
+	t.check(not gs3.pending.is_empty(), "Q TECH P2: a bird request has loads in flight")
+	gs3.release("bird")
+	gs3.request("bird", true, true)
+	var gen_ok := true
+	var gen_now: int = int(gs3.generation.get("bird", 0))
+	for pth in gs3.pending:
+		if int(gs3.pending[pth][3]) != gen_now:
+			gen_ok = false
+	t.check(gen_ok and gen_now > 0, "Q TECH P2: release-then-sync retags the in-flight pending generation (%d)" % gen_now)
+	for i in 80:
+		gs3.poll()
+		await t.process_frame
+		if gs3.pending.is_empty():
+			break
+	var got := 0
+	for e in gs3._strips("bird"):
+		if e[2].get("tex") != null:
+			got += 1
+	t.check(got > 0 and gs3.stale_dropped == stale0, "Q TECH P2: the same-kind sync keeps the strips (tex %d, stale +%d)" % [got, gs3.stale_dropped - stale0])
+	gs3.drain()
 	GuestSheets.cap_bytes = cap0
 	# 4) the camera ease logs when it actually ends (not only when it starts)
 	var cam = main.camera
@@ -627,3 +716,66 @@ func _leftovers(t, main) -> void:
 	t.check(UiFade.last_reason == "camera_settle" and not cam.easing(), "P leftover: the 0.6 s ease marks camera_settle when it ends ('%s', easing %s)" % [UiFade.last_reason, cam.easing()])
 	cam.target_zoom = z0
 	cam._snap()
+
+# ---------------------------------------------------------------- Round Q leftovers (card, laptop, confetti, watering)
+func _round_q(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	# TECH P1: a second relayout with nothing moved does not log decor_relayout
+	var df = main.room_decor_f
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"vase": "5,2", "fruits": 7})})
+	df.relayout()
+	await t.process_frame
+	var moves0: int = df.decor_moves
+	UiFade.last_reason = "clear"
+	df.relayout()
+	t.check(df.decor_moves == moves0 and UiFade.last_reason != "decor_relayout", "Q TECH P1: a no-op relayout does not mark decor_relayout (moves %d, last '%s')" % [df.decor_moves - moves0, UiFade.last_reason])
+	# project card: full title (2 lines), always docked
+	rj.project = {"name": "Viết một bài hát thật dài cho bạn", "nameEn": "Write a really long song for you", "stage": 2, "stages": 5, "stageName": "Giai điệu", "id": "song"}
+	rj.show_project_chip(4.0)
+	await t.process_frame
+	var title = rj.project_chip.get_node_or_null("Box/Title") as Label if rj.project_chip != null else null
+	t.check(rj.chip_docked and rj.project_chip != null and rj.project_chip.visible, "Q UX P2: the project card has one home, docked (%s at %s)" % [rj.chip_docked, rj.project_chip.position if rj.project_chip != null else Vector2.ZERO])
+	t.check(title != null and title.visible and title.text.find("Viết một bài hát") >= 0 and title.max_lines_visible == 2, "Q UX P2: the card shows the full title in up to 2 lines ('%s')" % (title.text if title != null else ""))
+	rj._chip_t = 0.0
+	if rj.project_chip != null:
+		rj.project_chip.visible = false
+	# confetti behind the finale bubble
+	t.check(main.room_juice.layer < ctl.speech.layer, "Q GAME P3 / UX P2: confetti (juice layer %d) is behind the finale bubble (speech layer %d)" % [main.room_juice.layer, ctl.speech.layer])
+	# laptop / desk prop stays visible during a work session
+	var chair: String = ctl._first_work_desk_chair()
+	if chair != "":
+		ctl.asa.stop()
+		ctl.asa.interact(chair)
+		for i in 400:
+			if ctl.asa.mode == AsaCharacter.Mode.POSE:
+				break
+			ctl.asa.tick(0.05)
+		var hidden := 0
+		var desks := 0
+		var desk = ctl.asa.room.placement_node(str(ctl.asa._ix.get("deskId", ""))) if ctl.asa._ix.has("deskId") else null
+		for n in AsaWork.laptops_on_desk(main.room, desk):
+			desks += 1
+			if not n.visible:
+				hidden += 1
+		t.check(hidden == 0, "Q UX P2: the laptop / desk prop stays visible during work (hidden %d of %d)" % [hidden, desks])
+		ctl.asa.stop()
+	# watering pose faces the plant
+	var plants: Array = ctl.plant_props()
+	if not plants.is_empty() and ctl.asa.has_own_clip("water"):
+		ctl.asa.stop()
+		var ok: bool = ctl.go_water(str(plants[0].placement_id), false, false)
+		for i in 400:
+			if ctl.asa.oneshot_state() == "water" or (ctl.asa.is_walking() == false and ctl._act_kind == ""):
+				if ctl.asa.oneshot_state() == "water":
+					break
+			ctl.asa.tick(0.05)
+			ctl._tick_p6(0.05)
+		var face: String = ctl.asa.facing
+		var mid: Vector2 = AsaController.rect_mid(plants[0].tile_rect) - (Vector2(ctl.asa.tile) + Vector2(0.5, 0.5))
+		var want: String = AsaFacing.from_vector(mid, "S") if mid.length() > 0.1 else face
+		t.check(ok and ctl.asa.oneshot_state() == "water" and face == want, "Q GAME P3: Asa waters facing the plant (pose %s face %s want %s, ok %s)" % [ctl.asa.oneshot_state(), face, want, ok])
+		ctl.asa.clear_oneshot()
+		ctl.asa.stop()
+	rj.project = {}
