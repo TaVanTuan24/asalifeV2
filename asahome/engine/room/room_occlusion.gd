@@ -5,8 +5,11 @@
 class_name RoomOcclusion
 extends Node
 
-const FADE_ALPHA := 0.62      # review round M UX 6: a gentler fade (was 50 %), Asa's silhouette on top
-const SILHOUETTE := Color(1.0, 0.62, 0.78, 0.42)
+## Review round O UX P1 C: one rule for every occluder (furniture or the Tết mai), whatever Asa is
+## doing: the piece stays opaque (no see-through desk / chair / vase) and only Asa's own silhouette
+## is cut out of it: her frame is drawn over it in her real colours (no tinted glow / halo disc).
+const FADE_ALPHA := 1.0
+const SILHOUETTE := Color(1.0, 1.0, 1.0, 0.94)
 const COVER_MIN := 0.22       # fraction of Asa's body box a sprite must cover to fade
 const CHECK_S := 0.1
 const EASE := 6.0             # review round M UX 6: eased over ~0.4 s (was a quick snap)
@@ -55,7 +58,7 @@ func occluders() -> Array:
 		if n.z_index <= asa.z_index or n.get_parent() != asa.get_parent():
 			continue
 		var cut := furniture_rect(n).intersection(body)
-		var need := COVER_KEEP if _target.get(n, 1.0) < 1.0 else COVER_MIN
+		var need := COVER_KEEP if _covering.has(n) else COVER_MIN
 		if cut.get_area() >= area * need:
 			out.append(n)
 	# review round N P2 6: tall decor that is not furniture (the Tết mai vase) fades too when it
@@ -66,8 +69,7 @@ func occluders() -> Array:
 		if (d as Node2D).global_position.y <= asa.global_position.y:
 			continue
 		var cut2: Rect2 = (d.occluder_rect() as Rect2).intersection(body)
-		var need2 := COVER_KEEP if _target.get(d, 1.0) < 1.0 else COVER_MIN
-		if cut2.get_area() >= area * need2:
+		if cut2.get_area() > 0.0:   # round O: the same rule in every state (any cover cuts her out)
 			out.append(d)
 	return out
 
@@ -85,6 +87,9 @@ func _process(delta: float) -> void:
 	if _t >= CHECK_S:
 		_t = 0.0
 		var now := occluders()
+		_covering.clear()
+		for n in now:
+			_covering[n] = true
 		for n in _target.keys():
 			if not is_instance_valid(n):
 				_target.erase(n)
@@ -148,8 +153,10 @@ func restore_all() -> void:
 		if is_instance_valid(n):
 			n.modulate.a = 1.0
 	_target.clear()
+	_covering.clear()
 	if silhouette != null and is_instance_valid(silhouette):
 		silhouette.visible = false
 
+var _covering := {}   # round O: the pieces Asa is cut out of right now
 func faded() -> Array:
-	return _target.keys().filter(func(n): return is_instance_valid(n) and _target[n] < 1.0)
+	return _covering.keys().filter(func(n): return is_instance_valid(n))
