@@ -62,6 +62,11 @@ func _lixi_spot(t, main) -> void:
 	main.room_decor_f.relayout()
 	await t.process_frame
 	main.overlay.release("lixi")
+	# the live card re-picks (and rewrites the remembered spot) whenever Asa walks under it: this test drives the picker by
+	# hand, so the card itself is kept out of the way (it would make the chain depend on frame timing)
+	for live in [rj.lixi_card, rj.chapter_card]:   # (the chapter card shares the lì xì slot and its remembered spot)
+		if live != null and is_instance_valid(live):
+			live.visible = false
 	rj._lixi_last = []
 	var spots: Array = []
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
@@ -82,19 +87,25 @@ func _lixi_spot(t, main) -> void:
 	rj._lixi_last = []
 	var clear_all := true
 	var same_when_clear := true
+	var prev := Vector2.INF
+	var cache: Array = []
 	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5)]:
 		await place.call(tile)
 		var fr: Array = main.focus_rects()
+		var trig_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6)) if not fr.is_empty() else Rect2()   # the picker re-picks within 6 dp of her
+		rj._lixi_last = cache.duplicate()   # (the live card may have re-picked in the frames since: this test is about the picker's memory)
 		var sp: Vector2 = rj._lixi_pick(sz, vs, want)
+		cache = rj._lixi_last.duplicate()
 		spots.append(sp)
 		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(2)) if not fr.is_empty() else Rect2()   # (the picker keeps 6 dp, the scan allows 4 dp of that)
 		if asa_r.has_area() and Rect2(sp, sz).intersects(asa_r):
 			clear_all = false
-		var trig_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6)) if not fr.is_empty() else Rect2()   # the picker re-picks within 6 dp of her
-		if not (trig_r.has_area() and Rect2(ref, sz).intersects(trig_r)) and sp != ref:
+		# she moved but still stands clear of the card's remembered spot: the card does not hop
+		if prev != Vector2.INF and not (trig_r.has_area() and Rect2(prev, sz).intersects(trig_r)) and sp != prev:
 			same_when_clear = false
-		rj._lixi_last = []
-	t.check(same_when_clear, "R tech 3: the anchor is the same wherever Asa stands while it is clear of her (ref %s, spots %s)" % [str(ref), str(spots)])
+		prev = sp
+	rj._lixi_last = []
+	t.check(same_when_clear, "R tech 3: the anchor stays put while Asa stands clear of it, wherever she walks (ref %s, spots %s)" % [str(ref), str(spots)])
 	t.check(clear_all, "R: the card never sits on Asa (it takes the first clear spot when she stands under the anchor) (%s)" % [str(spots)])
 	# review round S verify: a card that cannot clear the HUD (the painted-envelope card is ~half the view) never covers Asa either: when no spot
 	# clears the whole HUD it takes the nearest spot clear of her
