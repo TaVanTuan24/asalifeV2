@@ -342,6 +342,11 @@ func _process(delta: float) -> void:
 		position = _ease_pos.lerp(target_pos, e)
 		if u >= 1.0 or not _touches.is_empty():
 			_ease_t = -1.0
+			# review round P leftover: the 0.6 s ease ends ~18 frames after enter_overview /
+			# start_ease (the r16 movie jumps sat 13-17 frames after the start mark, just
+			# outside the ±12 window). Log the frame the settle actually ends; don't widen the window.
+			if u >= 1.0:
+				UiFade.mark("camera_settle")
 		return
 	var z := zoom.x
 	if reduced_motion or (absf(z - target_zoom) < 0.0005 and position.distance_squared_to(target_pos) < 0.01):

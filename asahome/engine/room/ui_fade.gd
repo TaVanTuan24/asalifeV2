@@ -11,7 +11,9 @@ static var log_events := false
 ## a camera snap, a guest popping in or out, Asa set down on a tile, the decor rebuilt) is logged
 ## as "TRANSITION <frame> <reason>" at the frame it starts, so the movie frame-diff attributes it
 ## from the log (no growing exemption list).
+static var last_reason := ""   # tests: the last mark, even when log_events is off
 static func mark(reason: String) -> void:
+	last_reason = reason
 	if log_events:
 		print("TRANSITION %d %s" % [Engine.get_frames_drawn(), reason])
 static var count := 0
