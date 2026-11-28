@@ -75,7 +75,10 @@ func _lixi_spot(t, main) -> void:
 		ctl.asa.place_at(tile)   # (position alone is put back from pos_g next frame)
 		await t.process_frame
 	await place.call(Vector2i(5, 0))
-	var ref: Vector2 = rj._lixi_pick(sz, vs, want)   # the anchor with Asa out of the way
+	# the anchor with Asa out of the way: hidden (the camera follows her, so a far tile is not "away" in every suite order)
+	ctl.asa.visible = false
+	var ref: Vector2 = rj._lixi_pick(sz, vs, want)
+	ctl.asa.visible = true
 	rj._lixi_last = []
 	var clear_all := true
 	var same_when_clear := true
@@ -117,16 +120,13 @@ func _lixi_spot(t, main) -> void:
 			moved_to = sp2
 			break
 	if moved_to != Vector2.INF:
-		# Asa out of the way again (a tile where she is clear of the moved spot; the view differs by what ran before): the spot
-		# she pushed the card to stays
-		for away in [Vector2i(5, 0), Vector2i(1, 5), Vector2i(0, 0), Vector2i(5, 5), Vector2i(0, 5)]:
-			await place.call(away)
-			var fr4: Array = main.focus_rects()
-			if fr4.is_empty() or not Rect2(moved_to, sz).intersects((fr4[0] as Rect2).grow(ScreenLayout.dp(8))):
-				break
+		# Asa out of the way again (hidden: the camera follows her, so no tile is "away" in every suite order): the spot she
+		# pushed the card to stays
+		ctl.asa.visible = false
 		t.check(rj._lixi_pick(sz, vs, want) == moved_to and rj._lixi_pick(sz, vs, want, true) == moved_to, "S TECH P2 1: the session anchor stays where it moved (%s) while it is clear, also on a subject-slide re-pick" % [str(moved_to)])
 		rj._lixi_last[2] = "1999-01-01"
 		t.check(rj._lixi_pick(sz, vs, want) == ref, "S TECH P2 1: a new day / session starts from the fixed anchor again")
+		ctl.asa.visible = true
 	else:
 		t.check(true, "S TECH P2 1: (no tile moved the anchor in this room)")
 	rj._lixi_last = []
