@@ -17,6 +17,7 @@ func run(t) -> void:
 	await _game_p2(t, main)
 	await _live_soak(t, main)
 	await _ux_p2(t, main)
+	await _leftovers(t, main)
 	# (last: it boots a fresh room per density)
 	await _bar_zone(t, main)
 
@@ -535,3 +536,94 @@ func _game_p2(t, main) -> void:
 	rj._work_status_t = 0.0
 	rj._side_now = false
 	ctl.asa.stop()
+
+# ---------------------------------------------------------------- Round P leftovers (no full capture)
+func _leftovers(t, main) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	# 1) the shop / inventory panel is in the badge's keep-out; the badge never sits on it
+	main.room_shop.open()
+	await t.process_frame
+	await t.process_frame
+	var shop_r: Rect2 = main.room_shop.panel.get_global_rect()
+	var in_avoid := false
+	for r in main.badge_avoid():
+		if r is Rect2 and (r as Rect2).is_equal_approx(shop_r):
+			in_avoid = true
+			break
+	t.check(main.room_shop.is_open() and shop_r.has_area() and in_avoid, "P leftover: badge_avoid includes the open shop panel (%s)" % shop_r)
+	if ctl.emote != null:
+		ctl.emote.pop("sparkle")
+		for i in 6:
+			await t.process_frame
+			if ctl.emote.has_method("_process"):
+				ctl.emote._process(0.05)
+		var br: Rect2 = ctl.emote.badge_rect()
+		t.check(not br.has_area() or not br.intersects(shop_r), "P leftover: the emote badge keeps off the shop (badge %s, shop %s, side %s)" % [br, shop_r, ctl.emote.side])
+	main.room_shop.close()
+	await t.process_frame
+	# 2) a second maybe_work while she is already in a session does not toggle her off
+	var chair: String = ctl._first_work_desk_chair()
+	var p: Dictionary = r14.r11._proj(3, [])
+	p["id"] = "song"
+	p["prop"] = "table"
+	p["pose"] = "sit"
+	p["hours"] = [10]
+	p["status"] = "Asa đang viết bài hát"
+	ctl.clock_hour = 10
+	ctl.schedule_slot = "WORK"
+	ctl.away = false
+	ctl.asa.stop()
+	rj.worked_slots = {}
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	r14._life_with(main, {"project": p})
+	if chair != "":
+		ctl.asa.interact(chair)
+		if ctl.asa.has_method("_jump_to_goal"):
+			ctl.asa._jump_to_goal()
+		for i in 8:
+			await t.process_frame
+	var w0: int = rj.work_sessions
+	t.check(rj.maybe_work(true), "P leftover: a forced work session starts")
+	t.check(not rj.maybe_work() and not rj.maybe_work(true) and rj.work_sessions == w0 + 1, "P leftover: a second maybe_work (live or forced) starts no new session and does not INTERACT again (%d)" % rj.work_sessions)
+	for i in 20:
+		rj._process(0.05)
+		await t.process_frame
+		if main.has_method("_refresh_status"):
+			main._refresh_status()
+	var want: String = rj.project_status()
+	t.check(rj.working_now() and want != "" and main.room_hud.status_label.text.find(want) >= 0, "P leftover: the project line holds on the strip during work ('%s' on '%s')" % [want, main.room_hud.status_label.text])
+	rj._work_status_t = 0.0
+	rj._work_pid = ""
+	ctl.asa.stop()
+	r14._life_with(main, {"project": {}})
+	# 3) a new GuestSheets adopts a previous instance's unfetched loads (no dup_requests)
+	var d0 := TexLoader.dup_requests
+	var gs1 := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var cap0 := GuestSheets.cap_bytes
+	GuestSheets.cap_bytes = 1 << 30
+	gs1.request("puppy", false, true)
+	t.check(not gs1.pending.is_empty(), "P leftover: the first puppy request has %d loads in flight" % gs1.pending.size())
+	# drop this instance without drain(): pending is lost, TexLoader.requested still holds the paths
+	var gs2 := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	gs2.request("puppy", false, true)
+	t.check(TexLoader.dup_requests == d0 and not gs2.pending.is_empty(), "P leftover: a second GuestSheets adopts the unfetched puppy loads (dups +%d, pending %d)" % [TexLoader.dup_requests - d0, gs2.pending.size()])
+	gs2.finish("puppy")
+	gs1.drain()
+	gs2.drain()
+	GuestSheets.cap_bytes = cap0
+	# 4) the camera ease logs when it actually ends (not only when it starts)
+	var cam = main.camera
+	UiFade.last_reason = ""
+	var z0: float = cam.zoom.x
+	cam.target_zoom = z0 * 1.15
+	cam.start_ease(0.6)
+	for i in 40:
+		cam._process(0.05)
+		if UiFade.last_reason == "camera_settle":
+			break
+	t.check(UiFade.last_reason == "camera_settle" and not cam.easing(), "P leftover: the 0.6 s ease marks camera_settle when it ends ('%s', easing %s)" % [UiFade.last_reason, cam.easing()])
+	cam.target_zoom = z0
+	cam._snap()
