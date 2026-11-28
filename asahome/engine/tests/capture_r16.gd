@@ -51,6 +51,16 @@ func _s(name: String) -> void:
 			await process_frame
 		var vis: float = occ.visible_fraction()
 		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (pixel, cover at her tile %.2f, decor %s, walk '%s')" % [vis * 100.0, occ.cover_at(ctl2.asa.tile) if ctl2 != null and ctl2.asa != null else -1.0, str((_hl.life if _hl != null else {}).get("event", {})), rj2._finale_walk if rj2 != null else ""])
+	if name == "open_1905_side":
+		# review round Q GAME P3: a watering side project: the water pose, facing the plant
+		var ctl3 = _main.asa_controller()
+		var pn = _main.room.placement_node(rj.side_spot) if rj != null and rj.side_spot != "" else null
+		if pn != null and ctl3 != null and ctl3.asa != null and ctl3.asa.oneshot_state() == "water":
+			var mid3: Vector2 = AsaController.rect_mid(pn.tile_rect) - (Vector2(ctl3.asa.tile) + Vector2(0.5, 0.5))
+			var want3: String = AsaFacing.from_vector(mid3, "S") if mid3.length() > 0.1 else ctl3.asa.facing
+			_chk("side_water_faces_plant", ctl3.asa.facing == want3, "water pose facing %s, plant at %s (want %s)" % [ctl3.asa.facing, pn.placement_id, want3])
+		else:
+			_chk("side_water_faces_plant", true, "(side spot '%s' is not a watering pose in this shot)" % (rj.side_spot if rj != null else ""))
 	if name == "tet_tray_close":
 		var df = _main.room_decor_f
 		if df != null and df.tray_node != null:
