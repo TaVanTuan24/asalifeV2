@@ -335,7 +335,9 @@ func _stickers_shown(t, main) -> void:
 	var st = cat.find_child("Sticker", true, false) if cat != null else null
 	t.check(st is Button, "N P3 12: the album's cat card shows the cat sticker beside its name")
 	var rb: Node = comp.body.find_child("Species_rabbit", true, false)
-	t.check(rb == null or rb.find_child("Sticker", true, false) == null, "N P3 12: ...and no sticker for a species that has none")
+	# round O tech P2 2: the rabbit's card must exist (no pass on a missing card)
+	t.check(rb != null, "N P3 12: the album has the rabbit's card")
+	t.check(rb != null and rb.find_child("Sticker", true, false) == null, "N P3 12: ...and no sticker for a species that has none")
 	comp.close()
 
 # ---------------------------------------------------------------- UX P1 1: the bubble never sits on a reserved zone
@@ -372,11 +374,11 @@ func _ux_dialog_over_card(t, main) -> void:
 	rj._process(0.016)
 	t.check(rj.project_chip.visible, "N UX P1 2: setup: the project card is up")
 	rf.offered = []
+	# round O tech P2 2: the real offer path (no forced name_prompt.visible): Asa is home, nothing modal
+	ctl.away = false
+	t.check(not main.modal_up(), "N UX P1 2: setup: nothing modal before the offer")
 	var ok: bool = rf.offer_name("rabbit")
-	if not ok:
-		if rf.name_prompt == null:
-			rf._build_name_prompt()
-		rf.name_prompt.visible = true
+	t.check(ok and rf.name_prompt_up(), "N UX P1 2: offer_name opens the name dialog (%s)" % ok)
 	rj._process(0.016)
 	var layer_ok: bool = rf.name_prompt.get_parent() is CanvasLayer and (rf.name_prompt.get_parent() as CanvasLayer).layer > rj.layer
 	t.check(rf.name_prompt_up() and not rj.project_chip.visible, "N UX P1 2: while the Đặt tên dialog is open the project card hides")
@@ -545,8 +547,24 @@ func _ux_card_type(t, main) -> void:
 		if int(got[k]) < floor_px:
 			bad.append([k, got[k]])
 	t.check(got.size() >= 3 and bad.is_empty(), "N UX P2 6: project / play / tea / guest bar text >= 0.9x the chip type (%d px): %s, short %s" % [floor_px, got, bad])
+	# round O tech P2 2: build the watch cue for real (a staying guest, the bar up, the second clue
+	# pending) and assert it exists before checking its pill
+	var g14 = main.room_guests
+	g14.kind = "cat"
+	g14.phase = "stay"
+	rf._guest_done = {}
+	var bar_was: bool = rf.guest_bar != null and rf.guest_bar.visible
+	if rf.guest_bar != null:
+		rf.guest_bar.visible = true
+	rf.clue2_wait = 5.0
+	rf._sync_watch_cue()
 	var wc = rf.watch_cue
-	t.check(wc == null or wc.get_theme_stylebox("normal") is StyleBoxFlat or wc.has_theme_stylebox_override("normal"), "N UX P2 6: the watch label sits on a pill")
+	t.check(wc != null and is_instance_valid(wc), "N UX P2 6: the watch label exists while the second clue waits")
+	t.check(wc != null and wc.get_theme_stylebox("normal") is StyleBoxFlat and wc.has_theme_stylebox_override("normal"), "N UX P2 6: the watch label sits on a pill")
+	rf.clue2_wait = -1.0
+	rf._sync_watch_cue()
+	if rf.guest_bar != null:
+		rf.guest_bar.visible = bar_was
 	rj._chip_t = 0.0
 	main.room_guests.phase = "idle"
 	main.room_guests.kind = ""
