@@ -3,11 +3,12 @@
 # its log (a double add_child, a lambda over a freed capture, ...), ObjectDB leaks at exit, or
 # orphan nodes left after the run. Usage: asahome-engine-tests.sh <project dir> [runner args...]
 set -uo pipefail
+# review round P tech P2: the guard checks the project it is GIVEN (a tree copy too), not this tree
+if [ -e "${1:-.}/override.cfg" ]; then
+  echo "${1:-.}/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
+fi
 # review round N: a leftover override.cfg (the movie capture's 2400x1080 viewport) changes every
 # layout test and would ship in the PCK: refuse to run with one
-if [ -e "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asahome/engine/override.cfg" ]; then
-  echo "asahome/engine/override.cfg exists (capture leftover?): remove it first" >&2; exit 2
-fi
 G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
 PROJECT=${1:?project dir}
 shift
@@ -19,6 +20,8 @@ GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check
 # ASAHOME_ENGINE_USERDATA=<dir> keeps a chosen folder instead (e.g. to inspect it after a run).
 # Review round N tech P3 1: one run dir holds the user data AND the logs; the user data goes on
 # EXIT and on INT / TERM (a Ctrl-C no longer leaves temp user-data dirs behind), the logs stay.
+# review round P tech P2: keep only the newest ASAHOME_KEEP_RUNS (10) old run dirs (their logs)
+ls -1dt /tmp/asahome-engine-run.* 2>/dev/null | tail -n +"$(( ${ASAHOME_KEEP_RUNS:-10} + 1 ))" | while read -r d; do rm -rf -- "$d"; done
 RUN_DIR="$(mktemp -d /tmp/asahome-engine-run.XXXX)"
 if [ -n "${ASAHOME_ENGINE_USERDATA:-}" ]; then
   export XDG_DATA_HOME="$ASAHOME_ENGINE_USERDATA"

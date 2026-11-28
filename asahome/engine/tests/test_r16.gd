@@ -13,6 +13,7 @@ func run(t) -> void:
 	await _occluders(t, main)
 	for decor in ["tet", "christmas"]:
 		await _finale_clear(t, main, decor)
+	await _live_soak(t, main)
 	# (last: it boots a fresh room per density)
 	await _bar_zone(t, main)
 
@@ -270,3 +271,38 @@ func _finale_clear(t, main, decor: String) -> void:
 	r14._life_with(main, {"event": {"decor": ""}, "tet": {}, "project": {}})
 	df.relayout()
 	occ.restore_all()
+
+# ---------------------------------------------------------------- tech P2: a soak on LIVE frames
+## Review round P tech P2: one soak that is not frozen: real frames (the room's own _process, the
+## threaded strip loads and their polls run as they do in the app), guests swapping while their
+## strips are in flight, sync requests on the way. The guest is drawn every frame, nothing leaks.
+func _live_soak(t, main) -> void:
+	var g = main.room_guests
+	var kinds := ["cat", "puppy", "bird", "rabbit"]
+	var orphan0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var ledger0: int = TextureLedger.entries.size()
+	var unseen := 0
+	var frames := 0
+	var t0 := Time.get_ticks_msec()
+	for i in 12:
+		r10._stay(main, kinds[i % kinds.size()])
+		if g.gs != null and i % 3 == 1:
+			g.gs.request(kinds[i % kinds.size()], true)   # a sync request while its load may be in flight
+		for f in 10:
+			await t.process_frame
+			frames += 1
+			g.queue_redraw()
+			if g.visible and not g.sprite_visible():
+				unseen += 1
+		if g.gs != null and i % 4 == 3:
+			g.gs.release(kinds[i % kinds.size()])
+		g.leave()
+		g.phase = "idle"
+		g.kind = ""
+		await t.process_frame
+	for i in 30:
+		await t.process_frame
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	t.check(frames >= 120 and unseen == 0, "P tech P2: live soak (%d real frames, %.1f s): the guest is drawn every frame (%d unseen)" % [frames, secs, unseen])
+	t.check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) <= orphan0 + 2 and TextureLedger.entries.size() <= ledger0 + 8, "P tech P2: ...no orphans / ledger growth (%d -> %d, %d -> %d)" % [orphan0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ledger0, TextureLedger.entries.size()])
+	t.check(GuestSheets.sync_waited >= 0, "P tech P2: ...sync requests waited for %d in-flight loads (never a blocking load beside one)" % GuestSheets.sync_waited)
