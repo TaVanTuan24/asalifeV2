@@ -242,7 +242,7 @@ func _status_strip(t, main) -> void:
 	var hud = main.room_hud
 	r11._life_with(main, {"project": r11._proj(2)})
 	await t.process_frame
-	rj._work_status_t = 0.0
+	_park_work(main)
 	main._refresh_status()
 	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: not working -> no project line (%s)" % hud.status_label.text)
 	var ctl = main.asa_controller()
@@ -267,6 +267,7 @@ func _status_strip(t, main) -> void:
 		rj._process(RoomRoundJ.WORK_LINE_POSE_S + 0.1)
 	rj._process(0.05)
 	t.check(not hud.status_label.text.contains("ăn len"), "P2 3: ...and leaves the moment the work ends (%s)" % hud.status_label.text)
+	rj._work_t = 0.0   # unpark (see _park_work)
 
 
 # ---------------------------------------------------------------- game P2 4: the project prop
@@ -448,6 +449,32 @@ func _album_tiles(t, main) -> void:
 	t.check(grid != null and grid.columns == 3 and rows_ok and gw <= bw + 0.5, "UX P2 4: the album grid is 3 wide and fits the card (%.0f <= %.0f)" % [gw, bw])
 	comp.close()
 
+## Round R tech 1 (the flaky pointer_offscreen at :475): the camera at rest on the fitted view, nothing
+## to follow, so a guest's screen point is a pure function of the scene (not of how many frames the
+## previous test's ease / companion follow got under load).
+func _rest_camera(main) -> void:
+	var cam = main.camera
+	if cam == null:
+		return
+	cam.companion = false
+	cam.follow = null
+	cam._ease_t = -1.0
+	cam.reset_view()
+
+## Round R tech 1 (the flaky project line at :269): Asa's own work timers are real time (_work_t 20 s,
+## the open's forced / live slots), so under load a session could start by itself between two awaits.
+## Park them: no autonomous session, nothing walking to a seat.
+func _park_work(main) -> void:
+	var rj = main.room_round_j
+	var ctl = main.asa_controller()
+	rj._forced_pending = false
+	rj._live_pending = false
+	rj._work_t = 1.0e9
+	rj._work_pid = ""
+	rj._work_status_t = 0.0
+	rj._side_now = false
+	ctl.asa.stop()
+
 func process_frame_of(n: Node) -> Signal:
 	return n.get_tree().process_frame
 
@@ -460,6 +487,7 @@ func _gauges_beside(t, main) -> void:
 	g.set_process(false)
 	# a napping cat: the pointer's triangle stays above its body (not on its face)
 	r10._stay(main, "cat")
+	_rest_camera(main)   # round R tech 1: where the cat is on screen must not depend on a camera still easing / following
 	await t.process_frame
 	g.nap_lift = 0.0   # round N tech P1 1: the real run may already have the cat napping on a seat (lifted)
 	var h0: Vector2 = g.head_point()
