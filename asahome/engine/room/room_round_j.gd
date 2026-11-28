@@ -141,7 +141,9 @@ func _process(delta: float) -> void:
 		return
 	_tick_rug_trace(delta)
 	_tick_herbs(delta)
-	_chip_t = maxf(0.0, _chip_t - delta)
+	# review round R: a long hitch (one process_frame with delta of several seconds under load) must
+	# not eat the whole display time and hide a docked card (r16 Q UX P2 failed that way on the threaded gate).
+	_chip_t = maxf(0.0, _chip_t - minf(delta, 0.25))
 	if project_chip != null and is_instance_valid(project_chip):
 		# review round N UX P1 2: no project card while a dialog (naming a guest, a story card) is open
 		# round O UX P2: at the finale one card (the keepsake), not three stacked

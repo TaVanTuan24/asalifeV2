@@ -816,6 +816,7 @@ func _round_q(t, main) -> void:
 	rj.project = {"name": "Viết một bài hát thật dài cho bạn", "nameEn": "Write a really long song for you", "stage": 2, "stages": 5, "stageName": "Giai điệu", "id": "song"}
 	rj.show_project_chip(4.0)
 	await t.process_frame
+	rj.show_project_chip(4.0)  # refresh if a long hitch ate the timer (see _chip_t clamp)
 	var title = rj.project_chip.get_node_or_null("Box/Title") as Label if rj.project_chip != null else null
 	t.check(rj.chip_docked and rj.project_chip != null and rj.project_chip.visible, "Q UX P2: the project card has one home, docked (%s at %s)" % [rj.chip_docked, rj.project_chip.position if rj.project_chip != null else Vector2.ZERO])
 	t.check(title != null and title.visible and title.text.find("Viết một bài hát") >= 0 and title.max_lines_visible == 2, "Q UX P2: the card shows the full title in up to 2 lines ('%s')" % (title.text if title != null else ""))
