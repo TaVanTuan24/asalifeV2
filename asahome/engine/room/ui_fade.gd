@@ -6,6 +6,14 @@ extends RefCounted
 
 const FADE_S := 0.24   # 7 frames at 30 fps
 static var log_events := false
+
+## Review round P tech P1 3 / UX P1 4: a scene change the engine makes at once (a lighting switch,
+## a camera snap, a guest popping in or out, Asa set down on a tile, the decor rebuilt) is logged
+## as "TRANSITION <frame> <reason>" at the frame it starts, so the movie frame-diff attributes it
+## from the log (no growing exemption list).
+static func mark(reason: String) -> void:
+	if log_events:
+		print("TRANSITION %d %s" % [Engine.get_frames_drawn(), reason])
 static var count := 0
 static var reduced_motion := false
 

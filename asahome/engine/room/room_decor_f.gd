@@ -135,6 +135,7 @@ static func shelf_box(a: Vector2, b: Vector2) -> Rect2:
 ## Round F UX: the shelf goes on a wall stretch no door / frame / window covers, and the tree on
 ## a free floor corner (both re-checked when the furniture moves).
 func relayout() -> void:
+	UiFade.mark("decor_relayout")
 	var poly := _poly()
 	shelf_ab = []
 	tree_at = Vector2.INF

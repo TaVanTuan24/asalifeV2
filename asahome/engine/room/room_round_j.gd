@@ -224,8 +224,9 @@ func _keep_off_subject(delta: float) -> void:
 		else:
 			create_tween().tween_property(card, "position", to, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
+var lixi_hold := false   # round P UX P2: the capture's tray close-up keeps the card shut
 func _tick_lixi() -> void:
-	if lixi_up() or chapter_up():
+	if lixi_up() or chapter_up() or lixi_hold:
 		return
 	var ov = main.get("overlay")
 	if not lixi_open():
@@ -1130,6 +1131,7 @@ func play_finale() -> bool:
 	if ctl == null or ctl.asa == null:
 		return false
 	var month := str(project.get("month", ""))
+	UiFade.mark("finale_start")
 	_finale_pending = false
 	finale_months.append(month)
 	finale_plays += 1

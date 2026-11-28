@@ -15,9 +15,16 @@ def main():
     mp4, log = args[0], args[1]
     limit, window = float(opts.get("limit", 5)), int(opts.get("window", 12))
     w, h = 240, 108
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4, "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+    # review round P UX P1 4: -fps_mode passthrough: one decoded frame per coded frame. The default
+    # (cfr for rawvideo) duplicated 156 frames where the timestamps had gaps (8943 analysed vs 8787 in
+    # the mp4), so every index after the first gap pointed past its CUT / PANEL line.
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4, "-fps_mode", "passthrough", "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
                          check=True, capture_output=True).stdout
     n = len(raw) // (w * h)
+    coded = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", mp4],
+                           capture_output=True, text=True).stdout.strip()
+    if coded.isdigit() and int(coded) != n:
+        print("FRAME_DIFF_MISMATCH decoded=%d coded=%s" % (n, coded))
     cuts = []
     first = None
     panels, transitions = [], []
@@ -41,7 +48,7 @@ def main():
     jumps = [(i, d) for i, d in diffs if d > limit]
     outside = [(i, round(d, 2)) for i, d in jumps if not any(abs(i - (c - base)) <= window for c in exempt)]
     by = lambda xs: sum(1 for i, _ in jumps if any(abs(i - (c - base)) <= window for c in xs))
-    res = {"frames": n, "limit": limit, "window": window, "cuts": len(cuts), "panels": len(panels), "transitions": len(transitions),
+    res = {"frames": n, "coded_frames": int(coded) if coded.isdigit() else -1, "limit": limit, "window": window, "cuts": len(cuts), "panels": len(panels), "transitions": len(transitions),
            "jumps_at_cuts": by(cuts), "jumps_at_panels": by(panels), "jumps_at_transitions": by(transitions), "base": base,
            "first_frame_luma": round(float(fr[0].mean()), 1) if n else 0.0, "jumps": len(jumps),
            "outside_cuts": outside[:200], "outside_count": len(outside),

@@ -750,6 +750,8 @@ func enter_companion_view(snap := false) -> void:
 	var ctl = asa_controller()
 	if ctl == null or ctl.asa == null:
 		return
+	if snap:
+		UiFade.mark("camera_snap_companion")
 	camera.enter_companion(ctl.asa, snap)
 
 func _on_double_tap(_p: Vector2) -> void:

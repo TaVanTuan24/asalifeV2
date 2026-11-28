@@ -66,6 +66,8 @@ func set_weather(kind: String) -> void:
 	if kind.to_lower() == "rain" and garden != null and garden.weather != "rain" and main != null and main.get("overlay") != null:
 		main.overlay.season_moment(6.0)
 	if garden != null:
+		if garden.weather != kind.to_lower():
+			UiFade.mark("weather_%s" % kind.to_lower())
 		garden.set_weather(kind)
 	_sync_rain()
 

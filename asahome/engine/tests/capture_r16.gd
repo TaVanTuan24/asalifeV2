@@ -1,0 +1,109 @@
+## Review round P (r16 previews): every r15 shot (as r16_*.png) plus the round-P proofs:
+## - the guest bar in its one bottom-left zone (every chip checked against the dock, the HUD and the
+##   screen edges by UiOverlap, so a chip on the dock fails the run);
+## - the painted lì xì envelopes (closed, then the picked one open); the lì xì card off Asa and in one
+##   spot across the Tết shots; the tray close-up with the card shut (it matched tet_lixi_close);
+## - project_done_*: Asa >= 70 % in view (RoomOcclusion.visible_fraction) with the Tết decor on;
+## Movie: every scene change the engine makes is logged at its frame ("TRANSITION <frame> <reason>",
+## UiFade.mark: lighting, camera snaps, guests, decor, Asa set down, the finale), and the capture logs
+## "TRANSITION <frame> after_<shot>" where it starts setting up the next scene, so the frame-diff
+## attributes jumps from the log.
+extends "res://tests/capture_r15.gd"
+
+func _initialize() -> void:
+	super._initialize()
+	prefix = "r16"
+	out = "/tmp/r16"
+	extra = _r16
+
+var _boot_said := false
+func _frames(n: int) -> void:
+	await super._frames(n)
+	if _ready_said and not _boot_said:
+		_boot_said = true
+		UiFade.mark("boot_settle")   # the capture's set-up after the first room frame (life, hour)
+
+var lixi_spots := {}
+func _s(name: String) -> void:
+	var rj = _main.room_round_j if _main != null else null
+	if name == "tet_tray_close" and rj != null:
+		# UX P2: the tray close-up is the tray, not the lì xì card (it was identical to tet_lixi_close)
+		rj.lixi_hold = true
+		if rj.lixi_up():
+			rj.lixi_card.visible = false
+			_main.overlay.want("lixi", false)
+			_main.overlay.release("lixi")
+		_chk("tray_close_no_lixi", not rj.lixi_up(), "lì xì card up: %s" % rj.lixi_up())
+	if name.begins_with("project_done_") or name in ["finale_moment", "finale_act"]:
+		var occ = _main.room_occlusion
+		for i in 3:
+			occ._process(0.1)
+		var vis: float = occ.visible_fraction()
+		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (cover at her tile %.2f, decor %s)" % [vis * 100.0, occ.cover_at(_main.asa_controller().asa.tile), str((_hl.life if _hl != null else {}).get("event", {}))])
+	if rj != null and rj.lixi_up() and name.begins_with("tet_"):
+		lixi_spots[name] = rj.lixi_card.position
+	await super._s(name)
+	if name == "tet_tray_close" and rj != null:
+		rj.lixi_hold = false
+	UiFade.mark("after_" + name)
+
+# ---------------------------------------------------------------- the round-P shots
+func _r16() -> void:
+	await _r15()
+	var main = _main
+	var ctl = main.asa_controller()
+	var hud: RoomHud = main.room_hud
+	var rj: RoomRoundJ = main.room_round_j
+	var hl = _hl if _hl != null else main.home_life
+	await _clean(ctl, hud)
+	await _lixi_painted(main, ctl, hud, rj, hl)
+	var spots := {}
+	for k in lixi_spots:
+		spots[str(lixi_spots[k])] = true
+	_chk("lixi_one_spot", spots.size() <= 1, "the lì xì card's spots over the Tết shots: %s" % [lixi_spots])
+	print("R16_SUMMARY pairs=%d pixel_ok=%d pixel_fail=%d checks_fail=%d cuts=%d" % [pairs_total, pixel_ok, pixel_fail, checks_fail, cuts.size()])
+
+## ART: the painted envelopes on the card, then the picked one open.
+func _lixi_painted(main, ctl, hud, rj, hl) -> void:
+	var lt: Dictionary = (hl.life as Dictionary).duplicate(true)
+	var tet: Dictionary = saved_tet.duplicate(true) if not saved_tet.is_empty() else (lt.get("tet", {}) as Dictionary).duplicate(true)
+	if tet.is_empty():
+		_chk("lixi_painted", false, "no tet block in the life json")
+		return
+	tet["lixiOpen"] = true
+	tet["lixi"] = ""
+	lt["tet"] = tet
+	lt["event"] = {"decor": "tet"}
+	hl.apply(lt)
+	main.room_decor_f.relayout()
+	await _frames(20)
+	await _clean(ctl, hud)
+	rj._lixi_local = -1
+	main.overlay.release("lixi")
+	var up: bool = rj.show_lixi()
+	await _frames(20)
+	var painted := 0
+	for i in 3:
+		var b = rj.lixi_card.find_child("Envelope%d" % i, true, false) if up else null
+		if b != null and b.get_node_or_null("Sprite") != null and str(b.text) == "":
+			painted += 1
+	_chk("lixi_painted", up and painted == 3, "card up %s, painted envelopes %d (k %s)" % [up, painted, str(UiBars.picks)])
+	await _s("lixi_painted")
+	if up:
+		var rm = main.get("reduced_motion")
+		main.set("reduced_motion", false)
+		rj.pick_lixi(1)
+		await _frames(20)
+		var b1 = rj.lixi_card.find_child("Envelope1", true, false)
+		var spr = b1.get_node_or_null("Sprite") if b1 != null else null
+		_chk("lixi_open_sprite", spr != null and str(spr.texture.resource_path).contains("_open_"), "the picked envelope shows %s" % [str(spr.texture.resource_path) if spr != null else "none"])
+		await _s("lixi_open")
+		main.set("reduced_motion", rm)
+		rj._close_lixi()
+		await _frames(10)
+	var lt2: Dictionary = (hl.life as Dictionary).duplicate(true)
+	lt2.erase("tet")
+	lt2["event"] = {}
+	hl.apply(lt2)
+	main.room_decor_f.relayout()
+	await _frames(10)

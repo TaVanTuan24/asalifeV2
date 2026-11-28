@@ -353,6 +353,8 @@ func sheet_state() -> String:
 
 ## Put Asa on a tile (snapped to the nearest walkable one). Ends any interaction.
 func place_at(t: Vector2i, f := "") -> void:
+	if t != tile:
+		UiFade.mark("asa_place")
 	clear_oneshot()
 	_end_interaction("relocated")
 	_wps.clear()

@@ -571,6 +571,7 @@ static func named_kinds(line: String) -> Array:
 func arrive(k: String) -> void:
 	if room == null:
 		return
+	UiFade.mark("guest_arrive_%s" % k)
 	if kind != "" and kind != k and gs != null and phase != "idle":
 		gs.release(kind)   # review round N UX P1 3: a replaced guest gives its budget back
 	kind = k

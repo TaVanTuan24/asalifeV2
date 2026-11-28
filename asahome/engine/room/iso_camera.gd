@@ -269,6 +269,7 @@ func enter_companion(target: Node2D = null, snap := false) -> void:
 		start_ease()
 
 func enter_overview() -> void:
+	UiFade.mark("camera_overview" if not reduced_motion else "camera_snap_overview")
 	companion = false
 	_chasing = false
 	var z0 := zoom.x

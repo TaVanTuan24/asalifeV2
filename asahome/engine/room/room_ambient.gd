@@ -88,6 +88,8 @@ func set_lighting(period: String, p_sleeping := sleeping) -> void:
 	var key := period.to_upper()
 	if not TINTS.has(key):
 		key = "DAY"
+	if key != lighting or p_sleeping != sleeping:
+		UiFade.mark("lighting_%s" % key.to_lower())
 	lighting = key
 	sleeping = p_sleeping
 	_apply_tint()
