@@ -316,15 +316,20 @@ func layout_bar(vs: Vector2, gr := Rect2()) -> Vector2:
 		guest_bar.size = sz
 		var at := fixed_bar_pos(sz, vs, gr)
 		if bar_spot != "free":
+			_set_compact(false)
 			return at
 		if not one:
-			# review round N (1.83): both forms are free-placed: keep whichever covers less of Asa / the guest
-			if first[1] < bar_free_cost:
-				guest_bar.vertical = false
-				guest_bar.reset_size()
-				guest_bar.size = guest_bar.get_combined_minimum_size()
-				return first[0]
-			return at
+			# review round O P2 7 / UX B: no edge spot clears everything: the compact bar (one row:
+			# "Cho ăn vặt" folds the treats, then sit / play); its treats open on a tap
+			_set_compact(true)
+			guest_bar.vertical = _treats_open
+			guest_bar.reset_size()
+			sz = guest_bar.get_combined_minimum_size()
+			guest_bar.size = sz
+			var cat := fixed_bar_pos(sz, vs, gr)
+			if bar_spot != "free" or bar_free_cost <= first[1]:
+				return cat
+			return cat
 		first = [at, bar_free_cost]
 		one = false   # the long row hits Asa / the guest: try the narrower 2 rows at the left edge
 	return guest_bar.position
@@ -359,8 +364,22 @@ func fixed_bar_pos(sz: Vector2, vs: Vector2, gr: Rect2) -> Vector2:
 			bottom = minf(bottom, orr.position.y - ScreenLayout.dp(10))
 	var cands := {"bottom_left": Vector2(x, bottom - sz.y), "left_mid": Vector2(x, floor((vs.y - sz.y) * 0.5)),
 		"left_high": Vector2(x, _hud_top() + inset * 0.5)}
+	# review round O P2 7: the right edge too (above the dock), and while Asa works on the left half
+	# the bar docks on the right, away from her
+	var xr := vs.x - inset - sz.x
+	var bottom_r := vs.y - inset
+	for o in occ:
+		var orr := o as Rect2
+		if orr.has_area() and orr.position.x < xr + sz.x and orr.end.x > xr and orr.end.y > vs.y * 0.6:
+			bottom_r = minf(bottom_r, orr.position.y - ScreenLayout.dp(10))
+	cands["right_mid"] = Vector2(xr, floor((vs.y - sz.y) * 0.5))
+	cands["bottom_right"] = Vector2(xr, bottom_r - sz.y)
+	cands["right_high"] = Vector2(xr, _hud_top() + inset * 0.5)
+	var order := ["bottom_left", "left_mid", "left_high", "bottom_right", "right_mid", "right_high"]
+	if not fr.is_empty() and (fr[0] as Rect2).get_center().x < vs.x * 0.5:
+		order = ["bottom_right", "right_mid", "right_high", "bottom_left", "left_mid", "left_high"]
 	for blockers in [block + props + occ, block + occ]:
-		for k in ["bottom_left", "left_mid", "left_high"]:
+		for k in order:
 			var c: Vector2 = cands[k]
 			var rr := Rect2(c, sz)
 			var ok := c.y >= _hud_top() + inset * 0.5 - 0.5   # round N: left_high sits exactly there (float)
@@ -754,8 +773,42 @@ func _bar_button(text: String, icon: String) -> Button:
 	b.resized.connect(func(): ic.position = Vector2(ScreenLayout.dp(10), (b.size.y - isz) * 0.5).floor())
 	return b
 
+## Review round O P2 7: the compact guest bar (1.83: no edge spot clears Asa, the guest and the HUD).
+var bar_compact := false
+var _treats_open := false
+var compact_uses := 0   # tests
+func _set_compact(on: bool) -> void:
+	if guest_bar == null:
+		return
+	var acts := guest_bar.get_node("Acts")
+	var fold: Button = acts.get_node_or_null("Fold")
+	if on and fold == null:
+		var kind := str(main.room_guests.kind) if main.room_guests != null else ""
+		var opts: Array = treat_options(kind) if kind != "" else []
+		fold = _bar_button(str(_t()["treat"]), str(opts[0]) if not opts.is_empty() else "heart")
+		fold.name = "Fold"
+		fold.pressed.connect(func():
+			_treats_open = not _treats_open
+			_set_compact(true))
+		acts.add_child(fold)
+		acts.move_child(fold, 0)
+	if on and not bar_compact:
+		compact_uses += 1
+	bar_compact = on
+	if not on:
+		_treats_open = false
+	if fold != null:
+		fold.visible = on
+		fold.disabled = _guest_done.has("treat")
+	guest_bar.get_node("Treats").visible = (not on) or _treats_open
+
 func _fill_guest_bar(kind: String) -> void:
 	_bar_kind = kind
+	var old_fold = guest_bar.get_node("Acts").get_node_or_null("Fold")
+	if old_fold != null:
+		old_fold.free()   # its icon is the previous guest's treat
+	bar_compact = false
+	_treats_open = false
 	var tr := guest_bar.get_node("Treats")
 	for c in tr.get_children():
 		tr.remove_child(c)
@@ -775,6 +828,7 @@ func give_treat(id := "") -> bool:
 	if id == "":
 		id = treat_options(kind)[0]
 	_guest_done["treat"] = true
+	_treats_open = false
 	treats += 1
 	for n in option_props:   # review round J G4: the offered treats make way for the one given
 		if is_instance_valid(n):
