@@ -20,7 +20,7 @@ trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 export ASAHOME_SEED=${ASAHOME_SEED:-1414}
 mkdir -p "$OUT"
-# hardlinks where possible so the copy is cheap and the source stays untouched
+# a plain copy (cp -a, not hardlinks: a run must never write through to the source tree) so the source stays untouched
 mkdir -p "$PROJ"
 cp -a "$SRC/." "$PROJ/"
 # drop a copied override if the source ever had one

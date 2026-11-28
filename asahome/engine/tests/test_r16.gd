@@ -466,6 +466,25 @@ func _live_soak(t, main) -> void:
 		g.phase = "idle"
 		g.kind = ""
 		await t.process_frame
+	# review round R tech 4: the counter assertion below was trivially true (a static that only ever grows).
+	# Force a load that IS in flight and sync-request it inside the soak: each kind is released, requested lazily
+	# (a threaded load starts, [pending] holds it) and requested again in the SAME frame with sync, which must wait
+	# for it (sync_waited +1) and never block on a second load of the same path.
+	var forced := 0
+	var waited_in_soak0: int = GuestSheets.sync_waited
+	for k in kinds:
+		if g.gs == null:
+			break
+		g.gs.release(k)
+		await t.process_frame
+		g.gs.request(k, false, true)
+		if not g.gs.pending.is_empty():
+			forced += 1
+			g.gs.request(k, true, true)
+		g.gs.release(k)
+		for f in 6:
+			await t.process_frame
+	t.check(g.gs == null or (forced > 0 and GuestSheets.sync_waited > waited_in_soak0), "R tech 4: a sync request beside an in-flight load waited for it, in the soak (forced %d, waited %d -> %d)" % [forced, waited_in_soak0, GuestSheets.sync_waited])
 	for i in 40:
 		await t.process_frame
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
@@ -473,8 +492,8 @@ func _live_soak(t, main) -> void:
 	t.check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) <= orphan0 + 1 and TextureLedger.entries.size() <= ledger0 + 4, "P tech P2: ...no orphans / ledger growth (%d -> %d, %d -> %d)" % [orphan0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ledger0, TextureLedger.entries.size()])
 	# on a real threaded loader every strip may already be in cache after the warmup, so a sync
 	# does not need to wait; the leftovers test covers the in-flight retag itself.
-	t.check(GuestSheets.sync_waited >= waited0, "P tech P2: ...sync requests never a blocking load beside one (%d -> %d)" % [waited0, GuestSheets.sync_waited])
-	t.check(GuestSheets.sync_waited > waited0 or GuestSheets.sync_waited > 0, "P tech P2: ...this process did wait for at least one in-flight sync (%d)" % GuestSheets.sync_waited)
+	# (the old trivially-true pair is replaced by the forced in-flight assertion above, R tech 4)
+	t.check(GuestSheets.sync_waited > waited0, "P tech P2: ...this soak waited for at least one in-flight sync (%d -> %d)" % [waited0, GuestSheets.sync_waited])
 
 # ---------------------------------------------------------------- UX P1 3: the lì xì card off Asa
 func _lixi_off_asa(t, main) -> void:

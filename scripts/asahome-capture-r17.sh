@@ -20,7 +20,7 @@ trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 export ASAHOME_SEED=${ASAHOME_SEED:-1414}
 mkdir -p "$OUT"
-# hardlinks where possible so the copy is cheap and the source stays untouched
+# a plain copy (cp -a, not hardlinks: a run must never write through to the source tree) so the source stays untouched
 mkdir -p "$PROJ"
 cp -a "$SRC/." "$PROJ/"
 # drop a copied override if the source ever had one
@@ -30,13 +30,21 @@ cap() {   # <log name> [capture args...]
   rm -rf "$RUN/userdata"; mkdir -p "$RUN/userdata"
   XDG_DATA_HOME="$RUN/userdata" xvfb-run -a -s "-screen 0 2400x1080x24" "$G" --rendering-driver opengl3 --resolution 2400x1080 \
     --path "$PROJ" --script res://tests/capture_r17.gd -- --out="$OUT" "$@" > "$OUT/$name.log" 2>&1
-  grep -E "R16_SUMMARY|R17_SUMMARY|R14_CAPTURE" "$OUT/$name.log" || { echo "capture $name: no summary"; return 1; }
+  grep -E "R14_SUMMARY|R15_SUMMARY|R16_SUMMARY|R17_SUMMARY|R17_CAPTURE" "$OUT/$name.log" || { echo "capture $name: no summary"; return 1; }
+  # review round R tech 5: a summary line is not a pass. Any failed check / pixel check fails the run (and lists them).
+  local bad
+  bad=$(grep -E "_(SUMMARY|CAPTURE) " "$OUT/$name.log" | grep -oE "(checks_fail|pixel_fail)=[0-9]+" | grep -vE "=0$" || true)
+  if [ -n "$bad" ]; then
+    echo "capture $name: FAILED ($(echo $bad | tr '\n' ' '))"; grep -E "^R1[0-9]_CHECK [^ ]+ FAIL|^R1[0-9]_PIXEL [^ ]+ FAIL" "$OUT/$name.log" | head -20 || true
+    return 1
+  fi
 }
+STILLS_RC=0
 if [ "$WHAT" = "stills" ] || [ "$WHAT" = "all" ]; then
   rm -f "$OUT/r17_life.json"
-  cap cap_165
-  cap cap_183 --cpd=1.83
-  cap cap_native --nostretch --tag=native_
+  cap cap_165 || STILLS_RC=1
+  cap cap_183 --cpd=1.83 || STILLS_RC=1
+  cap cap_native --nostretch --tag=native_ || STILLS_RC=1
 fi
 if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   # review round R UX P1-d: the mp4 used to hold 9018 frames while Godot wrote 9176 (the open state was missing and every
@@ -73,3 +81,4 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r17_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
     --json="$OUT/r17_frame_diff.json" --trimmed --max-outside="${ASAHOME_MAX_OUTSIDE:-10}"
 fi
+[ "$STILLS_RC" -eq 0 ] || { echo "STILLS FAILED: see the capture lines above"; exit 1; }
