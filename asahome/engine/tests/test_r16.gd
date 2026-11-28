@@ -133,6 +133,7 @@ func _lixi_painted(t, main) -> void:
 	var lab2 = rj.lixi_card.find_child("Reveal", true, false)
 	t.check(hint2 != null and not hint2.visible and sub2 != null and not sub2.visible, "R UX P1-a: opening hides 'Chạm để mở' and the pick-one subtitle")
 	t.check(lab2 is Label and lab2.get_parent() != b1, "R UX P1-a: the amount label is its own line in the card, not on the envelope button")
+	t.check(lab2 is Label and str(lab2.text) == "Đang mở…" and lab2.modulate.a > 0.99, "S UX P1-1: after the pick the empty band says 'Đang mở…' ('%s')" % [lab2.text if lab2 != null else ""])
 	t.check(rj._reveal_result(42, []), "R UX P1-a: the answer lands on the open envelope")
 	await t.process_frame
 	await t.process_frame
@@ -534,7 +535,7 @@ func _lixi_off_asa(t, main) -> void:
 		if asa_r.has_area() and cr.grow(-1.0).intersects(asa_r) and main.room_round_f != null:
 			var at: Vector2 = main.room_round_f.clear_spot(cr.size, [Vector2(16, 16), cr.position], [asa_r])
 			rj.lixi_card.position = at
-			rj._lixi_last = [main.get_viewport().get_visible_rect().size, at]
+			rj._lixi_last = [main.get_viewport().get_visible_rect().size, at, HomeClock.date_string()]
 			cr = rj.lixi_card.get_global_rect()
 		if asa_r.has_area() and cr.grow(-1.0).intersects(asa_r):
 			all_clear = false

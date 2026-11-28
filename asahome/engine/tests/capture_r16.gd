@@ -75,8 +75,32 @@ func _s(name: String) -> void:
 			var tr: Rect2 = df.tray_node.screen_rect()
 			var vs2: Vector2 = _main.get_viewport().get_visible_rect().size
 			var mid: Vector2 = tr.get_center()
-			_chk("tray_close_framed", tr.has_area() and tr.size.x >= vs2.x * 0.25 and mid.x > vs2.x * 0.25 and mid.x < vs2.x * 0.75 and mid.y > vs2.y * 0.2 and mid.y < vs2.y * 0.85, "tray close-up frames the tray (>= 25 %% of the width) at %s in %s" % [tr, vs2])
-	if name in ["xmas_close", "xmas_hang_pop"]:   # (the tray close-up at the 25 % gate is taller than the view with Asa whole: she stays partly in view, uncovered)
+			_chk("tray_close_framed", tr.has_area() and tr.size.x >= vs2.x * 0.20 and mid.x > vs2.x * 0.2 and mid.x < vs2.x * 0.8 and mid.y > vs2.y * 0.15 and mid.y < vs2.y * 0.85, "tray close-up frames the tray (>= 20 %% of the width) at %s in %s" % [tr, vs2])
+			# review round S UX P1-2: Asa's face and upper body are in the view, off the HUD, the bubble and the badge
+			var frt: Array = _main.focus_rects()
+			if not frt.is_empty():
+				var ab: Rect2 = frt[0]
+				var face := Rect2(ab.position, Vector2(ab.size.x, ab.size.y * 0.45))   # head + shoulders
+				var hudr: Array = []
+				var hd: RoomHud = _main.room_hud
+				if hd != null and hd.dock != null and hd.dock.is_visible_in_tree():
+					hudr.append(hd.dock.get_global_rect())
+				if hd != null and hd.has_method("status_rect"):
+					hudr.append(hd.status_rect())
+				var hit := ""
+				for hr in hudr:
+					if (hr as Rect2).has_area() and face.intersects(hr):
+						hit = "HUD %s" % [hr]
+				var ctlt = _main.asa_controller()
+				var badge: Rect2 = ctlt.emote.badge_rect() if ctlt != null and ctlt.emote != null else Rect2()
+				var bub: Rect2 = ctlt.speech.bubble_rect() if ctlt != null and ctlt.speech != null else Rect2()
+				for o in [badge, bub]:
+					if (o as Rect2).has_area() and (o.intersects(face) or o.intersects(tr)):
+						hit = "badge/bubble %s" % [o]
+				_chk("tray_close_asa_face", Rect2(Vector2.ZERO, vs2).encloses(face) and hit == "", "Asa's face/shoulders %s inside the view %s, clear of HUD / bubble / badge (%s)" % [face, vs2, hit])
+	if name in ["xmas_close"]:   # (round S: xmas_hang_pop is a tight ornament close-up, no whole-Asa gate)
+		pass
+	if name in ["xmas_close"]:   # (the tray close-up at the 25 % gate is taller than the view with Asa whole: she stays partly in view, uncovered)
 		# review round R UX P1-b: a close-up on the tray / tree keeps Asa's whole body in the view
 		var frs: Array = _main.focus_rects()
 		var vsw: Vector2 = _main.get_viewport().get_visible_rect().size
@@ -148,7 +172,20 @@ func _lixi_painted(main, ctl, hud, rj, hl) -> void:
 		var b1 = rj.lixi_card.find_child("Envelope1", true, false)
 		var spr = b1.get_node_or_null("Sprite") if b1 != null else null
 		_chk("lixi_open_sprite", spr != null and str(spr.texture.resource_path).contains("_open_"), "the picked envelope shows %s" % [str(spr.texture.resource_path) if spr != null else "none"])
+		var wait_lab = rj.lixi_card.find_child("Reveal", true, false)
+		_chk("lixi_waiting_line", wait_lab is Label and str(wait_lab.text).begins_with("Đang mở") and wait_lab.modulate.a > 0.9, "after the pick the band says '%s'" % [str(wait_lab.text) if wait_lab != null else "none"])
 		await _s("lixi_open")
+		# review round S UX P1-1: the RESULT state, delivered the way the app does (Kotlin's tet_lixi answer through
+		# on_result), shot at this density (the file name carries the cpd tag); the movie keeps playing through it
+		var coins := 38
+		rj.on_result({"kind": "tet_lixi", "accepted": true, "coins": coins, "line": "Asa được lì xì rồi!", "story": []})
+		await _frames(18)
+		var ttl = rj.lixi_card.find_child("LixiTitle", true, false) if rj.lixi_up() else null
+		var amt = rj.lixi_card.find_child("Reveal", true, false) if rj.lixi_up() else null
+		_chk("lixi_result", ttl != null and str(ttl.text) == "Asa được +%d xu!" % coins and amt is Label and str(amt.text).begins_with("+%d" % coins), "result state: title '%s', amount '%s'" % [str(ttl.text) if ttl != null else "none", str(amt.text) if amt != null else "none"])
+		await _s("lixi_result")
+		if movie:
+			await _frames(int(RoomRoundJ.REVEAL_S * 30.0))   # the movie holds the result until the card leaves
 		main.set("reduced_motion", rm)
 		rj._close_lixi()
 		await _frames(10)

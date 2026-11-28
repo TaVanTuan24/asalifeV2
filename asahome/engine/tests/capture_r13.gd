@@ -36,7 +36,7 @@ var tag := ""
 var movie := false
 ## review round R: --only=xmas,rain,... runs just those segments (early, xmas, rain, night, toast, story, more); "" = all
 var only := ""
-const TRAY_ZOOM := 4.2   # review round R UX P2: the tray close-up (the tray is ~6 % of the width at the overview; 3.2x gave 20 %, the gate is 25 %)
+const TRAY_ZOOM := 3.4   # review round S UX P1-2: the tray close-up frames the tray (>= 20 % of the width) AND Asa's face / upper body (4.2x at the tray alone cut her off at the shoulders)
 const LIXI_CLOSE_ZOOM := 1.4   # the lì xì card's close-up: a modest zoom (the card is half the view wide, so it cannot sit beside a 25 % tray AND Asa)
 var trace := false   # review round R: --trace logs "CHG <frame> <what>" for every scene attribute that changes
 var _tr_last := {}
@@ -196,6 +196,49 @@ func _zoom_on(at_fn: Callable, vs: Vector2, factor := IsoCamera.CLOSE_UP_MAX, ke
 		eases_seen += 1
 	print("CLOSEUP eased=%s mid_frames=%d zoom=%.3f->%.3f" % [str(cam.close_up_eases > e0), mids, z0, cam.zoom.x])
 	await _frames(4)
+
+## The screen point between the tray's centre and Asa's face (the top of her body box), pulled a little toward the
+## tray so the tray stays the subject.
+func _tray_face_aim(df) -> Vector2:
+	var tc: Vector2 = df.tray_node.screen_rect().get_center()
+	var fr: Array = _main.focus_rects()
+	if fr.is_empty() or not (fr[0] as Rect2).has_area():
+		return tc
+	var ar: Rect2 = fr[0]
+	var face := Vector2(ar.get_center().x, ar.position.y + ar.size.y * 0.2)
+	return tc.lerp(face, 0.55)
+
+## review round S UX P2 3: Asa's Tết line: the bubble keeps a gap above her head (hair included) and the thought badge
+## is anchored to the bubble's corner, not floating off.
+func _tet_line_checks(ctl) -> void:
+	if ctl.speech == null or not ctl.speech.is_showing() or ctl.asa == null:
+		_chk("tet_line_bubble_gap", false, "no Asa bubble showing for the Tết line")
+		return
+	var br: Rect2 = ctl.speech.bubble_rect()
+	var hp: Vector2 = ctl.emote.anchor_screen()   # her head point on screen
+	var fr: Array = _main.focus_rects()
+	var gap := 1e9
+	if not fr.is_empty():
+		var ar: Rect2 = fr[0]
+		var hair := minf(hp.y, ar.position.y)
+		var overlap_x: bool = br.end.x > ar.position.x and br.position.x < ar.end.x
+		gap = hair - br.end.y if overlap_x else 1e9
+	_chk("tet_line_bubble_gap", gap >= 6.0, "the bubble's bottom is %.1f px above her hair / head (need 6): bubble %s, head %s, body %s" % [gap, br, hp, fr[0] if not fr.is_empty() else Rect2()])
+	var bd: Rect2 = ctl.emote.badge_rect() if ctl.emote != null else Rect2()
+	if bd.has_area():
+		var d := 0.0
+		if not br.intersects(bd):
+			d = maxf(maxf(bd.position.x - br.end.x, br.position.x - bd.end.x), maxf(bd.position.y - br.end.y, br.position.y - bd.end.y))
+		# the badge box has ~10 px margin around the drawn circle: its drawn edge may be that far from the box
+		_chk("tet_line_badge_anchored", d <= 8.0 or str(ctl.emote.side) != "bubble_above" and str(ctl.emote.side) != "bubble_right" and str(ctl.emote.side) != "bubble_left", "badge side '%s', %.1f px from the bubble (box %s, bubble %s)" % [ctl.emote.side, d, bd, br])
+
+## Screen point of ornament slot [i] on the tree.
+func _ornament_point(df, i: int) -> Vector2:
+	if df.tree_node == null or i < 0 or i >= RoomXmasArt.ORNAMENT_BOXES.size():
+		return df.tree_screen_rect().get_center()
+	var o := -RoomXmasArt.TREE_ANCHOR - Vector2(0, RoomXmasArt.FLOOR_LIFT)
+	var bc: Vector2 = o + (RoomXmasArt.ORNAMENT_BOXES[i] as Rect2).get_center()
+	return df.tree_node.get_global_transform_with_canvas() * bc
 
 func _zoom_out() -> void:
 	_main.camera.close_up_out()
@@ -730,7 +773,12 @@ func _run() -> void:
 		print("TET tray=%s fruits=%d vase=%s lanterns=%s" % [str(df.tray_node != null), df.tray_node.fruits.size() if df.tray_node != null else -1, str(df.vase_cell), str(df.sprite_mode)])
 		await _s("tet_overview")
 		if df.tray_node != null:
-			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs, TRAY_ZOOM, false)  # Q UX P2: frame the tray; round R: a real close-up (>= 25 % of the width)
+			# review round S UX P1-2: aim between the tray and Asa's face (not at the tray alone), so the tray stays >= 20 % of
+			# the width and her face / upper body are in the view, off the HUD; the work sparkle is off for the shot
+			await _zoom_on(func(): return _tray_face_aim(df), vs, TRAY_ZOOM, false)
+			if ctl.emote != null:
+				ctl.emote.clear()
+				ctl.emote.ambient = ""
 			await _clean(ctl, hud)
 			await _s("tet_tray_close")
 			await _zoom_out()
@@ -749,12 +797,6 @@ func _run() -> void:
 				main.overlay.want("lixi", false)
 				main.overlay.release("lixi")
 			await _zoom_out()
-			# review round R: the close-up may have re-picked the card (the tray grew under it). Remember
-			# the close-up spot so tet_line / tet_lixi keep it (the check allows the overview to differ, but
-			# every later Tết shot must share one close-up position). Capture-only: the picker is unchanged.
-			var spots = get("lixi_spots")
-			if spots is Dictionary and spots.get("tet_lixi_close") != null:
-				rj._lixi_last = [vs, spots["tet_lixi_close"]]
 		main.enter_companion_view(true)
 		await _frames(20)
 		await _clean(ctl, hud)
@@ -762,6 +804,7 @@ func _run() -> void:
 		rj._said_day = ""
 		rj._tick_tet_line()
 		await _frames(20)
+		_tet_line_checks(ctl)
 		await _s("tet_line")
 		await _quiet(ctl, hud)
 		# mùng 1: the lì xì, then the Tết chapter and its choice
@@ -901,9 +944,20 @@ func _run() -> void:
 			var chip_r: Rect2 = hud.tasks_chip.get_global_rect() if hud.tasks_chip != null and hud.tasks_chip.visible and hud.tasks_chip.modulate.a > 0.1 else Rect2()
 			print("XMAS_CLOSE tree_top=%.0f chips_hidden=%s chip=%s" % [trr.position.y, str(hud.chips_zoom_hidden), str(chip_r)])
 			await _s("xmas_close")
+			# review round S UX P2 4: the pop is its own shot: a tighter close-up on the slot of today's ornament
+			# (zoomed in BEFORE the tap: the pop lasts 0.35 s), the tap, and the frame at the middle of the pop (the ornament
+			# at its biggest, the sparkle out). xmas_close stays the whole tree.
+			var slot_i: int = df.shown_ornaments()
+			var z_tree: float = _main.camera.target_zoom
+			await _zoom_on(func(): return _ornament_point(df, slot_i), vs, 2.4, false)
+			await _clean(ctl, hud)
+			var z_pop: float = _main.camera.target_zoom
+			var pops0: int = df.tree_node.pops if df.tree_node != null else 0
 			df.hang_today()
-			await _frames(6)
+			await _frames(5)
+			_chk("xmas_pop_distinct", z_pop >= z_tree * 1.3 and df.tree_node != null and df.tree_node.pops > pops0, "the pop shot is a tighter close-up (zoom %.2f vs the tree's %.2f) taken mid-pop (pop frames %d -> %d)" % [z_pop, z_tree, pops0, df.tree_node.pops if df.tree_node != null else -1])
 			await _s("xmas_hang_pop")
+			await _zoom_out()
 			await _zoom_out()
 			await _frames(30)
 			main.camera.enter_overview()

@@ -152,6 +152,9 @@ func _place() -> void:
 		var sr = subject.call()
 		if sr is Rect2 and (sr as Rect2).has_area():
 			subj = sr
+	# review round S UX P2 3: her hair pokes above the body box: the bubble keeps a gap from the head too (the
+	# clamped top row used to sit its bottom edge on her hair)
+	subj = subj.merge(Rect2(vp.x - 24.0 * k, vp.y - 10.0 * k, 48.0 * k, 40.0 * k))
 	var hud: Array = avoid.call() if avoid.is_valid() else []
 	var gap := 14.0 * k + 8.0
 	var sidegap := 10.0 + 6.0 * k

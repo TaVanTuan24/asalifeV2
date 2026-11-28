@@ -17,6 +17,7 @@ func run(t) -> void:
 	await _herb_pot(t, main)
 	await _round_r_fixes(t, main)
 	await _side_prop_never_fades(t, main)
+	_image_cache_budget(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -88,6 +89,23 @@ func _lixi_spot(t, main) -> void:
 		rj._lixi_last = []
 	t.check(same_when_clear, "R tech 3: the anchor is the same wherever Asa stands while it is clear of her (ref %s, spots %s)" % [str(ref), str(spots)])
 	t.check(clear_all, "R: the card never sits on Asa (it takes the first clear spot when she stands under the anchor) (%s)" % [str(spots)])
+	# review round S TECH P2 1: the anchor is cached for the Tết session by the product picker (no capture injection)
+	rj._lixi_last = []
+	var moved_to := Vector2.INF
+	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5), Vector2i(3, 3)]:
+		rj._lixi_last = []
+		await place.call(tile)
+		var sp2: Vector2 = rj._lixi_pick(sz, vs, want)
+		if sp2 != ref:
+			moved_to = sp2
+			break
+	if moved_to != Vector2.INF:
+		await place.call(Vector2i(5, 0))   # Asa out of the way again: the spot she pushed the card to stays
+		t.check(rj._lixi_pick(sz, vs, want) == moved_to and rj._lixi_pick(sz, vs, want, true) == moved_to, "S TECH P2 1: the session anchor stays where it moved (%s) while it is clear, also on a subject-slide re-pick" % [str(moved_to)])
+		rj._lixi_last[2] = "1999-01-01"
+		t.check(rj._lixi_pick(sz, vs, want) == ref, "S TECH P2 1: a new day / session starts from the fixed anchor again")
+	else:
+		t.check(true, "S TECH P2 1: (no tile moved the anchor in this room)")
 	rj._lixi_last = []
 	r10._life_with(main, {"event": {"decor": ""}})
 	main.room_decor_f.relayout()
@@ -216,3 +234,25 @@ func _side_prop_never_fades(t, main) -> void:
 	rj._side_now = keep_now
 	rj._side_id = keep_id
 	rj.side_spot = keep_spot
+
+# ---------------------------------------------------------------- round S TECH P2 5: the occlusion image cache is an LRU with a byte budget
+func _image_cache_budget(t, main) -> void:
+	var occ := RoomOcclusion.new()
+	occ.setup(main)
+	var texs: Array = []
+	for i in 12:
+		var im := Image.create(1024, 1024, false, Image.FORMAT_RGBA8)   # 4 MiB each
+		im.fill(Color(1, 1, 1, 1))
+		texs.append(ImageTexture.create_from_image(im))
+	for tx in texs:
+		occ._image_for(tx)
+	t.check(occ.image_cache_bytes() <= RoomOcclusion.IMG_BUDGET_BYTES, "S TECH P2 5: the cpu copies stay within the budget (%d of %d bytes, %d copies)" % [occ.image_cache_bytes(), RoomOcclusion.IMG_BUDGET_BYTES, occ.image_cache_count()])
+	t.check(occ.img_evictions >= 6 and occ.image_cache_count() < texs.size(), "S TECH P2 5: the oldest copies were evicted (%d evictions)" % occ.img_evictions)
+	var loads := occ.img_loads
+	occ._image_for(texs[texs.size() - 1])
+	t.check(occ.img_loads == loads, "S TECH P2 5: the newest copy is still cached (no re-read)")
+	occ._image_for(texs[0])
+	t.check(occ.img_loads == loads + 1, "S TECH P2 5: an evicted copy is re-read on demand")
+	occ.clear_images()
+	t.check(occ.image_cache_bytes() == 0 and occ.image_cache_count() == 0, "S TECH P2 5: clear_images frees the cache (scene exit)")
+	occ.free()

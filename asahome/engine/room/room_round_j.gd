@@ -5,10 +5,10 @@
 class_name RoomRoundJ
 extends CanvasLayer
 
-const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "lixi_hint": "Chạm để mở", "lixi_got": "Asa được +%d xu!",
+const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "lixi_hint": "Chạm để mở", "lixi_got": "Asa được +%d xu!", "lixi_opening": "Đang mở…",
 	"chapter_ok": "Ừ, mình cùng làm nha",
 	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦", "gift": "Asa tặng bạn", "gift_ok": "Cảm ơn Asa"}
-const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "lixi_hint": "Tap to open", "lixi_got": "Asa got +%d coins!",
+const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "lixi_hint": "Tap to open", "lixi_got": "Asa got +%d coins!", "lixi_opening": "Opening…",
 	"chapter_ok": "Let's do it",
 	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦", "gift": "A gift from Asa", "gift_ok": "Thank you, Asa"}
 ## Review round Q ART P2 / UX P2: painted envelopes are 1.5× the old dp(96)×touch(120) hit target.
@@ -371,7 +371,7 @@ func _apply_envelope_art(b: Button, i: int, open: bool) -> Texture2D:
 		envelope_sprites += 1
 	return tex
 
-var _lixi_last: Array = []   # [view, top-left]: round P UX P1 3, the card keeps its spot
+var _lixi_last: Array = []   # [view, top-left, day]: round P UX P1 3, the card keeps its spot (round S: per Tết session)
 func _place(card: PanelContainer, id: String) -> void:
 	card.reparent(self)
 	card.visible = true
@@ -406,7 +406,11 @@ func _lixi_pick(sz: Vector2, vs: Vector2, want: Vector2, forget := false) -> Vec
 		Vector2(vs.x * 0.25 - sz.x * 0.5, top), Vector2(want.x, top), Vector2(vs.x * 0.75 - sz.x * 0.5, top)]
 	var subj: Array = main.overlay.subject_rects() if main.get("overlay") != null else []
 	var prefer: Vector2 = Vector2.INF
-	if not forget and _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs):
+	# review round S TECH P2 1: the anchor is cached for the whole Tết session (this day, this view): the remembered spot is
+	# kept whenever it is clear, including when the card is re-picked because a subject slid under it ([forget] no longer
+	# discards it: the spot that is now blocked simply fails the clear test, a spot that is clear stays), so the product
+	# (not the capture) keeps the card at one spot across the overview / close-up / night shots
+	if _lixi_last.size() >= 3 and (_lixi_last[0] as Vector2).is_equal_approx(vs) and str(_lixi_last[2]) == HomeClock.date_string():
 		prefer = _lixi_last[1]
 	var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer, true)
 	# review round R: the anchor is static (view, HUD, subject), but it must never sit on Asa herself: when she
@@ -415,7 +419,7 @@ func _lixi_pick(sz: Vector2, vs: Vector2, want: Vector2, forget := false) -> Vec
 	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
 	if not fr.is_empty() and (fr[0] as Rect2).has_area() and Rect2(at, sz).intersects((fr[0] as Rect2).grow(ScreenLayout.dp(6))):
 		at = main.room_round_f.clear_spot(sz, cands, subj, Vector2.INF, false)
-	_lixi_last = [vs, at]
+	_lixi_last = [vs, at, HomeClock.date_string()]
 	return at
 
 func pick_lixi(i: int) -> void:
@@ -595,8 +599,10 @@ func _result_state_begin(with_label := true) -> void:
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.add_theme_color_override("font_color", Color(0.62, 0.12, 0.1))
 	lab.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD_TITLE))
-	lab.text = " "
-	lab.modulate.a = 0.0
+	# review round S UX P1-1: after the pick the band is not empty while Kotlin answers: a short waiting line
+	# ("Đang mở…"), replaced by the amount when the result lands
+	lab.text = str(_t()["lixi_opening"])
+	lab.modulate.a = 1.0
 	var parent := hint.get_parent()
 	# the picked envelope scales to 1.12 about its centre: leave that room under it
 	var gap := Control.new()

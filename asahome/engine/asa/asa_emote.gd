@@ -126,17 +126,21 @@ func base_pos() -> Vector2:
 	cands.append(["left_low", Vector2(lx - 8.0 * z, head.y + 8.0 * z)])
 	if speech != null and speech.is_showing():
 		bub = speech.panel.get_global_rect()
-		cands.append(["bubble_right", Vector2(bub.end.x + 32.0 * z, bub.position.y + 34.0 * z)])
-		cands.append(["bubble_left", Vector2(bub.position.x - 32.0 * z, bub.position.y + 34.0 * z)])
+		# review round S UX P2 3: anchored to the bubble's corner (it overlaps the corner padding by ~5 px, tail toward
+		# her head), never floating a badge-width away from it
+		cands.append(["bubble_right", Vector2(bub.end.x + 12.0 * z, bub.position.y + 30.0 * z)])
+		cands.append(["bubble_left", Vector2(bub.position.x - 12.0 * z, bub.position.y + 30.0 * z)])
 		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 14.0 * z)])
 	cands.append(["above", Vector2(head.x, minf(head.y - 58.0 * z, sr.position.y - 8.0 - absf(3.0 * z)) if sr.has_area() else head.y - 58.0 * z)])
 	var occ: Array = (avoid.call() as Array).duplicate() if avoid.is_valid() else []
 	if sr.has_area():
 		occ.append(sr)
+	var bub_keep := Rect2()
 	if bub.has_area():
 		# review round J item 5: keep a clear gap from the bubble (and its tail) - the bird
-		# moment's note badge used to kiss the bubble edge
-		occ.append(bub.grow(6.0 * z))
+		# moment's note badge used to kiss the bubble edge. Round S: the bubble-anchored spots may sit on the
+		# bubble's corner padding (text stays clear), every other spot keeps the gap.
+		bub_keep = bub.grow(6.0 * z)
 	var view := Vector2(1e6, 1e6)
 	if canvas != null and canvas.is_inside_tree():
 		view = canvas.get_viewport_rect().size
@@ -147,6 +151,11 @@ func base_pos() -> Vector2:
 			if bad:
 				break
 			if o is Rect2 and (o as Rect2).has_area() and r.intersects(o as Rect2):
+				bad = true
+		if not bad and bub_keep.has_area():
+			var anchored: bool = str(c[0]).begins_with("bubble_")
+			var bubble_zone: Rect2 = bub.grow(-minf(9.0 * z, minf(bub.size.x, bub.size.y) * 0.3)) if anchored else bub_keep
+			if r.intersects(bubble_zone):
 				bad = true
 		if not bad:
 			side = c[0]

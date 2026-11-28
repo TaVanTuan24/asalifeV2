@@ -96,7 +96,53 @@ func occluders() -> Array:
 const DECOR_GROUP := "asa_occluder"
 const OPAQUE_STEP := 3
 const OPAQUE_ALPHA := 0.25
-var _imgs := {}   # texture instance id -> Image (cpu copy, read once)
+## review round S TECH P2 5: the cpu copies of the sprites are an LRU with a byte budget (one 4096 sheet is 64 MB as
+## RGBA8: unbounded, a long session with many furniture sheets only grew), freed when the scene is left.
+const IMG_BUDGET_BYTES := 24 * 1024 * 1024
+var _imgs := {}   # texture instance id -> Image (cpu copy, read once); dictionary order = least recently used first
+var _img_bytes := 0
+var img_loads := 0       # tests: cpu copies read
+var img_evictions := 0   # tests
+
+func image_cache_bytes() -> int:
+	return _img_bytes
+
+func image_cache_count() -> int:
+	return _imgs.size()
+
+## The cpu copy of [tex] (null when unreadable), touched as most recently used; the oldest copies go when the budget
+## is exceeded (the one just read always stays).
+func _image_for(tex) -> Image:
+	if tex == null:
+		return null
+	var key: int = tex.get_instance_id()
+	if _imgs.has(key):
+		var cached = _imgs[key]
+		_imgs.erase(key)
+		_imgs[key] = cached
+		return cached
+	var im: Image = tex.get_image() if tex.has_method("get_image") else null
+	img_loads += 1
+	_imgs[key] = im
+	if im != null and not im.is_empty():
+		_img_bytes += im.get_data().size()
+	while _img_bytes > IMG_BUDGET_BYTES and _imgs.size() > 1:
+		var old_key = _imgs.keys()[0]
+		if old_key == key:
+			break
+		var old = _imgs[old_key]
+		if old != null and not old.is_empty():
+			_img_bytes -= old.get_data().size()
+		_imgs.erase(old_key)
+		img_evictions += 1
+	return im
+
+func clear_images() -> void:
+	_imgs.clear()
+	_img_bytes = 0
+
+func _exit_tree() -> void:
+	clear_images()
 
 ## Area (px) of [n]'s OPAQUE pixels inside [cut] (the sprite's box ∩ Asa's body box); [cut]'s own area
 ## when the piece has no readable sprite (a drawn box, a test fake).
@@ -106,11 +152,7 @@ func opaque_cut_area(n, cut: Rect2) -> float:
 	var tex = n.frame["texture"]
 	if tex == null:
 		return cut.get_area()
-	var key: int = tex.get_instance_id()
-	if not _imgs.has(key):
-		var im: Image = tex.get_image() if tex.has_method("get_image") else null
-		_imgs[key] = im
-	var img: Image = _imgs[key]
+	var img: Image = _image_for(tex)
 	if img == null or img.is_empty():
 		return cut.get_area()
 	var reg: Rect2 = n.frame["region"]
@@ -324,10 +366,7 @@ func sprite_pixel_at(n, p: Vector2) -> bool:
 	var tex = n.frame["texture"]
 	if tex == null:
 		return true
-	var key: int = tex.get_instance_id()
-	if not _imgs.has(key):
-		_imgs[key] = tex.get_image() if tex.has_method("get_image") else null
-	var img: Image = _imgs[key]
+	var img: Image = _image_for(tex)
 	if img == null or img.is_empty():
 		return true
 	var reg: Rect2 = n.frame["region"]
@@ -340,6 +379,8 @@ func sprite_pixel_at(n, p: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	if main == null or main.room == null:
+		if not _imgs.is_empty():
+			clear_images()   # the scene is gone: its sprite copies go with it
 		return
 	_t += delta
 	var ctl = main.asa_controller() if main.has_method("asa_controller") else null
