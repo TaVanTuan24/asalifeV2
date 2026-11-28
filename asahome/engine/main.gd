@@ -1727,6 +1727,11 @@ func speech_avoid() -> Array:
 	var pj = room_round_j
 	if pj != null and pj.get("project_chip") != null and is_instance_valid(pj.project_chip) and pj.project_chip.visible and bool(pj.get("chip_docked")):
 		out.append((pj.project_chip as Control).get_global_rect().grow(ScreenLayout.dp(4)))
+	# review round R: ... and the prop she is using (the door she walks through, the desk): UiOverlap lists bubble x prop
+	if not is_close_up():
+		var fr: Array = focus_rects()
+		for i in range(1, fr.size()):
+			out.append((fr[i] as Rect2).grow(ScreenLayout.dp(4)))
 	if room_guests != null and room_guests.has_method("screen_rect"):
 		var g: Rect2 = room_guests.screen_rect()
 		if g.has_area():
