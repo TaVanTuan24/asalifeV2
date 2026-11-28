@@ -5,10 +5,10 @@
 class_name RoomRoundJ
 extends CanvasLayer
 
-const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "lixi_hint": "Chạm để mở",
+const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "lixi_hint": "Chạm để mở", "lixi_got": "Asa được +%d xu!",
 	"chapter_ok": "Ừ, mình cùng làm nha",
 	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦", "gift": "Asa tặng bạn", "gift_ok": "Cảm ơn Asa"}
-const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "lixi_hint": "Tap to open",
+const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "lixi_hint": "Tap to open", "lixi_got": "Asa got +%d coins!",
 	"chapter_ok": "Let's do it",
 	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦", "gift": "A gift from Asa", "gift_ok": "Thank you, Asa"}
 ## Review round Q ART P2 / UX P2: painted envelopes are 1.5× the old dp(96)×touch(120) hit target.
@@ -281,9 +281,11 @@ func show_lixi() -> bool:
 	lixi_card.add_child(box)
 	var h: Label = main.room_r2._label(RoomHud.TYPE_CARD_TITLE, t["lixi_title"])
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.name = "LixiTitle"
 	h.add_theme_color_override("font_color", Color(0.72, 0.16, 0.14))
 	box.add_child(h)
 	var sub: Label = main.room_r2._label(RoomHud.TYPE_CARD, t["lixi_sub"])
+	sub.name = "LixiSub"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var row := HBoxContainer.new()
@@ -437,20 +439,10 @@ func _open_envelope(i: int) -> void:
 	row.set_meta("open", true)
 	var tw := row.create_tween()
 	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# painted open: no gold rect over the sprite (it covered the subtitle). A coins label sits
-	# under the envelope, off the art, still named Reveal so the result can stamp the amount.
+	# review round R UX P1-a: the open state is a result state. The hint and the "pick one" subtitle
+	# go; the amount gets its own line in the hint's slot (never over the art or beside the hint).
+	_result_state_begin(painted_open)
 	if painted_open:
-		var lab := Label.new()
-		lab.name = "Reveal"
-		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lab.add_theme_color_override("font_color", Color(0.62, 0.12, 0.1))
-		lab.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
-		# below the button, not over the sprite
-		lab.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		lab.offset_top = 2.0
-		lab.offset_bottom = ScreenLayout.dp(22)
-		row.add_child(lab)
 		return
 	var slip := Control.new()
 	slip.name = "Reveal"
@@ -499,14 +491,81 @@ func _reveal_result(coins: int, story: Array) -> bool:
 	reveal_coins = coins
 	_reveal_story = story
 	var row := lixi_card.find_child("Envelope%d" % revealing, true, false)
-	var slip = row.find_child("Reveal", false, false) if row != null else null
+	var slip = lixi_card.find_child("Reveal", true, false)
+	if slip == null and row != null:
+		slip = row.find_child("Reveal", false, false)
 	if slip != null:
 		slip.set_meta("coins", coins)
 		if slip is Label:
-			(slip as Label).text = "+%d" % coins
+			(slip as Label).text = _t()["coins"] % coins
+			(slip as Label).modulate.a = 1.0
 		slip.queue_redraw()
+	# review round R UX P1-a: the title becomes the result; a money-slip sprite shows when art lands
+	var title := lixi_card.find_child("LixiTitle", true, false) as Label
+	if title != null:
+		title.text = _t()["lixi_got"] % coins
+	_result_slip_sprite()
+	if is_inside_tree():
+		_place(lixi_card, "lixi")
 	reveal_t = REVEAL_S
 	return true
+
+## The money-slip art (assets/tet_lixi/lixi_money_slip_Nx.png) is optional: when it lands the open
+## state shows it above the amount; without it nothing is drawn (no code-drawn slip over the art).
+func money_slip_available() -> bool:
+	return not UiBars.available(ENV_DIR, "lixi_money_slip").is_empty()
+
+func _result_slip_sprite() -> void:
+	if lixi_card == null or not is_instance_valid(lixi_card) or not money_slip_available():
+		return
+	if lixi_card.find_child("MoneySlip", true, false) != null:
+		return
+	var lab := lixi_card.find_child("Reveal", true, false) as Label
+	if lab == null:
+		return
+	var spr := TextureRect.new()
+	spr.name = "MoneySlip"
+	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	spr.custom_minimum_size = Vector2(0, ScreenLayout.dp(40))
+	spr.texture = UiBars.tex_for(ENV_DIR, "lixi_money_slip", spr.custom_minimum_size.y, 40.0, spr)
+	lab.get_parent().add_child(spr)
+	lab.get_parent().move_child(spr, lab.get_index())
+
+## Hint and subtitle out, the amount label in the hint's slot (its own line, empty until the answer).
+func _result_state_begin(with_label := true) -> void:
+	if lixi_card == null or not is_instance_valid(lixi_card):
+		return
+	var hint := lixi_card.find_child("LixiHint", true, false) as Label
+	var sub := lixi_card.find_child("LixiSub", true, false) as Label
+	if sub != null:
+		sub.visible = false
+	if hint == null:
+		return
+	hint.visible = false
+	if not with_label or lixi_card.find_child("Reveal", true, false) != null:
+		return
+	var lab := Label.new()
+	lab.name = "Reveal"
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_color_override("font_color", Color(0.62, 0.12, 0.1))
+	lab.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD_TITLE))
+	lab.text = " "
+	lab.modulate.a = 0.0
+	var parent := hint.get_parent()
+	# the picked envelope scales to 1.12 about its centre: leave that room under it
+	var gap := Control.new()
+	gap.name = "RevealGap"
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(0, ScreenLayout.dp(10))
+	parent.add_child(gap)
+	parent.move_child(gap, hint.get_index() + 1)
+	parent.add_child(lab)
+	parent.move_child(lab, hint.get_index() + 2)
+	if is_inside_tree():
+		_place(lixi_card, "lixi")
 
 ## The Tết chapter (4 sentences) and its one choice, after the envelope.
 func show_chapter(title: String, text: String) -> bool:

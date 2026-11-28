@@ -127,6 +127,23 @@ func _lixi_painted(t, main) -> void:
 	var rev = b1.find_child("Reveal", true, false)
 	t.check(rev == null or rev is Label, "Q ART P2 1: no yellow Reveal slip over the painted open envelope (and the subtitle) (%s)" % [rev.get_class() if rev != null else "none"])
 	t.check(not (b1.get_theme_stylebox("normal") is StyleBoxFlat) and b1.text == "", "Q ART P2 1: no red fill or label on the painted envelope")
+	# review round R UX P1-a: the open state is a result state
+	var hint2 = rj.lixi_card.find_child("LixiHint", true, false)
+	var sub2 = rj.lixi_card.find_child("LixiSub", true, false)
+	var lab2 = rj.lixi_card.find_child("Reveal", true, false)
+	t.check(hint2 != null and not hint2.visible and sub2 != null and not sub2.visible, "R UX P1-a: opening hides 'Chạm để mở' and the pick-one subtitle")
+	t.check(lab2 is Label and lab2.get_parent() != b1, "R UX P1-a: the amount label is its own line in the card, not on the envelope button")
+	t.check(rj._reveal_result(42, []), "R UX P1-a: the answer lands on the open envelope")
+	await t.process_frame
+	await t.process_frame
+	var ttl = rj.lixi_card.find_child("LixiTitle", true, false)
+	t.check(ttl != null and str(ttl.text) == "Asa được +42 xu!", "R UX P1-a: the title becomes the result ('%s')" % [ttl.text if ttl != null else ""])
+	var lab3 = rj.lixi_card.find_child("Reveal", true, false)
+	t.check(lab3 is Label and str(lab3.text).begins_with("+42") and lab3.modulate.a > 0.99, "R UX P1-a: the amount shows on its own line ('%s')" % [lab3.text if lab3 != null else ""])
+	var env_rect: Rect2 = b1.get_global_rect()
+	env_rect = Rect2(env_rect.get_center() - env_rect.size * b1.scale * 0.5, env_rect.size * b1.scale)   # the open lift scales it
+	t.check(lab3 != null and not Rect2(lab3.get_global_rect()).intersects(env_rect.grow(-1.0)) and not hint2.visible, "R UX P1-a: the amount does not collide with the envelope or the hint (%s vs %s)" % [lab3.get_global_rect() if lab3 != null else "none", env_rect])
+	t.check(rj.money_slip_available() == not UiBars.available(RoomRoundJ.ENV_DIR, "lixi_money_slip").is_empty(), "R UX P1-a: a money-slip sprite shows only when its art exists")
 	main.set("reduced_motion", rm)
 	_lixi_off(main)
 
