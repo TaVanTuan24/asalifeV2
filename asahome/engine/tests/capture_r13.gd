@@ -36,6 +36,7 @@ var tag := ""
 var movie := false
 ## review round R: --only=xmas,rain,... runs just those segments (early, xmas, rain, night, toast, story, more); "" = all
 var only := ""
+const TRAY_ZOOM := 3.2   # review round R UX P2: the tray close-up (the tray is ~9 % of the width at the overview)
 var trace := false   # review round R: --trace logs "CHG <frame> <what>" for every scene attribute that changes
 var _tr_last := {}
 func _want(seg: String) -> bool:
@@ -169,14 +170,15 @@ func _clean(ctl, hud) -> void:
 ## Camera close on a screen point (the tree, a window): the real close-up (UX P2 1), eased over
 ## IsoCamera.CLOSE_UP_EASE_S, centred on the point; [close_up_out] eases back.
 var eases_seen := 0
-func _zoom_on(at_fn: Callable, vs: Vector2) -> void:
+func _zoom_on(at_fn: Callable, vs: Vector2, factor := IsoCamera.CLOSE_UP_MAX, keep_asa := true) -> void:
 	var cam = _main.camera
 	cam.companion = false
 	var pt: Vector2 = at_fn.call()
 	var e0: int = cam.close_up_eases
-	cam.close_up_in(IsoCamera.CLOSE_UP_MAX, pt, true)
+	cam.close_up_in(factor, pt, keep_asa, maxf(factor, IsoCamera.CLOSE_UP_MAX))
 	cam.target_pos = cam.clamp_pos(cam.target_pos + (pt - vs * 0.5) / cam.target_zoom, cam.target_zoom)
-	cam.keep_follow_in_view()   # review round R UX P1-b: the capture's extra aim-above pan never crops Asa
+	if keep_asa:
+		cam.keep_follow_in_view()   # review round R UX P1-b: the capture's extra aim-above pan never crops Asa
 	var z0: float = cam.zoom.x
 	var mids := 0
 	for i in 90:
@@ -721,7 +723,7 @@ func _run() -> void:
 		print("TET tray=%s fruits=%d vase=%s lanterns=%s" % [str(df.tray_node != null), df.tray_node.fruits.size() if df.tray_node != null else -1, str(df.vase_cell), str(df.sprite_mode)])
 		await _s("tet_overview")
 		if df.tray_node != null:
-			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs)  # Q UX P2: frame the tray, not a point above it
+			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs, TRAY_ZOOM, false)  # Q UX P2: frame the tray; round R: a real close-up (>= 25 % of the width)
 			await _clean(ctl, hud)
 			await _s("tet_tray_close")
 			# r13 UX 11: the lì xì card in the tray close-up keeps off Asa (and the tray)

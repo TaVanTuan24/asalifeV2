@@ -1376,6 +1376,24 @@ func _place_toast() -> void:
 		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 		text_h = para.get_size().y
 		lines = maxi(1, para.get_line_count())
+		# review round R UX P2: a wrapped toast never leaves one short word alone on its last line
+		# ("... Asa / vui lắm!"): the narrowest width that keeps the same line count evens the lines out.
+		if lines > 1:
+			var lo := 40.0
+			var hi := w - pad - 2.0
+			for _i in 14:
+				var mid := (lo + hi) * 0.5
+				para.width = mid
+				if para.get_line_count() <= lines:
+					hi = mid
+				else:
+					lo = mid
+			var wn := ceilf(hi) + pad + 2.0
+			if wn < w:
+				w = wn
+			para.width = maxf(1.0, w - pad - 2.0)
+			text_h = para.get_size().y
+			lines = maxi(1, para.get_line_count())
 	var h_cap := toast_max_h()
 	var sz := Vector2(w, minf(ceilf(text_h) + vpad + 2.0, h_cap))
 	toast_label.custom_minimum_size = Vector2(w, 0)

@@ -12,6 +12,7 @@ func run(t) -> void:
 	r16.r10 = r10
 	await _keep_asa(t, main)
 	await _lixi_spot(t, main)
+	await _toast_wrap(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -48,3 +49,33 @@ func _keep_asa(t, main) -> void:
 # ---------------------------------------------------------------- UX P2: the lì xì card's one spot
 func _lixi_spot(t, main) -> void:
 	pass
+
+# ---------------------------------------------------------------- UX P2: no orphan word on the toast
+func _toast_wrap(t, main) -> void:
+	var hud: RoomHud = main.room_hud
+	r14._clear_guest(main)
+	for txt in ["Mục tiêu tuần \"Đón 3 bạn nhỏ khác nhau\" xong rồi, Asa vui lắm!", "Asa vừa nhận được một món quà nhỏ từ người bạn ghé chơi lúc chiều, vui lắm!"]:
+		hud.toast("")
+		await t.process_frame
+		hud.toast(txt)
+		for i in 6:
+			await t.process_frame
+		var lab: Label = hud.toast_label
+		var font := lab.get_theme_font("font")
+		var fs := lab.get_theme_font_size("font_size")
+		var sb := lab.get_theme_stylebox("normal")
+		var pad: float = sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb != null else 0.0
+		var para := TextParagraph.new()
+		para.add_string(lab.text, font, fs)
+		para.width = maxf(1.0, lab.size.x - pad - 2.0)
+		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		var n := para.get_line_count()
+		if n < 2:
+			t.check(true, "R UX P2: the toast fits one line at this width ('%s')" % txt.substr(0, 20))
+			continue
+		var r := para.get_line_range(n - 1)
+		var last := lab.text.substr(r.x, r.y - r.x).strip_edges()
+		t.check(last.split(" ", false).size() >= 2, "R UX P2: the toast's last line is not one word ('%s' of %d lines)" % [last, n])
+		para.width = maxf(1.0, lab.size.x - pad - 2.0 - 12.0)
+		t.check(para.get_line_count() > n or n >= 3, "R UX P2: the toast width is the narrowest that keeps %d lines" % n)
+	hud.toast("")

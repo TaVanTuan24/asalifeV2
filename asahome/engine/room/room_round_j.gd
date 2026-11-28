@@ -330,6 +330,7 @@ func show_lixi() -> bool:
 			_apply_envelope_art(b2, i, false)
 	# art / 1.5× min size can grow the card after the first place; pick a clear spot again
 	_place(lixi_card, "lixi")
+	UiFade.fade_in(lixi_card, "lixi_card")   # review round R UX P1-c: it eases in (frame 8835 popped in)
 	return true
 
 
@@ -425,11 +426,27 @@ func pick_lixi(i: int) -> void:
 		return
 	_close_lixi()
 
+## review round R UX P1-c: a card leaves with a short fade (the chapter card fades in over the same spot),
+## not at once. Reduced motion / off-tree: gone now.
+const CARD_FADE_OUT_S := 0.15
+func _fade_out_card(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	if bool(main.get("reduced_motion")) or not card.is_inside_tree():
+		card.visible = false
+		return
+	var tw := card.create_tween()
+	tw.tween_property(card, "modulate:a", 0.0, CARD_FADE_OUT_S)
+	tw.finished.connect(func():
+		if is_instance_valid(card):
+			card.visible = false
+			card.modulate.a = 1.0)
+
 func _close_lixi() -> void:
 	revealing = -1
 	reveal_t = -1.0
 	if lixi_up():
-		lixi_card.visible = false
+		_fade_out_card(lixi_card)
 	if main.get("overlay") != null:
 		main.overlay.want("lixi", false)
 		main.overlay.release("lixi")
@@ -616,6 +633,7 @@ func show_chapter(title: String, text: String) -> bool:
 		b.pressed.connect(pick_choice.bind(i))
 		row.add_child(b)
 	_place(chapter_card, "lixi")
+	UiFade.fade_in(chapter_card, "tet_chapter")   # review round R UX P1-c: the swap from the lì xì card is a cross-fade
 	return true
 
 func pick_choice(i: int) -> void:

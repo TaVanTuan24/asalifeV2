@@ -67,7 +67,7 @@ func _s(name: String) -> void:
 			var tr: Rect2 = df.tray_node.screen_rect()
 			var vs2: Vector2 = _main.get_viewport().get_visible_rect().size
 			var mid: Vector2 = tr.get_center()
-			_chk("tray_close_framed", tr.has_area() and mid.x > vs2.x * 0.25 and mid.x < vs2.x * 0.75 and mid.y > vs2.y * 0.2 and mid.y < vs2.y * 0.85, "tray close-up frames the tray at %s in %s" % [tr, vs2])
+			_chk("tray_close_framed", tr.has_area() and tr.size.x >= vs2.x * 0.25 and mid.x > vs2.x * 0.25 and mid.x < vs2.x * 0.75 and mid.y > vs2.y * 0.2 and mid.y < vs2.y * 0.85, "tray close-up frames the tray (>= 25 %% of the width) at %s in %s" % [tr, vs2])
 	if rj != null and rj.lixi_up() and name.begins_with("tet_"):
 		lixi_spots[name] = rj.lixi_card.position
 	await super._s(name)

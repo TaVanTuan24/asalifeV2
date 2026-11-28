@@ -54,7 +54,7 @@ var follow: Node2D = null
 var _ease_t := -1.0
 var _ease_s := EASE_S
 ## Review round K UX 5 / 6: close-ups (guest, hug) zoom at most CLOSE_UP_MAX x the view they started
-## from (stacked close-ups never multiply) and ease in and out over CLOSE_UP_EASE_S (no hard cut).
+## from ([cap]: a still life such as the Tết tray may go closer; stacked close-ups never multiply) and ease in and out over CLOSE_UP_EASE_S (no hard cut).
 const CLOSE_UP_MAX := 1.4
 const CLOSE_UP_EASE_S := 0.6   # review round Q: was 0.35; mid-ease of a short zoom jumped (xmas 4007-4012)
 var close_up_base := 0.0     # the zoom before the first open close-up (0: none open)
@@ -62,11 +62,11 @@ var close_ups_open := 0
 var close_up_eases := 0      # tests
 
 ## Opens a close-up: [factor] x the view it started from (capped), centred toward [at].
-func close_up_in(factor: float, at := Vector2(-1, -1), keep_asa := false) -> void:
+func close_up_in(factor: float, at := Vector2(-1, -1), keep_asa := false, cap := CLOSE_UP_MAX) -> void:
 	if close_ups_open == 0:
 		close_up_base = target_zoom
 	close_ups_open += 1
-	var z := close_up_base * minf(factor, CLOSE_UP_MAX)
+	var z := close_up_base * minf(factor, cap)
 	set_zoom_target(z, at)
 	if keep_asa:
 		keep_follow_in_view()
