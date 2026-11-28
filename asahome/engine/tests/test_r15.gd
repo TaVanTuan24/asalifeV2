@@ -25,6 +25,7 @@ func run(t) -> void:
 	var parsed = JSON.parse_string("{\"hours\":[10,15,19]}")
 	t.check(RoomRoundJ.hour_in(parsed["hours"], 19) and not RoomRoundJ.hour_in(parsed["hours"], 20) and RoomRoundJ.hour_in([10, 15], 15), "round O: a project hour from JSON (a float) matches the clock hour")
 	await _chip_docks(t, main)
+	await _name_prompt_clear(t, main)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -359,3 +360,38 @@ func _chip_docks(t, main) -> void:
 	hud.arrange_button.position.x = ax0
 	rj.project_chip.visible = false
 	rj._chip_t = 0.0
+
+
+# ---------------------------------------------------------------- UX P2: the name dialog overlaps nothing
+func _name_prompt_clear(t, main) -> void:
+	var rf = main.room_round_f
+	var g = main.room_guests
+	var ctl = main.asa_controller()
+	var keep := ScreenLayout.forced_cpd
+	for cpd in [1.0, 1.83]:
+		ScreenLayout.forced_cpd = cpd
+		for tile in [Vector2i(2, 2), Vector2i(4, 3), Vector2i(5, 2), Vector2i(3, 5), Vector2i(6, 4)]:
+			r10._stay(main, "puppy")
+			g.set_process(false)
+			ctl.asa.stop()
+			ctl.asa.place_at(tile)
+			rf.offered.erase("puppy")
+			main.room_hud.set_dock_expanded(false)
+			main.room_hud.set_more_open(tile.x == 4)
+			ctl.speech.say("Bé cún mới tới nè! Mình đặt tên cho bé nha?")
+			var asked: bool = rf.name_prompt_up() or rf.offer_name("puppy")
+			for i in 6:
+				await t.process_frame
+			var bad: Array = UiOverlap.check(main)
+			var mine := bad.filter(func(b): return str(b).contains("name_prompt"))
+			var det := ""
+			if not mine.is_empty():
+				for it in UiOverlap.collect(main):
+					det += " %s %s;" % [it[0], it[1]]
+			t.check(asked and mine.is_empty(), "UX P2 cpd %.2f, Asa at %s: the name dialog overlaps nothing (%s)%s" % [cpd, tile, str(mine), det])
+			if rf.name_prompt_up():
+				rf.close_name_prompt()
+			ctl.speech.clear()
+			main.room_hud.set_more_open(false)
+			await t.process_frame
+	ScreenLayout.forced_cpd = keep

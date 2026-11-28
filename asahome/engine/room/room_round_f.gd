@@ -193,6 +193,30 @@ func place_name_prompt() -> void:
 			pick = q
 			break
 	if pick == Vector2.INF:
+		# round O (1.83 capture): no candidate is clear: the clear spot nearest the preferred one,
+		# scanned over the whole view (a coarse grid), before overlapping anything
+		var want := Vector2(clampf(at.x, m, vs.x - sz.x - m), clampf(at.y, m, vs.y - sz.y - m))
+		var best := INF
+		var step := ScreenLayout.dp(6.0)
+		var tight := ScreenLayout.dp(4.0)   # the scan keeps a smaller gap than the first pass (6 dp)
+		var yy := m
+		while yy <= vs.y - sz.y - m + 0.5:
+			var xx := m
+			while xx <= vs.x - sz.x - m + 0.5:
+				var q2 := Vector2(xx, yy)
+				var clear := true
+				for r in block:
+					if (r as Rect2).has_area() and Rect2(q2, sz).intersects((r as Rect2).grow(-tight)):
+						clear = false
+						break
+				if clear and q2.distance_to(want) < best:
+					best = q2.distance_to(want)
+					pick = q2
+				xx += step
+			yy += step
+	if pick == Vector2.INF:
+		if OS.get_environment("ASAHOME_NAME_DEBUG") == "1":
+			print("NAME_PROMPT_NO_SPOT sz=%s view=%s blocks=%s" % [sz, vs, str(block)])
 		pick = Vector2(clampf(at.x, m, vs.x - sz.x - m), clampf(at.y, m, vs.y - sz.y - m))
 	if pick != Vector2(clampf(at.x, m, vs.x - sz.x - m), clampf(at.y, m, vs.y - sz.y - m)):
 		dodged_asa += 1

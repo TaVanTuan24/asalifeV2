@@ -914,7 +914,7 @@ func _render_album(t: Dictionary) -> void:
 	grid.name = "AlbumGrid"
 	grid.columns = ALBUM_COLS   # round L UX P2 4: 3 per row, ~96 dp thumbnails
 	grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
-	grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
+	grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(6.0 if album_short() else 10.0)))
 	for a in slots:
 		if typeof(a) == TYPE_DICTIONARY:
 			grid.add_child(_album_tile(a, t))
@@ -1061,7 +1061,7 @@ func _render_species(t: Dictionary) -> bool:
 		grid.name = "Moments"
 		grid.columns = ALBUM_COLS
 		grid.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
-		grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
+		grid.add_theme_constant_override("v_separation", int(ScreenLayout.dp(6.0 if album_short() else 10.0)))
 		cc.add_child(grid)
 		# review round J G1: Kotlin's momentList decides (one rule) and carries the real date
 		var ml: Array = e.get("momentList", []) if e.get("momentList") is Array else []
@@ -1147,7 +1147,7 @@ func _render_stamps(t: Dictionary) -> void:
 		g.name = "Stamps"
 		g.columns = ALBUM_COLS
 		g.add_theme_constant_override("h_separation", int(ScreenLayout.dp(10)))
-		g.add_theme_constant_override("v_separation", int(ScreenLayout.dp(10)))
+		g.add_theme_constant_override("v_separation", int(ScreenLayout.dp(6.0 if album_short() else 10.0)))
 		cc.add_child(g)
 		for s in stamps:
 			if typeof(s) != TYPE_DICTIONARY:
@@ -1267,6 +1267,10 @@ func _album_tile(a: Dictionary, t: Dictionary) -> Control:
 		ml.custom_minimum_size = Vector2(ScreenLayout.dp(_thumb_w()), 0)
 		ml.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
 		col.add_child(ml)
+	if album_short() and done and str(a.get("date", "")) != "":
+		# round O UX P2: on a short screen the date shares the title's row (1.5+ tile rows in view)
+		l.text += " · " + _short_date(str(a.get("date", "")))
+		return tile
 	var s := _label(14)
 	# review round J U2: the real date, or nothing (never a placeholder)
 	s.text = _short_date(str(a.get("date", ""))) if done else str(a.get("hintEn" if english else "hint", ""))

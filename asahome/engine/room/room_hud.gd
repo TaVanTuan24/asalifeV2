@@ -631,13 +631,52 @@ func _style_more_tiles() -> void:
 		if b is Button:
 			(b as Button).custom_minimum_size = tile.max(DOCK_BTN)
 
+## Round O (1.83 capture): the More panel's 2 x 4 block (690 x 238) covered Asa / the cat on a short
+## screen; wider rows (5, 6, 7 across: fewer rows, a lower panel) are tried until none is covered.
+var more_force_cols := 0
+func _more_cover() -> float:
+	var keep: Array = []
+	if world_rects.is_valid():
+		keep.append_array(world_rects.call())
+	if focus_rects.is_valid():
+		var fr: Array = focus_rects.call()
+		if not fr.is_empty():
+			keep.append(fr[0])
+	var c := 0.0
+	var r := more_panel.get_global_rect()
+	for k in keep:
+		if (k as Rect2).has_area():
+			c += r.intersection(k as Rect2).get_area()
+	return c
+
 func _place_more_panel() -> void:
 	if more_panel == null or not more_panel.visible:
 		return
+	more_force_cols = 0
+	_place_more_panel_c()
+	if _more_cover() <= 0.0:
+		return
+	var best_cols := 0
+	var best_c := _more_cover()
+	for c in [5, 6, 7]:
+		more_force_cols = c
+		_place_more_panel_c()
+		var cv := _more_cover()
+		if cv < best_c - 0.5:
+			best_c = cv
+			best_cols = c
+		if cv <= 0.0:
+			return
+	more_force_cols = best_cols
+	_place_more_panel_c()
+
+func _place_more_panel_c() -> void:
 	var shown := more_row.get_children().filter(func(c): return c.visible).size()
 	# round K UX 7: even rows (7 -> 4 + 3, 6 -> 3 + 3, 5 -> 3 + 2...), never wider than the screen
 	var rows := int(ceil(float(shown) / float(MORE_COLS_MAX)))
 	var cols := clampi(int(ceil(float(shown) / float(maxi(1, rows)))), 1, MORE_COLS_MAX)
+	if more_force_cols > 0:
+		cols = clampi(more_force_cols, cols, shown)
 	var vx0: float = _layout.view.x if _layout != null else 1280.0
 	var tw: float = (more_row.get_child(0) as Control).get_combined_minimum_size().x if more_row.get_child_count() > 0 else DOCK_BTN.x
 	while cols > 1 and cols * (tw + 10.0) + 40.0 > vx0 - 16.0:

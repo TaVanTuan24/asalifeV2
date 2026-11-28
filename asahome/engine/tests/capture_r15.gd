@@ -450,7 +450,10 @@ func _name_dialog_project(main, ctl, hud, rf, rj, g) -> void:
 	await _frames(12)
 	var chip_up: bool = rj.project_chip != null and is_instance_valid(rj.project_chip) and rj.project_chip.visible
 	_chk("name_dialog_project", asked and rf.name_prompt_up() and not chip_up, "name dialog %s, project card hidden under it %s" % [rf.name_prompt_up(), not chip_up])
+	print("NAME_DBG prompt=%s asa=%s up=%s" % [rf.name_prompt.get_global_rect(), str(main.focus_rects()), rf.name_prompt_up()])
 	await _s("name_dialog_project")
+	if OS.get_environment("ASAHOME_CAP_STOP") == "name_dialog":
+		quit()
 	if rf.name_prompt_up():
 		rf.submit_name("Bông")
 	await _frames(10)
