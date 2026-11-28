@@ -5,10 +5,14 @@
 class_name RoomRoundJ
 extends CanvasLayer
 
-const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "chapter_ok": "Ừ, mình cùng làm nha",
+const T_VI := {"lixi_title": "Lì xì đầu năm", "lixi_sub": "Bạn chọn một phong bao nha", "lixi_hint": "Chạm để mở",
+	"chapter_ok": "Ừ, mình cùng làm nha",
 	"project": "Dự án của Asa: %s", "stage": "%s (%d/%d)", "coins": "+%d xu ✦", "gift": "Asa tặng bạn", "gift_ok": "Cảm ơn Asa"}
-const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "chapter_ok": "Let's do it",
+const T_EN := {"lixi_title": "New Year lucky money", "lixi_sub": "Pick an envelope", "lixi_hint": "Tap to open",
+	"chapter_ok": "Let's do it",
 	"project": "Asa's project: %s", "stage": "%s (%d/%d)", "coins": "+%d coins ✦", "gift": "A gift from Asa", "gift_ok": "Thank you, Asa"}
+## Review round Q ART P2 / UX P2: painted envelopes are 1.5× the old dp(96)×touch(120) hit target.
+const ENV_SCALE := 1.5
 
 var main
 var english := false
@@ -286,48 +290,70 @@ func show_lixi() -> bool:
 	row.add_theme_constant_override("separation", int(ScreenLayout.dp(10)))
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
+
 	for i in envs.size():
 		var e: Dictionary = envs[i]
 		var b := Button.new()
 		b.name = "Envelope%d" % i
 		b.focus_mode = Control.FOCUS_NONE
-		b.text = str(e.get("nameEn" if english else "name", "")).replace("Phong bao ", "")
-		b.custom_minimum_size = Vector2(ScreenLayout.dp(96), ScreenLayout.touch(120))
+		b.flat = true
+		# review round Q ART P2: names stay off the sprite (tooltip / screen reader only)
+		b.tooltip_text = str(e.get("nameEn" if english else "name", "")).replace("Phong bao ", "")
+		b.text = ""
+		b.custom_minimum_size = Vector2(ScreenLayout.dp(96.0 * ENV_SCALE), ScreenLayout.touch(120.0 * ENV_SCALE))
 		b.pivot_offset = b.custom_minimum_size * 0.5
-		# review round K UX 4: an envelope sprite when the art lands (else the drawn envelope)
-		var tex: Texture2D = UiBars.tex_for(ENV_DIR, "lixi_envelope_%d" % i, b.custom_minimum_size.y, 120.0, b) if not UiBars.available(ENV_DIR, "lixi_envelope_%d" % i).is_empty() else null
-		if tex != null:
-			# round P ART: the painted envelope IS the button (no flat red box, no text on it); the
-			# name stays for screen readers / long press (tooltip) and the open state swaps the sprite
-			var tr := TextureRect.new()
-			tr.name = "Sprite"
-			tr.texture = tex
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			b.add_child(tr)
-			b.set_meta("painted", "lixi_envelope_%d" % i)
-			b.tooltip_text = b.text
-			b.text = ""
-			envelope_sprites += 1
-			for stn in ["normal", "hover", "pressed", "disabled", "focus"]:
-				b.add_theme_stylebox_override(stn, StyleBoxEmpty.new())
-		else:
-			b.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
-			b.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
-			for stn in ["normal", "hover", "pressed"]:
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Color(0.78, 0.14, 0.14) if stn != "pressed" else Color(0.66, 0.1, 0.1)
-				sb.set_corner_radius_all(int(ScreenLayout.dp(10)))
-				sb.border_color = Color(0.96, 0.78, 0.32)
-				sb.set_border_width_all(int(maxf(2.0, ScreenLayout.dp(2))))
-				b.add_theme_stylebox_override(stn, sb)
+		_envelope_clear_style(b)
 		b.pressed.connect(pick_lixi.bind(i))
 		row.add_child(b)
+	var hint: Label = main.room_r2._label(RoomHud.TYPE_CARD_MIN, t["lixi_hint"])
+	hint.name = "LixiHint"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", RoomHud.HEAD_PLUM)
+	box.add_child(hint)
 	_place(lixi_card, "lixi")
+	# review round Q ART P2: tex_for after the card (and the buttons) are in the tree, so
+	# screen_per_canvas sees the real stretch / density instead of always 1x.
+	for i in envs.size():
+		var b2 := lixi_card.find_child("Envelope%d" % i, true, false) as Button
+		if b2 != null:
+			_apply_envelope_art(b2, i, false)
 	return true
+
+
+## Empty button chrome (no red / gold StyleBoxFlat behind a painted envelope).
+func _envelope_clear_style(b: Button) -> void:
+	b.flat = true
+	b.text = ""
+	for stn in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(stn, StyleBoxEmpty.new())
+
+## The painted envelope (closed or open) for [b], picked at the node's real on-screen density.
+func _apply_envelope_art(b: Button, i: int, open: bool) -> Texture2D:
+	var base := "lixi_envelope_%d_open" % i if open else "lixi_envelope_%d" % i
+	if UiBars.available(ENV_DIR, base).is_empty():
+		return null
+	# unit 120: the 1x art is 80×120; the button height is 1.5× touch(120)
+	var tex: Texture2D = UiBars.tex_for(ENV_DIR, base, b.custom_minimum_size.y, 120.0, b)
+	if tex == null:
+		return null
+	var spr := b.get_node_or_null("Sprite") as TextureRect
+	if spr == null:
+		spr = TextureRect.new()
+		spr.name = "Sprite"
+		spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.add_child(spr)
+	spr.texture = tex
+	b.set_meta("painted", base)
+	_envelope_clear_style(b)
+	b.tooltip_text = b.tooltip_text if b.tooltip_text != "" else b.text
+	b.text = ""
+	if not open:
+		envelope_sprites += 1
+	return tex
 
 var _lixi_last: Array = []   # [view, top-left]: round P UX P1 3, the card keeps its spot
 func _place(card: PanelContainer, id: String) -> void:
@@ -399,32 +425,33 @@ func _open_envelope(i: int) -> void:
 		(b as Button).disabled = true
 		if b != row:
 			b.create_tween().tween_property(b, "modulate:a", 0.35, 0.25)
-	# round P ART: the painted envelope shows its open variant (the drawn flap is the fallback)
-	var spr := row.get_node_or_null("Sprite") as TextureRect
-	var painted_open := false
-	if spr != null and not UiBars.available(ENV_DIR, "lixi_envelope_%d_open" % i).is_empty():
-		var ot: Texture2D = UiBars.tex_for(ENV_DIR, "lixi_envelope_%d_open" % i, row.custom_minimum_size.y, 120.0, row)
-		if ot != null:
-			spr.texture = ot
-			painted_open = true
-			envelopes_opened_painted += 1
+	# review round Q ART P2: load the painted open variant (lixi_envelope_N_open_Kx) at the
+	# in-tree density; never leave the closed sprite or a code-drawn gold slip over it.
+	var painted_open := _apply_envelope_art(row, i, true) != null
+	if painted_open:
+		envelopes_opened_painted += 1
 	row.set_meta("open", true)
 	var tw := row.create_tween()
 	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# painted open: no Reveal overlay (the unstyled gold rect covered the subtitle). Fallback
+	# only: a slip that stays inside the button (clipped) for the code-drawn envelope.
+	if painted_open:
+		return
 	var slip := Control.new()
 	slip.name = "Reveal"
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slip.size = row.custom_minimum_size
+	slip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	slip.clip_contents = true
 	slip.set_meta("u", 0.0)
 	slip.draw.connect(func():
 		var u: float = slip.get_meta("u", 0.0)
 		var w := slip.size.x
 		var h := slip.size.y
 		# the open flap (a darker triangle folded up) and a gold slip rising out of the envelope
-		if not painted_open:
-			slip.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.08, h * 0.2), Vector2(w * 0.92, h * 0.2), Vector2(w * 0.5, h * (0.2 - 0.22 * u))]), Color(0.6, 0.08, 0.08))
+		slip.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.08, h * 0.2), Vector2(w * 0.92, h * 0.2), Vector2(w * 0.5, h * (0.2 - 0.22 * u))]), Color(0.6, 0.08, 0.08))
 		var sh := h * 0.42
-		var top := h * 0.2 - sh * u * 0.9
+		var top: float = h * 0.2 - sh * u * 0.55
+		top = maxf(0.0, top)
 		slip.draw_rect(Rect2(w * 0.2, top, w * 0.6, sh), Color(1.0, 0.86, 0.42))
 		slip.draw_rect(Rect2(w * 0.2, top, w * 0.6, sh), Color(0.8, 0.55, 0.14), false, maxf(1.0, ScreenLayout.dp(1.5)))
 		var n := int(slip.get_meta("coins", 0))
@@ -788,7 +815,11 @@ func show_project_chip(secs := 4.0) -> bool:
 		box.add_child(s)
 	var stage := int(project.get("stage", 1))
 	var stages := int(project.get("stages", 5))
-	(project_chip.get_node("Box/Title") as Label).text = t["project"] % str(project.get("nameEn" if english else "name", ""))
+	var title_l0 := project_chip.get_node("Box/Title") as Label
+	title_l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_l0.max_lines_visible = 2
+	title_l0.text = str(project.get("nameEn" if english else "name", ""))   # Q UX P2: the full title (2 lines), not a short cut
+	title_l0.custom_minimum_size.x = ScreenLayout.dp(140)
 	(project_chip.get_node("Box/Stage") as Label).text = t["stage"] % [str(project.get("stageNameEn" if english else "stageName", "")), stage, stages]
 	var dn: ProjectDots = project_chip.get_node("Box/Dots")
 	dn.stage = stage
@@ -828,18 +859,25 @@ func show_project_chip(secs := 4.0) -> bool:
 		if dock != Vector2.INF:
 			chip_collapsed = true
 		else:
+			# review round Q UX P2: one home, docked in the HUD. Never float mid-room near Asa
+			# (live_work). Sit just under the tasks chip when the strip itself is full.
 			title_l.text = full_title
 			title_l.visible = true
+			title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			title_l.max_lines_visible = 2
 			project_chip.reset_size()
 			project_chip.size = project_chip.get_combined_minimum_size()
-			at = Vector2(floor((vs.x - project_chip.size.x) * 0.5), at.y)
+			var tr2: Rect2 = main.room_hud.tasks_chip.get_global_rect()
+			dock = Vector2(tr2.position.x, tr2.end.y + ScreenLayout.dp(6))
+			chip_collapsed = true
 	if dock != Vector2.INF:
 		at = dock
 		chip_docked = true
 	# review round M wrap-up: the chip comes with Asa's away line; it never covers her bubble (the
-	# r13 evening open showed it over the line's first row)
+	# r13 evening open showed it over the line's first row). A docked card stays docked.
 	project_chip.position = at.floor()
-	_chip_off_bubble()
+	if not chip_docked:
+		_chip_off_bubble()
 	_chip_t = secs
 	project_chip.visible = true
 	return true
