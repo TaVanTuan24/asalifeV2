@@ -24,7 +24,7 @@ func run(t) -> void:
 	t.check(str(ev["tier"]) in ["Ấm cúng", "Rất ấm cúng"], "starter tier is a cozy band with headroom")
 	t.check(RoomComfort.status_of("read", "SLEEP", false) == "Asa đang đọc sách", "live read wins over a sleep slot")
 	t.check(RoomComfort.status_of("idle", "SLEEP", false) == "Asa đang ở nhà", "idle + sleep slot does not claim she is asleep")
-	t.check(RoomComfort.status_of("walk", "NIGHT", false) == "Asa đang đi", "walk to bed is walking, not sleeping")
+	t.check(RoomComfort.status_of("walk", "NIGHT", false) == "Asa đi lại trong phòng", "walk to bed is walking, not sleeping")
 	t.check(RoomComfort.status_of("idle", "NIGHT", true) == "Asa is home", "English idle is not a sleep claim")
 	t.check(RoomComfort.status_of("sleep", "WORK", false) == "Asa đang ngủ", "sleep clip wins over a work slot")
 	# A collected, diverse room can still reach Perfect.

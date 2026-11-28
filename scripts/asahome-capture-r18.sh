@@ -79,6 +79,6 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
     echo "MOVIE FAIL: the mp4 holds $CODED frames, Godot wrote $WROTE (READY $READY): the log frames no longer match the video"; exit 1
   fi
   python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r18_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
-    --json="$OUT/r18_frame_diff.json" --trimmed --max-outside="${ASAHOME_MAX_OUTSIDE:-10}"
+    --json="$OUT/r18_frame_diff.json" --trimmed --max-outside="${ASAHOME_MAX_OUTSIDE:-0}"
 fi
 [ "$STILLS_RC" -eq 0 ] || { echo "STILLS FAILED: see the capture lines above"; exit 1; }

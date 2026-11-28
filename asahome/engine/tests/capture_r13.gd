@@ -220,7 +220,7 @@ func _tet_line_checks(ctl) -> void:
 	var gap := 1e9
 	if not fr.is_empty():
 		var ar: Rect2 = fr[0]
-		var hair := minf(hp.y, ar.position.y)
+		var hair := minf(hp.y - ar.size.y * 0.26, ar.position.y)   # head_point is the head's centre: the hair tops it by ~26 % of her box
 		var overlap_x: bool = br.end.x > ar.position.x and br.position.x < ar.end.x
 		gap = hair - br.end.y if overlap_x else 1e9
 	_chk("tet_line_bubble_gap", gap >= 6.0, "the bubble's bottom is %.1f px above her hair / head (need 6): bubble %s, head %s, body %s" % [gap, br, hp, fr[0] if not fr.is_empty() else Rect2()])

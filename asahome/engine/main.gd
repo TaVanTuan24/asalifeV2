@@ -906,7 +906,9 @@ func guest_line_ok(line: String) -> bool:
 
 func _on_guest_left(_kind: String) -> void:
 	var ctl = asa_controller()
-	if ctl != null and not ctl.away and ctl.speech != null and not ctl.speech.is_showing() and randf() < 0.5 and not work_wins("bye"):
+	# review round S GAME P2 7: no "Tạm biệt" while the keepsake card / the finale moment is up (the card is the one thing to read)
+	var moment: bool = room_round_j != null and (room_round_j.finale_up() or room_round_j.gift_up())
+	if ctl != null and not ctl.away and ctl.speech != null and not ctl.speech.is_showing() and not moment and randf() < 0.5 and not work_wins("bye"):
 		ctl.say_pool("guest_bye")
 
 ## Wave 2: a care / story / local change came back from Kotlin. Keepsakes, goals and finished

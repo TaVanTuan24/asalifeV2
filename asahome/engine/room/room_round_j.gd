@@ -1700,7 +1700,10 @@ func _gift_off_world() -> void:
 			at = q
 			break
 	if at == Vector2.INF:
-		at = main.room_hud.place_best(cands[0], sz, vs, keep).floor() if not _gift_placed else gift_card.position
+		# review round S TECH P2 2: nothing on the fixed list is clear (cpd 1.83: a guest walked in beside the card, every spot
+		# hit something): the least-overlapping spot of the view, also when the card was already placed (it used to stay put,
+		# on the guest, and the capture sent the guest away to hide it)
+		at = main.room_hud.place_best(cands[0], sz, vs, keep).floor()
 	if _gift_placed and not at.is_equal_approx(gift_card.position):
 		gift_moves += 1
 	gift_card.position = at

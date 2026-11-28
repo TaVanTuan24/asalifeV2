@@ -51,14 +51,6 @@ func _s(name: String) -> void:
 			await process_frame
 		var vis: float = occ.visible_fraction()
 		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (pixel, cover at her tile %.2f, decor %s, walk '%s')" % [vis * 100.0, occ.cover_at(ctl2.asa.tile) if ctl2 != null and ctl2.asa != null else -1.0, str((_hl.life if _hl != null else {}).get("event", {})), rj2._finale_walk if rj2 != null else ""])
-		# review round R: a guest can arrive during the finish wait (cpd 1.83: gift x guest on project_done_late)
-		var gq2 = _main.room_guests
-		if gq2 != null and str(gq2.kind) != "":
-			gq2.leave()
-			for j in 300:
-				if str(gq2.kind) == "":
-					break
-				await process_frame
 	if name == "open_1905_side":
 		# review round Q GAME P3: a watering side project: the water pose, facing the plant
 		var ctl3 = _main.asa_controller()
@@ -174,7 +166,7 @@ func _lixi_painted(main, ctl, hud, rj, hl) -> void:
 		_chk("lixi_open_sprite", spr != null and str(spr.texture.resource_path).contains("_open_"), "the picked envelope shows %s" % [str(spr.texture.resource_path) if spr != null else "none"])
 		var wait_lab = rj.lixi_card.find_child("Reveal", true, false)
 		_chk("lixi_waiting_line", wait_lab is Label and str(wait_lab.text).begins_with("Đang mở") and wait_lab.modulate.a > 0.9, "after the pick the band says '%s'" % [str(wait_lab.text) if wait_lab != null else "none"])
-		await _s("lixi_open")
+		await _s("lixi_pick")   # review round S: the waiting state ('Đang mở…'); lixi_open is shot after the result (game P2 7)
 		# review round S UX P1-1: the RESULT state, delivered the way the app does (Kotlin's tet_lixi answer through
 		# on_result), shot at this density (the file name carries the cpd tag); the movie keeps playing through it
 		var coins := 38
@@ -183,6 +175,8 @@ func _lixi_painted(main, ctl, hud, rj, hl) -> void:
 		var ttl = rj.lixi_card.find_child("LixiTitle", true, false) if rj.lixi_up() else null
 		var amt = rj.lixi_card.find_child("Reveal", true, false) if rj.lixi_up() else null
 		_chk("lixi_result", ttl != null and str(ttl.text) == "Asa được +%d xu!" % coins and amt is Label and str(amt.text).begins_with("+%d" % coins), "result state: title '%s', amount '%s'" % [str(ttl.text) if ttl != null else "none", str(amt.text) if amt != null else "none"])
+		await _s("lixi_open")   # review round S GAME P2 7: the open still shows the result title ('Asa được +N xu!')
+		await _frames(6)
 		await _s("lixi_result")
 		if movie:
 			await _frames(int(RoomRoundJ.REVEAL_S * 30.0))   # the movie holds the result until the card leaves

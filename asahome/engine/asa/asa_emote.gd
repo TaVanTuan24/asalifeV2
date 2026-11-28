@@ -130,7 +130,7 @@ func base_pos() -> Vector2:
 		# her head), never floating a badge-width away from it
 		cands.append(["bubble_right", Vector2(bub.end.x + 12.0 * z, bub.position.y + 30.0 * z)])
 		cands.append(["bubble_left", Vector2(bub.position.x - 12.0 * z, bub.position.y + 30.0 * z)])
-		cands.append(["bubble_above", Vector2(bub.end.x - 24.0 * z, bub.position.y - 14.0 * z)])
+		cands.append(["bubble_above", Vector2(bub.end.x - 20.0 * z, bub.position.y + 2.0 * z)])
 	cands.append(["above", Vector2(head.x, minf(head.y - 58.0 * z, sr.position.y - 8.0 - absf(3.0 * z)) if sr.has_area() else head.y - 58.0 * z)])
 	var occ: Array = (avoid.call() as Array).duplicate() if avoid.is_valid() else []
 	if sr.has_area():

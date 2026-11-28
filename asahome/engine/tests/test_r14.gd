@@ -497,7 +497,7 @@ func _ux_text_matches_state(t, main) -> void:
 	a.mode = AsaCharacter.Mode.WALK
 	main._refresh_status()
 	main._refresh_status()
-	t.check(main.room_hud.status_label.text.find("đang đi") < 0 and main.room_hud.status_label.text.find("walking") < 0, "N UX P1 5: a walk that stands still does not say 'Asa đang đi' (%s)" % main.room_hud.status_label.text)
+	t.check(main.room_hud.status_label.text.find("đi lại") < 0 and main.room_hud.status_label.text.find("walking") < 0, "N UX P1 5: a walk that stands still does not say 'Asa đang đi' (%s)" % main.room_hud.status_label.text)
 	a.mode = AsaCharacter.Mode.IDLE
 	main._refresh_status()
 	g.phase = "idle"

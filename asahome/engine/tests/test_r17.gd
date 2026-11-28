@@ -18,6 +18,7 @@ func run(t) -> void:
 	await _round_r_fixes(t, main)
 	await _side_prop_never_fades(t, main)
 	_image_cache_budget(t, main)
+	await _no_bye_over_card(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -256,3 +257,32 @@ func _image_cache_budget(t, main) -> void:
 	occ.clear_images()
 	t.check(occ.image_cache_bytes() == 0 and occ.image_cache_count() == 0, "S TECH P2 5: clear_images frees the cache (scene exit)")
 	occ.free()
+
+# ---------------------------------------------------------------- round S GAME P2 7: no "Tạm biệt" while the keepsake card / finale is up
+func _no_bye_over_card(t, main) -> void:
+	var ctl = main.asa_controller()
+	var rj = main.room_round_j
+	if ctl == null or ctl.speech == null or rj == null:
+		return
+	var away0 = ctl.away
+	ctl.away = false
+	ctl.speech.clear()
+	var keep: float = rj._finale_t
+	rj._finale_t = 5.0
+	var said := 0
+	for i in 40:
+		main._on_guest_left("cat")
+		if ctl.speech.is_showing():
+			said += 1
+			ctl.speech.clear()
+	t.check(said == 0, "S GAME P2 7: no goodbye line while the finale / keepsake card is up (%d of 40)" % said)
+	rj._finale_t = 0.0
+	var later := 0
+	for i in 60:
+		main._on_guest_left("cat")
+		if ctl.speech.is_showing():
+			later += 1
+			ctl.speech.clear()
+	t.check(later > 0 or main.work_wins("bye"), "S GAME P2 7: ...and the goodbye is back once it is gone (%d of 60)" % later)
+	rj._finale_t = keep
+	ctl.away = away0

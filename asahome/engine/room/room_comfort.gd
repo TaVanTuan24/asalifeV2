@@ -126,7 +126,7 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 			"sit":
 				return "Asa is relaxing"
 			"walk":
-				return "Asa is walking"
+				return "Asa is walking around"
 			"wave":
 				return "Asa is waving"
 			"react":
@@ -153,7 +153,7 @@ static func status_of(anim: String, _slot: String, english := false) -> String:
 		"sit":
 			return "Asa đang nghỉ ngơi"
 		"walk":
-			return "Asa đang đi"
+			return "Asa đi lại trong phòng"
 		"wave":
 			return "Asa đang vẫy tay"
 		"react":

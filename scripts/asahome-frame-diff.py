@@ -6,8 +6,38 @@ jumps outside those windows and exits 1 when there are more than --max-outside (
 Round O: PANEL / TRANSITION lines are exempt too (logged, counted apart); with --trimmed the movie
 starts at the log's READY frame (the blank boot frames were cut by the encoder).
 Usage: asahome-frame-diff.py <movie.mp4> <capture log> [--limit=5] [--window=12] [--max-outside=0] [--json=out.json] [--trimmed]"""
-import json, subprocess, sys
+import json, statistics, subprocess, sys
 import numpy as np
+
+MARK_GAP = 9   # camera_motion marks are logged every 8 frames: a run is marks no more than this far apart
+
+def motion_runs(marks, gap=MARK_GAP, min_marks=2):
+    """Review round S tech 4: runs of consecutive camera_motion marks. A run needs >= [min_marks] marks (a lone mark is a
+    camera nudge, not sustained motion), and covers its first..last mark. Returns [(first, last), ...] (frame indexes)."""
+    runs, cur = [], []
+    for m in sorted(marks):
+        if cur and m - cur[-1] > gap:
+            if len(cur) >= min_marks:
+                runs.append((cur[0], cur[-1]))
+            cur = []
+        cur.append(m)
+    if len(cur) >= min_marks:
+        runs.append((cur[0], cur[-1]))
+    return runs
+
+def motion_explains(i, diffs, runs, base=0, mwin=5, neigh=3, ratio=1.5, slack=1.0, cap=25.0):
+    """A jump at frame [i] is explained by camera motion only when (a) it lies inside a run of >= 2 consecutive marks
+    (+- [mwin] frames) and (b) it is continuous with its neighbours: not above [cap], and no more than [ratio] x the median
+    of the [neigh] frames either side (+ [slack]). A cut or a card pop inside a pan is a spike, so it stays unexplained."""
+    if not any(a - base - mwin <= i <= b - base + mwin for a, b in runs):
+        return False
+    d = diffs.get(i)
+    if d is None or d > cap:
+        return False
+    around = [diffs[j] for j in range(i - neigh, i + neigh + 1) if j != i and j in diffs]
+    if not around:
+        return False
+    return d <= ratio * statistics.median(around) + slack
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -50,7 +80,9 @@ def main():
     d = np.abs(fr[1:] - fr[:-1]).mean(axis=(1, 2))
     diffs = [(i + 1, float(v)) for i, v in enumerate(d)]
     jumps = [(i, d) for i, d in diffs if d > limit]
-    in_motion = lambda i: any(abs(i - (c - base)) <= mwin for c in motion)
+    runs = motion_runs(motion)
+    dmap = dict(diffs)
+    in_motion = lambda i: motion_explains(i, dmap, runs, base, mwin, cap=float(opts.get("motion-max", 25)))
     outside = [(i, round(d, 2)) for i, d in jumps if not any(abs(i - (c - base)) <= window for c in exempt) and not in_motion(i)]
     motion_jumps = [i for i, d in jumps if in_motion(i) and not any(abs(i - (c - base)) <= window for c in exempt)]
     by = lambda xs: sum(1 for i, _ in jumps if any(abs(i - (c - base)) <= window for c in xs))
@@ -67,4 +99,5 @@ def main():
     cap = int(opts.get("max-outside", 0))
     sys.exit(1 if len(outside) > cap else 0)
 
-main()
+if __name__ == "__main__":
+    main()
