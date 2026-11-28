@@ -10,14 +10,21 @@ G=${GODOT:?set GODOT to the Godot 4.7.2 binary}
 GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check.sh"; asahome_godot_check
 OUT=${1:?out dir}
 WHAT=${2:-all}
-PROJ="$(cd "$(dirname "$0")/.." && pwd)/asahome/engine"
+SRC="$(cd "$(dirname "$0")/.." && pwd)/asahome/engine"
 RUN="$(mktemp -d /tmp/asahome-capture-r16.XXXX)"
-cleanup() { rm -rf "$RUN" "$PROJ/override.cfg"; }   # round O P3 4: the whole run dir (movie frames too)
+# review round Q TECH P3: never write override.cfg into the shared tree; run from a temp copy.
+PROJ="$RUN/engine"
+cleanup() { rm -rf "$RUN"; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 export ASAHOME_SEED=${ASAHOME_SEED:-1414}
 mkdir -p "$OUT"
+# hardlinks where possible so the copy is cheap and the source stays untouched
+mkdir -p "$PROJ"
+cp -a "$SRC/." "$PROJ/"
+# drop a copied override if the source ever had one
+rm -f "$PROJ/override.cfg"
 cap() {   # <log name> [capture args...]
   local name=$1; shift
   rm -rf "$RUN/userdata"; mkdir -p "$RUN/userdata"
@@ -44,5 +51,5 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   ffmpeg -y -loglevel error -i "$AVI" -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r16_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r16_moments_2400x1080_native.mp4"
   python3 "$(dirname "$0")/asahome-frame-diff.py" "$OUT/r16_moments_2400x1080_native.mp4" "$OUT/cap_movie.log" \
-    --json="$OUT/r16_frame_diff.json" --trimmed || echo "frame-diff: jumps outside the cuts (see r16_frame_diff.json)"
+    --json="$OUT/r16_frame_diff.json" --trimmed
 fi

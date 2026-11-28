@@ -107,7 +107,7 @@ func leave() -> void:
 		_t = FLY_TIME
 
 func _process(delta: float) -> void:
-	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty()) and gs.poll() > 0:
+	if gs != null and (not gs.pending.is_empty() or not gs.deferred.is_empty() or not gs._grave.is_empty()) and gs.poll() > 0:
 		queue_redraw()
 	step(delta)
 
@@ -155,6 +155,7 @@ func step(delta: float) -> void:
 				visible = false
 				if gs != null:
 					gs.release("bird")   # round F: out of the shared budget until the next visit
+					gs.poll()            # review round Q TECH P2: age _grave so the strip can free, like room_guests
 				_wait = rng.randf_range(GAP.x, GAP.y)
 	queue_redraw()
 

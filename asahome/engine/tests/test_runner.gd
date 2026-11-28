@@ -140,6 +140,11 @@ func _run() -> void:
 	print("ENGINE_TEST passed=%d failures=%d" % [passes, failures])
 	GuestSheets.drain_all()   # round H: never quit with unfetched threaded loads
 	print("ENGINE_TEXLOADER drained=%d" % TexLoader.drain_all())   # round N tech P1 1: every other one too
+	# review round Q TECH P3: a leftover duplicate threaded request is a failure (the puppy dups are fixed)
+	print("ENGINE_TEXLOADER dup_requests=%d" % TexLoader.dup_requests)
+	if TexLoader.dup_requests != 0:
+		current = "runner"
+		check(false, "dup_requests=%d (must be 0)" % TexLoader.dup_requests)
 	# round I TECH 2: nodes left outside the tree are leaks (they become ObjectDB leaks at exit)
 	for c in root.get_children():
 		c.queue_free()

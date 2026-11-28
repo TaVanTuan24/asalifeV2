@@ -132,15 +132,87 @@ static func shelf_box(a: Vector2, b: Vector2) -> Rect2:
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
 	return Rect2(lo + Vector2(-4, -22), hi - lo + Vector2(8, 30))
 
+
+## Review round Q TECH P1: the movable pieces' pose (cells + node positions). The 1 s tick used to
+## mark decor_relayout on every pass even when nothing moved (321 of 436 transitions).
+func _decor_pose() -> Dictionary:
+	var d := {
+		"vase_cell": vase_cell,
+		"tree_cell": tree_cell,
+		"tree_at": tree_at,
+		"shelf_ab": shelf_ab.duplicate(),
+		"lantern_cells": lantern_cells.duplicate(),
+		"light_segments": light_segments.duplicate(),
+	}
+	if vase_node != null and is_instance_valid(vase_node):
+		d["vase_pos"] = vase_node.position
+	if tree_node != null and is_instance_valid(tree_node):
+		d["tree_pos"] = tree_node.position
+	if tray_node != null and is_instance_valid(tray_node):
+		d["tray_pos"] = tray_node.position
+	var lp: Array = []
+	for n in lantern_nodes:
+		lp.append(n.position if is_instance_valid(n) else Vector2.INF)
+	d["lantern_pos"] = lp
+	var lights: Array = []
+	for n in light_nodes:
+		lights.append(n.position if is_instance_valid(n) else Vector2.INF)
+	d["light_pos"] = lights
+	return d
+
+func _pose_eq(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for k in a:
+		if not b.has(k):
+			return false
+		if a[k] != b[k]:
+			return false
+	return true
+
+var decor_moves := 0   # tests: relayouts that actually moved a piece
+func _relayout_commit(before: Dictionary) -> void:
+	var after := _decor_pose()
+	if _pose_eq(before, after):
+		return
+	# review round Q TECH P1: log only when a position actually changes, then ease the snap
+	UiFade.mark("decor_relayout")
+	decor_moves += 1
+	if reduced_motion:
+		return
+	var nodes: Array = [
+		["vase_pos", vase_node],
+		["tree_pos", tree_node],
+		["tray_pos", tray_node],
+	]
+	var last: Tween = null
+	for pair in nodes:
+		var key: String = pair[0]
+		var n: Node2D = pair[1]
+		if n == null or not is_instance_valid(n) or not before.has(key):
+			continue
+		var src: Vector2 = before[key]
+		var dest: Vector2 = n.position
+		if src == dest or src == Vector2.INF:
+			continue
+		n.position = src
+		var tw: Tween = n.create_tween()
+		tw.tween_property(n, "position", dest, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		last = tw
+	if last != null:
+		last.finished.connect(func(): UiFade.mark("decor_settle"))
+
 ## Round F UX: the shelf goes on a wall stretch no door / frame / window covers, and the tree on
 ## a free floor corner (both re-checked when the furniture moves).
 func relayout() -> void:
-	UiFade.mark("decor_relayout")
+	_relayout_t = 0.0   # review round Q: the 1 s period starts after this pass, not mid-way
+	var before := _decor_pose()
 	var poly := _poly()
 	shelf_ab = []
 	tree_at = Vector2.INF
 	shelf_blocked = false
 	if poly.size() < 3:
+		_relayout_commit(before)
 		return
 	var bl := _blockers()
 	if not keepsakes.is_empty():
@@ -207,6 +279,7 @@ func relayout() -> void:
 			if _clear(Rect2(foot + Vector2(-24, -66), Vector2(48, 70)), tall):
 				tree_at = foot
 				break
+	_relayout_commit(before)
 
 ## Round G art: a free floor cell for the tree (by the back walls first, its sprite clear of the
 ## doors / windows / wall pieces when possible) and the light strings along both back walls, two
@@ -359,6 +432,7 @@ func _sync_tet() -> void:
 			vase_node.name = "TetMaiVase"
 			vase_node.art = tet_art
 		vase_node.position = Iso.tile_top(vase_cell)
+		vase_node.cell = vase_cell
 		vase_node.set("waiting", vase_waiting)
 		room.add_entity(vase_node, Rect2(Vector2(vase_cell), Vector2(1, 1)), 0)
 		vase_node.queue_redraw()

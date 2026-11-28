@@ -20,18 +20,45 @@ GODOT="$G"; . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-godot-check
 # ASAHOME_ENGINE_USERDATA=<dir> keeps a chosen folder instead (e.g. to inspect it after a run).
 # Review round N tech P3 1: one run dir holds the user data AND the logs; the user data goes on
 # EXIT and on INT / TERM (a Ctrl-C no longer leaves temp user-data dirs behind), the logs stay.
-# review round P tech P2: keep only the newest ASAHOME_KEEP_RUNS (10) old run dirs (their logs)
-ls -1dt /tmp/asahome-engine-run.* 2>/dev/null | tail -n +"$(( ${ASAHOME_KEEP_RUNS:-10} + 1 ))" | while read -r d; do rm -rf -- "$d"; done
+# review round Q tech P2: prune by age (and a dead lock), never another worker's live run dir
+# (the old "keep newest 10 of every /tmp/asahome-engine-run.*" could rm a still-running copy).
+now=$(date +%s)
+stale=()
+for d in /tmp/asahome-engine-run.*; do
+  [ -d "$d" ] || continue
+  if [ -f "$d/.lock" ]; then
+    pid=$(tr -d '[:space:]' < "$d/.lock" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      continue
+    fi
+  fi
+  mtime=$(stat -c %Y "$d" 2>/dev/null || echo "$now")
+  # skip anything younger than an hour (a live run that has not written a lock yet)
+  if [ $((now - mtime)) -lt 3600 ]; then
+    continue
+  fi
+  stale+=("$d")
+done
+if [ ${#stale[@]} -gt 0 ]; then
+  keep=${ASAHOME_KEEP_RUNS:-10}
+  mapfile -t sorted < <(ls -1dt "${stale[@]}" 2>/dev/null)
+  if [ ${#sorted[@]} -gt "$keep" ]; then
+    for d in "${sorted[@]:$keep}"; do
+      rm -rf -- "$d"
+    done
+  fi
+fi
 RUN_DIR="$(mktemp -d /tmp/asahome-engine-run.XXXX)"
+echo $$ > "$RUN_DIR/.lock"
 if [ -n "${ASAHOME_ENGINE_USERDATA:-}" ]; then
   export XDG_DATA_HOME="$ASAHOME_ENGINE_USERDATA"
 else
   export XDG_DATA_HOME="$RUN_DIR/userdata"
   mkdir -p "$XDG_DATA_HOME"
   # review round O tech P3 4: the run dir goes too when nothing is left in it (the log was elsewhere)
-  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true' EXIT
-  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 130' INT
-  trap 'rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 143' TERM
+  trap 'rm -f "$RUN_DIR/.lock"; rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true' EXIT
+  trap 'rm -f "$RUN_DIR/.lock"; rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 130' INT
+  trap 'rm -f "$RUN_DIR/.lock"; rm -rf "$RUN_DIR/userdata"; rmdir "$RUN_DIR" 2>/dev/null || true; exit 143' TERM
 fi
 # review round O tech P3 2: an empty --suite= or a bare --suite is an error (never "run everything")
 for a in "$@"; do

@@ -250,6 +250,10 @@ func request(k: String, sync := false, over_cap := false) -> void:
 					pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 					in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
 					orphans_adopted += 1
+				else:
+					# review round Q TECH P2: release-then-same-kind sync must bump the pending
+					# generation, or poll() drops the texture as stale (pending still holds the old one)
+					pending[p][3] = int(generation.get(k, 0))
 				continue
 			if pend and stt == ResourceLoader.THREAD_LOAD_LOADED:
 				var res = TexLoader.fetch(p)
