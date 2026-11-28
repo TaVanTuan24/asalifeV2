@@ -143,15 +143,19 @@ func sparkles(at: Vector2, n := 12, z := 1.0) -> void:
 ## none; the jingle and the card still mark the moment).
 var confetti_bursts := 0
 const CONFETTI_COLS := [Color(0.96, 0.42, 0.40), Color(1.0, 0.80, 0.30), Color(0.45, 0.72, 0.92), Color(0.55, 0.82, 0.52), Color(0.95, 0.62, 0.82)]
-func confetti(at: Vector2, n := 28, z := 1.0) -> void:
+## Review round R UX P2: larger paper strips, a wider sideways spread and a longer fall so the burst reads in
+## a still; [avoid_rect] (the speech bubble) is never drawn over (the burst stays off the bubble).
+var avoid_rect: Callable
+func confetti(at: Vector2, n := 28, z := 1.0, count := true) -> void:
 	if reduced_motion:
 		return
-	confetti_bursts += 1
+	if count:
+		confetti_bursts += 1
 	for i in n:
-		var ang := randf_range(-PI * 0.85, -PI * 0.15)
-		var v := Vector2(cos(ang), sin(ang)) * randf_range(90, 190) * z
-		particles.append({"p": at + Vector2(randf_range(-10, 10), 0) * z, "v": v, "life": 0.0, "max": randf_range(1.1, 1.7),
-			"kind": "confetti", "col": CONFETTI_COLS[i % CONFETTI_COLS.size()], "size": randf_range(3.0, 5.0) * z, "rot": randf() * TAU})
+		var ang := randf_range(-PI * 0.97, -PI * 0.03)
+		var v := Vector2(cos(ang) * 1.5, sin(ang)) * randf_range(110, 230) * z
+		particles.append({"p": at + Vector2(randf_range(-14, 14), 0) * z, "v": v, "life": 0.0, "max": randf_range(1.5, 2.3),
+			"kind": "confetti", "col": CONFETTI_COLS[i % CONFETTI_COLS.size()], "size": randf_range(5.0, 8.0) * z, "rot": randf() * TAU})
 
 func _burst(at: Vector2, z: float, n: int, kind: String) -> void:
 	for i in n:
@@ -203,6 +207,10 @@ func _draw_particles() -> void:
 			"sparkle":
 				_star(q["p"], q["size"] * (1.0 - k * 0.4), Color(col.r, col.g, col.b, a))
 			"confetti":
+				if avoid_rect.is_valid():
+					var ar: Rect2 = avoid_rect.call()
+					if ar.has_area() and ar.grow(ScreenLayout.dp(4)).has_point(q["p"]):
+						continue
 				# a spinning paper strip (a line: a flat quad would not triangulate edge-on)
 				var r2: float = q["size"]
 				var dx := Vector2.from_angle(float(q["rot"])) * r2

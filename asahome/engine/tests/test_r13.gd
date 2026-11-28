@@ -620,8 +620,16 @@ func _chip_off_bubble(t, main) -> void:
 	var cr: Rect2 = rj.project_chip.get_global_rect()
 	t.check(ctl.speech.is_showing() and not cr.intersects(br), "M wrap-up: the project chip keeps off Asa's away-line bubble (%s vs %s)" % [cr, br])
 	# the bubble laid out after the chip: the next frame still moves the chip off it
+	# (review round R UX P2: a docked card has one home and never hops; only a floating one steps off the bubble)
+	var home: Vector2 = rj.project_chip.position
 	rj.project_chip.position = br.position
+	rj.chip_docked = true
+	rj._process(0.016)
+	t.check(rj.project_chip.position == br.position, "R UX P2: a docked project card never hops off the bubble (one home)")
+	rj.chip_docked = false
 	rj._process(0.016)
 	t.check(not rj.project_chip.get_global_rect().intersects(ctl.speech.bubble_rect()), "M wrap-up: ...also when the bubble grows after the chip showed (moves %d)" % rj.chip_moves)
+	rj.chip_docked = true
+	rj.project_chip.position = home
 	ctl.speech.clear()
 	rj.project_chip.visible = false

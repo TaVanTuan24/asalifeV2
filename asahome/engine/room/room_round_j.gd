@@ -146,8 +146,8 @@ func _process(delta: float) -> void:
 		# review round N UX P1 2: no project card while a dialog (naming a guest, a story card) is open
 		# round O UX P2: at the finale one card (the keepsake), not three stacked
 		project_chip.visible = _chip_t > 0.0 and not main.bubbles_hidden() and not dialog_open() and not finale_up()
-		if project_chip.visible:
-			_chip_off_bubble()
+		if project_chip.visible and not chip_docked:
+			_chip_off_bubble()   # review round R UX P2: a docked card has ONE home; it never hops off the bubble
 	_tick_lixi()
 	_keep_off_subject(delta)
 	_tick_reveal(delta)
@@ -1409,8 +1409,10 @@ func play_finale() -> bool:
 	# review round P GAME P2: a finale jingle and confetti over Asa (the moment had no sound / light)
 	if main.home_sfx != null:
 		main.home_sfx.play("finale", 30)
-	if main.room_juice != null and ctl.asa != null:
-		main.room_juice.confetti(ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point() - Vector2(0, ScreenLayout.dp(10)), 28, ScreenLayout.dp(1.0))
+	# review round R UX P2: the confetti comes with the act (after the walk), not before it
+	_finale_confetti_pending = true
+	if _finale_walk == "":
+		_finale_confetti_start()
 	finale_fx += 1
 	var line := str(f.get("lineEn" if english else "line", ""))
 	_say(line if line != "" else str(project.get("closing", "")))
@@ -1425,6 +1427,37 @@ func play_finale() -> bool:
 	return true
 
 var finale_fx := 0   # tests: jingle + confetti played
+var _finale_confetti_pending := false
+var _finale_confetti_t := 0.0
+var _finale_confetti_gap := 0.0
+const FINALE_CONFETTI_S := 2.4
+func _finale_confetti_start() -> void:
+	if not _finale_confetti_pending:
+		return
+	_finale_confetti_pending = false
+	var ctl = _ctl()
+	if main.room_juice == null or ctl == null or ctl.asa == null:
+		return
+	if ctl.speech != null:
+		main.room_juice.avoid_rect = func(): return ctl.speech.bubble_rect()
+	main.room_juice.confetti(_finale_confetti_at(), 40, ScreenLayout.dp(1.0))
+	_finale_confetti_t = FINALE_CONFETTI_S
+	_finale_confetti_gap = 0.0
+
+func _finale_confetti_at() -> Vector2:
+	var ctl = _ctl()
+	return ctl.asa.get_global_transform_with_canvas() * ctl.asa.head_point() - Vector2(0, ScreenLayout.dp(10))
+
+## a short trickle after the first burst, so a still taken a moment after the act starts still shows paper
+func _tick_finale_confetti(delta: float) -> void:
+	if _finale_confetti_t <= 0.0:
+		return
+	_finale_confetti_t -= delta
+	_finale_confetti_gap -= delta
+	var ctl = _ctl()
+	if _finale_confetti_gap <= 0.0 and main.room_juice != null and ctl != null and ctl.asa != null:
+		_finale_confetti_gap = 0.25
+		main.room_juice.confetti(_finale_confetti_at(), 8, ScreenLayout.dp(1.0), false)
 const FINALE_WALK_MAX_S := 3.0
 const FINALE_CLEAR := 0.3           # a spot with <= 30 % of her covered keeps >= 70 % in view
 var _finale_walk := ""
@@ -1482,6 +1515,7 @@ func _tick_finale_walk(delta: float) -> void:
 	if not ctl.asa.is_walking() or _finale_walk_t <= 0.0:
 		ctl.asa.play_act(_finale_walk, "S")
 		_finale_walk = ""
+		_finale_confetti_start()
 		if _finale_photo_later != "" and DisplayServer.get_name() != "headless" and get_viewport() != null:
 			_grab_later(_finale_photo_later, "", FINALE_PHOTO_S)
 		_finale_photo_later = ""
@@ -1620,6 +1654,7 @@ func _tick_finale(delta: float) -> void:
 	if _finale_t <= 0.0:
 		return
 	_tick_finale_walk(delta)
+	_tick_finale_confetti(delta)
 	# round O P1 1: the moment holds until "Cảm ơn Asa" (at least FINALE_S), then Asa's act ends
 	_finale_age += delta
 	if (_finale_tapped and _finale_age >= FINALE_S) or _finale_age >= FINALE_MAX_S:
