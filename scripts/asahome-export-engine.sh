@@ -15,17 +15,22 @@ GODOT="${GODOT:?set GODOT to the Godot 4.7.2 editor binary}"
 asahome_godot_check
 PROJECT="$ROOT/asahome/engine"
 OUT="$ROOT/asahome-godot/src/main/assets/asahome/asahome.pck"
+# review round O tech P2 4: ONE temp user data for the whole export (the import passes, the bridge
+# test, --export-pack), never the shared ~/.local/share/godot/app_userdata/AsaHome; removed on EXIT
+# / INT / TERM. (The engine test scripts below make their own, as always.)
+EXPORT_DATA="$(mktemp -d /tmp/asahome-export-userdata.XXXX)"
+export XDG_DATA_HOME="$EXPORT_DATA"
+trap 'rm -rf "$EXPORT_DATA"' EXIT
+trap 'rm -rf "$EXPORT_DATA"; exit 130' INT
+trap 'rm -rf "$EXPORT_DATA"; exit 143' TERM
 mkdir -p "$(dirname "$OUT")"
 # Round L tech P2 4: staging + the import passes live in asahome-stage-assets.sh (the engine tests
 # stage the same way on a fresh tree)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/asahome-stage-assets.sh"
 asahome_stage_assets "$ROOT" "$PROJECT" || exit 1
 # round M tech P1: the bridge test runs on its own user data too (never the shared user://)
-BRIDGE_DATA="$(mktemp -d /tmp/asahome-bridge-userdata.XXXX)"
-# review round N tech P3 1: the temp user data goes on EXIT / INT / TERM too
-trap 'rm -rf "$BRIDGE_DATA"' EXIT
-trap 'rm -rf "$BRIDGE_DATA"; exit 130' INT
-trap 'rm -rf "$BRIDGE_DATA"; exit 143' TERM
+BRIDGE_DATA="$EXPORT_DATA/bridge"
+mkdir -p "$BRIDGE_DATA"
 XDG_DATA_HOME="$BRIDGE_DATA" "$GODOT" --headless --path "$PROJECT" --script res://tests/test_bridge.gd
 rm -rf "$BRIDGE_DATA"
 # round I (tech 2): fails on ERROR lines, ObjectDB leaks or orphan nodes, not only on failed checks
