@@ -1,6 +1,5 @@
 package io.github.tavantuan24.asalife.asahome.life
 
-import kotlinx.datetime.minus
 
 /**
  * Review round O (game 7.8): away lines that name what changed (per project, stage and date), side
@@ -43,19 +42,51 @@ object AsaHomeLifeRoundO {
     private fun change(id: String, stage: Int, en: Boolean): String? =
         CHANGE[id]?.getOrNull((stage - 1).coerceIn(0, 4))?.let { if (en) it.second else it.first }
     /**
-     * Review round P GAME P2: the change at a stage AND its sub-step (one line per sub-step: the away
-     * line and the visit line name the same bit). [sub] < 0 = the stage's change alone.
+     * Review round Q GAME P2: the change at a stage AND its sub-step. [sub] is the count AFTER the
+     * increment (0 at the stage's start, 1..subs as each sub-step lands, [sub] < 0 = the stage
+     * alone). The fraction is worded from sub/subs (not spread over six frames). Phrases put the
+     * change first so we never get "một phần ba một giai điệu bốn nốt".
      */
-    private val SUB_VI = listOf("những nét đầu tiên của %c", "một phần tư %c", "một phần ba %c", "một nửa %c", "gần hết %c", "trọn phần %c")
-    private val SUB_EN = listOf("the first touches of %c", "a quarter of %c", "a third of %c", "half of %c", "most of %c", "all of %c")
     fun changeAt(id: String, stage: Int, sub: Int, en: Boolean): String? {
         val c = change(id, stage, en) ?: return null
         if (sub < 0) return c
         val subs = subsOf(stage)
         if (subs <= 0) return c
-        // spread over the six frames (distinct for every sub-step while subs <= 5)
-        val i = kotlin.math.round(sub.coerceIn(0, subs) * (SUB_VI.size - 1).toDouble() / subs).toInt().coerceIn(0, SUB_VI.size - 1)
-        return (if (en) SUB_EN[i] else SUB_VI[i]).replace("%c", c)
+        val done = sub.coerceIn(0, subs)
+        return fracLine(done, subs, c, en)
+    }
+    /** Unique, natural wording of [done]/[subs] of [c] (one line per sub-step). */
+    internal fun fracLine(done: Int, subs: Int, c: String, en: Boolean): String {
+        if (done <= 0) return if (en) "the first touches of $c" else "những nét đầu của $c"
+        if (done >= subs) return if (en) "$c, finished" else "$c, đã trọn"
+        val n = done
+        val d = subs
+        if (en) {
+            val bit = when {
+                n * 4 == d -> "a quarter of"
+                n * 3 == d -> "a third of"
+                n * 2 == d -> "half of"
+                n * 3 == 2 * d -> "two thirds of"
+                n * 4 == 3 * d -> "three quarters of"
+                else -> "$n/$d of"
+            }
+            return "$c, $bit the way"
+        }
+        val bit = when {
+            n * 4 == d -> "được khoảng một phần tư"
+            n * 3 == d -> "được khoảng một phần ba"
+            n * 2 == d -> "được một nửa"
+            n * 3 == 2 * d -> "được khoảng hai phần ba"
+            n * 4 == 3 * d -> "được khoảng ba phần tư"
+            else -> "được $n/$d"
+        }
+        return "$c, $bit"
+    }
+    /** The 1-based step shown on the chip: after the increment, never past [subs]. */
+    fun stepOf(sub: Int, stage: Int): Int {
+        val subs = subsOf(stage)
+        if (subs <= 0) return 1
+        return (if (sub <= 0) 1 else sub).coerceAtMost(subs)
     }
     /** The away line for [id] at [stage] (and [sub]) on [date] ([n] sessions credited); null = no project table (fallback). */
     fun awayLine(id: String, n: Int, stage: Int, date: kotlinx.datetime.LocalDate, en: Boolean = false, sub: Int = -1): String? {
@@ -102,21 +133,17 @@ object AsaHomeLifeRoundO {
     fun todayBeat(
         date: kotlinx.datetime.LocalDate, guestLast: Map<String, String>, guestNames: Map<String, String>,
         photos: List<LifePhoto>, weekName: String, weekNameEn: String, have: Int, need: Int,
+        avoidKind: String = "", avoidLine: String = "",
     ): Today {
-        // review round P GAME P2: never the same text two days running. A short walk from a week back
-        // (what was known each day: guests seen before it, photos up to it) picks, each day, the first
-        // candidate that differs from the day before; the weekly line has two frames, so one always does.
-        var prev = ""
-        var pick: Today? = null
-        for (back in 7 downTo 0) {
-            val dd = date.minus(kotlinx.datetime.DatePeriod(days = back))
-            val ds = dd.toString()
-            val cands = beatCands(dd, guestLast.filterValues { it < ds }, guestNames, photos.filter { it.date <= ds }, weekName, weekNameEn, have, need)
-            val t = cands.firstOrNull { it.line != prev } ?: cands.first()
-            prev = t.line
-            pick = t
-        }
-        return pick!!
+        // review round Q GAME P2: never the same KIND two days running (days 2 and 3 were both
+        // photo when there was no guest). The caller passes yesterday's kind (Life stores it in
+        // lastToday). A walk over guestLast cannot reconstruct yesterday: that map only keeps
+        // each kind's latest visit, so a later visit erases the memory that yesterday used.
+        val ds = date.toString()
+        val cands = beatCands(date, guestLast.filterValues { it < ds }, guestNames, photos.filter { it.date <= ds }, weekName, weekNameEn, have, need)
+        return cands.firstOrNull { avoidKind.isEmpty() || it.kind != avoidKind }
+            ?: cands.firstOrNull { avoidLine.isEmpty() || it.line != avoidLine }
+            ?: cands.first()
     }
 
     /** The day's candidates, in preference order (the date's rotation first), the weekly line last in two frames. */
@@ -147,10 +174,11 @@ object AsaHomeLifeRoundO {
         val e = date.toEpochDays()
         val g0 = goal(e.mod(2) == 1)
         val g1 = goal(e.mod(2) == 0)
-        val order = listOf(guest, pic, g0)
-        val i = e.mod(3)
-        val first = order[i] ?: listOfNotNull(guest, pic).getOrNull(i.mod(2)) ?: g0
-        return (listOf(first) + listOfNotNull(guest, pic) + listOf(g0, g1)).distinctBy { it.line }
+        // review round Q: rotate among the kinds that actually exist. A hole in [guest, pic, goal]
+        // used to fall through to the photo two days running when there was no guest.
+        val present = listOfNotNull(guest, pic, g0)
+        val first = present[e.mod(present.size)]
+        return (listOf(first) + present.filter { it.kind != first.kind || it.line != first.line } + listOf(g1)).distinctBy { it.line }
     }
 
     // ---------------------------------------------------------------- P2 6: a visit shows today's bit
@@ -158,7 +186,8 @@ object AsaHomeLifeRoundO {
     fun showLine(id: String, stage: Int, sub: Int, done: Boolean, en: Boolean): String {
         if (done) return if (en) "Asa shows you the finished piece again, proudly." else "Asa lại khoe thành phẩm, tự hào lắm."
         val c = changeAt(id, stage, sub, en) ?: return if (en) "Asa shows you today's bit." else "Asa khoe phần làm hôm nay."
-        return if (en) "Look! Today's bit: $c (step ${sub + 1})." else "Bạn xem nè! Phần hôm nay: $c (bước ${sub + 1})."
+        val step = stepOf(sub, stage)
+        return if (en) "Look! Today's bit: $c (step $step)." else "Bạn xem nè! Phần hôm nay: $c (bước $step)."
     }
 
     // ---------------------------------------------------------------- P3 8: seasonal projects

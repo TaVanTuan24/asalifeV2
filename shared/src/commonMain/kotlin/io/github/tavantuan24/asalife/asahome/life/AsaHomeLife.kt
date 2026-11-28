@@ -211,6 +211,8 @@ data class LifeState(
     // review round M
     val projectSince: String = "",                            // first day Asa had a project (yesterday's slots count from here)
     val treatTries: List<String> = emptyList(),               // "date|kind": the riddle's second try was given
+    // review round Q GAME P2: date -> "kind|line" of that day's today-beat (yesterday's kind is avoided)
+    val todayBeats: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -1762,7 +1764,7 @@ class AsaHomeLife(
     }
 
     suspend fun snapshot(userId: String): JsonObject = locked {
-        val s = state(userId)
+        var s = state(userId)
         val date = today()
         val week = isoWeek(date)
         val sid = currentStoryId(s)
@@ -2050,8 +2052,19 @@ class AsaHomeLife(
             // review round O P2 4: a "today" beat every day (guest memory, diary photo or weekly step)
             run {
                 val (goal, have, _) = weeklyState(s, week)
-                val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need)
-                put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", date.toString()); if (t.who.isNotEmpty()) put("guest", t.who) })
+                val yest = date.minus(DatePeriod(days = 1)).toString()
+                val prev = s.todayBeats[yest] ?: ""
+                val avoidKind = prev.substringBefore('|', "")
+                val avoidLine = if ('|' in prev) prev.substringAfter('|') else ""
+                val t = AsaHomeLifeRoundO.todayBeat(date, s.guestLast, s.guestNames, s.photos, goal.name, goal.nameEn, have.coerceAtMost(goal.need), goal.need, avoidKind, avoidLine)
+                val rec = "${t.kind}|${t.line}"
+                val ds = date.toString()
+                if (s.todayBeats[ds] != rec) {
+                    val keep = date.minus(DatePeriod(days = 21)).toString()
+                    s = s.copy(todayBeats = s.todayBeats.filterKeys { it >= keep } + (ds to rec))
+                    save(userId, s)
+                }
+                put("today", buildJsonObject { put("kind", t.kind); put("line", t.line); put("lineEn", t.lineEn); put("date", ds); if (t.who.isNotEmpty()) put("guest", t.who) })
             }
             // review round J G3: skill counters and what they unlock next
             put("skills", buildJsonObject {

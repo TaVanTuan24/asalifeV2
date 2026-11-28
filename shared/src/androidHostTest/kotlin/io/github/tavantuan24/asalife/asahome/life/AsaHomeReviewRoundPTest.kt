@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.asahome.life
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
@@ -44,6 +45,15 @@ class AsaHomeReviewRoundPTest {
         for (pj in AsaHomeLifeRoundJ.PROJECTS + AsaHomeLifeRoundK.CRANES) for (st in 1..4) {
             val lines = (0..AsaHomeLifeRoundO.subsOf(st)).map { AsaHomeLifeRoundO.changeAt(pj.id, st, it, false)!! }
             assertEquals(lines.size, lines.toSet().size, "${pj.id} stage $st: a line per sub-step $lines")
+            val subs = AsaHomeLifeRoundO.subsOf(st)
+            for (sub in 0..subs) {
+                val step = AsaHomeLifeRoundO.stepOf(sub, st)
+                assertTrue(step in 1..subs, "${pj.id} stage $st sub $sub: bước $step past $subs")
+                val show = AsaHomeLifeRoundO.showLine(pj.id, st, sub, false, false)
+                assertTrue("bước $step" in show && "bước ${subs + 1}" !in show, "${pj.id}: show '$show' bước $step of $subs")
+                val c = lines[sub]
+                assertFalse(c.contains("một phần ba một "), "${pj.id}: clumsy fraction '$c'")
+            }
         }
         val l = life()
         val d0 = LocalDate(2027, 3, 5)
@@ -68,19 +78,27 @@ class AsaHomeReviewRoundPTest {
         assertTrue(checked >= 8, "away lines checked on $checked days")
     }
 
-    /** GAME P2: the daily beat never repeats its text two days running, whatever is known. */
+    /** GAME P2: the daily beat never repeats its KIND two days running when another kind exists. */
     @Test
     fun p2_todayBeat_neverTheSameTwoDaysRunning() {
         val d0 = LocalDate(2027, 3, 1)
         for (case in 0 until 4) {
             var last = ""
+            var lastKind = ""
+            val kinds = mutableListOf<String>()
             for (i in 0 until 40) {
                 val d = d0.plus(DatePeriod(days = i))
                 val guests = if (case % 2 == 0) emptyMap() else mapOf("cat" to d0.toString())
                 val photos = if (case < 2) emptyList() else listOf(LifePhoto("p0", d0.toString(), "guest"))
-                val t = AsaHomeLifeRoundO.todayBeat(d, guests, emptyMap(), photos, "Ba bạn nhỏ", "Three friends", 1, 3)
+                val t = AsaHomeLifeRoundO.todayBeat(d, guests, emptyMap(), photos, "Ba bạn nhỏ", "Three friends", 1, 3, lastKind, last)
                 assertNotEquals(last, t.line, "case $case day ${i + 1}: the same beat as yesterday")
+                val otherKind = (case >= 2) || (case % 2 == 1) // photos and/or guests besides the weekly goal
+                if (otherKind && lastKind.isNotEmpty()) {
+                    assertNotEquals(lastKind, t.kind, "case $case day ${i + 1}: kind '${t.kind}' repeats yesterday (kinds so far $kinds)")
+                }
                 last = t.line
+                lastKind = t.kind
+                kinds += t.kind
             }
         }
     }
@@ -127,6 +145,7 @@ class AsaHomeReviewRoundPTest {
         val lines = days.map { it.jsonObject["today"]!!.jsonObject["line"]!!.jsonPrimitive.content }
         assertTrue("photo" in kinds, "the photo beat fires: $kinds")
         assertTrue(lines.zipWithNext().none { (a, b) -> a == b }, "no beat two days running: $lines")
+        assertTrue(kinds.zipWithNext().none { (a, b) -> a == b }, "no kind two days running: $kinds")
         assertTrue(days.count { it.jsonObject["storyBeat"]!!.jsonPrimitive.content.isNotEmpty() } >= 10, "story beats in the dump")
         assertTrue(days.all { it.jsonObject.containsKey("unlocks") } && days.any { (it.jsonObject["unlocks"] as kotlinx.serialization.json.JsonArray).isNotEmpty() }, "unlocks in the dump")
         System.getenv("ASAHOME_DUMP_DAYS_R16")?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path).writeText(days.toString()) }
