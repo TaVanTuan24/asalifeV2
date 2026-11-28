@@ -92,4 +92,17 @@ class AsaHomeReviewRoundRTest {
         if (today["kind"]!!.jsonPrimitive.content == "goal") assertTrue(": 0/" in line || "0/" in line, "no guest yet, so 0 of the goal: '$line'")
         assertEquals("goal", today["kind"]!!.jsonPrimitive.content, "nothing else to say on day 1")
     }
+
+    /** P3: today's beat (kind + line) is persisted by the snapshot, so a restart still knows yesterday's kind. */
+    @Test
+    fun p3_todayBeat_persisted() = runBlocking<Unit> {
+        val store = InMemoryAsaHomeLifeStore()
+        val l = AsaHomeLife(store, fixture.time, grant = { _, _, _, _ -> true }, granted = { false }, grantFurniture = { _, _, _ -> true })
+        fixture.epochMillis = LocalDate(2027, 3, 5).toEpochDays().toLong() * 86_400_000L + 10 * 3_600_000L
+        val kind = l.snapshot("u")["today"]!!.jsonObject["kind"]!!.jsonPrimitive.content
+        val saved = store.read() ?: ""
+        assertTrue("todayBeats" in saved && "2027-03-05" in saved && "$kind|" in saved, "the beat is in the stored file: ${saved.take(200)}")
+        val l2 = AsaHomeLife(store, fixture.time, grant = { _, _, _, _ -> true }, granted = { false }, grantFurniture = { _, _, _ -> true })
+        assertEquals(kind, l2.snapshot("u")["today"]!!.jsonObject["kind"]!!.jsonPrimitive.content, "a restart keeps today's beat")
+    }
 }

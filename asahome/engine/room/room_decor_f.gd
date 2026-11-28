@@ -208,6 +208,29 @@ func _relayout_commit(before: Dictionary) -> void:
 		n.set_meta("_pose_tw", tw)
 		tw.tween_property(n, "position", dest, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		last = tw
+	# review round R tech P3: the lanterns and the light strings glide too (they snapped in this commit while
+	# the vase / tree / tray eased). Index-aligned with the pose taken before the relayout.
+	for pair2 in [["lantern_pos", lantern_nodes], ["light_pos", light_nodes]]:
+		var src_list: Array = before.get(pair2[0], [])
+		var cur_nodes: Array = pair2[1]
+		for i in mini(src_list.size(), cur_nodes.size()):
+			var ln: Node2D = cur_nodes[i]
+			if ln == null or not is_instance_valid(ln):
+				continue
+			if ln.has_meta("_pose_tw"):
+				var oldt = ln.get_meta("_pose_tw")
+				if oldt != null and is_instance_valid(oldt):
+					oldt.kill()
+				ln.remove_meta("_pose_tw")
+			var s2: Vector2 = src_list[i]
+			var d2: Vector2 = ln.position
+			if s2 == Vector2.INF or s2 == d2:
+				continue
+			ln.position = s2
+			var tw2: Tween = ln.create_tween()
+			ln.set_meta("_pose_tw", tw2)
+			tw2.tween_property(ln, "position", d2, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			last = tw2
 	if last != null:
 		last.finished.connect(func(): UiFade.mark("decor_settle"))
 

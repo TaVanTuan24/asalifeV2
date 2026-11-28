@@ -155,7 +155,8 @@ func step(delta: float) -> void:
 				visible = false
 				if gs != null:
 					gs.release("bird")   # round F: out of the shared budget until the next visit
-					gs.poll()            # review round Q TECH P2: age _grave so the strip can free, like room_guests
+					# review round R tech P3: no poll() here (it ate one of the 4 grace frames of the texture just
+					# released); _process polls while _grave is non-empty, exactly like room_guests
 				_wait = rng.randf_range(GAP.x, GAP.y)
 	queue_redraw()
 

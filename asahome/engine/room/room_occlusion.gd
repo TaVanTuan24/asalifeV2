@@ -304,7 +304,32 @@ func _opaque_at(n, p: Vector2) -> bool:
 	if (n as CanvasItem).modulate.a <= 0.5:
 		return false
 	var r: Rect2 = n.occluder_rect() if n.has_method("occluder_rect") else furniture_rect(n)
-	return r.has_point(p)
+	if not r.has_point(p):
+		return false
+	# review round R tech P3: a sprite piece covers Asa only where it has pixels (its transparent corners
+	# are not an occluder); a decor piece with no sprite keeps its rect
+	return sprite_pixel_at(n, p)
+
+## True when [n]'s sprite has an opaque pixel at canvas point [p] (true when it has no readable sprite).
+func sprite_pixel_at(n, p: Vector2) -> bool:
+	if not (n is FurnitureNode) or not n.uses_sprite() or not n.frame.has("texture"):
+		return true
+	var tex = n.frame["texture"]
+	if tex == null:
+		return true
+	var key: int = tex.get_instance_id()
+	if not _imgs.has(key):
+		_imgs[key] = tex.get_image() if tex.has_method("get_image") else null
+	var img: Image = _imgs[key]
+	if img == null or img.is_empty():
+		return true
+	var reg: Rect2 = n.frame["region"]
+	var q: Vector2 = p - (n.global_position - n.frame["anchor"])
+	if q.x < 0.0 or q.y < 0.0 or q.x >= reg.size.x or q.y >= reg.size.y:
+		return false
+	var ix := int(reg.position.x + q.x)
+	var iy := int(reg.position.y + q.y)
+	return ix < img.get_width() and iy < img.get_height() and img.get_pixel(ix, iy).a >= OPAQUE_ALPHA
 
 func _process(delta: float) -> void:
 	if main == null or main.room == null:
