@@ -315,7 +315,7 @@ func run(t) -> void:
 	juice.hearts(Vector2(300, 300))
 	var hs2: Array = juice.particles.slice(before)
 	t.check(hs2.size() >= 6 and hs2.size() <= 8 and hs2.all(func(q): return float(q["size"]) >= 7.0 and float(q["size"]) <= 11.0), "feel: 6-8 hearts of 14-22 px")
-	t.check(RoomOcclusion.FADE_ALPHA >= 0.99 and RoomOcclusion.SILHOUETTE.a >= 0.9 and RoomOcclusion.SILHOUETTE.s < 0.05, "feel (round O UX C): occluders stay opaque, Asa is cut out in her own colours")
+	t.check(absf(RoomOcclusion.FADE_ALPHA - 0.35) <= 0.05 and RoomOcclusion.SILHOUETTE.a >= 0.9 and RoomOcclusion.SILHOUETTE.s < 0.05, "feel (round P UX P1 2): occluders fade to ~35 %, Asa is cut out in her own colours")
 	main.set_lifecycle("LOW_MEMORY")
 	t.check(main.memory_released == 1, "memory: LOW_MEMORY releases off-screen outfits and album images")
 	# every tap gives a bubble

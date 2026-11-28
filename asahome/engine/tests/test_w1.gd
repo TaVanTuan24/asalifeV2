@@ -83,7 +83,7 @@ func run(t) -> void:
 	for i in 30:
 		main.room_occlusion._process(0.1)
 	var sil = main.room_occlusion.silhouette
-	t.check(ward != null and ward.modulate.a > 0.99 and sil != null and sil.visible and main.room_occlusion.faded().has(ward), "occlusion (round O): the shelf stays opaque and Asa's silhouette is cut out over it (alpha %.2f)" % (ward.modulate.a if ward else -1.0))
+	t.check(ward != null and ward.modulate.a <= RoomOcclusion.FADE_ALPHA + 0.1 and sil != null and sil.visible and main.room_occlusion.faded().has(ward), "occlusion (round P): the shelf fades to ~35 %% and Asa's silhouette is cut out over it (alpha %.2f)" % (ward.modulate.a if ward else -1.0))
 	ctl.asa.place_at(Vector2i(5, 5))
 	main.room.resort_now()
 	for i in 30:

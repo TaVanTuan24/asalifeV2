@@ -8,7 +8,10 @@ extends Node
 ## Review round O UX P1 C: one rule for every occluder (furniture or the Tết mai), whatever Asa is
 ## doing: the piece stays opaque (no see-through desk / chair / vase) and only Asa's own silhouette
 ## is cut out of it: her frame is drawn over it in her real colours (no tinted glow / halo disc).
-const FADE_ALPHA := 1.0
+## Review round P UX P1 2 / GAME P1: the one rule now FADES the piece in front of her (the mai
+## vase, a chair / desk / plant in front of her feet) to ~35 % as well, with her silhouette on top:
+## the cut-out alone still read as "Asa behind the mai" in six shots.
+const FADE_ALPHA := 0.35
 const SILHOUETTE := Color(1.0, 1.0, 1.0, 0.94)
 const COVER_MIN := 0.08       # fraction of Asa's body box a piece must cover to cut her out (round O: one low rule)
 const CHECK_S := 0.1
@@ -70,7 +73,7 @@ func occluders() -> Array:
 	for d in get_tree().get_nodes_in_group(DECOR_GROUP) if is_inside_tree() else []:
 		if not (d is Node2D) or not (d as Node2D).is_visible_in_tree() or not d.has_method("occluder_rect"):
 			continue
-		if (d as Node2D).global_position.y <= asa.global_position.y:
+		if _decor_base_y(d) <= asa.global_position.y + 0.5:
 			continue
 		var cut2: Rect2 = (d.occluder_rect() as Rect2).intersection(body)
 		if cut2.get_area() > 0.0:   # round O: the same rule in every state (any cover cuts her out)
@@ -78,6 +81,82 @@ func occluders() -> Array:
 	return out
 
 const DECOR_GROUP := "asa_occluder"
+
+## Round P: a decor piece's depth on screen (the vase answers its tile centre: it is drawn at the
+## tile's top corner, so a mai on the tile in front of Asa's tile is in front of her).
+static func _decor_base_y(d) -> float:
+	if d.has_method("depth_y"):
+		return float(d.depth_y())
+	return (d as Node2D).global_position.y
+
+## Round P: the seat Asa sits on (the desk chair) stays opaque (she is cut out of it: a 35 % chair
+## under her read as floating); everything else in front of her fades to FADE_ALPHA.
+func alpha_for(n) -> float:
+	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
+	if n is FurnitureNode and ctl != null and ctl.asa != null and str(n.placement_id) == ctl.asa.interaction_placement():
+		return 1.0
+	return FADE_ALPHA
+
+## Review round P GAME P1: the part of Asa's body box that pieces in front of her would cover if
+## she stood on [t] (furniture whose base is lower on screen than her feet, the mai vase), 0..1.
+func cover_at(t: Vector2i) -> float:
+	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
+	if ctl == null or ctl.asa == null or main.room == null:
+		return 1.0
+	var asa: AsaCharacter = ctl.asa
+	var feet: Vector2 = asa.get_parent().to_global(Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5))) if asa.get_parent() is Node2D else Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5))
+	var body := Rect2(feet + Vector2(-28, -108), Vector2(56, 116))
+	var cuts: Array = []
+	for n in main.room.placement_nodes():
+		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable():
+			continue
+		var fr := furniture_rect(n)
+		if fr.end.y > feet.y + 2.0 and fr.intersects(body):
+			cuts.append(fr.intersection(body))
+	for d in get_tree().get_nodes_in_group(DECOR_GROUP) if is_inside_tree() else []:
+		if d is Node2D and (d as Node2D).is_visible_in_tree() and d.has_method("occluder_rect") and _decor_base_y(d) > feet.y + 0.5:
+			var r: Rect2 = d.occluder_rect()
+			if r.intersects(body):
+				cuts.append(r.intersection(body))
+	return _union_frac(body, cuts)
+
+static func _union_frac(body: Rect2, cuts: Array) -> float:
+	if cuts.is_empty() or body.get_area() <= 0.0:
+		return 0.0
+	var step := 4.0
+	var tot := 0
+	var hit := 0
+	var y := body.position.y + step * 0.5
+	while y < body.end.y:
+		var x := body.position.x + step * 0.5
+		while x < body.end.x:
+			tot += 1
+			for c in cuts:
+				if (c as Rect2).has_point(Vector2(x, y)):
+					hit += 1
+					break
+			x += step
+		y += step
+	return float(hit) / float(maxi(1, tot))
+
+## Review round P GAME P1: how much of Asa's body box is left in view: the part not under an
+## occluder drawn at more than half alpha (a faded piece shows her; the silhouette is not counted).
+func visible_fraction() -> float:
+	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
+	if ctl == null or ctl.asa == null or not ctl.asa.is_visible_in_tree():
+		return 0.0
+	var body := asa_body_rect(ctl.asa)
+	var area := body.get_area()
+	if area <= 0.0:
+		return 0.0
+	var covered := 0.0
+	var cuts: Array = []
+	for n in occluders():
+		var a: float = (n as CanvasItem).modulate.a
+		var r: Rect2 = (n.occluder_rect() if n.has_method("occluder_rect") else furniture_rect(n)).intersection(body)
+		if a > 0.5 and r.has_area():
+			cuts.append(r)
+	return 1.0 - _union_frac(body, cuts)
 
 func _process(delta: float) -> void:
 	if main == null or main.room == null:
@@ -100,7 +179,7 @@ func _process(delta: float) -> void:
 			elif not now.has(n):
 				_target[n] = 1.0
 		for n in now:
-			_target[n] = FADE_ALPHA
+			_target[n] = alpha_for(n)
 	var k := 1.0 if (main.reduced_motion if "reduced_motion" in main else false) else 1.0 - exp(-EASE * delta)
 	for n in _target.keys():
 		if not is_instance_valid(n):

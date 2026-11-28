@@ -10,6 +10,9 @@ func run(t) -> void:
 	r10 = r14.r10
 	_lixi_files(t)
 	await _lixi_painted(t, main)
+	await _occluders(t, main)
+	for decor in ["tet", "christmas"]:
+		await _finale_clear(t, main, decor)
 	# (last: it boots a fresh room per density)
 	await _bar_zone(t, main)
 
@@ -153,3 +156,117 @@ func _bar_zone(t, main0) -> void:
 	t.check((got.has("bar_chip:Play x dock") or got.has("dock x bar_chip:Play")) and got.has("bar_chip:Tea offscreen %s" % Rect2(2350, 100, 100, 60)), "P UX P1 1: the overlap check flags chip x dock and chip off the edge (%s)" % [got])
 	ScreenLayout.forced_cpd = keep
 	rootw.content_scale_mode = mode0
+
+# ---------------------------------------------------------------- UX P1 2: one occluder rule (fade ~35 %)
+func _occluders(t, main) -> void:
+	var df = main.room_decor_f
+	var occ: RoomOcclusion = main.room_occlusion
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	# the suggested vase cell keeps off the desk-chair path
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"vase": ""})})
+	df.relayout()
+	await t.process_frame
+	var front: Array = df.desk_front_cells()
+	t.check(df.vase_cell.x >= 0 and not front.has(df.vase_cell), "P UX P1 2: the suggested mai spot is off the desk-chair path (%s; %d front cells)" % [df.vase_cell, front.size()])
+	# a vase placed in front of Asa fades to ~35 % (and back when she steps away)
+	var at: Vector2i = ctl.asa.tile
+	var vc := Vector2i(at.x + 1, at.y + 1)
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"vase": "%d,%d" % [vc.x, vc.y]})})
+	df.relayout()
+	await t.process_frame
+	ctl.asa.place_at(at)
+	main.room.resort_now()
+	for i in 20:
+		occ._process(0.1)
+	var v = df.vase_node
+	var covers: bool = v != null and occ.occluders().has(v)
+	t.check(not covers or absf(v.modulate.a - RoomOcclusion.FADE_ALPHA) <= 0.06, "P UX P1 2: the mai in front of Asa fades to ~35 %% (covers %s, alpha %.2f)" % [covers, v.modulate.a if v != null else -1.0])
+	t.check(not covers or occ.visible_fraction() >= 0.99, "P UX P1 2: ...so none of her is hidden (%.2f in view)" % occ.visible_fraction())
+	# a chair in front of her feet (not the one she sits on) follows the same rule
+	var n_chair := 0
+	for n in main.room.placement_nodes():
+		if n is FurnitureNode and str(n.furniture_id).begins_with("chair_") and str(n.placement_id) != ctl.asa.interaction_placement():
+			n_chair += 1
+			t.check(is_equal_approx(occ.alpha_for(n), RoomOcclusion.FADE_ALPHA), "P UX P1 2: a chair in front of her fades like the mai (%s)" % n.placement_id)
+			break
+	var own_ok := true
+	var chair: String = ctl._first_work_desk_chair()
+	if chair != "":
+		ctl.asa.interact(chair)
+		for i in 400:
+			if ctl.asa.mode == AsaCharacter.Mode.POSE:
+				break
+			ctl.asa.tick(0.05)
+		var cn = main.room.placement_node(chair)
+		own_ok = cn == null or is_equal_approx(occ.alpha_for(cn), 1.0)
+	t.check(own_ok, "P UX P1 2: the chair she sits on stays opaque (she is cut out of it)")
+	ctl.asa.stop()
+	r10._life_with(main, {"event": {"decor": ""}, "tet": {}})
+	df.relayout()
+	occ.restore_all()
+
+# ---------------------------------------------------------------- GAME P1: the finish in view
+func _finale_clear(t, main, decor: String) -> void:
+	var rj: RoomRoundJ = main.room_round_j
+	var df = main.room_decor_f
+	var occ: RoomOcclusion = main.room_occlusion
+	var ctl = main.asa_controller()
+	r14._clear_guest(main)
+	ctl.asa.stop()
+	ctl.away = false
+	var chair: String = ctl._first_work_desk_chair()
+	if chair == "":
+		t.check(true, "GAME P1 (%s): (no desk chair in this room)" % decor)
+		return
+	ctl.asa.interact(chair)
+	for i in 400:
+		if ctl.asa.mode == AsaCharacter.Mode.POSE:
+			break
+		ctl.asa.tick(0.05)
+	var stand: Vector2i = ctl.asa.pathfinder.nearest_walkable(ctl.asa.tile)
+	var extra := {"event": {"decor": decor}, "project": r14._done_proj()}
+	if decor == "tet":
+		# the worst case of the review: the mai right in front of where she stands up
+		# a tile with the mai on the tile right in front (x+1, y+1), as in the r15 capture; she
+		# stands there (up from the desk) when the finish lands
+		var vc := Vector2i(-1, -1)
+		for y in main.room.size.y - 1:
+			for x in main.room.size.x - 1:
+				var c := Vector2i(x, y)
+				if vc.x < 0 and main.room.is_walkable(c) and main.room.is_walkable(c + Vector2i(1, 1)) and maxi(absi(c.x - stand.x), absi(c.y - stand.y)) <= 3:
+					vc = c + Vector2i(1, 1)
+					stand = c
+		if vc.x >= 0:
+			ctl.asa.stop()
+			ctl.asa.place_at(stand)
+		extra["tet"] = r10._tet_block(0, {"vase": "%d,%d" % [vc.x, vc.y]})
+	rj.finale_months = []
+	var w0: int = rj.finale_walks
+	r14._life_with(main, extra)
+	df.relayout()
+	await t.process_frame
+	if decor == "tet":
+		var c_stand: float = occ.cover_at(stand)
+		t.check(c_stand > RoomRoundJ.FINALE_CLEAR, "GAME P1 (tet): (set-up) the mai covers where she stands up (%.2f at %s, vase %s)" % [c_stand, stand, df.vase_cell])
+	for i in 200:
+		rj._process(0.05)
+		ctl.asa.tick(0.05)
+		occ._process(0.05)
+		if rj.finale_up() and ctl.asa.act_kind != "" and not ctl.asa.is_walking():
+			break
+	for i in 12:
+		occ._process(0.1)
+	main.room.resort_now()
+	var vis: float = occ.visible_fraction()
+	t.check(rj.finale_up() and ctl.asa.act_kind != "", "GAME P1 (%s): the finish plays (act %s, walks %d, tile %s mode %d walking %s pending '%s' plays %d)" % [decor, ctl.asa.act_kind, rj.finale_walks - w0, ctl.asa.tile, ctl.asa.mode, ctl.asa.is_walking(), rj._finale_walk, rj.finale_plays])
+	t.check(occ.cover_at(ctl.asa.tile) <= RoomRoundJ.FINALE_CLEAR + 0.01, "GAME P1 (%s): she plays it on a clear spot (cover %.2f at %s)" % [decor, occ.cover_at(ctl.asa.tile), ctl.asa.tile])
+	t.check(vis >= 0.7, "GAME P1 (%s): >= 70 %% of Asa is in view during project_done (%.2f)" % [decor, vis])
+	rj.finale_ok()
+	_tick(rj, 8.0)
+	ctl.asa.end_act()
+	r14._life_with(main, {"event": {"decor": ""}, "tet": {}, "project": {}})
+	df.relayout()
+	occ.restore_all()

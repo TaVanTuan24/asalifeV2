@@ -1137,13 +1137,26 @@ func play_finale() -> bool:
 	_work_status_t = 0.0
 	_side_now = false
 	finale_act = act
-	ctl.asa.play_act(act, "S")
+	# review round P GAME P1: she steps 1-2 tiles to a clear spot in front of the desk first (the
+	# mai / the desk chair hid ~80 % of the moment), then plays the act there
+	var clear := finale_spot()
+	if clear != ctl.asa.tile and not bool(main.get("reduced_motion")):
+		if ctl.asa.mode == AsaCharacter.Mode.POSE:
+			ctl.asa._end_interaction("act")
+		ctl.asa.walk_to(clear)
+		_finale_walk = act
+		_finale_walk_t = FINALE_WALK_MAX_S
+		finale_walks += 1
+	else:
+		if clear != ctl.asa.tile:
+			ctl.asa.place_at(clear, "S")   # reduced motion: no walk, she is there
+		ctl.asa.play_act(act, "S")
 	if ctl.emote != null:
 		ctl.emote.pop(str(f.get("emote", "sparkle")))
 	var line := str(f.get("lineEn" if english else "line", ""))
 	_say(line if line != "" else str(project.get("closing", "")))
 	_show_gift()
-	finale_photo = _finale_photo(pid_s, month)
+	finale_photo = _finale_photo(pid_s, month, _finale_walk == "")
 	if main.home_life != null and month != "":
 		main.home_life.set_local("project", "finale", month)
 	if main.room_hud != null:
@@ -1152,14 +1165,77 @@ func play_finale() -> bool:
 		main._refresh_status()
 	return true
 
-func _finale_photo(pid_s: String, month: String) -> String:
+const FINALE_WALK_MAX_S := 3.0
+const FINALE_CLEAR := 0.3           # a spot with <= 30 % of her covered keeps >= 70 % in view
+var _finale_walk := ""
+var _finale_walk_t := 0.0
+var finale_walks := 0               # tests
+var finale_spot_cover := 0.0        # tests: the cover at the chosen spot
+
+## Review round P GAME P1: the walkable tile within 2 of Asa where the fewest pieces in front
+## cover her (her own tile when it is already clear; nearer wins a tie; never the door).
+func finale_spot() -> Vector2i:
+	var ctl = _ctl()
+	var occ = main.get("room_occlusion")
+	if ctl == null or ctl.asa == null or occ == null or main.room == null:
+		return ctl.asa.tile if ctl != null and ctl.asa != null else Vector2i(-1, -1)
+	var t0: Vector2i = ctl.asa.tile
+	if ctl.asa.mode == AsaCharacter.Mode.POSE:
+		var w: Vector2i = ctl.asa.pathfinder.nearest_walkable(t0)
+		if w.x >= 0:
+			t0 = w
+	var c0: float = occ.cover_at(t0)
+	finale_spot_cover = c0
+	if c0 <= FINALE_CLEAR and main.room.is_walkable(t0):
+		return t0
+	var doors: Array = main.room.door_tiles()
+	var best := t0
+	var best_c := c0
+	var best_d := 0
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var t := t0 + Vector2i(dx, dy)
+			if t == t0 or not main.room.is_walkable(t) or doors.has(t):
+				continue
+			var plan: Dictionary = ctl.asa.pathfinder.plan(t0, t)
+			if not bool(plan["reachable"]) or (plan["path"] as Array).size() > 5:
+				continue
+			var c: float = occ.cover_at(t)
+			var d := maxi(absi(dx), absi(dy))
+			# front of the desk first (toward the camera: larger x + y) when two spots are as clear
+			if c < best_c - 0.02 or (absf(c - best_c) <= 0.02 and (d < best_d or (d == best_d and t.x + t.y > best.x + best.y))):
+				best = t
+				best_c = c
+				best_d = d
+	finale_spot_cover = best_c
+	return best
+
+func _tick_finale_walk(delta: float) -> void:
+	if _finale_walk == "":
+		return
+	var ctl = _ctl()
+	if ctl == null or ctl.asa == null:
+		_finale_walk = ""
+		return
+	_finale_walk_t -= delta
+	if not ctl.asa.is_walking() or _finale_walk_t <= 0.0:
+		ctl.asa.play_act(_finale_walk, "S")
+		_finale_walk = ""
+		if _finale_photo_later != "" and DisplayServer.get_name() != "headless" and get_viewport() != null:
+			_grab_later(_finale_photo_later, "", FINALE_PHOTO_S)
+		_finale_photo_later = ""
+
+func _finale_photo(pid_s: String, month: String, grab := true) -> String:
 	var comp = main.get("room_companion")
 	var id := "project_%s_%s" % [pid_s, month]
 	var path: String = comp.photo_path(id) if comp != null else "user://album/%s.png" % id
 	moment_photos.append(path)
-	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+	if grab and DisplayServer.get_name() != "headless" and get_viewport() != null:
 		_grab_later(path, "", FINALE_PHOTO_S)
+	elif not grab:
+		_finale_photo_later = path   # round P: taken when the act starts (after her steps)
 	return path
+var _finale_photo_later := ""
 const FINALE_PHOTO_S := 0.15
 const OK_PINK := Color(0.9, 0.42, 0.58)   # round O P1 1: as the pose starts (two drawn frames in), not at 0.9 s
 
@@ -1237,6 +1313,7 @@ func gift_up() -> bool:
 func _tick_finale(delta: float) -> void:
 	if _finale_t <= 0.0:
 		return
+	_tick_finale_walk(delta)
 	# round O P1 1: the moment holds until "Cảm ơn Asa" (at least FINALE_S), then Asa's act ends
 	_finale_age += delta
 	if (_finale_tapped and _finale_age >= FINALE_S) or _finale_age >= FINALE_MAX_S:

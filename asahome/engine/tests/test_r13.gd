@@ -488,7 +488,7 @@ func _ux_type_scale(t, main) -> void:
 
 # ---------------------------------------------------------------- UX 6: a gentler occlusion fade
 func _ux_occlusion(t) -> void:
-	t.check(RoomOcclusion.FADE_ALPHA >= 0.6 and RoomOcclusion.EASE <= 6.0 and RoomOcclusion.COVER_KEEP < RoomOcclusion.COVER_MIN,
+	t.check(RoomOcclusion.FADE_ALPHA >= 0.3 and RoomOcclusion.EASE <= 6.0 and RoomOcclusion.COVER_KEEP < RoomOcclusion.COVER_MIN,
 		"M UX 6: the sofa fade is gentle (alpha %.2f), eased (%.0f/s) and does not flicker (hysteresis %.2f/%.2f)" % [RoomOcclusion.FADE_ALPHA, RoomOcclusion.EASE, RoomOcclusion.COVER_MIN, RoomOcclusion.COVER_KEEP])
 
 # ---------------------------------------------------------------- UX 7: the album grid is centred

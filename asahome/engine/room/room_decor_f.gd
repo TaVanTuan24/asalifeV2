@@ -340,7 +340,12 @@ func _layout_tet() -> void:
 		vase_cell = Vector2i(int(pc[0]), int(pc[1]))
 		vase_waiting = false
 	else:
-		vase_cell = _free_floor_cell(Vector2(-34, -66), Vector2(68, 130), skip)
+		# review round P UX P1 2: never on the desk-chair path (the cells in front of a desk / chair,
+		# where Asa sits and stands up for the finish), so the mai does not stand in front of her
+		var vskip := skip.duplicate()
+		for c in desk_front_cells():
+			vskip[c] = true
+		vase_cell = _free_floor_cell(Vector2(-34, -66), Vector2(68, 130), vskip)
 		vase_waiting = bool(tet.get("active", false)) and vase_cell.x >= 0 and vases_placed == 0
 	tet_mode = vase_cell.x >= 0 or not lantern_cells.is_empty()
 	_sync_tet()
@@ -374,6 +379,26 @@ func _sync_tet() -> void:
 		node.position = Iso.tile_top(lantern_cells[i][1])
 		node.reduced_motion = reduced_motion
 		node.queue_redraw()
+
+## Review round P UX P1 2: the cells on the camera side of every desk / chair (and the 2 beyond,
+## Asa's path to and from the seat).
+func desk_front_cells() -> Array:
+	var out: Array = []
+	for n in room.placement_nodes():
+		if not (n is FurnitureNode):
+			continue
+		var fid := str(n.furniture_id)
+		if not (fid.begins_with("chair_") or fid.begins_with("desk_")):
+			continue
+		var r := Rect2i(n.tile_rect)
+		for y in range(r.position.y - 1, r.end.y + 2):
+			for x in range(r.position.x - 1, r.end.x + 2):
+				var c := Vector2i(x, y)
+				if r.has_point(c):
+					continue
+				if x >= r.end.x or y >= r.end.y:   # the front (camera) sides
+					out.append(c)
+	return out
 
 ## Round J: the tray on a free floor cell (away from the tree and the vase) while the chain runs.
 func _layout_tray(skip: Dictionary) -> void:

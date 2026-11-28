@@ -102,6 +102,11 @@ class VaseNode extends Node2D:
 	func _ready() -> void:
 		add_to_group("asa_occluder")
 
+	## Round P: its depth: the centre of the tile it stands on (position = the tile's top corner).
+	func depth_y() -> float:
+		var half: float = (Iso.grid_to_local(Vector2(0.5, 0.5)) - Iso.grid_to_local(Vector2.ZERO)).y
+		return global_position.y + half * global_scale.y
+
 	## Review round N P2 6: the vase's screen box (RoomOcclusion fades it when it covers Asa).
 	func occluder_rect() -> Rect2:
 		if art == null or not art.ok or art.vase == null:
