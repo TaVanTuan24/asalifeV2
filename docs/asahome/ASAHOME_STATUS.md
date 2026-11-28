@@ -996,3 +996,47 @@ Kotlin counts were taken after `4404ea81` (the last Kotlin change); later commit
 - Pixel checks on the stills: **22 / 22** `R15_PIXEL` checks pass and `checks_fail` is **0** at every scale (cpd 1.65, 1.83 and native). The movie run skips the pixel proofs (`pixel_ok=0`)
 - [x] Overlaps, with no whitelist: **0 pairs** at cpd 1.65, at cpd 1.83, at native and in the movie
 - [ ] Movie frame-diff rule (`scripts/asahome-frame-diff.py`: mean abs luma diff > 5, outside ±12 frames of a logged CUT, PANEL or TRANSITION; `--trimmed` so the movie starts at READY): **fails**. 186 jumps, 99 of them outside those windows (max 56.76), from 8943 analysed frames, 57 cuts, 24 panels and 4 transitions (34 / 39 / 36 jumps at each). Remaining snaps were not eased (time box; no further code changes in wrap-up)
+
+## Round P (2026-11-28, commits 12:12 to 15:00 UTC+7): game P1-P3, UX P1-P2, tech P1-P2, wrap-up
+
+Built on `f6aedb41`, branch `feature/asahome`. Each item committed and pushed on its own; nothing merged, deployed or force-pushed; no APK built. The shared cfg `asahome_vc22.cfg` is unchanged (sha256 `06e8834e1159ebbf2ea0a386ef2104d951d13d8b24de0792cb9288d21d4c8839`).
+
+### Progress checklist
+
+- [x] ART: painted lì xì v1 envelopes (closed / open, 1x / 2x / 3x) wired into the card; the mâm ngũ quả, tea cup 3x/4x and project props were left as placeholders
+- [x] UX P1 1-4, P2: one guest-bar zone (bottom-left, ends ≥ 16 dp before the dock, wrap / flow, chip-vs-dock / HUD / edge checks); one occluder rule fades the mai and props in front of Asa to ~35 %; the lì xì card uses the name-dialog keep-off-Asa finder and stays put in the close-up (at most one move from the overview); frame-diff decodes one frame per coded frame (the old cfr decode duplicated 156 frames); `UiFade.mark` logs TRANSITION at lighting, camera, weather, guest arrive, decor relayout, Asa place and finale start; `tet_tray_close` closes the lì xì card first; one HUD rule for close-ups (`main.is_close_up`); the project card keeps a short title at 1.83; the night toast is a cream pill with a gold border
+- [x] GAME P1-P3: before `play_act`, Asa walks 1-2 tiles to a clear spot in front of the desk (≥ 70 % visible with Tết and Christmas decor — 100 % in the r16 stills); a finale jingle (`home_sfx` "finale") and `room_juice` confetti; the away line and the visit line share the same stage and sub-step, with a distinct change line per sub-step; the daily beat never repeats its text two days running; the photo beat fires and is in the days dump; a guest-memory pawprint (or feather) on the rug; each sub-step is a visible piece on the prop (~4.4 px, not 2.5 px beads); during work the work line wins over a guest line; `storyBeat` and `unlocks` are back in the days dump; in the herbs scene Asa stands beside the plant and faces it (`rect_mid` fix); the finale keepsake card keeps one position
+- [x] TECH P1 1-3, P2: `guest_sheets` never sync-loads a path whose threaded load is in flight; the hold's `finish()` skips in-progress loads; the stress harness counts exit status and ERROR lines (TRACE on); a released strip texture stays referenced for 4 polls (a canvas item may still draw it); frame-diff uses `-fps_mode passthrough` and checks `coded_frames`; one live (unfrozen) soak in r16; the r15 suite floor is 54; the `override.cfg` guard checks `$PROJECT`; old `/tmp/asahome-engine-run.*` dirs are pruned
+- [ ] Skipped / leftover:
+  - Kotlin shared still **1 / 285** (and **1 / 283** with the narrower filter): `AsaHomeRoundLTechTest.p3_5_lifeTraceFixtures_forTheEngineReplay` — the committed `life_trace_trimmed.json` is stale after the GAME P2 snapshot fields (`today.guest`, the away line's sub-step). `life_trace_normal.json` was regenerated in `046ac007`; the trimmed sibling was not. No code change in wrap-up
+  - The quiet real-renderer run logged `dup_requests=8` (all `guest:puppy<-guest:puppy`, the eight puppy strips). Tests still passed
+  - Movie frame-diff: **16** jumps sit just outside the ±12-frame window of a logged CUT / PANEL / TRANSITION (see below). No further easing in wrap-up
+  - Capture check `cpd183_work_block_line_held` failed (the project line was on the strip 0 / 150 frames during a WORK block; the status showed "Asa đang làm việc"). Pixel checks were 22 / 22 at every density
+  - Native stills recorded **1** overlap pair (`shop x badge` on `native_shop_chips`). Guest-bar / dock / edge pairs were 0 at every density and in the movie
+
+### Tests (exact commands, repo root)
+
+| Count | Result | Command |
+|---|---|---|
+| Engine headless (at `449173b7`) | 3342 / 0, orphans 0, 0 ERROR lines | `GODOT=<godot 4.7.2> ASAHOME_TEST_LOG=/tmp/x.log scripts/asahome-engine-tests.sh asahome/engine` |
+| Engine real renderer, r7-r16 (xvfb, opengl3, threaded loader), quiet machine (at `449173b7`) | 1152 / 0, orphans 0, `dup_requests=8` | `GODOT=<godot 4.7.2> scripts/asahome-engine-tests-threaded.sh asahome/engine` |
+| Stress harness, 5 runs under 12 busy loops, `ASAHOME_TEXLOADER_TRACE=1` (at `449173b7`, `/workspace/round-p-notes/stress5c`) | **5 / 5** PASS (exit 0 and 0 ERROR lines each); 1152 / 0 per run; 294 / 305 / 311 / 292 / 300 s | `GODOT=<godot 4.7.2> scripts/asahome-stress-threaded.sh asahome/engine /workspace/round-p-notes/stress5c 5 12` |
+| Bridge | failures=0 | run by `scripts/asahome-export-engine.sh` inside verify-clean (twice) |
+| Kotlin AsaHome (shared), both filters | 285 / 1 (47 classes) — see leftover | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Kotlin, `*asahome*` only | 283 / 1 (46 classes) | `./gradlew --offline -q --rerun-tasks :shared:testAndroidHostTest --tests '*asahome*'` |
+| `:asahome-godot` | 44 / 0 (11 classes) | `./gradlew --offline -q --rerun-tasks -Pasahome.godot=true :asahome-godot:testDebugUnitTest` |
+| androidApp AsaHome | 19 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests '*asahome*' --tests '*AsaHome*'` |
+| Android AsaHome-only | 63 / 0 | the two rows above |
+| TTS (separate) | 62 / 0 (6 classes) | `./gradlew --offline -q --rerun-tasks :androidApp:testDebugUnitTest --tests 'io.github.tavantuan24.asalife.tts.ami.*'` |
+
+Kotlin counts are from `/workspace/round-p-notes/kotlin_gates.out` after `95b52a1b` (no Kotlin change after that; the one failure is the trimmed life-trace fixture). Headless, real-renderer and stress counts are at `449173b7`, which is the tree packed in `26294fad`.
+
+### PCK and previews
+
+- [x] Clean deterministic PCK from `449173b7`: 16,542,700 bytes, sha256 `dcd7c07db3aa998e604e33db046091f5aed81ff76a884c2aac780ba698c9ed7a`. Two clean exports matched, each with engine 3342 / 0, real renderer 1152 / 0 and bridge 0. Command: `GODOT=<godot 4.7.2> ASAHOME_COMPARE=0 ASAHOME_KEEP_PCK=/workspace/round-m-notes/r16_clean.pck scripts/asahome-verify-clean.sh 449173b7`. Committed in `26294fad`. No `override.cfg` is in the engine tree
+- [x] r16 previews in `/workspace/asahome-int-preview/r16/` (`GODOT=<godot 4.7.2> scripts/asahome-capture-r16.sh /workspace/asahome-int-preview/r16 all`, recaptured at `26294fad` after the `046ac007` / `449173b7` fixes):
+  - 59 shots each at cpd 1.65 (`r16_*`), cpd 1.83 (`r16_cpd183_*`) and native 2400x1080 (`r16_native_*`): 177 pngs, plus 4 logs, the mp4, `r16_life.json`, `r16_days.json` (14 evening days: photo beat present, no daily-beat text two days running, storyBeat all 14 days, unlocks) and `r16_frame_diff.json` (**185 files**)
+  - They include `lixi_painted` / `lixi_open` (3 painted envelopes, closed then open), `project_done_*` (Asa **100 %** in view at evening / morning / midday / late, and at `finale_moment` / `finale_act`, at every density; cover at her tile 0.00, 0.18 at `finale_act`), `tet_tray_close` (lì xì card closed), and the guest-bar / keepsake-card shots after the compact-bar and dock-tab fixes
+- Pixel checks on the stills: **22 / 22** `R16_PIXEL` checks pass (`pixel_fail=0`) at every scale. `checks_fail` is **0** at cpd 1.65 and native, **1** at cpd 1.83 (`work_block_line_held`). The movie run skips the pixel proofs (`pixel_ok=0`)
+- [x] Guest-bar / dock / edge overlaps: **0 pairs** at cpd 1.65, at cpd 1.83 and in the movie. Native stills: **1 pair**, `shop x badge` on `native_shop_chips` (shop panel `[P: (1424, 16), S: (960, 1048)]` vs Asa's badge `[P: (1418, 303), S: (92, 115)]`). The capture's own `overlaps=` field is 0 at every scale and in the movie
+- [ ] Movie frame-diff rule (`scripts/asahome-frame-diff.py`: mean abs luma diff > 5, outside ±12 frames of a logged CUT, PANEL or TRANSITION; `--trimmed` so the movie starts at READY; passthrough decode): **fails** on the 12-frame window. 8996 frames (matches `coded_frames=8996`), 185 jumps, **16** outside those windows (max 56.76), 59 cuts, 24 panels, 436 transitions (40 / 5 / 162 jumps at each). First-frame luma 161.7 (not blank); READY is log frame 2 (`boot_settle` at 41). The old boot jumps at frames 2-7 and 39 are gone (attributed). Each of the 16 sits 13-17 frames from a logged `decor_relayout` / CUT (`xmas_overview`, `night_overview`, `guest_exit`, `more_panel_cat_bed`, play settles) — the scene finishes settling 1-5 frames after the ±12 window. None lack a nearby mark
