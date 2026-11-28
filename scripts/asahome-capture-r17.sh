@@ -56,11 +56,15 @@ if [ "$WHAT" = "movie" ] || [ "$WHAT" = "all" ]; then
   WROTE=$(grep -oE '^[0-9]+ frames at 30 FPS' "$OUT/cap_movie.log" | awk '{print $1}' | tail -1); WROTE=${WROTE:-0}
   # round O UX P3: no blank first frame: start at the first drawn room frame (READY in the log)
   READY=$(grep -m1 -E '^READY [0-9]+' "$OUT/cap_movie.log" | awk '{print $2}'); READY=${READY:-0}
+  # packets the AVI itself holds (vs what Godot counted): tells a writer / container cut from an encoder one
+  AVI_PKTS=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$AVI" 2>/dev/null || echo -1)
+  echo "MOVIE avi_packets=$AVI_PKTS"
   ffmpeg -y -loglevel error -i "$AVI" -vf "select=gte(n\\,$READY),setpts=N/30/TB" -c:v libx264 -pix_fmt yuv420p -crf 23 -an "$OUT/r17_moments_2400x1080_native.mp4"
   ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4"
   CODED=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$OUT/r17_moments_2400x1080_native.mp4")
   echo "MOVIE avi_bytes=$AVI_BYTES godot_frames=$WROTE ready=$READY mp4_frames=$CODED"
   # (the encoder may drop the last 1-3 frames Godot counted after the script quit; a 4 GB cut loses >100)
+  if [ -n "${ASAHOME_KEEP_AVI:-}" ]; then cp "$AVI" "$OUT/r17_moments.avi"; fi
   if [ "$WROTE" -le 0 ] || [ $((WROTE - READY - CODED)) -gt 4 ] || [ $((WROTE - READY - CODED)) -lt 0 ]; then
     echo "MOVIE FAIL: the mp4 holds $CODED frames, Godot wrote $WROTE (READY $READY): the log frames no longer match the video"; exit 1
   fi

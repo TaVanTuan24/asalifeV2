@@ -41,9 +41,9 @@ func _frames(n: int) -> void:
 			print("READY %d" % Engine.get_frames_drawn())
 
 ## Camera moves the capture makes are transitions (the frame-diff exempts them like cuts).
-func _zoom_on(at_fn: Callable, vs: Vector2) -> void:
+func _zoom_on(at_fn: Callable, vs: Vector2, factor := IsoCamera.CLOSE_UP_MAX, keep_asa := true) -> void:
 	print("TRANSITION %d close_up_in" % Engine.get_frames_drawn())
-	await super._zoom_on(at_fn, vs)
+	await super._zoom_on(at_fn, vs, factor, keep_asa)
 
 func _zoom_out() -> void:
 	print("TRANSITION %d close_up_out" % Engine.get_frames_drawn())
