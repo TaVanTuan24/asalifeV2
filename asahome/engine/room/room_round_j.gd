@@ -433,9 +433,20 @@ func _open_envelope(i: int) -> void:
 	row.set_meta("open", true)
 	var tw := row.create_tween()
 	tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# painted open: no Reveal overlay (the unstyled gold rect covered the subtitle). Fallback
-	# only: a slip that stays inside the button (clipped) for the code-drawn envelope.
+	# painted open: no gold rect over the sprite (it covered the subtitle). A coins label sits
+	# under the envelope, off the art, still named Reveal so the result can stamp the amount.
 	if painted_open:
+		var lab := Label.new()
+		lab.name = "Reveal"
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.add_theme_color_override("font_color", Color(0.62, 0.12, 0.1))
+		lab.add_theme_font_size_override("font_size", ScreenLayout.type(RoomHud.TYPE_CARD))
+		# below the button, not over the sprite
+		lab.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		lab.offset_top = 2.0
+		lab.offset_bottom = ScreenLayout.dp(22)
+		row.add_child(lab)
 		return
 	var slip := Control.new()
 	slip.name = "Reveal"
@@ -487,6 +498,8 @@ func _reveal_result(coins: int, story: Array) -> bool:
 	var slip = row.find_child("Reveal", false, false) if row != null else null
 	if slip != null:
 		slip.set_meta("coins", coins)
+		if slip is Label:
+			(slip as Label).text = "+%d" % coins
 		slip.queue_redraw()
 	reveal_t = REVEAL_S
 	return true

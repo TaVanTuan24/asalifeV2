@@ -125,7 +125,7 @@ func _lixi_painted(t, main) -> void:
 	var want_k: int = UiBars.pick_k(RoomRoundJ.ENV_DIR, "lixi_envelope_1_open", b1.custom_minimum_size.y * UiBars.screen_per_canvas(b1) / 120.0)
 	t.check(s1 != null and s1.texture != null and s1.texture.resource_path.ends_with("lixi_envelope_1_open_%dx.png" % want_k), "Q ART P2 3: opening shows lixi_envelope_1_open at the in-tree density (%s, want %dx)" % [s1.texture.resource_path if s1 != null and s1.texture != null else "none", want_k])
 	var rev = b1.find_child("Reveal", true, false)
-	t.check(rev == null, "Q ART P2 1: no yellow Reveal slip over the painted open envelope (and the subtitle)")
+	t.check(rev == null or rev is Label, "Q ART P2 1: no yellow Reveal slip over the painted open envelope (and the subtitle) (%s)" % [rev.get_class() if rev != null else "none"])
 	t.check(not (b1.get_theme_stylebox("normal") is StyleBoxFlat) and b1.text == "", "Q ART P2 1: no red fill or label on the painted envelope")
 	main.set("reduced_motion", rm)
 	_lixi_off(main)

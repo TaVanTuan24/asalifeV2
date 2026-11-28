@@ -154,18 +154,18 @@ func run(t) -> void:
 		t.check(chair.visual_offset_tiles() == shift and chair.position == Iso.tile_top(chair.pos) + Iso.grid_to_local(shift), "rot %d: chair shifted %.2f tiles toward the desk" % [rot, amt])
 		t.check(asa.work_visual_shift() == shift and asa.pos_g == Vector2(3.5, 3.5) and asa.position == Iso.grid_to_local(asa.pos_g + shift), "rot %d: Asa visual shift, logical seat stays (3.5,3.5)" % rot)
 		t.check(desk.position == Iso.tile_top(desk.pos), "rot %d: desk is not shifted" % rot)
-		t.check(laptop != null and not laptop.visible, "rot %d: laptop on the faced desk is hidden" % rot)
+		t.check(laptop != null and laptop.visible, "rot %d: laptop on the faced desk stays visible (the work prop)" % rot)
 		room.resort_now()
 		if face in ["E", "S"]:
 			t.check(_z_before(desk, asa) and _z_before(chair, asa), "rot %d (%s): Asa after chair and desk" % [rot, face])
 		else:
 			t.check(_z_before(desk, asa) and _z_before(asa, chair), "rot %d (%s): Asa after desk, before chair" % [rot, face])
-		# leave: chair returns, laptop reappears
+		# leave: chair returns, laptop still visible
 		asa.place_at(Vector2i(1, 5), "S")
 		t.check(chair.visual_offset_tiles() == Vector2.ZERO and chair.position == Iso.tile_top(chair.pos), "rot %d: chair returns to its original position" % rot)
-		t.check(laptop.visible and asa.work_visual_shift() == Vector2.ZERO and asa.sheet_state() == "idle", "rot %d: laptop shown again after leaving work" % rot)
+		t.check(laptop.visible and asa.work_visual_shift() == Vector2.ZERO and asa.sheet_state() == "idle", "rot %d: after leaving work the laptop is still visible" % rot)
 
-	# Fallback while in work (work keys stripped): still offsets / hides / depth, draws sit
+	# Fallback while in work (work keys stripped): still offsets / depth, draws sit; laptop stays
 	_push("scene.load", _layout(0, true, true))
 	asa.sprites = no_work
 	asa.set_outfit("OFFICE")
@@ -174,7 +174,7 @@ func run(t) -> void:
 	var desk0 = room.placement_node("p-desk")
 	var lap0 = room.placement_node("p-laptop")
 	var shift0 := Vector2(AsaFacing.vec("E")) * 0.3
-	t.check(chair.visual_offset_tiles() == shift0 and not lap0.visible and _z_before(desk0, asa) and _z_before(chair, asa), "sit-fallback work still offsets, hides the laptop, and uses E depth")
+	t.check(chair.visual_offset_tiles() == shift0 and lap0.visible and _z_before(desk0, asa) and _z_before(chair, asa), "sit-fallback work still offsets, keeps the laptop, and uses E depth")
 	t.check(chair.placement["pos"]["x"] == 3 and chair.placement["pos"]["y"] == 3, "sit-fallback work does not change the saved layout")
 
 	# Routine: WORK block + desk in front -> work; chair only -> sit; neither -> idle

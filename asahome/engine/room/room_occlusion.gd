@@ -115,16 +115,18 @@ func _drawn_in_front(n, asa, asa_rect: Rect2) -> bool:
 	if n == null or asa == null:
 		return false
 	var fr := _item_depth_rect(n)
-	if not fr.has_area() or not asa_rect.has_area():
-		return false
-	# one depth source: a piece in front, or unordered on the same x+y diagonal (compare == 0).
-	# A tall mai on that diagonal covers her even when the sorter's id tie-break put her z_index on top.
-	var c := DepthSort.compare(fr, asa_rect, _sort_key(fr, 0, "f"), _sort_key(asa_rect, 0, "a"))
-	if c >= 0:
-		return true
+	if fr.has_area() and asa_rect.has_area():
+		# one depth source: a piece in front, or unordered on the same x+y diagonal (compare == 0).
+		# A tall mai on that diagonal covers her even when the sorter's id tie-break put her z_index on top.
+		var c := DepthSort.compare(fr, asa_rect, _sort_key(fr, 0, "f"), _sort_key(asa_rect, 0, "a"))
+		if c >= 0:
+			return true
 	# live pose: an explicit sort (desk / chair) may still paint n over her
-	if n.get_parent() == asa.get_parent() and asa.get_parent() != null and asa_rect == asa.depth_rect():
-		return n.z_index > asa.z_index
+	if n.get_parent() == asa.get_parent() and asa.get_parent() != null and asa_rect == asa.depth_rect() and n.z_index > asa.z_index:
+		return true
+	# no tile footprint (a test fake, a loose occluder): screen Y, as the old decor rule
+	if (not fr.has_area()) and n is Node2D:
+		return (n as Node2D).global_position.y > (asa as Node2D).global_position.y
 	return false
 
 ## Round P: the seat Asa sits on (the desk chair) stays opaque (she is cut out of it: a 35 % chair
