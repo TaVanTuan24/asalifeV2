@@ -68,12 +68,15 @@ func occluders() -> Array:
 		var need := COVER_KEEP if _covering.has(n) else COVER_MIN
 		if cut.get_area() >= area * need:
 			out.append(n)
-	# review round N P2 6: tall decor that is not furniture (the Tết mai vase) fades too when it
-	# stands in front of Asa (its base lower on screen than her feet) and covers her
+	# review round N P2 6 / Q GAME P1: tall decor (the Tết mai) fades when it is drawn over Asa
+	# and covers her. Draw order is DepthSort / z_index (the same source as the renderer), not
+	# the vase's tile-centre screen Y (that left the mai opaque on a same-depth diagonal).
+	if main.room != null and main.room.get("_sort_dirty"):
+		main.room.resort_now()
 	for d in get_tree().get_nodes_in_group(DECOR_GROUP) if is_inside_tree() else []:
 		if not (d is Node2D) or not (d as Node2D).is_visible_in_tree() or not d.has_method("occluder_rect"):
 			continue
-		if _decor_base_y(d) <= asa.global_position.y + 0.5:
+		if not _drawn_in_front(d, asa, asa.depth_rect()):
 			continue
 		var cut2: Rect2 = (d.occluder_rect() as Rect2).intersection(body)
 		if cut2.get_area() > 0.0:   # round O: the same rule in every state (any cover cuts her out)
@@ -88,6 +91,41 @@ static func _decor_base_y(d) -> float:
 	if d.has_method("depth_y"):
 		return float(d.depth_y())
 	return (d as Node2D).global_position.y
+
+## Tile-space footprint used by DepthSort / AsaRoom.resort_now (one source for cover and draw order).
+func _item_depth_rect(n) -> Rect2:
+	if n != null and n.has_method("depth_rect"):
+		return n.depth_rect()
+	if n is FurnitureNode:
+		return Rect2((n as FurnitureNode).tile_rect)
+	if main != null and main.room != null:
+		var info: Dictionary = main.room._entity_info.get(n, {}) if "_entity_info" in main.room else {}
+		if not info.is_empty() and info.has("rect"):
+			return info["rect"]
+	return Rect2()
+
+static func _sort_key(r: Rect2, bias := 0, id := "x") -> Array:
+	var c := r.get_center()
+	return [c.x + c.y, bias, id]
+
+## True when [n] is (or would be) painted over Asa at [asa_rect] (tile space).
+## Unordered pairs (DepthSort.compare == 0, a same x+y diagonal) still count: a tall mai covers her
+## even when the sorter leaves the order to the id tie-break.
+func _drawn_in_front(n, asa, asa_rect: Rect2) -> bool:
+	if n == null or asa == null:
+		return false
+	var fr := _item_depth_rect(n)
+	if not fr.has_area() or not asa_rect.has_area():
+		return false
+	# one depth source: a piece in front, or unordered on the same x+y diagonal (compare == 0).
+	# A tall mai on that diagonal covers her even when the sorter's id tie-break put her z_index on top.
+	var c := DepthSort.compare(fr, asa_rect, _sort_key(fr, 0, "f"), _sort_key(asa_rect, 0, "a"))
+	if c >= 0:
+		return true
+	# live pose: an explicit sort (desk / chair) may still paint n over her
+	if n.get_parent() == asa.get_parent() and asa.get_parent() != null and asa_rect == asa.depth_rect():
+		return n.z_index > asa.z_index
+	return false
 
 ## Round P: the seat Asa sits on (the desk chair) stays opaque (she is cut out of it: a 35 % chair
 ## under her read as floating); everything else in front of her fades to FADE_ALPHA.
@@ -107,14 +145,17 @@ func cover_at(t: Vector2i) -> float:
 	var feet: Vector2 = asa.get_parent().to_global(Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5))) if asa.get_parent() is Node2D else Iso.grid_to_local(Vector2(t) + Vector2(0.5, 0.5))
 	var body := Rect2(feet + Vector2(-28, -108), Vector2(56, 116))
 	var cuts: Array = []
+	var asa_rect := Rect2(Vector2(t) + Vector2(0.5 - AsaCharacter.FEET_HALF, 0.5 - AsaCharacter.FEET_HALF), Vector2(AsaCharacter.FEET_HALF * 2.0, AsaCharacter.FEET_HALF * 2.0))
 	for n in main.room.placement_nodes():
 		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable():
 			continue
+		if not _drawn_in_front(n, asa, asa_rect):
+			continue
 		var fr := furniture_rect(n)
-		if fr.end.y > feet.y + 2.0 and fr.intersects(body):
+		if fr.intersects(body):
 			cuts.append(fr.intersection(body))
 	for d in get_tree().get_nodes_in_group(DECOR_GROUP) if is_inside_tree() else []:
-		if d is Node2D and (d as Node2D).is_visible_in_tree() and d.has_method("occluder_rect") and _decor_base_y(d) > feet.y + 0.5:
+		if d is Node2D and (d as Node2D).is_visible_in_tree() and d.has_method("occluder_rect") and _drawn_in_front(d, asa, asa_rect):
 			var r: Rect2 = d.occluder_rect()
 			if r.intersects(body):
 				cuts.append(r.intersection(body))
@@ -141,22 +182,89 @@ static func _union_frac(body: Rect2, cuts: Array) -> float:
 
 ## Review round P GAME P1: how much of Asa's body box is left in view: the part not under an
 ## occluder drawn at more than half alpha (a faded piece shows her; the silhouette is not counted).
+## Review round Q GAME P1: a pixel measure of the real shot: Asa's opaque sprite pixels that are
+## still in view (not covered by a piece painted in front with alpha > 0.5). Does not skip by
+## occluders() or an already-faded alpha alone — an opaque mai the sorter drew over her counts.
 func visible_fraction() -> float:
 	var ctl = main.asa_controller() if main != null and main.has_method("asa_controller") else null
 	if ctl == null or ctl.asa == null or not ctl.asa.is_visible_in_tree():
 		return 0.0
-	var body := asa_body_rect(ctl.asa)
-	var area := body.get_area()
-	if area <= 0.0:
-		return 0.0
-	var covered := 0.0
-	var cuts: Array = []
-	for n in occluders():
-		var a: float = (n as CanvasItem).modulate.a
-		var r: Rect2 = (n.occluder_rect() if n.has_method("occluder_rect") else furniture_rect(n)).intersection(body)
-		if a > 0.5 and r.has_area():
-			cuts.append(r)
-	return 1.0 - _union_frac(body, cuts)
+	var asa: AsaCharacter = ctl.asa
+	if main.room != null and main.room.get("_sort_dirty"):
+		main.room.resort_now()
+	var pts: Array = _asa_sprite_points(asa)
+	var front: Array = _nodes_in_front(asa)
+	if pts.is_empty():
+		# no sprite (headless without a sheet): the body-box sample, still using in-front pieces
+		var body := asa_body_rect(asa)
+		var cuts: Array = []
+		for n in front:
+			if (n as CanvasItem).modulate.a <= 0.5:
+				continue
+			var r: Rect2 = (n.occluder_rect() if n.has_method("occluder_rect") else furniture_rect(n)).intersection(body)
+			if r.has_area():
+				cuts.append(r)
+		return 1.0 - _union_frac(body, cuts)
+	var hit := 0
+	for p in pts:
+		var covered := false
+		for n in front:
+			if _opaque_at(n, p):
+				covered = true
+				break
+		if not covered:
+			hit += 1
+	return float(hit) / float(pts.size())
+
+## Opaque sprite pixels of Asa, in global canvas space (stepped).
+func _asa_sprite_points(asa: AsaCharacter) -> Array:
+	var c := asa.current_clip()
+	if c.is_empty() or asa.sprites == null or not c.has("texture"):
+		return []
+	var tex: Texture2D = c["texture"]
+	var img := tex.get_image() if tex != null else null
+	if img == null:
+		return []
+	var s: float = asa.sprites.display_scale
+	var reg := AsaSpriteSet.frame_region(c, asa.frame_index())
+	var off := asa.sit_offset() if str(c.get("state", "")) in ["sit", "work"] else (asa.sleep_offset() if str(c.get("state", "")) == "sleep" else Vector2.ZERO)
+	var origin: Vector2 = asa.global_position + off - (c["anchor"] as Vector2) * s
+	var step := 3
+	var out: Array = []
+	var x0 := int(reg.position.x)
+	var y0 := int(reg.position.y)
+	var x1 := int(reg.end.x)
+	var y1 := int(reg.end.y)
+	var y := y0
+	while y < y1:
+		var x := x0
+		while x < x1:
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and img.get_pixel(x, y).a > 0.5:
+				out.append(origin + Vector2(x - x0, y - y0) * s)
+			x += step
+		y += step
+	return out
+
+func _nodes_in_front(asa: AsaCharacter) -> Array:
+	var out: Array = []
+	var ar := asa.depth_rect()
+	if main != null and main.room != null:
+		for n in main.room.placement_nodes():
+			if n is FurnitureNode and n.layer == "FLOOR" and not n.is_walkable() and _drawn_in_front(n, asa, ar):
+				out.append(n)
+	if is_inside_tree():
+		for d in get_tree().get_nodes_in_group(DECOR_GROUP):
+			if d is Node2D and (d as Node2D).is_visible_in_tree() and d.has_method("occluder_rect") and _drawn_in_front(d, asa, ar):
+				out.append(d)
+	return out
+
+func _opaque_at(n, p: Vector2) -> bool:
+	if n == null or not is_instance_valid(n) or not (n is CanvasItem):
+		return false
+	if (n as CanvasItem).modulate.a <= 0.5:
+		return false
+	var r: Rect2 = n.occluder_rect() if n.has_method("occluder_rect") else furniture_rect(n)
+	return r.has_point(p)
 
 func _process(delta: float) -> void:
 	if main == null or main.room == null:

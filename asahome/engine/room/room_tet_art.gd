@@ -97,15 +97,23 @@ class LanternNode extends Node2D:
 class VaseNode extends Node2D:
 	var art: RoomTetArt
 	var waiting := false     # review round J: stands by (soft, with a glow) until the player places it
+	var cell := Vector2i(-1, -1)  # committed tile (depth / sort); position may still be easing
 	var _t := 0.0
 
 	func _ready() -> void:
 		add_to_group("asa_occluder")
 
-	## Round P: its depth: the centre of the tile it stands on (position = the tile's top corner).
+	## Round P: screen Y of the tile centre (position = the tile's top corner).
 	func depth_y() -> float:
 		var half: float = (Iso.grid_to_local(Vector2(0.5, 0.5)) - Iso.grid_to_local(Vector2.ZERO)).y
 		return global_position.y + half * global_scale.y
+
+	## Review round Q GAME P1: the same tile-space rect AsaRoom.add_entity / DepthSort use (1×1 on
+	## the vase's cell). Occlusion and draw order share this, not the screen-Y of the tile centre
+	## (a mai on a diagonal of the same x+y as Asa is drawn over her but had equal screen Y).
+	func depth_rect() -> Rect2:
+		var t: Vector2i = cell if cell.x >= 0 else Iso.local_to_tile(position)
+		return Rect2(Vector2(t), Vector2(1, 1))
 
 	## Review round N P2 6: the vase's screen box (RoomOcclusion fades it when it covers Asa).
 	func occluder_rect() -> Rect2:
