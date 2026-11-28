@@ -43,6 +43,8 @@ func _r14() -> void:
 	var g = main.room_guests
 	var hl = _hl if _hl != null else main.home_life
 	await _clean(ctl, hud)
+	if xonly != "":
+		return
 	await _work_block(main, ctl, hud, rj, hl)
 	await _bird_round2(main, ctl, hud, rf, g)
 	await _finish_and_after(main, ctl, hud, rj, hl)

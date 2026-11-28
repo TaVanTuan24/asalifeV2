@@ -40,6 +40,10 @@ const TRAY_ZOOM := 4.2   # review round R UX P2: the tray close-up (the tray is 
 const LIXI_CLOSE_ZOOM := 1.4   # the lì xì card's close-up: a modest zoom (the card is half the view wide, so it cannot sit beside a 25 % tray AND Asa)
 var trace := false   # review round R: --trace logs "CHG <frame> <what>" for every scene attribute that changes
 var _tr_last := {}
+## review round S: --only=extra --x=finale_act,open_1905_side runs just those steps of the r14..r16 chain (light reruns)
+var xonly := ""
+func _xw(step: String) -> bool:
+	return xonly == "" or ("," + xonly + ",").contains("," + step + ",")
 func _want(seg: String) -> bool:
 	return only == "" or ("," + only + ",").contains("," + seg + ",")
 var nostretch := false
@@ -641,6 +645,8 @@ func _run() -> void:
 			movie = true
 		elif a.begins_with("--only="):
 			only = a.substr(7)
+		elif a.begins_with("--x="):
+			xonly = a.substr(4)
 		elif a == "--trace":
 			trace = true
 		elif a == "--nostretch":
@@ -1057,7 +1063,7 @@ func _run() -> void:
 	await _frames(6)
 	# one r12_life.json for every run (1.65, 1.83, native): shot file names carry the tag, so the
 	# runs merge; each shot also records the cpd / tag / view it was taken at
-	if extra.is_valid() and only == "":
+	if extra.is_valid() and (only == "" or _want("extra")):
 		await extra.call()
 	var lp := out.path_join("%s_life.json" % prefix)
 	var prev = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null

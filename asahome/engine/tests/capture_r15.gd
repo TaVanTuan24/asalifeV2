@@ -186,16 +186,26 @@ func _r15() -> void:
 	var g = main.room_guests
 	var hl = _hl if _hl != null else main.home_life
 	await _clean(ctl, hud)
-	await _finale_act(main, ctl, hud, rj, hl)
-	await _open_1905_side(main, ctl, hud, rj, hl)
-	await _visit_beat(main, ctl, hud, rj, hl)
-	await _guest_behind_sofa(main, ctl, hud, g)
-	await _asa_visibility(main, ctl, hud, rj, rf, g)
-	await _watch_pill(main, ctl, hud, rf, g)
-	await _name_dialog_project(main, ctl, hud, rf, rj, g)
-	await _guest_exit(main, ctl, hud, g)
-	await _album_rows(main, ctl, hud)
-	await _sticker_on_display(main, ctl, hud, hl)
+	if _xw("finale_act"):
+		await _finale_act(main, ctl, hud, rj, hl)
+	if _xw("open_1905_side"):
+		await _open_1905_side(main, ctl, hud, rj, hl)
+	if _xw("visit_beat"):
+		await _visit_beat(main, ctl, hud, rj, hl)
+	if _xw("guest_behind_sofa"):
+		await _guest_behind_sofa(main, ctl, hud, g)
+	if _xw("asa_visibility"):
+		await _asa_visibility(main, ctl, hud, rj, rf, g)
+	if _xw("watch_pill"):
+		await _watch_pill(main, ctl, hud, rf, g)
+	if _xw("name_dialog_project"):
+		await _name_dialog_project(main, ctl, hud, rf, rj, g)
+	if _xw("guest_exit"):
+		await _guest_exit(main, ctl, hud, g)
+	if _xw("album_rows"):
+		await _album_rows(main, ctl, hud)
+	if _xw("sticker_on_display"):
+		await _sticker_on_display(main, ctl, hud, hl)
 	print("R15_SUMMARY pairs=%d pixel_ok=%d pixel_fail=%d checks_fail=%d cuts=%d" % [pairs_total, pixel_ok, pixel_fail, checks_fail, cuts.size()])
 
 func _asa_box(main) -> Rect2:
@@ -216,7 +226,25 @@ func _side_settle(ctl, rj, side: Dictionary) -> void:
 			break
 	await _frames(20)
 	if water:
-		_chk("herb_pot", rj.side_pot != null and is_instance_valid(rj.side_pot) and rj.side_pot.is_wanted() and rj.side_pot.modulate.a > 0.9, "the herb pot beside the plant while she sows: %s" % [str(rj.side_pot != null and is_instance_valid(rj.side_pot) and rj.side_pot.is_wanted())])
+		var pot_ok: bool = rj.side_pot != null and is_instance_valid(rj.side_pot) and rj.side_pot.is_wanted()
+		# review round S GAME P1: the EFFECTIVE alpha (the pot is the plant's child, so a faded plant fades it): >= 0.8
+		var eff := _eff_alpha(rj.side_pot) if pot_ok else 0.0
+		_chk("herb_pot", pot_ok and eff >= 0.8, "the herb pot beside the plant while she sows: shown %s, effective alpha %.2f (>= 0.8; plant node %.2f)" % [str(pot_ok), eff, (rj.side_pot.get_parent() as CanvasItem).modulate.a if pot_ok else -1.0])
+		var pids: Array = rj.side_prop_pids()
+		var faded: Array = []
+		for pid in pids:
+			var nd = rj.main.room.placement_node(str(pid)) if rj.main != null and rj.main.room != null else null
+			if nd != null and _eff_alpha(nd) < 0.8:
+				faded.append("%s %.2f" % [str(pid), _eff_alpha(nd)])
+		_chk("side_prop_unfaded", faded.is_empty(), "the active side project's prop is not faded (%s of %s)" % [str(faded), str(pids)])
+
+func _eff_alpha(n) -> float:
+	var a := 1.0
+	var c = n
+	while c != null and c is CanvasItem:
+		a *= (c as CanvasItem).modulate.a * (c as CanvasItem).self_modulate.a
+		c = c.get_parent()
+	return a
 
 func _finale_act(main, ctl, hud, rj, hl) -> void:
 	var pl := _players()

@@ -13,10 +13,11 @@ extends Node
 ## the cut-out alone still read as "Asa behind the mai" in six shots.
 const FADE_ALPHA := 0.35
 const SILHOUETTE := Color(1.0, 1.0, 1.0, 0.94)
-const COVER_MIN := 0.08       # fraction of Asa's body box a piece must cover to cut her out (round O: one low rule)
+const COVER_MIN := 0.12       # fraction of Asa's body box a piece must cover to cut her out (round O: one low rule; round S: 0.08 -> 0.12)
 const CHECK_S := 0.1
 const EASE := 6.0             # review round M UX 6: eased over ~0.4 s (was a quick snap)
-const COVER_KEEP := 0.05      # ...and a piece already covering stays so until clearly uncovered (no flicker)
+const COVER_KEEP := 0.08      # ...and a piece already covering stays so until clearly uncovered (no flicker)
+const FEET_BAND := 22.0       # review round S GAME P1: the soles do not count (a coffee table's back corner under her feet is not covering her)
 
 var main
 var _t := 0.0
@@ -55,6 +56,7 @@ func occluders() -> Array:
 	var body := asa_body_rect(asa)
 	var area := body.get_area()
 	var own := asa.interaction_placement()
+	var side_prop_pids: Array = main.room_round_j.side_prop_pids() if main.get("room_round_j") != null and main.room_round_j.has_method("side_prop_pids") else []
 	for n in main.room.placement_nodes():
 		if not (n is FurnitureNode) or n.layer != "FLOOR" or n.is_walkable():
 			continue
@@ -64,7 +66,12 @@ func occluders() -> Array:
 			continue
 		if n.z_index <= asa.z_index or n.get_parent() != asa.get_parent():
 			continue
-		var cut := furniture_rect(n).intersection(body)
+		# review round S GAME P1: the active side project's prop (the plant she waters / the pot beside it) is never faded
+		if side_prop_pids.has(str(n.placement_id)):
+			continue
+		# only the part of her above the soles counts: the sofa / table touching her feet never fades
+		var upper := Rect2(body.position, Vector2(body.size.x, maxf(1.0, body.size.y - FEET_BAND)))
+		var cut := furniture_rect(n).intersection(upper)
 		var need := COVER_KEEP if _covering.has(n) else COVER_MIN
 		# review round R GAME P2 6: only REAL overlap counts. The sprite's bounding box has empty corners
 		# (a coffee table's transparent top corners faded it with Asa a tile away); the cut is the

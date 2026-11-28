@@ -850,6 +850,20 @@ func prop_wanted() -> bool:
 ## of the prop in between is left alone).
 var _prop_want_last := -1
 ## review round R GAME P2 7: the herbs side project's pot (SidePot) beside the plant while she sows.
+## review round S GAME P1: the placements of the ACTIVE side project's props (the spot she uses, and the plant the
+## herb pot stands by): the occlusion rule never fades them (the pot is the plant's child: it would fade with it).
+func side_prop_pids() -> Array:
+	var out: Array = []
+	if not _side_now:
+		return out
+	if side_spot != "":
+		out.append(side_spot)
+	if _side_id == "herbs" and main.room_round_f != null:
+		var pid: String = main.room_round_f._placement_for("plant")
+		if pid != "":
+			out.append(pid)
+	return out
+
 var side_pot: SidePot = null
 var side_pot_shown := 0   # tests: times it was shown
 func _sync_side_pot() -> void:

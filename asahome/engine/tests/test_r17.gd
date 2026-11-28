@@ -16,6 +16,7 @@ func run(t) -> void:
 	await _opaque_cover(t, main)
 	await _herb_pot(t, main)
 	await _round_r_fixes(t, main)
+	await _side_prop_never_fades(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -189,3 +190,29 @@ func _round_r_fixes(t, main) -> void:
 	t.check(cam.target_zoom <= cam.max_zoom() + 0.001, "R: an ordinary close-up (cap 1.4) stays within the pinch limit (%.2f)" % cam.target_zoom)
 	cam.close_up_out()
 	cam._snap()
+
+# ---------------------------------------------------------------- round S GAME P1: the side project's prop never fades; soles do not count
+func _side_prop_never_fades(t, main) -> void:
+	var rj = main.room_round_j
+	t.check(RoomOcclusion.COVER_MIN >= 0.12 and RoomOcclusion.COVER_KEEP < RoomOcclusion.COVER_MIN and RoomOcclusion.FEET_BAND >= 16.0, "S GAME P1: a piece must cover >= 12%% of her body above the soles to fade (min %.2f, keep %.2f, soles %.0f px)" % [RoomOcclusion.COVER_MIN, RoomOcclusion.COVER_KEEP, RoomOcclusion.FEET_BAND])
+	var keep_now = rj._side_now
+	var keep_id = rj._side_id
+	var keep_spot = rj.side_spot
+	rj._side_now = false
+	t.check(rj.side_prop_pids().is_empty(), "S GAME P1: no side project, no protected prop")
+	rj._side_now = true
+	rj._side_id = "herbs"
+	rj.side_spot = "p-plant-s"
+	var pids: Array = rj.side_prop_pids()
+	var plant_pid: String = main.room_round_f._placement_for("plant")
+	t.check(pids.has("p-plant-s") and (plant_pid == "" or pids.has(plant_pid)), "S GAME P1: the side spot and the herb plant are protected (%s)" % [str(pids)])
+	# a protected placement is never an occluder, wherever Asa stands
+	var occ = main.room_occlusion
+	var any_protected := false
+	for n in occ.occluders():
+		if n is FurnitureNode and pids.has(str(n.placement_id)):
+			any_protected = true
+	t.check(not any_protected, "S GAME P1: occluders() never lists the active side project's prop")
+	rj._side_now = keep_now
+	rj._side_id = keep_id
+	rj.side_spot = keep_spot

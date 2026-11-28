@@ -99,7 +99,10 @@ func _r16() -> void:
 	var rj: RoomRoundJ = main.room_round_j
 	var hl = _hl if _hl != null else main.home_life
 	await _clean(ctl, hud)
-	await _lixi_painted(main, ctl, hud, rj, hl)
+	if _xw("lixi_painted"):
+		await _lixi_painted(main, ctl, hud, rj, hl)
+	if xonly != "":
+		return
 	# one position while the card is up in the close-up; it moves at most once overall (the overview
 	# -> close-up camera change: the tray, its subject, moves, so the first spot is no longer clear)
 	var close_spots := {}
