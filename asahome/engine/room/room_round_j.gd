@@ -406,7 +406,7 @@ func _lixi_pick(sz: Vector2, vs: Vector2, want: Vector2, forget := false) -> Vec
 	var prefer: Vector2 = Vector2.INF
 	if not forget and _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs):
 		prefer = _lixi_last[1]
-	var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer)
+	var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer, true)
 	_lixi_last = [vs, at]
 	return at
 

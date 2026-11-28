@@ -228,7 +228,7 @@ func place_name_prompt() -> void:
 ## clear [prefer] first: the card keeps its spot across shots), then scans the whole view on a 6 dp
 ## grid (blocks shrunk by 4 dp) for the clear spot nearest cands[0]. Returns the top-left.
 var clear_spot_scans := 0   # tests
-func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.INF) -> Vector2:
+func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.INF, static_only := false) -> Vector2:
 	var vs := _view()
 	var m := ScreenLayout.dp(12)
 	var ctl = _ctl()
@@ -238,20 +238,22 @@ func clear_spot(sz: Vector2, cands: Array, extra: Array = [], prefer := Vector2.
 	var block: Array = extra.duplicate()
 	var soft: Array = []
 	var fr: Array = main.focus_rects() if main != null and main.has_method("focus_rects") else []
-	if not fr.is_empty():
+	# review round R tech 3: static_only = a spot that is a pure function of the view, the HUD and the
+	# scene's subject (the lì xì card's ONE anchor for the whole Tết session): no Asa, no guest.
+	if not fr.is_empty() and not static_only:
 		block.append((fr[0] as Rect2).grow(ScreenLayout.dp(6)))
 	if main != null and main.room_hud != null:
 		block.append_array(main.room_hud.occupied_rects(false))
 	var gq = main.room_guests if main != null else null
-	if gq != null and str(gq.kind) != "" and gq.has_method("screen_rect"):
+	if gq != null and not static_only and str(gq.kind) != "" and gq.has_method("screen_rect"):
 		var gr: Rect2 = gq.screen_rect()
 		if gr.has_area():
 			block.append(gr.grow(ScreenLayout.dp(6)))
-	if ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
+	if not static_only and ctl != null and ctl.get("emote") != null and ctl.emote.has_method("badge_rect"):
 		var bdg: Rect2 = ctl.emote.badge_rect()
 		if bdg.has_area():
 			soft.append(bdg.grow(ScreenLayout.dp(4)))
-	if ctl != null and ctl.speech != null and ctl.speech.is_showing():
+	if not static_only and ctl != null and ctl.speech != null and ctl.speech.is_showing():
 		soft.append(ctl.speech.bubble_rect())
 	var fit := func(c: Vector2) -> Vector2:
 		return Vector2(clampf(c.x, m, maxf(m, vs.x - sz.x - m)), clampf(c.y, m, maxf(m, vs.y - sz.y - m))).floor()

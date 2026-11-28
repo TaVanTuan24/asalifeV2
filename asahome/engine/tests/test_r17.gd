@@ -49,7 +49,28 @@ func _keep_asa(t, main) -> void:
 
 # ---------------------------------------------------------------- UX P2: the lì xì card's one spot
 func _lixi_spot(t, main) -> void:
-	pass
+	# tech 3: the card's spot is one fixed anchor: where Asa stands (or who visits) never moves it
+	var rj = main.room_round_j
+	var ctl = main.asa_controller()
+	main.room_hud.tip_panel.visible = false
+	r10._life_with(main, {"event": {"decor": "tet"}, "tet": r10._tet_block(0, {"lixiOpen": true, "fruits": 3, "fruitIds": ["buoi", "chuoi", "quyt"]})})
+	main.room_decor_f.relayout()
+	await t.process_frame
+	main.overlay.release("lixi")
+	rj._lixi_last = []
+	var spots: Array = []
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var sz := Vector2(vs.x * 0.3, vs.y * 0.25)
+	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5)]:
+		ctl.asa.stop()
+		ctl.asa.tile = tile
+		ctl.asa.position = ctl.asa.get_parent().to_local(Iso.grid_to_local(Vector2(tile) + Vector2(0.5, 0.5))) if ctl.asa.get_parent() != null else ctl.asa.position
+		await t.process_frame
+		spots.append(rj._lixi_pick(sz, vs, ((vs - sz) * 0.5).floor()))
+	t.check(spots[0] == spots[1] and spots[1] == spots[2], "R tech 3: one anchor wherever Asa stands (%s)" % [str(spots)])
+	rj._lixi_last = []
+	r10._life_with(main, {"event": {"decor": ""}})
+	main.room_decor_f.relayout()
 
 # ---------------------------------------------------------------- UX P2: no orphan word on the toast
 func _toast_wrap(t, main) -> void:
