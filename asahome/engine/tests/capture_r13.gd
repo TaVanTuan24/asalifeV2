@@ -36,7 +36,8 @@ var tag := ""
 var movie := false
 ## review round R: --only=xmas,rain,... runs just those segments (early, xmas, rain, night, toast, story, more); "" = all
 var only := ""
-const TRAY_ZOOM := 3.2   # review round R UX P2: the tray close-up (the tray is ~9 % of the width at the overview)
+const TRAY_ZOOM := 4.2   # review round R UX P2: the tray close-up (the tray is ~6 % of the width at the overview; 3.2x gave 20 %, the gate is 25 %)
+const LIXI_CLOSE_ZOOM := 1.4   # the lì xì card's close-up: a modest zoom (the card is half the view wide, so it cannot sit beside a 25 % tray AND Asa)
 var trace := false   # review round R: --trace logs "CHG <frame> <what>" for every scene attribute that changes
 var _tr_last := {}
 func _want(seg: String) -> bool:
@@ -726,7 +727,10 @@ func _run() -> void:
 			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs, TRAY_ZOOM, false)  # Q UX P2: frame the tray; round R: a real close-up (>= 25 % of the width)
 			await _clean(ctl, hud)
 			await _s("tet_tray_close")
-			# r13 UX 11: the lì xì card in the tray close-up keeps off Asa (and the tray)
+			await _zoom_out()
+			# r13 UX 11: the lì xì card in a close-up keeps off Asa (and the tray)
+			await _zoom_on(func(): return df.tray_node.screen_rect().get_center(), vs, LIXI_CLOSE_ZOOM, false)
+			await _clean(ctl, hud)
 			main.overlay.release("lixi")
 			if rj.show_lixi():
 				await _frames(30)

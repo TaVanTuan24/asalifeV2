@@ -15,6 +15,7 @@ func run(t) -> void:
 	await _toast_wrap(t, main)
 	await _opaque_cover(t, main)
 	await _herb_pot(t, main)
+	await _round_r_fixes(t, main)
 
 # ---------------------------------------------------------------- UX P1-b: the close-up keeps her whole
 func _keep_asa(t, main) -> void:
@@ -62,13 +63,30 @@ func _lixi_spot(t, main) -> void:
 	var spots: Array = []
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var sz := Vector2(vs.x * 0.3, vs.y * 0.25)
-	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5)]:
+	var want := ((vs - sz) * 0.5).floor()
+	var place := func(tile: Vector2i) -> void:
 		ctl.asa.stop()
 		ctl.asa.tile = tile
 		ctl.asa.position = ctl.asa.get_parent().to_local(Iso.grid_to_local(Vector2(tile) + Vector2(0.5, 0.5))) if ctl.asa.get_parent() != null else ctl.asa.position
 		await t.process_frame
-		spots.append(rj._lixi_pick(sz, vs, ((vs - sz) * 0.5).floor()))
-	t.check(spots[0] == spots[1] and spots[1] == spots[2], "R tech 3: one anchor wherever Asa stands (%s)" % [str(spots)])
+	await place.call(Vector2i(5, 0))
+	var ref: Vector2 = rj._lixi_pick(sz, vs, want)   # the anchor with Asa out of the way
+	rj._lixi_last = []
+	var clear_all := true
+	var same_when_clear := true
+	for tile in [Vector2i(2, 2), Vector2i(4, 4), Vector2i(1, 5)]:
+		await place.call(tile)
+		var fr: Array = main.focus_rects()
+		var sp: Vector2 = rj._lixi_pick(sz, vs, want)
+		spots.append(sp)
+		var asa_r: Rect2 = (fr[0] as Rect2).grow(ScreenLayout.dp(6)) if not fr.is_empty() else Rect2()
+		if asa_r.has_area() and Rect2(sp, sz).intersects(asa_r):
+			clear_all = false
+		if not (asa_r.has_area() and Rect2(ref, sz).intersects(asa_r)) and sp != ref:
+			same_when_clear = false
+		rj._lixi_last = []
+	t.check(same_when_clear, "R tech 3: the anchor is the same wherever Asa stands while it is clear of her (ref %s, spots %s)" % [str(ref), str(spots)])
+	t.check(clear_all, "R: the card never sits on Asa (it takes the first clear spot when she stands under the anchor) (%s)" % [str(spots)])
 	rj._lixi_last = []
 	r10._life_with(main, {"event": {"decor": ""}})
 	main.room_decor_f.relayout()
@@ -143,3 +161,33 @@ func _herb_pot(t, main) -> void:
 	rj._sync_side_pot()
 	t.check(pot == null or not pot.is_wanted(), "R GAME P2 7: ...and puts it away when the side project ends")
 	ctl.asa.stop()
+
+# ---------------------------------------------------------------- r18 review fixes: the docked card is HUD for the bubble; the tray close-up goes past the pinch limit
+func _round_r_fixes(t, main) -> void:
+	var rj = main.room_round_j
+	rj.project = {"name": "Viết bài hát", "nameEn": "Write a song", "stage": 2, "stages": 5, "stageName": "Giai điệu", "id": "song"}
+	rj.show_project_chip(4.0)
+	await t.process_frame
+	rj.show_project_chip(4.0)
+	if rj.chip_docked and rj.project_chip.visible:
+		var cr: Rect2 = rj.project_chip.get_global_rect()
+		var hit := false
+		for r in main.speech_avoid():
+			if (r as Rect2).intersects(cr):
+				hit = true
+		t.check(hit, "R: Asa's bubble keeps off the project card docked in the HUD (speech_avoid lists it)")
+	else:
+		t.check(true, "R: (the project card is not docked in this layout: nothing to keep off)")
+	rj._chip_t = 0.0
+	rj.project_chip.visible = false
+	var cam = main.camera
+	var base: float = cam.target_zoom
+	cam.close_ups_open = 0
+	cam.close_up_in(4.2, Vector2(-1, -1), false, 4.2)
+	t.check(cam.target_zoom > cam.max_zoom() + 0.01 and absf(cam.target_zoom - base * 4.2) < 0.01, "R UX P2: a still-life close-up (cap 4.2) goes past the pinch limit (%.2f vs max %.2f)" % [cam.target_zoom, cam.max_zoom()])
+	cam.close_up_out()
+	var c2 := base
+	cam.close_up_in(3.0)
+	t.check(cam.target_zoom <= cam.max_zoom() + 0.001, "R: an ordinary close-up (cap 1.4) stays within the pinch limit (%.2f)" % cam.target_zoom)
+	cam.close_up_out()
+	cam._snap()

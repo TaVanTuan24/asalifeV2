@@ -249,7 +249,13 @@ func _finale_act(main, ctl, hud, rj, hl) -> void:
 		var box := _asa_box(main)
 		var kind: String = a.act_kind
 		# pose: the act frame vs her plain standing frame, same facing (the act must change her pixels)
+		# review round R: the act loop is a ping-pong of frames, so the diff depended on the phase the paused frame
+		# fell on (2370 at one density, 3608 at another); capture_still holds its first in-pose frame
+		AsaCharacter.capture_still = true
+		a._frame_key = ""
+		await _frames(3)
 		var ab: Array = await _ab(func(): a.act_kind = ""; a.clear_oneshot(), func(): a.play_act(kind, "S"), [a], [a])
+		AsaCharacter.capture_still = false
 		var d: Array = _diff_net(ab[0], ab[1], _px(box, ab[0]))
 		var area: float = float(_px(box, ab[0]).get_area())
 		_pix("finale_pose", d[0] >= area * 0.06, "act '%s' vs plain idle: %d px changed of her %.0f px box (need 6%%), noise %d" % [kind, d[0], area, d[2]])

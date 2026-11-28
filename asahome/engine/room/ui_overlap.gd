@@ -70,6 +70,11 @@ static func collect(main) -> Array:
 		add.call("saving_sign", main.room_r2.saving_sign_rect())
 	var fr: Array = main.focus_rects()
 	for i in fr.size():
+		# review round R: in a close-up (the camera is on something else: the Tết tray at 5x) Asa's prop is
+		# background art the zoom blew up to half the view; the dock over it is the HUD over the world, as always.
+		# Asa herself and the guest are still checked.
+		if i > 0 and main.has_method("is_close_up") and main.is_close_up():
+			continue
 		add.call("asa" if i == 0 else "prop", fr[i])
 	if main.room_guests != null and main.room_guests.has_method("body_rect"):
 		add.call("guest", main.room_guests.body_rect())   # round K: the visible body, not the padded strip

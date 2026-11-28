@@ -67,7 +67,7 @@ func close_up_in(factor: float, at := Vector2(-1, -1), keep_asa := false, cap :=
 		close_up_base = target_zoom
 	close_ups_open += 1
 	var z := close_up_base * minf(factor, cap)
-	set_zoom_target(z, at)
+	set_zoom_target(z, at, z if cap > CLOSE_UP_MAX else -1.0)   # round R: the tray close-up (cap > 1.4) goes to the asked zoom, past MAX_ZOOM_FACTOR
 	if keep_asa:
 		keep_follow_in_view()
 	_close_ease()
@@ -245,9 +245,9 @@ func clamp_pos(p: Vector2, z: float) -> Vector2:
 	out.y = home.y if lo.y > hi.y else clampf(p.y, lo.y, hi.y)
 	return out
 
-func set_zoom_target(z: float, focus_viewport := Vector2(-1, -1)) -> void:
+func set_zoom_target(z: float, focus_viewport := Vector2(-1, -1), limit := -1.0) -> void:
 	auto_fit = false
-	var nz := clampf(z, min_zoom(), max_zoom())
+	var nz := clampf(z, min_zoom(), maxf(max_zoom(), limit))   # [limit]: a still-life close-up may go past the pinch limit
 	if focus_viewport.x >= 0.0:
 		var world := target_pos + (focus_viewport - view_size() * 0.5) / target_zoom
 		target_pos = world - (focus_viewport - view_size() * 0.5) / nz

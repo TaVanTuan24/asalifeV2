@@ -68,6 +68,13 @@ func _s(name: String) -> void:
 			var vs2: Vector2 = _main.get_viewport().get_visible_rect().size
 			var mid: Vector2 = tr.get_center()
 			_chk("tray_close_framed", tr.has_area() and tr.size.x >= vs2.x * 0.25 and mid.x > vs2.x * 0.25 and mid.x < vs2.x * 0.75 and mid.y > vs2.y * 0.2 and mid.y < vs2.y * 0.85, "tray close-up frames the tray (>= 25 %% of the width) at %s in %s" % [tr, vs2])
+	if name in ["xmas_close", "xmas_hang_pop"]:   # (the tray close-up at the 25 % gate is taller than the view with Asa whole: she stays partly in view, uncovered)
+		# review round R UX P1-b: a close-up on the tray / tree keeps Asa's whole body in the view
+		var frs: Array = _main.focus_rects()
+		var vsw: Vector2 = _main.get_viewport().get_visible_rect().size
+		if not frs.is_empty():
+			var ar: Rect2 = frs[0]
+			_chk("asa_whole_" + name, Rect2(Vector2.ZERO, vsw).grow(ar.size.y * 0.04).encloses(ar), "Asa %s inside the view %s" % [ar, vsw])
 	if rj != null and rj.lixi_up() and name.begins_with("tet_"):
 		lixi_spots[name] = rj.lixi_card.position
 	await super._s(name)

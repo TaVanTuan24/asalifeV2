@@ -1723,6 +1723,10 @@ func speech_avoid() -> Array:
 	if room_hud == null:
 		return []
 	var out: Array = room_hud.occupied_rects(false) + modal_rects() + pin_rects()
+	# review round R: the project card docked in the HUD strip is HUD too (the away line's bubble sat 15 px under it)
+	var pj = room_round_j
+	if pj != null and pj.get("project_chip") != null and is_instance_valid(pj.project_chip) and pj.project_chip.visible and bool(pj.get("chip_docked")):
+		out.append((pj.project_chip as Control).get_global_rect().grow(ScreenLayout.dp(4)))
 	if room_guests != null and room_guests.has_method("screen_rect"):
 		var g: Rect2 = room_guests.screen_rect()
 		if g.has_area():

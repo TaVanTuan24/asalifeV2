@@ -409,6 +409,12 @@ func _lixi_pick(sz: Vector2, vs: Vector2, want: Vector2, forget := false) -> Vec
 	if not forget and _lixi_last.size() == 2 and (_lixi_last[0] as Vector2).is_equal_approx(vs):
 		prefer = _lixi_last[1]
 	var at: Vector2 = main.room_round_f.clear_spot(sz, cands, subj, prefer, true)
+	# review round R: the anchor is static (view, HUD, subject), but it must never sit on Asa herself: when she
+	# stands under it at the moment the card opens, take the first spot that clears her (one deliberate move; the
+	# new spot is then the remembered one, so the rest of the session keeps it)
+	var fr: Array = main.focus_rects() if main.has_method("focus_rects") else []
+	if not fr.is_empty() and (fr[0] as Rect2).has_area() and Rect2(at, sz).intersects((fr[0] as Rect2).grow(ScreenLayout.dp(6))):
+		at = main.room_round_f.clear_spot(sz, cands, subj, Vector2.INF, false)
 	_lixi_last = [vs, at]
 	return at
 
