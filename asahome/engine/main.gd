@@ -1132,6 +1132,9 @@ func badge_avoid() -> Array:
 		out.append(room_hud.tip_panel.get_global_rect())
 	if care_menu != null and care_menu.is_open():
 		out.append(care_menu.panel.get_global_rect())
+	# review round P leftover: the shop / inventory panel too (native shop_chips: shop x badge)
+	if room_shop != null and room_shop.is_open() and room_shop.panel != null and room_shop.panel.is_visible_in_tree():
+		out.append(room_shop.panel.get_global_rect())
 	# review round N UX: the guest's body, the play card and the project / keepsake cards too
 	out.append_array(card_rects())
 	if room_guests != null and room_guests.has_method("body_rect"):
