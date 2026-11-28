@@ -473,11 +473,16 @@ func _beat_dot(p: Vector2, z: float, at: float) -> void:
 
 ## Round I UX 4: a full target ring with a soft glow that swells as the moment comes.
 var ring_glow := 0.0   # tests
-func _target(p: Vector2, z: float) -> void:
-	var d := absf(t - land_s)
+## Review round O tech P1: the glow is a pure function of the play's own clock [at] (its ticks),
+## never of wall-clock time, so a test drives it with explicit ticks.
+func glow_at(at: float) -> float:
+	var d := absf(at - land_s)
 	if land2_s > 0.0:
-		d = minf(d, absf(t - land2_s))
-	var near := clampf(1.0 - d / 0.6, 0.0, 1.0)
+		d = minf(d, absf(at - land2_s))
+	return clampf(1.0 - d / 0.6, 0.0, 1.0)
+
+func _target(p: Vector2, z: float) -> void:
+	var near := glow_at(t)
 	ring_glow = near
 	for i in 3:   # glow
 		gauge.draw_circle(p, (18.0 + i * 5.0 + near * 4.0) * z, Color(1.0, 0.55, 0.72, (0.10 + near * 0.12) / (i + 1)))

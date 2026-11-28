@@ -21,6 +21,7 @@ func run(t) -> void:
 	await _one_bird(t, main)
 	await _cards_fade(t, main)
 	await _nine_used_stamp(t, main)
+	_sync_collects_pending(t)
 
 func _tick(rj, secs: float) -> void:
 	r14._tick(rj, secs)
@@ -295,3 +296,28 @@ func _nine_used_stamp(t, main) -> void:
 	t.check(UiBars._tex.has(p) and UiBars._tex[p] != null and UiBars._boxes.has(key), "tech P2 1: release_unused keeps a 9-slice drawn this frame (_tex %s, _boxes %s)" % [UiBars._tex.has(p), UiBars._boxes.has(key)])
 	pr.queue_free()
 	await t.process_frame
+
+
+# ---------------------------------------------------------------- tech P1: dup_requests source
+## A sync request on a strip whose threaded load is still pending collects that load (one fetch)
+## instead of dropping it unfetched (TexLoader then kept the path and the next request doubled it:
+## 24 of the real-renderer run's dup_requests=29, 8 strips x cat / puppy / bird).
+func _sync_collects_pending(t) -> void:
+	var gs := GuestSheets.new().load_from(GuestSheets.PATH, true)
+	var cap0 := GuestSheets.cap_bytes
+	GuestSheets.cap_bytes = 1 << 30
+	var d0 := TexLoader.dup_requests
+	var c0 := GuestSheets.sync_collected
+	gs.request("cat", false, true)
+	var paths: Array = gs.pending.keys()
+	gs.request("cat", true, true)
+	var left := paths.filter(func(p): return TexLoader.requested.has(p) or TexLoader.queued.has(p))
+	t.check(paths.is_empty() or (left.is_empty() and GuestSheets.sync_collected - c0 == paths.size()), "tech P1: a sync request collects the %d pending cat loads (%d left)" % [paths.size(), left.size()])
+	t.check(gs.loaded_kind("cat"), "tech P1: ... and the cat strips are resident")
+	gs.release("cat")
+	gs.request("cat", false, true)
+	gs.finish("cat")
+	t.check(TexLoader.dup_requests == d0, "tech P1: release -> request again adds no duplicate threaded request (%d)" % (TexLoader.dup_requests - d0))
+	gs.drain()
+	GuestSheets.drain_all()
+	GuestSheets.cap_bytes = cap0

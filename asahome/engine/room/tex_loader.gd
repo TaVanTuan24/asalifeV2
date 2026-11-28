@@ -25,7 +25,7 @@ static func dummy() -> bool:
 			_dummy = 1
 	return _dummy == 1
 
-static func request(p: String) -> int:
+static func request(p: String, who := "") -> int:
 	if dummy():
 		if not ResourceLoader.exists(p):
 			return ERR_FILE_NOT_FOUND
@@ -36,10 +36,17 @@ static func request(p: String) -> int:
 	# path in flight adds a loader user that one fetch never releases: a leaked load token)
 	if requested.has(p):
 		dup_requests += 1
+		# round O tech P1: where the duplicates come from (requester tag -> count, first paths)
+		var key := "%s<-%s st%d" % [who.get_slice("#", 0) if who != "" else "?", str(requested[p]).get_slice("#", 0), ResourceLoader.load_threaded_get_status(p)]
+		dup_by[key] = int(dup_by.get(key, 0)) + 1
+		if dup_paths.size() < 12 and not dup_paths.has(p.get_file()):
+			dup_paths.append(p.get_file())
+			if OS.get_environment("ASAHOME_TEXLOADER_TRACE") == "1":
+				print("TEXLOADER_DUP %s %s" % [p.get_file(), str(get_stack())])
 		return OK
 	var e := ResourceLoader.load_threaded_request(p, "Texture2D")
 	if e == OK:
-		requested[p] = true
+		requested[p] = who if who != "" else "?"
 	return e
 
 static func status(p: String) -> int:
@@ -63,6 +70,8 @@ static func fetch(p: String) -> Resource:
 ## unfetched load keeps its loader token: the RefCounted "leaked at exit" of the real-renderer run).
 static var requested: Dictionary = {}   # path -> true while a threaded load is not fetched
 static var dup_requests := 0   # tests
+static var dup_by := {}        # "who<-first requester" -> count
+static var dup_paths: Array = []
 static func drain_all() -> int:
 	var n := 0
 	for p in requested.keys():
@@ -71,5 +80,5 @@ static func drain_all() -> int:
 			n += 1
 	requested.clear()
 	queued.clear()
-	print("ENGINE_TEXLOADER dup_requests=%d" % dup_requests)
+	print("ENGINE_TEXLOADER dup_requests=%d by=%s paths=%s" % [dup_requests, dup_by, dup_paths])
 	return n

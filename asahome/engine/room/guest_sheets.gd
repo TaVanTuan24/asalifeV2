@@ -95,6 +95,7 @@ static func drain_all() -> int:
 ## [poll_orphans] (main calls it every frame). Their bytes stay in [in_flight] until then (they are
 ## really being loaded). Returns how many loads were handed over.
 static var orphans := {}            # path -> true
+static var sync_collected := 0      # tests (round O tech P1)
 static var orphans_discarded := 0   # tests
 static var orphans_adopted := 0     # tests (round L tech P2 2)
 func drain() -> int:
@@ -229,8 +230,20 @@ func request(k: String, sync := false, over_cap := false) -> void:
 			continue
 		var p := str(st["path"])
 		if sync or not ResourceLoader.exists(p):
-			_set_tex(st, _tex(p))
+			# round O tech P1: a sync request on a path whose threaded load is still pending (or
+			# orphaned) collects that load (one fetch) instead of dropping it unfetched: the
+			# unfetched load kept TexLoader.requested and the next request was a duplicate
+			# (the dup_requests=29 of the real-renderer run: 8 strips x cat / puppy / bird)
+			var tex: Texture2D = null
+			if (pending.has(p) or orphans.has(p)) and TexLoader.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				var res = TexLoader.fetch(p)
+				if res is Texture2D:
+					tex = res
+				sync_collected += 1
+			_set_tex(st, tex if tex != null else _tex(p))
 			pending.erase(p)
+			orphans.erase(p)
+			in_flight.erase(p)
 		elif orphans.has(p):
 			# round L tech P2 2: the same species came back while its old load still runs: adopt
 			# that load again (a new request on the same path would come back INVALID and steal it)
@@ -242,7 +255,7 @@ func request(k: String, sync := false, over_cap := false) -> void:
 			# round H: a load left pending by a release is wanted again: keep it, current generation
 			pending[p][3] = int(generation.get(k, 0))
 		else:
-			if TexLoader.request(p) == OK:
+			if TexLoader.request(p, "guest:%s#%d" % [k, get_instance_id()]) == OK:
 				pending[p] = [k, e[0], e[1], int(generation.get(k, 0))]
 				in_flight[p] = {"kind": k, "bytes": int(st.get("frames", 8)) * cell * cell * 4}
 			else:

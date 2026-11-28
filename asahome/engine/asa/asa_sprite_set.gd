@@ -167,7 +167,7 @@ func _request(c: Dictionary) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	if threaded and path.begins_with("res://") and ResourceLoader.exists(path):
-		if TexLoader.request(path) == OK:
+		if TexLoader.request(path, "asa%d" % get_instance_id()) == OK:
 			_pending[path] = {"clip": c, "t0": t0}
 			return
 	_finish(c, _load_texture(path), t0)
@@ -207,13 +207,25 @@ func pending_count() -> int:
 
 ## Round K TECH 7: exit: every threaded strip load still in flight is fetched (blocking is fine at
 ## exit) and dropped, so no worker load outlives the engine. Returns how many were drained.
+## Round O tech P1: a blocking fetch can run main-thread work that asks for a strip again (the
+## clip's texture was still null): each drained clip now gets its texture, and the drain repeats
+## until nothing is in flight (bounded).
 func drain_pending() -> int:
 	var n := 0
-	for path in _pending.keys():
-		if TexLoader.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			TexLoader.fetch(path)
-		_pending.erase(path)
-		n += 1
+	for pass_i in 8:
+		if _pending.is_empty():
+			break
+		for path in _pending.keys():
+			var e: Dictionary = _pending[path]
+			_pending.erase(path)
+			var tex: Texture2D = null
+			if TexLoader.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				var r = TexLoader.fetch(path)
+				tex = r as Texture2D
+			var c: Dictionary = e.get("clip", {})
+			if not c.is_empty() and c.get("texture") == null:
+				_finish(c, tex, int(e.get("t0", Time.get_ticks_usec())))
+			n += 1
 	return n
 
 func ensure(c: Dictionary) -> Dictionary:

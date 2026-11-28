@@ -303,7 +303,7 @@ func _tech(t, main) -> void:
 				ss._request(clip)
 				n_req += 1
 		var drained := ss.drain_pending()
-		t.check(ss.pending_count() == 0 and drained >= ss.pending_count(), "T7: drain_pending leaves nothing in flight (%d drained, %d asked)" % [drained, n_req])
+		t.check(ss.pending_count() == 0 and drained >= n_req, "T7: drain_pending leaves nothing in flight (%d drained, %d asked, left %s)" % [drained, n_req, str(ss._pending.keys())])
 		ss.threaded = was
 	var src := FileAccess.get_file_as_string("res://main.gd")
 	t.check(src.contains("sprites.drain_pending()"), "T7: main drains Asa's strips at exit")
@@ -377,6 +377,14 @@ func _ux_p2(t, main) -> void:
 		main.room_visitor.visible = was
 	# the tier label sits by its owner (Asa)
 	var r2 = main.room_r2
+	# round O tech P1: Asa holds still for the check (a slow frame under load let her walk 300 px
+	# away between the label's placement and the measure)
+	var idle0: bool = ctl.idle_enabled
+	var rout0: bool = ctl.routine_enabled
+	ctl.idle_enabled = false
+	ctl.routine_enabled = false
+	ctl.asa.stop()
+	ctl.set_process(false)
 	r2.show_tier("great")
 	await t.process_frame
 	var hud = main.room_hud
@@ -389,6 +397,9 @@ func _ux_p2(t, main) -> void:
 		var gap: float = RoomHud._rect_gap(tr, ar)
 		t.check(gap <= ScreenLayout.dp(60) and not tr.intersects(ar), "UX 10: ... and sits right by her, where her heart emote is (%s vs Asa %s, gap %.0f)" % [tr, ar, gap])
 	hud.hide_tier()
+	ctl.set_process(true)
+	ctl.idle_enabled = idle0
+	ctl.routine_enabled = rout0
 	# top-left chips: all or none
 	var zc: Callable = hud.zoom_close
 	hud.zoom_close = func(): return true

@@ -194,10 +194,15 @@ func _play(t, main) -> void:
 	rf.play.hold = false
 	t.check(rf.asa_faced != "" and (ctl.asa.facing == rf.asa_faced or ctl.asa.mode != AsaCharacter.Mode.IDLE), "UX4: Asa turns toward the guest (%s)" % rf.asa_faced)
 	t.check(main.overlay.showing().has("play"), "UX4: the arbiter knows the play is up")
-	rf.play.tick(rf.play.land_s)
+	# round O tech P1: explicit ticks only: the play's own _process (real frame delta) is paused while
+	# the clock is set, so a slow frame under load cannot carry it past the moment
+	rf.play.set_process(false)
+	rf.play.tick(rf.play.land_s - rf.play.t)
 	rf.play.gauge.queue_redraw()
 	await t.process_frame
-	t.check(rf.play.ring_glow > 0.9, "UX4: the target ring glows at the moment (%.2f)" % rf.play.ring_glow)
+	var glow_now: float = rf.play.glow_at(rf.play.t)
+	t.check(rf.play.ring_glow > 0.9 and glow_now > 0.9 and rf.play.glow_at(rf.play.land_s + 1.0) < 0.1, "UX4: the target ring glows at the moment (%.2f drawn, %.2f at t, none 1 s later)" % [rf.play.ring_glow, glow_now])
+	rf.play.set_process(true)
 	var pr: Rect2 = rf.play.get_global_rect()
 	var gr: Rect2 = g.screen_rect()
 	t.check(pr.get_center().distance_to(gr.get_center()) < maxf(rf._view().x, rf._view().y) * 0.6, "UX4: the gauge sits near the guest")

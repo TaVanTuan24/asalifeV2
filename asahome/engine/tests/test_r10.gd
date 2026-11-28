@@ -256,6 +256,9 @@ func _world_play(t, main) -> void:
 	t.check(rf.play_prop != null and rf.play_prop.get_parent() == g and g.playing, "play: a world prop beside the guest (ribbon wand for the cat)")
 	t.check(g.sheet_anim() == "idle", "play: the cat wakes for it")
 	t.check(rf.asa_faced != "", "play: Asa turns toward the guest (%s)" % rf.asa_faced)
+	# round O tech P1: the play clock runs on explicit ticks only (a loaded box's long frames
+	# pushed t past the beat before the test's own tick)
+	rf.play.set_process(false)
 	rf.play.hold = false
 	rf.place_play()
 	await t.process_frame
@@ -283,7 +286,7 @@ func _world_play(t, main) -> void:
 	var grr: Rect2 = g.guest_rect_at(g.pos)
 	var pom: Vector2 = rf.play_prop.ribbon_pivot() + Vector2(0, 68.0)
 	t.check(grr.grow(4.0).has_point(pom), "ART: at the low point the pompom hangs at the cat's face (%s in %s)" % [pom, grr])
-	rf.play.tick(rf.play.land_s)
+	rf.play.tick(rf.play.land_s - rf.play.t)
 	t.check(rf.play_prop.paw() > 0.9 and rf.play_prop.offset().y < -4.0, "play: the cat paws at the ribbon (%.2f)" % rf.play_prop.paw())
 	var pets0: int = g.pets
 	t.check(rf.play.tap(), "play: the tap on the beat is good")
@@ -388,10 +391,19 @@ func _bar_album(t, main) -> void:
 	var fr: Array = main.focus_rects()
 	t.check(fr.is_empty() or rf.bar_spot == "free" or not br.intersects(fr[0]), "U3: clear of Asa")
 	var b0: Rect2 = br
+	# round O tech P1: the scene stands still while the bar is watched (on a loaded real-renderer
+	# box Asa's idle walk / the guest's stay timer moved the very rects the bar steps around)
+	var ctl_p: bool = main.asa_controller().is_processing()
+	var g_p: bool = g.is_processing()
+	main.asa_controller().asa.stop()
+	main.asa_controller().set_process(false)
+	g.set_process(false)
 	for i in 5:
 		await t.process_frame
 		rf._tick_guest_bar()
-	t.check(rf.guest_bar.get_global_rect().position.is_equal_approx(b0.position), "U3: one fixed spot (no moving)")
+	t.check(rf.guest_bar.get_global_rect().position.is_equal_approx(b0.position), "U3: one fixed spot (no moving) (%s -> %s)" % [b0.position, rf.guest_bar.get_global_rect().position])
+	main.asa_controller().set_process(ctl_p)
+	g.set_process(g_p)
 	var names: Array = []
 	for b in rf.guest_bar.get_node("Treats").get_children():
 		names.append((b as Button).text)
@@ -496,7 +508,9 @@ func _deferred_and_drain(t) -> void:
 	var pend := gs.pending.size()
 	# round K T8: one load surely in flight (a real texture path through TexLoader)
 	var fake := "res://assets/ui_bars/ui_tea_plate_1x.png"
-	if TexLoader.request(fake) == OK:
+	if TexLoader.requested.has(fake):
+		TexLoader.fetch(fake)
+	if TexLoader.request(fake, "test_r10") == OK:
 		gs.pending[fake] = ["bird", "idle", "E", 0]
 		GuestSheets.in_flight[fake] = {"kind": "bird", "bytes": 4096}
 	pend = gs.pending.size()
@@ -508,7 +522,13 @@ func _deferred_and_drain(t) -> void:
 	# round L tech P2 3: "without blocking" is gated on avg / p95 over repeats (a fresh in-flight load each)
 	for rep in 6:
 		var fk := "res://assets/ui_bars/ui_tea_plate_%dx.png" % (1 + rep % 2)
-		if not ResourceLoader.exists(fk) or TexLoader.request(fk) != OK:
+		# round O tech P1: the previous repeat's orphan of this path is collected first (a second
+		# request on a path in flight was 5 of the run's dup_requests); outside the timed drain
+		if TexLoader.requested.has(fk):
+			TexLoader.fetch(fk)
+			GuestSheets.orphans.erase(fk)
+			GuestSheets.in_flight.erase(fk)
+		if not ResourceLoader.exists(fk) or TexLoader.request(fk, "test_r10") != OK:
 			continue
 		gs.pending[fk] = ["bird", "idle", "E", 0]
 		GuestSheets.in_flight[fk] = {"kind": "bird", "bytes": 4096}
@@ -694,8 +714,10 @@ func _u5_xmas_toasts(t, main) -> void:
 	var hud = main.room_hud
 	main.overlay.season_t = 0.0
 	main.overlay.season_moment(1.0)   # the ornament / star moment frames the tree
-	for i in 20:
-		await t.process_frame
+	# round O tech P1: simulated time (10 x 50 ms of the HUD's chip fade), not a frame count: under
+	# load 20 real frames could outlast the 1 s moment
+	for i in 10:
+		hud._tick_zoom_chips(0.05)
 	t.check(hud.chips_zoom_hidden and (hud.status_bar == null or hud.status_bar.modulate.a < 0.5), "U5: while the tree is the subject the top chips fade so the star stays visible (%s %s)" % [hud.chips_zoom_hidden, main.overlay.scene_busy()])
 	main.overlay.season_t = 0.0
 	await t.create_timer(0.6).timeout
