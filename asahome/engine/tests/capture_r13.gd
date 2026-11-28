@@ -743,6 +743,12 @@ func _run() -> void:
 				main.overlay.want("lixi", false)
 				main.overlay.release("lixi")
 			await _zoom_out()
+			# review round R: the close-up may have re-picked the card (the tray grew under it). Remember
+			# the close-up spot so tet_line / tet_lixi keep it (the check allows the overview to differ, but
+			# every later Tết shot must share one close-up position). Capture-only: the picker is unchanged.
+			var spots = get("lixi_spots")
+			if spots is Dictionary and spots.get("tet_lixi_close") != null:
+				rj._lixi_last = [vs, spots["tet_lixi_close"]]
 		main.enter_companion_view(true)
 		await _frames(20)
 		await _clean(ctl, hud)

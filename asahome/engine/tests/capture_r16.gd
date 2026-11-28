@@ -51,6 +51,14 @@ func _s(name: String) -> void:
 			await process_frame
 		var vis: float = occ.visible_fraction()
 		_chk("asa_in_view_" + name, vis >= 0.7, "Asa %.0f %% in view (pixel, cover at her tile %.2f, decor %s, walk '%s')" % [vis * 100.0, occ.cover_at(ctl2.asa.tile) if ctl2 != null and ctl2.asa != null else -1.0, str((_hl.life if _hl != null else {}).get("event", {})), rj2._finale_walk if rj2 != null else ""])
+		# review round R: a guest can arrive during the finish wait (cpd 1.83: gift x guest on project_done_late)
+		var gq2 = _main.room_guests
+		if gq2 != null and str(gq2.kind) != "":
+			gq2.leave()
+			for j in 300:
+				if str(gq2.kind) == "":
+					break
+				await process_frame
 	if name == "open_1905_side":
 		# review round Q GAME P3: a watering side project: the water pose, facing the plant
 		var ctl3 = _main.asa_controller()
