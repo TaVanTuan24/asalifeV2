@@ -298,14 +298,16 @@ class WelcomeUiTest {
     fun touchTargets_are48DpAndDoNotOverlap() {
         waitForTag("welcome_continue")
         val primary = bounds("welcome_continue")
-        val secondary = bounds("welcome_without_name")
         val name = bounds("welcome_expand_name")
+        composeRule.onAllNodesWithTag("welcome_without_name").assertCountEquals(0)
+        clickWhenReady("welcome_expand_name")
+        val secondary = bounds("welcome_without_name")
         listOf(primary, secondary, name).forEach { rect ->
             assertTrue(rect.bottom - rect.top >= 48.dp)
             assertTrue(rect.right - rect.left >= 48.dp)
         }
-        assertFalse(overlaps(primary, secondary))
         assertFalse(overlaps(name, primary))
+        assertFalse(overlaps(bounds("welcome_continue"), secondary))
     }
 
     @Test
@@ -394,10 +396,12 @@ class WelcomeUiTest {
     private fun assertActionsReachable() {
         waitForTag("welcome_continue")
         composeRule.onNodeWithTag("welcome_continue").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("welcome_without_name").assertCountEquals(0)
+        clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_without_name").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Vào cùng Asa").assertIsDisplayed()
         composeRule.onNodeWithText("Vào không đặt tên").assertIsDisplayed()
-        composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().assertIsDisplayed()
     }
 
     private fun bounds(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()

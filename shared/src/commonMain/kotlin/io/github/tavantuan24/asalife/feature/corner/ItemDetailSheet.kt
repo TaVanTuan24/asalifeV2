@@ -93,6 +93,9 @@ fun ItemDetailSheet(
     // closes details before the tab. The dialog window handles its own back.
     CloseOnBack(enabled = true, onBack = onDismiss)
     val titleFocus = remember { FocusRequester() }
+    val result = (purchaseState as? ShopPurchaseState.Resolved)
+        ?.takeIf { it.itemId == details?.itemId }?.result
+    val purchased = result is PurchaseResult.Purchased || result is PurchaseResult.AlreadyPurchased
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -176,14 +179,14 @@ fun ItemDetailSheet(
                 } else if (details == null) {
                     AsaStatusMessage(text = stringResource(Res.string.wp5_unavailable), tone = AsaMessageTone.Error)
                 } else {
-                    DetailBody(details, compact)
+                    DetailBody(details, compact, purchased)
                 }
             }
             Column(
                 Modifier.fillMaxWidth().padding(Wp5Layout.footerPadding).testTag("wp5_detail_action"),
                 verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
             ) {
-                if (!(details == null && loading)) Footer(details, purchaseState, onBuy, onOpenOwned, onOpenSmallTasks, onRetry)
+                if (!(details == null && loading)) Footer(details, purchaseState, onBuy, onOpenOwned, onOpenSmallTasks, onRetry, purchased)
             }
         }
         }
@@ -191,11 +194,11 @@ fun ItemDetailSheet(
 }
 
 @Composable
-private fun DetailBody(details: CornerItemDetails, compact: Boolean) {
+private fun DetailBody(details: CornerItemDetails, compact: Boolean, purchased: Boolean) {
     // The buying decision (price, balance, shortfall) comes before the decorative artwork.
     val price = details.price
     val durableOwned = details.type != ItemType.FOOD && details.quantity >= 1L
-    if (price != null && !durableOwned) {
+    if (!purchased && price != null && !durableOwned) {
         Text(
             stringResource(Res.string.wp5_price, price.price.toString()),
             style = MaterialTheme.typography.bodyLarge,
@@ -277,6 +280,7 @@ private fun Footer(
     onOpenOwned: (String) -> Unit,
     onOpenSmallTasks: (() -> Unit)?,
     onRetry: () -> Unit,
+    purchased: Boolean,
 ) {
     val id = details?.itemId
     if (details == null || id == null) {
@@ -297,6 +301,15 @@ private fun Footer(
         return
     }
     val owned = details.quantity >= 1L
+    if (purchased) {
+        AsaPrimaryButton(
+            label = stringResource(Res.string.wp5_open_owned),
+            onClick = { onOpenOwned(id) },
+            enabled = owned,
+            modifier = Modifier.fillMaxWidth().testTag("wp5_open_owned"),
+        )
+        return
+    }
     val durableOwned = details.type != ItemType.FOOD && owned
     val price = details.price
     if (!durableOwned && price != null && price.price > 0L) {

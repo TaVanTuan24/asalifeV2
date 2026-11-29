@@ -66,15 +66,7 @@ class Wp8RestoreUiTest {
     }
 
     @Test fun savedStateRestore_withNewOwnerAndViewModels_keepsCornerShopAndScroll() {
-        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        waitForTag("open_settings")
-        composeRule.onNodeWithTag("tab_corner").performClick()
-        composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_decor_teddy"))
-        composeRule.waitForIdle()
-        val offset = scrollOffset()
-        assertTrue(offset > 0f, "the list really scrolled")
+        val offset = openScrolledShop()
         val oldStore = controller!!.get().viewModelStore
         val saved = Bundle()
         controller!!.saveInstanceState(saved)
@@ -123,7 +115,7 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
+        waitForTag("item_accessory_beret")
         composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("view_food_bento"))
         composeRule.onNodeWithTag("view_food_bento").performClick()
         waitForTag("wp5_detail_close")
@@ -205,7 +197,7 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
+        waitForTag("item_accessory_beret")
         composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_decor_teddy"))
         composeRule.waitForIdle()
         val offset = scrollOffset()

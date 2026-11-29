@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,12 +37,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.tavantuan24.asalife.domain.model.PersonalGoal
 import io.github.tavantuan24.asalife.feature.focus.FocusAction
+import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.feature.focus.FocusCardState
 import io.github.tavantuan24.asalife.resources.goal_editor_cancel
 import io.github.tavantuan24.asalife.resources.goal_editor_help
@@ -65,6 +71,7 @@ fun QuestsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(AsaSpacing.md),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
@@ -101,6 +108,7 @@ private fun QuestContent(
     onFocus: (FocusAction) -> Unit,
 ) {
     var editingGoal by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusGoal by remember { mutableStateOf(false) }
     // Results up to this request belong to an editor that is gone; they never close the open one.
     var goalHandled by rememberSaveable { mutableStateOf(state.goalSave?.request ?: 0) }
     val goalSave = state.goalSave
@@ -129,7 +137,8 @@ private fun QuestContent(
         AsaStatusMessage(text = banner, tone = tone, announce = true)
     }
     val suggestedId = suggestedQuest(state.quests, state.busyQuestId, state.actionErrorQuestId)?.definition?.id
-    state.quests.forEach { quest ->
+    val quests = if (focus == null) state.quests else state.quests.sortedBy { it.definition.id != FocusPolicy.QUEST_ID }
+    quests.forEach { quest ->
         val id = quest.definition.id
         QuestRow(
             quest = quest,
@@ -142,6 +151,7 @@ private fun QuestContent(
                 {
                     goalHandled = state.goalSave?.request ?: 0
                     editingGoal = quest.customTitle.orEmpty()
+                    focusGoal = true
                 }
             } else {
                 null
@@ -153,6 +163,8 @@ private fun QuestContent(
             val saving = goalSave?.status == GoalSaveStatus.SAVING
             GoalEditor(
                 draft = draft,
+                requestFocus = focusGoal,
+                onFocusRequested = { focusGoal = false },
                 saving = saving,
                 failed = goalSave != null && goalSave.request > goalHandled &&
                     goalSave.status == GoalSaveStatus.FAILED && goalSave.text == draft,
@@ -175,6 +187,8 @@ private fun QuestContent(
 @Composable
 private fun GoalEditor(
     draft: String,
+    requestFocus: Boolean,
+    onFocusRequested: () -> Unit,
     saving: Boolean,
     failed: Boolean,
     onDraftChange: (String) -> Unit,
@@ -182,6 +196,14 @@ private fun GoalEditor(
     onCancel: () -> Unit,
 ) {
     AsaCard(modifier = Modifier.fillMaxWidth().testTag("goal_editor")) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(requestFocus) {
+            if (requestFocus) {
+                withFrameNanos { }
+                focusRequester.requestFocus()
+                onFocusRequested()
+            }
+        }
         Text(
             text = stringResource(Res.string.goal_editor_title),
             style = MaterialTheme.typography.titleMedium,
@@ -196,7 +218,7 @@ private fun GoalEditor(
             supportingText = { Text("${draft.length}/${PersonalGoal.MAX_LENGTH}") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onSave() }),
-            modifier = Modifier.fillMaxWidth().testTag("goal_input"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("goal_input"),
         )
         Text(
             text = stringResource(Res.string.goal_editor_help),

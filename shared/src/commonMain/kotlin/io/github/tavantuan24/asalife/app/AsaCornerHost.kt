@@ -31,6 +31,7 @@ import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.art.AsaReactionPhase
 import io.github.tavantuan24.asalife.app.theme.Wp5Layout
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
@@ -134,7 +135,7 @@ fun AsaCornerHost(
         val contentWidth = maxWidth - AsaSpacing.md * 2
         val stacked = fontScale >= Wp5Layout.stackedFontScale || contentWidth < Wp5Layout.stackedBelowWidth
         val roomy = fontScale < Wp5Layout.stackedFontScale && maxHeight >= Wp5Layout.shortContentHeight
-        val expanded = selection.previewExpanded ?: roomy
+        val expanded = selection.previewExpanded ?: (roomy && character?.animation?.phase == AsaReactionPhase.EATING)
         val live = liveEquipment(shopState, inventoryState)
         val equipment = live ?: retainedInventory?.equipment ?: retainedShop?.equipment
         val showingRetained = live == null && equipment != null

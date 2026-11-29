@@ -514,8 +514,9 @@ class ShopInventoryUiTest {
     }
 
     private fun openInventory() {
-        composeRule.onNodeWithTag("tab_corner").performClick()
-        waitForText("Đồ của mình")
+        clickTab("tab_corner")
+        clickTab("corner_owned")
+        waitForTag("owned_list")
     }
 
     private fun give(itemId: String, quantity: Long) {

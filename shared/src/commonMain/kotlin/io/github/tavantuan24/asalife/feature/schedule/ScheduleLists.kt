@@ -27,13 +27,13 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Every weekly rule as a labelled 48dp row, so each one opens even where the grid is too dense to tap. */
 @Composable
-internal fun WeeklyScheduleList(rules: List<ScheduleInterval>, onEdit: (String) -> Unit) {
+internal fun WeeklyScheduleList(rules: List<ScheduleInterval>, onEdit: (String) -> Unit, showHeading: Boolean = true) {
     if (rules.isEmpty()) return
     Column(
         Modifier.fillMaxWidth().testTag("schedule_weekly_list"),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
     ) {
-        Text(
+        if (showHeading) Text(
             text = stringResource(Res.string.schedule_fixed),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },

@@ -197,6 +197,7 @@ class Sprint5UiTest {
         assertTrue(composeRule.onAllNodesWithTag("coin_balance").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("quest_today_coins").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.onNodeWithTag("corner_owned").performClick()
         waitForText("Mặc") // the gifted Xanh SM uniform: owned list loaded
         composeRule.onNodeWithTag("coin_balance").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("corner_shop").performClick()

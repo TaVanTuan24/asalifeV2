@@ -134,7 +134,7 @@ class Wp6ChatUiTest {
     fun header_showsModeAndClose() {
         val calls = show(ChatPanelState())
         composeRule.onNodeWithTag("chat_sheet_title").assertTextContains("Asa")
-        composeRule.onNodeWithTag("chat_mode").assertTextContains("Ngoại tuyến · câu trả lời có sẵn trên máy")
+        composeRule.onNodeWithTag("chat_mode").assertTextContains("Ngoại tuyến")
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         assertEquals(1, calls.dismiss)
         show(ChatPanelState(onlineAvailable = true, mode = ChatMode.ONLINE, consentGiven = true))
@@ -517,22 +517,7 @@ class Wp6ChatUiTest {
                     sendEnabled = fixture.sendEnabled,
                 )
                 composeRule.onNodeWithTag("chat_input").assertTextContains("Dòng thứ hai", substring = true)
-                if (fixture.retry) {
-                    if (qualifiers.startsWith("w411")) {
-                        composeRule.wp4LabelFits("chat_notice")
-                    } else {
-                        // Known issue: at 360dp, 200% and an open keyboard the cramped body is shorter than one
-                        // line, so the notice is only reachable by scrolling it (docs/KNOWN_ISSUES.md).
-                        assertTrue(
-                            composeRule.onAllNodes(
-                                hasTestTag("chat_notice") and androidx.compose.ui.test.hasAnyAncestor(
-                                    SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
-                                ),
-                            ).fetchSemanticsNodes().size == 1,
-                            "notice reachable in the scrolling body at " + where,
-                        )
-                    }
-                }
+                if (fixture.retry) composeRule.wp4LabelFits("chat_notice")
                 collapseChatSheet()
                 composeRule.onNodeWithTag("chat_sheet_handle")
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang thu gọn"))

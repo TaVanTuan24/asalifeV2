@@ -75,14 +75,15 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
-    fun schedule_showsGrid_andOneAddButton() {
+    fun schedule_opensInDayMode_andOffersWeekWithOneAddButton() {
         composeRule.wp4OpenSchedule()
+        composeRule.wp4IdleUntil("schedule_add")
+        composeRule.onAllNodesWithTag("schedule_grid").assertCountEquals(0)
+        composeRule.onNodeWithTag("schedule_view_day").assertIsSelected()
+        composeRule.wp4SelectWeek()
         composeRule.wp4IdleUntil("schedule_grid")
-        composeRule.onNodeWithTag("schedule_add").assertExists()
-        composeRule.onAllNodesWithTag("schedule_ai_fill").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("schedule_add").assertCountEquals(1)
         composeRule.onAllNodesWithTag("schedule_add_manual").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("schedule_view_day").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("schedule_view_week").assertCountEquals(0)
     }
 
     @Test
@@ -98,7 +99,7 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
-    fun dialChoice_survivesClosingThePicker_withoutAConfirmTap() {
+    fun dialChoice_appliesOnlyAfterConfirmation() {
         composeRule.wp4OpenSchedule()
         composeRule.wp4IdleUntil("schedule_add")
         composeRule.onNodeWithTag("schedule_add").performClick()
@@ -113,11 +114,27 @@ class Wp4ScheduleUiTest {
             useUnmergedTree = true,
         ).performClick()
         composeRule.waitForIdle()
-        // Tapping the field again closes the picker; the dial's hour must already be in the draft.
-        composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
+        composeRule.onNodeWithTag("schedule_apply_time").performClick()
         composeRule.onNodeWithTag("schedule_save").performClick()
         composeRule.wp4IdleUntil("schedule_add")
         assertEquals(10, composeRule.wp4Rules().single().startMinute / 60)
+    }
+
+    @Test
+    fun invalidPickerTimeCannotApply_andCancelKeepsTheDraft() {
+        composeRule.wp4OpenSchedule()
+        composeRule.wp4IdleUntil("schedule_add")
+        composeRule.onNodeWithTag("schedule_add").performClick()
+        composeRule.wp4IdleUntil("schedule_editor_title")
+        composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().assertTextContains("08:30").performClick()
+        composeRule.wp4IdleUntil("schedule_time_picker")
+        if (composeRule.onAllNodesWithTag("alarm_time_numeric_mode").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
+        }
+        composeRule.onNodeWithTag("alarm_hour_input").performTextReplacement("99")
+        composeRule.onNodeWithTag("schedule_apply_time").assertIsNotEnabled()
+        composeRule.onNodeWithTag("schedule_cancel_time").performClick()
+        composeRule.onNodeWithTag("schedule_editor_start").assertTextContains("08:30")
     }
 
     @Test
@@ -129,6 +146,7 @@ class Wp4ScheduleUiTest {
         }
         composeRule.wp4OpenSchedule()
         // The grid shell is composed before Room emits, so wait for the block itself.
+        composeRule.wp4SelectWeek()
         composeRule.wp4IdleUntil("schedule_event_sat_SATURDAY")
         composeRule.onNodeWithTag("schedule_event_sat_SATURDAY").assertExists()
         composeRule.onAllNodesWithTag("schedule_legacy_sat").assertCountEquals(0)
@@ -142,6 +160,7 @@ class Wp4ScheduleUiTest {
         )
         val before = composeRule.wp4Rules().map { listOf(it.id, it.startMinute, it.endMinute, it.weekdaysMask) }.sortedBy { it[0].toString() }
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         composeRule.wp4IdleUntil("schedule_event_stretch_MONDAY")
         // Drawn 14dp apart: the earlier box may not reach into the later one, so 08:00-08:15 has no
         // grid tap; 08:15-08:30 has free time below it and keeps a full 48dp grid target.
@@ -184,6 +203,7 @@ class Wp4ScheduleUiTest {
             ScheduleWeekday.MONDAY.bit to Triple("lane3", "Ăn sáng", 9 * 60 to 9 * 60 + 15),
         )
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         composeRule.wp4IdleUntil("schedule_event_sun_SUNDAY")
         // Overlapping lanes are too narrow to be grid taps at 360dp; only the list opens them.
         listOf("lane1", "lane2", "lane3").forEach { id -> assertFalse(onClickOf("schedule_event_${id}_MONDAY"), id) }
@@ -200,7 +220,7 @@ class Wp4ScheduleUiTest {
             val lower = composeRule.onNodeWithTag("schedule_rule_$b").getUnclippedBoundsInRoot()
             assertTrue(upper.bottom <= lower.top + 0.5.dp, "$a before $b")
         }
-        composeRule.onNodeWithTag("schedule_rule_lane3").performScrollTo().performClick()
+        composeRule.onNodeWithTag("schedule_rule_lane3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithTag("schedule_editor_title").assertTextContains("Ăn sáng")
     }
@@ -231,12 +251,12 @@ class Wp4ScheduleUiTest {
         composeRule.onNodeWithTag("schedule_add").performClick()
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Học tiếng Việt và English")
-        composeRule.typeScheduleStart("8", "")
+        composeRule.typeScheduleStart("6", "00")
         composeRule.onNodeWithTag("schedule_save").performClick()
         composeRule.wp4IdleUntil("schedule_editor_error")
         runCatching { composeRule.onNodeWithTag("schedule_editor_error").performScrollTo() }
         composeRule.onNodeWithTag("schedule_editor_error").assertIsDisplayed()
-        composeRule.onNodeWithText("Nhập giờ theo dạng 08:30.", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Hiện lịch hỗ trợ từ 07:00 đến 22:00.", useUnmergedTree = true).assertIsDisplayed()
         composeRule.wp4Live("schedule_editor_error")
         run {
             val value = composeRule.onNodeWithTag("schedule_editor_title").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
@@ -388,7 +408,7 @@ class Wp4ScheduleUiTest {
                 composeRule.onNodeWithTag("schedule_add").performClick()
                 composeRule.wp4IdleUntil("schedule_editor_title")
                 composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Học tiếng Việt và English")
-                composeRule.typeScheduleStart("8", "")
+                composeRule.typeScheduleStart("6", "00")
                 composeRule.onNodeWithTag("schedule_save").performClick()
                 composeRule.wp4IdleUntil("schedule_editor_error")
                 composeRule.wp4Complete("schedule_save", minHeight = 48.dp)
@@ -402,6 +422,7 @@ class Wp4ScheduleUiTest {
     @Test
     fun talkBackOrderAndRecreation_keepDayHeadingsAndDraft() {
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         composeRule.wp4IdleUntil("schedule_grid_header_MONDAY")
         val monday = composeRule.onNodeWithTag("schedule_grid_header_MONDAY").fetchSemanticsNode().positionInRoot.x
         val friday = composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").fetchSemanticsNode().positionInRoot.x
@@ -451,31 +472,11 @@ class Wp4ScheduleUiTest {
                 composeRule.wp4Operational(field)
                 composeRule.onNodeWithTag(field).performSemanticsAction(SemanticsActions.OnClick)
                 composeRule.wp4IdleUntil("schedule_time_picker")
-                composeRule.wp4Operational("alarm_time_numeric_mode")
-                composeRule.onNodeWithTag("alarm_time_numeric_mode").performSemanticsAction(SemanticsActions.OnClick)
                 composeRule.wp4IdleUntil("alarm_hour_input")
-                listOf("alarm_time_dial_mode", "alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
-                composeRule.onNodeWithTag("alarm_time_dial_mode").performSemanticsAction(SemanticsActions.OnClick)
-                runCatching { composeRule.wp4IdleUntil("alarm_time_dial") }.onFailure {
-                    val chips = composeRule.onAllNodesWithTag("alarm_time_dial_mode").fetchSemanticsNodes().map { n -> n.config }
-                    throw AssertionError("dial did not open for $field at $qualifiers ime=$imePx: $chips", it)
-                }
-                composeRule.wp4Operational("alarm_time_numeric_mode")
-                composeRule.onNodeWithTag("alarm_time_dial").performScrollTo()
-                composeRule.waitForIdle()
-                val dial = composeRule.onNodeWithTag("alarm_time_dial").getUnclippedBoundsInRoot()
-                val shown = composeRule.onNodeWithTag("alarm_time_dial").getBoundsInRoot()
-                val body = composeRule.onNodeWithTag("editor_body_scroll").getBoundsInRoot()
-                if (shown.height + 1.dp >= dial.height) {
-                    composeRule.wp4Complete("alarm_time_dial", scroll = false)
-                } else {
-                    // Known issue (docs/KNOWN_ISSUES.md): at 360dp/200% the dial is taller than the body, so it is
-                    // scrolled through, never whole. 200% opens in numeric mode, which fits (checked above).
-                    assertTrue(dial.height > body.height + 1.dp, "dial $dial is cut although the body $body could hold it at $qualifiers")
-                    assertTrue(shown.height + 1.dp >= body.height, "dial does not fill the body at $qualifiers")
-                }
-                composeRule.wp4Operational(field)
-                composeRule.onNodeWithTag(field).performSemanticsAction(SemanticsActions.OnClick)
+                listOf("alarm_hour_input", "alarm_minute_input", "schedule_apply_time", "schedule_cancel_time")
+                    .forEach { composeRule.wp4Operational(it) }
+                composeRule.onAllNodesWithTag("alarm_time_dial_mode").assertCountEquals(0)
+                composeRule.onNodeWithTag("schedule_cancel_time").performClick()
                 composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("schedule_time_picker").fetchSemanticsNodes().isEmpty() }
             }
         }
@@ -591,9 +592,12 @@ class UiCountingInterpreter : ScheduleInterpreter {
 /** Opens the start-time picker in number mode and types hour and minute, the way a TalkBack user would. */
 private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<androidx.test.ext.junit.rules.ActivityScenarioRule<MainActivity>, MainActivity>.typeScheduleStart(hour: String, minute: String) {
     onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
-    wp4IdleUntil("alarm_time_numeric_mode")
-    onNodeWithTag("alarm_time_numeric_mode").performScrollTo().performClick()
+    wp4IdleUntil("schedule_time_picker")
+    if (onAllNodesWithTag("alarm_time_numeric_mode").fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag("alarm_time_numeric_mode").performClick()
+    }
     wp4IdleUntil("alarm_hour_input")
     onNodeWithTag("alarm_hour_input").performScrollTo().performTextReplacement(hour)
     onNodeWithTag("alarm_minute_input").performScrollTo().performTextReplacement(minute)
+    onNodeWithTag("schedule_apply_time").performClick()
 }

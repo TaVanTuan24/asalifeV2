@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.feature.settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,9 +30,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import io.github.tavantuan24.asalife.resources.settings_jump
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -391,9 +401,14 @@ fun SettingsScreen(
                 modifier = Modifier.semantics { heading() }.testTag("settings_title"),
             )
         }
+        val jumpScope = rememberCoroutineScope()
+        val anchors = remember { List(9) { BringIntoViewRequester() } }
+        var viewportHeight by remember { mutableIntStateOf(0) }
+        var jumpOpen by remember { mutableStateOf(false) }
         Column(
             Modifier
                 .fillMaxSize()
+                .onSizeChanged { viewportHeight = it.height }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AsaSpacing.md)
                 .padding(bottom = AsaSpacing.lg)
@@ -403,8 +418,35 @@ fun SettingsScreen(
             if (saveFailed) {
                 AsaStatusMessage(stringResource(Res.string.wp6_saved_failed), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("settings_save_failed"))
             }
+            Box {
+                AsaSecondaryButton(stringResource(Res.string.settings_jump), { jumpOpen = true }, Modifier.testTag("settings_jump"))
+                DropdownMenu(expanded = jumpOpen, onDismissRequest = { jumpOpen = false }) {
+                    val sections = listOf(
+                        Res.string.wp6_group_you.takeIf { showProfile },
+                        Res.string.wp6_group_look.takeIf { themeChoice != null },
+                        Res.string.wp6_group_asa.takeIf { characterRenderMode != null },
+                        Res.string.wp6_group_sound,
+                        Res.string.schedule_reminder_group.takeIf { scheduleReminder != null },
+                        Res.string.wp6_group_nudges.takeIf { nudgesEnabled != null },
+                        Res.string.wp6_group_floating.takeIf { floating != null },
+                        Res.string.wp6_group_data.takeIf { chat != null },
+                        Res.string.wp6_group_about,
+                    )
+                    sections.forEachIndexed { index, title ->
+                        if (title != null) DropdownMenuItem(
+                            text = { Text(stringResource(title)) },
+                            onClick = {
+                                jumpOpen = false
+                                jumpScope.launch {
+                                    anchors[index].bringIntoView(Rect(0f, 0f, 1f, viewportHeight.toFloat()))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
             if (showProfile) {
-                Group(Res.string.wp6_group_you, "settings_profile_heading") {
+                Group(Res.string.wp6_group_you, "settings_profile_heading", anchors[0]) {
                     Text(stringResource(Res.string.wp6_name_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(displayName ?: stringResource(Res.string.wp6_name_unset), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     AsaSecondaryButton(
@@ -416,7 +458,7 @@ fun SettingsScreen(
                 }
             }
             if (themeChoice != null) {
-                Group(Res.string.wp6_group_look, "settings_look_heading") {
+                Group(Res.string.wp6_group_look, "settings_look_heading", anchors[1]) {
                     Text(stringResource(Res.string.wp6_theme_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     FlowRow(
                         Modifier.fillMaxWidth().selectableGroup(),
@@ -439,7 +481,7 @@ fun SettingsScreen(
                 }
             }
             if (characterRenderMode != null) {
-                Group(Res.string.wp6_group_asa, "settings_asa_heading") {
+                Group(Res.string.wp6_group_asa, "settings_asa_heading", anchors[2]) {
                     val live2d = characterRenderMode == CharacterRenderMode.LIVE2D
                     ToggleRow(Res.string.wp6_live2d_label, live2d, "settings_character_render") { checked ->
                         onCharacterRenderMode(if (checked) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE)
@@ -456,7 +498,7 @@ fun SettingsScreen(
                     if (live2d && !live2dAvailable) Note(Res.string.wp6_live2d_unavailable)
                 }
             }
-            Group(Res.string.wp6_group_sound, "settings_sound_heading") {
+            Group(Res.string.wp6_group_sound, "settings_sound_heading", anchors[3]) {
                 ToggleRow(Res.string.wp6_sound_effects, soundEnabled, "settings_sound", onSoundChange)
                 if (chat != null) ToggleRow(Res.string.wp6_auto_read, chat.autoRead, "settings_chat_auto_read", onChatAutoRead)
                 if (ami != null) {
@@ -480,7 +522,7 @@ fun SettingsScreen(
                 }
             }
             if (scheduleReminder != null) {
-                Group(Res.string.schedule_reminder_group, "settings_schedule_heading") {
+                Group(Res.string.schedule_reminder_group, "settings_schedule_heading", anchors[4]) {
                     Text(stringResource(Res.string.schedule_reminder_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     FlowRow(
                         Modifier.fillMaxWidth().selectableGroup(),
@@ -501,7 +543,7 @@ fun SettingsScreen(
                 }
             }
             if (nudgesEnabled != null) {
-                Group(Res.string.wp6_group_nudges, "settings_nudges_heading") {
+                Group(Res.string.wp6_group_nudges, "settings_nudges_heading", anchors[5]) {
                     Note(Res.string.wp6_nudges_intro)
                     Note(Res.string.wp6_nudges_example)
                     ToggleRow(Res.string.wp6_nudges_label, nudgesEnabled, "settings_nudges", onNudgesChange)
@@ -536,13 +578,13 @@ fun SettingsScreen(
                 }
             }
             if (floating != null) {
-                Group(Res.string.wp6_group_floating, "settings_floating_heading") {
+                Group(Res.string.wp6_group_floating, "settings_floating_heading", anchors[6]) {
                     Note(Res.string.wp6_floating_label)
                     FloatingAsaSettingsSection(state = floating, onToggle = onFloatingChange, onSize = onBubbleSize)
                 }
             }
             if (chat != null) {
-                Group(Res.string.wp6_group_data, "settings_chat_heading") {
+                Group(Res.string.wp6_group_data, "settings_chat_heading", anchors[7]) {
                     ChatDataSection(
                         chat,
                         onChatOnline,
@@ -555,7 +597,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            Group(Res.string.wp6_group_about, "settings_about_heading") {
+            Group(Res.string.wp6_group_about, "settings_about_heading", anchors[8]) {
                 if (appVersion.isNotBlank()) {
                     Text(
                         stringResource(Res.string.wp6_version, appVersion),
@@ -581,6 +623,7 @@ fun SettingsScreen(
 private fun Group(
     title: org.jetbrains.compose.resources.StringResource,
     tag: String,
+    anchor: BringIntoViewRequester,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -594,7 +637,7 @@ private fun Group(
             text = stringResource(title),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() }.testTag(tag),
+            modifier = Modifier.bringIntoViewRequester(anchor).semantics { heading() }.testTag(tag),
         )
         content()
     }

@@ -5,7 +5,23 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource as androidPainterResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import io.github.tavantuan24.asalife.R
+import io.github.tavantuan24.asalife.art.artDrawable
+import org.jetbrains.compose.resources.imageResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import io.github.tavantuan24.asalife.art.AssetCatalog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -37,6 +53,7 @@ fun Live2DStage(
     onTap: () -> Unit,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    outfitAssetKey: String? = null,
 ) {
     // Changing outfit swaps the model; the cached view belongs to the old one.
     key(model?.modelJsonAssetPath) {
@@ -47,6 +64,7 @@ fun Live2DStage(
             onFailed = onFailed,
             modifier = modifier,
             stageFactory = null,
+            outfitAssetKey = outfitAssetKey,
         )
     }
 }
@@ -59,6 +77,7 @@ internal fun Live2DStageHost(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     stageFactory: ((Context) -> View)?,
+    outfitAssetKey: String? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -85,7 +104,7 @@ internal fun Live2DStageHost(
     }
     // A new stage loads its model on the GL thread, which takes seconds on slow GPUs.
     // Until its first frame, the frame saved when Home was last left stands in.
-    val loading = remember { mutableStateOf(false) }
+    val loading = remember { mutableStateOf(stageFactory == null) }
     val still = remember { mutableStateOf<ImageBitmap?>(null) }
     val awaitFirstFrame = { view: Live2DTextureView ->
         loading.value = true
@@ -109,7 +128,10 @@ internal fun Live2DStageHost(
                     custom(viewContext).also { if (it is Live2DTextureView) awaitFirstFrame(it) }
                 } else if (kept != null) {
                     stage = kept
-                    if (cover.value != null) kept.onFrameShown = { cover.value = null }
+                    kept.onFrameShown = {
+                        cover.value = null
+                        loading.value = false
+                    }
                     kept.setOnTap { reportTap.value.invoke() }
                     kept.failureListener = { reportFailure.value.invoke() }
                     val attached = stageObserver(kept, context, model.modelJsonAssetPath)
@@ -181,17 +203,22 @@ internal fun Live2DStageHost(
             }
         },
     )
-    val stillFrame = still.value
-    if (loading.value && stillFrame != null) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .testTag("live2d_still")
-                .drawBehind {
-                    // A stage of another size (font scale, rotation) would stretch Asa; show nothing then.
-                    if (stillFrame.width == size.width.toInt() && stillFrame.height == size.height.toInt()) drawImage(stillFrame)
-                },
-        )
+    if (loading.value && cover.value == null) {
+        BoxWithConstraints(Modifier.fillMaxSize().zIndex(1f), contentAlignment = Alignment.BottomCenter) {
+            val density = LocalDensity.current
+            val stillFrame = still.value
+            if (stillFrame != null && with(density) {
+                    stillFrame.width == maxWidth.roundToPx() && stillFrame.height == maxHeight.roundToPx()
+                }
+            ) {
+                Box(Modifier.fillMaxSize().testTag("live2d_still").drawBehind { drawImage(stillFrame) })
+            } else {
+                Live2DPlaceholder(
+                    outfitAssetKey = outfitAssetKey,
+                    modifier = Modifier.fillMaxWidth(0.62f).fillMaxHeight(0.65f).testTag("live2d_placeholder"),
+                )
+            }
+        }
     }
     cover.value?.let { frame ->
         Box(
@@ -204,6 +231,36 @@ internal fun Live2DStageHost(
         )
     }
     }
+}
+
+@Composable
+private fun Live2DPlaceholder(outfitAssetKey: String?, modifier: Modifier) {
+    val strip = when (outfitAssetKey) {
+        AssetCatalog.PAJAMA_OUTFIT -> "chibi_pajama_idle_6f_384"
+        AssetCatalog.OFFICE_OUTFIT -> "chibi_office_idle_6f_384"
+        else -> null
+    }
+    if (strip != null) {
+        val frame = imageResource(artDrawable(strip))
+        Canvas(modifier) {
+            val side = size.minDimension.toInt()
+            drawImage(
+                image = frame,
+                srcSize = IntSize(384, 384),
+                dstOffset = IntOffset(((size.width - side) / 2).toInt(), (size.height - side).toInt()),
+                dstSize = IntSize(side, side),
+            )
+        }
+        return
+    }
+    val artwork = outfitAssetKey?.let { AssetCatalog.resourceName(AssetCatalog.itemArtworkFor(it)) }
+    Image(
+        painter = if (artwork == null) androidPainterResource(R.drawable.widget_asa_idle) else painterResource(artDrawable(artwork)),
+        contentDescription = null,
+        alignment = Alignment.BottomCenter,
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
 }
 
 /**

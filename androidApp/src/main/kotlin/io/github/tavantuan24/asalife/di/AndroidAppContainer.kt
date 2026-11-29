@@ -253,6 +253,7 @@ class AndroidAppContainer(
                 motionAllowed = request.motionAllowed,
                 onTap = request.onTap,
                 onFailed = request.onFailed,
+                outfitAssetKey = request.outfitAssetKey,
             )
         },
         chatOpens = MutableStateFlow(null),

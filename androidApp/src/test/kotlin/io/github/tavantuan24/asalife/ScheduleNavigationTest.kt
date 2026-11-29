@@ -54,6 +54,7 @@ class ScheduleNavigationTest {
         composeRule.onNodeWithTag("tab_quests").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_corner").assertIsDisplayed()
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_root").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_grid_header_MONDAY").assertIsDisplayed()
@@ -77,6 +78,7 @@ class ScheduleNavigationTest {
         ) { "character motion was left running" }
         waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_add").performClick()
         waitForTag("schedule_editor_title")
@@ -103,6 +105,7 @@ class ScheduleNavigationTest {
     fun largeText_keepsGridAndActionsAccessible() {
         waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_grid_header_FRIDAY").assertIsDisplayed()
         composeRule.onNodeWithTag("schedule_add").assertIsDisplayed()
@@ -112,6 +115,7 @@ class ScheduleNavigationTest {
     fun narrowWeekGrid_headerAndBodyStayAligned() {
         waitForTag("open_settings")
         composeRule.wp4OpenSchedule()
+        composeRule.wp4SelectWeek()
         waitForTag("schedule_grid")
         assertDaysAligned("at rest")
         val before = composeRule.onNodeWithTag("schedule_grid_day_MONDAY").getUnclippedBoundsInRoot().left

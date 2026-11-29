@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -338,7 +338,7 @@ fun ChatSheet(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    state.notice?.let { notice -> ChatNoticeLine(notice) }
+                                    state.notice?.takeUnless { it == ChatNotice.SEND_FAILED }?.let { ChatNoticeLine(it) }
                                     ChatModeLine(state.mode)
                                     ChatTranscript(state, onSpeak, onStopSpeech, lazy = false, listState = transcriptList)
                                 }
@@ -370,9 +370,8 @@ fun ChatSheet(
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }
-                            if (!cramped) {
-                                state.notice?.let { notice -> ChatNoticeLine(notice) }
-                            }
+                            state.notice?.takeIf { !cramped || it == ChatNotice.SEND_FAILED }
+                                ?.let { ChatNoticeLine(it) }
                             if (state.canRetry && !preferenceAttention) {
                                 TextButton(
                                     onClick = onRetry,
@@ -381,7 +380,7 @@ fun ChatSheet(
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }
-                            if (state.lines.isEmpty()) {
+                            if (state.lines.isEmpty() && !cramped && insets.contentBottom < 80.dp) {
                                 // Starters sit by the composer so a compact sheet still shows them;
                                 // they only fill the field, nothing is sent until Gửi.
                                 ChatStarters(onPick = onDraftChange)
@@ -672,9 +671,10 @@ private fun ChatStarters(onPick: (String) -> Unit) {
     )
     val label = stringResource(Res.string.wp6_starters)
     Column(Modifier.fillMaxWidth().testTag("chat_starters").semantics { contentDescription = label }) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             starters.forEachIndexed { index, text ->
                 androidx.compose.material3.OutlinedButton(

@@ -956,6 +956,8 @@ private fun ScheduleBody(
         onConfirmAmbiguity = viewModel::confirmAmbiguity,
         onRequestReplace = viewModel::requestReplace,
         onCancelReplace = viewModel::cancelReplace,
+        onView = viewModel::setView,
+        onDay = viewModel::selectDay,
     )
 }
 
@@ -967,7 +969,7 @@ private fun CornerDestination(
     padding: PaddingValues,
 ) {
     val handle = entry.savedStateHandle
-    val sectionName by handle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
+    val sectionName by handle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Shop.name)
         .collectAsStateWithLifecycle()
     val request by handle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
         .collectAsStateWithLifecycle()

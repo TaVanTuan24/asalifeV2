@@ -146,7 +146,7 @@ class Wp5CornerNavigationTest {
         composeRule.waitForIdle()
         composeRule.wp5ScrollTo("corner_preview_toggle")
         composeRule.onNodeWithTag("corner_preview_toggle")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đã thu gọn xem trước"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang mở xem trước"))
         composeRule.wp5ScrollTo("shop_pending_retry")
         composeRule.wp5ScrollTo("inventory_pending_retry")
         assertEquals(0, purchases())

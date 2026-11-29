@@ -226,6 +226,7 @@ private fun HomeContent(
         // A HUD taller than one chip row (large font) would cover Live2D Asa's face, so her box starts below it.
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val largeHud = hudHeight > 48.dp
+        val nextTask = tasks?.nextTitle?.takeIf { !largeHud && density.fontScale < 1.6f && maxHeight >= 600.dp }
         val live2dTop = if (largeHud) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
         CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onTapAsaLive2d, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
         HomeHud(
@@ -269,6 +270,15 @@ private fun HomeContent(
             contentAlignment = Alignment.Center,
         ) {
             GearGlyph(MaterialTheme.colorScheme.onSurface)
+        }
+        if (nextTask != null) {
+            AsaSecondaryButton(
+                label = nextTask,
+                onClick = onOpenTasks,
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .padding(start = AsaSpacing.md, end = 92.dp, bottom = AsaSpacing.md)
+                    .testTag("home_next_task"),
+            )
         }
         ChatFab(onClick = { chatOpen = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(AsaSpacing.md))
     }

@@ -4,6 +4,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -86,7 +87,7 @@ class PersonalGoalUiTest {
         // Only the personal task can be renamed.
         assertEquals(1, composeRule.onAllNodesWithTag("edit_goal").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Đặt mục tiêu").performClick()
-        composeRule.onNodeWithTag("goal_input").performTextReplacement("Đọc 20 trang sách")
+        composeRule.onNodeWithTag("goal_input").assertIsDisplayed().assertIsFocused().performTextReplacement("Đọc 20 trang sách")
         composeRule.onNodeWithTag("goal_save").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("Đọc 20 trang sách"), saved)

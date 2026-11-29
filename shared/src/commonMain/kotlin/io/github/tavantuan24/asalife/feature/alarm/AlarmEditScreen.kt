@@ -54,6 +54,8 @@ import io.github.tavantuan24.asalife.resources.alarms_label
 import io.github.tavantuan24.asalife.resources.alarms_repeat
 import io.github.tavantuan24.asalife.resources.wp4_delete_alarm
 import io.github.tavantuan24.asalife.resources.wp4_edit_alarm
+import io.github.tavantuan24.asalife.resources.wp4_add_alarm
+import io.github.tavantuan24.asalife.resources.alarm_trial_save_hint
 import io.github.tavantuan24.asalife.resources.wp4_label_limit
 import io.github.tavantuan24.asalife.resources.wp4_once
 import io.github.tavantuan24.asalife.resources.wp4_save_alarm
@@ -87,7 +89,7 @@ fun AlarmEditScreen(
     val draft = state.draft
     val busy = state.saving || state.deleting
     TimeScreenScaffold(
-        title = stringResource(Res.string.wp4_edit_alarm),
+        title = stringResource(if (state.creating) Res.string.wp4_add_alarm else Res.string.wp4_edit_alarm),
         onBack = onBack,
         modifier = modifier,
         actions = {
@@ -121,6 +123,9 @@ fun AlarmEditScreen(
                 verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
             ) {
                 AsaCard(Modifier.fillMaxWidth()) {
+                    if (state.creating && state.baselineLabel == AlarmsViewModel.TRIAL_LABEL) {
+                        Text(stringResource(Res.string.alarm_trial_save_hint), style = MaterialTheme.typography.bodyMedium)
+                    }
                     AlarmTimePicker(
                         value = state.timeInput,
                         onValueChange = onTimeInput,

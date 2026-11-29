@@ -258,7 +258,7 @@ fun WelcomeScreen(
                         loading = state.saving,
                         modifier = Modifier.fillMaxWidth().testTag("welcome_continue"),
                     )
-                    AsaTextButton(
+                    if (state.nameExpanded) AsaTextButton(
                         label = stringResource(Res.string.welcome_without_name),
                         onClick = onContinueWithoutName,
                         enabled = !state.loading && !state.saving && !state.loadFailed,

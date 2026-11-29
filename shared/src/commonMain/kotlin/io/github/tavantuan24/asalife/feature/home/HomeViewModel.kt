@@ -102,7 +102,12 @@ class HomeViewModel(
             observer.observe(timeChanges).collectLatest {
                 val day = repo.prepareDay(userId)
                 repo.observeDay(userId, day.localDate).collect { list ->
-                    _tasks.value = TodayTasks(done = list.count { it.completedToday }, total = list.size)
+                    val next = list.firstOrNull { !it.completedToday }
+                    _tasks.value = TodayTasks(
+                        done = list.count { it.completedToday },
+                        total = list.size,
+                        nextTitle = next?.let { it.customTitle ?: it.definition.title },
+                    )
                 }
             }
         } catch (cancelled: CancellationException) {

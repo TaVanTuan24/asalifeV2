@@ -87,6 +87,7 @@ data class ScheduleUiState(
     val preferenceWarning: Boolean = false,
     /** Minute of day when the screen opened, used to scroll the grid to now. */
     val nowMinute: Int? = null,
+    val today: ScheduleWeekday = selectedDay,
 )
 
 class ScheduleViewModel(
@@ -131,7 +132,6 @@ class ScheduleViewModel(
         }
     }
 
-    // shortcut: Day/Week view left in the VM after the grid replaced it; drop with the stored preference in a settings cleanup.
     fun setView(view: ScheduleView) {
         savedStateHandle[KEY_VIEW] = view.name
         _state.update { it.copy(view = view) }
@@ -165,10 +165,14 @@ class ScheduleViewModel(
     }
 
     fun refreshTime() {
-        if (savedStateHandle.get<Boolean>(KEY_FOLLOW) == false) return
-        val day = scheduleDayFor(time.snapshot().localDate)
-        savedStateHandle[KEY_DAY] = day.name
-        _state.update { it.copy(selectedDay = day) }
+        val snapshot = time.snapshot()
+        val day = scheduleDayFor(snapshot.localDate)
+        val clock = snapshot.instant.toLocalDateTime(snapshot.zone)
+        val following = savedStateHandle.get<Boolean>(KEY_FOLLOW) != false
+        if (following) savedStateHandle[KEY_DAY] = day.name
+        _state.update {
+            it.copy(today = day, selectedDay = if (following) day else it.selectedDay, nowMinute = clock.hour * 60 + clock.minute)
+        }
     }
 
     fun beginAdd(day: ScheduleWeekday? = null, startMinute: Int? = null, endMinute: Int? = null) {
@@ -664,6 +668,7 @@ class ScheduleViewModel(
             phrase = savedStateHandle.get<String>(KEY_PHRASE).orEmpty(),
             view = view,
             selectedDay = day,
+            today = today,
             interpretationAvailable = interpretationAvailable,
             nowMinute = clock.hour * 60 + clock.minute,
         )

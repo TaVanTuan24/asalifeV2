@@ -71,6 +71,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
+            views.setViewVisibility(R.id.widget_alarm_row, if (glance == null) View.GONE else View.VISIBLE)
+            views.setOnClickPendingIntent(R.id.widget_alarm_row, if (glance == null) open else WidgetIntents.openAlarms(context))
             // No glance = locked or not onboarded yet: a chat request would pop up after onboarding.
             views.setOnClickPendingIntent(R.id.widget_asa_tile, if (glance == null) open else WidgetIntents.openChat(context))
             val pose = widgetPose(glance)
@@ -95,9 +97,10 @@ class TodayWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_bubble, greeting)
             views.setTextViewText(R.id.widget_tasks_count, tasksText(context, glance))
             views.setTextViewText(R.id.widget_alarm, alarm)
+            views.setContentDescription(R.id.widget_alarm_row, alarm)
             // One TalkBack stop reads the whole card; "1/3" alone would be read as a fraction.
             val tasks = context.getString(R.string.widget_tasks_a11y, glance.tasksDone, glance.tasksTotal)
-            views.setContentDescription(R.id.widget_root, listOf(label, greeting, tasks, alarm).joinToString("\n"))
+            views.setContentDescription(R.id.widget_root, listOf(label, greeting, tasks).joinToString("\n"))
             views.setViewVisibility(R.id.widget_progress, if (done) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.widget_progress_done, if (done) View.VISIBLE else View.GONE)
             views.setProgressBar(R.id.widget_progress, glance.tasksTotal.coerceAtLeast(1), glance.tasksDone, false)

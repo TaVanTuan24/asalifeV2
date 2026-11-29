@@ -165,6 +165,7 @@ class Wp5CornerFlowTest {
         earnWake()
         sql("CREATE TRIGGER abort_receipt BEFORE INSERT ON item_consumptions BEGIN SELECT RAISE(ABORT, 'held'); END")
         composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.onNodeWithTag("corner_owned").performClick()
         composeRule.wp5ScrollTo("consume_food_bento")
         composeRule.onNodeWithTag("consume_food_bento").performClick()
         composeRule.wp5WaitForText("Lần dùng trước chưa được xác nhận. Chọn Thử lại để kiểm tra.")

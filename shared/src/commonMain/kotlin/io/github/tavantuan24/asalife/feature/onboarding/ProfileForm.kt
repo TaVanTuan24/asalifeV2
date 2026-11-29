@@ -58,31 +58,6 @@ fun ProfileForm(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(Res.string.profile_gender), style = MaterialTheme.typography.titleMedium)
-        Column(Modifier.fillMaxWidth().selectableGroup()) {
-            Gender.entries.forEach { gender ->
-                val selected = draft.gender == gender
-                val label = genderLabel(gender)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("gender_" + gender.name)
-                        .selectable(
-                            selected = selected,
-                            enabled = editable,
-                            role = Role.RadioButton,
-                            onClick = {
-                                onDraftChange(draft.copy(gender = if (selected) null else gender))
-                            },
-                        )
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(if (selected) "✓ " + label else label)
-                }
-            }
-        }
         ProfileNameField(
             value = draft.displayName,
             onValueChange = { onDraftChange(draft.copy(displayName = it)) },
@@ -110,6 +85,31 @@ fun ProfileForm(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text((if (confirmFallbackName) "✓ " else "") + stringResource(Res.string.profile_use_fallback_name))
+            }
+        }
+        Text(stringResource(Res.string.profile_gender), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.fillMaxWidth().selectableGroup()) {
+            Gender.entries.forEach { gender ->
+                val selected = draft.gender == gender
+                val label = genderLabel(gender)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("gender_" + gender.name)
+                        .selectable(
+                            selected = selected,
+                            enabled = editable,
+                            role = Role.RadioButton,
+                            onClick = {
+                                onDraftChange(draft.copy(gender = if (selected) null else gender))
+                            },
+                        )
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (selected) "✓ " + label else label)
+                }
             }
         }
         ProfileAgeField(

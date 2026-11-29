@@ -50,10 +50,10 @@ class HomeTasksTest {
             assertNull(viewModel.tasks.value) // not counted until Home is on screen
             viewModel.onResume()
             runCurrent()
-            assertEquals(TodayTasks(done = 1, total = 3), viewModel.tasks.value)
+            assertEquals(TodayTasks(done = 1, total = 3, nextTitle = "water"), viewModel.tasks.value)
             day.value = day.value.map { quest(it.definition.id, done = it.definition.id != "walk") }
             runCurrent()
-            assertEquals(TodayTasks(done = 2, total = 3), viewModel.tasks.value)
+            assertEquals(TodayTasks(done = 2, total = 3, nextTitle = "walk"), viewModel.tasks.value)
             viewModel.onPause()
             viewModel.viewModelScope.cancel()
             runCurrent()

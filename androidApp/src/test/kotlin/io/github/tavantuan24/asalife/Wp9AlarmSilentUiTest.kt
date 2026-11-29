@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val SILENT = "Báo thức sẽ không kêu: thông báo và báo thức đúng giờ đều đang tắt. Bật thông báo để báo thức hiện ra."
+private const val SILENT = "Báo thức sẽ không kêu"
 private const val LIMITED = "Báo thức hiện có thể trễ."
 
 @RunWith(RobolectricTestRunner::class)
@@ -67,7 +67,7 @@ class Wp9AlarmSilentUiTest {
         list(wp9AlarmsSilent()) { asked++ }
         assertEquals(1, composeRule.onAllNodesWithText(SILENT).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText(LIMITED).fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("alarm_silent_fix").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("alarm_silent_fix").assertIsDisplayed().performClick()
         assertEquals(1, asked)
     }
 

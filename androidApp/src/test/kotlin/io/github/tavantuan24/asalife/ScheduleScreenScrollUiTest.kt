@@ -29,7 +29,12 @@ class ScheduleScreenScrollUiTest {
         composeRule.activity.setContent {
             AsaV2Theme {
                 ScheduleScreen(
-                    state = ScheduleUiState(ready = true, nowMinute = 14 * 60 + 20),
+                    state = ScheduleUiState(
+                        ready = true,
+                        view = io.github.tavantuan24.asalife.feature.schedule.ScheduleView.Week,
+                        rules = io.github.tavantuan24.asalife.fixtures.wp4PopulatedRules(),
+                        nowMinute = 14 * 60 + 20,
+                    ),
                     onBack = {}, onBeginAdd = { _, _, _ -> }, onBeginEdit = {}, onEdit = {}, onDismissEditor = {},
                     onSaveEditor = {}, onDelete = {}, onOpenAi = {}, onCloseAi = {}, onPhrase = {}, onInterpret = {},
                     onEditPreview = { _, _ -> }, onCancelPreview = {}, onConfirmPreview = {},

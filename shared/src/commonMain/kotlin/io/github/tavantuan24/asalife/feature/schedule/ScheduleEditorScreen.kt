@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.schedule
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -8,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +54,10 @@ import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.feature.alarm.AlarmTimeInput
 import io.github.tavantuan24.asalife.feature.alarm.AlarmTimePicker
+import io.github.tavantuan24.asalife.feature.alarm.parseAlarmHour
+import io.github.tavantuan24.asalife.feature.alarm.parseAlarmMinute
+import io.github.tavantuan24.asalife.app.theme.Wp4Layout
+import io.github.tavantuan24.asalife.resources.schedule_apply_time
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_cancel
@@ -101,7 +111,7 @@ internal fun ScheduleEditorScreen(
         }
         if (dirty) discard = true else onBack()
     }
-    CloseOnBack(enabled = !discard && !confirmDelete, onBack = ::goBack)
+    CloseOnBack(enabled = picking == null && !discard && !confirmDelete, onBack = ::goBack)
     TimeScreenScaffold(
         title = if (editor.creating) stringResource(Res.string.wp4_editor_add) else stringResource(Res.string.wp4_editor_edit),
         onBack = ::goBack,
@@ -142,32 +152,16 @@ internal fun ScheduleEditorScreen(
                     label = stringResource(Res.string.wp4_field_start),
                     value = editor.start,
                     selected = picking == "start",
-                    onClick = { picking = if (picking == "start") null else "start" },
+                    onClick = { if (!saving && !deleting) picking = "start" },
                     modifier = Modifier.weight(1f).testTag("schedule_editor_start"),
                 )
                 ScheduleTimeButton(
                     label = stringResource(Res.string.wp4_field_end),
                     value = editor.end,
                     selected = picking == "end",
-                    onClick = { picking = if (picking == "end") null else "end" },
+                    onClick = { if (!saving && !deleting) picking = "end" },
                     modifier = Modifier.weight(1f).testTag("schedule_editor_end"),
                 )
-            }
-            picking?.let { field ->
-                val current = if (field == "start") editor.start else editor.end
-                // key: switching between start and end must reset the dial to that field's time.
-                key(field) {
-                    AlarmTimePicker(
-                        value = scheduleTimeInput(current),
-                        onValueChange = { input ->
-                            val text = input.hourText + ":" + input.minuteText
-                            onEdit(if (field == "start") editor.copy(start = text) else editor.copy(end = text))
-                        },
-                        enabled = !saving && !deleting,
-                        liveCommit = true,
-                        modifier = Modifier.fillMaxWidth().testTag("schedule_time_picker"),
-                    )
-                }
             }
             if (legacy == null) {
                 AsaWeekdayPicker(
@@ -218,6 +212,20 @@ internal fun ScheduleEditorScreen(
             }
         }
     }
+    picking?.let { field ->
+        key(editor.id, field) {
+            val start = field == "start"
+            ScheduleTimeDialog(
+                label = stringResource(if (start) Res.string.wp4_field_start else Res.string.wp4_field_end),
+                initial = scheduleTimeInput(if (start) editor.start else editor.end),
+                onDismiss = { picking = null },
+                onApply = { time ->
+                    onEdit(if (start) editor.copy(start = time) else editor.copy(end = time))
+                    picking = null
+                },
+            )
+        }
+    }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
@@ -257,6 +265,50 @@ internal fun ScheduleEditorScreen(
 }
 
 /** "08:30" -> hour "08", minute "30"; a half-typed value keeps what was typed so the "time" error still shows. */
+@Composable
+private fun ScheduleTimeDialog(
+    label: String,
+    initial: AlarmTimeInput,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit,
+) {
+    var hour by rememberSaveable { mutableStateOf(initial.hourText) }
+    var minute by rememberSaveable { mutableStateOf(initial.minuteText) }
+    val valid = parseAlarmHour(hour) != null && parseAlarmMinute(minute) != null
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                val numericOnly = maxHeight < 540.dp ||
+                    LocalDensity.current.fontScale >= Wp4Layout.compactFontScale || talkBackEnabled()
+                Column(Modifier.fillMaxSize().imePadding().padding(AsaSpacing.md)) {
+                    Text(label, style = MaterialTheme.typography.titleLarge)
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = AsaSpacing.sm),
+                    ) {
+                        AlarmTimePicker(
+                            value = AlarmTimeInput(hour, minute),
+                            onValueChange = {
+                                hour = it.hourText
+                                minute = it.minuteText
+                            },
+                            liveCommit = true,
+                            numericOnly = numericOnly,
+                            modifier = Modifier.testTag("schedule_time_picker"),
+                        )
+                    }
+                    AsaPrimaryButton(
+                        label = stringResource(Res.string.schedule_apply_time),
+                        onClick = { onApply(hour.padStart(2, '0') + ":" + minute.padStart(2, '0')) },
+                        enabled = valid,
+                        modifier = Modifier.fillMaxWidth().testTag("schedule_apply_time"),
+                    )
+                    AsaTextButton(stringResource(Res.string.wp4_cancel), onDismiss, Modifier.testTag("schedule_cancel_time"))
+                }
+            }
+        }
+    }
+}
+
 internal fun scheduleTimeInput(text: String): AlarmTimeInput {
     val parts = text.split(":", limit = 2)
     return AlarmTimeInput(hourText = parts[0].trim(), minuteText = parts.getOrElse(1) { "" }.trim())

@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.widget
 
 import android.content.Intent
+import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
@@ -88,10 +89,12 @@ class TodayWidgetTest {
         val root = rootOf(TodayWidgetProvider.views(app, glance(1, "2026-11-16T23:30:00Z")))
         assertEquals(View.VISIBLE, root.findViewById<View>(R.id.widget_tasks_label).visibility)
         assertEquals(
-            "Asa hôm nay\n${textOf(root, R.id.widget_bubble)}\nViệc nhỏ: xong 1 trên 3\nBáo thức 06:30 hôm nay",
+            "Asa hôm nay\n${textOf(root, R.id.widget_bubble)}\nViệc nhỏ: xong 1 trên 3",
             root.contentDescription?.toString(),
         )
         assertEquals(true, clicked(root, R.id.widget_asa_tile).getBooleanExtra(WidgetIntents.EXTRA_OPEN_CHAT, false))
+        assertEquals("Báo thức 06:30 hôm nay", root.findViewById<View>(R.id.widget_alarm_row).contentDescription)
+        assertEquals(BubbleRoutes.ALARMS, clicked(root, R.id.widget_alarm_row).getStringExtra(BubbleRoutes.EXTRA))
     }
 
     @Test

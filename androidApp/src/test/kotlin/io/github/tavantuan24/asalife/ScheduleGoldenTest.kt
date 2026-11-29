@@ -44,7 +44,7 @@ class ScheduleGoldenTest {
     @Test
     fun emptyDayAndPopulatedWeek_lightAndDark() {
         capture(empty(), "s9_schedule_empty")
-        capture(sample(), "s9_schedule_week")
+        capture(sample().copy(view = ScheduleView.Week), "s9_schedule_week")
     }
 
     @Test
@@ -56,11 +56,11 @@ class ScheduleGoldenTest {
     )
     fun emptyAndPopulatedWeek_largeText() {
         show(empty(), dark = false)
-        composeRule.onNodeWithTag("schedule_grid").assertExists()
+        composeRule.onNodeWithTag("schedule_add").assertIsDisplayed()
         capture(empty(), "s9_schedule_empty_large")
-        show(sample(), dark = false)
+        show(sample().copy(view = ScheduleView.Week), dark = false)
         composeRule.onNodeWithTag("schedule_grid").assertExists()
-        capture(sample(), "s9_schedule_week_large")
+        capture(sample().copy(view = ScheduleView.Week), "s9_schedule_week_large")
     }
 
     private fun capture(state: ScheduleUiState, name: String) {

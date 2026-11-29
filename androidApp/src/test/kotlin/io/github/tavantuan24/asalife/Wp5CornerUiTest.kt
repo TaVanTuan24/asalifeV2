@@ -258,6 +258,23 @@ class Wp5CornerUiTest {
     }
 
     @Test
+    fun paidFoodShowsTheOwnedActionInsteadOfTheNextPurchaseShortfall() {
+        show {
+            CornerSample(
+                initial = CornerSelection(CornerSection.Shop, detailItemId = "food_bento"),
+                shop = Wp5States.shop(balance = 0, items = Wp5States.catalog(mapOf("food_bento" to 2L))),
+                inventory = Wp5States.owned(),
+                purchase = ShopPurchaseState.Resolved("food_bento", Wp5States.purchased),
+                onOpenSmallTasks = {},
+            )
+        }
+        composeRule.onNodeWithText("Đã thêm vào đồ của mình.").assertIsDisplayed()
+        composeRule.onNodeWithTag("wp5_open_owned").assertIsEnabled()
+        composeRule.onAllNodesWithTag("buy_food_bento").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("wp5_open_tasks").assertCountEquals(0)
+    }
+
+    @Test
     fun ownedActions_showTypeSpecificVerbsAndSavedStates() {
         show { CornerSample() }
         fun row(id: String, text: String) {
@@ -301,7 +318,11 @@ class Wp5CornerUiTest {
         composeRule.wp5ScrollTo("equip_accessory_beret")
         val note = composeRule.onNodeWithTag("sprite_note_accessory_beret", useUnmergedTree = true)
         note.assertExists()
-        composeRule.onNodeWithText("Món này hiển thị bằng hình 2D để Asa mặc đúng đồ bạn chọn.", useUnmergedTree = true).assertExists()
+        composeRule.onNode(
+            hasText("Món này hiển thị bằng hình 2D để Asa mặc đúng đồ bạn chọn.") and
+                androidx.compose.ui.test.hasAnyAncestor(hasTestTag("sprite_note_accessory_beret")),
+            useUnmergedTree = true,
+        ).assertExists()
         val noteBounds = note.getBoundsInRoot()
         val button = composeRule.onNodeWithTag("equip_accessory_beret").getBoundsInRoot()
         assertTrue(noteBounds.bottom <= button.top, "explanation must precede Đeo")

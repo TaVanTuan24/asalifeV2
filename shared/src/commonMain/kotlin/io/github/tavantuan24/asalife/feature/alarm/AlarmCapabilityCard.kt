@@ -35,6 +35,7 @@ import io.github.tavantuan24.asalife.resources.wp4_exact_off
 import io.github.tavantuan24.asalife.resources.wp4_exact_on
 import io.github.tavantuan24.asalife.resources.wp4_fullscreen_action
 import io.github.tavantuan24.asalife.resources.wp4_notifications_action
+import io.github.tavantuan24.asalife.resources.alarm_silent_heading
 import io.github.tavantuan24.asalife.resources.wp9_alarm_silent
 import io.github.tavantuan24.asalife.resources.wp9_alarm_silent_action
 import org.jetbrains.compose.resources.stringResource
@@ -54,7 +55,7 @@ internal fun LazyListScope.alarmCapabilityItems(
             AsaStatusMessage(
                 text = stringResource(
                     when (level) {
-                        AlarmCapability.SILENT -> Res.string.wp9_alarm_silent
+                        AlarmCapability.SILENT -> Res.string.alarm_silent_heading
                         AlarmCapability.LIMITED -> Res.string.wp4_alarm_limited
                         AlarmCapability.OK -> Res.string.wp4_capability_ok
                     },
@@ -83,6 +84,7 @@ internal fun LazyListScope.alarmCapabilityItems(
         }
     }
     if (!expanded) return
+    if (level == AlarmCapability.SILENT) item { StatusRow(stringResource(Res.string.wp9_alarm_silent)) }
     item {
         CapabilityAction(
             status = stringResource(if (permissions.exactGranted) Res.string.wp4_exact_on else Res.string.wp4_exact_off),

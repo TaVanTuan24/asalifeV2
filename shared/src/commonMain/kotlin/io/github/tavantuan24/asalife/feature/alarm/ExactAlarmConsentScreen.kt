@@ -16,11 +16,9 @@ import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
-import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.back
 import io.github.tavantuan24.asalife.resources.wp4_exact_body
 import io.github.tavantuan24.asalife.resources.wp4_exact_limit
 import io.github.tavantuan24.asalife.resources.wp4_exact_title
@@ -69,7 +67,6 @@ fun ExactAlarmConsentScreen(
                     modifier = Modifier.testTag("consent_silent_warning"),
                 )
             }
-            AsaTextButton(stringResource(Res.string.back), onBack, Modifier.testTag("consent_back_text"))
         }
     }
 }

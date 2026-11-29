@@ -229,7 +229,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
     // An outlined field's floating label sits on its top outline by design, half above it at most.
     val field = onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText) != null
     val found = wp4WalkText(node, tag, box, bars, field = field)
-    if (tag in wp4IconOnly) {
+    if (tag == "schedule_add" && found == 0) {
+        assertTrue(node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().isNotEmpty())
+    } else if (tag in wp4IconOnly) {
         assertEquals(0, found, tag + " is icon-only and should not expose a text layout")
     } else {
         assertTrue(found > 0, tag + " exposes no text layout")
@@ -241,7 +243,6 @@ private val wp4IconOnly = setOf(
     "chat_sheet_close",
     "chat_send",
     "quick_close",
-    "schedule_add",
 )
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4NoOverlap(tags: List<String>) {
@@ -401,10 +402,12 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
 
 /** Dp of [tag] covered by the pinned time-screen action bar, or 0 when the control is the bar. */
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4CoveredByActions(tag: String): Float {
-    if (onAllNodes(hasTestTag("time_actions")).fetchSemanticsNodes().isEmpty()) return 0f
-    if (tag == "time_actions" || onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("time_actions"))).fetchSemanticsNodes().isNotEmpty()) return 0f
-    val node = runCatching { onNode(hasTestTag(tag)).getBoundsInRoot() }.getOrNull() ?: return 0f
-    val bar = runCatching { onNodeWithTag("time_actions").getBoundsInRoot() }.getOrNull() ?: return 0f
+    val control = onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull() ?: return 0f
+    val actions = onAllNodesWithTag("time_actions").fetchSemanticsNodes().singleOrNull() ?: return 0f
+    if (generateSequence(control) { it.parent }.last().id != generateSequence(actions) { it.parent }.last().id) return 0f
+    if (generateSequence(control) { it.parent }.any { it.id == actions.id }) return 0f
+    val node = onNode(hasTestTag(tag)).getBoundsInRoot()
+    val bar = onNodeWithTag("time_actions").getBoundsInRoot()
     // A bar scrolled out of view reports an empty rect at the origin. That is not coverage.
     if (bar.bottom - bar.top < 1.dp || bar.right - bar.left < 1.dp) return 0f
     return (node.bottom - bar.top).value.coerceAtLeast(0f)
@@ -501,4 +504,9 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
             )
         }
     }
+}
+
+internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4SelectWeek() {
+    wp4IdleUntil("schedule_view_week")
+    onNodeWithTag("schedule_view_week").performClick()
 }

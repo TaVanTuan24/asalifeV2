@@ -194,7 +194,7 @@ class NavigationTest {
     fun backFromOtherTab_returnsHomeThenExits() {
         waitForHome()
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitUntilText("Mặc") // the gifted Xanh SM uniform: owned list loaded
+        waitUntilText("Mũ beret")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
@@ -224,7 +224,7 @@ class NavigationTest {
         val density = composeRule.density.density
         applyStatusBar((24f * density).toInt())
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitUntilText("Mặc") // the gifted Xanh SM uniform: owned list loaded
+        waitUntilText("Mũ beret")
         assertEquals(1, routeCount<AsaCorner>())
         composeRule.onNodeWithTag("tab_corner").assertIsDisplayed()
         pressSystemBack()
@@ -232,7 +232,7 @@ class NavigationTest {
         assertEquals(1, routeCount<Home>())
         assertEquals(0, routeCount<AsaCorner>())
         composeRule.onNodeWithTag("tab_corner").performClick()
-        waitUntilText("Mặc") // the gifted Xanh SM uniform: owned list loaded
+        waitUntilText("Mũ beret")
         assertEquals(1, routeCount<AsaCorner>())
         pressSystemBack()
         waitForHome()

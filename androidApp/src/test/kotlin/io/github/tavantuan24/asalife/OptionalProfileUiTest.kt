@@ -71,6 +71,19 @@ class OptionalProfileUiTest {
     }
 
     @Test
+    fun lastFieldAndSave_areReachableAboveTheKeyboard() {
+        openOptionalForm()
+        val field = composeRule.onNodeWithTag("profile_schedule")
+        field.performScrollTo().performTextReplacement("9–17")
+        val imePx = (250 * composeRule.activity.resources.displayMetrics.density).toInt()
+        composeRule.wp4ShowIme(imePx)
+        field.performScrollTo()
+        composeRule.wp4AboveIme("profile_schedule", imePx)
+        composeRule.onNodeWithTag("onboarding_save").performScrollTo()
+        composeRule.wp4AboveIme("onboarding_save", imePx)
+    }
+
+    @Test
     fun saveWithMissingDemographics_keepsUnprovidedFallback() {
         openOptionalForm()
         composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()

@@ -35,7 +35,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Today's tally of small tasks, for the Home HUD. */
-data class TodayTasks(val done: Int, val total: Int)
+data class TodayTasks(val done: Int, val total: Int, val nextTitle: String? = null)
 
 /**
  * Light Home HUD: the xu balance and today's small-task count, each a shortcut to its tab.

@@ -25,7 +25,7 @@ internal fun plannerSectionOrDefault(raw: String?): PlannerSection =
     raw?.let { runCatching { PlannerSection.valueOf(it) }.getOrNull() } ?: PlannerSection.Schedule
 
 internal fun cornerSectionOrDefault(raw: String?): CornerSection =
-    raw?.let { runCatching { CornerSection.valueOf(it) }.getOrNull() } ?: CornerSection.Owned
+    raw?.let { runCatching { CornerSection.valueOf(it) }.getOrNull() } ?: CornerSection.Shop
 
 internal fun NavHostController.openTab(
     tab: AppTab,

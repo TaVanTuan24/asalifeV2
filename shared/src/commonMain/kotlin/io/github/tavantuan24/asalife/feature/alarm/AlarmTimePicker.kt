@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -64,15 +66,16 @@ internal fun AlarmTimePicker(
     liveCommit: Boolean = false,
     /** Scroll columns in place of the dial; they always apply at once. */
     wheel: Boolean = false,
+    numericOnly: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(if (preferNumeric) "numeric" else "auto") }
-    val numeric = when (mode) {
+    val numeric = numericOnly || when (mode) {
         "numeric" -> true
         "dial" -> false
         else -> preferNumeric || LocalDensity.current.fontScale >= Wp4Layout.compactFontScale || talkBackEnabled()
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
+        if (!numericOnly) FlowRow(horizontalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
             AsaChoiceChip(
                 label = stringResource(if (wheel) Res.string.alarm_time_wheel else Res.string.wp4_time_dial),
                 selected = !numeric,
@@ -94,6 +97,7 @@ internal fun AlarmTimePicker(
                 onValueChange = { onValueChange(value.copy(hourText = it)) },
                 enabled = enabled,
                 label = { Text(stringResource(Res.string.wp4_hour)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("alarm_hour_input"),
             )
             OutlinedTextField(
@@ -101,6 +105,7 @@ internal fun AlarmTimePicker(
                 onValueChange = { onValueChange(value.copy(minuteText = it)) },
                 enabled = enabled,
                 label = { Text(stringResource(Res.string.wp4_minute)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("alarm_minute_input"),
             )
         } else if (wheel) {

@@ -93,8 +93,7 @@ fun AlarmsScreen(
 ) {
     val next = state.alarms.firstOrNull { it.id == state.nextAlarmId }
     var capabilityExpanded by rememberSaveable { mutableStateOf(false) }
-    // A problem sits under the next alarm, where it matters; an all-clear waits at the end.
-    val capabilityFirst = alarmCapability(state.permissions) != AlarmCapability.OK
+    val capabilityLevel = alarmCapability(state.permissions)
     val capability: LazyListScope.() -> Unit = {
         alarmCapabilityItems(
             permissions = state.permissions,
@@ -138,6 +137,7 @@ fun AlarmsScreen(
             contentPadding = PaddingValues(top = padding.calculateTopPadding() + AsaSpacing.xs, bottom = AsaSpacing.xs),
             verticalArrangement = Arrangement.spacedBy(Wp4Layout.rowGap),
         ) {
+            if (state.supported && capabilityLevel == AlarmCapability.SILENT) capability()
             if (!state.supported) {
                 item {
                     AsaStatusMessage(stringResource(Res.string.wp4_alarm_unsupported), AsaMessageTone.Info, modifier = Modifier.testTag("alarm_unsupported"))
@@ -165,7 +165,7 @@ fun AlarmsScreen(
             if (next != null) {
                 item { NextAlarmCard(next) }
             }
-            if (state.supported && capabilityFirst) capability()
+            if (state.supported && capabilityLevel == AlarmCapability.LIMITED) capability()
             if (state.supported && state.alarms.isEmpty() && !state.loadError) {
                 item { Text(stringResource(Res.string.wp4_alarm_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("alarm_empty")) }
             }
@@ -181,7 +181,7 @@ fun AlarmsScreen(
             items(state.alarms.size) { index ->
                 AlarmRow(state.alarms[index], state.supported, onToggle, onEdit)
             }
-            if (state.supported && !capabilityFirst) capability()
+            if (state.supported && capabilityLevel == AlarmCapability.OK) capability()
         }
     }
 }

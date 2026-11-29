@@ -581,7 +581,7 @@
     <string name="wp5_use_description">%1$s: %2$s</string>
     <string name="wp5_equipped">Đã lưu: %1$s.</string>
     <string name="wp6_chat_title">Asa</string>
-    <string name="wp6_mode_offline">Ngoại tuyến · câu trả lời có sẵn trên máy</string>
+    <string name="wp6_mode_offline">Ngoại tuyến</string>
     <string name="wp6_mode_online">Trực tuyến</string>
     <string name="wp6_go_online">Bật trò chuyện trực tuyến</string>
     <string name="wp6_go_offline">Dùng ngoại tuyến</string>
@@ -593,7 +593,7 @@
     <string name="wp6_waiting">Asa đang trả lời…</string>
     <string name="wp6_online_fallback">Chưa kết nối được. Bạn có thể thử lại hoặc dùng ngoại tuyến.</string>
     <string name="wp6_tts_missing">Máy chưa có giọng đọc tiếng Việt.</string>
-    <string name="wp6_send_failed">Chưa gửi được. Tin nhắn vẫn còn, bạn thử lại nhé.</string>
+    <string name="wp6_send_failed">Chưa gửi được. Bản nháp vẫn còn.</string>
     <string name="wp6_consent_title">Gửi tin nhắn trực tuyến?</string>
     <string name="wp6_consent_summary">Tin nhắn sẽ được gửi đến máy chủ AsaLife và nhà cung cấp AI để Asa trả lời.</string>
     <string name="wp6_consent_scope">Mỗi lần gửi gồm: nội dung tin nhắn, tên Asa gọi bạn, số xu, trang phục đang mặc, tóm tắt việc nhỏ hôm nay, giờ trên máy và mã cài đặt của ứng dụng.</string>
@@ -659,7 +659,7 @@
     <string name="wp7_consent_title">Cho Asa xuất hiện trên ứng dụng khác?</string>
     <string name="wp7_consent_body">Asa sẽ hiện thành một nhân vật nhỏ khi bạn bật. AsaLife không đọc nội dung màn hình của ứng dụng khác.</string>
     <string name="wp7_consent_controls">Bạn có thể ẩn hoặc tắt ngay từ Asa nổi.</string>
-    <string name="wp7_consent_next">Bước tiếp theo mở cài đặt của máy. Hãy bật “Hiển thị trên ứng dụng khác” cho AsaLife rồi quay lại.</string>
+    <string name="wp7_consent_next">Nếu cài đặt mở danh sách ứng dụng, chọn AsaLife. Bật “Hiển thị trên ứng dụng khác” rồi quay lại.</string>
     <string name="wp7_consent_allow">Mở cài đặt quyền</string>
     <string name="wp7_consent_later">Để sau</string>
     <string name="wp7_preview_label">Xem trước</string>
@@ -683,7 +683,7 @@
     <string name="wp9_alarm_silent_action">Bật thông báo</string>
     <string name="wp9_inexact_silent">Thông báo đang tắt. Nếu dùng gần đúng mà chưa bật thông báo, báo thức sẽ không kêu.</string>
     <string name="ami_section_title">Giọng Asa trên máy</string>
-    <string name="ami_section_body">Tải gói giọng để Asa đọc trên máy. Nếu chưa tải, tải lỗi, gói hỏng hoặc máy không chạy được, Asa vẫn dùng giọng hệ thống.</string>
+    <string name="ami_section_body">Tải gói để Asa đọc trên máy. Giọng hệ thống được dùng khi gói chưa sẵn sàng.</string>
     <string name="ami_size">Dung lượng: khoảng %1$d MB</string>
     <string name="ami_free">Bộ nhớ trống: %1$s</string>
     <string name="ami_wifi_only">Chỉ tải bằng Wi-Fi</string>
@@ -720,7 +720,7 @@
     <string name="ami_quality_fast_ready">Đang dùng Asa nhanh</string>
     <string name="ami_fast_download">Tải bản nhanh</string>
     <string name="ami_fast_delete">Xóa bản nhanh</string>
-    <string name="alarm_trial">Thử báo thức sau 2 phút</string>
+    <string name="alarm_trial">Chuẩn bị báo thức thử</string>
     <string name="schedule_grid_block_desc">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="schedule_grid_draft">bản nháp</string>
     <string name="schedule_add_fab">Thêm lịch</string>
@@ -743,4 +743,9 @@
     <string name="schedule_reminder_minutes">%1$s phút</string>
     <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
     <string name="schedule_now_label">Hiện lịch đang diễn ra trên màn hình khóa</string>
+    <string name="alarm_silent_heading">Báo thức sẽ không kêu</string>
+    <string name="alarm_trial_save_hint">Bấm Lưu báo thức để đặt giờ thử.</string>
+    <string name="schedule_apply_time">Áp dụng</string>
+    <string name="settings_jump">Đến mục cài đặt</string>
+    <string name="schedule_no_rules">Chưa có lịch lặp.</string>
 </resources>
