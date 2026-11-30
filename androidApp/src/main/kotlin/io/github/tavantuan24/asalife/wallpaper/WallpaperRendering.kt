@@ -14,7 +14,6 @@ import android.util.Log
 import android.view.Surface
 import io.github.tavantuan24.asalife.R
 import io.github.tavantuan24.asalife.feature.onboarding.isReducedMotion
-import io.github.tavantuan24.asalife.live2d.AsaLive2DModel
 import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
 import io.github.tavantuan24.asalife.live2d.Live2DCore
 import io.github.tavantuan24.asalife.live2d.Live2DEglContext
@@ -34,6 +33,7 @@ internal class WallpaperRendering(
     private val targets = LinkedHashSet<WallpaperTarget>()
     private val stillBitmap by lazy { BitmapFactory.decodeResource(context.resources, R.drawable.widget_asa_idle) }
     private val stillPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val backdrop = WallpaperBackdrop(context.assets)
     private var interactive = false
     private var modelId = WallpaperModelStore.BASE_MODEL
     private var renderer: AsaLive2DRenderer? = null
@@ -260,7 +260,7 @@ internal class WallpaperRendering(
             val current = renderer
             // Keep asset loading off the system callback. The next visible frame draws Asa.
             if (current == null || !drawModel(current, target, advanceMotion = false)) {
-                AsaLive2DModel.clearWallpaperBackground()
+                backdrop.drawGl(target.width, target.height)
             }
             egl.swap(window)
         } catch (error: RuntimeException) {
@@ -281,6 +281,7 @@ internal class WallpaperRendering(
             model.resetFrameClock()
             motionPaused = false
         }
+        backdrop.drawGl(target.width, target.height)
         model.drawFrame(advanceMotion)
         return !model.isFailed()
     }
@@ -311,13 +312,14 @@ internal class WallpaperRendering(
         try {
             val canvas = surface.lockCanvas(null)
             try {
-                canvas.drawColor(AsaLive2DModel.WALLPAPER_BACKGROUND_COLOR)
+                backdrop.drawCanvas(canvas)
                 stillBitmap?.let { bitmap ->
-                    val scale = minOf(canvas.width * 0.70f / bitmap.width, canvas.height * 0.58f / bitmap.height)
+                    // Same size and floor line as the Live2D pose.
+                    val scale = minOf(canvas.width * 0.9f / bitmap.width, canvas.height * 0.58f / bitmap.height)
                     val halfWidth = bitmap.width * scale / 2f
                     val halfHeight = bitmap.height * scale / 2f
                     val x = canvas.width * 0.5f
-                    val y = canvas.height * 0.68f
+                    val y = canvas.height * 0.91f - halfHeight
                     canvas.drawBitmap(bitmap, null, RectF(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight), stillPaint)
                 }
             } finally {
@@ -348,6 +350,7 @@ internal class WallpaperRendering(
         }
         targets.forEach(::closeWindow)
         egl.release()
+        backdrop.forgetGl()
         attemptedId = null
         motionPaused = true
     }
