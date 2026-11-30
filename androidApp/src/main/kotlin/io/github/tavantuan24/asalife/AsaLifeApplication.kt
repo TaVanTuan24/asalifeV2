@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife
 
 import android.app.Application
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.work.Configuration
@@ -17,15 +18,19 @@ import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.backup.RestoreMarker
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
+import io.github.tavantuan24.asalife.wallpaper.publishWallpaperOutfit
 import io.github.tavantuan24.asalife.widget.TodayWidgetProvider
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
+import java.io.File
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
@@ -59,6 +64,7 @@ open class AsaLifeApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (currentProcessName() == "$packageName:wallpaper") return
         installWorkManager()
         if (!deviceUserUnlocked()) return
         Handler(Looper.getMainLooper()).post { startUnlockedWork() }
@@ -83,6 +89,9 @@ open class AsaLifeApplication : Application() {
         if (!deviceUserUnlocked() || unlockedWorkStarted) return
         unlockedWorkStarted = true
         val container = appContainer
+        if (BuildConfig.LIVE2D_ENABLED && usesRealDatabase()) {
+            appScope.launch(Dispatchers.IO) { publishWallpaperOutfit(this@AsaLifeApplication, container.profileRepository) }
+        }
         appScope.launch {
             container.timeChanges.collect {
                 runCatching { publishReschedule() }
@@ -144,9 +153,28 @@ open class AsaLifeApplication : Application() {
         }
     }
 
+    /**
+     * Cancels the app-owned collectors and waits for them before Room closes, so a query
+     * already running finishes on an open pool instead of racing close. Only tests call this.
+     */
     open fun closeContainer() {
-        appScope.coroutineContext.cancelChildren()
+        val jobs = appScope.coroutineContext[Job]?.children?.toList().orEmpty()
+        jobs.forEach { it.cancel() }
+        // The collectors run on Dispatchers.Default and never need the calling thread. A collector
+        // that will not stop is a lifetime bug: fail loudly rather than hang or close under it.
+        runBlocking { withTimeout(10_000) { jobs.joinAll() } }
         owned?.close()
         owned = null
+    }
+
+    private fun currentProcessName(): String? {
+        if (Build.VERSION.SDK_INT >= 28) return Application.getProcessName()
+        return runCatching {
+            File("/proc/self/cmdline").inputStream().use { input ->
+                val bytes = ByteArray(256)
+                val count = input.read(bytes)
+                if (count > 0) String(bytes, 0, count, Charsets.UTF_8).substringBefore('\u0000') else null
+            }
+        }.getOrNull()
     }
 }

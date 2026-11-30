@@ -74,6 +74,7 @@ import io.github.tavantuan24.asalife.platform.AndroidSoundPlayer
 import io.github.tavantuan24.asalife.platform.MemorySoundGate
 import io.github.tavantuan24.asalife.live2d.AndroidCharacterRendererFactory
 import io.github.tavantuan24.asalife.live2d.Live2DStage
+import io.github.tavantuan24.asalife.wallpaper.AsaWallpaperSettings
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import java.io.Closeable
@@ -270,6 +271,7 @@ class AndroidAppContainer(
         ),
         scheduleInterpretationAvailable = scheduleInterpretationAvailable,
         amiVoice = amiVoiceController,
+        wallpaperSettings = if (BuildConfig.LIVE2D_ENABLED) ({ AsaWallpaperSettings() }) else null,
         createChatViewModel = {
             ChatViewModel(
                 history = chatHistoryStore,

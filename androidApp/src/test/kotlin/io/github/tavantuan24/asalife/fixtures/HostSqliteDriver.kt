@@ -15,16 +15,23 @@ import java.util.concurrent.locks.ReentrantLock
 internal class HostSqliteDriver : SQLiteDriver {
     private val delegate = BundledSQLiteDriver()
 
+    /** Test hooks, run on the stepping thread around each step and after a connection closes. */
+    @Volatile var beforeStep: (() -> Unit)? = null
+    @Volatile var afterStep: (() -> Unit)? = null
+    @Volatile var onClose: (() -> Unit)? = null
+
     override fun open(fileName: String): SQLiteConnection = LockedConnection(
         delegate.open(
             fileName,
             SQLITE_OPEN_READWRITE or SQLITE_OPEN_CREATE or SQLITE_OPEN_FULLMUTEX,
         ),
+        this,
     )
 }
 
 private class LockedConnection(
     private val delegate: SQLiteConnection,
+    val driver: HostSqliteDriver,
 ) : SQLiteConnection {
     val lock = ReentrantLock()
 
@@ -46,6 +53,7 @@ private class LockedConnection(
             closed = true
             delegate.close()
         }
+        driver.onClose?.invoke()
     }
 
     inline fun <T> withLock(block: () -> T): T {
@@ -83,7 +91,10 @@ private class LockedStatement(
     override fun getColumnCount(): Int = use { delegate.getColumnCount() }
     override fun getColumnName(index: Int): String = use { delegate.getColumnName(index) }
     override fun getColumnType(index: Int): Int = use { delegate.getColumnType(index) }
-    override fun step(): Boolean = use { delegate.step() }
+    override fun step(): Boolean {
+        connection.driver.beforeStep?.invoke()
+        return use { delegate.step() }.also { connection.driver.afterStep?.invoke() }
+    }
     override fun reset() = use { delegate.reset() }
     override fun clearBindings() = use { delegate.clearBindings() }
 

@@ -1048,3 +1048,4 @@ shared io.github.tavantuan24.asalife.domain.alarm.AsaWakeUpSpeechTest|greetingSa
 shared io.github.tavantuan24.asalife.domain.alarm.AsaWakeUpSpeechTest|weatherAddsWhatToWear
 app io.github.tavantuan24.asalife.alarm.AlarmRingServiceTest|asaKeepsTalkingAfterAStop_untilHushed
 app io.github.tavantuan24.asalife.alarm.AlarmRingServiceTest|snoozeEndsAsasTalk
+app io.github.tavantuan24.asalife.alarm.AlarmBootTest|frameworkBroadcast_finishesWithoutUncaughtException

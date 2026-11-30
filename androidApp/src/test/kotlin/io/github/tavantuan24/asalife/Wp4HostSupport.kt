@@ -70,14 +70,22 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
     return false
 }
 
-/** A tap right after recreate() can land before home settles under load; tap again if nothing opened. */
+/**
+ * A tap right after recreate() can land before home settles under load; tap again if nothing opened.
+ * Only Espresso's "app not idle" is retried: any other click or assertion failure is the test's result.
+ */
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4OpenFromHome(section: String, target: String) {
     if (onAllNodesWithTag("open_settings").fetchSemanticsNodes().isEmpty()) wp4GoHome()
     wp4IdleUntil("open_settings")
     repeat(3) {
         // Home has no shortcuts any more: open the Lịch tab, then pick the section.
         listOf("tab_schedule", section).forEach { tag ->
-            if (wp4Appears(tag, 3_000L)) runCatching { onNodeWithTag(tag).performClick() }
+            if (wp4Appears(tag, 3_000L)) {
+                try {
+                    onNodeWithTag(tag).performClick()
+                } catch (_: androidx.test.espresso.AppNotIdleException) {
+                }
+            }
         }
         if (wp4Appears(target, 7_000L)) return
     }

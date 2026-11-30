@@ -109,6 +109,7 @@ class AppContainer(
     val chatOnlineAvailable: Boolean = false,
     val appVersion: String = "",
     val amiVoice: AmiVoiceSettings? = null,
+    val wallpaperSettings: (@Composable () -> Unit)? = null,
 ) {
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()
