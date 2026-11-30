@@ -8,7 +8,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -92,7 +95,11 @@ class PersonalGoalUiTest {
         assertEquals(listOf("Đọc 20 trang sách"), saved)
         assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Đọc 20 trang sách").assertIsDisplayed()
-        composeRule.onNodeWithText("Mục tiêu bạn tự đặt.").assertIsDisplayed()
+        // The hint sits behind the (!) next to the title.
+        composeRule.onNodeWithContentDescription("Mục tiêu bạn tự đặt.").performClick()
+        composeRule.waitForIdle()
+        // Robolectric lays popups out at (0,0) with a squeezed width, so only presence is checked here.
+        composeRule.onNodeWithText("Mục tiêu bạn tự đặt.").assertExists()
         composeRule.onNodeWithText("Đổi mục tiêu").performClick()
         // The editor opens on the current goal.
         composeRule.onNodeWithTag("goal_input").assertTextContains("Đọc 20 trang sách")
@@ -100,6 +107,26 @@ class PersonalGoalUiTest {
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("goal_editor").fetchSemanticsNodes().isEmpty())
         assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun completedQuest_hasNoHint() {
+        composeRule.activity.setContent {
+            AsaV2Theme {
+                QuestsScreen(
+                    state = QuestsUiState.Content(date, "UTC", 0L, 0L, 80L, listOf(wake.copy(claimedCount = 1, earnedAmount = 30L), goal(null)), null, null),
+                    onComplete = { _, _, _ -> },
+                    onRetry = {},
+                    onSaveGoal = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("quest_done_wake").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithContentDescription("Đánh dấu khi bạn đã thức dậy.").fetchSemanticsNodes().isEmpty())
+        // The open task keeps its hint, behind the (!).
+        assertTrue(composeRule.onAllNodesWithText("Một mục tiêu do bạn tự chọn.").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithContentDescription("Một mục tiêu do bạn tự chọn.").assertExists()
     }
 
     @Test

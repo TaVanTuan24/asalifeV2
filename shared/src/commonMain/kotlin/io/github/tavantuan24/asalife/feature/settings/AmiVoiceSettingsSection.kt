@@ -1,5 +1,7 @@
 package io.github.tavantuan24.asalife.feature.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
+import io.github.tavantuan24.asalife.app.components.AsaInfoHint
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
@@ -95,13 +98,15 @@ fun AmiVoiceSettingsSection(
         modifier.fillMaxWidth().padding(top = AsaSpacing.xs).testTag("settings_ami"),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
     ) {
-        Text(
-            text = stringResource(Res.string.ami_section_title),
-            modifier = Modifier.semantics { heading() }.testTag("settings_ami_heading"),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        AmiNote(stringResource(Res.string.ami_section_body))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.ami_section_title),
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() }.testTag("settings_ami_heading"),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            AsaInfoHint(stringResource(Res.string.ami_section_body))
+        }
         AmiNote(stringResource(Res.string.ami_size, state.approxMegabytes), Modifier.testTag("settings_ami_size"))
         AmiNote(stringResource(Res.string.ami_free, formatPackBytes(state.freeBytes)), Modifier.testTag("settings_ami_free"))
         AmiNote(stringResource(Res.string.ami_license))
@@ -260,11 +265,20 @@ private fun AmiQualityChooser(
     onFastDelete: () -> Unit,
 ) {
     val fast = state.fast
-    Text(
-        text = stringResource(Res.string.ami_quality),
-        modifier = Modifier.padding(top = AsaSpacing.xs).testTag("settings_ami_quality"),
-        style = MaterialTheme.typography.titleSmall,
-    )
+    Row(Modifier.padding(top = AsaSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(Res.string.ami_quality),
+            modifier = Modifier.weight(1f, fill = false).testTag("settings_ami_quality"),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        AsaInfoHint(
+            if (state.quality == AmiVoiceQuality.FAST) {
+                stringResource(Res.string.ami_quality_fast_body, fast.approxMegabytes)
+            } else {
+                stringResource(Res.string.ami_quality_natural_body)
+            },
+        )
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
         AsaChoiceChip(
             label = stringResource(Res.string.ami_quality_natural),
@@ -279,15 +293,6 @@ private fun AmiQualityChooser(
             modifier = Modifier.testTag("settings_ami_quality_fast"),
         )
     }
-    Text(
-        text = if (state.quality == AmiVoiceQuality.FAST) {
-            stringResource(Res.string.ami_quality_fast_body, fast.approxMegabytes)
-        } else {
-            stringResource(Res.string.ami_quality_natural_body)
-        },
-        modifier = Modifier.testTag("settings_ami_quality_body"),
-        style = MaterialTheme.typography.bodySmall,
-    )
     if (state.quality != AmiVoiceQuality.FAST) return
     val busy = fast.phase == AmiDownloadPhase.DOWNLOADING || fast.phase == AmiDownloadPhase.VERIFYING
     if (busy) {

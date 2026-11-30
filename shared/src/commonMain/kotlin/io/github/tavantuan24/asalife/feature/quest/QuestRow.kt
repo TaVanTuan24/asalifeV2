@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaCard
+import io.github.tavantuan24.asalife.app.components.AsaInfoHint
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
@@ -68,11 +69,15 @@ internal fun QuestRow(
         Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
             QuestGlyph(quest.definition.id)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!completed && hint != null) AsaInfoHint(hint)
+                }
                 if (completed) {
                     Text(
                         text = stringResource(Res.string.wp3_done),
@@ -80,8 +85,6 @@ internal fun QuestRow(
                         color = AsaDesign.colors.success.foreground,
                         modifier = Modifier.testTag("quest_done_" + quest.definition.id),
                     )
-                } else if (hint != null) {
-                    Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (completed) {
