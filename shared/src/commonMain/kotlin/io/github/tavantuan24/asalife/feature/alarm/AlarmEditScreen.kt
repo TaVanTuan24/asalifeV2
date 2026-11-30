@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +42,7 @@ import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
+import io.github.tavantuan24.asalife.domain.alarm.AsaRingKind
 import io.github.tavantuan24.asalife.domain.alarm.WeekdayMask
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
@@ -49,6 +51,8 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.feature.settings.ToggleRow
 import io.github.tavantuan24.asalife.resources.alarm_challenge_help
 import io.github.tavantuan24.asalife.resources.alarm_challenge_label
+import io.github.tavantuan24.asalife.resources.alarm_asa_remind_hint_all
+import io.github.tavantuan24.asalife.resources.alarm_asa_remind_hint_some
 import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_help
 import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_label
 import io.github.tavantuan24.asalife.resources.alarm_weather_city_help
@@ -88,6 +92,8 @@ fun AlarmEditScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     showChallenge: Boolean = false,
+    /** How the draft would ring on its days, from the user's schedule. */
+    ringPreview: (AlarmDraft) -> Set<AsaRingKind> = { emptySet() },
 ) {
     val draft = state.draft
     val busy = state.saving || state.deleting
@@ -159,7 +165,8 @@ fun AlarmEditScreen(
                     }
                 }
                 AsaCard(Modifier.fillMaxWidth()) {
-                    WakeUpSection(draft.asaWakeUp, enabled = !busy) { onChange(draft.copy(asaWakeUp = it)) }
+                    val kinds = remember(draft.hour, draft.minute, draft.weekdays, ringPreview) { ringPreview(draft) }
+                    WakeUpSection(draft.asaWakeUp, kinds, enabled = !busy) { onChange(draft.copy(asaWakeUp = it)) }
                 }
                 state.message?.let { code ->
                     AsaStatusMessage(
@@ -236,7 +243,7 @@ private fun ChallengeSection(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 /** Asa says the time, today's schedule, the weather and what to wear. */
 @Composable
-private fun WakeUpSection(value: AsaWakeUp, enabled: Boolean, onChange: (AsaWakeUp) -> Unit) {
+private fun WakeUpSection(value: AsaWakeUp, kinds: Set<AsaRingKind>, enabled: Boolean, onChange: (AsaWakeUp) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
         ToggleRow(Res.string.alarm_asa_wake_up_label, value.enabled, "alarm_asa_wake_up") {
             if (enabled) onChange(value.copy(enabled = it))
@@ -246,6 +253,16 @@ private fun WakeUpSection(value: AsaWakeUp, enabled: Boolean, onChange: (AsaWake
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (value.enabled && AsaRingKind.REMIND in kinds) {
+            Text(
+                stringResource(
+                    if (kinds.size == 1) Res.string.alarm_asa_remind_hint_all else Res.string.alarm_asa_remind_hint_some,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("alarm_asa_remind_hint"),
+            )
+        }
         if (value.enabled) {
             OutlinedTextField(
                 value = value.weatherCity,

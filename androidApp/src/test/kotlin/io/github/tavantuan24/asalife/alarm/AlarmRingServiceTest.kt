@@ -10,6 +10,8 @@ import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.io.File
 import java.time.Duration
@@ -140,6 +142,38 @@ class AlarmRingServiceTest {
         service.onStartCommand(command(app, AlarmIntents.ACTION_SNOOZE, id, at), 0, 2)
         pumpMainUntil { phase(app, id, at) == AlarmPhase.SNOOZED && !AsaBriefingNow.speaking.value }
         controller.destroy()
+    }
+
+    @Test
+    fun aRingDuringWorkIsAReminder_andOneBeforeTheDayStartsWakes() = runBlocking<Unit> {
+        assertTrue(ringsAsReminder(workStart = 8 * 60), "9:00 inside an 8:00–17:00 work block")
+        assertTrue(!ringsAsReminder(workStart = 10 * 60), "9:00 before a 10:00 start is a wake-up")
+    }
+
+    /** Rings an Asa alarm at 9:00 on Monday 2026-11-30 in Saigon, with work from [workStart] to 17:00. */
+    private suspend fun ringsAsReminder(workStart: Int): Boolean {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.zoneId = "Asia/Saigon"
+        app.epochMillis = Instant.parse("2026-11-30T01:00:00Z").toEpochMilliseconds()
+        val (_, id, at) = voicedAlarm()
+        val userId = app.ownedContainer.profileRepository.initialize().id
+        app.ownedContainer.container.scheduleRepository.list(userId).forEach {
+            app.ownedContainer.container.scheduleRepository.delete(userId, it.id)
+        }
+        app.ownedContainer.container.scheduleRepository.save(
+            userId,
+            ScheduleInterval(title = "Làm việc", category = ScheduleCategory.WORK, weekdaysMask = 31, startMinute = workStart, endMinute = 17 * 60),
+        )
+        val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, id, at)).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(id) == at }
+        val reminder = AsaBriefingNow.isReminder(id, at)
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, at), 0, 2)
+        pumpMainUntil { phase(app, id, at) == AlarmPhase.DISMISSED }
+        AsaBriefingNow.hush()
+        controller.destroy()
+        return reminder
     }
 
     /** An Asa alarm with the generic greeting already made by the Ami voice: a long clip, so it is still playing. */
