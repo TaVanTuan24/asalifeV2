@@ -19,9 +19,9 @@ UI đang nhiều chữ. Chuyển các dòng chữ giải thích phụ thành m�
    - Nút (!) vùng chạm 48dp; chạm thì hiện bong bóng, chạm ra ngoài thì tắt.
    - `contentDescription` = chính đoạn chữ, để TalkBack đọc luôn mà không cần chạm.
 2. Cài đặt (`SettingsScreen.kt`):
-   - `ToggleRow` và `Group` có thêm tham số `info: StringResource? = null`; nút (!) nằm ngay sau tên công tắc hoặc tên nhóm.
-   - **Đưa vào nút (!):** `wp6_profile_local`, `wp6_live2d_body`, `schedule_reminder_help`, `wp6_nudges_intro/example/timing` (ghép thành 1 bong bóng), `wp6_chat_mode_body`, `wp6_share_profile_body`.
-   - **Vẫn hiện:** `wp6_live2d_unavailable`, `wp6_chat_prefs_loading`, `wp6_delete_scope_unknown`, `wp6_consent_scope`, `wp6_chat_offline_only`, `wp6_floating_label`, bản quyền Live2D và font.
+   - `ToggleRow` và `Group` có thêm tham số `info: String? = null` (đặt cuối, sau `onChange`); nút (!) nằm ngay sau tên công tắc hoặc tên nhóm.
+   - **Đưa vào nút (!):** `wp6_profile_local`, `wp6_live2d_body`, `schedule_reminder_help`, `wp6_nudges_intro/example/timing` (ghép thành 1 bong bóng), `wp6_chat_mode_body`.
+   - **Vẫn hiện:** `wp6_share_profile_body` (nói rõ dữ liệu nào được gửi — đổi sau review), `wp6_live2d_unavailable`, `wp6_chat_prefs_loading`, `wp6_delete_scope_unknown`, `wp6_consent_scope`, `wp6_chat_offline_only`, `wp6_floating_label`, bản quyền Live2D và font.
 3. Giọng Ami (`AmiVoiceSettingsSection.kt`):
    - **Đưa vào nút (!):** `ami_section_body`; `ami_quality_natural_body` / `ami_quality_fast_body`.
    - **Vẫn hiện:** dung lượng gói, dung lượng trống, bản quyền, lỗi.
