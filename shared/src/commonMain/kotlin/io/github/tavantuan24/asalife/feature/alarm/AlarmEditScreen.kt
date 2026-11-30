@@ -245,9 +245,9 @@ private fun ChallengeSection(checked: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun WakeUpSection(value: AsaWakeUp, kinds: Set<AsaRingKind>, enabled: Boolean, onChange: (AsaWakeUp) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
-        ToggleRow(Res.string.alarm_asa_wake_up_label, value.enabled, "alarm_asa_wake_up") {
+        ToggleRow(Res.string.alarm_asa_wake_up_label, value.enabled, "alarm_asa_wake_up", onChange = {
             if (enabled) onChange(value.copy(enabled = it))
-        }
+        })
         Text(
             stringResource(Res.string.alarm_asa_wake_up_help),
             style = MaterialTheme.typography.bodyMedium,

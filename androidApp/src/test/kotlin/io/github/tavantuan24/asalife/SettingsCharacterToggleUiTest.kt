@@ -12,7 +12,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
@@ -21,6 +24,7 @@ import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -77,6 +81,21 @@ class SettingsCharacterToggleUiTest {
         composeRule.onNodeWithText("© Live2D Inc.", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_character_model").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("chưa chạy được Live2D", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun toggleRowHint_tapShowsBubble_doesNotToggle() {
+        val body = "Tắt để dùng hình 2D nhẹ hơn. Một số trang phục luôn hiển thị bằng hình 2D."
+        var changes = 0
+        show(CharacterRenderMode.SPRITE, onMode = { changes++ })
+        assertTrue(composeRule.onAllNodesWithText(body).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("settings_character_render").performScrollTo()
+            .assertTextContains("Nhân vật chuyển động (Live2D)").assertIsOff()
+        composeRule.onNodeWithContentDescription(body).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(body).assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_character_render").assertIsOff()
+        assertEquals(0, changes)
     }
 
     private fun show(mode: CharacterRenderMode, onMode: (CharacterRenderMode) -> Unit) {

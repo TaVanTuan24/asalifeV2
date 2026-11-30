@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.app.components.AsaChoiceChip
+import io.github.tavantuan24.asalife.app.components.AsaInfoHint
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
@@ -405,7 +406,7 @@ fun SettingsScreen(
                 AsaStatusMessage(stringResource(Res.string.wp6_saved_failed), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("settings_save_failed"))
             }
             if (showProfile) {
-                Group(Res.string.wp6_group_you, "settings_profile_heading") {
+                Group(Res.string.wp6_group_you, "settings_profile_heading", info = stringResource(Res.string.wp6_profile_local)) {
                     Text(stringResource(Res.string.wp6_name_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(displayName ?: stringResource(Res.string.wp6_name_unset), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     AsaSecondaryButton(
@@ -413,7 +414,6 @@ fun SettingsScreen(
                         onClick = onOpenProfile,
                         modifier = Modifier.fillMaxWidth().testTag("settings_profile"),
                     )
-                    Note(Res.string.wp6_profile_local)
                 }
             }
             if (themeChoice != null) {
@@ -442,10 +442,9 @@ fun SettingsScreen(
             if (characterRenderMode != null) {
                 Group(Res.string.wp6_group_asa, "settings_asa_heading") {
                     val live2d = characterRenderMode == CharacterRenderMode.LIVE2D
-                    ToggleRow(Res.string.wp6_live2d_label, live2d, "settings_character_render") { checked ->
+                    ToggleRow(Res.string.wp6_live2d_label, live2d, "settings_character_render", info = stringResource(Res.string.wp6_live2d_body), onChange = { checked ->
                         onCharacterRenderMode(if (checked) CharacterRenderMode.LIVE2D else CharacterRenderMode.SPRITE)
-                    }
-                    Note(Res.string.wp6_live2d_body)
+                    })
                     if (live2dModelName != null) {
                         Text(
                             stringResource(Res.string.settings_character_model, live2dModelName),
@@ -482,7 +481,7 @@ fun SettingsScreen(
                 }
             }
             if (scheduleReminder != null) {
-                Group(Res.string.schedule_reminder_group, "settings_schedule_heading") {
+                Group(Res.string.schedule_reminder_group, "settings_schedule_heading", info = stringResource(Res.string.schedule_reminder_help)) {
                     Text(stringResource(Res.string.schedule_reminder_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     FlowRow(
                         Modifier.fillMaxWidth().selectableGroup(),
@@ -498,14 +497,13 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Note(Res.string.schedule_reminder_help)
                     if (scheduleNow != null) ToggleRow(Res.string.schedule_now_label, scheduleNow, "settings_schedule_now", onScheduleNow)
                 }
             }
             if (nudgesEnabled != null) {
-                Group(Res.string.wp6_group_nudges, "settings_nudges_heading") {
-                    Note(Res.string.wp6_nudges_intro)
-                    Note(Res.string.wp6_nudges_example)
+                val nudgesInfo = listOf(Res.string.wp6_nudges_intro, Res.string.wp6_nudges_example, Res.string.wp6_nudges_timing)
+                    .map { stringResource(it) }.joinToString("\n")
+                Group(Res.string.wp6_group_nudges, "settings_nudges_heading", info = nudgesInfo) {
                     ToggleRow(Res.string.wp6_nudges_label, nudgesEnabled, "settings_nudges", onNudgesChange)
                     if (nudgesEnabled && nudgeFrequency != null) {
                         Text(stringResource(Res.string.nudge_frequency_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -527,7 +525,6 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    Note(Res.string.wp6_nudges_timing)
                     if (nudgePermissionDenied) {
                         AsaStatusMessage(
                             stringResource(Res.string.wp6_nudges_denied),
@@ -583,6 +580,7 @@ fun SettingsScreen(
 private fun Group(
     title: org.jetbrains.compose.resources.StringResource,
     tag: String,
+    info: String? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -592,12 +590,15 @@ private fun Group(
             .padding(AsaSpacing.md),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
     ) {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() }.testTag(tag),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() }.testTag(tag),
+            )
+            if (info != null) AsaInfoHint(info)
+        }
         content()
     }
 }
@@ -619,6 +620,7 @@ internal fun ToggleRow(
     checked: Boolean,
     tag: String,
     onChange: (Boolean) -> Unit,
+    info: String? = null,
 ) {
     // The whole row is one switch so the label is tappable and TalkBack reads it with the state.
     Row(
@@ -627,12 +629,15 @@ internal fun ToggleRow(
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(end = AsaSpacing.sm),
-        )
+        Row(Modifier.weight(1f).padding(end = AsaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (info != null) AsaInfoHint(info)
+        }
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -700,10 +705,8 @@ private fun ChatDataSection(
                         modifier = Modifier.testTag("settings_chat_prefs_saving"),
                     )
                 }
-                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline)
-                Note(Res.string.wp6_chat_mode_body)
-                ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
-                Note(Res.string.wp6_share_profile_body)
+                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline, stringResource(Res.string.wp6_chat_mode_body))
+                ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile, stringResource(Res.string.wp6_share_profile_body))
                 if (chat.preferencesStatus == ChatPreferencesStatus.UNSAVED) {
                     PreferenceProblem(Res.string.wp6_chat_prefs_unsaved, "settings_chat_prefs_unsaved", onRetryPreferences)
                 }
